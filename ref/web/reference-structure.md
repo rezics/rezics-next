@@ -47,7 +47,7 @@ position on that site remain unverified.
   distinction is whose decision a measure informs. A creator revisits a work. A moderator opens a queue.
 - The [WAI-ARIA tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) describes panels that alternate
   in place. The [GOV.UK design system](https://design-system.service.gov.uk/components/tabs/) discusses
-  repeated tasks and content hidden behind tabs. REZICS owns the [placement rule](../../docs/development/feature-design.md#information-placement).
+  repeated tasks and content hidden behind tabs. REZICS owns the [placement rule](../../docs/design/README.md#information-placement).
 
 The [catalogue comparison](../../docs/research/index/credits-and-relationships.md) includes
 Douban Books, Bangumi, Bilibili, Qidian and Goodreads. It supports short previews with routes

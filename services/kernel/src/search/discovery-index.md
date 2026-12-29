@@ -50,7 +50,7 @@ and Collection predicates remain outside the public index. Current summaries con
 
 ## Restoring an imported Subject census
 
-Use the [database restore procedure](../../../../docs/development/database-restore.md) for a recovered database.
+Use the [database restore procedure](../../../../docs/operations/database-restore.md) for a recovered database.
 For a direct catalogue import, finish native identity and erasure work first. Keep writers and Search workers
 stopped on the isolated target. Configure the target's `DATABASE_URL` and run
 `bun run --cwd services/kernel search subject-census` from the repository root. The read-only audit reports

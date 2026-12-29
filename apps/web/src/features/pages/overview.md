@@ -8,7 +8,7 @@ purchase, ownership or Library membership.
 
 ## Reading-first Overview
 
-The [Subject page owner](../../../../../docs/catalogue/overview.md#reading-first-overview) defines the shared policy.
+The [Subject page owner](../../../../../docs/capabilities/catalogue/overview.md#reading-first-overview) defines the shared policy.
 `SubjectDetailLead` shares the cover, identity, description and action layout across ordinary Subject pages.
 `GameLeadLayout` gives landscape media more space. `SubjectDetailTabs` keeps the identity and visited panels
 mounted. TanStack Query loads the selected view using its native request and reader scope. A failed background
@@ -26,7 +26,7 @@ To add reviews to a Subject type, place the existing [`ReviewList`](./overview.t
 The [composition adapter](./subject-community-view.tsx) binds that node's projected request and destination to
 [`ReviewSection`](./review-section.tsx). The same component serves `placement="overview"` and `placement="page"`.
 Use the [routed examples](../../stories/community/reviews/review-section.stories.tsx) to compare a guest
-on a Game with a member reading a Book. The [product contract](../../../../../docs/catalogue/community.md#browse-and-narrow-reviews)
+on a Game with a member reading a Book. The [product contract](../../../../../docs/capabilities/catalogue/community.md#browse-and-narrow-reviews)
 owns what appears and what survives a change.
 
 - The [community window](./subject-community-window.ts) binds reader, occurrence, return address and native cursor.
@@ -90,7 +90,7 @@ Keep the last choice and query on return. Retire work and answers when the viewe
 
 The ordinary page projects the supplied summary once. People profiles supply their own biography. Domain
 components retain their statements, ordered members, continuations, evidence and return addresses.
-The [routed story index](../../../../../docs/development/detail-page-story-acceptance.md#routed-subject-examples)
+The [routed story index](../../../../../docs/design/detail-page-story-acceptance.md#routed-subject-examples)
 lists the primary examples. Reserve Reader for experiences that open content for reading. A subject's main
 Storybook example is its routed detail page. Isolated examples name the section or recovery state they exercise.
 
@@ -106,7 +106,7 @@ canonical views. Reviews retain native order, authors, thread destinations, admi
 full reviews own reactions, reporting and continuation. Synopsis retains language, spoilers and exact return.
 Context, names, tags and editorial tools stay in Details after primary reading. Sources remains visible below
 the tools. Collect the admitted image credit with the work's references there, preserving distinct licence
-scopes. The [image viewer](../../../../../docs/development/feature-design.md#image-credits) shows the same
+scopes. The [image viewer](../../../../../docs/design/README.md#image-credits) shows the same
 credit with the enlarged artwork. Standalone route templates, Zone pages and published previews
 displaying the primary subject’s credited cover or synopsis append its Sources once if the template omitted them. A list or a
 reference to another subject never supplies this footer. Keep action-specific warnings with their owning
@@ -120,7 +120,7 @@ Keep recovery for a failed document read even when a short description is availa
 
 The synopsis picker names the language when the reader can switch languages. It numbers only competing
 versions in the same language. All displayed versions have already passed the same rank selection. Keep the
-selected citations and exact return bound to that document in the [Sources footer](../../../../../docs/catalogue/sources.md#selected-fact-sources).
+selected citations and exact return bound to that document in the [Sources footer](../../../../../docs/capabilities/catalogue/sources.md#selected-fact-sources).
 The mounted passage owns disclosure. Its footnote list moves into Notes with the same targets and return focus.
 The general Sources link opens a separate reader. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
 switches between English and Japanese and follows the evidence address.

@@ -1,6 +1,6 @@
 # Which harbor did I tag last autumn?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 A volunteer remembers typing “Har” on a phone. The pier observations belong to
 `Harbor 港口`, while the tide measurements carry `Harbor 港口/潮位`. Neither

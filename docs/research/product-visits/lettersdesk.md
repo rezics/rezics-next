@@ -1,6 +1,6 @@
 # A short reading list inside a long author queue
 
-[Current contract](../../feeds.md#reading-queue)
+[Current contract](../../capabilities/community/feeds.md#reading-queue)
 
 [Reader instructions](../../products/personal/feeds.md#read-author-updates)
 

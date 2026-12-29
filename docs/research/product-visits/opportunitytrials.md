@@ -1,10 +1,10 @@
 # Which routine would people repeat without prompting?
 
-[Current contract](../../opportunities.md#what-to-try-first)
+[Current contract](../../products/opportunities.md#what-to-try-first)
 
 Five proposed comparisons, prepared 28 December 2026. These are invented examples and decision
 rules. We have no adoption, retention or payment results. Rehearse with approved test material and
-[eligible clients](../../scope.md). Never ask for real ballots, manuscripts, reading histories
+[eligible clients](../../products/scope.md). Never ask for real ballots, manuscripts, reading histories
 or student conversations.
 
 ## Count the second visit

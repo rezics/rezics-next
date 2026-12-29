@@ -9,7 +9,7 @@ They omit absolute source paths, file bodies, purchase terms, credentials and jo
 
 From the repository root, choose a small, trusted asset folder and a new index path in a private
 directory **outside** the source. Use a filesystem with hard links and atomic rename. Keep other
-writers out of the folders during a scan. For the [campaign demo](../../docs/asset-shop.md#try-a-creator-submission-and-two-discounts),
+writers out of the folders during a scan. For the [campaign demo](../../docs/capabilities/economy/asset-shop.md#try-a-creator-submission-and-two-discounts),
 set `ART` to the demonstration's `delivery` directory. Use `studio-bells.wav` as the example
 file when running the default campaign.
 

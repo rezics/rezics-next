@@ -1,8 +1,8 @@
 # Partitioning a multilingual sitemap
 
-[Current contract](../../seo.md)
+[Current contract](../../capabilities/search/seo.md)
 
-A new edition can force an update to one shard or many. These examples compare grouping by resource, language and publication order. Use [SEO](../../seo.md) for the REZICS contract.
+A new edition can force an update to one shard or many. These examples compare grouping by resource, language and publication order. Use [SEO](../../capabilities/search/seo.md) for the REZICS contract.
 
 ## Protocol and search-engine requirements
 

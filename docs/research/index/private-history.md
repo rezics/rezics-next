@@ -1,6 +1,6 @@
 # Which reading or screening did I finish?
 
-[Current contract](../../library/consumption-diary.md)
+[Current contract](../../capabilities/library/consumption-diary.md)
 
 You marked a book **Read**. Why is it missing from your yearly goal?
 The shelf can show the same status after two readings or none. Start with

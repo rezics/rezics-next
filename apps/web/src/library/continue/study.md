@@ -89,7 +89,7 @@ selection, held card or Undo travels with the deck.
   If an editor reports a newer version, copy your unsaved wording before reloading.
 - Removals, replacing a card and clearing the review log also sync. **Stop on this device**
   keeps its local copy. Clearing the account copy leaves local copies on each browser.
-  [Passage notes](../../../../../docs/library/passage-notebook.md#passage-notes) and
+  [Passage notes](../../../../../docs/capabilities/library/passage-notebook.md#passage-notes) and
   [comparison notes](parallel-reading.md) have their own switches.
 
 The [deck adapter](study-sync.ts) shares one bounded revision for all 256 cards,

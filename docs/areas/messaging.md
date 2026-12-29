@@ -19,7 +19,7 @@ history and resume from an acknowledged send after reconnecting.
 ## Scope
 
 The native store, generated client and cross-runtime assembly are owned by Messaging. Shared Web and realtime
-owners integrate their respective surfaces. Explicit grants hold the feature closed under [release scope](../scope.md).
+owners integrate their respective surfaces. Explicit grants hold the feature closed under [release scope](../products/scope.md).
 
 ## Ownership
 

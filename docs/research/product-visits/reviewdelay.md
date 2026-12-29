@@ -2,7 +2,7 @@
 
 [Current contract](../../products/community/reviews.md#take-a-copy)
 
-The same delay can affect a [reading report](../../library/passage-notebook.md#reading-report).
+The same delay can affect a [reading report](../../capabilities/library/passage-notebook.md#reading-report).
 Both actions use [Desktop text exports](../../products/applications/desktop.md#save-a-text-file).
 
 A reader chooses **Download .txt** for a private rating and a review. Checking

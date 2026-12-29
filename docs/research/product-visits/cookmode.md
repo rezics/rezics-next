@@ -1,6 +1,6 @@
 # Which “Stir the soup” comes next?
 
-[Current contract](../../catalogue/recipes.md#follow-the-method)
+[Current contract](../../capabilities/catalogue/recipes.md#follow-the-method)
 
 **Use the Web checklist to follow one published method while changing servings.** A cook
 should be able to check off lentils, put the phone down and pick up at the second stir.

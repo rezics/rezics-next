@@ -1,6 +1,6 @@
 # Public Collection discovery
 
-The public directory at `/collections` is part of the [Lists start](../../../../docs/library/collections.md#lists-in-web).
+The public directory at `/collections` is part of the [Lists start](../../../../docs/capabilities/library/collections.md#lists-in-web).
 It requests only Search's native `collection` kind and keeps Search's result order and continuation.
 Each disclosed hit links to `/collections/$id`. The shared link field, **My lists** and admitted **New list**
 stay usable when Search cannot supply results. Keep account records out of this anonymous route.

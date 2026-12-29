@@ -33,7 +33,7 @@ moving target. Native positioning and [repair](collections.md) retain the Collec
 
 [Visitor admission](direct-collection.ts) derives a separate window for public and unlisted curated Collections
 viewed by someone else, and selected public outputs including their curator. The ordinary owner overflow decision
-is unchanged. [Larger windows](../../../../docs/search/sources.md#direct-reads) require a complete terms or
+is unchanged. [Larger windows](../../../../docs/capabilities/search/sources.md#direct-reads) require a complete terms or
 predicate projection on both captures, including every selected and rejected terminal. The projection keeps
 the shared `64 + 16n` row and 4 MiB limits across the opening and its keyword close. At 150 distinct homes,
 a keyword needs five groups of at most 32 single-key homes. Each [Realm figure proof](../rating/cost-realm-order.md#exact-standard-realm-batch)
@@ -49,7 +49,7 @@ Each batch takes at most 100 pairs. The anonymous statement charges one checkout
 including inner misses, 16 fixed rows plus 20 per endpoint, and one possible empty packet.
 The [verified bearer](../semantic/private-subject-disclosure.ts) pays its own viewer and endpoint probes with current
 standing, complete empty membership inverse and local denials. Recheck Collection permission, live generation or
-seal, exact mappings, and all decisions. Additional [physical limits](../../../../docs/search/filtered-list-cost.md#budgets)
+seal, exact mappings, and all decisions. Additional [physical limits](../../../../docs/capabilities/search/filtered-list-cost.md#budgets)
 still apply independently of compatibility accounting.
 
 ## Maintaining shared titles
@@ -252,7 +252,7 @@ COMMIT and cleanup; uncertain clients are discarded without post-expiry rollback
 candidates. Its adapter entry owns request/context/dependency/result types; the serializable card summary lives at
 the Library contract entry for Content and Client consumers. Content and Web must obtain a ready
 native card before displaying a Collection. It has no candidate-source import or dependency. See the precise
-[consumer union and omission contract](../../../../docs/library/dynamic-disclosure.md#native-public-discovery-card-hydration).
+[consumer union and omission contract](../../../../docs/capabilities/library/dynamic-disclosure.md#native-public-discovery-card-hydration).
 
 The optional fourth `query` argument adds private Search operands to the same two-snapshot hydration: explicit
 presentation kind, canonical curator account ID, exact Subject membership, public follow popularity and sort
@@ -383,7 +383,7 @@ refilling. The sealed cursor binds collection, starting day, limit and parent
 revision, including note edits. Keep the last raw date even for an impossible
 calendar day so a malformed header cannot trap the next page.
 
-For a [selected reading plan](../../../../docs/library/collections.md#a-calendar-for-selected-readings),
+For a [selected reading plan](../../../../docs/capabilities/library/collections.md#a-calendar-for-selected-readings),
 the thirteenth date can lie on a second page and the second selected item can move
 before the first. Review and download each seek one page of up to 100 candidates from
 the earliest selected day. A missing choice gets an anonymous occurrence read, at
@@ -400,7 +400,7 @@ ordinary date pager for the rest. No member count or new maintained index is nee
 
 ## Private Collection pins
 
-[Library pins](../../../../docs/library/pins.md) owns the wire and preference rules. `pin-routes.ts` mounts
+[Library pins](../../../../docs/capabilities/library/pins.md) owns the wire and preference rules. `pin-routes.ts` mounts
 `library_pin.list`, `library_pin.put` and `library_pin.delete` under `personal_library`; scopes are
 `library_pin:list` and `library_pin:update`. `pins.ts` uses the native prepared own-account runner and common
 Collection point reader. A new target's read is prepared before owner checkout; exact receipts precede fresh

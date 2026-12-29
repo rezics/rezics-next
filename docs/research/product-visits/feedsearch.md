@@ -1,6 +1,6 @@
 # Which letter mentioned the old landing?
 
-[Current contract](../../feeds.md#search-subscribed-posts)
+[Current contract](../../capabilities/community/feeds.md#search-subscribed-posts)
 
 A month after catching up, a reader remembers a phrase. They marked a ferry
 report read and starred it. A later crossing report used the same phrase beyond

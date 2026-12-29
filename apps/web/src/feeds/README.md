@@ -1,6 +1,6 @@
 # Reading source feeds
 
-[Feeds](../../../../docs/feeds.md) owns feed selection and placement. This guide describes the Web reader for a source feed.
+[Feeds](../../../../docs/capabilities/community/feeds.md) owns feed selection and placement. This guide describes the Web reader for a source feed.
 
 The [reader](./read.ts) combines bounded current source pages. Channels advances actor
 and organization cursors independently. Other feeds use the narrowest common Follow target type and a
@@ -32,7 +32,7 @@ A partial or failed read keeps its own recovery. Current account attribution det
 
 ## Syncing Author updates marks
 
-[Reading queue](../../../../docs/feeds.md#reading-queue) mounts the account control in the
+[Reading queue](../../../../docs/capabilities/community/feeds.md#reading-queue) mounts the account control in the
 queue and **Up next**. The [Miniflux source review](../../../../docs/research/product-visits/issuequeue.md#what-miniflux-keeps)
 informed the separate user and entry scopes and independent star writes. The
 [FreshRSS review](../../../../docs/research/product-visits/changedissue.md#what-happens-to-a-correction-elsewhere)
@@ -83,7 +83,7 @@ is read-only.
 [Starred](issue-queue.ts) rechecks the directory, writer list and exact opening,
 then checks membership again before displaying the post. A failed read never
 deletes a star. Neither the sync record nor its ordering supplies access.
-See [Starred posts](../../../../docs/feeds.md#starred-posts) for paging limits.
+See [Starred posts](../../../../docs/capabilities/community/feeds.md#starred-posts) for paging limits.
 
 ## Reading Book updates
 

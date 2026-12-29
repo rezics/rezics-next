@@ -1,6 +1,6 @@
 # Can a researcher get from a row back to the same note?
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 A researcher has two records of *Letters from the islands*. Only Rivera’s edition
 mentions an extra stop. After renaming the note about the stop, can the researcher
@@ -12,7 +12,7 @@ note link.** See [the follow-up visit](../product-visits/rowlinks.md) for live
 and exact notebook references in the current file. In the earlier visit, selecting
 the title opens the row editor. Source is text, even when it looks like a note
 address. For a claim that depends on a particular passage, use an exact
-[managed reference in a saved note](../../knowledge/references.md#reference-and-mathematical-meaning).
+[managed reference in a saved note](../../capabilities/knowledge/references.md#reference-and-mathematical-meaning).
 The [comparison of table views](../product-visits/tableviews.md) covers ranking and
 grouping. This study asks what the link would have to preserve.
 
@@ -97,7 +97,7 @@ live restores and native Windows behaviour remain unverified.
    title to *Rivera’s crossing*. Put the synthetic locator `note:extra-stop` in
    Source. Apply. The [row control](../../../apps/web/src/knowledge/table/views.tsx)
    opens #2 again. The locator has no action. Renaming a separate note cannot
-   update that text or create a [backlink](../../knowledge/references.md#backlinks-to-a-saved-revision).
+   update that text or create a [backlink](../../capabilities/knowledge/references.md#backlinks-to-a-saved-revision).
 2. Rename **Evidence** to **Source type**. In **Witness accounts**, #2 still has
    **Indirect** under the same group key `p2`. Try replacing the option
    **Indirect** with **Retold**. The [property editor](../../../apps/web/src/knowledge/table/properties.tsx)
@@ -117,12 +117,12 @@ live restores and native Windows behaviour remain unverified.
 Suppose two rows must cite different passages of one independently editable note.
 Copying the text into each finding loses the source of later corrections.
 Giving each row its own page still leaves the shared source to identify. For a future
-[notebook-local table](../../knowledge-workspaces.md#release-priorities), compare a
+[notebook-local table](../../capabilities/knowledge/README.md#release-priorities), compare a
 live link with an exact citation. Make the return path identify the table, row
 and occurrence, even after a rename. Recheck access before showing a title in
 either direction. Never resolve a missing target by title.
 
-Use the existing [notebook restore](../../knowledge/references.md#restore-authoring-files)
+Use the existing [notebook restore](../../capabilities/knowledge/references.md#restore-authoring-files)
 as a control where portability is enabled. Save a note citing both Rivera’s
 current document and a passage from revision 1. Change Rivera’s note to revision 2.
 Back up both notes and restore them together. The

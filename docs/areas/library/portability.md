@@ -1,7 +1,7 @@
 # Verify a private export, recovery or provider import
 
-[Library acceptance](../library.capabilities.md) · [Choose the artifact](../../library/portability.md)
-· [Public scope](../../scope.md#public-systems)
+[Library acceptance](../library.capabilities.md) · [Choose the artifact](../../capabilities/library/portability.md)
+· [Public scope](../../products/scope.md#public-systems)
 
 Use an explicitly admitted owner, another account and a terminal caller. Keep the
 `library_portability` gate and every additional resource, scope and exposure check. A file
@@ -11,7 +11,7 @@ contains evidence. The current owner still has to authorize each native change.
 
 ### Capture the complete archive
 
-Follow [the export format](../../library/export.md). Verify `POST /v1/libraryExports` with the
+Follow [the export format](../../capabilities/library/export.md). Verify `POST /v1/libraryExports` with the
 original idempotency key, owner status, paged reads and DELETE cancellation. Use
 [the Web export visit](../../../apps/web/src/library/private-export/README.md) to save the file.
 
@@ -20,12 +20,12 @@ original idempotency key, owner status, paged reads and DELETE cancellation. Use
    Fail closed even if the source generation did not change. No private download token or
    retained server artifact is needed.
 2. Check the canonical `private-library-owner-facts-v1` manifest against the
-   [ordered sections](../../library/export.md#canonical-inventory-and-omissions), including
+   [ordered sections](../../capabilities/library/export.md#canonical-inventory-and-omissions), including
    empty sections, per-section totals and exact encoded bytes. Include independent annotations,
    accepted provider observations, journals, private assessments, a purchased Copy, `hostedReading`,
    `fic`, `readingFeedback` and `readingDays`. Confirm that merge leaves feedback and check-ins
    as private evidence.
-   Verify the [journal export](../../library/journal-export.md) separately from public ItemList.
+   Verify the [journal export](../../capabilities/library/journal-export.md) separately from public ItemList.
 3. Preserve applicable source IDs, date precision, invalid or unknown vocabulary, provider score
    scale and unexpired evidence from Bangumi, MyAnimeList, VNDB and AniList. Redact capabilities
    recursively. Exclude raw XML and live review or apply authority. Expiry or row changes
@@ -40,7 +40,7 @@ bun run --cwd services/kernel check test/library/library-export-http.test.ts tes
 
 ### Review an Entry, label or private fact
 
-Use the [archive merge rules](../../library/archive-merge.md) and the
+Use the [archive merge rules](../../capabilities/library/archive-merge.md) and the
 [Web entry and label review](../../../apps/web/src/library/archive-entry-recovery.md).
 Check the entire canonical v1 file before selecting supported facts. Enforce 34 MiB and depth 32.
 Reject incomplete manifests, duplicate rows or exact stored label names, wrong totals, unsupported
@@ -55,7 +55,7 @@ has its own deadline.
   selected state, labels, assignments, annotations, journals or source observations through
   their native commands. Send each returned `reviewRevision`. Refuse mixed stale batches before
   effect. Retry the exact key, canonical operands and original native receipt.
-- Follow [personal fact recovery](../../library/archive-personal-fact-recovery.md). Bind the assessment's
+- Follow [personal fact recovery](../../capabilities/library/archive-personal-fact-recovery.md). Bind the assessment's
   meaning and current value, Session identity and creation, accepted profile and journal revision.
   Use one original PATCH for selected dates, reflection and assessment. Check zero, nonzero,
   null and unsupported meaning independently. Never let an archived ID select a live occurrence.
@@ -68,8 +68,8 @@ has its own deadline.
 
 ### Native archive progress recovery
 
-Inspect [Copy and Session evidence](../../library/copy-archive-recovery.md). Holdings remain
-evidence-only. Review [progress recovery](../../library/archive-progress-recovery.md) for one owner
+Inspect [Copy and Session evidence](../../capabilities/library/copy-archive-recovery.md). Holdings remain
+evidence-only. Review [progress recovery](../../capabilities/library/archive-progress-recovery.md) for one owner
 and one exact occurrence. Keep evidence for Session, unit, manifest and coverage. Use the
 separate personal-fact journey for annotations, source observations, journals and assessments.
 
@@ -82,7 +82,7 @@ an earlier apply key for a new review.
 
 ### Recover one curated Collection
 
-Use [native Collection recovery](../../library/archive-collection-recovery.md) and
+Use [native Collection recovery](../../capabilities/library/archive-collection-recovery.md) and
 [the Web review](../../../apps/web/src/library/archive-collection-recovery.md).
 Exercise owner-only upload, status, indexed Collection and occurrence pages, review, apply,
 outcomes and cancel. Retain at most two uploads per owner for 24 hours. Select one curated
@@ -120,18 +120,18 @@ or create catalogue identities, assets or holdings from a mapping alone.
   missing, unsupported and explicit clear distinct. Require separate consent to set, replace
   or clear. Withhold a change on stale identity, question, baseline or missing authority.
   Never infer a vote from a status. Reopen the native vote independently of the apply response.
-- For [date adoption](../../library/import-consumption-dates.md), choose one existing occurrence
+- For [date adoption](../../capabilities/library/import-consumption-dates.md), choose one existing occurrence
   explicitly. Preserve supported calendar precision from MyAnimeList, AniList `startedAt` and
   `completedAt` or VNDB `fields.started` and `fields.finished`. Bind source, canonical Subject,
   occurrence, accepting profile and journal revision in an atomic patch. Verify per-field
   receipts. Date adoption cannot create a Session, update progress or publish a date.
-- Apply [provider annotations](../../library/import-entry-metadata.md) through separate field choices.
+- Apply [provider annotations](../../capabilities/library/import-entry-metadata.md) through separate field choices.
   A lost acknowledgement may reconcile a previously admitted receipt. Expired evidence cannot
   supply a new command.
 
 ### StoryGraph and Goodreads CSV
 
-Use [the 1,000-book transfer](../../library/import-goodreads.md#whole-file-cost-and-acceptance).
+Use [the 1,000-book transfer](../../capabilities/library/import-goodreads.md#whole-file-cost-and-acceptance).
 Inspect unresolved editions and a duplicate crossing page boundaries. Confirm the reliable matches,
 opt into each private detail independently, interrupt and resume. Import the same file again and
 check its dated year, Entry count and unchanged public facts. Page-by-page Goodreads review also
@@ -139,9 +139,9 @@ covers saved choices, exact retry and deliberate retention of existing statuses.
 
 ### Personal Bangumi upload
 
-Exercise [the supported envelope](../../library/import-bangumi.md) with identifier matching,
+Exercise [the supported envelope](../../capabilities/library/import-bangumi.md) with identifier matching,
 conflicts and explicit target choice. Confirm a state separately from
-[private tag adoption](../../library/import-bangumi-labels.md). Check native create and assign
+[private tag adoption](../../capabilities/library/import-bangumi-labels.md). Check native create and assign
 receipts, unchanged, invalid, stale, capacity and partial outcomes. Inspect the provider's scale
 beside the native question, test omitted score consent and change the selected target after review.
 
@@ -153,36 +153,36 @@ phase independently. Acknowledged native facts survive upload expiry.
 
 ### Personal MyAnimeList export
 
-Use [the XML contract](../../library/import-mal.md). Check admitted external identifiers, released
+Use [the XML contract](../../capabilities/library/import-mal.md). Check admitted external identifiers, released
 state roles, native revisions, malformed input, parser losses, owner isolation and cancellation.
 Keep simultaneous chapters and volumes as source evidence. Review the exact selected question,
 units, existing vote and changed source before any vote dispatch.
 
-For [tag adoption](../../library/import-mal-labels.md), review existing IDs or normalized proposed
+For [tag adoption](../../capabilities/library/import-mal-labels.md), review existing IDs or normalized proposed
 names. Check grammar losses, duplicates, invalid and colliding names, capacity, replacement of
 a target, refresh, lost acknowledgement, original-key resumption, partial cancellation, expiry,
 removal and foreign access. Include retained fields in account erasure. Measure JSONB traffic
 and nested preparation, History, event and index costs in the
-[document work analysis](../../library/import-mal-labels.md#performance-review).
+[document work analysis](../../capabilities/library/import-mal-labels.md#performance-review).
 
 ### AniList
 
-Exercise [native preview and apply](../../library/import-anilist.md) with a persisted account and
+Exercise [native preview and apply](../../capabilities/library/import-anilist.md) with a persisted account and
 real Subjects. Compare matched, unmatched, ambiguous and unavailable results. Check retained losses,
-exact score evidence, units, consent and typed refusals. Verify [custom-list labels](../../library/import-anilist-labels.md)
+exact score evidence, units, consent and typed refusals. Verify [custom-list labels](../../capabilities/library/import-anilist-labels.md)
 separately. Apply selected native scores and progress before an independent state change can
 invalidate their targets. Inspect each durable result.
 
 ### MAL and AniList scalar progress adoption
 
-[Measure adoption](../../library/import-progress-adoption.md) requires selection of an existing
+[Measure adoption](../../capabilities/library/import-progress-adoption.md) requires selection of an existing
 occurrence or consent to start a new one. Check the active profile and each exact scalar unit.
 Zero differs from missing. Preserve existing values by default and verify each native receipt
 and reopened result. Do not synthesize dates, conversions or canonical Episode marks.
 
 ### VNDB upload and labels
 
-Use [the VNDB XML journey](../../library/import-vndb.md) for preview, row and source pages, review,
+Use [the VNDB XML journey](../../capabilities/library/import-vndb.md) for preview, row and source pages, review,
 apply, cancellation and removal. Keep original note, date, progress and privacy spelling. Verify
 explicit state review, retained losses and independent native score and measure consent.
 
@@ -190,7 +190,7 @@ Bind a corrected target to the reviewed match digest. Refresh metadata consent w
 changes. After expiry or cancellation, reconcile only admitted state, metadata or date commands
 using the original receipts. Refuse expired evidence reads and new effects.
 
-[Private labels](../../library/import-label-adoption.md) require owner-only mapping, review,
+[Private labels](../../capabilities/library/import-label-adoption.md) require owner-only mapping, review,
 pagination, apply, retry and cancel. Use bounded indexed items, native label and assignment
 receipts and source cascade cleanup. Expired preview data supplies no authorization.
 

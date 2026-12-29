@@ -14,7 +14,7 @@ A repair to one index cannot grant the other relationship.
 A public or protected Realm has one discussion Board. The [policy](classification-policy.sql) on its
 publication place owns one classification revision and one set of definitions. The Thread
 owns a revision, selected option IDs and the opening revision supporting any approvals.
-The [three sources](../../../../docs/realm-classification.md#choose-the-source) have different
+The [three sources](../../../../docs/capabilities/community/realm-classification.md#choose-the-source) have different
 lifetimes. A catalogue and a Concept alias for each target are unnecessary.
 
 Under `/v1/realms/{realmId}` use the smallest operation that answers the question.

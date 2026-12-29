@@ -17,7 +17,7 @@ FULL published-log views add `attribution` from Access `readContributionAttribut
 
 ## Live Library records
 
-[Record audiences](../../../../docs/library/visibility.md#public-and-private-records) live with each producer.
+[Record audiences](../../../../docs/capabilities/library/visibility.md#public-and-private-records) live with each producer.
 `GET /v1/libraryRecords` selects owner entries by state and audience. Owner Everything uses the native member index
 when other facts can support membership. `GET /v1/accounts/:accountId/libraryRecords` always selects public
 entries. Both readers bind the selector and reader to a sealed cursor, present a bounded window, then compare
@@ -25,7 +25,7 @@ a fresh source observation before returning. Membership grants no Subject access
 entry revisions, incarnations, timestamps, progress and profile pins. The existing PUT owns state audience changes
 under its incarnation, revision and receipt guards. A visibility-only write leaves activity ordering unchanged.
 
-[`GET /v1/workAudience?subjectId=…`](../../../../docs/library/visibility.md#public-statuses-on-a-work)
+[`GET /v1/workAudience?subjectId=…`](../../../../docs/capabilities/library/visibility.md#public-statuses-on-a-work)
 uses the Collections read gate and returns a private, non-cacheable response even for an anonymous request.
 Omit `role` for both totals with up to three people each. Select `active` or `planned` for pages of twenty.
 A signed-in reader with personal Library access and `follow:list` can add `following=true` to a selected
@@ -42,7 +42,7 @@ the population, Subject and private Follow admission
 before returning. The two-person preview below has a separate purpose and never supplies a total.
 
 `GET /v1/followedLibraryRecords?subjectId=…` returns a private, non-cacheable preview of
-[followed readers](../../../../docs/library/visibility.md#public-statuses-from-people-you-follow).
+[followed readers](../../../../docs/capabilities/library/visibility.md#public-statuses-from-people-you-follow).
 It requires `personal_library` with `follow:list` and `collections` with `collection:read`. Take at most twenty
 actor edges in the caller's existing Follow order. Verify exact Subject access, current account binding,
 profile visibility and public state. Probe the full Library entry primary key per person, grouped by active
@@ -92,7 +92,7 @@ reads. Each action visit admits only mounted operations this page can expose, in
 standard-question restriction. It packs generic and typed Subject references into mixed batches of at
 most 100 keys. Both resource decisions must still be current for each original occurrence.
 
-The [owning wire and complete caller cost](../../../../docs/library/README.md) preserve zero and
+The [owning wire and complete caller cost](../../../../docs/capabilities/library/README.md) preserve zero and
 unavailable disclosure/meaning. Native clear and true absence retain distinct private row/fingerprint evidence;
 clear deliberately maps to an absent score on the unchanged wire. Requested/original/counting identities and
 original/counted revisions retain their native meanings in the retained preparation/read result, while present

@@ -1,6 +1,6 @@
 # Can I check the shift manual before leaving instructions?
 
-[Current contract](../../knowledge/access.md#when-a-contributor-leaves)
+[Current contract](../../capabilities/knowledge/access.md#when-a-contributor-leaves)
 
 **Use Resume handover for an interruption within one admitted editor visit.**
 If the next shift must see the instructions after you leave, insert them into

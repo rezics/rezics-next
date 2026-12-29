@@ -1,6 +1,6 @@
 # One episode file across catalogue pages
 
-[Current contract](../../library/episode-progress.md#save-several-episode-pages)
+[Current contract](../../capabilities/library/episode-progress.md#save-several-episode-pages)
 
 A viewer wants a private copy of one season before correcting a few
 marks on another device. On the Web checklist I downloaded a first page
@@ -28,7 +28,7 @@ also described offering an export before removing duplicate plays or
 clearing history. Those addresses now redirect to
 [Trakt support](https://support.trakt.tv/). The useful cue is the chance
 to make a copy before editing. A person who needs an account backup
-should still use the [private archive](../../library/export.md).
+should still use the [private archive](../../capabilities/library/export.md).
 These observations concern published instructions, without signing in
 or inspecting another service's private data.
 

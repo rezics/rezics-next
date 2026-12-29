@@ -1,6 +1,6 @@
 # Did the ferry stop on the way out?
 
-[Current contract](../../knowledge/research-table.md#review-sources-across-records)
+[Current contract](../../capabilities/knowledge/research-table.md#review-sources-across-records)
 
 Rivera corrected the return trip after I cited the lighthouse passage twice.
 One finding quotes it. The other is my own caveat. A third record cites

@@ -1,6 +1,6 @@
 # Can a writer paste the next book note directly into a paper?
 
-[Current contract](../../catalogue/overview.md#chicago-print-book-notes)
+[Current contract](../../capabilities/catalogue/overview.md#chicago-print-book-notes)
 
 **Use Cite for a short paper with checked print editions and an editor that
 numbers notes.** Keep the manuscript in a document-aware tool if a coauthor

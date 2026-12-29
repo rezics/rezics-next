@@ -1,7 +1,7 @@
 # Auth external copies and restore custody
 
 This is the owner contract selected for Auth's remaining delivery, diagnostic and
-restore surfaces under [account erasure](../../../docs/deletion.md). It specifies
+restore surfaces under [account erasure](../../../docs/capabilities/accounts/deletion.md). It specifies
 adoption; it does not announce a provider, deployed backup system, new runtime
 export or terminal Auth acknowledgement. Native progress already exists in
 `auth_erasure`; bounded Source replay and isolated restore admission are delivered,

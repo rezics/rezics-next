@@ -161,7 +161,7 @@ on the loaded, visible, focused main frame of the active Web window. These files
 their producer’s filename, media type and page. Web decides which records to include.
 
 - [Loan due dates](../web/src/library/loan-calendar-download.tsx) use `loan-due.ics` up to 128 KiB
-  from Loans or Copies. [Lists](../../docs/library/collections.md#a-calendar-for-selected-readings)
+  from Loans or Copies. [Lists](../../docs/capabilities/library/collections.md#a-calendar-for-selected-readings)
   suggests `reading-YYYY-MM-DD.ics` for the first selected date. A [Realm agenda](../web/src/community/reading-schedule-copy-calendar.ts)
   uses `reading-agenda.ics` from About. Both allow 256 KiB. All three require `text/calendar`.
   [What happens after import](../../docs/research/product-visits/calendarout.md)

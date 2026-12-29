@@ -1,6 +1,6 @@
 # Can I correct the entrance and keep a new page?
 
-[Current contract](../../zones/configuration.md#save-and-recover)
+[Current contract](../../capabilities/zones/configuration.md#save-and-recover)
 
 **Start from the newly saved private guide and carry across just the reviewed
 text.** The walking club secretary corrects Home to say “South entrance” and

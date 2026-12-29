@@ -45,8 +45,8 @@ A hidden fact cannot be inferred from a label, related count or continuation.
 
 ### Change one classification
 
-Give one book two genres and two reading clubs the same [editorial Context](../catalogue/context.md#realm-context).
-Check the [address of each change](../catalogue/relationships.md#current-relationship-authority)
+Give one book two genres and two reading clubs the same [editorial Context](../capabilities/catalogue/context.md#realm-context).
+Check the [address of each change](../capabilities/catalogue/relationships.md#current-relationship-authority)
 from editor through proposal, decision, independent read and reverse lookup. Suppress just
 the first genre. The second survives. An inherited value can be rejected locally without
 replacing the whole set. Switching one club's Context preserves the other's reading, the
@@ -56,13 +56,13 @@ Repeat with a classification selected as a whole property. Replace the set once,
 the reviewed values explicitly. Repeat a qualified credit with the same endpoints and two
 different roles. Changing one must preserve the other. Keep the original candidate,
 qualifiers and released definition available for review. A private label, a ballot or a
-[discussion reference](../relationships.md#who-speaks-for-a-group) supplies no editorial authority.
+[discussion reference](../capabilities/catalogue/relationship-model.md#who-speaks-for-a-group) supplies no editorial authority.
 
 ## Check what the citations support
 
 Use a booklet cited twice for the same credit, the same booklet and another source for a
 second value, and a third value with no visible citation. Include a general external link and
-a provider credit. Compare the general [Sources reading](../catalogue/sources.md#citation-coverage)
+a provider credit. Compare the general [Sources reading](../capabilities/catalogue/sources.md#citation-coverage)
 in its current language, Context, rank and spoiler selection.
 
 - **Coverage** counts three displayed values. The booklet covers two and is the only reference
@@ -88,7 +88,7 @@ a benchmark edition. [Benchmarks](benchmarks.md) owns the separately reported sc
 and runnable version. A reported aggregate requires no executable task or hosted model.
 
 [Software and protocol identities](../../services/kernel/test/semantic/software-release.test.ts) ·
-[Analysis scope](../entity-analysis.md#scope-and-evidence)
+[Analysis scope](../capabilities/catalogue/entity-analysis.md#scope-and-evidence)
 
 ## Public journeys
 
@@ -204,7 +204,7 @@ No source permission or source read is needed for these documents.
 [Visibility](../../services/kernel/test/zones/public-slice-exposure.test.ts) ·
 [Lifecycle](../../services/kernel/test/zones/lifecycle-journey.test.ts) ·
 [Page identity](../../services/kernel/test/zones/lifecycle-rebinding.test.ts) ·
-[Membership](../zone-membership.md) · [Transport](../filtered-lists.md#zone-transport-and-cursors)
+[Membership](../capabilities/zones/zone-membership.md) · [Transport](../capabilities/search/filtered-lists.md#zone-transport-and-cursors)
 
 ## Use the same facts across lists
 
@@ -307,12 +307,12 @@ readable fact. Inspect unchanged state after refusal.
   affect public answers. Include a reduction repaired and acknowledged entirely within the read.
   Recheck the relevant safety history before disclosure. Ordinary index freshness cannot certify
   that all local and dependent foreign repairs reached the current incarnation.
-- Under [normal freshness](../filtered-lists.md#freshness), an ordinary edit becomes filterable
+- Under [normal freshness](../capabilities/search/filtered-lists.md#freshness), an ordinary edit becomes filterable
   within 60 seconds. At more than five minutes of lag, withhold stale success. Private owner
   writes must affect the next read. Include duplicates, deep sparse matches and interruption
   after durable progress. Expect full or final pages, or finite visible preparation. Repeating
   empty windows or restarting a sparse scan on every attempt fails.
-- Apply the [work budgets](../search/filtered-list-cost.md#cost) at 64, 512 and 4,096 with unrelated and
+- Apply the [work budgets](../capabilities/search/filtered-list-cost.md#cost) at 64, 512 and 4,096 with unrelated and
   selected populations varied independently. Measure rows, blocks, statements, bytes and engine
   work for direct and prepared public and owner plans, plus shared 16-read and 128-slot limits
   on composition. Include empty projections, which cost zero returned bytes but still consume
@@ -327,7 +327,7 @@ readable fact. Inspect unchanged state after refusal.
 
 Use a contribution, a Context and a Zone with an unrelated surviving resource. Check owner
 undo, protected material, takedown and account erasure independently under each
-[resource policy](../deletion.md).
+[resource policy](../capabilities/accounts/deletion.md).
 
 1. For a Zone require the current owner with restore authority strictly before the original
    30-day deadline. At the deadline expect 409 even if cleanup is late. Holds do not extend the
@@ -339,7 +339,7 @@ undo, protected material, takedown and account erasure independently under each
    contribution loses personal attribution. A page, history or citation can retain only the
    permitted public skeleton. A private export, label, session or copy cannot survive by virtue
    of its old release pin.
-3. Inspect the [Zone cleanup branches](../zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
+3. Inspect the [Zone cleanup branches](../capabilities/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
    separately. Lock the exact parent before admitting cleanup. Recheck grant pages, protected
    originals, retained copies, current authorization and each receiving owner. Include a held
    release, late effect, late registration, failed or archived copy, stale revision, concurrent
@@ -383,7 +383,7 @@ does not cover the served visit. Keep failures and unobserved cases visible.
   bootstrap continuation. Bind dynamic rule creation to expanded read and execution scopes.
   Curated requests omit dynamic-only fields and preserve occurrence order. Check pending versus
   activated complete public output, transfer, cancellation, rollback, ordinary visibility and
-  freeze through the [Library owner](../library/dynamic-collections.md).
+  freeze through the [Library owner](../capabilities/library/dynamic-collections.md).
 - **Lifecycle participants.** Verify each installed owner's preparation before effects, including
   resource grant pages, history, source fences, writes and outbox effects. Check actual identity
   and erasure source commits. Resume interrupted home traversal with the stored cursor and an

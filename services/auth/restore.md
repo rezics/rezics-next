@@ -2,11 +2,11 @@
 
 [Auth service](README.md) · [`restore-admission`](src/restore-admission.ts) · [`restore-live`](src/restore-live.ts) · [`receiving-closure`](src/receiving-closure.ts)
 
-Keep the restored instance isolated until its generation, erasure replay and custody evidence pass the admission checks. Follow the [database restore procedure](../../docs/development/database-restore.md) for the wider deployment.
+Keep the restored instance isolated until its generation, erasure replay and custody evidence pass the admission checks. Follow the [database restore procedure](../../docs/operations/database-restore.md) for the wider deployment.
 
 ## Restored database admission
 
-[Deletion](../../docs/deletion.md#access-and-auth-participants) owns operational restore admission, coordinated
+[Deletion](../../docs/capabilities/accounts/deletion.md#access-and-auth-participants) owns operational restore admission, coordinated
 WAL/PITR recovery, deletion replay, fresh database incarnation and Access proof-key rotation. Auth reuses its
 native erasure engine and original obligation, floor, applicability and consent cutoff; restored completion does
 not certify reintroduced data. Old writers must be retired before issuer, workflow, maintenance or mail writers
@@ -47,7 +47,7 @@ writer cancellation/deletion and raw-key absence. Final participant acknowledgem
 Released preparation and same-transaction current verification retain exact source/account/barrier bindings and
 native locks. No Auth checkout spans a Kernel call. Historical publications, registration, successful child status
 and page EOF do not establish complete custody. Retained receiving guards currently refuse unavailable original
-custody inputs. Use the [restore procedure](../../docs/development/database-restore.md) to resolve missing evidence.
+custody inputs. Use the [restore procedure](../../docs/operations/database-restore.md) to resolve missing evidence.
 
 ## Receiving producer and restore costs
 

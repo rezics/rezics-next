@@ -1,6 +1,6 @@
 # Which crossing did the writer mean?
 
-[Current contract](../../knowledge/references.md#backlinks-to-a-saved-revision)
+[Current contract](../../capabilities/knowledge/references.md#backlinks-to-a-saved-revision)
 
 **Use Notes when a writer needs to check a particular saved claim without leaving
 the draft.** Three pages called *Crossing at dusk* can contain four references to
@@ -80,7 +80,7 @@ notes and inserts a live link in a thirteenth. The project page has been
 renamed twice. Even walking every page of exact results misses all thirteen.
 For a rename inventory, keep Obsidian's unlinked mentions and check the earlier
 names separately. For a writer who remembers only “pilot” in the body, use
-[notebook search](../../knowledge-workspaces.md) to locate candidate notes.
+[notebook search](../../capabilities/knowledge/README.md) to locate candidate notes.
 A body match alone establishes no citation.
 
 The [native operation](../../../services/kernel/src/content/knowledge-backlinks.ts)

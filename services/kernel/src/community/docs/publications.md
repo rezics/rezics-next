@@ -29,7 +29,7 @@ truthful reload state instead of inventing a head or silently overwriting anothe
 
 A confirmed decision updates the same subject on this Realm shelf. It never changes Global identity, ownership,
 facts or Context grants. A selected Subject page follows the
-[Realm Context rules](../../../../../docs/catalogue/context.md#realm-context).
+[Realm Context rules](../../../../../docs/capabilities/catalogue/context.md#realm-context).
 
 ## Exact publication preparation
 

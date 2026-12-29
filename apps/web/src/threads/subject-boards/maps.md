@@ -42,7 +42,7 @@ Guests keep a tab journal. Signed-in readers can review
 the local journal in Library and choose whether to synchronize it. [Exploration](../../atlas/progress.md)
 describes account changes, limits and recovery. Draft previews never record progress.
 
-Choose **Start an atlas with this map** on a published map to start a [world atlas](../../../../../docs/atlas.md).
+Choose **Start an atlas with this map** on a published map to start a [world atlas](../../../../../docs/capabilities/places/atlas.md).
 An atlas can bind markers across several drawings to one goal. These playthroughs follow the atlas
 across versions. The original Post keeps its separate checklist.
 
@@ -51,7 +51,7 @@ across versions. The original Post keeps its separate checklist.
 The [document contract](../../../../../packages/document/README.md) owns the closed payload and upload
 selection. An occurrence in one immutable revision defines its own image space. Its positions supply
 no geographic location, canonical Subject relationship, catalogue membership or reading progress.
-[Geo annotations](../../../../../docs/geo-spatial-annotations.md) bind exact sources to independently
+[Geo annotations](../../../../../docs/capabilities/places/geo-spatial-annotations.md) bind exact sources to independently
 versioned Frames. They keep their existing platform grant. [Narrata](../../narrata/README.md) owns story
 choices and the route already disclosed to each reader.
 

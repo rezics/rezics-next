@@ -1,6 +1,6 @@
 # Which release earned a reported score?
 
-[Current contract](../../benchmarks.md#comparison-rules)
+[Current contract](../../capabilities/benchmarks.md#comparison-rules)
 
 A reader sees 84.5% in one report and 86% in another. The same display name might identify
 different releases. Two links could lead to the same paper. Before citing a difference, the reader

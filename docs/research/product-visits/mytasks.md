@@ -1,6 +1,6 @@
 # Which call did I finish?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 The North bank crew needs to call Robin twice at dawn and once at dusk.
 The Estuary crew still owes a tally. Finding every memo with an unfinished

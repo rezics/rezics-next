@@ -1,6 +1,6 @@
 # Link the right shift report while writing
 
-[Current contract](../../knowledge/references.md#reference-identity-and-disclosure)
+[Current contract](../../capabilities/knowledge/references.md#reference-identity-and-disclosure)
 
 Two pages in the notebook are called *Shift report*. Only the North pier
 report explains who brought the key back. The existing **Link a note**

@@ -40,7 +40,7 @@ The page size and response budget remain transport limits.
 
 ## Reviewing missing finish dates
 
-The [reported-year coverage](../../../../../../docs/library/reported-year-summary.md#coverage-installation-and-lifecycle)
+The [reported-year coverage](../../../../../../docs/capabilities/library/reported-year-summary.md#coverage-installation-and-lifecycle)
 in Reading Insights and Yearly completion goal counts completed sessions without a finish across **all years**.
 Open the counted link above the months, or start from History’s missing finish dates link. Choose Show all entries
 to leave the review. A year without a month already belongs to the year. Keep it in the row below December.
@@ -69,7 +69,7 @@ Match the retained work ID, even across different linked versions. Keep one row 
 session, in recording order. An active session, a same-name remake and a hidden work supply
 no evidence of a repeat. Do not claim which viewing was first or how many exist off page.
 
-The [native diary](../../../../../../docs/library/consumption-diary.md) identifies films from the
+The [native diary](../../../../../../docs/capabilities/library/consumption-diary.md) identifies films from the
 visible Movie summary. The version is the member's linked record. It need not be a verified
 edition of the film. Separate a missing link from a link without a visible label. Neither a
 runtime, the name of a provider nor a private note establishes a cut. Use the reported finish

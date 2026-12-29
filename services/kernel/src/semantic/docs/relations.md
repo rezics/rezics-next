@@ -4,14 +4,14 @@
 
 A book’s genre, its author and an appearance by a character can all use item-valued
 statements on the Book. Find the [candidate slot](#candidate-slots) before comparing
-assertions. For a displayed value check the [selected Context](../../../../../docs/catalogue/context.md#realm-context)
+assertions. For a displayed value check the [selected Context](../../../../../docs/capabilities/catalogue/context.md#realm-context)
 and [current disclosure](subject-reading.md#context-slot-reads).
 
-[Collection profiles](../../../../../docs/library/collection-subjects.md) select an ordered property and
+[Collection profiles](../../../../../docs/capabilities/library/collection-subjects.md) select an ordered property and
 direction for a Subject. Share the original statement, position, qualifiers and disclosure decision
 when listing tracks, chapters or works in a series.
 
-The [relationship editor](../../../../../docs/catalogue/relationships.md#current-relationship-authority)
+The [relationship editor](../../../../../docs/capabilities/catalogue/relationships.md#current-relationship-authority)
 batches Context operations with disclosure for each participant. The `semantic.subject`
 resolver uses the same visibility checks as released Type resolvers, including custom Types.
 Hidden or missing participants remain unreadable. `subject.propose` creates a revision under

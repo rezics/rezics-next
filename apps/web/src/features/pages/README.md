@@ -1,6 +1,6 @@
 # Subject page composition
 
-Start with the [Subject page contract](../../../../../docs/catalogue/overview.md)
+Start with the [Subject page contract](../../../../../docs/capabilities/catalogue/overview.md)
 and [page model](page-model.ts). The page brings together released facts, community
 contributions and private reader controls. Each operation still belongs to its source.
 

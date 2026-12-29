@@ -58,7 +58,7 @@ Signed-in readers can [sync selected boards](../community/boards.md#keep-a-board
 Try **book club** to find [Lists](../personal/collections.md#plan-a-reading-club).
 Open a public guide with scheduled chapters and choose **Reading dates**.
 Use **Group comparison** for [Rank](../community/boards.md#compare-a-groups-answers)
-or **year in books** for [Reading Insights](../../library/reading-insights.md).
+or **year in books** for [Reading Insights](../../capabilities/library/reading-insights.md).
 For a fanfiction recap, search for **My year in fic** and choose
 **My year** on the [Fic shelf](../personal/fic.md#find-it-again).
 You can search for the same tasks when choosing a shortcut.
@@ -68,10 +68,10 @@ You can search for the same tasks when choosing a shortcut.
 Under **Products → Imports**, enter a source such as Zotero or a format such as
 CSV. Choose by what the file contains. For example, open a Goodreads list in
 Library and a Letterboxd diary in History. For a CSV exported from a Notion
-database or spreadsheet, use [Research table](../../knowledge/research-table.md)
+database or spreadsheet, use [Research table](../../capabilities/knowledge/research-table.md)
 to match up the columns. In [Notes](../personal/knowledge.md)
 choose **Import & export** for a Memos ZIP or an extracted flomo HTML file.
-In the same menu, **Import files** lets you check a [reading report](../../library/passage-notebook.md#reading-report)
+In the same menu, **Import files** lets you check a [reading report](../../capabilities/library/passage-notebook.md#reading-report)
 in TXT format before saving it as one private memo. For a folder of Markdown
 pages, choose a notebook under **Your notebooks** first. Open
 [Cite](../knowledge/cite.md) for CSL-JSON or RIS.
@@ -118,7 +118,7 @@ a correction in the [Wiki](../knowledge/wiki.md).
 ## Continue on another device
 
 Public entries and public chapters are readable signed out. [Sign in](../platform/accounts.md)
-to return to your Library and drafts. Check [what follows your account](../../accounts/device-sync.md#choose-what-to-carry)
+to return to your Library and drafts. Check [what follows your account](../../capabilities/accounts/device-sync.md#choose-what-to-carry)
 before changing devices. [Desktop](desktop.md) and [Mobile](mobile.md)
 open the same website in development apps. [REZICS Browser](browser.md) is a
 separate browser for working across many sites. Any supported browser can open REZICS.

@@ -41,7 +41,7 @@ callers and retained runs. No controller service is required to use the tools.
 
 - [Taskfile](../Taskfile.yml) exposes the [development stack](../docs/development/local-stack.md),
   telemetry, local data setup and focused workspace commands.
-- [Interface review](../docs/development/interface-review.md) explains design inventory,
+- [Interface review](../docs/design/interface-review.md) explains design inventory,
   Storybook, screenshots and review evidence.
 - [Kernel scripts](../services/kernel/scripts/README.md) cover SQL and generated bindings.
   [Release tooling](../tools/release/README.md) owns build and deployment commands.

@@ -1,12 +1,12 @@
 # Which jobs recur when people or systems change?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 A volunteer or integration can get the first result right and lose it at the next
 handover. These trials deliberately change one thing on the second visit. Public
 examples checked on 28 December 2026 show work people do elsewhere. The suggested
 buyers and trials are hypotheses. Use permitted examples in a development client.
-[Public release scope](../../scope.md#public-systems) still applies.
+[Public release scope](../../products/scope.md#public-systems) still applies.
 
 ## Keep a public resource useful
 
@@ -35,7 +35,7 @@ Each change needs another export and rebuild.
 found tutorial links pointing to missing headings. A training association could
 pay an editor to review its static Zone handbook before each intake.
 After replacing a section, save the guide and
-[check all pages as a guest](../../zones/configuration.md#check-a-whole-guide).
+[check all pages as a guest](../../capabilities/zones/configuration.md#check-a-whole-guide).
 Choose **Review guide links** and locate the missing heading in a local grid link.
 Use **Change link**, save and repeat in the same language.
 
@@ -51,7 +51,7 @@ A directory maintainer could sponsor familiar names in an existing development
 namespace. [Add an alias and make it primary](../../products/platform/paths.md#keep-an-old-link-working).
 A direct rename retires the old spelling.
 
-At the next release use the [Path client](../../paths.md#integrate-a-client)
+At the next release use the [Path client](../../capabilities/accounts/paths.md#integrate-a-client)
 to resolve both names to the same plugin ID. Try the same spelling in another
 catalogue. Stop if the client discards the namespace or if users need to
 [change an installation folder](https://github.com/obsidianmd/obsidian-developer-docs/issues/153).
@@ -133,7 +133,7 @@ Use [`review.ts claims`](../../../examples/agents/README.md#review-a-week-a-sour
 sought a last-update time. An artist row’s timestamp can miss related changes.
 A discography society might sponsor rotating checks of dated liner-note corrections.
 On a known Global Subject, a reader with `subject.report_source_update`
-can [report the public URL and displayed date](../../catalogue/sources.md#upstream-updates-on-subject-sources).
+can [report the public URL and displayed date](../../capabilities/catalogue/sources.md#upstream-updates-on-subject-sources).
 
 On the next shift give the editor two reports, a corrected credit and an unrelated
 page revision. Check that only the credit leads to a separate cited proposal.
@@ -147,9 +147,9 @@ describe parallel registers that reused numbers on different objects. A responde
 combined them in a spreadsheet. [Museum Development South West](https://southwestmuseums.org.uk/resources/marking-and-labelling-museum-objects/)
 flags duplicate numbering as a concern.
 
-For one complete small register, [import a permitted spreadsheet](../../knowledge/research-table.md#bring-in-a-spreadsheet)
+For one complete small register, [import a permitted spreadsheet](../../capabilities/knowledge/research-table.md#bring-in-a-spreadsheet)
 as new rows. Keep accession codes as text. Clear filters, then
-[check repeated codes](../../knowledge/research-table.md#find-repeated-text) across all
+[check repeated codes](../../capabilities/knowledge/research-table.md#find-repeated-text) across all
 departments. Compare two photos or shelf references. Keep `007` distinct from `7`.
 Give a registrar the numbered cases and review one correction on return. Leave
 identity and renumbering to the institution.
@@ -171,7 +171,7 @@ The credited spelling can differ from the person entry. Separately
 
 Try two writers with one display name. Change the intended account's handle and revisit
 [Following](../../products/community/follows.md#check-your-follows). Compare the reference on
-the current page. The old address [forwards for 30 days](../../accounts/identity.md#handles)
+the current page. The old address [forwards for 30 days](../../capabilities/accounts/identity.md#handles)
 and remains reserved to the same owner. Recover the right byline and follow independently.
 Where the link between names lacks evidence, leave it open. Matching labels cannot authorize
 a merge or disclosure of a pen name.
@@ -197,8 +197,8 @@ gazetteer if the team needs automatic identification for a given year.
 
 **Gated.** [A contractor wants to hand a Notion workspace to a client and leave](https://www.reddit.com/r/Notion/comments/1ykl46x/can_i_leave_a_tenant_that_ive_created/).
 Start in the client's workspace if possible. When a REZICS notebook stays with the
-team, an editor can [append handover instructions](../../knowledge/access.md#when-a-contributor-leaves).
-For one independent manual, the [owner departure pilot](../../knowledge/access.md#before-the-notebook-owner-leaves)
+team, an editor can [append handover instructions](../../capabilities/knowledge/access.md#when-a-contributor-leaves).
+For one independent manual, the [owner departure pilot](../../capabilities/knowledge/access.md#before-the-notebook-owner-leaves)
 is test-only. Check permission for a lasting copy. Review children and media left behind.
 
 Have a direct editor accept the file against the same revision, save the first change
@@ -333,8 +333,8 @@ or the contributor swaps the two paths. Keep the actual map edits in
 polled contributors about current and historical Spanish names for 120 municipalities.
 Their [evidence table](https://wiki.openstreetmap.org/wiki/ES:Galicia/an%C3%A1lisis_denominaciones_municipios)
 flags four of twelve Sangenjo hits as a street in Madrid. With Global editing
-access on an existing [area](../../catalogue/music.md#read-a-music-place-area-event-or-instrument),
-review the [Spanish aliases](../../catalogue/names.md#multilingual-subject-terms)
+access on an existing [area](../../capabilities/catalogue/music.md#read-a-music-place-area-event-or-instrument),
+review the [Spanish aliases](../../capabilities/catalogue/names.md#multilingual-subject-terms)
 while keeping the Galician label. A catalogue alias carries neither a usage
 period nor its own citation. Try two invented alternatives. Change one
 from current to historical with no change of spelling. Keep the evidence
@@ -350,7 +350,7 @@ a copy number can recur in missing book records. Use a small local list
 without patron details. Put the barcode in Source. Add Missing and Found
 as text dates. Leave Found empty until staff confirm a return.
 
-On Wednesday, [compare a new CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+On Wednesday, [compare a new CSV](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 which closes the first search for 00004 and starts a new one for the
 same copy a week later. Match on barcode and Missing together. The old
 shelf checks in Finding belong to the first search. Save and check the
@@ -369,13 +369,13 @@ becoming 876 audio files. One side can contain parts of two interviews.
 [California Revealed](https://californiarevealed.org/sites/default/files/2024-09/CA-R_PartnerQCGuidelines_AV.pdf#page=4) asks reviewers to listen for continuity.
 Try two interviews with two parts apiece. Keep side 7B, pieces 01 and 02
 distinct. Give each row a side in Source, a Piece code, interview title
-and a Play position. [Compare by side and piece](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+and a Play position. [Compare by side and piece](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 after a delivery switches the two endings. Totals still agree.
 
 Restore the titles and reverse playback within one interview. Reordering
 the file alone shows four unchanged records. Record the actual positions
 to expose both changes. With identical lines in two saved transcripts,
-[review the cited passages](../../knowledge/research-table.md#review-sources-across-records)
+[review the cited passages](../../capabilities/knowledge/research-table.md#review-sources-across-records)
 and their preceding text. If the headings changed places, choose the
 correct passage before updating. Listen again. Stop if the vendor's
 quality sheet is faster or if the pieces lack stable identifiers.
@@ -393,7 +393,7 @@ quantity after entering zero. The reports do not establish a cause.
 
 Keep the shelf count for a complete batch of at most 200 codes. Compare
 a tab-separated [Active Listings report](https://sellercentral.amazon.com/help/hub/reference/external/G200385890?local=en-US) against that count in
-[Research table](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+[Research table](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet).
 Use a distinct, permanent seller SKU for each copy. In
 [two sample listings](../../../examples/opportunities/README.md#check-two-used-book-listings),
 the same title and total hide both errors. Leave every change unchecked.

@@ -351,7 +351,7 @@ The design follows these inspected primary sources, read 2026-10-31:
   [publication contract](identity-epoch-contract.md), Store/admission/binding and their acquire/promote/
   pending/source-hold SQL; command `runCommand`/`fence.sql`; `identity-scope-types.ts`, scoped observations/public
   capture adapters and public Source binding/contract; Library `native-source-custody.ts`, finish/proof SQL and
-  `collection-source-native.ts`; `docs/library/collection-source.md`, `docs/filtered-lists.md` and Library owner requirements.
+  `collection-source-native.ts`; `docs/capabilities/library/collection-source.md`, `docs/capabilities/search/filtered-lists.md` and Library owner requirements.
   Native admission, cutover, home-binding, Source-support and Source-custody cases were read as required proof
   boundaries. Current capture/hold receipts provide provenance, not automatic inverse completeness or pre-arm.
 

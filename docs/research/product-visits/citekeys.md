@@ -1,6 +1,6 @@
 # Will a citation still point to the same printing after a rewrite?
 
-[Current contract](../../catalogue/overview.md#stable-passage-keys-for-pandoc)
+[Current contract](../../capabilities/catalogue/overview.md#stable-passage-keys-for-pandoc)
 
 **Use Cite for checked passages in a Pandoc draft when the sources are in
 the public catalogue.** Keep an established manuscript in its library manager

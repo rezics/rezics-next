@@ -6,7 +6,7 @@ Check the **whole query**, including rows excluded by a negative condition. Rech
 
 ## Indexed membership, current disclosure and convergence
 
-[Filtered lists](../../../../../docs/filtered-lists.md) owns the shared list contract. Search owns compilation,
+[Filtered lists](../../../../../docs/capabilities/search/filtered-lists.md) owns the shared list contract. Search owns compilation,
 preparation and freshness over existing OpenSearch/PostgreSQL machinery. Semantic supplies complete public facet
 projections and disclosure dependencies; Commerce owns owner-local private plans; Performance sets numeric budgets.
 State, labels, progress and holdings never enter public Search. Typed, parameterized SQL ranges and qualifiers
@@ -19,7 +19,7 @@ Readonly<{ kind: 'owner'; leaf: OwnerLeaf }>`; the plan exposes `leaves: Current
 `evaluate(values: readonly CurrentLeafMatch[]): RelationFacetMatch`. It shares the catalogue compiler's one
 three-valued AND/OR/NOT interpreter. Both accept already admitted, saved-expanded filters, reject remaining saved
 nodes and require one observation per deduplicated leaf. In addition to `true`, `false` and `not_proven`, only an
-admitted [holder count](../../../../../docs/search/conditions.md#conditions-and-resource-meaning) range with unit
+admitted [holder count](../../../../../docs/capabilities/search/conditions.md#conditions-and-resource-meaning) range with unit
 `1` accepts the internal `absent_count` observation. A current projection without a value makes each signed
 occurrence fail. An unresolved read still requires the ordinary readiness or restart handling.
 Wrong cardinality, holes and unsupported evidence reject even with a true OR branch; unknown under NOT stays
@@ -78,7 +78,7 @@ approximate/as_of labels nor zero/row-length substitutes repair privacy.
 
 ### Book title selection
 
-[Title grouping](../../../../../docs/search/conditions.md#book-title-results) runs on disclosed
+[Title grouping](../../../../../docs/capabilities/search/conditions.md#book-title-results) runs on disclosed
 Subjects before useful-page selection. Read complete current Work links for at most 20 distinct
 Editions per home per batch, with at most four batches in flight. Reuse an admitted Work from
 the window or probe the original predicate once for the missing IDs, at most one per Edition.
@@ -158,6 +158,6 @@ aliases lose disclosure and evidence immediately, then checks the refreshed engi
 Projection runs inside the existing bounded candidate and current-source pass; it adds no per-hit search or history scan. Limits are 128 zero-score field probes per query, three 128-character fragments per field and hit, every current public title, alias and description within 32 KiB scanned per hit, 256 KiB of engine evidence per page and 128 KiB of serialized evidence per page. An exceeded input byte budget makes evidence unavailable. For flat fields, a fragment must identify one current source value and language before it can produce a reason. A different unique fragment can still supply evidence when another is ambiguous. Validate the complete fragment, then publish up to eight spans per reason and three distinct reasons per hit.
 It does **not** establish immediate count privacy: general search totals and facet bucket counts can still include
 stale source subjects despite current hit/value checks. The initial Search public response omits all totals,
-including verified rating lower bounds. Unsafe engine totals and facet counts must be omitted under [Filtered lists](../../../../../docs/filtered-lists.md), without approximate/as_of, zero or row-length fallback. The immediate suppression authority remains
-[Deletion](../../../../../docs/deletion.md), whose immediate suppression requirement remains authoritative. The existing
+including verified rating lower bounds. Unsafe engine totals and facet counts must be omitted under [Filtered lists](../../../../../docs/capabilities/search/filtered-lists.md), without approximate/as_of, zero or row-length fallback. The immediate suppression authority remains
+[Deletion](../../../../../docs/capabilities/accounts/deletion.md), whose immediate suppression requirement remains authoritative. The existing
 relation-facet lower-bound behavior does not resolve general totals or bucket counts.

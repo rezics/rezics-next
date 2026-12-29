@@ -39,7 +39,7 @@ charges and [reconcile the held remainder](../../services/kernel/test/economy/al
 Check [operator authority and recovery](../../services/kernel/test/economy/inference-review-access.test.ts)
 for a timed-out request and a missing acknowledgement. In the
 [Wallet stories](../../apps/web/src/stories/commerce/economy/wallet-inference.stories.tsx), find the older
-request under review and return to the same statement. [Operating contract](../economy/inference.md)
+request under review and return to the same statement. [Operating contract](../capabilities/economy/inference.md)
 
 ## Spot and binary markets
 
@@ -49,7 +49,7 @@ request under review and return to the same statement. [Operating contract](../e
   observe depth while fills are pending. Vary total depth and same-price orders independently.
   The [served wallet and Spot case](../../apps/web/tests/native/economy-wallet-spot.host.test.ts)
   covers desktop and phone widths, native Auth, review, submission, cancellation and reopening receipts.
-- [Provision a test market](../economy/trading.md#private-binary-test-market) with a versioned asset,
+- [Provision a test market](../capabilities/economy/trading.md#private-binary-test-market) with a versioned asset,
   a configured source and two admitted accounts. Inspect [each participant’s receipt](../../services/kernel/test/economy/prediction-access.test.ts)
   and reject unfunded or unauthorized orders. Check [reciprocal consent](../../services/kernel/test/economy/prediction-orders.test.ts),
   cutoff, retry and atomic failure. [Settle](../../services/kernel/test/economy/prediction-settlement.test.ts)
@@ -57,7 +57,7 @@ request under review and return to the same statement. [Operating contract](../e
 
 ## Inventory and Market
 
-The [Inventory handoff](../inventory.md#try-the-handoff-in-development) starts with three copies, materials
+The [Inventory handoff](../capabilities/economy/inventory.md#try-the-handoff-in-development) starts with three copies, materials
 and separate payment credit. [Account access](../../services/kernel/test/economy/access.test.ts) covers classified
 positions and [Market access](../../services/kernel/test/economy/market-access.test.ts) follows exact copies.
 [Release intake](../../services/kernel/test/economy/release-item-intake.test.ts) distinguishes issuance from eligibility
@@ -72,7 +72,7 @@ buyer cost, proceeds and conservation. Check [seller states](../../apps/web/src/
 against the [installed client](../../apps/web/tests/economy-item-seller.test.ts).
 Free Launcher installation is independent.
 
-The [Market handoff](../economy/trading.md#timed-item-auction) uses one exact item generation, a test book and a
+The [Market handoff](../capabilities/economy/trading.md#timed-item-auction) uses one exact item generation, a test book and a
 buyer whose entire test points balance is already held. [Item custody](../../services/kernel/test/economy/item-custody.test.ts)
 proves the owner reservation across the offer deadline and repeats authenticated release against a later reservation.
 [Native Market](../../services/kernel/test/economy/market-native.test.ts) proves settlement from the original allocation

@@ -1,6 +1,6 @@
 # Native owner write sequence
 
-[Owner state-write order](../../../../docs/library/records.md#owner-state-write-order) owns behavior. This module owns the allocator ABI, private counter and sequence columns, and the integrated producers that stamp them.
+[Owner state-write order](../../../../docs/capabilities/library/records.md#owner-state-write-order) owns behavior. This module owns the allocator ABI, private counter and sequence columns, and the integrated producers that stamp them.
 
 The exact ABI is `allocateOwnerWriteSeq(tx: CommandTransaction, accountId: string): Promise<bigint>` from `owner-write-sequence.ts`. It requires a live native authorized execute body, that owner's account attribution and actual matching partition. Invalid routes, wrong homes and expired/copied transactions fail before SQL. This trusted helper supplies no permission or connection: commands retain ordinary owner admission/scopes and `shareAccount` before receipt lookup. Callers cannot select a sequence.
 

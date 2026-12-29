@@ -1,6 +1,6 @@
 # Library terminal participant boundary
 
-[Deletion](../../../../docs/deletion.md#account-erasure), the [Access consumer API](../access/erasure-contract.md#erasure-consumers)
+[Deletion](../../../../docs/capabilities/accounts/deletion.md#account-erasure), the [Access consumer API](../access/erasure-contract.md#erasure-consumers)
 and the [Library retention inventory](retention-inventory.md#retention-inventory) own policy. This contract describes the
 implemented registration and its deliberately incomplete proof. Whole-graph cleanup remains a launch gate.
 
@@ -63,7 +63,7 @@ call `acknowledgeErasure`. Empty local probes never establish those missing role
 For Follow, replaying an old activity after local erasure must leave the source absent and the count
 unchanged. The account fence and an empty local graph cover only that replay. The command receipt,
 outbox event, `library_follow_activity` delivery and `library.followActivityBackfill` continuations each
-need an exact role locator and terminal disposition under [shared history](../../../../docs/deletion.md#shared-history-participant).
+need an exact role locator and terminal disposition under [shared history](../../../../docs/capabilities/accounts/deletion.md#shared-history-participant).
 Keep the participant pending while any copy lacks this evidence. Deleting the event before delivery
 settles would remove the evidence needed to verify the consumer.
 

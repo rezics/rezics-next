@@ -1,6 +1,6 @@
 # Can a recording lead back to a second scene?
 
-[Current contract](../../catalogue/music.md#find-another-scene)
+[Current contract](../../capabilities/catalogue/music.md#find-another-scene)
 
 **Use REZICS for a credited take when the catalogue has the placement.** A listener can
 check the source of a second use, even when both uses appear in one episode. Keep a
@@ -63,6 +63,6 @@ by episode would lose the closing credits.
 Now remove the theatrical credit and leave only a track title on an album with the
 same performer. A researcher looking for leads should prefer broader song discovery.
 A listener checking the live take should see no theatrical placement until someone
-can [propose a sourced correction](../../catalogue/relationships.md#add-an-artist-or-correct-a-credit).
+can [propose a sourced correction](../../capabilities/catalogue/relationships.md#add-an-artist-or-correct-a-credit).
 This example tests the distinction with invented metadata. It gives no estimate of
 catalogue coverage or accuracy on either service.

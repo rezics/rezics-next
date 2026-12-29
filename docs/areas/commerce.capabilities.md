@@ -1,6 +1,6 @@
 # Commerce acceptance boundaries
 
-[Commerce](commerce.md) is closed. The [release boundary](../commerce.md#system-boundary-and-release-status)
+[Commerce](commerce.md) is closed. The [release boundary](../capabilities/economy/commerce.md#system-boundary-and-release-status)
 keeps purchase entry, provider ingress and financial operations inactive by default.
 For personal records, Collections and follows use [Library acceptance](library.capabilities.md).
 
@@ -36,7 +36,7 @@ order and the [actual benefit](../../services/kernel/src/commerce/README.md#what
 A seller, buyer and publisher may be different people. Anonymous and
 other-account reads must not reveal private orders or entitlements.
 
-Under the [Subject entry contract](../commerce.md#subject-purchase-entry),
+Under the [Subject entry contract](../capabilities/economy/commerce.md#subject-purchase-entry),
 an external shop link takes the reader to that host. It cannot issue a
 REZICS entitlement, start a REZICS charge or add a Library copy.
 A native offer review, where explicitly admitted in a fixture, likewise
@@ -116,8 +116,8 @@ separately from delivery deduplication.
 
 ## Incremental creator statements
 
-The [recorded money contract](../commerce.md#recorded-money-presentation)
-and [creator accounting](../commerce.md#private-creator-accounting-delivery)
+The [recorded money contract](../capabilities/economy/commerce.md#recorded-money-presentation)
+and [creator accounting](../capabilities/economy/commerce.md#private-creator-accounting-delivery)
 distinguish buyer payment, historical movement, current entitlement,
 attributed earnings, reserve, payability and external payment evidence.
 Preserve recorded units and sign. Unknown evidence stays unknown.
@@ -147,7 +147,7 @@ supplies an exact order policy before the terminal barrier. It distinguishes
 quantity-one orders and immutable terms, signed settlement, restricted
 retention before expiry, absence after committed purge and separate Access
 resolution. The fixture has no production default. Without an applicable
-policy the order phase remains pending. [Library lifecycle](../library/lifecycle.md)
+policy the order phase remains pending. [Library lifecycle](../capabilities/library/lifecycle.md)
 independently governs Entries, deleted episodes, labels, copies, sessions,
 Collections, follows and shared payloads.
 

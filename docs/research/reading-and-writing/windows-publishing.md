@@ -1,6 +1,6 @@
 # What can a returning reader still open after publication changes?
 
-[Current contract](../../knowledge/public-notebooks.md)
+[Current contract](../../capabilities/knowledge/public-notebooks.md)
 
 An author publishes **Field guide** (A) and **Tide table** (B) and keeps **Field notes** (C)
 private. A links to B. A reader saves the index, bookmarks B and leaves A open. The author
@@ -204,7 +204,7 @@ writer needs before sharing a correction.
 [route]: ../../../apps/web/src/routes/knowledge/series.tsx
 [workspace]: ../../../apps/web/src/knowledge/series/workspace.tsx
 [address]: ../../../apps/web/src/knowledge/series/address.ts
-[owner]: ../../knowledge-workspaces.md#writer-and-reader-experience
+[owner]: ../../capabilities/knowledge/README.md#writer-and-reader-experience
 [command]: ../../../services/kernel/src/content/knowledge-commands.ts
 [selection]: ../../../services/kernel/src/content/knowledge-public-exact-selection.sql
 [read]: ../../../apps/web/src/knowledge/public-read.ts
@@ -213,6 +213,6 @@ writer needs before sharing a correction.
 [paste]: ../../../apps/web/src/knowledge/public-reference.ts
 [reference]: ../../../apps/web/src/knowledge/reference-view.tsx
 [disclosure]: ../../../services/kernel/src/content/knowledge-disclosure.ts
-[meaning]: ../../knowledge/references.md#reference-and-mathematical-meaning
+[meaning]: ../../capabilities/knowledge/references.md#reference-and-mathematical-meaning
 [check]: ../../../apps/web/src/knowledge/research/evidence.ts
 [stories]: ../../../apps/web/src/stories/content/knowledge/public-notebook.stories.tsx

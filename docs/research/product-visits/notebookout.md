@@ -6,7 +6,7 @@
 leave a private notebook with a small part of the outline, open the second
 of two identically named notes from a link, and know what stayed behind.
 A citation that must still prove which passage was read needs the native
-[export and reference manifest](../../knowledge/references.md#copy-and-portable-export).
+[export and reference manifest](../../capabilities/knowledge/references.md#copy-and-portable-export).
 
 ## The choices other tools make
 
@@ -94,7 +94,7 @@ On the local routed Web example, an account admitted to ordinary notebook
 operations originally saw **Import folder** without the export action.
 The notebook title was missing too. Both depended on an unrelated pilot
 for collaboration. Read the title and the absence of installed grants
-from [owner metadata](../../knowledge/access.md#check-whether-a-notebook-is-shared) instead. On the same
+from [owner metadata](../../capabilities/knowledge/access.md#check-whether-a-notebook-is-shared) instead. On the same
 example the four manually selected texts matched all four extracted files
 byte for byte at both widths. With a new grant, a removed page or a changed
 revision, the second read withheld the text. The checks apply when the

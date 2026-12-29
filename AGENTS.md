@@ -4,13 +4,13 @@ Follow the maintainer, this file, owner docs, then accepted [decisions](https://
 One authority per topic. Replace adopted discussions with links in the same change.
 
 - **Design for AI-native development and [agent-native products](docs/architecture/agent-native.md).**
-  Give agents tools, docs, workflows and runtime APIs.
-  AI and humans have an equal voice. Judge by evidence. Roles set authority.
+  Provide tools, docs, workflows and APIs.
+  AI and humans are peers. Evidence and roles decide.
   All roles use the [project model](.codex/config.toml). Match reasoning to risk.
-- Start with [How REZICS works](docs/README.md) and the [owner](docs/development/ownership.md).
-  Trace an omitted case. Fix causes and callers. Escalate maintainer decisions only.
-  Design [complete operations at scale](docs/architecture.md#bounded-operations).
-  Use `bun run guide --path <file>` or `bun run guide <UI task>`.
+- Start with the [handbook](docs/README.md), [products](docs/products/README.md) and [owner](docs/development/ownership.md).
+  Trace a missed case. Fix causes and callers. Escalate maintainer decisions only.
+  Design [complete operations at scale](docs/architecture/scale.md#bounded-operations).
+  Use `bun run guide` with `--path <file>`, `products <job>` or a UI task.
   [Reuse decisions](docs/development/delivery.md#reuse-a-decision).
 - Follow [development](docs/development/README.md) and [agent conduct](docs/development/agent-conduct.md).
   Use [maximum efficiency](docs/development/delivery.md#maximum-efficiency-mode) on `dev`.
@@ -33,8 +33,8 @@ One authority per topic. Replace adopted discussions with links in the same chan
   Use `cf` for Cloudflare.
 - Use [BrowserOS](docs/development/README.md#interactive-browser) only for external sites.
   For UI use [frontend design](.agents/skills/rezics-frontend-design/SKILL.md),
-  [placement and components](docs/development/feature-design.md) and
-  [resumable review](docs/development/interface-review.md).
+  [placement and components](docs/design/README.md) and
+  [resumable review](docs/design/interface-review.md).
 - Follow [Kernel SQL](services/kernel/scripts/README.md#writing-kernel-sql).
   [Review tests](docs/development/verification.md#test-value) per behavior. Cover only missed defects.
   Remove obsolete, redundant and ineffective tests.

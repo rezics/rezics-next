@@ -6,9 +6,9 @@ const { id } = Astro.locals.starlightRoute.entry;
 const directory =
   id === 'engineering'
     ? 'pages'
-    : id === 'engineering/research'
+    : id === 'research'
       ? 'reports'
-      : id === 'engineering/development/performance'
+      : id === 'development/performance'
         ? 'measurements'
         : undefined;
 ---
@@ -25,7 +25,7 @@ const directory =
   )}
   <div
     class:list={[{ home: id === 'index' || id === 'products' }]}
-    data-pagefind-weight={id.startsWith('engineering/') ? undefined : 0.45}
+    data-pagefind-weight={id.startsWith('engineering/') ? 0.6 : undefined}
   >
     <slot />
   </div>

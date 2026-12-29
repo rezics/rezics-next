@@ -118,7 +118,7 @@ Each optional flag belongs to the proposed statement. Its role, frame, horizonta
 and zoom stay independent from other uses of the file. The API takes these as strings in `role`,
 `aspectRatio`, `focusX`, `focusY` and `zoom`. Each side of the ratio is an integer from 1 to 64.
 Focus ranges from 0 to 100 percent and zoom from 100 to 300 percent. Use the
-[image editor](../../../docs/catalogue/create.md#choose-images-for-different-placements) for additional crops of
+[image editor](../../../docs/capabilities/catalogue/create.md#choose-images-for-different-placements) for additional crops of
 an existing image. For a gallery preview, choose `rezics:galleryImage` and omit frame options.
 
 Both properties use the Content cover pipeline and require existing import and proposal permissions.

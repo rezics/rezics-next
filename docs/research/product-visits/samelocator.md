@@ -1,6 +1,6 @@
 # Why does page 10 need two footnotes but only one saved passage?
 
-[Current contract](../../catalogue/overview.md#chicago-print-book-notes)
+[Current contract](../../capabilities/catalogue/overview.md#chicago-print-book-notes)
 
 **Let the writer choose the later form on the original passage.** A paper
 can cite page 10 in notes 1 and 17. Storing page 10 twice would cost another

@@ -32,7 +32,7 @@ foreach ($name in @('minecraft-info','minecraft-workspace','novel-workspace','sh
     $public += "examples/launcher/extensions/$name/manifest.json"
 }
 foreach ($name in @('agent-sdk','commands','command-palette','extension-sdk','extension-dependencies','extension-trust','github-releases','mod-providers','minecraft-models','marketplace','plugin-architecture','workbench')) {
-    $public += "docs/launcher/$name.md"
+    $public += "docs/capabilities/launcher/$name.md"
 }
 foreach ($path in $public) { $entries[$path] = Join-Path $repo $path }
 foreach ($path in $entries.Values) {

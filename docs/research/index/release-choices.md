@@ -1,6 +1,6 @@
 # Which release did I choose?
 
-[Current contract](../../product-entries.md#follow-the-evidence-across-media)
+[Current contract](../../products/entries.md#follow-the-evidence-across-media)
 
 Two packages, downloads or model releases can share a name. Start with
 [the required package](#follow-a-language-pack), [the files for one release](#compare-two-downloads)

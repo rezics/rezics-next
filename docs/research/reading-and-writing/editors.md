@@ -1,8 +1,8 @@
 # What to reuse from existing editors
 
-[Current contract](../../editor.md)
+[Current contract](../../capabilities/creation/editor.md)
 
-These upstream examples address key bindings, selection, long documents and recovery. Use the [editor contract](../../editor.md) to find the implementation that owns each decision.
+These upstream examples address key bindings, selection, long documents and recovery. Use the [editor contract](../../capabilities/creation/editor.md) to find the implementation that owns each decision.
 
 ## References ranked by the job they solve
 

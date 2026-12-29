@@ -1,12 +1,12 @@
 # Which community jobs could start in REZICS?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 Start with a decision the group already has to repeat. Public sources and prices checked
 on 28 December 2026 document requests, workarounds and alternatives. Payers and return
 visits remain hypotheses.
 The proposed trials use existing REZICS records or invented examples. A route in source
-still needs [release admission](../../scope.md#public-systems). No trial needs ticketing,
+still needs [release admission](../../products/scope.md#public-systems). No trial needs ticketing,
 payments, private messaging or live data in a Zone.
 
 ## Choose what to discuss
@@ -62,10 +62,10 @@ With the [`games`](../../../examples/opportunities/worksheets.md#choose-a-check)
 tried one QR code. Visitors without phones lost access. Japan’s
 [Asuka Historical Museum](https://www.nabunken.go.jp/asuka/info/2022/04/post-396.html)
 added codes to existing panels for English, Chinese and Korean translations.
-Keep printed captions and offer a static [Zone page per room](../../zones/configuration.md#extend-a-guide)
+Keep printed captions and offer a static [Zone page per room](../../capabilities/zones/configuration.md#extend-a-guide)
 with translated notes for numbered works. Generate codes from the approved guest links. A gallery could pay for
 seasonal updates. Rename a page, retain its alias and scan the old print in two languages.
-[Check guest links](../../zones/configuration.md#check-a-whole-guide) separately.
+[Check guest links](../../capabilities/zones/configuration.md#check-a-whole-guide) separately.
 Reject a phone-only exhibit or a guide needing over 16 pages.
 
 With the [`labels`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, make a sheet of room codes from guest links. Test the print and each translation as a visitor.
@@ -74,10 +74,10 @@ With the [`labels`](../../../examples/opportunities/worksheets.md#choose-a-check
 
 **Direct.** [OpenStreetMap organizers](https://wiki.openstreetmap.org/wiki/Mapping_Party_Howto)
 copy wiki text for each mapping party. A returning coordinator can
-[duplicate a simple layout](../../zones/configuration.md#duplicate-a-layout)
+[duplicate a simple layout](../../capabilities/zones/configuration.md#duplicate-a-layout)
 in My Zones, replace meeting points, dates and equipment instructions privately,
 then publish. Only an eligible owner can copy. Site grants stay behind.
-If both outings appear in the [public directory](../../zones.md#public-directory),
+If both outings appear in the [public directory](../../capabilities/zones/README.md#public-directory),
 open the equipment section on each card and check the date.
 Ask a local association to compare setup time for its second outing with the wiki.
 Keep the wiki if joint editing matters more or any old directions survive.
@@ -170,7 +170,7 @@ if most fixes live off-site.
 
 **Direct.** [1Lib1Ref organizers](https://meta.wikimedia.org/wiki/The_Wikipedia_Library/1Lib1Ref/Resources/Organizers_Guide)
 prepare lists of articles missing citations. A library can hand five volunteers one
-Subject each. In [Sources → Coverage](../../catalogue/sources.md#citation-coverage),
+Subject each. In [Sources → Coverage](../../capabilities/catalogue/sources.md#citation-coverage),
 choose **No citations shown**, verify a credit and [propose a sourced correction](../../products/knowledge/wiki.md#correct-a-fact)
 where supported. Return to the proposal after review. Fund another drive only if
 participants can tell which exact claims gained visible support. A partial view cannot
@@ -183,7 +183,7 @@ Use [`review.ts claims`](../../../examples/agents/README.md#review-a-week-a-sour
 **Direct.** [MusicBrainz editors](https://community.metabrainz.org/t/accuracy-of-release-date-one-day-off-official-release-date/531749)
 report one-day discrepancies and weak sources. First rule out different markets or releases.
 For one existing entry, an authorized archive editor can compare Global with a
-[Realm’s editorial Context](../../catalogue/context.md#context-review). Adoption and
+[Realm’s editorial Context](../../capabilities/catalogue/context.md#context-review). Adoption and
 acceptance require separate rights. Test two cited dates, then correct Global.
 Can a second curator explain which local date changed through inheritance?
 An archive might fund recurring review only if one shared choice is insufficient.
@@ -212,7 +212,7 @@ Use [`review.ts roundup`](../../../examples/agents/README.md#review-a-week-a-sou
 
 **Direct.** A [FreshRSS reader](https://github.com/FreshRSS/FreshRSS/issues/4552#issuecomment-1235657528) saw hundreds of
 read items return as unread. Subscribe to maintainers who post release notes directly
-in REZICS. Mark openings read, then revisit [Changed](../../feeds.md#reading-queue)
+in REZICS. Mark openings read, then revisit [Changed](../../capabilities/community/feeds.md#reading-queue)
 before a support shift. Try one edit and one new post. A support lead can check them
 separately on the same browser. Skip this if the team needs external RSS ingestion,
 previous text or a shared sign-off.
@@ -232,9 +232,9 @@ and omission of replies rule out broad monitoring.
 describes using extra accounts to split topics. [LINUX DO readers](https://linux.do/t/topic/1172637)
 wanted to hide keywords within a section. One reported blocking over 80 terms.
 First ask whether the reader wants to return to the tournament. For a weekend fan,
-reserve its name on a [separate Home tab](../../feeds.md#keep-an-interest-separate)
+reserve its name on a [separate Home tab](../../capabilities/community/feeds.md#keep-an-interest-separate)
 with **Only here**. Check overlap with other tabs and revisit next weekend.
-For a reader who never wants the topic, try [Never show](../../feeds.md#give-a-direction).
+For a reader who never wants the topic, try [Never show](../../capabilities/community/feeds.md#give-a-direction).
 Following and Search stay independent. Avoid selling this as spoiler protection.
 
 ## Revisit a decision after an interruption
@@ -362,7 +362,7 @@ or automatic booking. A saved scenario creates none of these.
 puts spoilers in a separate section at the end. A theatre updating notes on tour can
 [publish a simple Zone](../../products/knowledge/zones.md#make-a-site) with general access
 information first and an optional page under a neutral name. Try the
-[authored pages](../../zones/configuration.md#find-or-start-a-site) as a guest after a staging
+[authored pages](../../capabilities/zones/configuration.md#find-or-start-a-site) as a guest after a staging
 change. Check the home page, navigation and search previews for accidental disclosure.
 
 Both pages are accessible. This is a reading choice. Keep the PDF if the second page leaks the
@@ -390,7 +390,7 @@ answer in a support guide, open the saved exact reply and
 Find the disputed instruction in both versions. Check separately which revision is selected.
 The [discussion author or a moderator](../../products/community/posts.md#accept-a-reply)
 can make the choice where enabled. Cite the exact wording and retain its credit.
-For advice on a printing, [name the edition separately](../../catalogue/community.md#subject-discussion-and-questions).
+For advice on a printing, [name the edition separately](../../capabilities/catalogue/community.md#subject-discussion-and-questions).
 The address cannot tell the recipient which printing prompted the visit.
 
 Next shift, reverse one instruction while leaving the selection alone. Can the volunteer
@@ -402,8 +402,8 @@ Inspect link destinations separately. Keep ordinary revision history if the sele
 **Direct.** A [support organizer](https://meta.discourse.org/t/search-before-posting/141170)
 asking for compulsory search had missed an earlier discussion of that very feature.
 From **No visible replies**, start a question about a fixed Subject in a public Realm.
-Try both an [empty result](../../realm-classification.md#start-from-an-empty-selection)
-and a [page of unrelated questions](../../realm-classification.md#ask-from-a-populated-selection).
+Try both an [empty result](../../capabilities/community/realm-classification.md#start-from-an-empty-selection)
+and a [page of unrelated questions](../../capabilities/community/realm-classification.md#ask-from-a-populated-selection).
 With directory access, choose [Find questions](../../../apps/web/src/threads/authoring.md#look-for-an-earlier-question)
 to search across sections. Submit a distinctive phrase. The draft body stays out of the request.
 
@@ -419,12 +419,12 @@ if automatic prompts matter.
 
 **Direct.** A [Japanese template seller](https://note.com/noble_moraea6991/n/nbdbd511815ab)
 found unfinished products and review notes by walking a shared site while signed out.
-For the next event, [review all the saved pages](../../zones/configuration.md#save-and-recover)
+For the next event, [review all the saved pages](../../capabilities/zones/configuration.md#save-and-recover)
 of the private Zone at the visibility decision. Put shift notes on a separate private site.
 An unlisted guide still accepts visitors with the link.
 
 Ask a volunteer to catch a harmless staff page before widening access. Repeat the
-[guest checks](../../zones/configuration.md#check-a-whole-guide) after publication.
+[guest checks](../../capabilities/zones/configuration.md#check-a-whole-guide) after publication.
 Saving a correction on a public guide changes the live copy. Compare
 [Google Sites](https://support.google.com/sites/answer/97934?hl=en) if the team needs
 a separate draft while the previous version stays up.
@@ -435,7 +435,7 @@ a separate draft while the previous version stays up.
 saw phone and desktop edits overwrite one another in the page history. Open a private
 simple Zone guide in two editors with permission. Correct the departure time in one.
 In the other, append the return route and save. In the first, [review the changed
-pages](../../zones/configuration.md#save-and-recover). Choose **Use reviewed pages**.
+pages](../../capabilities/zones/configuration.md#save-and-recover). Choose **Use reviewed pages**.
 Check both journeys before saving privately. The original structure must be unchanged.
 
 Repeat with two edits to the same page. Copy the desired wording before choosing a
@@ -448,7 +448,7 @@ regularly write the same paragraph together.
 joined the early entry line and had to start again. The
 [organizer's instructions](https://comiket.co.jp/info-a/C102/C102EntryTicket.html)
 distinguish those tickets. For a small event with a public text guide, use
-[Find in guide](../../zones/reading.md#find-a-passage-in-a-guide) from the wrong page.
+[Find in guide](../../capabilities/zones/reading.md#find-a-passage-in-a-guide) from the wrong page.
 Search the admission phrase in the displayed language. Compare the page paths and
 paragraphs before copying a section link.
 
@@ -462,9 +462,9 @@ live instructions.
 **Direct.** [Carpentries trainers](https://github.com/carpentries/trainers/discussions/95)
 reported chasing trainees who received a link to one episode. Preparing only that
 segment could mean rescheduling. For a short workshop,
-[order two to four published notes](../../knowledge/public-notebooks.md#choose-the-reading-order)
+[order two to four published notes](../../capabilities/knowledge/public-notebooks.md#choose-the-reading-order)
 the team has permission to share. At the exercise, choose
-[Include notebook order](../../knowledge/public-notebooks.md#read-and-cite-one-note).
+[Include notebook order](../../capabilities/knowledge/public-notebooks.md#read-and-cite-one-note).
 Check every title before copying. A standalone link loses the sequence.
 
 Next rehearsal, ask a volunteer to teach a different section. Keep the ordinary lesson
@@ -520,7 +520,7 @@ dropping C would leave only ¥100 for the unpriced book. Ask first.
 A zero-price handout belongs in the known count.
 
 Try one Sold out and one Bought entry for two people seeking the same title.
-Check [the remaining list](../../knowledge/research-table.md#reconcile-totals) and
+Check [the remaining list](../../capabilities/knowledge/research-table.md#reconcile-totals) and
 Spent today separately. Let one person keep the record. There is no live shared
 reservation or automatic budget decision. Use paper when reception is unreliable.
 
@@ -552,7 +552,7 @@ moves tracking into a moderator copy. It warns against dropping contributors on
 the strength of one late check-in. [Google Forms](https://support.google.com/docs/answer/139706?hl=en)
 already exports responses. Keep the linked sheet if it settles the question.
 
-A moderator can reserve one private [table](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+A moderator can reserve one private [table](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 per issue. Give each promised piece a code, including separate codes for two
 pieces by the same artist. Pair it with the round as text. Map a short update
 from an authorised CSV with just those three columns. Leave contact details,
@@ -637,9 +637,9 @@ from a position.
 numbers music and checks for missing originals. On rented music
 [Millennial Music Publishing](https://millennialmusicpublishing.com/orchestral-rental-agreement/)
 lists $75 per missing part for large symphonic works and $15 otherwise.
-[Import expected copies](../../knowledge/research-table.md#bring-in-a-spreadsheet)
+[Import expected copies](../../capabilities/knowledge/research-table.md#bring-in-a-spreadsheet)
 into a Research table with the set in Source and the copy code in a text
-property. Save the file. [Compare a later return](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+property. Save the file. [Compare a later return](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 using both keys. Try 13 rows. Repeat A/T1 in place of B/T1, then reverse
 the swap on the second occasion. Check repeated and absent keys together.
 Look in the folders before contacting anyone. Keep a two-column lookup
@@ -651,7 +651,7 @@ if the librarian catches both as quickly. Use at most 200 copies.
 asks chairs to combine applications and allow for transitions in about
 45–50 minutes. Use one Research table row per performance. A duet takes
 one row. Add Programme as a choice and Seconds as a count including
-changeover. In [Totals](../../knowledge/research-table.md#reconcile-totals)
+changeover. In [Totals](../../capabilities/knowledge/research-table.md#reconcile-totals)
 summarize Seconds by Programme. Open **Blank** to find missing durations.
 Zero counts as known. Twelve four-minute slots total 48 minutes. Add the
 three minutes for the duet on row 13 to reach 51. Save and reopen before
@@ -701,7 +701,7 @@ allows several short reads in return for a longer one.
 
 For a voluntary exchange, keep the stories where they are. In Notes → Research table,
 record each chapter code, Reader as a single choice and Words as a count.
-[Summarize Words by Reader](../../knowledge/research-table.md#reconcile-totals).
+[Summarize Words by Reader](../../capabilities/knowledge/research-table.md#reconcile-totals).
 Try two invented sets of thirteen. Both totals show 40,000 but one group has a blank.
 Next week fill in 10,000 on the last row. Can the host spot the difference before
 anyone agrees? Ask about feedback separately. Keep the existing sheet if it catches
@@ -720,11 +720,11 @@ Check the actual call first.
 
 After judging, use fourteen invented application codes in Source. Add Person as text
 and Role and Offer as choices. Filter to Main. In **Totals** check
-[repeated person codes](../../knowledge/research-table.md#find-repeated-text)
+[repeated person codes](../../capabilities/knowledge/research-table.md#find-repeated-text)
 across all roles. Resolve A's writing and illustration offers. Keep B's page
 assignment and merchandise backup.
 
-When someone withdraws, ask B again. [Match a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+When someone withdraws, ask B again. [Match a revised CSV](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by application code to change just the two merchandise rows. Matching by person blocks B.
 Stop if B loses the page, identities leak or the original roster with
 [COUNTIFS](https://support.google.com/docs/answer/3256550) works as well.
@@ -741,7 +741,7 @@ instead saw translation alone. [Sidecard](https://www.sidecard.co.uk/guides) hel
 For two shows of one title, keep an approved table with the show code in
 Source, Copy and Onscreen as text. Save a private copy of the plan.
 
-[Compare projection's report](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+[Compare projection's report](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by show code. First substitute the translation-only copy for the evening.
 Then check a replacement against the original plan. A new Copy and an empty
 Onscreen still need a check. **Rows with blank cells** identifies a retained
@@ -775,11 +775,11 @@ With the [`audio`](../../../examples/opportunities/worksheets.md#choose-a-check)
 found the band advertised a month early. Try two dates at one venue.
 Give each show three records with a show code in Source and text for
 Outlet, Booked and Listed. Record the band page, venue and poster.
-Move only the second date. [Compare new observations](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+Move only the second date. [Compare new observations](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by code and outlet. Send the new observations to a fresh text field.
 Leave one venue date empty and one poster absent on the first show.
 
-After reopening, [compare Booked with the new field](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+After reopening, [compare Booked with the new field](../../capabilities/knowledge/research-table.md#compare-two-fields-in-each-record).
 The second venue listing is wrong. Two other observations are unknown.
 Confirm all three in person or on the original page. Keep the band's sheet
 or [Bandsintown review](https://help.artists.bandsintown.com/en/articles/7048779-imported-events) if as quick.
@@ -825,7 +825,7 @@ show or if the marked book resolves the question faster.
 [QLab cue numbers](https://qlab.app/docs/v5/fundamentals/workspace/#cue-number) can be reassigned. Use unique text codes in
 two complete, flat running orders. Keep both exports in show order. Use the computed preceding cue
 or record an After column for a table-only comparison.
-[Compare the second file by Source](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+[Compare the second file by Source](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 in a temporary table. A–B–C–D becomes A–C–B–D. D stays fourth but
 now follows B. Rehearse that join.
 
@@ -848,7 +848,7 @@ only need its paper list.
 Use [two Sundays](../../../examples/opportunities/follow-up/README.md#a-substitute-on-sunday)
 in a temporary table. Compare a change by date and slot. A player who
 covered S3 last week volunteers again. On a disposable copy apply
-the change and check [repeated pairs](../../knowledge/research-table.md#find-repeated-text)
+the change and check [repeated pairs](../../capabilities/knowledge/research-table.md#find-repeated-text)
 across **all** records. Date with slot is clear. Date with player catches
 P09 at both S3 and S8. Undo the change.
 
@@ -866,7 +866,7 @@ reported waiting for two stories while no requests needed a writer.
 Keep assignments in the exchange inbox.
 
 Open the [three invented requests](../../../examples/opportunities/follow-up/README.md#one-vacancy-and-two-undelivered-stories)
-in a [private table](../../knowledge/research-table.md#keep-a-working-table).
+in a [private table](../../capabilities/knowledge/research-table.md#keep-a-working-table).
 A writer withdraws. An extra gift is offered. A different writer
 receives confirmation. Reopen both views before the moderator calls
 for help. One vacancy remains, but it has moved from P8 to P7.

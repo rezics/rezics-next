@@ -1,6 +1,6 @@
 # Which count did Robin correct?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 One writer saved two copies of *Weekend survey* at the same minute. The first two
 paragraphs match. One ends on the north bank, the other on the south bank.

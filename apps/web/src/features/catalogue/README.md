@@ -1,6 +1,6 @@
 # Catalogue creation
 
-[Choose a catalogue change](../../../../../docs/catalogue-editing.md) and check the
+[Choose a catalogue change](../../../../../docs/capabilities/catalogue/catalogue-editing.md) and check the
 [acceptance cases](../../../../../docs/areas/semantic.capabilities.md) for the same Subject and Context.
 
 ## Returning to a recovered proposal
@@ -476,7 +476,7 @@ The [Album story](../../stories/catalogue/albums/album-current-visit.stories.tsx
 from the profile view. The [Game story](../../stories/catalogue/games/game-current-visit.stories.tsx)
 types statements with the generated `SubjectRead`.
 
-In [Recipe](../../../../../docs/catalogue/recipes.md#original-recipe-composition-and-correction),
+In [Recipe](../../../../../docs/capabilities/catalogue/recipes.md#original-recipe-composition-and-correction),
 keep field meaning, term and row returns local. Show the validated `DocumentBody`, language and licence
 once per supplied side. Show originality only when proposed. Retain evidence IDs and fallback languages.
 `recipeEvidenceChanges` compares current and proposed groups independently, including replacements and
@@ -507,7 +507,7 @@ Open subject link. Retrying that read never sends another creation.
 
 ### Album editions
 
-Keep album facts independent of [edition checks](../../../../../docs/catalogue/music.md#imported-albums-and-their-editions).
+Keep album facts independent of [edition checks](../../../../../docs/capabilities/catalogue/music.md#imported-albums-and-their-editions).
 Next and Previous retain one admitted page, one pending request and eight prior addresses with opaque tokens.
 Previous rereads its address. On continuation failure mark the retained page and retry only that address.
 Clear withheld or invalid results without retry. Preserve native order, continuation and freshness on sparse
@@ -533,6 +533,6 @@ review, continuation, reconciliation and completion. Check installation, grants,
 
 ### Follow a quotation
 
-Use `catalogueEntries.quotations` for [quotation links](../../../../../docs/catalogue/text.md#read-an-admitted-quotation).
+Use `catalogueEntries.quotations` for [quotation links](../../../../../docs/capabilities/catalogue/text.md#read-an-admitted-quotation).
 Graph inspection keeps an exact return when admitted. If the combined address exceeds its limit, offer a
 [general visit](../../../tests/quotation-public-entry.test.tsx).

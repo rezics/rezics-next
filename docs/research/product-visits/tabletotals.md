@@ -1,6 +1,6 @@
 # Which crossing accounts for the passenger total?
 
-[Current contract](../../knowledge/research-table.md#reconcile-totals)
+[Current contract](../../capabilities/knowledge/research-table.md#reconcile-totals)
 
 **Count the matching logs first.** A researcher comparing ferry manifests
 has checked two records for a status change. The board shows the first
@@ -71,7 +71,7 @@ illustrates why erasing the extra rows would lose information. Two objects can c
 one number. Conversely, one printing can be cited on many rows.
 
 Try [Unread logs](../../../apps/web/src/stories/content/knowledge/research-table.stories.tsx).
-In **Totals**, choose Title and follow [Rows with repeats](../../knowledge/research-table.md#find-repeated-text).
+In **Totals**, choose Title and follow [Rows with repeats](../../capabilities/knowledge/research-table.md#find-repeated-text).
 Compare the sources behind the same title on records 1, 13 and 14. Check the second
 page of the table before concluding a title is unique. Change one title, check
 which records still agree and undo. **Current results** compares the filtered set.

@@ -1,8 +1,8 @@
 # Where to draw a boundary when a capability disappears
 
-[Current contract](../../product-model.md)
+[Current contract](../../products/model.md)
 
-Remove one capability and ask what the reader can still establish. Then change a fact and identify who can correct it. These are useful checks on a proposed [module boundary](../../architecture.md#modules-and-boundaries).
+Remove one capability and ask what the reader can still establish. Then change a fact and identify who can correct it. These are useful checks on a proposed [module boundary](../../architecture/scale.md#modules-and-boundaries).
 
 ## A leaderboard with no runner
 
@@ -12,7 +12,7 @@ submissions, a possible duplicate source, and two incompatible comparisons. A si
 submissions cannot answer how many independent sources support the result.
 
 An index can still resolve the release and show its relationships when no runner is installed.
-The [benchmark owner](../../benchmarks.md) can preserve the source, conditions and disputed
+The [benchmark owner](../../capabilities/benchmarks.md) can preserve the source, conditions and disputed
 values. An analysis can state which observations it included and return to each record.
 Stopping execution removes the ability to start another run. It cannot turn a submitted value
 into an independently verified measurement.
@@ -40,7 +40,7 @@ to each included row. The result describes the stated window.
 
 Remove access to the curator’s list. A count derived for that reader cannot become a public
 publisher statistic. A later public query needs its own population and admission. This is the
-same [analysis rule](../../entity-analysis.md) as for reports about model releases.
+same [analysis rule](../../capabilities/catalogue/entity-analysis.md) as for reports about model releases.
 
 ## A practical split
 

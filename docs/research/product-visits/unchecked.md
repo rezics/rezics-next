@@ -1,6 +1,6 @@
 # What still needs doing at the river?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 The North bank survey lists three calls to Robin. Two are identical
 instructions under the dawn ferry and one belongs to the dusk ferry. In

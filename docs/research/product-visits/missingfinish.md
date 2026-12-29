@@ -1,7 +1,7 @@
 # Which four finishes are missing?
 
-[Current contract](../../library/reported-year-summary.md#coverage-installation-and-lifecycle)
-· [Private diary windows](../../library/consumption-diary.md#web-window-navigation)
+[Current contract](../../capabilities/library/reported-year-summary.md#coverage-installation-and-lifecycle)
+· [Private diary windows](../../capabilities/library/consumption-diary.md#web-window-navigation)
 · [History and correction](../../../apps/web/src/library/activity/private-diary/README.md#reviewing-missing-finish-dates)
 
 A reader sees four missing finish dates while checking a yearly goal. Opening that year will

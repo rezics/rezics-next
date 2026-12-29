@@ -1,6 +1,6 @@
 # Can I try another release without losing yesterday’s decision?
 
-[Current contract](../../benchmarks.md#decision-sheet)
+[Current contract](../../capabilities/benchmarks.md#decision-sheet)
 
 A timetable editor has compared two releases for extraction, station name translation
 and latency. A third release appears under the same display name as the second.

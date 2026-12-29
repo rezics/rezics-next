@@ -2,7 +2,7 @@
 
 [Auth service](README.md) · [`automated-account-transport`](src/automated-account-transport.ts) · [`automated-operator-transport`](src/automated-operator-transport.ts) · [`operator-session-transport`](src/operator-session-transport.ts) · [`key-credentials`](src/key-credentials.ts)
 
-An operator selects an actor through a fresh human session. [Transfer](management.md#review-an-operator-transfer), session opening, key installation and [publishing authority](../../docs/accounts/access.md#shared-publishing) are separate decisions.
+An operator selects an actor through a fresh human session. [Transfer](management.md#review-an-operator-transfer), session opening, key installation and [publishing authority](../../docs/capabilities/accounts/access.md#shared-publishing) are separate decisions.
 
 ## Operated actor creation transport
 
@@ -264,5 +264,5 @@ dedicated registered ES256 key naming its current operator relation version, and
 The normal credential stage, approval, apply and destructive-change barriers own enrollment and removal.
 Auth validates the public thumbprint on enrollment and rechecks the operator version when creating a session.
 Transfer revokes sessions. A publisher key cannot sign in to another client. The profile cannot issue a
-`requested_by` bearer. The [publishing grant](../../docs/accounts/access.md#shared-publishing) is evaluated
+`requested_by` bearer. The [publishing grant](../../docs/capabilities/accounts/access.md#shared-publishing) is evaluated
 separately by Access for each selected command. See [deployment setup](../../packages/client/README.md#automated-publisher-setup).

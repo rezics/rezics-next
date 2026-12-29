@@ -2,10 +2,10 @@
 
 These briefs describe outcomes, owners, dependencies and acceptance criteria. A capabilities
 file records the cases used by a particular area. Some are consumed directly by the release tools.
-[Public scope](../scope.md) determines availability. See [how products fit together](../product-model.md)
+[Public scope](../products/scope.md) determines availability. See [how products fit together](../products/model.md)
 for journeys that use several areas.
 
-For any operation over growing data, use the [complete operation](../architecture.md#bounded-operations)
+For any operation over growing data, use the [complete operation](../architecture/scale.md#bounded-operations)
 as the unit of acceptance. Include the caller who loses the fast path. Link the owner's cost and
 record any unserved case here in the relevant brief. [Performance](performance.md#large-data-acceptance)
 owns deployment evidence.

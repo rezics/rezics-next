@@ -1,6 +1,6 @@
 # A thought interrupted by a trip to another memo
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 Follow [Check another memo while writing](../../products/personal/knowledge.md#check-another-memo-while-writing)
 to try the interruption and return.

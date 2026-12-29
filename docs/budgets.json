@@ -42,11 +42,6 @@
       "bytes": 40000
     },
     {
-      "path": "docs/development/design/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
       "path": "docs/development/checks/*.md",
       "kind": "file",
       "bytes": 40000
@@ -62,22 +57,7 @@
       "bytes": 40000
     },
     {
-      "path": "docs/accounts/**/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
       "path": "docs/architecture/**/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
-      "path": "docs/economy/**/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
-      "path": "docs/zones/**/*.md",
       "kind": "file",
       "bytes": 40000
     },
@@ -93,21 +73,6 @@
     },
     {
       "path": "scripts/performance/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
-      "path": "docs/knowledge/**/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
-      "path": "docs/catalogue/**/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
-      "path": "docs/launcher/**/*.md",
       "kind": "file",
       "bytes": 40000
     },
@@ -133,16 +98,6 @@
     },
     {
       "path": "scripts/docs/**/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
-      "path": "docs/library/**/*.md",
-      "kind": "file",
-      "bytes": 40000
-    },
-    {
-      "path": "docs/search/**/*.md",
       "kind": "file",
       "bytes": 40000
     },
@@ -200,6 +155,26 @@
       "path": ".temp/**",
       "kind": "file",
       "bytes": 0
+    },
+    {
+      "path": "docs/design/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/operations/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/engineering/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/capabilities/**/*.md",
+      "kind": "file",
+      "bytes": 40000
     }
   ]
 }

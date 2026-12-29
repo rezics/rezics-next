@@ -53,7 +53,7 @@ to release the addition separately.
 
 ## Ordered selection model
 
-The [ordered forest](../../../../docs/knowledge/outline.md#shared-versioned-outline-primitive)
+The [ordered forest](../../../../docs/capabilities/knowledge/outline.md#shared-versioned-outline-primitive)
 supplies the index algorithms. Content owns occurrence identity, target values and authority.
 Every revision must commit with a [descriptor](hosted-version-revision.ts) for the exact
 route, catalogue, generation, kind and sequence. Structure revisions select draft snapshots.

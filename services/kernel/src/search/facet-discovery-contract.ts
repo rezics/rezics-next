@@ -1,4 +1,4 @@
-/** Adopted wire only; docs/search/facets.md owns semantics. Not the current service types or runtime validation. */
+/** Adopted wire only; docs/capabilities/search/facets.md owns semantics. Not the current service types or runtime validation. */
 export type FacetDiscoveryRequestedFacet = {
   property: string;
   /** Integer 1..20; omitted means 10. */

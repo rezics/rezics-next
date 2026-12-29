@@ -1,12 +1,12 @@
 # Check what survives a change to the Library
 
-[Library acceptance](../library.capabilities.md) · [Personal records](../../library/records.md) ·
-[Profiles](../../library/profile-consumers.md) · [Lifecycle](../../library/lifecycle.md)
+[Library acceptance](../library.capabilities.md) · [Personal records](../../capabilities/library/records.md) ·
+[Profiles](../../capabilities/library/profile-consumers.md) · [Lifecycle](../../capabilities/library/lifecycle.md)
 
 ## Independent personal facts and Library presence
 
 Start with a real Subject and a current authorized account. Change one fact at a time. Read the
-surviving records and [Everything](../../library/collections.md#built-in-membership) immediately after
+surviving records and [Everything](../../capabilities/library/collections.md#built-in-membership) immediately after
 each write. Include a different owner partition, a stranger, anonymous, suspended and terminal
 callers. Check unauthorized requests independently of stale revisions and removed Subjects.
 
@@ -17,22 +17,22 @@ callers. Check unauthorized requests independently of stale revisions and remove
   nonempty annotation or reviewed source observation. Confirm continued presence when only one
   supporting fact survives. A label definition, empty shell, follow, curated occurrence, unsupported
   state or published snapshot alone cannot introduce a record.
-- **Private labels.** A [label assignment](../../library/labels.md) creates no state, session, holding,
+- **Private labels.** A [label assignment](../../capabilities/library/labels.md) creates no state, session, holding,
   follow or entitlement. Verify independent changes in both directions. A label or private note
   must remain concealed on a publicly visible work. Keep ordinary label and curated edits available
   even without a profile.
-- **Holdings.** Give the owner several [Copies](../../library/copies.md) of one edition. Change the
-  status or [loan](../../library/loans.md) of one and remove another. Preserve independent records
+- **Holdings.** Give the owner several [Copies](../../capabilities/library/copies.md) of one edition. Change the
+  status or [loan](../../capabilities/library/loans.md) of one and remove another. Preserve independent records
   and [progress](progress.md). No copy or payment grants access to the underlying work.
-- **Annotations and observations.** Create, read, correct and clear [private notes and priority](../../library/entry-annotations.md).
-  Review [provider evidence](../../library/entry-provenance.md) per field, including privacy, partial
+- **Annotations and observations.** Create, read, correct and clear [private notes and priority](../../capabilities/library/entry-annotations.md).
+  Review [provider evidence](../../capabilities/library/entry-provenance.md) per field, including privacy, partial
   dates, offset timestamps and corrections. Do not manufacture a state. Check separate revisions,
   account isolation, source retries and refusal of stale or duplicate changes. Include removal of
   retained source rows at account purge.
-- **Selected correction.** [Bind a selected note or priority change](../../library/entry-selected-correction.md)
+- **Selected correction.** [Bind a selected note or priority change](../../capabilities/library/entry-selected-correction.md)
   to exact Subjects, Entry incarnation, Entry revision, annotation revision and review epoch. Cancel
   after partial application. Completed effects stay intact and a replay cannot repeat them.
-  [Provider metadata](../../library/import-entry-metadata.md) uses explicit confirmation per field
+  [Provider metadata](../../capabilities/library/import-entry-metadata.md) uses explicit confirmation per field
   and the same native annotation and provenance commands.
 
 Use the [Library and label suites](../library.capabilities.md#native-acceptance-register) and
@@ -46,7 +46,7 @@ bun run --cwd services/kernel check test/library/entry-personal.test.ts \
 
 ### Consolidate selected labels
 
-Exercise [review and consolidation](../../library/label-consolidation.md) with up to 16 explicit
+Exercise [review and consolidation](../../capabilities/library/label-consolidation.md) with up to 16 explicit
 assignments and four per page. Verify the 15-minute lifetime and eight unexpired plans per owner.
 Check the generated review, confirm, apply, retry, cancel and result calls.
 
@@ -86,7 +86,7 @@ rollback and an unprofiled Subject.
 
 ### Correct a previously recorded state
 
-Open the exact owner-only [state history](../../library/entry-state-history.md), follow continuation
+Open the exact owner-only [state history](../../capabilities/library/entry-state-history.md), follow continuation
 and review a before-state. Change the current incarnation, revision and active profile one at a
 time. A valid restore is a fresh guarded edit against the live Entry. Verify retention, conflicts,
 account purge and refusal when the old meaning is no longer admitted for a fresh write.
@@ -97,7 +97,7 @@ bun run --cwd services/kernel check test/library/personal-http.test.ts test/libr
 
 ## Exact Undo and complete terminal cleanup
 
-[Shared deletion](../../deletion.md) · [Library custody](../../library/lifecycle.md#what-survives-account-erasure)
+[Shared deletion](../../capabilities/accounts/deletion.md) · [Library custody](../../capabilities/library/lifecycle.md#what-survives-account-erasure)
 · [Account graph](../accounts/lifecycle.md#terminal-erasure)
 
 ### Undo a removal
@@ -123,7 +123,7 @@ bun run --cwd services/kernel check test/library/entry-lifecycle-command.test.ts
 Confirm with fresh authentication and typed input. Pause workers and verify the immediate read and
 write fence. With a real owner, another user and the pre-deletion bearer, exercise private Entries,
 labels, sessions, copies, reports, imports, follow data and public or private Collections. Preserve
-eligible public attribution only under [visibility and deletion policy](../../library/lifecycle.md).
+eligible public attribution only under [visibility and deletion policy](../../capabilities/library/lifecycle.md).
 
 Each copied publication receipt, event and staged workflow records the actual owner and only proved
 current or restored initiator identities. Hold the History erasure fence in the same command transaction.

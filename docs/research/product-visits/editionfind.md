@@ -50,7 +50,7 @@ checkpoints. Preserve the order and check only the reader’s next choice.
 
 - **Find the Work.** [Books](../../../apps/web/src/books/catalogue/README.md#discovery-and-reading)
   sends a title and type to Search. An ISBN follows its own exact lookup.
-  [Catalogue lists](../../book-discovery.md#choosing-a-printing-in-a-zone) can
+  [Catalogue lists](../../capabilities/catalogue/book-discovery.md#choosing-a-printing-in-a-zone) can
   distinguish repeated titles with descriptions or short identifiers. Choose
   the actual Work before searching its Editions.
 - **Choose a scope.** The [linked search](../../../apps/web/src/features/catalogue/literary-reader/linked-edition-search.tsx)

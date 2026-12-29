@@ -110,7 +110,7 @@ development. Auth's response returns unchanged, without page headers.
 ## App directory
 
 The Account home and [developer console](developers.md) link to `/apps`. Anyone can browse reviewed
-[Sign in with REZICS](../../docs/accounts/clients.md#sign-in-with-rezics) apps that opted into publication. Read
+[Sign in with REZICS](../../docs/capabilities/accounts/clients.md#sign-in-with-rezics) apps that opted into publication. Read
 one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the returned cursor even
 if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
 with a representative platform, the service origin, homepage, privacy policy and support. A team listing
@@ -133,7 +133,7 @@ share account details or change permissions. Personal connections remain in Secu
 
 On `/connect/authorize`, inspect the requesting client and the exact account. Each requested optional scope
 gets a separate unchecked control. A missing value is unavailable. You can still choose sign-in alone.
-The [Connect policy](../../docs/accounts/clients.md#sign-in-with-rezics) explains when an earlier approval ends.
+The [Connect policy](../../docs/capabilities/accounts/clients.md#sign-in-with-rezics) explains when an earlier approval ends.
 
 A request for one book’s status shows its Subject ID before any verification. Choose the private preview
 to verify with password or passkey, including the account's second factor when required. Review the

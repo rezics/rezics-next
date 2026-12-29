@@ -7,7 +7,7 @@ and item trades, and resolve failures without double effects. Authorized operato
 
 ## Done when
 
-- [Inventory](../inventory.md) lets a holder identify retained and reserved items, inspect confirmed
+- [Inventory](../capabilities/economy/inventory.md) lets a holder identify retained and reserved items, inspect confirmed
   quantities and open the exact copy in Market. Verify restricted copies, independent admission,
   owner changes and a personal Library record that survives a sale.
 - Wallets show exact per-asset posted, available, held, restricted and pending values with an auditable statement.
@@ -16,7 +16,7 @@ and item trades, and resolve failures without double effects. Authorized operato
 - [Hosted AI](economy.capabilities.md#hosted-inference) binds one approval to one bounded
   dispatch. Two reservations that individually fit can exceed a combined reader budget.
   Resolve the uncertain request without repeating a provider call or exposing a prompt.
-  A [personal agent](../ai.md#choose-a-provider) needs no Wallet authority.
+  A [personal agent](../capabilities/knowledge/ai.md#choose-a-provider) needs no Wallet authority.
 - Points and credits have versioned eligibility, source, transfer, expiry and redemption. Funding, refunds, disputes,
   creator accrual and payability, withdrawal and settlement use separate identities and reconciled evidence. Ambiguous
   external operations recover under their existing identities. A duplicate provider event cannot repeat an effect.
@@ -32,9 +32,9 @@ and item trades, and resolve failures without double effects. Authorized operato
 
 ## Scope
 
-The [Economy owner contract](../economy.md) defines the later private track. Deliver ledger, wallet and admission first,
+The [Economy owner contract](../capabilities/economy/README.md) defines the later private track. Deliver ledger, wallet and admission first,
 then issuance and Commerce evidence, external settlement, item market, spot exchange and operating readiness. Implement
-behind grants and test rails throughout. [First-public scope](../scope.md) owns release exposure.
+behind grants and test rails throughout. [First-public scope](../products/scope.md) owns release exposure.
 
 ## Ownership and dependencies
 
@@ -55,7 +55,7 @@ instrument contention. Reconcile independent totals and restore in-flight obliga
 
 ### Timed item auction
 
-The [Economy auction contract](../economy/trading.md#timed-item-auction) owns the adopted rules, currency, fee, custody,
+The [Economy auction contract](../capabilities/economy/trading.md#timed-item-auction) owns the adopted rules, currency, fee, custody,
 funds and close invariants. The increment uses the existing test-book Market handoff and private Economy admission.
 
 - Economy owns a native witness for two admitted bidders and an unfunded bidder using one exact item generation

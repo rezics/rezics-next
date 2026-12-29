@@ -4,7 +4,7 @@ The Stripe port requires explicit private test wiring, a test key, an exact prov
 It uses card-only [SetupIntents](https://docs.stripe.com/api/setup_intents) with `usage=on_session`. Native
 Commerce records the buyer's affirmative terms before starting setup and authorizes the settings display.
 Stripe's `allow_redisplay` governs saved method selection in Checkout and Elements. The settings handoff
-uses the exact SetupIntent and hosted card fields. [Private consumer settings](../../../../docs/commerce.md#private-consumer-commerce)
+uses the exact SetupIntent and hosted card fields. [Private consumer settings](../../../../docs/capabilities/economy/commerce.md#private-consumer-commerce)
 
 Before provider I/O, persist the buyer-home scope, attempt time and exact request operands. Customer creation
 correlates by native profile revision and namespace. Setup creation correlates by native setup attempt and bound

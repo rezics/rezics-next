@@ -1,6 +1,6 @@
 # Web capability acceptance
 
-[Web outcomes](web.md) · [Public scope](../scope.md#public-systems) ·
+[Web outcomes](web.md) · [Public scope](../products/scope.md#public-systems) ·
 [Choose a running journey](web/walk-evidence.md) · [Implementation owners](#implementation-owners)
 
 Begin with the task and repeat it under a changed viewer, missing source or delayed result.
@@ -66,12 +66,12 @@ Editors and identity tools use Semantic's definitions and operations.
    candidate comparison and resuming a private correction. On a book or film follow a fact note
    and a passage citation to the single Sources section. Return to each value. Use the field
    finder and compare a permitted value without repeated controls in ordinary reading.
-4. **Compare coverage.** In [Sources](../catalogue/sources.md#citation-coverage), cite one value
+4. **Compare coverage.** In [Sources](../capabilities/catalogue/sources.md#citation-coverage), cite one value
    twice from the same work and another from two works. Distinguish a sole reference, overlapping
    evidence, an uncited value and an incomplete comparison. Test **View fact** and return to the
    same expanded group. Withheld values cannot affect the counts. Changing the reading must retire
    the previous disclosure.
-5. **Inspect credits.** Follow a byline to [Credits](../catalogue/credits.md#credits-directory).
+5. **Inspect credits.** Follow a byline to [Credits](../capabilities/catalogue/credits.md#credits-directory).
    Compare the original and alphabetical orders, open a role and inspect a translation on its
    edition. Check a game team, a software application and release, actor and voice pairings,
    credited name, position, Character and return. Book roles have peer headings and one column
@@ -79,7 +79,7 @@ Editors and identity tools use Semantic's definitions and operations.
 6. **Check spoilers and layout.** Inspect the shared controls and inline wrapping. Reveal a blurred
    row once without navigating. Keep it readable until reload or a change of reading. A hidden row
    cannot name a group or influence sorting. Continued and failed pages retain controls.
-   Apply the [overview contract](../catalogue/overview.md#reading-first-overview) to Book, Screen,
+   Apply the [overview contract](../capabilities/catalogue/overview.md#reading-first-overview) to Book, Screen,
    Game and Software. On desktop and phone verify the Book cover handoff to tabs, independent
    contributor links, useful compact facts, labelled expansion in place, actions and return.
 
@@ -98,7 +98,7 @@ and harem Concept labels, correct typeahead, native order and no engine totals. 
 withheld classification controls.
 
 - On a submitted page with at least two visible catalogue identities,
-  [analyze that page](../entity-analysis.md#compare-a-page-of-results). Open a shared credit or
+  [analyze that page](../capabilities/catalogue/entity-analysis.md#compare-a-page-of-results). Open a shared credit or
   genre and return. Change pages and verify the sample changes. Do not group two people solely
   by their displayed name or count non-Subject hits as Subjects.
 - Verify Collection filters on curated, Everything and personal-state lists through the personal
@@ -127,7 +127,7 @@ an editor with access to otherwise withheld evidence.
   noindex as applicable, filtered and Search pages noindex and nonpublic Zone routes noindex.
   Use the general Subject URL for shared facts reached through a Zone or configured list.
 
-[SEO](../seo.md) owns the publication rules. Semantic, Content and Commerce produce their native
+[SEO](../capabilities/search/seo.md) owns the publication rules. Semantic, Content and Commerce produce their native
 feeds. Web consumes exports and serves documents. Overlay HTML, sharing heads, JSON-LD, Home
 TypeList admission and question-management transport fixtures cannot establish integrated delivery.
 
@@ -145,7 +145,7 @@ cold Subject projection held behind its worker.
 | Terminal public list with no rows        | Explicit localized empty state                                                                                      |
 | Suspended personal request               | [401 challenge](accounts.capabilities.md#authentication), no personal content and no renewed session                |
 
-Apply [loaded-content continuity](../development/design/lists.md#keep-loaded-content-visible-during-updates)
+Apply [loaded-content continuity](../design/lists.md#keep-loaded-content-visible-during-updates)
 during same-scope reload. Keep the committed body and metadata until the current result settles.
 Show the shell's top progress indicator for foreground route and explicit query reads unless another
 visible loading state covers them. A confirmed refusal or known scope change retires the affected
@@ -236,7 +236,7 @@ caller identity and the current native decision on **every** request.
 
 Preserve [media outcomes](../../specs/content-media-outcomes.test.ts),
 [Content disclosure](../../specs/content-disclosure-outcomes.test.ts) and
-[session authority](../accounts/sessions.md). Separate a direct fixture request from an
+[session authority](../capabilities/accounts/sessions.md). Separate a direct fixture request from an
 observed browser request.
 
 ## Auth pages
@@ -300,7 +300,7 @@ examples. The Web native staff tools and Board discovery journeys own entry and 
 ## Zones as routed sites
 
 First-public acceptance uses a configured static address, localized authored page and browser
-return. Apply [Zone scope](../scope.md#public-systems) before testing any saved scope, direct
+return. Apply [Zone scope](../products/scope.md#public-systems) before testing any saved scope, direct
 catalogue source or mounted Collection. Those paths require explicit grants.
 
 - For a permitted mount, choose the Zone editor, anonymous visitor, owner of a private mount,
@@ -321,7 +321,7 @@ journey.
 
 ## Checkout start and return
 
-**Closed for the first public release.** Retain [Commerce](../commerce.md#system-boundary-and-release-status)
+**Closed for the first public release.** Retain [Commerce](../capabilities/economy/commerce.md#system-boundary-and-release-status)
 authority for this separately granted flow. Points remain deferred. Use the buyer, an unrelated
 account, an anonymous visitor and a token issued before suspension.
 
@@ -348,15 +348,15 @@ Choose the module closest to the operation. For shared route ownership see
 | Shared navigation and Subject purchase entry | [Shell navigation](../../apps/web/src/shell/README.md#navigation-contributions), [purchase slot](../../apps/web/src/features/pages/overview.md#subject-purchase-entry-slot) |
 | Composed member continuation | [Page composition](../../apps/web/src/features/pages/lists.md#composed-member-continuation) |
 | Collection placement and containing-Collection return | [Placement](../../apps/web/src/library/collections/editor/collection-placement-journey.md), [Subject Collections](../../apps/web/src/library/subject-collection-journey.md) |
-| Library shelves, native preferences, active progress and descriptive facts | [Library](../../apps/web/src/library/README.md), [Progress index](../../apps/web/src/library/activity/progress/progress-index-windows.md), [episode checklist](../library/episode-progress.md) |
+| Library shelves, native preferences, active progress and descriptive facts | [Library](../../apps/web/src/library/README.md), [Progress index](../../apps/web/src/library/activity/progress/progress-index-windows.md), [episode checklist](../capabilities/library/episode-progress.md) |
 | Export, archive recovery and personal list import | [Private export](../../apps/web/src/library/private-export/README.md), [entry/labels](../../apps/web/src/library/archive-entry-recovery.md), [Collections](../../apps/web/src/library/archive-collection-recovery.md), [imports](../../apps/web/src/library/personal-list-import/review-and-retry.md) |
 | Commerce reader lifetimes, offer/Edition review, sales and buyer return | [Creator reading](../../apps/web/src/checkout/creator-sale-reading.md), [buyer history](../../apps/web/src/checkout/buyer-history-navigation.md) |
 | Realm members, current bans, claim review and My Realms | [Members](../../apps/web/src/community/members/README.md), [bans](../../apps/web/src/community/realm-ban-lifetime.md), [claims](../../apps/web/src/community/realm-claim-current-review.md), [My Realms](../../apps/web/src/community/my-realms-lifetime.md) |
 | Realm page composition, catalogue/ranking handoff and selected publication | [Page lifetime](../../apps/web/src/community/realm-page-lifetime.md), [catalogue entry](../../apps/web/src/community/realm-catalogue-navigation.md), [publication](../../apps/web/src/community/realm-publication-lifetime.md) |
-| Graph selection, exact return and catalogue family recovery | [Graph](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return), [catalogue editing](../catalogue/corrections.md#specialist-reading-and-correction) |
+| Graph selection, exact return and catalogue family recovery | [Graph](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return), [catalogue editing](../capabilities/catalogue/corrections.md#specialist-reading-and-correction) |
 | Resource/acting-as/transfer identity and lifecycle fixture reconciliation | [Resource access](../../apps/web/src/accounts/resource-access/README.md#recognizable-and-exact-identity), [lifecycle](../../apps/web/src/accounts/lifecycle-controls/README.md) |
 | Auth transfer hierarchy and action-adjacent warnings | [Auth](../../apps/auth/automation.md#operator-transfer) |
-| Subject ratings, populations and sourced classification/Character identity | [Subject pages](../catalogue/scores.md#scores-on-pages) |
+| Subject ratings, populations and sourced classification/Character identity | [Subject pages](../capabilities/catalogue/scores.md#scores-on-pages) |
 | Private ratings and classification inventories | [My ratings](../../apps/web/src/ratings/own-votes/README.md), [classifications](../../apps/web/src/ratings/own-classifications/README.md) |
 | Subject community citations/actions and native conversation activity | [Community](../../apps/web/src/features/pages/subject-community-entry/README.md), [activity](../../apps/web/src/threads/thread-activity/README.md) |
 | Server drafts and current-context post history | [Drafts](../../apps/web/src/threads/own-drafts/README.md), [history](../../apps/web/src/threads/post-history-lifetime.md) |
@@ -368,7 +368,7 @@ Choose the module closest to the operation. For shared route ownership see
 Retain the original interface acceptance for later delivery. Verify that a reader can return to
 Home and to a selected Following target. Check public Collection, review and Realm discovery
 independently of Search by Book. A missing native producer blocks that positive path only.
-Use [public scope](../scope.md) before scheduling acceptance.
+Use [public scope](../products/scope.md) before scheduling acceptance.
 
 <!-- prettier-ignore -->
 | Journey | Detailed owner |

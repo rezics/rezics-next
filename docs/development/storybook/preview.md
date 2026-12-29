@@ -29,7 +29,7 @@ Use Web’s **Journeys** or [All journeys](https://storybook.rezics.com/?path=/d
 Back restores the filtered task. Each story has its own data, so follow a write and its result in one preview.
 
 [Large collections](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs) and
-`bun run guide capacity` show the [first omitted item](../feature-design.md#research-and-capacity)
+`bun run guide capacity` show the [first omitted item](../../design/README.md#research-and-capacity)
 and expected outcome.
 
 ```sh
@@ -91,7 +91,7 @@ A published catalogue can offer read-only docs via `@storybook/mcp`. Inspect act
 The [Web capture tool](../../../apps/web/scripts/screenshots.ts) takes an indexed story ID. With
 `--origin` and `--receipt`, each success saves the visible screen after interaction (`*.screen.png`) before
 full-page preparation, then the full page. The screen preserves scroll, overlays and fixed navigation.
-[Compare](../interface-review.md) matching views. The receipt records origin, viewport, dimensions and
+[Compare](../../design/interface-review.md) matching views. The receipt records origin, viewport, dimensions and
 outcome. Record Git revision separately.
 
 Capture waits for the router placeholder to clear. For late content, use a passive `play` to await the

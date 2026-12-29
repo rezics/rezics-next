@@ -91,7 +91,7 @@ ownership of native request and session retirement.
 Home projects each native `FeedItem` into the existing card slots without additional reads. [Page sorting](home.md#card-and-filter-composition) precedes rendering.
 The supplied occurrence, language and owner identity determine the title and destination. Replies open the
 exact post, reviews open the thread and Realm addresses open the admitted Realm. A review may also identify its
-work and cite a rating. The [information placement rule](../../../../../docs/development/feature-design.md#information-placement)
+work and cite a rating. The [information placement rule](../../../../../docs/design/README.md#information-placement)
 applies to every kind.
 
 Discovery Collections use the installed card for the curator, presentation, cover and up to three preview
@@ -193,7 +193,7 @@ Close action that returns focus. Wrap the whole address so the post locator stay
 Escape from the field returns to the initiating action. A delayed denial must leave focus where the reader moved it.
 
 `library` takes the installed Library control or owner destination. Work cards link to their exact Subject
-Library slot (`?slot=collections`). `overflow` mounts the [shared resource menu](../../../../../docs/development/feature-design.md#shared-interface-components)
+Library slot (`?slot=collections`). `overflow` mounts the [shared resource menu](../../../../../docs/design/README.md#shared-interface-components)
 for the row's disclosed destination. Use the same menu for anonymous and signed-in readers. The row supplies
 the current visit, the admitted share destination and its applicable actions. Copy and Report follow the current
 published feed window. Watch, Favorite, votes and follows also require their own current reader advice.

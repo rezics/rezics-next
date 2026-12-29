@@ -1,11 +1,11 @@
 # What happens on the second trip, season or release?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 These public comparisons and source readings were checked on 28 December 2026.
 A tool that helps someone remember a decision can still fail when another person needs
 live coordination. Try the handoff with changed inputs first. Named audiences and trials
-are hypotheses. [Release scope](../../scope.md#public-systems) applies throughout.
+are hypotheses. [Release scope](../../products/scope.md#public-systems) applies throughout.
 For recipes and other non-book records start with a known, readable entry.
 
 ## In the kitchen
@@ -14,8 +14,8 @@ For recipes and other non-book records start with a known, readable entry.
 
 **Direct.** [A Japanese cook records original and adapted quantities side by side](https://note.com/famous_hawk336/n/n9eae28dae321).
 To choose a version to repeat, open a Global Recipe and choose
-[Cooking checklist → Compare versions](../../catalogue/recipes.md#compare-family-versions).
-If the preview is partial, [check the ingredient list](../../catalogue/recipes.md#check-for-more-ingredients)
+[Cooking checklist → Compare versions](../../capabilities/catalogue/recipes.md#compare-family-versions).
+If the preview is partial, [check the ingredient list](../../capabilities/catalogue/recipes.md#check-for-more-ingredients)
 before editing. Applying more ingredients clears family edits and cooking checks.
 Name both versions, adjust a quantity in its original unit and scale both to the same
 servings. Save JSON before leaving. Reopen it before the next dinner and double the
@@ -28,11 +28,11 @@ serves that task better.
 **Direct.** A [meal planner asks for a combined list](https://www.reddit.com/r/MealPlanYourMacros/comments/1pxj68y/apps_that_build_a_grocery_list_automatically_from/).
 [Paprika](https://www.paprikaapp.com/help/v3/windows/) combines meal tools and ingredient scaling.
 Try a sauce listed after the first twelve ingredients. Use
-[Check ingredient list](../../catalogue/recipes.md#check-for-more-ingredients)
+[Check ingredient list](../../capabilities/catalogue/recipes.md#check-for-more-ingredients)
 and keep reading past an empty page if offered. Apply the intended ingredients.
 If a partial warning remains, check the original before going to the store.
-Choose servings, [add selected ingredients](../../catalogue/recipes.md#shop-for-several-dishes),
-save JSON and reopen it at the next recipe. [Check the total](../../catalogue/recipes.md#review-a-shopping-total)
+Choose servings, [add selected ingredients](../../capabilities/catalogue/recipes.md#shop-for-several-dishes),
+save JSON and reopen it at the next recipe. [Check the total](../../capabilities/catalogue/recipes.md#review-a-shopping-total)
 against each use. Try two amounts in grams and one in cups for the same ingredient.
 Never infer a conversion from the name. Compare with the household's next weekly list.
 Eight dishes and manual file handoff set the limit.
@@ -42,11 +42,11 @@ Eight dishes and manual file handoff set the limit.
 **Direct.** [A couple share an Alexa list for two fixed shopping trips a week](https://hataraku-lens.m-g-n.me/2024/04/25/649/).
 Either can take the other person's turn.
 [AnyList](https://www.anylist.com/features) already offers shared lists.
-For a household with two offline copies, try [comparing shopping files](../../catalogue/recipes.md#compare-two-shopping-files)
+For a household with two offline copies, try [comparing shopping files](../../capabilities/catalogue/recipes.md#compare-two-shopping-files)
 after one person buys an ingredient for two dishes. Start with matching uses in the
 same order. Split combined totals in each file first. Choose individual check changes
 and apply them before changing the ingredients.
-If the pantry item ran out, [add the missing ingredient](../../catalogue/recipes.md#add-omitted-ingredients)
+If the pantry item ran out, [add the missing ingredient](../../capabilities/catalogue/recipes.md#add-omitted-ingredients)
 and save again. Have the second shopper name the dish behind every changed purchase.
 Compare files only at matching levels of completeness. Test [a last-minute omission](../product-visits/addomitted.md)
 without losing the items already bought.
@@ -55,7 +55,7 @@ Stop if they need live updates at the store. A saved file cannot prevent concurr
 ### Continue a method after an interruption
 
 **Direct.** [Paprika's mobile guide](https://www.paprikaapp.com/help/v3/ios/) is a useful
-comparison for following a recipe in the kitchen. In [Follow the method](../../catalogue/recipes.md#follow-the-method)
+comparison for following a recipe in the kitchen. In [Follow the method](../../capabilities/catalogue/recipes.md#follow-the-method)
 save the step, ingredients used and servings. Reopen the same dish with the same
 ingredient selection. [A cook asks for quantities inside steps](https://www.reddit.com/r/Cooking/comments/bw3v1c).
 The guide keeps amounts for the whole dish. If two steps use half each, follow the
@@ -71,7 +71,7 @@ a timer has little reason to switch.
 **Combine.** [Tea drinkers compare notes on subsequent brews](https://www.reddit.com/r/tea/comments/1qp9nbz).
 Start with a [blank report](../../../examples/opportunities/tasting.txt).
 Use the same batch code for two sessions, with a different observation time.
-[Bring the answers into a table](../../knowledge/research-table.md#bring-in-answers-from-memos).
+[Bring the answers into a table](../../capabilities/knowledge/research-table.md#bring-in-answers-from-memos).
 Map the session to Title, batch to Source or page and impression to Finding.
 Can a collector reproduce a preferred steep a month later? A notebook wins if the
 table costs more time than it saves. A merchant's product listing cannot recover the
@@ -96,7 +96,7 @@ With the [`project`](../../../examples/opportunities/worksheets.md#choose-a-chec
 **Combine.** [Gardeners describe spreadsheets](https://www.reddit.com/r/vegetablegardening/comments/mznwcq)
 and [end-of-season notes](https://www.reddit.com/r/vegetablegardening/comments/1nn0vlt).
 Use one [observation](../../../examples/opportunities/plot.txt) per plot and trial.
-When [reviewing a correction](../../knowledge/research-table.md#compare-corrected-memos),
+When [reviewing a correction](../../capabilities/knowledge/research-table.md#compare-corrected-memos),
 match trial code plus plot. Record zero seedlings explicitly and leave unobserved counts
 blank. Repeat next season with a new trial code. Reject the workflow if the gardener
 must rebuild last year's key or cannot tell a missed count from a failed sowing.
@@ -107,7 +107,7 @@ With the [`garden`](../../../examples/opportunities/worksheets.md#choose-a-check
 
 **Direct.** [eBird distinguishes complete checklists from incidental sightings](https://support.ebird.org/en/support/solutions/articles/48000967748).
 For a volunteer's private field prep, [reuse the questions](../../products/personal/knowledge.md#repeat-a-field-report),
-mark the observation window and effort, then [trace totals to rows](../../knowledge/research-table.md#reconcile-totals).
+mark the observation window and effort, then [trace totals to rows](../../capabilities/knowledge/research-table.md#reconcile-totals).
 Check an outing cut short by rain. Keep sensitive locations off shared sheets.
 Do not treat an unreported species as absent or claim a submission to eBird.
 Drop a separate product if the field team already completes the specialist checklist on site.
@@ -140,7 +140,7 @@ offers another reader. For permitted materials, put up to 32 clips in a
 [Connect set](../../products/applications/connect.md#read-a-set-in-order). Back up just that
 set and [restore it in another profile](../../products/applications/connect.md#move-saved-clips).
 Verify two captures with the same address, a highlight and their order. The course position
-stays behind. [Account sync](../../accounts/device-sync.md#use-the-same-account-in-browser-and-connect)
+stays behind. [Account sync](../../capabilities/accounts/device-sync.md#use-the-same-account-in-browser-and-connect)
 can carry a clip and its position, while device sets still need the file.
 Anyone with the backup can read its contents. Drop this option for distribution
 to students if rights, private annotations or cross-device progress make it unsuitable.
@@ -209,7 +209,7 @@ two citations as two independent runs. Public availability remains undecided.
 
 **Gated.** [Local model users question benchmark headlines](https://www.reddit.com/r/LocalLLaMA/comments/1yo0dmy/lies_damned_lies_and_ai_benchmarks/).
 With appropriate access, a team can put two releases and up to five requirements
-on a [decision sheet](../../benchmarks.md#decision-sheet), retain citations and replace
+on a [decision sheet](../../capabilities/benchmarks.md#decision-sheet), retain citations and replace
 one candidate. Try a missing metric and a changed report when the next model arrives.
 A match on one requirement cannot compensate for unknown conditions on another.
 No model execution or procurement recommendation follows. Public availability remains undecided.
@@ -235,7 +235,7 @@ when lens, shutter or export metadata matters more.
 ### Carry unfinished work into a new week
 
 **Direct.** [An Obsidian user wants the outstanding tasks from yesterday](https://forum.obsidian.md/t/list-unfinished-tasks-from-yesterdays-daily-note/27232).
-If the old box should close, use [My tasks](../../knowledge/objects.md#private-memos)
+If the old box should close, use [My tasks](../../capabilities/knowledge/objects.md#private-memos)
 to check the line in its original memo. If the shift needs a separate plan,
 open [Journal → Review week](../../products/personal/knowledge.md#write-a-weekly-note),
 select up to ten memos and choose [Plan next week](../../../apps/web/src/knowledge/writing.md#review-a-week).
@@ -257,9 +257,9 @@ describe retaining tags by seller. In a Research table use one row per
 receipt line and integer cents in one currency. In the [sample](../../../examples/opportunities/README.md#which-household-sold-the-mugs)
 on R7, Red has 400 and
 Blue 600. Tomorrow a tag assigns the first line to Blue.
-[Compare the correction](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+[Compare the correction](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by receipt and line. Leave the seller out of the key. Change just the seller.
-[Trace Blue's 1,000](../../knowledge/research-table.md#reconcile-totals)
+[Trace Blue's 1,000](../../capabilities/knowledge/research-table.md#reconcile-totals)
 to both rows. The till total never changed. Duplicate the line on another
 return. Resolve it with the tag. Keep separate checkouts or
 [The Garage Sale App](https://apps.apple.com/us/app/the-garage-sale-app/id6764306839)
@@ -273,9 +273,9 @@ describes saving preparation time and using it with clients.
 received 24 groups. Give each shot a code in the [call sheet](../../../examples/opportunities/README.md#which-groups-should-the-usher-call).
 Keep caller, order and status separate
 from private explanations. Tomorrow one group drops out. In a Research table
-[compare the revised list](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+[compare the revised list](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by code. An absent row remains. Confirm the cancellation. Mark it, filter
-and sort. Leave that cancelled row checked. [Send only the code and names](../../knowledge/research-table.md#send-selected-columns)
+and sort. Leave that cancelled row checked. [Send only the code and names](../../capabilities/knowledge/research-table.md#send-selected-columns)
 from **Current results**. Checked rows can include hidden shots.
 Keep the [free builder](https://www.sdubmedia.com/wedding-family-photo-list-builder/)
 if it is as quick. Stop if a private note escapes or a required group is missed.
@@ -335,7 +335,7 @@ includes decoder records in a larger subscription.
 
 In a private Research table, give each engine a row per show. Use Title for an engine code,
 Source for the event and text fields for Home address, Show address and Home checked.
-[Save a view](../../knowledge/research-table.md#find-incomplete-sources)
+[Save a view](../../capabilities/knowledge/research-table.md#find-incomplete-sources)
 with Show address answered and Home checked missing. Try three engines at two shows.
 Change assignments and leave one home value unknown. Can the owner find the two known
 values without guessing the third? Confirm each on the actual equipment before marking it.
@@ -348,10 +348,10 @@ recorded the finish for a secondhand army. [Another painter](https://www.reddit.
 suggested keeping swatches in case a colour disappears.
 
 In an existing editable private notebook, save a mix of two parts grey to one part brown.
-In a Research table [cite that passage](../../knowledge/research-table.md#check-the-source-of-a-finding)
+In a Research table [cite that passage](../../capabilities/knowledge/research-table.md#check-the-source-of-a-finding)
 on the first squad's row. Change to three parts grey. Cite the revision on a second row.
 When adding figures next month, select both rows and
-[check revisions](../../knowledge/research-table.md#review-sources-across-records)
+[check revisions](../../capabilities/knowledge/research-table.md#review-sources-across-records)
 without updating either. Retrieve both ratios and check a test piece.
 Keep [TableForge](https://www.tableforge.club/paint-recipes) and the swatches if they
 work as quickly. Stop on a wrong mix or lost access.
@@ -365,7 +365,7 @@ explains seven inks in prose. Ask whether the host already has a reliable answer
 
 Try two rounds numbered 01 through 07. Record a card code in Title, round in Source,
 nib and impressions in Finding. Add Vial and Ink as text. When the host supplies a CSV,
-[match by Source and Vial](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+[match by Source and Vial](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet).
 In round two, list 06 twice and omit 07. Expect five safe names. Check both unresolved
 cards and all earlier names. Stop on a wrong label, a changed impression or if writing on
 the physical cards is as quick.
@@ -384,7 +384,7 @@ Check the actual marks. A new tile on one hook says nothing about the others.
 In a Research table record Expected, Seen and Round as text. For three hooks
 expect P1, W1, S1 and confirm each. Next time add three new rows.
 Only P was renewed. Expect P2, W1, S1. Record P2, S1 and a blank.
-Filter to that round and [compare the two codes](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+Filter to that round and [compare the two codes](../../capabilities/knowledge/research-table.md#compare-two-fields-in-each-record).
 One tile is on the wrong hook and one needs checking. Keep the previous round.
 Stop if marks are unreadable or a [numbered chart](https://suemcleodceramics.com/12-tips-for-managing-glazes-at-a-busy-pottery-studio/) is as quick.
 
@@ -396,7 +396,7 @@ With the [`tiles`](../../../examples/opportunities/worksheets.md#choose-a-check)
 [Another](https://www.reddit.com/r/CrossStitch/comments/1regai7/comment/o7cefoz/) records where each colour lives separately from which
 projects need it. Try three kits. Give each physical bobbin its own row.
 Use a Bag choice and a Need or Done choice per project.
-[Save a board](../../knowledge/research-table.md#compare-and-return)
+[Save a board](../../capabilities/knowledge/research-table.md#compare-and-return)
 for each project filtered to Need and grouped by Bag.
 
 Move 310-A from Fox to Moth. Update Bag and close the table. Before packing
@@ -416,7 +416,7 @@ months apart. [OpenCall](https://www.opencallartist.com/features#conflict-check)
 
 Give two pieces the same parcel code in Source, another its own code.
 Save a Decision choice and a Received back text date.
-[Find rejections without a return date](../../knowledge/research-table.md#find-incomplete-sources).
+[Find rejections without a return date](../../capabilities/knowledge/research-table.md#find-incomplete-sources).
 When the solo piece comes back, offer only that piece for October.
 Reopen after the combined return and record actual receipt before clearing
 the warning. Check custody separately. Keep [Artwork Archive](https://help.artworkarchive.com/en/articles/798956-getting-started-with-locations-in-artwork-archive#add-or-return-inventory-from-a-location-record)
@@ -434,10 +434,10 @@ describe a correction for future updates. Start with older records only
 if the observer has independent designations and a way to match sightings.
 
 For five invented sightings use notebook codes in Source. Add Original and
-Current as text fields. [Compare an export](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+Current as text fields. [Compare an export](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by code. Try one reassignment, one match, one unknown original, one duplicate
 key and one omission. Apply only unambiguous observations of the current list.
-[Check the two fields](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+[Check the two fields](../../capabilities/knowledge/research-table.md#compare-two-fields-in-each-record).
 Expect one difference and three blanks. Next time resolve all but the unknown
 original. Leave it open. A 200-row sample cannot clear the entire sky log.
 Keep Calc if it highlights the same exceptions as quickly.
@@ -451,7 +451,7 @@ in Discord. [An imager](https://app.astrobin.com/forum/topic/182923/mosaic/mosai
 Try two groups of twelve equal exposures. In a private Research table
 give each batch a code. Add Panel as a choice and Kept, A and B as counts.
 After rejecting a cloudy batch, A has eighteen west and six east.
-[Group counts by panel](../../knowledge/research-table.md#reconcile-totals)
+[Group counts by panel](../../capabilities/knowledge/research-table.md#reconcile-totals)
 before requesting the next six east frames.
 
 Reopen after that session. B uses twelve of each. Both versions total 24.
@@ -488,7 +488,7 @@ identity. Drop this exercise if the two contact sheets alone settle it.
 help opening it in Sheets. [Another shopper](https://www.reddit.com/r/amazonprime/comments/1fzpw37) kept an itemized list
 and followed up when two returns stalled. Try the [four-line example](../../../examples/opportunities/follow-up/README.md#a-refund-with-two-identical-items).
 
-In a [Research table](../../knowledge/research-table.md#find-incomplete-sources)
+In a [Research table](../../capabilities/knowledge/research-table.md#find-incomplete-sources)
 keep each order line separate. Two identical pouches went back in different
 parcels. The courier says both arrived. Look for returned items with a blank
 final settlement. The ruler stayed home. Only the pouch on Ash line 2 has

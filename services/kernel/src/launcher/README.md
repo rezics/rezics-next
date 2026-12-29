@@ -1,6 +1,6 @@
 # Launcher distribution
 
-The [desktop owner contract](../../../../docs/launcher.md) describes how the Launcher uses this catalogue.
+The [desktop owner contract](../../../../docs/capabilities/launcher/README.md) describes how the Launcher uses this catalogue.
 
 The Launcher catalogue owns curated, versioned download metadata. It exposes anonymous reads under
 `/v1/launcher/packages`.
@@ -63,7 +63,7 @@ bearer in `REZICS_TOKEN`. Give each command that changes server state a fresh UU
 `REZICS_COMMAND_KEY`. Reuse the exact key and body if delivery is uncertain. Writes and the moderator
 queue use the existing `launcher_distribution` gate. No new grants are implicit.
 
-1. Follow [GitHub release preparation](../../../../docs/launcher/github-releases.md). Use the SHA-256 of
+1. Follow [GitHub release preparation](../../../../docs/capabilities/launcher/github-releases.md). Use the SHA-256 of
    your reviewed local file and the exact stable asset URL. Create a small immutable package card, for example
    `{"id":"studio.guide","kind":"workbench-extension","title":"Guide","publisher":"Studio","summary":"In-game guide"}`.
    An optional `subjectId` follows normal public visibility rules.

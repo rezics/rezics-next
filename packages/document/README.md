@@ -218,7 +218,7 @@ number, optional view fields and an optional public annotation. The publisher ca
 or follow the current one. The sheet key scopes the marker and layer keys. Atlas references declare no
 Post uploads. An occurrence cannot recursively load a referenced Atlas as a drawing.
 [`@rezics/document/atlas`](src/atlas.ts) also exports the publication and private playthrough schemas
-for their respective servers and clients. [Ownership and limits](../../docs/atlas.md)
+for their respective servers and clients. [Ownership and limits](../../docs/capabilities/places/atlas.md)
 
 [`@rezics/document/markdown-outline`](src/markdown-outline.ts) indexes Markdown without building a
 snapshot. `indexSections(source)` returns root-level chapter boundaries with parent headings,
@@ -276,7 +276,7 @@ combines the two contracts for HTTP.
 
 Import `@rezics/document/templates` to work offline with a format `1` definition. It contains a Blocks
 snapshot named `body` and an ordered `fields` array. The separate `@rezics/document/template-library` entry
-describes library resources. The [library workflow](../../docs/creation-templates.md) owns publication,
+describes library resources. The [library workflow](../../docs/capabilities/creation/creation-templates.md) owns publication,
 visibility and revision policy.
 
 ```ts

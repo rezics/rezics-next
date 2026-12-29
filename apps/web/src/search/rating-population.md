@@ -30,7 +30,7 @@ and order separately from the current window. Standard public sharing stays clos
 ## Collection search in Web
 
 [Request assembly](search-request.ts) uses the existing
-[Subject catalogue POST](../../../../docs/search/sources.md#search-within-one-collection) for a
+[Subject catalogue POST](../../../../docs/capabilities/search/sources.md#search-within-one-collection) for a
 Collection or standalone Realm rating. Submit the complete filter, exact ranges, text and display
 languages. Omit the sort for name order without words or relevance with words. Top rated sends
 `sort: "rating"` with `population: {realm: id}` only for a selected Realm. No mixed representation,

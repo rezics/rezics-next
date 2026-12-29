@@ -14,8 +14,8 @@ A contributor can publish a selected revision and see what readers can access.
 - The main site and Auth pages start through their documented commands. Shared navigation,
   localization, accessibility and document rendering work in all eight launch locales.
 - A reader can inspect the public identity, editions, relationships, credits and sources of a work.
-  They can [compare page results](../entity-analysis.md#compare-a-page-of-results) or
-  [inspect citation coverage](../catalogue/sources.md#citation-coverage) even when no reading
+  They can [compare page results](../capabilities/catalogue/entity-analysis.md#compare-a-page-of-results) or
+  [inspect citation coverage](../capabilities/catalogue/sources.md#citation-coverage) even when no reading
   is available. Verify both populated and sparse examples.
 - People can sign in, return safely, grant or refuse consent, step up and manage security.
   Uploads, downloads and private pages check current caller authority on every request.
@@ -29,7 +29,7 @@ A contributor can publish a selected revision and see what readers can access.
 
 ## Scope
 
-[First public scope](../scope.md#public-systems) controls availability. Discovery starts with Book,
+[First public scope](../products/scope.md#public-systems) controls availability. Discovery starts with Book,
 Series and Edition. Catalogue support for another kind does not open an unrelated search or publishing
 workflow. Shared Studio serves books and columns. First-public Book acceptance does not activate
 paid publishing, unrelated articles, Notion, Concept or broader Search. Commerce remains closed.
@@ -43,7 +43,7 @@ of 20 rows and 160 examined candidates, independent ready sources, current-reade
 no-store behavior. No client-side eligibility pass, refill or per-row hydration. Demonstrate useful
 results through the installed default path. A safe refusal alone cannot establish it.
 
-[Feeds](../feeds.md) owns the data and disclosure rules. Search owns retained Source coverage.
+[Feeds](../capabilities/community/feeds.md) owns the data and disclosure rules. Search owns retained Source coverage.
 Content owns admission and review and question witnesses. Web integrates the single reader.
 Check [mixed cards](../../apps/web/src/features/feed/README.md#reading-a-mixed-home-card)
 and [ContentItem](../../packages/ui/src/components/content-item.md#public-api) at reading size.
@@ -75,8 +75,8 @@ A shared consumer cannot widen a grant or change a producer's disclosure rules.
 ## Owner contracts
 
 Follow [acceptance and module links](web.capabilities.md#implementation-owners) for each task.
-Use [Subject pages](../subject-pages.md), [catalogue editing](../catalogue-editing.md) and
-[SEO](../seo.md) for the applicable publication rules. Shared components belong to
+Use [Subject pages](../capabilities/catalogue/subject-pages.md), [catalogue editing](../capabilities/catalogue/catalogue-editing.md) and
+[SEO](../capabilities/search/seo.md) for the applicable publication rules. Shared components belong to
 [UI](../../packages/ui/README.md) and [Document](../../packages/document/README.md).
 
 ### Experience requirements

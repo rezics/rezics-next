@@ -3,8 +3,8 @@
 `/library/recover-archive` is the Library destination for recovering selected Entries, private labels, assignments,
 annotations, occurrence journals and source observations from a completed local archive. Journal assessments and
 source observations use only installed producer-published review operands. The native owner is
-[Library archive review and merge](../../../../docs/library/archive-merge.md);
-the artifact format is owned by [Library export](../../../../docs/library/export.md). This guide owns the mounted Web visit.
+[Library archive review and merge](../../../../docs/capabilities/library/archive-merge.md);
+the artifact format is owned by [Library export](../../../../docs/capabilities/library/export.md). This guide owns the mounted Web visit.
 
 Decision: use the installed generated original-text upload and exact `{items:[{ordinal,reviewRevision}]}` confirmation
 for every supported branch; preserve current fields by default and require deliberate field-level set or clear choices
@@ -174,7 +174,7 @@ operate on eligible mappings from that selection across entries, labels, assignm
 source observations. The 120,000-byte cap covers each record. Preview rows also carry review JSON and its revision,
 and results carry native result JSON. The composed maximum is the UTF-8 size of the complete native envelope,
 including coverage, escaped evidence/review/results and punctuation. The native producer's precise caller formula
-and remaining native costs are owned by [Bounds and verification](../../../../docs/library/archive-merge.md#bounds-and-verification).
+and remaining native costs are owned by [Bounds and verification](../../../../docs/capabilities/library/archive-merge.md#bounds-and-verification).
 Decision: keep independent preview and result coordinates inside the mounted visit, with eight predecessor offsets
 per reader and one staged target; each navigation action performs exactly one explicit bounded native page read.
 

@@ -1,6 +1,6 @@
 # What moved when reference 1 changed?
 
-[Current contract](../../catalogue/overview.md#review-saved-projects)
+[Current contract](../../capabilities/catalogue/overview.md#review-saved-projects)
 
 **Use Cite to reconcile a short draft when you have both saved lists.**
 Keep the matching bibliographies too. A link in the bibliography identifies

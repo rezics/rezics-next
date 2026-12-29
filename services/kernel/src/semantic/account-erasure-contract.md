@@ -6,7 +6,7 @@ Check [the native acceptance cases](docs/erasure-acceptance.md) before acknowled
 For individual records use [deletion](deletion-contract.md).
 
 One `semantic` participant covers Zones and Semantic editorial provenance under
-[Deletion](../../../../docs/deletion.md). Read fences apply immediately. Return `erased` or `none` only
+[Deletion](../../../../docs/capabilities/accounts/deletion.md). Read fences apply immediately. Return `erased` or `none` only
 after proving local source coverage and shared-copy custody. Unresolved copies stay pending.
 
 ## Native coordinator boundary

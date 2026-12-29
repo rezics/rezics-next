@@ -1,6 +1,6 @@
 # Two appearances of the same recording on one pressing
 
-[Current contract](../../catalogue/music.md#plan-a-track-list)
+[Current contract](../../capabilities/catalogue/music.md#plan-a-track-list)
 
 An editor has the booklet for the fictional pressing *Folio of tides · RI-07-D*. Its second entry and
 its twenty-first entry refer to the same recording of *Salt lens*. The second disc numbers that entry

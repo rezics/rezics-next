@@ -1,6 +1,6 @@
 # Instructions and documentation
 
-Write for agents developing REZICS. The [handbook](../../apps/handbook/README.md) publishes
+Write for maintainers and agents developing REZICS. The [handbook](../../apps/handbook/README.md) publishes
 the same tracked Markdown. Keep each rule with the owner that can change it.
 
 ## Write for a change
@@ -10,8 +10,8 @@ Identify the actor, outcome and failure that would disprove it. Link the entry p
 the decisive example. Describe a contract in terms of who acts, a procedure with direct
 verbs and a user journey with the actual choices and consequences.
 
-For example, [guest Collection search](../search/sources.md#search-within-one-collection)
-needs a way to finish after a [direct read runs out](../architecture.md#bounded-operations).
+For example, [guest Collection search](../capabilities/search/sources.md#search-within-one-collection)
+needs a way to finish after a [direct read runs out](../architecture/scale.md#bounded-operations).
 Keep the reader’s promise, [current gap](../areas/search.md#collection-search-at-scale)
 and [test case](../areas/search.capabilities.md#guest-collection-search) distinct.
 A limit in a plan cannot silently redefine the promise.
@@ -24,13 +24,19 @@ Follow the [maintainer’s instructions](../../AGENTS.md) first. Keep the entry 
 | --- | --- |
 | What always applies? | [Agent defaults](../../AGENTS.md) |
 | How do I deliver this change? | [Workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) and [development procedures](README.md) |
-| How does the system fit together? | [Product model](../product-model.md), [architecture](../architecture.md) and [release scope](../scope.md) |
+| How does the system fit together? | [Product model](../products/model.md), [architecture](../architecture/scale.md) and [release scope](../products/scope.md) |
 | What would establish the outcome? | [Area brief](../areas/README.md) and its capability cases |
 
 ## Documents
 
-- **Use a product.** Connect the steps in [products](../products/index.md). Explain release
-  limits where they affect a choice. Put agent-facing usage in [product tools](../../examples/agents/README.md).
+- **Identify a product.** Start with the [map](../products/README.md) or `bun run guide products <task>`.
+  Keep one row for each recurring task in its family README. Link the visit, the result,
+  the decision owner and any access or delivery limit. Include embedded tools and local clients.
+  Explain cross-product handoffs in [guides](../products/guides/README.md). Update the entry in the
+  same change as a new, retired or changed task. Keep proposals distinct from observed behavior.
+- **Reuse a capability.** Start with [shared decisions](../capabilities/README.md). Link the existing
+  owner from each product. Keep release decisions in [scope](../products/scope.md), acceptance in
+  [areas](../areas/README.md) and agent usage in [product tools](../../examples/agents/README.md).
 - **Change behavior.** Keep cross-module decisions in the domain contract. Put the algorithm,
   cost, failure recovery and commands near the code. Link code for signatures and the
   [release owner](../../tools/release/README.md) for deployment.
@@ -40,8 +46,9 @@ Follow the [maintainer’s instructions](../../AGENTS.md) first. Keep the entry 
 ### Owner documents
 
 Keep one page when several sections answer the same task. Split when a different decision,
-caller or owner needs an independent entry. A family such as [Library](../library/README.md)
-uses a short task directory. Link the relevant section. Avoid a chain of indexes.
+caller or owner needs an independent entry. A family such as [Library](../capabilities/library/README.md)
+uses a short task directory. A folder README opens its section in Git and the Handbook.
+Use a single H1 or a frontmatter title. The site discovers tracked articles automatically. Link the relevant section. Avoid a chain of indexes.
 
 Place the product contract and acceptance links in the nearest module README introduction.
 [Source lookup](../../scripts/guide.ts) surfaces `docs/` links in that introduction and

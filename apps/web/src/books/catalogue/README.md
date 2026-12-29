@@ -3,8 +3,8 @@
 Books opens Search, the chosen work or edition and personal shelves in the current tab.
 Use Back to return through the reader and the Search results to Books.
 
-`/{locale}/books` opens the [Books Zone](../../../../../docs/book-discovery.md#visiting-the-books-zone).
-The optional `BOOKS_ZONE_ID` binding uses [shared Zone admission](../../../../../docs/zones.md#public-directory).
+`/{locale}/books` opens the [Books Zone](../../../../../docs/capabilities/catalogue/book-discovery.md#visiting-the-books-zone).
+The optional `BOOKS_ZONE_ID` binding uses [shared Zone admission](../../../../../docs/capabilities/zones/README.md#public-directory).
 A valid configured Zone owns its own Search scope and list destinations. A direct ISBN URL keeps
 the explicit lookup and a path back to the Zone. Losing an explicit binding withholds catalogue
 choices and offers recovery.
@@ -37,7 +37,7 @@ is available.
 
 A ready Book frame admits the [shared discovery shelves](../../feeds/book-discovery.tsx).
 Guests and readers without interests can try current catalogue topics. A signed-in reader can
-[choose interests and save feeds](../../../../../docs/feeds.md#book-interests-and-topic-feeds).
+[choose interests and save feeds](../../../../../docs/capabilities/community/feeds.md#book-interests-and-topic-feeds).
 The [Zone navigation](zone-bar.tsx) links Discover, Updates, Catalogue, My Library and Feeds. A compact checkpoint
 opens the first available saved chapter in the Library preview and preserves the return address.
 The empty, exhausted Book shelf offers the [same picker](empty-shelf.tsx) on request. It keeps
@@ -46,7 +46,7 @@ the clear-filter action, the originating shelf and its current permissions.
 ## Discovery and reading
 
 **Discover** opens on `/{locale}/books` and uses the same predicate for each shelf's preview,
-saved feed and destination. [Phrase searches and the catalogue sample](../../../../../docs/book-discovery.md#visiting-the-books-zone)
+saved feed and destination. [Phrase searches and the catalogue sample](../../../../../docs/capabilities/catalogue/book-discovery.md#visiting-the-books-zone)
 work without tags. Only **All books** sends the visit’s UTC day in `bookPreviewDay`, with no explicit
 sort. Keep that day in the preview cache key and on every continuation. Search chooses a daily
 starting point when available and otherwise uses title order. The Web sample spreads picks across

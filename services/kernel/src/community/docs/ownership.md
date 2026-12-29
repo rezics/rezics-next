@@ -7,7 +7,7 @@
 ## Realm ownership continuity
 
 Access owns explicit owner roles, the last-holder leave guard and application of the
-[Accounts succession rule](../../../../../docs/accounts/memberships.md#realm-succession-after-account-erasure).
+[Accounts succession rule](../../../../../docs/capabilities/accounts/memberships.md#realm-succession-after-account-erasure).
 Self-leave acceptance in `join.ts` first completes ordinary full Access admission, then locks the native Realm
 ownership source in its existing command effect. At that command's authoritative time, `resourceRoleHeld` probes
 the admitted actor's direct `community.realm.owner` key solely to select `assertRealmOwnerMayLeave`. This data
@@ -127,7 +127,7 @@ host and request points, one conditional write and the existing bounded receipt 
 
 ### Ownership succession
 
-[Accounts decides who can take over](../../../../../docs/accounts/memberships.md#realm-succession-after-account-erasure).
+[Accounts decides who can take over](../../../../../docs/capabilities/accounts/memberships.md#realm-succession-after-account-erasure).
 Community's registered account-erasure participant is the only coordinator and acknowledgement writer.
 
 1. On entering the membership phase, `eraseAccountMembershipsPage` calls the installed Access

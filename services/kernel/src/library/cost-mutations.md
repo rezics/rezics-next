@@ -22,7 +22,7 @@ Start with the command envelope and authorization. Add the operation, order-repa
 - Bound: Library body `R` `O(1)`, `B` `O(L(N))`, `S` 3, plus parent-creation Access checks, own-account authorization and the envelope. The GiST exclusion check on the owner grant is not included in that block bound.
 - Growth check: `test/library/collections.test.ts`: `create cost stays constant as unrelated collections grow`. Whole-command rows and blocks are logarithmic and statements are constant as unrelated Collections grow. The check does not separate the body from the envelope.
 
-For a [private selection](../../../../docs/library/collections.md#select-from-another-public-collection),
+For a [private selection](../../../../docs/capabilities/library/collections.md#select-from-another-public-collection),
 two occurrences of one target already defeat a target-keyed note map. Source preview and confirmation
 each recheck at most ten selected IDs. Creation already inserts one member per selected occurrence
 and one source attribution. Binding original notes by occurrence adds at most ten map entries and
@@ -40,7 +40,7 @@ return zero additional choices and still advance. It never scans ahead for visib
 
 ### Exact chapter plans and reading decisions
 
-[Direct plans](../../../../docs/library/collections.md#save-and-reopen-a-chapter-plan) can repeat a
+[Direct plans](../../../../docs/capabilities/library/collections.md#save-and-reopen-a-chapter-plan) can repeat a
 Chapter and even the same statement. One start and up to twelve detours create at most thirteen
 member and ordinal keys in input order, thirteen bounded notes and thirteen locators of at most
 1 KiB each. The first key gets one owner-local current marker. Refuse the fourteenth pick

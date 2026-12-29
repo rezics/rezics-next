@@ -46,7 +46,7 @@ page and source anchor. Editorial examples use their own ordered fixtures. Opaqu
 
 ## Change the type of a title search
 
-A [title match](../../../../docs/search/conditions.md#book-title-results) can group a printing
+A [title match](../../../../docs/capabilities/search/conditions.md#book-title-results) can group a printing
 under its work. Even when the first hit is right, the reader may need a particular translation.
 On a populated standalone [public catalogue](criteria.md#choose-the-native-request)
 title search, offer [Change type](book-catalogue-navigation.tsx) beside the removable filters.
@@ -145,7 +145,7 @@ and [mounted examples](../stories/discover/search/creative-assets.stories.tsx).
 
 ## Page analysis
 
-Standalone Search offers [Analyze this page](../../../../docs/entity-analysis.md#compare-a-page-of-results)
+Standalone Search offers [Analyze this page](../../../../docs/capabilities/catalogue/entity-analysis.md#compare-a-page-of-results)
 when at least two Subject hits are available on a valid results page. On a mixed page, take only
 catalogue Subjects. Analyze the current page on expansion. Keep the ranked rows and their order
 unchanged. Do not issue a second search, fetch missing facts or infer totals for the query.

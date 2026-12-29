@@ -1,8 +1,8 @@
 # Account closure, cancellation and public contributions
 
-[Current contract](../../accounts.md)
+[Current contract](../../capabilities/accounts/README.md)
 
-Losing access, closing an account and withdrawing published work have different effects. These product comparisons illustrate the distinction. Use [Accounts](../../accounts.md) for the current contract.
+Losing access, closing an account and withdrawing published work have different effects. These product comparisons illustrate the distinction. Use [Accounts](../../capabilities/accounts/README.md) for the current contract.
 
 ## Method and evidence boundaries
 

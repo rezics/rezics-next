@@ -1,6 +1,6 @@
 # Can I come back tomorrow to a note on one paragraph?
 
-[Current contract](../../library/passage-notebook.md#passage-notes)
+[Current contract](../../capabilities/library/passage-notebook.md#passage-notes)
 
 A reader names a bookmark **The clock**. The name is easy to spot in a
 chapter list. Her explanation takes two paragraphs. She wants to revisit the

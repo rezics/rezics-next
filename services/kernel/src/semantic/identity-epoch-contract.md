@@ -5,9 +5,9 @@ durable mapping and both fixed participants. A successful redirect, current poin
 cannot settle the other obligations. [Semantic](docs/identity.md) describes the user-visible result.
 
 This is the sole owning specification for concurrent identity admission, publication and native cutover.
-[Canonical lists](../../../../docs/filtered-lists.md#canonical-identity-and-personal-references) own list semantics;
-[Library owner queries](../../../../docs/library/owner-queries.md) own structural private support;
-[private follow counts](../../../../docs/library/private-follow-counts.md) own private contributions and counts.
+[Canonical lists](../../../../docs/capabilities/search/filtered-lists.md#canonical-identity-and-personal-references) own list semantics;
+[Library owner queries](../../../../docs/capabilities/library/owner-queries.md) own structural private support;
+[private follow counts](../../../../docs/capabilities/library/private-follow-counts.md) own private contributions and counts.
 The initial production capacity is P=1: one admitted or PREPARING job reservation per native control partition, charged once per (home, job). Capacity is local; recovery, cancellation and reclamation require no new reservation.
 
 `identity-epoch-contract.ts` exposes storage; controlPartition is bootstrap topology, while job IDs encode home. `readEpoch(client, partition)` observes that

@@ -34,7 +34,7 @@ revision. The output is either a pending native gap or an in-transaction `ZoneHi
 context to their same-transaction checks. [Consumer coverage](../../../test/history/zone-consumers.test.ts)
 must distinguish the ten receipts and eleven event types from the open durable-work family.
 
-Before calling History receiving, the [Zone lifecycle owner](../../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
+Before calling History receiving, the [Zone lifecycle owner](../../../../../docs/capabilities/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
 must bind the committed barrier, original owner/transaction custody, lifecycle and protection revisions, and durable
 source/copy progress under the Zone parent lock. Keep original
 command source custody through native consumer release, then run the selected physical minimizers. History

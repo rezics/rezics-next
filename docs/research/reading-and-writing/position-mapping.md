@@ -1,9 +1,9 @@
 # Indexed evaluation of native mapping sequences
 
-[Current contract](../../editor.md#bounded-bulk-text-execution)
+[Current contract](../../capabilities/creation/editor.md#bounded-bulk-text-execution)
 
 Inspected: 2026-11-15. This extends the evidence for
-[bounded bulk text](../../editor.md#bounded-bulk-text-execution); it does not introduce a new document, Step or StepMap.
+[bounded bulk text](../../capabilities/creation/editor.md#bounded-bulk-text-execution); it does not introduce a new document, Step or StepMap.
 
 ## Reached second limit
 

@@ -1,6 +1,6 @@
 # Can a researcher move a spreadsheet into Notes?
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 **Move a small source register when the unit of work is one finding per row.**
 Take two logs called *The crossing*. Keep the source beside each title, preserve

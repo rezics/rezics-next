@@ -28,7 +28,7 @@ refusal behavior and preserved output.
   work, universal candidate multiplier or universal raw-key budget. Direct page-bounded execution, prepared indexed
   results or rejection before enumeration must preserve filled/final pages or preparing.
 - Growth check: actual first/deep pages under
-  [the shared three-scale checks](../../../../docs/search/filtered-list-cost.md#three-scale-checks), with duplicate histories, stale label parents
+  [the shared three-scale checks](../../../../docs/capabilities/search/filtered-list-cost.md#three-scale-checks), with duplicate histories, stale label parents
 and sparse filters. Check the completed-session predicate on curated, Everything and own-state Collections.
   Other built-ins require separate native measurements.
 

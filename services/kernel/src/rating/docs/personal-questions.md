@@ -1,6 +1,6 @@
 # Personal rating questions
 
-[Kernel Rating](../README.md) · [Reader journey](../../../../../docs/catalogue/scores.md) · [Native commands](../personal-questions.ts) · [Transport](../routes.ts)
+[Kernel Rating](../README.md) · [Reader journey](../../../../../docs/capabilities/catalogue/scores.md) · [Native commands](../personal-questions.ts) · [Transport](../routes.ts)
 
 A reader can score a book 8.5 overall and give it 6 for characterization. The first answers the
 standard work question. The second answers that reader’s own question. Each has its own revision

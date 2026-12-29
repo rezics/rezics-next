@@ -5,7 +5,7 @@
 A buyer can identify the purchased edition, check a payment and try to read without treating any one of
 those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/membership-and-ownership/purchases.md)
 of 2026-10-31 explains why a receipt can survive loss of access and why Library membership cannot grant use.
-[Commerce](../../../../docs/commerce.md) owns the monetary and authorization rules.
+[Commerce](../../../../docs/capabilities/economy/commerce.md) owns the monetary and authorization rules.
 
 - On the Subject, lead with the supplied offers. Inspect a single offer or compare two on the same received
   page. Show the selection in the buyer's chosen order until the comparison opens. Editing restores that list.
@@ -71,7 +71,7 @@ and templates do not establish how those products reconcile identical editions o
 **REZICS decision.** Identify the item before leaving history. Keep settlement, access state and the
 historical target separate. Do not import payment actions, file delivery or amount search. A page of
 recorded unit prices cannot answer an account-wide search for a charge. Commerce remains
-[closed](../../../../docs/scope.md). Use only synthetic reads for interface review.
+[closed](../../../../docs/products/scope.md). Use only synthetic reads for interface review.
 
 - Compare the displayed titles in the current page, including localized or missing Subject labels.
   Use the validated sale capture. Never fill a missing mapping from the current offer or recover
@@ -151,7 +151,7 @@ Existing receipt/Edition departure custody, current admission, no-store/noindex 
 by their existing readers. Synthetic typed consumer fixtures repair old recording shapes without amending recorded
 money evidence. Native, compiler, installed browser and original paired-journey acceptance remain integration work.
 
-Read before this decision: `docs/areas/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
+Read before this decision: `docs/areas/web.md` buyer return outcome; `docs/capabilities/economy/commerce.md` buyer receipts;
 `buyer-current-origin.tsx`; `orders-current.tsx`; `entitlements-current.tsx`; both list pages and route receivers;
 `order-history-address.tsx`; `entitlement-history-address.ts`; `purchase-return.ts`; `reader-origin.ts`;
 `reader/lifetime/index.ts`; and the main checkout's read-only `.reference/INDEX.md`. No legacy code is ported.

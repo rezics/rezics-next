@@ -1,6 +1,6 @@
 # Which estuary reports carry a correction?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 A surveyor has half a memo in the editor. The earlier entries say “Recheck west
 gate before high tide.” Two have the same excerpt and capture time. The names

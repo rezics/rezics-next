@@ -1,8 +1,8 @@
 # References, placements and private notes
 
-[Current contract](../../knowledge-workspaces.md)
+[Current contract](../../capabilities/knowledge/README.md)
 
-Compare references to a published object with containment inside a notebook. A reusable citation needs an address and its own disclosure check. [Knowledge workspaces](../../knowledge-workspaces.md)
+Compare references to a published object with containment inside a notebook. A reusable citation needs an address and its own disclosure check. [Knowledge workspaces](../../capabilities/knowledge/README.md)
 
 ## Primary external evidence and interpretation
 
@@ -54,6 +54,6 @@ We did not run signed-in competitor workspaces or measure their speed.
 | Keep link text authored and placements independent. | Copying a private scene title into publishable prose can disclose it. A link may form a cycle and cannot safely imply containment. |
 
 See the [Web contract](../../../apps/web/src/knowledge/writing.md#find-a-page-and-link-it) and
-[release priorities](../../knowledge-workspaces.md#release-priorities). A writer who knows only a title
+[release priorities](../../capabilities/knowledge/README.md#release-priorities). A writer who knows only a title
 in an unopened branch still needs to browse. A complete lookup across unseen titles would require a
 separately authorized, paged search with current visibility checks.

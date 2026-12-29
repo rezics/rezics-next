@@ -18,7 +18,7 @@ Collection, with a separate audience check. Opening the Post still requires curr
 The [reader walkthrough](../../../../../docs/products/personal/collections.md#pick-up-a-story-in-your-edition)
 starts in Lists at `/collections?view=plan`. The address selects the task only. It skips the public directory read. The work picker
 opens the current catalogue, directory or public Worlds filter. A plan is an ordered set of
-ordinary curated occurrences. The [native Collection owner](../../../../../docs/library/collections.md)
+ordinary curated occurrences. The [native Collection owner](../../../../../docs/capabilities/library/collections.md)
 checks a placement against the chapter, holder and Context for the present reader.
 
 - [Choose chapters](../../books/reader/choose-chapters.tsx), a character trail, the active pair or ordered group of
@@ -34,7 +34,7 @@ checks a placement against the chapter, holder and Context for the present reade
   public placement check for up to eight selected windows. Store just one offer per current
   browser reader in memory, with two edition choices and the assignment. Only a random
   handle travels in history state. The manager editor checks the reader, locale and Realm,
-  consumes the handle and adds one draft at a time. The [ordinary schedule save](../../../../../docs/library/realm-clubs.md#personal-agents)
+  consumes the handle and adds one draft at a time. The [ordinary schedule save](../../../../../docs/capabilities/library/realm-clubs.md#personal-agents)
   owns publication. For a split example use **Translations · plan a meeting in Readers Across Languages**
   and look up `readers-realm`.
 - [The file](plan/contract.ts) contains `format: "rezics.reading-plan/1"` and one to thirteen
@@ -102,7 +102,7 @@ page. A fragment never grants access or identifies a sibling by title. Keep priv
 shared URLs. A direct public visit keeps its own reader and actions. Only a signed-in visit with an
 admitted Library return uses the Collection workspace navigation.
 
-[My lists](../../../../../docs/library/collections.md#lists-in-web) and My collections share the
+[My lists](../../../../../docs/capabilities/library/collections.md#lists-in-web) and My collections share the
 [private directory](directory/mine-collections-page.tsx) and its reader. Keep Lists in its own
 navigation. Preserve the admitted directory for the same viewer on return. A private title search
 and its cursor stay in the original tab, outside reader and creation links. The
@@ -160,7 +160,7 @@ Private copy and bulk removal compare the occurrence with its typed target. A wi
 still be managed by occurrence but contributes no link or preview. Public lists omit withheld rows.
 Show a total only when disclosure establishes the full count. Favorites opens its own private page.
 
-In a [private copy](../../../../../docs/library/collections.md#select-from-another-public-collection),
+In a [private copy](../../../../../docs/capabilities/library/collections.md#select-from-another-public-collection),
 number the preview in destination order. Keep each title beside its original position on the source page,
 including when earlier rows cannot be selected. Cancel returns to the first checked item. Once submitted,
 show the new Collection’s title and item count from the same request through retry and confirmation.
@@ -418,16 +418,16 @@ reading, saving and editing.
 The shared shelf stays available to everyone using this browser, including
 after sign-out. Signing in and resuming sync never import shared readings. To bring over one reading, expand its browser entry and choose
 **Review for my account**. Check the current assignment. Choose **Include my
-question** only if the question is yours, then save. The [same review as a file](../../../../../docs/library/collections.md#carry-one-preparation-between-browsers)
+question** only if the question is yours, then save. The [same review as a file](../../../../../docs/capabilities/library/collections.md#carry-one-preparation-between-browsers)
 compares the public occurrence, typed target and existing answer. An earlier
 account answer can only gain a new question. Keep its completion. The browser
 original stays in place.
 
 The [reading shelf](reader/collection-public-reading/reading-shelf.ts)
-syncs one record per guide and occurrence, one [calendar selection](../../../../../docs/library/collections.md#a-calendar-for-selected-readings)
-per guide and up to 12 [challenge choices](../../../../../docs/library/reading-clubs.md#choose-a-challenge).
+syncs one record per guide and occurrence, one [calendar selection](../../../../../docs/capabilities/library/collections.md#a-calendar-for-selected-readings)
+per guide and up to 12 [challenge choices](../../../../../docs/capabilities/library/reading-clubs.md#choose-a-challenge).
 A reading can carry an exact placement, pinned passage coordinates and a public Book
-ID for [edition comparison](../../../../../docs/library/reading-clubs.md). This ID filters
+ID for [edition comparison](../../../../../docs/capabilities/library/reading-clubs.md). This ID filters
 the local list. Recheck both live work links on review and confirmation. A challenge holds
 only its reviewed rule, guide ID, optional shared entry and display title. Recheck completion from current
 public occurrences and private marks. Never sync the result or a one-use edition comparison.

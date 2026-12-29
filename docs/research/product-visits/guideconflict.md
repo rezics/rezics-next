@@ -1,6 +1,6 @@
 # Can two visits correct a guide without losing a page?
 
-[Current contract](../../zones/configuration.md#save-and-recover)
+[Current contract](../../capabilities/zones/configuration.md#save-and-recover)
 
 **Keep the walking club guide in Zones when its owners can review one complete
 page at a time.** The organizer changes the meeting point on Home while another

@@ -1,6 +1,6 @@
 # Keep two drafts apart when the connection drops
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 [Keep a copy when a memo won’t save](../../products/personal/knowledge.md#keep-a-copy-when-a-memo-wont-save)
 describes how to rescue the current draft.

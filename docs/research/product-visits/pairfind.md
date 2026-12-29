@@ -1,6 +1,6 @@
 # When the next draft uses different words
 
-[Current contract](../../conversations.md#compare-passages-from-saved-drafts)
+[Current contract](../../capabilities/knowledge/conversations.md#compare-passages-from-saved-drafts)
 
 **Keep one exact passage while looking for its counterpart.** A writer remembers
 “moon arch” from an older harbour map conversation and “survey pier” from a crew

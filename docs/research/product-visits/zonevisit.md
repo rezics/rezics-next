@@ -1,6 +1,6 @@
 # Which link opens the guide again?
 
-[Current contract](../../zones.md#public-directory)
+[Current contract](../../capabilities/zones/README.md#public-directory)
 
 Keep two destinations on a Zone card. Its title opens the site. The guide link opens
 a page inside it. After visiting that page, a reader pressing Back and Enter should
@@ -45,7 +45,7 @@ offers versions available to the reader and the documentation's available
 translations. A reader comparing two versions of the same manual benefits from
 that switcher. A Zone directory's language filter tells us only which sites have
 a particular primary language. It cannot promise a translation of this page.
-Keep the filter on the listing. Show the current [page title](../../zones/reading.md#reading-a-site)
+Keep the filter on the listing. Show the current [page title](../../capabilities/zones/reading.md#reading-a-site)
 from the admitted document and retain path labels for other pages.
 
 ## When repeating the link would be wrong

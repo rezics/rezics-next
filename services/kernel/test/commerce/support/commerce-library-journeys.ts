@@ -1,7 +1,7 @@
 /**
  * Commerce and Library scenario catalog and native walk helpers.
  * The seeded page walk in apps/web/tests/native/commerce-library-journeys.walk.ts
- * uses these 26 scenarios. Public availability is defined in docs/scope.md.
+ * uses these 26 scenarios. Public availability is defined in docs/products/scope.md.
  */
 import { isDeepStrictEqual } from 'node:util';
 import { routeOf } from '../../../src/route/contract.ts';

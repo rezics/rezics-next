@@ -1,6 +1,6 @@
 # Public responses, admission and sitemaps
 
-Use [Routing](../README.md#routing) to place reads and [Search engines and sharing](../../../docs/seo.md)
+Use [Routing](../README.md#routing) to place reads and [Search engines and sharing](../../../docs/capabilities/search/seo.md)
 to decide whether a response can be indexed or reused. These limits apply even on a warm cache hit.
 
 Use the [Web cost units](../README.md#cost) for outbound requests and size limits. Paths here start in `apps/web` unless they name another workspace.
@@ -14,8 +14,8 @@ Use the [Web cost units](../README.md#cost) for outbound requests and size limit
 ## Product addresses
 
 Every product has an ordinary route on Main. Open `/knowledge`, `/studio/conversations` or a
-[published Zone](../../../docs/zones.md#routes-and-native-declarations) directly with an optional locale.
-A [Path](../../../docs/paths.md) can supply a public name for a Zone.
+[published Zone](../../../docs/capabilities/zones/README.md#routes-and-native-declarations) directly with an optional locale.
+A [Path](../../../docs/capabilities/accounts/paths.md) can supply a public name for a Zone.
 
 For a dedicated first-party address the optional Web Worker text binding `PRODUCT_ENTRIES` contains a JSON
 array. This example runs Notes in place and gives an authored Zone a redirect-only entrance.
@@ -129,7 +129,7 @@ HTTPS routing for every path of each exact host, including requests with queries
 Verify that a retired address remains closed until its upstream route is safely retired. Web can only decide
 requests that reach it.
 
-[Worker configuration](../cloudflare.config.ts) also passes through the optional [Zone home settings](../../../docs/zones.md#public-directory)
+[Worker configuration](../cloudflare.config.ts) also passes through the optional [Zone home settings](../../../docs/capabilities/zones/README.md#public-directory)
 and `GUEST_SIDEBAR_ZONE_IDS`. The [hosted Zone settings](../../../tools/release/README.md#optional-zone-homes)
 are independent of address activation. Omit unused Zone IDs entirely. A blank value counts as an explicit selection.
 
@@ -226,7 +226,7 @@ asset-marker rewriting. Public-cache nonce replacement applies in both environme
 Pages also send `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`
 and `Cross-Origin-Opener-Policy: same-origin`. Routed pages send
 `Permissions-Policy: camera=(self), microphone=(), geolocation=(self), payment=(), usb=()`.
-Client navigation preserves the first document's policy. [Check ISBN](../../../docs/library/copies.md#check-a-book-by-isbn)
+Client navigation preserves the first document's policy. [Check ISBN](../../../docs/capabilities/library/copies.md#check-a-book-by-isbn)
 and Geography request device access only on demand. Standalone documents keep `camera=()`. HTTPS pages send
 `Strict-Transport-Security: max-age=31536000; includeSubDomains`; HTTP pages do not. HSTS deliberately excludes
 `preload`, since preloading is hard to undo.

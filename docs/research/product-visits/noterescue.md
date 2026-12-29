@@ -1,6 +1,6 @@
 # Can I keep writing when Save stops answering?
 
-[Current contract](../../knowledge/objects.md#native-first-loop-contract)
+[Current contract](../../capabilities/knowledge/objects.md#native-first-loop-contract)
 
 **Take a private file of the changed writing before leaving an open note.**
 On return, check the file against the live document, select passages and

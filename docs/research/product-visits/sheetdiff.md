@@ -1,6 +1,6 @@
 # Which release has evidence for both jobs?
 
-[Current contract](../../benchmarks.md#decision-sheet)
+[Current contract](../../capabilities/benchmarks.md#decision-sheet)
 
 For an editor choosing a timetable extractor that must also translate station names,
 I would review two [saved sheets](modelsheets.md) together. Keep the same release A

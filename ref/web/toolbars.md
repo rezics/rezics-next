@@ -35,14 +35,14 @@ omit Sort and View. Keep Clear filters on no matches. A single record can still 
 and show its columns. Omit orders that cannot change the result.
 
 **Selection scope.** Shelf status changes cover this page. Labels can span pages.
-To act on [every matching Collection item](../../docs/library/bulk.md), capture and review the exact set.
+To act on [every matching Collection item](../../docs/capabilities/library/bulk.md), capture and review the exact set.
 A repeated work can represent two occurrences.
 
 ## Product decisions
 
 | Area | What can change |
 | --- | --- |
-| [Web Library](../../apps/web/src/library/README.md) and [Launcher](../../docs/launcher/library.md) | Collection titles open a source. Separate chevrons reveal members. An inspected record keeps its source available. Library reads one admitted window. Launcher filters the local catalogue. Both use the [shared rail](../../packages/ui/src/components/library-rail/index.tsx). |
+| [Web Library](../../apps/web/src/library/README.md) and [Launcher](../../docs/capabilities/launcher/library.md) | Collection titles open a source. Separate chevrons reveal members. An inspected record keeps its source available. Library reads one admitted window. Launcher filters the local catalogue. Both use the [shared rail](../../packages/ui/src/components/library-rail/index.tsx). |
 | [Collections](../../apps/web/src/library/collections/README.md) | Directory previews and reader layouts each have two immediate choices. Directory page size can change with presentation. Preserve a reader’s exact occurrence and its original order, including repeated works. |
 | [Search](../../apps/web/src/search/README.md), [feeds](../../apps/web/src/features/feed/home.md) and [threads](../../apps/web/src/threads/thread-page-view.tsx) | Keep the submitted query until Apply. Distinguish server order from page or batch order. Best requires a complete reply tree. Preserve draft text when the order changes. |
 | [Favorites](../../apps/web/src/favorites/list.tsx), [graph](../../apps/web/src/features/pages/graph-browser/view.tsx) and [settings](../../apps/web/src/settings/watches.tsx) | Keep the active count and Cancel available during selection. A graph view change retains the selected item. Keep settings writes and recovery beside the affected object. |

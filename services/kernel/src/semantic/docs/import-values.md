@@ -76,7 +76,7 @@ The read uses indexed outbound seeks, then `O(W × Q + D)` keyed fact and disclo
 
 The checked-in native source example is the captured official response at `test/fixtures/vndb-source-weight-v17.json`: VNDB `v17`, tag `g3`, raw aggregate `2.59999990463257`, spoiler `2`, `lie: false`. This proves the producer input shape only. The live dump does not supply `tags.rating`, and Imports has no Kana API acquisition binding yet, so a production import cannot emit this weight until that owner supplies the cited API response. No importer coordinator or default seed is changed here.
 
-The co-owned [provider review queue](../../../../../docs/import-review.md) uses native candidates, Context authority,
+The co-owned [provider review queue](../../../../../docs/capabilities/catalogue/import-review.md) uses native candidates, Context authority,
 the shared worker and exact queue-association minimization for its asynchronous discovery index.
 The Subject-home queue key keeps the proposal transaction and position. On the first new entry in a
 receiving batch, partition 0 enrolls its own Source commit. Its platform write basis, projected event,
@@ -88,8 +88,8 @@ controls or claims a confirmed denial. Commands still reauthorize. Selection req
 and independent `context:adopt`; neither acceptance nor queue membership implies selection authority.
 Native candidate reads preserve `abstained` separately from no decision (`null`); both remain pending review,
 and statement/adoption DTOs retain `normal`, `preferred` and `deprecated` ranks without changing write admission.
-Catalogue editing owns [ordinary multilingual corrections](../../../../../docs/catalogue/names.md#ordinary-multilingual-correction)
-and [revision explanations](../../../../../docs/catalogue/changes.md#individual-revision-explanation) under current disclosure. `correctTerms` is the native command; the mounted PATCH exports
+Catalogue editing owns [ordinary multilingual corrections](../../../../../docs/capabilities/catalogue/names.md#ordinary-multilingual-correction)
+and [revision explanations](../../../../../docs/capabilities/catalogue/changes.md#individual-revision-explanation) under current disclosure. `correctTerms` is the native command; the mounted PATCH exports
 `TermsPatchSchema`/`TermsResultSchema` from `http/subjects.ts`. Native acceptance remains post-integration proof.
 Ordinary authored text reads the mounted `subject.propose` operation on the fixed Global Context alongside the
 separate `subject.accept_candidate`, `subject.reject_candidate` and `subject.adopt` operations on their own current

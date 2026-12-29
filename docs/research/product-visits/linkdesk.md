@@ -1,6 +1,6 @@
 # Can Notes replace a writer’s backlink review?
 
-[Current contract](../../knowledge/references.md#backlinks-to-a-saved-revision)
+[Current contract](../../capabilities/knowledge/references.md#backlinks-to-a-saved-revision)
 
 **Use Notes to check which arguments still depend on an earlier draft. Keep a live
 notebook for discovery by name.** These jobs diverge as soon as an author rewrites a

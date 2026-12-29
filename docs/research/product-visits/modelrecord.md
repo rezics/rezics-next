@@ -1,6 +1,6 @@
 # Can a colleague reconstruct a release decision?
 
-[Current contract](../../benchmarks.md#decision-sheet)
+[Current contract](../../capabilities/benchmarks.md#decision-sheet)
 
 The [saved sheet](modelbrief.md) preserves a reader's requirements in one browser.
 Copying its address to a colleague opens that colleague's own sheet. A public

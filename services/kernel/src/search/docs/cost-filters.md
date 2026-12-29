@@ -47,7 +47,7 @@ publication. Text needs a matching live installation, current matcher and
 first page without the publication can use the ordinary live order. An anonymous
 no-text fallback with a title source still pays four metadata requests for the alias,
 allocation and mapping at both ends, plus analysis. Charge
-[all other visit work](../../../../../docs/search/filtered-list-cost.md#complete-collection-visits)
+[all other visit work](../../../../../docs/capabilities/search/filtered-list-cost.md#complete-collection-visits)
 separately.
 
 ## Visitor relevance readers
@@ -113,7 +113,7 @@ even when no Book survives. A lost reply can recover only the same committed ste
 For M stored hits, budget O(M) payload and O(M log M) indexed inserts before retries.
 Include open, renewal, adoption and transfer separately. The signed reservation
 does not cover evidence fetch, nested highlights, Access, database work or deadlines.
-Price them against the [whole operation](../../../../../docs/search/filtered-list-cost.md#budgets).
+Price them against the [whole operation](../../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
 One receiver retains at most 8,192 unexpired attempts and admits four active reads.
 Do not equate successful step throughput with completed Search throughput.
 
@@ -190,12 +190,12 @@ mapping. [Direct](../terminal-subject-window.ts) needs two alias resolutions, tw
 stats reads, mapping, term vectors, one ranked search and closing UUID. These are
 transport counts. Only Direct issues a ranked search during delivery. Charge build,
 SQL controls, reader custody, live visibility and summaries separately. This calculation
-does not establish [whole-request capacity](../../../../../docs/search/filtered-list-cost.md#budgets).
+does not establish [whole-request capacity](../../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
 
 ### One complete Books response
 
 The [HTTP response](../http/catalogue-search.ts) above still exceeds the
-[page budget](../../../../../docs/search/filtered-list-cost.md#budgets).
+[page budget](../../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
 Count statements, including transaction controls, on one backend. Assume published
 editorial checkpoints, guarded self mappings and the [anonymous card opening](../../semantic/docs/lists.md#standalone-public-books-responses).
 Use short English descriptions without related owners, dates, counts, media or extra
@@ -256,7 +256,7 @@ An exact replay of a lost append reply performs one indexed raw-ordinal range se
 
 This inventory describes existing native components and their partial implementation bounds, not admission of a
 complete list plan. Old refill/drop behavior, sampled facets and counts described as current below do not satisfy
-[Filtered lists](../../../../../docs/filtered-lists.md). Production list admission must bind the actual internal cost
+[Filtered lists](../../../../../docs/capabilities/search/filtered-lists.md). Production list admission must bind the actual internal cost
 object, shared harness counters, useful-page behavior and query-level privacy acknowledgement before acceptance.
 Native batch limits keep their units; there is no universal 256-key page allowance.
 
@@ -306,7 +306,7 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
   state, current source and disclosure dependencies, summaries, preparation frontier/result writes when needed.
 - Bound: derive page work for filter + source + order, then aggregate the composed page (16 distinct reads,
   128 total output slots). Each page/step supplies the internal cost object and harness evidence specified by
-  [Filtered lists](../../../../../docs/search/filtered-list-cost.md#cost). Otherwise use admitted bounded preparation or reject
+  [Filtered lists](../../../../../docs/capabilities/search/filtered-list-cost.md#cost). Otherwise use admitted bounded preparation or reject
   before enumeration. No raw candidate256 or fixed-home sweep requirement is carried forward.
 - Decision: execute compatible installed Book TypeLists through one native page request. Share the request's
   authority and immutable publication inputs across the lists. Read each current Subject and summary key once per

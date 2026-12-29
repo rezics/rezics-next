@@ -1,6 +1,6 @@
 # Where did my Goodreads reading date go?
 
-[Current contract](../../library/import-goodreads.md#reading-date)
+[Current contract](../../capabilities/library/import-goodreads.md#reading-date)
 
 A reader finds the correct paperback in Library and still sees a gap in February’s
 reading history. A shelf status describes a book. A finish date describes one reading

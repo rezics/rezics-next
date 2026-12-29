@@ -1,6 +1,6 @@
 # Which copies are actually on these shelves?
 
-[Current contract](../../library/copies.md#check-a-shelf)
+[Current contract](../../capabilities/library/copies.md#check-a-shelf)
 
 Two copies of *The Atlas of Borrowed Days* share a printing and a shelf. One has
 a signed title page. The other has a gold star on the spine. You find the star.

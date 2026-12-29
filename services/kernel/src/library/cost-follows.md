@@ -189,7 +189,7 @@ The application dependency points inward; platform consumer-lag metadata is a pu
 identity and agent-binding changes, nonpublic curator fencing, retained source delivery, bounded segments
 and the default composition. Check sparse order, opaque cursors, read-loss unfollow and native growth separately.
 
-The [private-count authority](../../../../docs/library/private-follow-counts.md) owns disclosure, canonical totals,
+The [private-count authority](../../../../docs/capabilities/library/private-follow-counts.md) owns disclosure, canonical totals,
 readiness and terminal custody. The default Library worker installs bounded source/target bootstrap, current-source
 delivery, account admission and the partition health tree. `GET /v1/followCounts/:targetType/:targetId` and
 `GET /v1/followCounts/outgoing` consume those maintained rows through native bearer, scope, platform admission and
@@ -199,7 +199,7 @@ Cost: source/target work touches indexed original, support, total and exact rece
 account pages examine at most 100 immutable keys. Terminal work withdraws at most 100 exact locators or source rows
 per phase and retains source evidence until receiving commit. A count reads constant root metadata at both ends and
 one indexed total (or own counter), with O(log N) index depth independent of followers/history/group size. Health
-sampling follows the [all-home idle and fallback rules](../../../../docs/library/follow-count-maintenance.md#kernel-maintenance-readiness).
+sampling follows the [all-home idle and fallback rules](../../../../docs/capabilities/library/follow-count-maintenance.md#kernel-maintenance-readiness).
 The ordinary sweep samples up to 32 homes together and reduces at most 16 children on each of three levels.
 Only groups with unfinished homes need a child. Each child rechecks
 up to eight homes. A failed sample keeps every group eligible and the sweep reports failure after sibling recovery.

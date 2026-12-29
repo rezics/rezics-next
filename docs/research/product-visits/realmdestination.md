@@ -38,7 +38,7 @@ names for the same destination. Use 社群 and 全域 in Traditional Chinese, �
   can direct a new topic to a writable child. The server checks the
   [actual category](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/lib/guardian/topic_guardian.rb#L47-L61).
   This shortcut helps a forum that uses a parent as a directory. In REZICS a section
-  is a [filing choice](../../realm-classification.md). Changing Realm would cross
+  is a [filing choice](../../capabilities/community/realm-classification.md). Changing Realm would cross
   a community boundary, so the author must choose it.
 - [Lemmy's posting guide](https://join-lemmy.org/docs/users/01-getting-started.html)
   lets the author switch communities in the form. Its [visibility guide](https://join-lemmy.org/docs/users/04-moderation.html#community-visibility)

@@ -97,7 +97,7 @@ the receiving tool.
   `rezics-fic-2.json`, go to **Fic → Import and export**. Check each part in Fic.
 - For a spreadsheet export, search for **TSV**, **semicolon** or its source.
   Follow **Research table → Import rows**, set **Separator** before choosing the
-  file and [check the columns](../../../../docs/knowledge/research-table.md#bring-in-a-spreadsheet).
+  file and [check the columns](../../../../docs/capabilities/knowledge/research-table.md#bring-in-a-spreadsheet).
   A `.tsv` name suggests this action. The reader still starts on **Comma**.
 - For `club.research-table.json` or another [starter](../../../../examples/opportunities/README.md),
   follow **Research table → Open table file**. The filename alone cannot validate a table.
@@ -144,7 +144,7 @@ feature availability and recovery. To share an item, use that product’s sharin
 A reading club can write chapter notes in a Zone. A games group can use the same tools
 for its house rules. **Discover Zones** opens the current public directory or its
 configured guide. **Create Zone** opens the starter choices. Books uses the same
-[Zone configuration](../../../../docs/zones.md) and public access rules.
+[Zone configuration](../../../../docs/capabilities/zones/README.md) and public access rules.
 
 ## Maintaining the directory
 
@@ -158,7 +158,7 @@ access rules and localized paths for both the link and the address picker. A sho
 can carry a fixed section such as account bookmarks. Keep a user’s current passage,
 filters and private file data out of the address. The [directory](directory.tsx) renders ordinary links without
 preloading destinations or querying private work. The shell supplies session state.
-The [product plan](../../../../docs/product-entries.md) describes which jobs belong together.
+The [product plan](../../../../docs/products/entries.md) describes which jobs belong together.
 
 ### Website availability
 
@@ -178,7 +178,7 @@ Canonical and language links continue to use Main.
 
 ### Guide availability
 
-The optional [examples](guides.tsx) come from the [public directory](../../../../docs/zones.md#public-directory)
+The optional [examples](guides.tsx) come from the [public directory](../../../../docs/capabilities/zones/README.md#public-directory)
 after hydration. Each refresh requests one anonymous directory window or checks the
 configured Zone home. Show up to three entries in directory order. Never follow cursors
 to fill gaps, guess a guide address or fall back to a broader directory when a binding

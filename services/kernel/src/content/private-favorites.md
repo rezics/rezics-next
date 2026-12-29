@@ -12,7 +12,7 @@ If the saved state is unknown, offer **Check saved status**. Keep the menu open 
 current reader's original request. Retry a failed discussion batch together. Show the bookmark and
 its pressed state once known. Only confirmed absence enables **Save link** on a separate press.
 
-**Add to collection** places the target in a separate [curated list](../../../../docs/library/collections.md#one-collection-abstraction).
+**Add to collection** places the target in a separate [curated list](../../../../docs/capabilities/library/collections.md#one-collection-abstraction).
 For example, an editor can introduce a reply near the beginning of the list and return to it with a different
 caption at the end. Review the selected title and audience before confirming, and repeat both in the
 receipt. Browse one owner page at a time or search by title prefix. Changing the page or prefix clears the choice.
@@ -133,7 +133,7 @@ entry. An unknown entry and another person's entry have the same outcomes.
 
 `GET /v1/contentFavorites` returns the owner's stable `collectionId` and ordered entries. Every entry
 uses the shared Collection membership fields. Its ID addresses the occurrence. Its `target` is the exact
-[owner locator](../../../../docs/relationships.md#preserve-identity-and-access) and `resource` is the current
+[owner locator](../../../../docs/capabilities/catalogue/relationship-model.md#preserve-identity-and-access) and `resource` is the current
 presentation. Only a disclosed catalogue Subject sets `subjectId`.
 The public resource projection excludes private Post metadata.
 
@@ -150,7 +150,7 @@ parent is the requested thread. A missing or withheld primary target returns `av
 without any save identity. State and page reads recheck owner admission and partition epoch after
 obtaining current source summaries.
 
-A [Conversation](../../../../docs/conversations.md) favorite stores only its public locator. The reader's Copy link
+A [Conversation](../../../../docs/capabilities/knowledge/conversations.md) favorite stores only its public locator. The reader's Copy link
 action cites the exact publication revision. Opening a saved page follows the current permitted publication
 under the same locator. A hidden publication or an old locator after an identity change shows an unavailable
 entry. A private draft ID never selects that public page. One page looks up at most 20 public locators in one

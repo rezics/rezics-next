@@ -1,6 +1,6 @@
 # Did the last memo arrive, and which day should I open?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 A writer brings 1,024 short observations into Notes on a laptop. The connection drops during
 a save. On a phone in another time zone the expected day looks empty. **Check the archive,

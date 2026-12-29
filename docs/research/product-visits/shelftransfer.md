@@ -1,6 +1,6 @@
 # Can I move a Goodreads shelf without losing the edition?
 
-[Current contract](../../library/import-goodreads.md)
+[Current contract](../../capabilities/library/import-goodreads.md)
 
 Use Library transfers for **selected private reading statuses on known editions**. Keep the
 original CSV. A reader moving a decade of dated rereads, reviews and tags needs a history
@@ -58,6 +58,6 @@ two reads of one printing, keep the original history. Neither a title match nor 
 status change can recover those dates.
 
 The first page boundary previously discarded a review. Carrying a bounded batch across it
-costs no background imports. The [preview and review limits](../../library/import-goodreads.md)
+costs no background imports. The [preview and review limits](../../capabilities/library/import-goodreads.md)
 still make a complete scan of 5,000 rows a deliberate 625-page operation. This is a poor fit
 for an unattended whole-library migration.

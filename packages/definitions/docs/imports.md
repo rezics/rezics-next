@@ -1,6 +1,6 @@
 # Import a field from a source record
 
-Use [provider evidence](../../../docs/catalogue/imports.md) to identify the record
+Use [provider evidence](../../../docs/capabilities/catalogue/imports.md) to identify the record
 and [the source inventory](../sources/README.md) to check the field mapping. First
 resolve the Subject. Propose each supported statement separately so the source can
 refresh or retract it. Keep a book’s ISBN on its [edition](works.md), even if a

@@ -13,7 +13,7 @@ This comparison uses [Discourse at 0251c030a](https://github.com/discourse/disco
 [observed category, tag and intersection pages](forum-classification.md). Solved, Assign
 and Topic Voting are optional plugins. The REZICS links describe implementation contracts
 and [functional acceptance cases](../../areas/content/classification.md). A fresh installation
-starts with its own [release scope](../../scope.md#public-systems), product grants and
+starts with its own [release scope](../../products/scope.md#public-systems), product grants and
 publication policies. The comparison assumes no import of old posts, URLs or plugin state.
 It makes no capacity or deployment claim.
 
@@ -33,7 +33,7 @@ A Realm can require a single **Section**, allow several **Topics** and use a mod
 directly. Its [field directory](../../products/community/realms.md#browse-sections-and-tags)
 can include empty choices. [Linked Subjects](../../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
 requires a reference on a current opening. A discussion can therefore be filed under a
-release without its writer having named it. Decide [which claim matters](../../realm-classification.md#choose-the-source)
+release without its writer having named it. Decide [which claim matters](../../capabilities/community/realm-classification.md#choose-the-source)
 before picking a filter. Directory counts can be lower bounds.
 
 ### Check before posting
@@ -60,7 +60,7 @@ and should stay out of the new post.
 
 An authorized participant can publish from a [posting form](../../../services/kernel/src/content/realm-discussions-contract.md#file-and-change-a-discussion)
 without private directory access. A question requires a primary Subject. An ordinary
-discussion can omit it. A [filing delegate](../../realm-classification.md#give-someone-a-filing-role)
+discussion can omit it. A [filing delegate](../../capabilities/community/realm-classification.md#give-someone-a-filing-role)
 can correct the section without gaining control over announcements or the field editor.
 A manager can approve the writer's link to the release. Revising the opening ends that
 approval. A direct status assignment survives.
@@ -94,7 +94,7 @@ only is a separate decision. In the [discussion list](../../../apps/web/src/thre
 a missing marker cannot prove silence. A reader can resume a conversation independently of
 when it last received a reply.
 
-An author can accept a workaround. A manager can [mark the report fixed](../../realm-classification.md#track-a-report)
+An author can accept a workaround. A manager can [mark the report fixed](../../capabilities/community/realm-classification.md#track-a-report)
 or withdraw a duplicate link. Neither action edits a Post. An editor can [cite the exact
 public reply in a Wiki proposal](../../products/knowledge/wiki.md#follow-up-on-a-helpful-reply).
 Accepting a reply never approves an encyclopedia claim.
@@ -107,7 +107,7 @@ Accepting a reply never approves an encyclopedia claim.
 | Follow several sections | [Watch a place or direct choices](../../../apps/web/src/threads/board-watch.md#choose-the-scope). Overlap qualifies one publication once. | Discourse [category and tag preferences](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/services/post_alerter.rb#L317-L345) have their own semantics. A watch and a saved query serve different needs. |
 | Hear about acceptance and triage | Opt in to [answer and status changes](../../../services/kernel/src/content/notifications-contract.md#notify-a-participant-about-a-decision). Solved can [notify people tracking the topic](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-solved/app/services/discourse_solved/accept_answer.rb#L124-L164). | Inbox checks the current decision. A replaced decision cannot lead a reader to the wrong answer. |
 | Organize duplicates | [Link two reports](../../../services/kernel/src/content/discussion-links.md) and optionally [lock replies](../../../apps/web/src/threads/reply-lock.md). | Discourse can [move or merge posts](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/controllers/topics_controller.rb#L984-L1057). REZICS preserves both addresses, authors, citations and histories. |
-| Discuss one edition in two clubs | Open [the edition's discussions](../../../services/kernel/src/content/discussions-contract.md#subject-community-feed). A direct reference and a designated community can both explain a result. | A [club's book label](../../../services/kernel/src/community/docs/book-labels.md) and an individual's [rating question](../../catalogue/scores.md) each have their own owner. |
+| Discuss one edition in two clubs | Open [the edition's discussions](../../../services/kernel/src/content/discussions-contract.md#subject-community-feed). A direct reference and a designated community can both explain a result. | A [club's book label](../../../services/kernel/src/community/docs/book-labels.md) and an individual's [rating question](../../capabilities/catalogue/scores.md) each have their own owner. |
 
 ## Choose a deployment
 
@@ -121,7 +121,7 @@ Accepting a reply never approves an encyclopedia claim.
 
 Walk through [the same report as different readers](../../areas/content/classification.md#pilot-public-feedback-in-one-realm).
 Try the [first match beyond an empty page](../../areas/content/classification.md#finish-a-sparse-read).
-Compare a member and a former member. Check the [independent relationships](../../relationships.md#trace-a-change-across-products)
+Compare a member and a former member. Check the [independent relationships](../../capabilities/catalogue/relationship-model.md#trace-a-change-across-products)
 before adopting a workflow. A public or private grant, a notification preference and an enabled
 answer policy each require a separate decision.
 

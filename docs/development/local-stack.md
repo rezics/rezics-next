@@ -52,7 +52,7 @@ Choose **Device access** from the development mock. A human account needs its ow
 `gate:device_authorization` grant. Add `gate:application_data` for profiles and settings and
 `gate:private_files` for private saves, plus the ordinary permissions for the selected actions.
 Registration creates no grantor and grants no account access. The native verification fixture keeps
-its separate setup. See [device authorization](../accounts/clients.md#launcher-device-authorization).
+its separate setup. See [device authorization](../capabilities/accounts/clients.md#launcher-device-authorization).
 
 ## Development modes
 

@@ -5,7 +5,7 @@
 [Record deletion](../deletion-contract.md) and [account erasure](../account-erasure-contract.md) have different authorities and clocks. Suppress a withdrawn result immediately while bounded cleanup continues.
 
 The [deletion contract](../deletion-contract.md) audits first-public-scope records, native evidence, required routes,
-retention adapter and independent implementation briefs against [the deletion policy](../../../../../docs/deletion.md).
+retention adapter and independent implementation briefs against [the deletion policy](../../../../../docs/capabilities/accounts/deletion.md).
 Communal subjects and immutable definition releases are not automatically private records owned by their creator.
 Contribution attribution and current community Context resource ownership must establish owner deletion authority.
 

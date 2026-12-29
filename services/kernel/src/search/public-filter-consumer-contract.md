@@ -9,7 +9,7 @@ and re-export that exact type when closing its population observation boundary. 
 type and no live/latest-ACK snapshot branch. This specification consumes only committed Source public types and
 existing shared FilterDocument, parsed TextNode, SearchPlan/SearchResult, OpenSearch, Pool and KernelClock.
 
-The authority for disclosure, narrowing and budgets remains [Filtered lists](../../../../docs/filtered-lists.md).
+The authority for disclosure, narrowing and budgets remains [Filtered lists](../../../../docs/capabilities/search/filtered-lists.md).
 The [Source contract](../semantic/public-filter-source-contract.md) owns native public projection, reduction append
 and population observation. The [installed consumer](public-filter-consumer.md) requires the native
 producer and [custody](public-filter-custody.md). An execution can disclose results only after current

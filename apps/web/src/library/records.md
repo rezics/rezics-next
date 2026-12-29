@@ -10,7 +10,7 @@ For recovery from an external list use [personal import](personal-list-import/re
 
 `/library/records` binds a kind, audience and optional state filter. An account address always selects the
 profile view. The owner can change one record or visit the same kind under All, Public or Private. Use the
-[audience rules](../../../../docs/library/visibility.md#public-and-private-records) for what each
+[audience rules](../../../../docs/capabilities/library/visibility.md#public-and-private-records) for what each
 action shares. The reader observation scopes private data and drafts. `RecordDefaultsProvider` loads starting
 choices on demand for a matching account. Failed or absent defaults fall back to private.
 
@@ -117,7 +117,7 @@ filtered list, keep the filter, name the work and explain its new status. Keep a
 write on the row for recovery. Selection review shows the audience beside each known status. Bulk
 status changes preserve each audience.
 
-[Status history](../../../../docs/library/entry-state-history.md#web-receiving) and other actions belong here.
+[Status history](../../../../docs/capabilities/library/entry-state-history.md#web-receiving) and other actions belong here.
 Removal requires confirmation for the displayed status. Offer Undo only for an admitted receipt. Progress,
 copies and notes have their own controls and remain unchanged by status edits.
 

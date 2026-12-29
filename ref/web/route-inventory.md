@@ -3,7 +3,7 @@
 Use the [main-site product map](product-map.md) to follow a task across areas.
 Find a task here, then follow its heading to a [route](../../apps/web/src/routes) and from there to
 the renderer. Each entry gives a path through the interface to review. Use the
-[placement rule](../../docs/development/feature-design.md#information-placement) when deciding where a
+[placement rule](../../docs/design/README.md#information-placement) when deciding where a
 new action belongs. See the [workspace guide](rezics-structure.md) for desktop and phone layouts.
 
 Paths omit the locale. Parameters use the router's dollar sign notation. A trailing dollar sign captures a

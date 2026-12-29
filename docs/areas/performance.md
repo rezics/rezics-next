@@ -21,7 +21,7 @@ successful substep or proposed target alone leaves the release claim open.
 
 ## Scope
 
-Cover [public scope](../scope.md) and the work it causes, including reads, writes, validation,
+Cover [public scope](../products/scope.md) and the work it causes, including reads, writes, validation,
 authorization, receipts, projections, relays, retention and resumable jobs. Include all nested work
 and discarded candidates before filtering or deduplication. Keep independent background work
 visible. No timing target changes access, recovery, disclosure, precision or product availability.
@@ -32,7 +32,7 @@ visible. No timing target changes access, recovery, disclosure, precision or pro
   operation growth suites and comparisons across owners. Each module owns its algorithms,
   Cost derivations, native fixtures and fixes.
 - [Kernel](../../services/kernel/performance-contract.md) defines measured units.
-  [Filtered lists](../search/filtered-list-cost.md#cost) and [Library](../../services/kernel/src/library/performance-contract.md)
+  [Filtered lists](../capabilities/search/filtered-list-cost.md#cost) and [Library](../../services/kernel/src/library/performance-contract.md)
   define their work budgets. [Operation coverage](performance/operations.md) connects callers
   to producers. [Lifecycle work](performance/lifecycle.md) covers Imports, Work, Rating and Auth.
 - Web owns the shell and interaction. [Settings](../../apps/web/src/settings/README.md),
@@ -69,7 +69,7 @@ throughput aim after these floors is 5,000–20,000 successful mixed requests/s.
 
 ### Large-data acceptance
 
-Apply the [1B and 3B logical-record scenarios](../architecture.md#first-release-growth). Each needs
+Apply the [1B and 3B logical-record scenarios](../architecture/scale.md#first-release-growth). Each needs
 its own placement. Also qualify 10B logical records on A, using 1B and 3B as controls. Before
 scheduling, specify the object mix, retained history, both search projections, working set, peak
 physical footprint and target envelope. Keep complete answers and durability fixed for common

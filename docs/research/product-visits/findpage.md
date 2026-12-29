@@ -1,6 +1,6 @@
 # Which closing checklist should Sam open?
 
-[Current contract](../../knowledge/outline.md#find-a-live-page-by-title)
+[Current contract](../../capabilities/knowledge/outline.md#find-a-live-page-by-title)
 
 **Use notebook search when Sam knows the beginning of a title and the branch or
 document address.** A team can keep last year's checklist for audit and give

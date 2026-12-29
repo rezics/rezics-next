@@ -1,6 +1,6 @@
 # One place name in a year of letters
 
-[Current contract](../../feeds.md#search-subscribed-posts)
+[Current contract](../../capabilities/community/feeds.md#search-subscribed-posts)
 
 A reader is partway through **Feeds → Author updates → Reading queue**.
 They remember a writer and the spelling `Moerbank` from a ferry timetable.

@@ -1,6 +1,6 @@
 # Find a Book or Recipe across lists
 
-[Performance capabilities](../performance.capabilities.md) · [Filtered-list budgets](../../search/filtered-list-cost.md#budgets)
+[Performance capabilities](../performance.capabilities.md) · [Filtered-list budgets](../../capabilities/search/filtered-list-cost.md#budgets)
 
 A reader looking for a long light novel should get the same eligible Books from a
 prepared catalogue filter as from the direct query. A cook excluding recipes she
@@ -80,7 +80,7 @@ several outcomes. The matrix does not by itself prove every cross-product.
 | `hidden-control`, `denied-control`, `suspended-control`, `empty-control` | Return the native disclosure or error envelope within the same work bounds. |
 | `bulk-captured-population` | Verify preview and pending outcomes for the three eligible Collection Sources. |
 
-A [Library preview](../../library/bulk.md) sends `POST /v1/libraryOperations`
+A [Library preview](../../capabilities/library/bulk.md) sends `POST /v1/libraryOperations`
 and expects `201`, phase `preview`, one selected Subject and one pending target.
 The curated example examines two candidates and the other two examine one each.
 Verify the saved Source, sort and filter. The preview is inert. Outcome reads
@@ -100,7 +100,7 @@ slots initially (`2 × remaining + 1`). The composed case uses eight slots per r
 Include preparation, overlap, rereads, rejection, lookahead, nested Access and
 engine work, even when the final answer is short.
 
-At [64, 512 and 4,096](../../search/filtered-list-cost.md#three-scale-checks), grow each of
+At [64, 512 and 4,096](../../capabilities/search/filtered-list-cost.md#three-scale-checks), grow each of
 catalogue size, matching population, sparse nonmatches, unrelated history, owner
 pools, aliases and duplicates, cursor depth and privacy reductions independently.
 Fix the selected neighborhood. Enforce all counted ceilings without slack,

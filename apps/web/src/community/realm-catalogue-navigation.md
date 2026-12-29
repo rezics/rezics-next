@@ -102,7 +102,7 @@ binds the row to the current Realm ID before leaving its named address. The disc
 its own destination. Neither the place where a post appears nor the return link determines a fact.
 
 On the Subject and in Sources, show a community name and any active address only from the
-[current selected page](../../../../docs/catalogue/context.md). The current statement supplies
+[current selected page](../../../../docs/capabilities/catalogue/context.md). The current statement supplies
 its selection, language and references. A suppression can name a disclosed field without showing
 the hidden text. A missing statement cannot establish inheritance. **Check source** points at that
 value on a fresh Sources read. If it changed, the old locator cannot select another value.

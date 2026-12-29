@@ -4,7 +4,7 @@
 
 The [first page](firstpage.md) has a title and two train memos. The last
 task is open. I want to finish it tomorrow, before deciding where it belongs.
-The [private editor](../../knowledge/objects.md) keeps its working draft only
+The [private editor](../../capabilities/knowledge/objects.md) keeps its working draft only
 for this visit. A [changes file](../../../apps/web/src/knowledge/history-recovery.md#keep-unsaved-writing)
 needs a saved base revision. Here there is no base.
 

@@ -255,7 +255,7 @@ Join uses its own current `realm:join` advice with the `realm.join` operation. A
 without joining, so a denied Join must explain only that restriction. Anonymous Join opens the shared
 account dialog with the current page as its return address.
 
-Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
+Follow is in the header's [More actions menu](../../../../docs/design/README.md#shared-interface-components).
 A confirmed follow shows a bell between the discussion and membership actions, with discussion notifications and
 Unfollow in its menu. Opening discussion notifications dismisses the menu, including during a phone
 sheet's opening animation. Closing the dialog returns focus to the current bell.
@@ -298,7 +298,7 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
   offers an add action. A missing observation supplies no work count. Managers can inspect
   [discussion openings](../insights/participation/README.md) independently of discussion-report access.
-  The same manager can open the [private follower count](../../../../docs/library/private-follow-counts.md)
+  The same manager can open the [private follower count](../../../../docs/capabilities/library/private-follow-counts.md)
   from Insights. Pass only the current Realm ID and target type. The link starts no read until opened.
   Library checks the exact target again. A missing count does not imply zero, and the count does not
   describe membership or readership.

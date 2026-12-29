@@ -1,6 +1,6 @@
 # Did the reissue keep the same recordings?
 
-[Current contract](../../catalogue/music.md#compare-two-track-lists)
+[Current contract](../../capabilities/catalogue/music.md#compare-two-track-lists)
 
 **Use the album comparison for two indexed editions with recording links.**
 Choose the earlier list first. Read the differences, then check the reissue in

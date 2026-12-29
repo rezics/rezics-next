@@ -85,4 +85,4 @@ The read-only legacy behavior reference is the previous REZICS checkout at `9516
 `docs/contracts/community-interactions.md`,
 `services/main/src/services/api/messages/index.ts` and
 `apps/web/features/messages/pages/conversation-page.tsx`. Its direct conversation and private read flow inform
-this design. Messaging uses the current account terminal and erasure rules. [Account erasure](../../../../docs/deletion.md)
+this design. Messaging uses the current account terminal and erasure rules. [Account erasure](../../../../docs/capabilities/accounts/deletion.md)

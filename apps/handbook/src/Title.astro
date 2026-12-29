@@ -1,70 +1,29 @@
 ---
-import { destinations } from './documents';
+import { getEntry } from 'astro:content';
 import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+import { destinations } from './documents';
 
 const { id, data } = Astro.locals.starlightRoute.entry;
-const engineering = id.startsWith('engineering/');
-const scope = id.startsWith('engineering/areas/') ? 'Area brief' : 'Engineering';
-const directories = {
-  'development/storybook': 'Storybook',
-  'development/stack': 'Development stack',
-  'development/design': 'Feature design',
-  'development/checks': 'Verification',
-  knowledge: 'Knowledge workspaces',
-  economy: 'Economy',
-  zones: 'Zones',
-  'development/performance': 'Performance guides',
-  'development/tasks': 'Open work',
-  research: 'Research',
-  ref: 'Interface studies',
-  development: 'Development',
-  areas: 'Area briefs',
-  accounts: 'Accounts',
-  catalogue: 'Catalogue',
-  architecture: 'Architecture',
-  library: 'Library',
-  search: 'Search',
-  launcher: 'Launcher',
-  scripts: 'Repository scripts',
-};
-const section = Object.entries(directories).find(([path]) => id.startsWith('engineering/' + path + '/'));
-const entryPages: Record<string, string> = {
-  'development/stack': 'development/local-stack',
-  'development/design': 'development/feature-design',
-  'development/checks': 'development/verification',
-  knowledge: 'knowledge-workspaces',
-};
-// Deep module links should return to the nearest published guide.
 const parts = id.split('/');
-let parent: [string, string] | undefined;
-if (section) parent = [entryPages[section[0]] ?? section[0], section[1]];
-else if (engineering) {
-  while (parts.length > 2) {
-    parts.pop();
-    if (destinations.has(parts.join('/'))) {
-      const name = parts.at(-1)!.replaceAll('-', ' ');
-      parent = [parts.slice(1).join('/'), name.charAt(0).toUpperCase() + name.slice(1)];
-      break;
-    }
-  }
+const section = parts[0] === 'index' ? 'Handbook' : parts[0]!;
+const parents = [];
+while (parts.length > 1) {
+  parts.pop();
+  const slug = parts.join('/');
+  if (!destinations.has(slug)) continue;
+  const page = await getEntry('docs', slug);
+  if (page) parents.unshift({ href: '/' + slug + '/', title: page.data.title });
 }
 ---
 
-{engineering && (
-  <nav aria-label="Engineering navigation" data-pagefind-ignore>
-    <a href="/engineering/">Engineering reference</a>
-    {parent && (
-      <>
-        {' '}
-        / <a href={'/engineering/' + parent[0] + '/'}>{parent[1]}</a>
-      </>
-    )}
+{parents.length > 0 && (
+  <nav aria-label="Parent sections" data-pagefind-ignore>
+    {parents.map(({ href, title }, index) => (
+      <>{index > 0 && ' / '}<a href={href}>{title}</a></>
+    ))}
   </nav>
 )}
-<div
-  data-pagefind-weight={engineering ? 10 : 4}
-  data-pagefind-meta={`title:${data.title} · ${engineering || id === 'engineering' || id === 'index' ? scope : 'Product guide'}`}
->
+<div data-pagefind-weight="10" data-pagefind-meta={`title:${data.title} · ${section.charAt(0).toUpperCase() + section.slice(1)}`}>
   <PageTitle />
 </div>
 <style>

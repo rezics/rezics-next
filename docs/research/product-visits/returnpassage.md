@@ -1,6 +1,6 @@
 # Which “Low Water” did I mean?
 
-[Current contract](../../library/passage-notebook.md#reading-report)
+[Current contract](../../capabilities/library/passage-notebook.md#reading-report)
 
 The first two paragraphs of the Library example both say “Low Water”.
 In a comparison I move one step back from the third paragraph and save

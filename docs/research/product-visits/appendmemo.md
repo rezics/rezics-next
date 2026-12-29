@@ -42,7 +42,7 @@ Even a correct check when opening the picker would be too early.
 
 Use the existing selective picker inside the owner’s current editor. Review the
 saved and proposed titles, exact page and selected text. Append one undoable edit.
-Review the destination again at save. The [revision condition](../../knowledge/access.md#revise-in-an-unshared-notebook)
+Review the destination again at save. The [revision condition](../../capabilities/knowledge/access.md#revise-in-an-unshared-notebook)
 checks the live audience inside the write. A lost reply can be retried without a
 second append. A new save always checks again. This protects one writer’s decision
 at save time. Sharing later can expose that saved writing.

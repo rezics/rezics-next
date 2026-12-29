@@ -4,7 +4,7 @@ Pure checks, drafts, and projections for one private Library progress session. I
 Contracts can import `MAX_COMPLETED_UNITS` (`20_000`), `MAX_PROGRESS_MEASURES` (`8`) and
 `YEARLY_GOAL_METRICS` from `@rezics/progress/limits`. The root exports the same values.
 A pure helper result does not establish API authorization or a completed business operation.
-Policy stays with [Library and Collections](../../docs/library/README.md).
+Policy stays with [Library and Collections](../../docs/capabilities/library/README.md).
 `package.json` exports `.` (`src/index.ts`) and `./limits` (`src/limits.ts`). The package is private
 and `AGPL-3.0-only`.
 
@@ -12,7 +12,7 @@ Commands own the account and the stored rows. A reread is a new session. The cal
 identity syntax and routing. Session, measure and record parsers require compiled rules for the selected
 mode and unit or an explicit `'syntax'` for a preliminary shape check. Library resolves the profile
 before writing. A new record must satisfy both the session's original rules and the compatible current
-rules. See [profile consumers](../../docs/library/profile-consumers.md).
+rules. See [profile consumers](../../docs/capabilities/library/profile-consumers.md).
 
 `ProgressOutcome<T>` is `{ ok: true, value: T }` or `ProgressInvalid` (`{ ok: false, field: string }`).
 `JournalPatchOutcome` and `JournalDraftOutcome` use the same `ok` split. `parseJournalDate`,

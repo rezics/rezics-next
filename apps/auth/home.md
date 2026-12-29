@@ -91,7 +91,7 @@ claim about GitHub’s signed-in settings, native hosts or live account operatio
    product and action before confirming. New grants have no end date. The receipt names the change.
    Check the refreshed list for current access. Cancel returns to the same control.
    - **Realm discussion classification** covers the private discussion directory and classification
-     tools for [public Realms](../../docs/realm-classification.md#change-a-classification).
+     tools for [public Realms](../../docs/capabilities/community/realm-classification.md#change-a-classification).
      Authors and managers still need permission to edit. Public browsing and the posting form
      have separate access rules.
    - **Realm book labels** lets the account see the [genres and topics](../web/src/features/catalogue/work-tag-reading/README.md#realm-labels-on-books)

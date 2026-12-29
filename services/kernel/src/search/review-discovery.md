@@ -51,7 +51,7 @@ The shared registry, closed owner union, common codec, generation projection, de
 execution remain with their owners. They consume this leaf only when its typed readiness and native currentness
 permit it. The Search owner document for the common format is
 [Discovery document format](discovery-document-format.md); universal condition and disclosure authority remains in
-[Search conditions](../../../../docs/search/conditions.md#second-scope-producer-boundaries).
+[Search conditions](../../../../docs/capabilities/search/conditions.md#second-scope-producer-boundaries).
 
 ## Selected mixed Search review context
 

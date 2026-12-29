@@ -1,6 +1,6 @@
 # Main website
 
-The website combines [REZICS products](../../docs/product-model.md) in a [shared shell](src/shell/README.md).
+The website combines [REZICS products](../../docs/products/model.md) in a [shared shell](src/shell/README.md).
 Start with the [product guide](../../docs/products/applications/web.md) for visitor journeys. For a route change,
 check [rendering and access](#routing), the [operation's cost](#cost) and its [verification route](#testing).
 
@@ -108,13 +108,13 @@ Follow [the collection editing journey](docs/collections.md#collection-browse-an
 
 ## Routing
 
-[Search engines and sharing](../../docs/seo.md) is the authority for URLs, indexing, metadata, structured data, sitemaps and statuses. These mechanics apply to web routes.
+[Search engines and sharing](../../docs/capabilities/search/seo.md) is the authority for URLs, indexing, metadata, structured data, sitemaps and statuses. These mechanics apply to web routes.
 
 **Locale URLs** — Every page path starts with a site locale. A path without one redirects 302 to the reader's locale, selected from the `rezics_locale` cookie, then `Accept-Language`, then `en`, with `Vary: Cookie, Accept-Language` and `Cache-Control: private, no-store`. A trailing slash redirects 301 to the path without it. The `x-default` alternate is the page path without the locale.
 
 **Thread URLs** — A thread's canonical path is `/threads/{id}/{slug}`. `{slug}` is `slug(title)` from `@rezics/definitions/slug`, or `thread` when the title is null. `/threads/{id}` and any other slug redirect 301 to that path and keep `cursor`. Links use `threadHref`.
 
-Renamed handles redirect 302 to the current handle for 30 days; afterwards, like a deleted account's handle, they answer the same 404 as an unknown handle. Mutable resolution uses `private, no-store`; canonical public profile HTML has its own cache classification under [SEO](../../docs/seo.md#public-html-cache).
+Renamed handles redirect 302 to the current handle for 30 days; afterwards, like a deleted account's handle, they answer the same 404 as an unknown handle. Mutable resolution uses `private, no-store`; canonical public profile HTML has its own cache classification under [SEO](../../docs/capabilities/search/seo.md#public-html-cache).
 
 **Public and signed-in routes** — Public routes render on the server without reading the session or any cookie. The session, CSRF token and personal state (library status, own vote, reactions, membership and edit controls) load in the browser after hydration through queries. Signed-in routes check the session in `beforeLoad` and redirect to sign-in with a return path; components never check it themselves.
 
@@ -166,7 +166,7 @@ owning page. Namespace, Launcher package and plugin addresses have [local listin
 
 ### Caching and errors
 
-**Caching** — [SEO](../../docs/seo.md#public-html-cache) owns disclosure and withdrawal policy. Eligible anonymous public routes receive `Cache-Control: public, max-age=0, s-maxage=0, must-revalidate` with a weak URL/build/data/status/normalized-HTML `ETag`. Every request first runs the ordinary anonymous renderer and its current owner reads once, including warm entries and conditional GETs. Only a current eligible public 200 can answer 304; stored bodies also require the same current status and complete representation validator, with current headers. Native private/no-store directives and failures survive classification; the Worker never promotes `Set-Cookie`. Cookie/Authorization requests bypass shared reuse and remain private/no-store. Server functions that read a session remain `private, no-store`. Internal 60-second body retention does not grant independent proxies public freshness. No complete owner-native currentness provider is installed, so rendering cannot be skipped. Immutable assets and sitemap shards retain their separate policies.
+**Caching** — [SEO](../../docs/capabilities/search/seo.md#public-html-cache) owns disclosure and withdrawal policy. Eligible anonymous public routes receive `Cache-Control: public, max-age=0, s-maxage=0, must-revalidate` with a weak URL/build/data/status/normalized-HTML `ETag`. Every request first runs the ordinary anonymous renderer and its current owner reads once, including warm entries and conditional GETs. Only a current eligible public 200 can answer 304; stored bodies also require the same current status and complete representation validator, with current headers. Native private/no-store directives and failures survive classification; the Worker never promotes `Set-Cookie`. Cookie/Authorization requests bypass shared reuse and remain private/no-store. Server functions that read a session remain `private, no-store`. Internal 60-second body retention does not grant independent proxies public freshness. No complete owner-native currentness provider is installed, so rendering cannot be skipped. Immutable assets and sitemap shards retain their separate policies.
 
 See [immutable static assets](docs/public-pages.md#static-assets) for generated files and their separate headers.
 
@@ -182,7 +182,7 @@ A route module reads Worker bindings only inside server functions; `head()` and 
 See [security headers and rate limits](docs/public-pages.md#security-headers) for response policies,
 [media access](docs/media.md) for uploads and downloads, and [account actions](docs/settings.md) for
 rename, organization access and delegated publishing. See [deletion and restoration](docs/discussions.md#deletion)
-for withdrawn content. The [engineering reference](../../docs/reference.md)
+for withdrawn content. The [engineering reference](../../docs/engineering/README.md)
 connects these boundaries to the service owners.
 
 ## Cost

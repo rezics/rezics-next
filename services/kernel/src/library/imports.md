@@ -13,7 +13,7 @@ keeps its own cancellation and expiry behavior. All four dispatch through the ex
 command owners. Bangumi metadata admission repeats the live source fence at the native write boundary; the shared
 Library runner's receipt-only mode reads an exact existing native receipt without executing a command body.
 
-The [VNDB owner contract](../../../../docs/library/import-vndb.md) binds each explicit state, metadata, label and
+The [VNDB owner contract](../../../../docs/capabilities/library/import-vndb.md) binds each explicit state, metadata, label and
 occurrence-date choice to its retained source review. Refreshed metadata tokens do not follow corrected matches;
 new label operands include the observed match digest. Notes and partial-date raw spelling survive native review.
 
@@ -32,7 +32,7 @@ Subject, epoch, accepting pin and incarnation checks. Both supply their original
 digest, preserve confirmation/progress mutation operands and merge delayed checkpoints without replacing terminal
 results. Fresh native commands fence their retained source and entry incarnation through deferred admission with no
 new native receipt operand; already admitted receipts remain replayable. Notes, the explicit MAL priority mapping and
-provenance field meaning remain owned by [the metadata contract](../../../../docs/library/import-entry-metadata.md).
+provenance field meaning remain owned by [the metadata contract](../../../../docs/capabilities/library/import-entry-metadata.md).
 
 Expired label-preview reconciliation is still unavailable. Canonical Library export retains its private inert parsed evidence contract;
 native recovery consumers still refuse it. Focused HTTP cases cover actual lost native acknowledgements, expiry,

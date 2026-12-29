@@ -1,6 +1,6 @@
 # Which Crossing should move?
 
-[Current contract](../../editor.md#arrange-sections-in-a-personal-note)
+[Current contract](../../capabilities/creation/editor.md#arrange-sections-in-a-personal-note)
 
 **Use Notes to rearrange sections inside one private draft.** Keep a page organizer
 for work that must move to a different document or acquire its own address. A writer
@@ -76,5 +76,5 @@ team needs read access to that page alone and an old link must reach it after a
 move. Reordering blocks preserves their identity inside the note, but creates no
 new page, audience or address. Use a document and its own access review for that
 job. Even inside one note, moving only the ferry paragraph across a heading boundary
-is a [whole-block edit](../../editor.md#move-a-passage-within-the-draft). Moving
+is a [whole-block edit](../../capabilities/creation/editor.md#move-a-passage-within-the-draft). Moving
 the entire section would take the schedule too.

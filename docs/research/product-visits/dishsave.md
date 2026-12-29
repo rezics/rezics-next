@@ -1,6 +1,6 @@
 # Finish the tart and keep the soup
 
-[Current contract](../../catalogue/recipes.md#recover-a-saved-dish)
+[Current contract](../../capabilities/catalogue/recipes.md#recover-a-saved-dish)
 
 Keep the guide open when a save fails. A cook who is still looking at the last
 instruction can retry **Finish** or pause to deal with the soup. Closing the guide

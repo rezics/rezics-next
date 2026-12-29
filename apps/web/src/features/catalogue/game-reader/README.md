@@ -52,7 +52,7 @@ login or private Library action occurs.
 
 ## Playing and getting a game
 
-[External games](../../../../../../docs/launcher/player-services.md) use three independent, multivalued URL facts.
+[External games](../../../../../../docs/capabilities/launcher/player-services.md) use three independent, multivalued URL facts.
 Editors choose **Browser play URL** (`rezics:gamePlayUrl`), **Download URL** (`schema:downloadUrl`) or
 **Store URL** (`rezics:gameStoreUrl`) when creating a Game or Visual Novel, or propose them through Edit facts.
 A work holds links for the work. Put edition-specific links and the published `schema:softwareVersion` on the
@@ -86,7 +86,7 @@ Realm. Source and reader replacement retire the controls with the mounted readin
 
 ## Packages for one release
 
-[Release choice](../../../../../../docs/catalogue/games.md#choose-a-release-for-a-language-or-patch)
+[Release choice](../../../../../../docs/capabilities/catalogue/games.md#choose-a-release-for-a-language-or-patch)
 uses the overview’s existing release lifetime and pinned definitions. The first ambiguous case is two
 same-title Windows releases with different listed languages. A package for the older release must
 never contribute a language or a download to either row. In the routed Ferryman example, June lists
@@ -326,7 +326,7 @@ The editor checks the proposed parent and the released relation before prefillin
 **Create add-on** opens the existing add-on form for this work. Existing Subjects use their own forward
 relation editor. Membership follows the reviewed catalogue selection.
 
-The [long introduction](../../../../../../docs/catalogue/text.md#long-introductions) follows the preview.
+The [long introduction](../../../../../../docs/capabilities/catalogue/text.md#long-introductions) follows the preview.
 A narrow sidebar to the right of the preview repeats selected facts from Details and links to the full directories.
 
 The full Releases, Credits, Relations, Requirements and Details views retain their routes. In page tools the
@@ -351,7 +351,7 @@ history traversal. Theme, viewport and locale remain Storybook globals. Interact
 from the canonical story documentation. Preview navigation uses the application router. Open a release, follow its work and return
 using the same controls as a direct visit.
 
-Design sources: [reading-first Overview](../../../../../../docs/catalogue/overview.md#reading-first-overview),
+Design sources: [reading-first Overview](../../../../../../docs/capabilities/catalogue/overview.md#reading-first-overview),
 [page composition](../../pages/overview.md#reading-first-overview), this reader's admission/recovery contract and
 [Storybook ownership](../../../../docs/storybook.md#game-product-review).
 

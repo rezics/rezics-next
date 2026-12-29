@@ -4,7 +4,7 @@
 
 **Use the note’s conflict review when the two blocks around the new
 paragraphs are still together and unchanged.** One writer can use it across
-two tabs. A colleague needs the [test-only private notebook pilot](../../knowledge/access.md#private-notebook-collaboration-pilot)
+two tabs. A colleague needs the [test-only private notebook pilot](../../capabilities/knowledge/access.md#private-notebook-collaboration-pilot)
 and permission to read, compare and revise. When both writers have filled the
 same gap, decide the order together before saving.
 

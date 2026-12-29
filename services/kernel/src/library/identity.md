@@ -175,7 +175,7 @@ Frozen refusal, positive reversal, and six-driver custody and growth acceptance 
 
 ## Native owner state-write sequencing
 
-[Owner state-write order](../../../../docs/library/records.md#owner-state-write-order) owns the rule. Entry
+[Owner state-write order](../../../../docs/capabilities/library/records.md#owner-state-write-order) owns the rule. Entry
 create/update, physical clear and Undo restore must increment one per-account counter in the owner's partition,
 using `UPDATE ... SET seq=seq+1 RETURNING seq` in the same authorized transaction as the fact, receipt, source hooks
 and outbox. Initialization is part of the first authorized write, never GET. Live entries store the result as private
@@ -196,7 +196,7 @@ The delivered [`allocateOwnerWriteSeq` contract](owner-write-sequence.md) owns t
 private counter/columns and integrated native set/clear/Undo callers on that same authorized command, including the
 original-keyed clear register. Null is legacy/unsequenced, with no default/backfill.
 Bounded legacy NULL migration/cutover/readiness, epoch consumer and complete terminal/shared-custody cleanup remain separate producers. Existing unsequenced values must not be ordered by dates, transaction UUIDs, source-type positions or fabricated zero.
-The [native cutover plan](../../../../docs/library/owner-observations.md#sequencing-cutover-bounded-cuts-and-native-proof)
+The [native cutover plan](../../../../docs/capabilities/library/owner-observations.md#sequencing-cutover-bounded-cuts-and-native-proof)
 requires complete authoritative native state-write evidence, exact verified locators and bounded live-write cutover,
 or explicit real owner reassertion. Affected winner/NOT-state/Continue state stays unready; independent complete
 original/presence/label/session/holding paths need not all wait. Fresh supported writers must set real sequences
@@ -209,4 +209,4 @@ are integrated for entries, copies, sessions, label assignments and label parent
 a separate sequence stamp, pays automatic trigger work; genuine no-change updates do not. Never disable coverage or
 add a manual duplicate head increment. Multiple row changes can advance the head repeatedly while the state-write
 allocator increments once per successful state write. Complete owner indexes/plans and canonical/source/Content
-version integration remain required under [owner predicates](../../../../docs/library/owner-queries.md).
+version integration remain required under [owner predicates](../../../../docs/capabilities/library/owner-queries.md).

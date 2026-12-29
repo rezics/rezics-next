@@ -27,7 +27,7 @@ Scripted journeys live in explicitly named **Interaction** entries tagged `inter
 Theme and viewport changes preserve the current visit. Locale, entry, viewer, fixture or refreshed source changes
 start a fresh visit.
 
-The composition and domain boundaries follow [Read a literary work](../../../docs/catalogue/books.md#read-a-literary-work)
+The composition and domain boundaries follow [Read a literary work](../../../docs/capabilities/catalogue/books.md#read-a-literary-work)
 and [Subject pages, relations, editions and credits](../../../docs/areas/web.capabilities.md#subject-pages-relations-editions-and-credits).
 
 Canonical entries for published Book examples
@@ -51,7 +51,7 @@ Canonical entries for published Book examples
   private Zone, save a change and open the saved page. The visit carries the submitted pages into the
   routed editor with fictional Books source data. For a member, `zones-candidates-books--member` opens
   the same starter. Continue through All books and Next page to The Little Prince to keep it in a
-  first Collection. [Zone reader and source rules](../../../docs/zones.md)
+  first Collection. [Zone reader and source rules](../../../docs/capabilities/zones/README.md)
 - Complete Collection lists are `pages-collections-showcase--books` and `pages-collections-showcase--mixed-media`.
   They use the installed Collection reader and matching Subject destinations.
   [Collection presentation owner](../src/library/showcase-collection/README.md)
@@ -151,7 +151,7 @@ Canonical Game entries for the existing publisher:
   Windows release and compare it with the other distribution under the same name. In Characters reveal minor
   spoilers, open Jun, then close the tab to resume the roster. The connected `--characters` and `--exact`
   examples isolate the roster choice and exact release.
-- The [routed examples](../../../docs/development/detail-page-story-acceptance.md#routed-subject-examples) cover
+- The [routed examples](../../../docs/design/detail-page-story-acceptance.md#routed-subject-examples) cover
   the other Subject families.
 - `pages-library-games--exact-release-return` starts on the Switch release companion; follow its work, Editions and
   the exact release again, or use Back/Forward manually.

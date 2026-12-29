@@ -1,6 +1,6 @@
 # Come back to the field observations
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 I want to move a card during a survey, put the work away and find that
 same board next time. The previous **Research table** opened with **Add

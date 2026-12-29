@@ -1,7 +1,7 @@
 # Enable paid Benchmark execution
 
 Reference pages, reports and manual contributions work without a configured gateway. Enable spending only
-for approved accounts and releases. [Benchmarks](../../../docs/benchmarks.md) owns the methods, evidence and
+for approved accounts and releases. [Benchmarks](../../../docs/capabilities/benchmarks.md) owns the methods, evidence and
 disclosure rules.
 
 [Kernel](../README.md) · Paths and workspace commands start in `services/kernel` unless stated otherwise.
@@ -143,7 +143,7 @@ changes a job or calls a provider. If the reply is lost, repeat only the identic
 key with current authority. A conflicting decision or reused evidence is rejected. The
 response contains the call ID, terminal state and exact `costPicoUsd`.
 
-The [private account read](../../../docs/benchmarks.md#optional-execution) omits providers,
+The [private account read](../../../docs/capabilities/benchmarks.md#optional-execution) omits providers,
 call IDs and job references. [Erasure](../src/content/erasure-contract.md#account-erasure)
 removes private totals and user links. Staff may still reconcile an unlinked operator cost.
 

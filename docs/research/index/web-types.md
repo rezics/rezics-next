@@ -1,8 +1,8 @@
 # Catalogue meaning and Schema.org serialization
 
-[Current contract](../../seo.md)
+[Current contract](../../capabilities/search/seo.md)
 
-Use these vocabulary comparisons to distinguish the type of a work from the form in which it is available. [Search engine discovery](../../seo.md) owns the public representation.
+Use these vocabulary comparisons to distinguish the type of a work from the form in which it is available. [Search engine discovery](../../capabilities/search/seo.md) owns the public representation.
 
 ## What the catalogue implementations actually do
 

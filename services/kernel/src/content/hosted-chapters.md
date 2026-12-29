@@ -5,7 +5,7 @@ without a hosted copy. Keep three records independent when connecting these jour
 
 | Question | Owner and identity |
 | --- | --- |
-| Which chapter? | The [index](../../../../docs/product-model.md#a-book-from-three-directions) identifies the Work, Edition and Chapter as Subjects. |
+| Which chapter? | The [index](../../../../docs/products/model.md#a-book-from-three-directions) identifies the Work, Edition and Chapter as Subjects. |
 | Where does it appear? | A [catalogue placement](../semantic/chapter-discovery.md#native-reads) is a statement under a holder. A hosted outline has its own `occurrenceId` under a `catalogueId`. Each use has a distinct address, even when a chapter appears twice. |
 | Which text can this reader open? | Content selects a publication revision, occurrence, optional body language and exact manuscript or Post revision and digest under [current access](hosted-source-access.md#private-to-public-boundary). |
 

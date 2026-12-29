@@ -1,8 +1,8 @@
 # Game launch, overlay and recovery references
 
-[Current contract](../../launcher.md)
+[Current contract](../../capabilities/launcher/README.md)
 
-A launcher can preserve the selected installation even when an overlay is unavailable. These reference projects address distribution, local files, the running process and overlays. [Launcher guide](../../launcher.md)
+A launcher can preserve the selected installation even when an overlay is unavailable. These reference projects address distribution, local files, the running process and overlays. [Launcher guide](../../capabilities/launcher/README.md)
 
 ## Reference source
 

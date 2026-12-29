@@ -74,7 +74,7 @@ marks contradictory evidence ambiguous. A [GitHub Release reader](GITHUB.md) pre
 file drafts from public metadata. Other hosts can supply ordinary HTTPS locations.
 Only group complete observations with identical SHA-256 and length for [verified delivery](ARTIFACTS.md).
 An explicit local action chooses the hosts, byte budget and destination. Catalogue reads never
-fetch a publisher URL. The [Launcher](../../docs/launcher/distribution.md) also checks its curated
+fetch a publisher URL. The [Launcher](../../docs/capabilities/launcher/distribution.md) also checks its curated
 release, platform, local state and approved sources before installing supported formats.
 
 For an account-authorized file, use the [private reader](PRIVATE.md) with a local approval and a

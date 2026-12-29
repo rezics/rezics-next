@@ -1,6 +1,6 @@
 # Can two observations about one passage survive a trip to Notes?
 
-[Current contract](../../library/passage-notebook.md#reading-report)
+[Current contract](../../capabilities/library/passage-notebook.md#reading-report)
 
 Use the Library reading report for a private argument assembled from several
 editions. Keep the source reader for checking wording. A list of highlights in

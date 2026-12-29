@@ -1,11 +1,11 @@
 # Visual novels as a first-class local library
 
-[Current contract](../../launcher.md#visual-novels)
+[Current contract](../../capabilities/launcher/README.md#visual-novels)
 
 A reader has two editions of one story, a language patch, a launcher that exits before the game and
 an unfinished route. **Keep one local record per installation.** Let both records point to the same
 work. Keep launch choices, a reading journal and confirmed save locations with the installation. A
-title correction must leave all three intact. The [local library](../../launcher.md) and [save owner](../../launcher/saves.md)
+title correction must leave all three intact. The [local library](../../capabilities/launcher/README.md) and [save owner](../../capabilities/launcher/saves.md)
 decide product behavior.
 
 ## Market evidence

@@ -1,6 +1,6 @@
 # Finish a chapter and choose where to resume
 
-[Current contract](../../library/collections.md#save-and-reopen-a-chapter-plan)
+[Current contract](../../capabilities/library/collections.md#save-and-reopen-a-chapter-plan)
 
 ## A second visit to the same chapter
 

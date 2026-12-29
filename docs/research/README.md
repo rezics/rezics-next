@@ -2,13 +2,13 @@
 
 Use these comparisons to see how a design behaves in another product, how to reproduce a measurement
 or which example would show a rule to be incomplete. Each study links to the **current contract** for the
-REZICS decision. [Engineering reference](../reference.md) · [How to contribute evidence](../development/documentation.md#research)
+REZICS decision. [Engineering reference](../engineering/README.md) · [How to contribute evidence](../development/documentation.md#research)
 
 ## Choose a product for a task
 
-- **Who would return?** Browse [recurring jobs by person](index/opportunities.md) and [what to try first](../opportunities.md),
+- **Who would return?** Browse [recurring jobs by person](index/opportunities.md) and [what to try first](../products/opportunities.md),
   then [rehearse the first five](product-visits/opportunitytrials.md) and
-  [follow the evidence](../opportunities.md#discovery) to a case or counterexample.
+  [follow the evidence](../products/opportunities.md#discovery) to a case or counterexample.
 - **Which jobs can move?** Review [forty worked decisions](product-visits/replacement.md),
   then check [what survives a change of product or client](index/product-visits.md).
 
@@ -65,4 +65,4 @@ REZICS decision. [Engineering reference](../reference.md) · [How to contribute 
 - **Which example represents the task?** Follow [application entry points](engineering/storybook-browse.md)
   to [shared components in Storybook](engineering/storybook-directory.md).
 
-[Browse all studies by topic](https://docs.rezics.com/engineering/research/#reports)
+[Browse all studies by topic](https://handbook.rezics.com/research/#reports)

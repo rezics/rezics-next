@@ -1,6 +1,6 @@
 # Which survey still needs a call?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 Two weekend surveys say exactly the same thing. Both have a check beside
 “Count the nests”. Only one has a check beside the instruction underneath

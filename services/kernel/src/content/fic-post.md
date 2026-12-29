@@ -2,7 +2,7 @@
 
 A request, recommendation or answer is a published discussion Post. Its author, first publication,
 parent, current revision, ordinary report, deletion, restoration and recipient checks belong to Content.
-The [private Library record](../../../../docs/library/fic.md) can reference a Post by ID. Reading, keeping,
+The [private Library record](../../../../docs/capabilities/library/fic.md) can reference a Post by ID. Reading, keeping,
 tracking or revealing one creates no publication.
 
 ## Write and correct

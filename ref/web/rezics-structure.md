@@ -1,9 +1,9 @@
 # Rebuilding Web around the next action
 
-This guide applies the [placement rule](../../docs/development/feature-design.md#information-placement)
+This guide applies the [placement rule](../../docs/design/README.md#information-placement)
 to the [observed pages](reference-structure.md). The [journey inventory](route-inventory.md) maps the wider
 Web surface to the people who use it. The [product overview](../../docs/README.md) describes the objects they
-work with. Each feature owns its read and action rules. The [release gates](../../docs/scope.md) still apply.
+work with. Each feature owns its read and action rules. The [release gates](../../docs/products/scope.md) still apply.
 
 ## The first review
 
@@ -38,7 +38,7 @@ or responsibilities still has a useful account page. Show creation only when ava
 At five or more loaded rows, let a reader find a visible name or handle across both lists. Jump to the
 particular role and occurrence so a repeated account keeps its direction and its available actions.
 Keep organization and responsibility paging independent. Preserve pending transfers and deletion blockers on
-the affected rows. A membership label never grants management. Open the [current target](../../docs/accounts.md)
+the affected rows. A membership label never grants management. Open the [current target](../../docs/capabilities/accounts/README.md)
 before presenting its commands. Do not imply that opening an organization signs the reader in as that organization.
 Leave credentials, connected applications and automation management with their owners.
 
@@ -66,7 +66,7 @@ inventory that includes non-member operators. Until then enter from each eligibl
 
 ### Two uses of Questions
 
-A reader who wants to ask about a chapter starts beside the [Discussion preview](../../docs/catalogue/community.md#subject-discussion-and-questions).
+A reader who wants to ask about a chapter starts beside the [Discussion preview](../../docs/capabilities/catalogue/community.md#subject-discussion-and-questions).
 The link opens the questions in that Subject's feed. The reader can still share the filtered address.
 A Realm manager who sets a scoring criterion uses Publishing and opens `/realms/$id/questions`. Returning
 to the editor after a refusal must preserve the proposed wording for the same authorized manager.
@@ -89,7 +89,7 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 Readers can look up an entry by name, inspect the public selection and open the corresponding discussion.
 Contributors can check the history against current proposals, inspect a cited field and compare Global with
 the selection in a particular Context. From the encyclopedia an author can also review
-[withdrawn proposals](../../docs/catalogue/text.md#prepare-and-recover-an-authored-contribution)
+[withdrawn proposals](../../docs/capabilities/catalogue/text.md#prepare-and-recover-an-authored-contribution)
 and check the restore deadline for each one. The import queue is scoped to a source and a Context. Don't use its
 counts as an estimate of pending contributions across the encyclopedia.
 
@@ -111,7 +111,7 @@ counts as an estimate of pending contributions across the encyclopedia.
    label lower bounds as “at least”. A previous page is available only on a path the reader
    followed. A global name suggestion needs a fresh Realm read before it can supply discussions.
 
-Keep Global, the Realm directory, [Zone filters](../../docs/zone-sections.md#discovery-sources) and private
+Keep Global, the Realm directory, [Zone filters](../../docs/capabilities/zones/zone-sections.md#discovery-sources) and private
 Library labels distinct. Cross-Realm tag rankings, a combined category and tag query, and category-specific
 posting rates need new definitions and reads. Avoid converting categories into posting permissions.
 
@@ -119,7 +119,7 @@ posting rates need new definitions and reads. Avoid converting categories into p
 
 Start with current state. Show a disclosed member total, publication status or reaction summary where available.
 Unknown, partial, delayed and withheld values have different meanings. Use zero only for a confirmed zero.
-Keep [private follower counts](../../docs/library/private-follow-counts.md) separate from membership and readership.
+Keep [private follower counts](../../docs/capabilities/library/private-follow-counts.md) separate from membership and readership.
 
 | Question | Available evidence and next action |
 | --- | --- |

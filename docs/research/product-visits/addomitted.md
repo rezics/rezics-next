@@ -1,6 +1,6 @@
 # What happens when the last onion is gone?
 
-[Current contract](../../catalogue/recipes.md#add-omitted-ingredients)
+[Current contract](../../capabilities/catalogue/recipes.md#add-omitted-ingredients)
 
 **Add only the missing uses to the existing dish.** The cook who skipped onions at home
 still intends to make one pot of soup. Starting a second batch changes the other amounts.

@@ -1,7 +1,7 @@
 # Knowledge interface
 
 Use this guide for private memos, notebooks and the public document reader.
-[Knowledge workspaces](../../../../docs/knowledge-workspaces.md) owns what can be
+[Knowledge workspaces](../../../../docs/capabilities/knowledge/README.md) owns what can be
 created, shared and published. The current reader still needs access to the exact
 document. Membership alone cannot supply a head, and saving a draft cannot replace
 a published revision.
@@ -15,7 +15,7 @@ These commands reuse the Web file readers and need no account.
 | Check a private file batch | [Worksheets](../../../../examples/opportunities/worksheets.md) | [File adapter](../../scripts/worksheets.ts) and [operations](../../scripts/worksheets/index.ts) |
 | Write before signing in | [Try Notes](../../../../docs/products/personal/knowledge.md#try-notes-before-signing-in) | [Visitor](memo-visitor.tsx) and [shared editor](memo-composer.tsx) |
 | Write or reopen a private memo | [Capture a memo](writing.md#capture-a-memo) | [Account entry](memo-route.tsx) and [workspace](memo-workspace.tsx) |
-| Resume a named table or open a private file | [Research table](../../../../docs/knowledge/research-table.md) and [account access](../../../../services/kernel/src/content/knowledge-contract.md#named-research-tables) | [Table and board](table/workspace.tsx), [account controls](table-account.ts) and [shared format](../../../../packages/definitions/src/research-table.ts) |
+| Resume a named table or open a private file | [Research table](../../../../docs/capabilities/knowledge/research-table.md) and [account access](../../../../services/kernel/src/content/knowledge-contract.md#named-research-tables) | [Table and board](table/workspace.tsx), [account controls](table-account.ts) and [shared format](../../../../packages/definitions/src/research-table.ts) |
 | Find a notebook, expand a branch or continue a draft | [Navigation and writing](writing.md) | [Notebook outline](navigation-page.tsx) and [private editor](private-page.tsx) |
 | Read, cite or reuse an exact public passage | [Publication and references](public-reading.md) | [Publication panel](publication-panel.tsx) and [copy visit](transfer-visit.ts) |
 | Compare revisions, repair a reference or restore a subtree | [History and recovery](history-recovery.md) | [Revision reads](history.ts) and [lifecycle controller](lifecycle-controller.ts) |

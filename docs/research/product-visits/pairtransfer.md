@@ -15,10 +15,10 @@ The [comparison](readingnotes.md) belongs to one browser and one account.
 On a new profile, sign-in returns the account bookmarks. It cannot reconstruct
 the step, the order, or the text. There are three nearby file choices.
 
-- [Passage Notebook](../../library/passage-notebook.md) can restore a bookmark
+- [Passage Notebook](../../capabilities/library/passage-notebook.md) can restore a bookmark
   with a fresh local identity. A restored bookmark with a similar name offers
   no evidence for connecting a previous observation.
-- A [reading report](../../library/passage-notebook.md#reading-report) can
+- A [reading report](../../capabilities/library/passage-notebook.md#reading-report) can
   carry prose about several sources. Use that for a draft someone will read.
   It cannot restore a pair in the finder.
 - [Study](../../../apps/web/src/library/continue/study.md#transfer-cards)

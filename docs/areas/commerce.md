@@ -1,7 +1,7 @@
 # Commerce
 
-**Closed and inactive by default.** [Public scope](../scope.md) excludes Commerce.
-The [release boundary](../commerce.md#system-boundary-and-release-status) covers
+**Closed and inactive by default.** [Public scope](../products/scope.md) excludes Commerce.
+The [release boundary](../capabilities/economy/commerce.md#system-boundary-and-release-status) covers
 purchase entry, protected use, financial operations and provider ingress.
 These criteria apply only to the private contract.
 
@@ -49,7 +49,7 @@ The [sale contract](../../services/kernel/src/commerce/README.md#what-is-bought)
 uses a direct license, one US Stripe account and hosted Checkout with Managed
 Payments. There is no processor catalogue. Creator payments remain outside
 Stripe. Bundles, gifts, consumables, transferable items, markets and a new
-ledger are outside that contract. See [module boundaries](../commerce-modules.md)
+ledger are outside that contract. See [module boundaries](../capabilities/economy/commerce-modules.md)
 for proposals.
 
 | Selection | Captured benefit |
@@ -58,9 +58,9 @@ for proposals.
 | Fixed edition | Deliberately selected `content.edition`, `edition:read`, exact revision ID and SHA256. Check the matching edition and current access again before reading. |
 | Historical Subject only | Benefit unknown until an authorized mapping exists. Never guess from the title or current offer. |
 
-The [private consumer contract](../commerce.md#private-consumer-commerce)
+The [private consumer contract](../capabilities/economy/commerce.md#private-consumer-commerce)
 distinguishes a Work purchase, support and subscription consent. The
-[development asset shop](../asset-shop.md) separately uses test Wallet units
+[development asset shop](../capabilities/economy/asset-shop.md) separately uses test Wallet units
 under explicit opt-in and account grants. Neither opens public charging,
 automatic renewal or creator payouts.
 
@@ -77,7 +77,7 @@ authorities and release gates.
 - [Content](content.md) owns publication, current distribution and protected
   use. [Accounts](accounts.md) owns authentication, platform gates, grants
   and terminal controls. A valid signature alone cannot open provider ingress.
-- [Library](../library/README.md) owns personal facts and Collection behavior.
+- [Library](../capabilities/library/README.md) owns personal facts and Collection behavior.
   [Semantic](semantic.md) owns catalogue identity. [Search](search.md) owns
   discovery. None supplies an entitlement.
 - [Web](web.md) owns the shared interface and served-page review.
@@ -93,7 +93,7 @@ has a separate scope, including when the same driver visits both areas.
 ### Private consumer capability verification
 
 A fixed edition check cannot establish a Work purchase, upgrade, support term,
-subscription or saved payment account. Verify each [private promise](../commerce.md#private-consumer-commerce)
+subscription or saved payment account. Verify each [private promise](../capabilities/economy/commerce.md#private-consumer-commerce)
 through the owning API or worker.
 
 | Question | Evidence boundary |

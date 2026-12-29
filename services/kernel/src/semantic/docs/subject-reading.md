@@ -41,7 +41,7 @@ The optional one-sentence Summary is the `description` identity term. Subject cr
 An omitted language is unchanged and a null value removes that translation. A Subject may have a Summary,
 an authored `schema:abstract` synopsis and a longer introduction at the same time.
 
-[Long introductions](../../../../../docs/catalogue/text.md#long-introductions) use the ordinary candidate slot
+[Long introductions](../../../../../docs/capabilities/catalogue/text.md#long-introductions) use the ordinary candidate slot
 for `rezics:aboutPost` on every Subject type. Content owns [living review summaries](../../content/reviews-contract.md#living-review-summaries).
 The single proposal endpoint checks the exact published revision through Content
 for the caller and an anonymous reader before opening the Subject transaction. The command compares that

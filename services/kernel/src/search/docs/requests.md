@@ -62,7 +62,7 @@ binding. Live Access, read-context and release objects stay by identity.
 
 ### Public All Books preview
 
-The [Books Zone](../../../../../docs/book-discovery.md#visiting-the-books-zone) sends
+The [Books Zone](../../../../../docs/capabilities/catalogue/book-discovery.md#visiting-the-books-zone) sends
 `bookPreviewDay` with one exact `schema:Book` Type, descriptions, one language and up to
 20 slots. This integer counts UTC days since 1970-01-01. The caller omits text and sort.
 Repeat the day and the other inputs with the returned cursor, even across midnight.
@@ -117,7 +117,7 @@ pending its native acceptance receipt. Kernel 403 `account_suspended` for a hypo
 is a defensive branch, not the native suspended-persona outcome.
 
 Exercise actual membership, default page execution, withholding, purge, account cleanup and scheduled publication
-against the [Zone contract](../../../../../docs/zones.md). Check native two-release pins, canonical cross-page order,
+against the [Zone contract](../../../../../docs/capabilities/zones/README.md). Check native two-release pins, canonical cross-page order,
 current grant, source and fact revocation, cursor restart, session and cache behavior, actual sign-in and growth.
 
 ## Confidential cursor and bounded name sort

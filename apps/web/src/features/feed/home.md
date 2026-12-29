@@ -1,6 +1,6 @@
 # Mixed Home consumer
 
-[Feeds](../../../../../docs/feeds.md) owns the product. This guide covers the browser reading
+[Feeds](../../../../../docs/capabilities/community/feeds.md) owns the product. This guide covers the browser reading
 window, its controls and the evidence needed for each card. [Native delivery](../../../../../services/kernel/src/content/feed-delivery.md)
 owns membership, current disclosure and the work limits for every response.
 
@@ -28,7 +28,7 @@ After a failed continuation, name the direction and keep the current rows. A ret
 When all requested catalogue sections share a failure, explain it once and keep each named list address
 and retry delay. Mixed outcomes keep their individual sections.
 
-[Personal rules](../../../../../docs/feeds.md#give-a-direction) filter and rank after
+[Personal rules](../../../../../docs/capabilities/community/feeds.md#give-a-direction) filter and rank after
 deduplication. Apply the same hard limits to manual ordering, model ordering and the
 new-items check. [Limit checkpoints](../../feeds/cap-history.ts) retain up to 19 prior
 membership masks per address in this tab, keyed by a digest of the reader, selection,

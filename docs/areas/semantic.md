@@ -6,9 +6,9 @@ A reader opens a novel, follows a credit to the right person and checks which ed
 citation describes. A contributor can correct the credit without changing another edition,
 merging two namesakes or making a pending proposal look like the current answer.
 
-Start with [catalogue contributions](../catalogue/README.md). Use the
+Start with [catalogue contributions](../capabilities/catalogue/README.md). Use the
 [acceptance cases](semantic.capabilities.md) to check the result, including what a different
-reader can still see. [Public scope](../scope.md#public-systems) determines availability.
+reader can still see. [Public scope](../products/scope.md#public-systems) determines availability.
 
 ## Done when
 
@@ -30,9 +30,9 @@ reader can still see. [Public scope](../scope.md#public-systems) determines avai
 ## Scope
 
 The first public journeys use ordinary contributions, common editors and existing released
-profiles. They include static, routed [Zones](../zones.md) without catalogue or Collection reads.
+profiles. They include static, routed [Zones](../capabilities/zones/README.md) without catalogue or Collection reads.
 A Zone may present an authored analysis at its own address. Readers can check the cited population
-and distinguish that publication from a [live comparison](../entity-analysis.md).
+and distinguish that publication from a [live comparison](../capabilities/catalogue/entity-analysis.md).
 
 Keep gated cases separate. Custom publication, advanced identity changes, reviewed vocabulary
 seeds, expanded measurements and Zones with source unions, direct catalogue targets or retained
@@ -45,9 +45,9 @@ An editor for a released Type does not open advanced Search, personal queries or
 | --- | --- |
 | What does this field, unit, target or credit mean? | [Definitions](../../packages/definitions/README.md) owns released vocabulary. [Conversion](../../packages/conversion/README.md) keeps values intact. |
 | Why is this value visible here? | [Semantic](../../services/kernel/src/semantic/README.md) owns identities, terms, Concepts, candidates, decisions, references, Work grouping, relation pages and source disclosure. [Imports](imports.md) owns acquisition and proposal delivery. |
-| Can the visitor use this route or source? | Semantic owns Zone configuration and [membership](../zone-membership.md). [Accounts](accounts.md) owns grants and account state. [Content](content.md) owns document and media disclosure. Each resource owner handles its part of [deletion](../deletion.md). |
-| Who produces this list or count? | [Filters](../../packages/filter/README.md) define shared expressions. [Search](search.md) owns indexing, name matching, composition, complete tag traversal and counts. [Library](library.md) owns profiles, personal facts and [Collection sources](../library/collection-source.md). |
-| How do I inspect the evidence and get back? | [Web](web.md) owns rendering, Context choice and return navigation on [Subject pages](../subject-pages.md), Sources and [provider review](../../apps/web/src/features/import-review/README.md). |
+| Can the visitor use this route or source? | Semantic owns Zone configuration and [membership](../capabilities/zones/zone-membership.md). [Accounts](accounts.md) owns grants and account state. [Content](content.md) owns document and media disclosure. Each resource owner handles its part of [deletion](../capabilities/accounts/deletion.md). |
+| Who produces this list or count? | [Filters](../../packages/filter/README.md) define shared expressions. [Search](search.md) owns indexing, name matching, composition, complete tag traversal and counts. [Library](library.md) owns profiles, personal facts and [Collection sources](../capabilities/library/collection-source.md). |
+| How do I inspect the evidence and get back? | [Web](web.md) owns rendering, Context choice and return navigation on [Subject pages](../capabilities/catalogue/subject-pages.md), Sources and [provider review](../../apps/web/src/features/import-review/README.md). |
 
 ## Acceptance
 

@@ -27,7 +27,7 @@ installed `node_modules/bun` from that workspace, or from the original candidate
 the pin or artifact source. Missing or mismatched candidate artifacts fail before a host slot
 is acquired.
 
-Run `bun scripts/gate.ts` for the [root release gate](../release.md#qualifying-and-publishing) and `bun run typecheck` for
+Run `bun scripts/gate.ts` for the [root release gate](../../operations/release.md#qualifying-and-publishing) and `bun run typecheck` for
 the root typecheck. Follow [development check selection](../verification.md#continuous-development-checks). The
 root gate also runs `scripts/toolchain.test.ts` and `scripts/toolchain-workspaces.test.ts`, which check formatter
 compatibility, all six configured lint rules and their options, TypeScript diagnostics,

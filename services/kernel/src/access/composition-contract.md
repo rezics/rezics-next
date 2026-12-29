@@ -30,8 +30,8 @@ Collection directory, list, order-bounds and current reads consume Library `Auth
 
 Access owns the private Collection mutation concealment rule. Library applies it to the current Collection anchor during authorization admission, before receipt lookup; a non-curator receives the same `not_found` as an unknown private Collection while current account, action and grant checks remain authoritative.
 
-[Accounts](../../../../docs/accounts.md) owns product identity, delegation, consent and preferences;
-[Deletion](../../../../docs/deletion.md) owns erasure/restore policy;
+[Accounts](../../../../docs/capabilities/accounts/README.md) owns product identity, delegation, consent and preferences;
+[Deletion](../../../../docs/capabilities/accounts/deletion.md) owns erasure/restore policy;
 [Auth](../../../auth/configuration.md#ordinary-native-host-assembly) owns trusted composition.
 `createNativeAccountBindings` returns `accountOperations` and `accountManagementReads` through
 [`auth-host-management.ts`](auth-host-management.ts), sharing workflow approval authority and the caller-owned pool.

@@ -1,6 +1,6 @@
 # Which copy belongs on this shelf?
 
-[Current contract](../../library/copies.md)
+[Current contract](../../capabilities/library/copies.md)
 
 Two copies of one edition share a title, an ISBN and a shelf. Only one
 has a signed title page. In **Library → Copies**, start with
@@ -8,7 +8,7 @@ has a signed title page. In **Library → Copies**, start with
 or [a move with two missing replies](#confirm-a-move).
 
 These Web examples compare personal records with circulation and inventory
-systems. A shelf check leaves the [loan record](../../library/loans.md) alone.
+systems. A shelf check leaves the [loan record](../../capabilities/library/loans.md) alone.
 
 ## Identify a return
 

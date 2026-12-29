@@ -3,7 +3,7 @@
 Start with the outcome a person needs. Choose a diagnostic that reaches the
 right state, then obtain the owner’s evidence for the complete result and
 measure the native work. The [Performance brief](performance.md) defines
-capacity and freshness. [Public scope](../scope.md) controls exposure.
+capacity and freshness. [Public scope](../products/scope.md) controls exposure.
 This page describes what to verify. It does not declare a release pass.
 
 | Question | Where to look |
@@ -132,8 +132,8 @@ check the diagnostic itself.
 
 ### Labels and the active shelf
 
-For P15 and P16, follow [Labels](../library/labels.md) and
-[Continue](../library/continue.md). Check unique-key resolution, FULL
+For P15 and P16, follow [Labels](../capabilities/library/labels.md) and
+[Continue](../capabilities/library/continue.md). Check unique-key resolution, FULL
 assignment pages and the active session seek. Keep submitted keys in
 materialized input. Bound the Access index range. The
 [prefix](../../services/kernel/test/library/label-prefix-growth.test.ts)

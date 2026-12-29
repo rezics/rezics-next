@@ -1,6 +1,6 @@
 # Did the storm change the answer about the pier?
 
-[Current contract](../../conversations.md#compare-passages-from-saved-drafts)
+[Current contract](../../capabilities/knowledge/conversations.md#compare-passages-from-saved-drafts)
 
 **Compare the saved passages in Dialogue when both copies are in your private
 drafts.** The second copy of *Restoring the harbour map* locates a survey pier.

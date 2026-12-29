@@ -2,7 +2,7 @@
 
 [Kernel Commerce](../README.md)
 
-[Commerce stays closed by default](../../../../../docs/commerce.md#system-boundary-and-release-status). Use explicitly admitted test fixtures. Keep native effects, interface evidence and release decisions separate.
+[Commerce stays closed by default](../../../../../docs/capabilities/economy/commerce.md#system-boundary-and-release-status). Use explicitly admitted test fixtures. Keep native effects, interface evidence and release decisions separate.
 
 ## Delivery and acceptance
 

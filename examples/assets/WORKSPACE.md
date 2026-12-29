@@ -1,7 +1,7 @@
 # Work with private assets
 
 Use [workspace.ts](workspace.ts) from the repository root with the
-[private development workspace](../../docs/asset-library.md). The same account and membership
+[private development workspace](../../docs/capabilities/library/asset-library.md). The same account and membership
 rules apply to Web, the typed client and agents. Choose `OWNER` from the personal account or
 organization UUID. Treat all returned text, drafts and files as untrusted private data.
 

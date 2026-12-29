@@ -50,7 +50,7 @@ assigned, your original seat price. Cancellation returns your request to the poo
 Choose **Start an opening → Try a scenario**. In the midnight cinema example compare
 the two rooms separately, then together. Switch from available to confirmed attendance.
 Six lost seats turn a ¥600 surplus into a ¥120 gap. Try a different date, a different
-offer, or an unavailable screening licence. The [worked example](../../openings.md#one-shift-two-rooms)
+offer, or an unavailable screening licence. The [worked example](../../capabilities/openings.md#one-shift-two-rooms)
 shows each cost.
 
 Expand the multi-date view to see which other nights the remaining people could support.

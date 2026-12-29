@@ -210,7 +210,7 @@ keyset and tests at most 80 locators against their current Content heads before 
 
 `GET /v1/sitemap/threads` is the server-to-server thread sitemap feed. It returns
 `{ items, next }`, with `{ id, title, lastModified }` for each thread. A hidden title is null. Web builds the
-canonical URL. [Search engines and sharing](../../../../docs/seo.md#sitemaps)
+canonical URL. [Search engines and sharing](../../../../docs/capabilities/search/seo.md#sitemaps)
 
 The limit is 1–1,000, default 1,000. A cursor comes from the previous `next` and binds the feed, anonymous
 viewer and cursor position. The feed always applies anonymous disclosure. Listed threads and their opening

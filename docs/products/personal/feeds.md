@@ -181,7 +181,7 @@ recommendations will skip matches. Following and Search keep their own selection
 If a soundtrack matches words reserved for both Animation and Music, every Home
 recommendation tab skips it. Select the warning by **Save** to see examples from the
 current batch. Remove the matching phrase here or choose **Edit feed** to change the
-other tab. **Cancel** discards your changes. [How reservations overlap](../../feeds.md#keep-an-interest-separate)
+other tab. **Cancel** discards your changes. [How reservations overlap](../../capabilities/community/feeds.md#keep-an-interest-separate)
 
 ## Keep a separate reading feed
 

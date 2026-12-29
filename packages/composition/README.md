@@ -39,7 +39,7 @@ also be a data prop. Every declared slot is present as an array.
 by the caller. Keep the original occurrences and disclose each side before alignment.
 The [Subject model](../../apps/web/src/features/catalogue/subject-comparison/model.ts) chooses
 linked or scalar keys. The [edition reader](../../apps/web/src/features/catalogue/literary-reader/edition-chapters.tsx)
-uses Chapter identity and keeps positions. See [Index & Analytics](../../docs/entity-analysis.md)
+uses Chapter identity and keeps positions. See [Index & Analytics](../../docs/capabilities/catalogue/entity-analysis.md)
 for the scope of conclusions.
 
 ## Validate before reading

@@ -1,6 +1,6 @@
 # Which readings should move by a week?
 
-[Current contract](../../library/collections.md#shift-several-deadlines)
+[Current contract](../../capabilities/library/collections.md#shift-several-deadlines)
 
 Use **Shift dates** in the Lists editor to revise several deadlines on one page.
 Leave timed meetings with the service that owns their invitations. An organiser

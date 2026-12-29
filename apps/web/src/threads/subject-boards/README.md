@@ -290,7 +290,7 @@ an unchanged position leaves history and the saved version intact.
 In a quick reply, open **Aa** and choose **Full editor** to see the insertion tools. Typed shortcuts
 and pasted Subject links also work directly in quick reply.
 
-Open **Templates** or type `/template` to choose a [creation template](../../../../../docs/creation-templates.md).
+Open **Templates** or type `/template` to choose a [creation template](../../../../../docs/capabilities/creation/creation-templates.md).
 Review the exact version and fill its fields before inserting. The editor adds a local copy at the selection.
 A source link is selected by default for public releases. Including one for a restricted template reveals its
 title and address to Post readers. A later version can be previewed and inserted separately. Existing writing

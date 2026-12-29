@@ -1,6 +1,6 @@
 # Remembering which episode 4 was paired
 
-[Current contract](../../library/episode-progress.md#resume-bangumi-pairing)
+[Current contract](../../capabilities/library/episode-progress.md#resume-bangumi-pairing)
 
 A viewer brings one saved Bangumi page to a season with two episodes
 called “4” on the first page and a third on the next. One source entry

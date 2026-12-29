@@ -1,11 +1,11 @@
 # What brings a reader back after a recommendation?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 Public requests, offers and source paths checked on 28 December 2026.
 A reader can remember a private recommendation without adding the writer to a public database.
 Start with the people already exchanging recommendations. A group can keep using its existing chat.
-[Scope and access](../../scope.md#what-a-release-promises) still apply.
+[Scope and access](../../products/scope.md#what-a-release-promises) still apply.
 
 ## A reading circle across fan archives
 
@@ -40,7 +40,7 @@ see replies and mentions. Personal ratings stay private.
 
 Save the first recommendation privately. On the second choose **Save this recommendation →
 Match to a version on my shelf**. Select the first version and choose **Link to this version**.
-Have a reader with no other access leave one group. Reopen both [references](../../library/fic.md#what-stays-private).
+Have a reader with no other access leave one group. Reopen both [references](../../capabilities/library/fic.md#what-stays-private).
 Only the remaining discussion should open. Check that private notes survived. Stop on unwanted exposure.
 
 Change hosts in the [four-week comparison](../product-visits/fic.md). Count exchanges separately
@@ -92,7 +92,7 @@ when ready. Use **My readings → Correct this reading**. Leave uncertain dates 
 A [sample shelf](../../../apps/web/src/stories/lists/fic-discovery.stories.tsx) showed
 21 dated finishes across 19 entries with three rereads. [Try the smaller file](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
 in an empty profile. The 2025 finish makes both 2026 finishes of the original rereads. Matching addresses
-never merge entries. The [Library summary](../../library/reported-year-summary.md) counts its own sessions.
+never merge entries. The [Library summary](../../capabilities/library/reported-year-summary.md) counts its own sessions.
 Compare month two with a personal sheet. Stop if readers need automatic tracking or cannot
 explain a duplicate.
 
@@ -176,9 +176,9 @@ scene unaided. Stop if a prompt or public link exposes a private meeting.
 reader reaches a point. In a public REZICS Collection, open the assigned entry under
 **Reading dates**. [Save a question](../../products/personal/collections.md#prepare-for-a-meeting)
 in **My progress and question**, revisit the assignment and reveal the prompt when ready.
-A Realm meeting can [link to the public entry](../../library/realm-clubs.md#connect-a-guide).
-Keep private meeting details out of that entry. A [public calendar copy](../../library/collections.md#a-calendar-for-selected-readings)
-leaves out the private preparation. [Account readings](../../library/collections.md#sync-selected-club-readings)
+A Realm meeting can [link to the public entry](../../capabilities/library/realm-clubs.md#connect-a-guide).
+Keep private meeting details out of that entry. A [public calendar copy](../../capabilities/library/collections.md#a-calendar-for-selected-readings)
+leaves out the private preparation. [Account readings](../../capabilities/library/collections.md#sync-selected-club-readings)
 sync by default when admitted. A guest save is visible to anyone using that browser.
 Signing in leaves those guest questions in place.
 
@@ -191,11 +191,11 @@ the move? Offer this only to clubs comfortable with voluntary reveal.
 
 **Direct.** [Libib's lending desk](https://support.libib.com/libib/website/lending.html)
 includes patron checkout. A host who owns the copies can use
-[Loans → Lent](../../library/loans.md#planning-a-reading-group). Enter the meeting day in
+[Loans → Lent](../../capabilities/library/loans.md#planning-a-reading-group). Enter the meeting day in
 **Due on or before**. Compare binding and borrower, then choose **Extend due date** on one
 agreed loan. Check the draft and submit. Choose **All dates** to see undated loans again.
 
-Take [due dates](../../library/loans.md#taking-due-dates-to-a-personal-calendar) to a personal
+Take [due dates](../../capabilities/library/loans.md#taking-due-dates-to-a-personal-calendar) to a personal
 calendar. Before the second meeting, reopen the original cutoff. A loan extended past that day
 should be gone from the results. Check its new date under **Loan details**.
 Decline the institutional use if staff need a shared patron system, holds or automatic reminders.
@@ -272,10 +272,10 @@ watch if the authors never post here. There is no email delivery promise.
 **Direct.** [Home collectors want scanning](https://www.reddit.com/r/HomeLibraries/comments/1xt69a2/personal_libary_inventory/)
 and [librarians distinguish duplicate copies](https://www.reddit.com/r/Libraries/comments/1t40kwg).
 In [Check ISBN](../../products/personal/library.md#record-something-you-have), verify the binding,
-add another copy and mark its location. During a [shelf check](../../library/copies.md#check-a-shelf)
+add another copy and mark its location. During a [shelf check](../../capabilities/library/copies.md#check-a-shelf)
 match the copy identifier. Can a collector move the paperback without moving the lent hardback?
 On a complete miss, keep the scanner open and use **Add edition or release** in a new tab.
-[Check existing publications](../../library/copies.md#check-a-book-by-isbn) by title before proposing anything.
+[Check existing publications](../../capabilities/library/copies.md#check-a-book-by-isbn) by title before proposing anything.
 The right edition might lack an ISBN. The link neither grants permission nor records a copy.
 [Libib's personal catalogue](https://www.libib.com/pricing) makes scanning alone a weak reason to pay.
 
@@ -287,7 +287,7 @@ The right edition might lack an ISBN. The link neither grants permission nor rec
 translations of the same passage. In online Contents, [choose another edition](../../../apps/web/src/books/reader/contents.md#try-another-edition)
 and check which of two identically named chapters opens the scene.
 A tutor can [pair passages](../../../apps/web/src/library/continue/parallel-reading.md#keep-an-observation)
-and prepare a [reading report](../../library/passage-notebook.md#reading-report) for private review.
+and prepare a [reading report](../../capabilities/library/passage-notebook.md#reading-report) for private review.
 Try a translator who compresses two paragraphs into one. Reopen both comparisons
 before the next lesson. A shared page number is insufficient. Account pairs
 [sync by default](../product-visits/syncstudy.md). Wait for **Synced** before switching
@@ -303,8 +303,8 @@ The **Reported completions** panel includes other media. Choose
 [Review missing finish dates · All years](../product-visits/missingfinish.md) and correct only
 the dates you know.
 
-A [year without a month](../../library/reading-insights.md#mounted-panel-contract)
-counts for that year alone. Ask why December's [reported finishes](../../library/reported-year-summary.md)
+A [year without a month](../../capabilities/library/reading-insights.md#mounted-panel-contract)
+counts for that year alone. Ask why December's [reported finishes](../../capabilities/library/reported-year-summary.md)
 can include the reread while the shelf shows January. Compare distinct books and readings separately.
 The value is correcting the record during the year. A once-a-year image alone is a weak subscription case.
 
@@ -329,7 +329,7 @@ reading deadline. [BookSirens](https://support.booksirens.com/article/198-how-do
 can give two readers different deadlines for the same book.
 
 Use the [review dates example](../../../examples/opportunities/README.md#check-a-review-promise).
-[Map a CSV](../../knowledge/research-table.md#bring-in-a-spreadsheet) of permitted metadata
+[Map a CSV](../../capabilities/knowledge/research-table.md#bring-in-a-spreadsheet) of permitted metadata
 to one row per event. Separate a private feedback promise from a requested public window.
 Move one publication date. Check the original messages before changing other rows.
 Keep private correspondence, review copies and drafts out of the table.
@@ -389,7 +389,7 @@ leaves reuse across prompts to the reader. Ask which rule the club uses.
 
 Open the [25-square table](../../../examples/opportunities/bingo.research-table.json).
 Put one candidate on the card and keep a spare for the same square. Use consistent
-codes for work and author. In **On the card**, [check repeated text](../../knowledge/research-table.md#find-repeated-text)
+codes for work and author. In **On the card**, [check repeated text](../../capabilities/knowledge/research-table.md#find-repeated-text)
 for square title, work and author separately. Inspect every blank and exception.
 Codes are local judgements. Use the host's process to submit a card.
 
@@ -407,7 +407,7 @@ With the [`card`](../../../examples/opportunities/worksheets.md#choose-a-check) 
 [Shōsetsuka ni Narō](https://yomou.syosetu.com/search/search/) already lets readers exclude
 a phrase and limit character counts. A fan who wants a long run across catalogues could
 [search for a Book](../../products/knowledge/search.md#find-a-long-book) with a chapter
-minimum, require a topic and exclude another. [Advanced filters](../../scope.md#public-systems)
+minimum, require a topic and exclude another. [Advanced filters](../../products/scope.md#public-systems)
 need separate access. The fallback keeps the words and drops those restrictions.
 
 Try one title with 701 chapters counted only on its edition. The work can disappear from
@@ -424,7 +424,7 @@ Its [editions of The Little Prince](https://book.douban.com/works/1142073) credi
 and Zhou Kexi on different printings. On the [Editions page](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions),
 filter by language, year, publisher or format. **Apply filters to next page** keeps the filters.
 **More** clears them. Expand **Reading options** to check the translator.
-Before promising a reading link, check [what the entry lets the student read](../../catalogue/books.md).
+Before promising a reading link, check [what the entry lets the student read](../../capabilities/catalogue/books.md).
 [Compare chapter lists](../../../apps/web/src/features/catalogue/README.md#comparing-edition-contents)
 where available. Missing catalogue entries do not prove an abridgement.
 
@@ -443,12 +443,12 @@ Keep a specialist catalogue for an exhaustive list of a translator's publication
 assigns the same edition of *Pride and Prejudice* twice. The second session begins at
 chapter 36. A [composition teacher](https://www.reddit.com/r/Professors/comments/1vmmlue)
 describes adjusting readings and questions as students work. In a public guide, choose
-[both assignments](../../library/guide-adaptation.md#check-the-selection) for a new private
+[both assignments](../../capabilities/library/guide-adaptation.md#check-the-selection) for a new private
 list. Prepare a question just for the second.
 
 Next week reverse their order and revise the public prompt. On the private list,
-[review guide changes](../../library/guide-adaptation.md#review-a-revised-guide).
-Can the student [reuse the right question](../../library/guide-adaptation.md#reuse-a-saved-question)
+[review guide changes](../../capabilities/library/guide-adaptation.md#review-a-revised-guide).
+Can the student [reuse the right question](../../capabilities/library/guide-adaptation.md#reuse-a-saved-question)
 on the first item of the new copy without altering the previous plan?
 Use up to ten selected readings. Skip a removed reading and check new choices separately.
 For a class that must follow all corrections, keep the teacher's live schedule.
@@ -461,9 +461,9 @@ reported that a second import had duplicated or skipped a changed event.
 
 Give two meetings for one chapter distinct **Chapter or section** labels,
 such as “Chapter 2 · A” and “Chapter 2 · B”. In **Reading dates**,
-[save the plan when downloading](../../library/collections.md#a-calendar-for-selected-readings).
+[save the plan when downloading](../../capabilities/library/collections.md#a-calendar-for-selected-readings).
 Move B alone. Use **Compare saved plan** before replacing the old plan.
-Share [B’s exact public entry](../../library/collections.md#share-a-public-occurrence)
+Share [B’s exact public entry](../../capabilities/library/collections.md#share-a-public-occurrence)
 with the old and new dates. The host cannot tell who has already corrected
 an [imported event](../product-visits/calendarout.md). Have two members
 check one stale copy and one they corrected earlier. Edit only the stale one.
@@ -537,7 +537,7 @@ directory works just as well. Membership for the reading app gives no price for 
 
 **Gap.** A [buyer of 冰块阅读器](https://apps.apple.com/cn/app/id6740091263?platform=iphone&see-all=reviews)
 wanted to file existing volumes together and put two collections under a third.
-REZICS can [transfer entries between two manual lists](../../library/collection-editor.md#batch-removal-and-cross-collection-move)
+REZICS can [transfer entries between two manual lists](../../capabilities/library/collection-editor.md#batch-removal-and-cross-collection-move)
 under one curator. A batch cannot move the files on a reader's device or nest their folders.
 
 For an existing reading order, sign in and open **My lists → Edit**. Check entries on one

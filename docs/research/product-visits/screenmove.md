@@ -1,6 +1,6 @@
 # Can I move the night I saw a particular cut?
 
-[Current contract](../../library/consumption-diary.md#film-journal)
+[Current contract](../../capabilities/library/consumption-diary.md#film-journal)
 
 **Use History to bring over selected screenings you can identify. Keep the Letterboxd
 export for the rest.** A viewer can recover the private date of a second screening in
@@ -74,5 +74,5 @@ same ticket twice. Only the viewer can establish that. Keep one verified occurre
 and skip the other. If there is no evidence for the work or version, postpone the
 transfer or omit the version. A permanent cross-service deduplication guarantee
 would require a retained mapping and decisions about changed links, corrections
-and erasure. The [private journal](../../library/occurrence-reflections.md)
+and erasure. The [private journal](../../capabilities/library/occurrence-reflections.md)
 can preserve the viewer’s date without taking on that responsibility.

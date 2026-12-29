@@ -1,6 +1,6 @@
 # Who still needs to call Robin?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 The river crew has checked off “Call Robin” but still needs to wash its
 boots. The ferry crew mentions the call in a paragraph, checked off a call

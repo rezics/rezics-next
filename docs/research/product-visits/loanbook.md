@@ -1,6 +1,6 @@
 # Can I get the right copy back for Wednesday?
 
-[Current contract](../../library/loans.md)
+[Current contract](../../capabilities/library/loans.md)
 
 **Use Loans for the agreements on a personal shelf. Keep Koha for a staffed lending desk.**
 Camille has the illustrated paperback. Jun has the cloth copy with a star on its spine.

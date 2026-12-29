@@ -2,7 +2,7 @@
 
 Helpers for recorded money values: unit descriptors, exact minor-unit decimals, one caller-supplied amount rule, and addition, subtraction and comparison of two recorded values.
 
-A `RecordedMoneyUnit` records stored `system`, `exponent` and `factsVersion` fields. Callers supply every descriptor they can interpret and every numeric rule. Provider, currency, tax, settlement and receipt policy stay in the [Commerce owner](../../docs/commerce.md#recorded-money-presentation). A `MoneyResult` or a `known` reading is the helper's local outcome. It does not authorize an API call or complete a charge, refund or other business operation.
+A `RecordedMoneyUnit` records stored `system`, `exponent` and `factsVersion` fields. Callers supply every descriptor they can interpret and every numeric rule. Provider, currency, tax, settlement and receipt policy stay in the [Commerce owner](../../docs/capabilities/economy/commerce.md#recorded-money-presentation). A `MoneyResult` or a `known` reading is the helper's local outcome. It does not authorize an API call or complete a charge, refund or other business operation.
 
 The only public import path is `@rezics/money`.
 

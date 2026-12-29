@@ -1,6 +1,6 @@
 # Numbered pages on a large catalogue
 
-[Current contract](../../search/conditions.md)
+[Current contract](../../capabilities/search/conditions.md)
 
 A page number can identify a window of results without promising a stable count. The examples below distinguish a reachable next page from an arbitrary jump.
 

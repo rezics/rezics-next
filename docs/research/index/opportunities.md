@@ -1,12 +1,12 @@
 # Which recurring tasks can someone try in REZICS?
 
-[Current contract](../../opportunities.md#how-to-read-a-case)
+[Current contract](../../products/opportunities.md#how-to-read-a-case)
 
 Find the person making the next decision. Each link opens the evidence, the steps
-to try, the access required and a reason to stop. Check [release scope](../../scope.md)
+to try, the access required and a reason to stop. Check [release scope](../../products/scope.md)
 before inviting anyone. [Search by fit or reference](../../../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
 for direct actions, [handoffs](handoffs.md), gaps and restricted systems. For a first trial,
-[start with a comparison](../../opportunities.md#what-to-try-first). To see which jobs
+[start with a comparison](../../products/opportunities.md#what-to-try-first). To see which jobs
 could serve one group, [compare reasons to switch](switching.md).
 
 [Readers](#readers-and-clubs) · [Writers](#writers-and-editors) · [Publishing](#independent-publishing) ·

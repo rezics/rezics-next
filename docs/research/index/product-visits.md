@@ -1,9 +1,9 @@
 # What should survive a switch between products?
 
-[Current contract](../../product-entries.md#choose-the-right-owner)
+[Current contract](../../products/entries.md#choose-the-right-owner)
 
 Compare two editions. Discuss a disputed translation. Return to a private bookmark.
-What changed, and who can see it? [Release scope](../../scope.md) governs availability.
+What changed, and who can see it? [Release scope](../../products/scope.md) governs availability.
 
 ## Find the right destination
 
@@ -74,7 +74,7 @@ Which should change after the crew calls Robin?
 - [Find “brass key”](field-notes.md#check-the-source-of-a-sentence) in two notebooks
   with the same title. In the editor, replace a single *beacon*. Which is selected next?
 
-With edit and comparison access in the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot), a colleague [saves the ferry rota first](../product-visits/parallelnotes.md).
+With edit and comparison access in the [test-only pilot](../../capabilities/knowledge/access.md#private-notebook-collaboration-pilot), a colleague [saves the ferry rota first](../product-visits/parallelnotes.md).
 Both piers said “Call the harbour office.” Keep your new title, the key reminder
 and their radio call. Check the south pier in Preview. What if they deleted your paragraph?
 
@@ -511,4 +511,4 @@ Check the [exchange](../../products/economy/exchange.md) fill or [test market](.
 
 Stripe separates [cancellation timing](https://docs.stripe.com/billing/subscriptions/cancel) from [balance reporting](https://docs.stripe.com/reports/balance).
 When does a [subscriber](../../products/economy/subscriptions.md) lose access? Which [sale](../../products/economy/creator-sales.md) explains a [wallet](../../products/economy/wallet.md) entry?
-[Release scope](../../scope.md) governs availability.
+[Release scope](../../products/scope.md) governs availability.

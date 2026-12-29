@@ -1,6 +1,6 @@
 # Can I check the second disc without losing my comparison?
 
-[Current contract](../../catalogue/music.md#check-a-track-source-and-return)
+[Current contract](../../capabilities/catalogue/music.md#check-a-track-source-and-return)
 
 **Open the track title inside the comparison to read its evidence.** A collector
 who wants to verify one line of a folded insert should still have both pressings

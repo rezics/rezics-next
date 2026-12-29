@@ -33,7 +33,7 @@ For a static site, [render a title and link for each occurrence](../../../exampl
 The local command leaves descriptions out of the HTML fragment.
 
 For a checklist of titles and links without notes, choose **Download Markdown** instead.
-A [complete export](../../library/portability.md#collection-exports) must fit one page.
+A [complete export](../../capabilities/library/portability.md#collection-exports) must fit one page.
 Both files are snapshots. Download again after a correction. Remove a withdrawn selection
 from your site separately.
 
@@ -164,7 +164,7 @@ separate list or worksheet. Both routes leave out your private title and progres
    **Download reading date** saves an all-day calendar copy with a link back to that chapter.
    Check the link for changes. The file does not update itself or confirm attendance.
 
-To move several dates, choose **Edit → Shift dates**. [Review the selected entries](../../library/collections.md#shift-several-deadlines)
+To move several dates, choose **Edit → Shift dates**. [Review the selected entries](../../capabilities/library/collections.md#shift-several-deadlines)
 on this page and leave any earlier meeting in place. Apply to the draft, then save.
 Existing links follow the updated entries. Calendar downloads need replacing.
 To start an independent guide, copy selected public entries to a private list. The copy keeps the
@@ -182,7 +182,7 @@ to ask. Check **Finished this reading** when ready. Save before you leave.
 Your question stays out of the club schedule and calendar files.
 
 - Signed in, choose **Save to my readings**. Return through **Lists → My saved readings**.
-  [Club readings](../../library/collections.md#sync-selected-club-readings) syncs by default
+  [Club readings](../../capabilities/library/collections.md#sync-selected-club-readings) syncs by default
   when available. You can pause sync and keep working on this device.
 - As a guest, choose **Save in this browser**. Anyone using this browser can see
   **Saved readings**, even after you sign out. To bring one into your account later,

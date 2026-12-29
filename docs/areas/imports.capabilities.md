@@ -24,7 +24,7 @@ source offline once the evidence has been recorded.
 Use the [tool and CLI cases](../../services/importer/tests/on-demand.test.ts),
 [two-actor native case](../../services/kernel/test/semantic/source-update-reports.test.ts)
 and [Web recovery examples](../../apps/web/src/features/catalogue/source-update-reports.test.tsx).
-On the mounted [Sources visit](../catalogue/sources.md#upstream-updates-on-subject-sources),
+On the mounted [Sources visit](../capabilities/catalogue/sources.md#upstream-updates-on-subject-sources),
 a lost receipt allows an exact retry. A later list failure after acknowledgement allows a reread
 without another write. Check the independent visit with a reader who can see the report but
 cannot add one.
@@ -45,7 +45,7 @@ rejects frame options. Metadata permission cannot substitute for image rights.
 
 ### Trace the observation
 
-Open [Coverage](../catalogue/sources.md#citation-coverage) for the corrected edition.
+Open [Coverage](../capabilities/catalogue/sources.md#citation-coverage) for the corrected edition.
 Two locators for one publication can explain a value without proving two independent checks.
 A newly reported source date does not increase the support for a selected fact. When the
 correction is selected, follow its citation back to the same printing and return. Keep page
@@ -158,7 +158,7 @@ Exclude unlicensed text and covers.
 ### Open Library Edition page-count correction
 
 Use Edition `OL7353617M` with an independently adopted correction. Compare retained revision 28
-with a synthetic competing revision 29 in [refresh review](../import-review.md#review-an-open-library-edition-page-count-refresh).
+with a synthetic competing revision 29 in [refresh review](../capabilities/catalogue/import-review.md#review-an-open-library-edition-page-count-refresh).
 Keep both source observations and a fresh Global selection visible. Commit the incoming proposal,
 lose the response and submit the same request again. Independently read the separate Work, the
 unchanged editorial selection and one competing candidate.
@@ -189,7 +189,7 @@ Exclude user lists, notes, votes, prose and images from the catalogue import.
   matching acknowledgements. Stay within 32 steps per invocation. Merely advancing past page 32
   does not exercise lost delivery.
 - **Scores.** Separate [provider statistics](../../services/kernel/src/rating/docs/provider-figures.md)
-  from a [private vote](../library/import-vndb.md#native-score-review). Require a current question
+  from a [private vote](../capabilities/library/import-vndb.md#native-score-review). Require a current question
   and vote, explicit per-row consent and exact native units. Distinguish zero, clear, absence and
   no votes. Compare unchanged, changed and failed refresh, exact replay and reduced or revoked
   authority. [Statistic cases](../../specs/imports-vndb-statistics.test.ts) ·
@@ -227,11 +227,11 @@ unavailability and confirmed effect distinct.
 
 **Publication.** Check [ordinary API outcomes](../../services/kernel/test/imports/api-outcomes.test.ts)
 with the installed identity, History, Access and Content bindings. Review new, changed and vanished
-provider records through the [review queue](../import-review.md#provider-queue). Keep the exact candidate
+provider records through the [review queue](../capabilities/catalogue/import-review.md#provider-queue). Keep the exact candidate
 and return to the issuing queue after a decision. A different reviewer can compare current Global and
 Context selections independently of the submitter.
 
-**Sources.** Read the [exact selected synopsis](../catalogue/sources.md#exact-selected-synopsis-sources-contract)
+**Sources.** Read the [exact selected synopsis](../capabilities/catalogue/sources.md#exact-selected-synopsis-sources-contract)
 from the current Subject. Match the property, statement, citation, rights and authored document.
 Exercise unchanged, replaced, erased and inaccessible selections. Switch between two Subjects and back
 during retry. A stale result cannot replace the active visit or steal focus after another action.

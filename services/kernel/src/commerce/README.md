@@ -1,10 +1,10 @@
 # Commerce
 
 **Commerce is closed by default and excluded from the first public release.**
-[Product scope](../../../../docs/commerce.md#system-boundary-and-release-status) gates discovery, purchases,
+[Product scope](../../../../docs/capabilities/economy/commerce.md#system-boundary-and-release-status) gates discovery, purchases,
 seller operations and provider ingress. Gate admission still requires current account, operation and
 resource authority. A valid webhook signature cannot open ingress. Ordinary catalogue and
-[Library](../../../../docs/library/README.md) journeys are independent.
+[Library](../../../../docs/capabilities/library/README.md) journeys are independent.
 
 ## Follow a transaction
 
@@ -23,8 +23,8 @@ The author or publisher chooses from their approved stock. Each winner claims pr
 
 The [Work buyout](work-buyout.md), [chapter credit](work-upgrade-quote.md) and
 [Work subscription](work-subscription.md) contracts have separate admission and evidence.
-[Development subscriptions](../../../../docs/commerce.md#wallet-subscriptions-in-development)
-use test Wallet units. [Future financial modules](../../../../docs/commerce-modules.md) are outside
+[Development subscriptions](../../../../docs/capabilities/economy/commerce.md#wallet-subscriptions-in-development)
+use test Wallet units. [Future financial modules](../../../../docs/capabilities/economy/commerce-modules.md) are outside
 the current release.
 
 ## Operate and verify
@@ -37,7 +37,7 @@ ingress, settlement, entitlement pages, creator sales and recovery.
 ## What is bought
 
 Use these identities for one-time provider-backed Post and fixed Edition sales. [Work buyout](work-buyout.md),
-[Work subscriptions](work-subscription.md) and [the development asset shop](../../../../docs/asset-shop.md)
+[Work subscriptions](work-subscription.md) and [the development asset shop](../../../../docs/capabilities/economy/asset-shop.md)
 have separate, restricted contracts. The shop captures each approved license and file set on a private
 test order. Delivery checks the current buyer grant and the native Economy ledger.
 

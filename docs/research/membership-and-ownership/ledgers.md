@@ -1,8 +1,8 @@
 # Sources for private ledger design
 
-[Current contract](../../economy.md)
+[Current contract](../../capabilities/economy/README.md)
 
-The [Economy contract](../../economy.md) separates the ledger, entitlements and trading. The following reference implementations illustrate how accounts, transfers, balances and reconciliation can fit together.
+The [Economy contract](../../capabilities/economy/README.md) separates the ledger, entitlements and trading. The following reference implementations illustrate how accounts, transfers, balances and reconciliation can fit together.
 
 ## Pinned source references
 

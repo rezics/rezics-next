@@ -1,6 +1,6 @@
 # Should the ferry schedule have its own page?
 
-[Current contract](../../knowledge/objects.md#copy-a-saved-passage-to-a-child-page)
+[Current contract](../../capabilities/knowledge/objects.md#copy-a-saved-passage-to-a-child-page)
 
 **Use a child page for an independent draft of the schedule.** The survey
 needs to keep the original observation. Next week's boat times can change

@@ -130,7 +130,7 @@ registration, consent or scope leaves those probes unrun with
 A scoped bearer’s actual 403 remains an API result. Other authenticated native
 reads retain their identity token path. Browser sign-in remains independent. See
 [Access](../../services/kernel/src/access/authorization-contract.md#grant-rule),
-[Accounts](../../docs/accounts/access.md#effective-permission) and
+[Accounts](../../docs/capabilities/accounts/access.md#effective-permission) and
 [Auth’s Website client](../../services/auth/website.md#website-client).
 
 [Focused Chromium fixtures](../page-data-check.test.ts) exercise redirects,

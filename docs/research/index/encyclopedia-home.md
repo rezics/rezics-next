@@ -1,8 +1,8 @@
 # What belongs on the front page of a work encyclopedia?
 
-[Current contract](../../zones.md)
+[Current contract](../../capabilities/zones/README.md)
 
-Compare coverage, navigation and contribution entry points. [Zones](../../zones.md) owns configuration and visibility.
+Compare coverage, navigation and contribution entry points. [Zones](../../capabilities/zones/README.md) owns configuration and visibility.
 
 ## Evidence and code
 

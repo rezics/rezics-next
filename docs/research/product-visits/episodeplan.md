@@ -1,6 +1,6 @@
 # Which episode did I miss?
 
-[Current contract](../../library/episode-progress.md#return-to-an-unmarked-episode)
+[Current contract](../../capabilities/library/episode-progress.md#return-to-an-unmarked-episode)
 
 **Use the checklist for gaps in one viewing session.** Keep a player or
 broadcast guide for the question “What can I watch tonight?” A viewer has
@@ -65,7 +65,7 @@ On a fully marked page, **Find an unmarked episode** can inspect four more
 pages per request from the viewer. With six rows per page and twenty marks
 the first result is 21 on page four. A sparse page needs a deliberate Next.
 A failed page retains the last page for retry. These are local catalogue
-examples. The [screen reader](../../catalogue/screen.md#screen-episode-reader-cost)
+examples. The [screen reader](../../capabilities/catalogue/screen.md#screen-episode-reader-cost)
 and the viewer's Library session have different jobs. Neither establishes
 streaming rights, an airing time or marks on another season.
 

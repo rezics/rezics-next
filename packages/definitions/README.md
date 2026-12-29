@@ -3,11 +3,11 @@
 A definition tells editors and software what a field can mean across the shared index.
 The catalogue defines **which records can name a translator**. A contributor cites the
 particular edition and names the person who translated it. That statement belongs in the
-[Catalogue](../../docs/catalogue/README.md). The definition belongs here.
+[Catalogue](../../docs/capabilities/catalogue/README.md). The definition belongs here.
 
 ## Bundled catalogue
 
-Start with the [Definition guide](../../docs/catalogue/create.md#look-up-a-field-or-compare-releases)
+Start with the [Definition guide](../../docs/capabilities/catalogue/create.md#look-up-a-field-or-compare-releases)
 or look up the released Type in [the compiled catalogue](release/rezics.json). Choose the record
 that the evidence actually describes. Then check its properties, accepted targets, qualifiers,
 units and multiplicity. Compare an older statement against its pinned release.
@@ -27,7 +27,7 @@ preserves the same meaning for every existing user of the term.
 
 | What is missing? | Where to change it |
 | --- | --- |
-| A value, credit, classification or citation about one Subject | [Statements and evidence](docs/evidence.md) and the [catalogue editor](../../docs/catalogue/create.md) |
+| A value, credit, classification or citation about one Subject | [Statements and evidence](docs/evidence.md) and the [catalogue editor](../../docs/capabilities/catalogue/create.md) |
 | A place, role or relationship that already has a term | [Shared terms, direction and qualifiers](docs/relations.md). Check the target range and exact holder before adding a slot to another Type. |
 | A distinct work, edition, part, release or file | [Works and versions](docs/works.md) and [software, assets and distribution](docs/software.md). Reuse the Type if only the instance is new. |
 | An ordered set of members, such as tracks or chapters | [Choose a collection stream](docs/authoring.md#choose-a-collection-stream) on the existing Type. |
@@ -35,7 +35,7 @@ preserves the same meaning for every existing user of the term.
 | A community default or a relation local to one Context | [Context defaults](docs/authoring.md#context-defaults-and-saved-filters) or a [term extension](docs/authoring.md#term-extensions) |
 | A genuinely different reusable property or Type | [Author and validate a definition](docs/authoring.md). Give changed meaning a new identifier. |
 | A provider field or imported statement | [Source inventories](sources/README.md) and [bulk writes](docs/imports.md) |
-| A reader’s state, progress unit or Copy kind | [Library profiles](docs/authoring.md#library-profiles) and [personal records](../../docs/library/README.md) |
+| A reader’s state, progress unit or Copy kind | [Library profiles](docs/authoring.md#library-profiles) and [personal records](../../docs/capabilities/library/README.md) |
 
 ## Change and verify a definition
 
@@ -54,7 +54,7 @@ bun apps/web/scripts/record.ts definitions-active definitions-release
 ```
 
 Inspect the release, display projection and matching recorded digest. Generation changes local
-files. [Publication](../../docs/catalogue/create.md#publish-a-definition) separately admits a candidate
+files. [Publication](../../docs/capabilities/catalogue/create.md#publish-a-definition) separately admits a candidate
 and activates it for an authorized scope. [Release distribution](docs/releases.md) covers offline
 catalogues and the bounded current Type directory.
 

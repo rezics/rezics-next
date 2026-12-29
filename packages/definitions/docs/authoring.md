@@ -116,7 +116,7 @@ For example, a [software component](../catalogue/parts.yaml) can carry both a
 Filter by Type and both properties. Keep the version constraint on the part statement.
 An application holding that part needs its own statements to satisfy any further conditions.
 The same rule applies to an edition and its work. A shared facet transfers no values between
-Subjects and leaves [current disclosure](../../../docs/search/conditions.md#conditions-and-resource-meaning)
+Subjects and leaves [current disclosure](../../../docs/capabilities/search/conditions.md#conditions-and-resource-meaning)
 and spoiler checks with Search.
 
 The compiler keeps each class facet in place, then appends missing shared facets once.
@@ -217,7 +217,7 @@ A Type can carry `library: {profileId}` pointing into the same release’s optio
 registry. The package exports `LibraryProfile`, `LibraryProfileReference`, `LibraryLabels`,
 `LibraryProgressMode`, `LibraryProgressUnit`, `LibraryCountForms`, `LibraryUnitCountForms`,
 `LibraryProfileSource` and `LibraryProfilePin`. Consumers retain the accepting Type and pin.
-[Library](../../../docs/library/profile-consumers.md) owns writes and historical reads.
+[Library](../../../docs/capabilities/library/profile-consumers.md) owns writes and historical reads.
 
 Declare `annotations.library` with `id` and optional `entryStateSet`, `progress`, `copies` and
 `importSources`. The nearest whole declaration wins, including empty lists and absent capabilities.

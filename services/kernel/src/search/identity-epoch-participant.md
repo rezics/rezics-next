@@ -116,7 +116,7 @@ action from a complete refresh-visible read of the exact physical key, external 
 digest under the same allocation. A legacy row without an intent also needs a reconstructible index action at
 its original enrollment version. A delete requires its successful bulk item. Absence, a conflict, a different
 winner, or elapsed time leaves the dispatch unresolved. The
-[index erasure protocol](../../../../docs/search/publication.md#physical-replacement-and-capacity)
+[index erasure protocol](../../../../docs/capabilities/search/publication.md#physical-replacement-and-capacity)
 specifies the native replacement and retirement path for unresolved dispatches. The original UUID, token,
 checkpoint and last-visible state stay intact until authorized native reconciliation.
 

@@ -33,7 +33,7 @@ recovered six marks for North bookcase. It found the earlier blue binding
 and loose map, withheld a changed guide and refused another reader.
 The same bytes requested from Activity history produced no chooser.
 
-The distinction also matters for [decision sheets](../../benchmarks.md#decision-sheet).
+The distinction also matters for [decision sheets](../../capabilities/benchmarks.md#decision-sheet).
 The text records findings at review time. JSON carries the selection
 for fresh checks. Saving the text alone cannot reopen the comparison.
 Even a correct selection made on a report list instead of the sheet,

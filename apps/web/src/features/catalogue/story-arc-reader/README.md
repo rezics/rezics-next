@@ -5,7 +5,7 @@ composition discloses `rezics:storyArc` slots. With an empty preview and no publ
 offers a closed Story arcs disclosure. Opening it or returning to a statement reads one native window.
 A known zero with an empty preview offers no entry. It complements the existing narrative Summary and Details;
 those components retain document language, partial precision, source association and spoiler controls.
-The [Subject owner](../../../../../../docs/catalogue/book-editing.md#read-a-story-arc) owns composition;
+The [Subject owner](../../../../../../docs/capabilities/catalogue/book-editing.md#read-a-story-arc) owns composition;
 [native relations](../../../../../../services/kernel/src/semantic/docs/relations.md) own stream meaning,
 ordered slots, qualifiers, disclosure, freshness and opaque continuation.
 

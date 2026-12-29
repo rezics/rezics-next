@@ -22,7 +22,7 @@ current access again.
 
 ## Read privately
 
-[Library](../../../../../docs/library/fic.md) owns account records, scopes, retention and recovery.
+[Library](../../../../../docs/capabilities/library/fic.md) owns account records, scopes, retention and recovery.
 [Web commands](commands.ts) verify the current session and viewer. [This browser](device.ts)
 stores guest entries in IndexedDB. Signing in switches storage. It leaves those entries on the
 device. Treat a shared profile and any file on disk as readable by everyone using them.
@@ -64,7 +64,7 @@ routes pass through the same parser and source-only editor seed. Neither saves a
 `rezics-fic-v1` carries up to 200 personal versions without group references. Prepare successive
 files for a larger shelf. Only selected rows create records. A matching title never replaces one.
 Retain the exact write and key on an uncertain response. A fresh review starts a fresh import.
-Use the [full owner export](../../../../../docs/library/export.md#private-fic-records) for recovery
+Use the [full owner export](../../../../../docs/capabilities/library/export.md#private-fic-records) for recovery
 including Post references. It has a different format and is never accepted as an import here.
 
 ### Compare a file with the current shelf

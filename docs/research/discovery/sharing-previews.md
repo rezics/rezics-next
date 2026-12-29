@@ -1,8 +1,8 @@
 # Sharing the right book or edition
 
-[Current contract](../../seo.md)
+[Current contract](../../capabilities/search/seo.md)
 
-Compare sharing a work, a particular edition and a post about a work. Check [publication and preview rules](../../seo.md) before selecting an image or text.
+Compare sharing a work, a particular edition and a post about a work. Check [publication and preview rules](../../capabilities/search/seo.md) before selecting an image or text.
 
 ## Suggested book sharing
 

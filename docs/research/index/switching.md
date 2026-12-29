@@ -1,6 +1,6 @@
 # Which groups have a reason to switch?
 
-[Current contract](../../opportunities.md#what-to-try-first)
+[Current contract](../../products/opportunities.md#what-to-try-first)
 
 Find someone who can show you the next decision on their calendar. Several jobs can
 support one offer. One tool can help people with entirely different budgets. At a small press fair
@@ -14,14 +14,14 @@ Interview them separately.
 These are proposals from 28 December 2026. Follow each case for the evidence of a problem,
 the smallest supported action and its access limits. The named alternatives show what
 someone could use today. Listed prices are asking prices. Named public awards cover the described
-services. Neither establishes a budget for REZICS. We observed no switch to REZICS. [Check eligibility](../../scope.md)
+services. Neither establishes a budget for REZICS. We observed no switch to REZICS. [Check eligibility](../../products/scope.md)
 before offering any trial.
 
 In the comparison let people use their normal assistants, chat and spreadsheets. Count
 everyone's setup, corrections and handoffs. An assistant can draft a table. Can the
 next person recover the exact exception a month later? If the old method does that equally
 well, keep the [instructions](opportunities.md) and move on. Treat public discovery,
-payment and a new [product entry](../../product-entries.md#choose-the-right-owner)
+payment and a new [product entry](../../products/entries.md#choose-the-right-owner)
 as separate decisions.
 
 ## Start with a small comparison
@@ -895,7 +895,7 @@ An attractive comparison does not open a system or confer rights.
 - **Work with a release decision first.** A [personal Goodreads transfer](../opportunities/transfers.md#rescue-the-right-reading-date-from-a-goodreads-export),
   [screening request](../opportunities/communities.md#wait-for-the-right-screening-format), [location comparison](../opportunities/operations.md#check-which-place-a-historical-reference-describes) and [model shortlist](../opportunities/everyday.md#shortlist-a-model-release-against-several-requirements)
   need the relevant access. A working demo of one step cannot establish access
-  for a cohort. See [scope](../../scope.md) and [the owner list](../../opportunities.md#where-to-stop).
+  for a cohort. See [scope](../../products/scope.md) and [the owner list](../../products/opportunities.md#where-to-stop).
 - **Keep public and private records distinct.** A club can write its own
   recommendation. It cannot promise [global removal](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations), an
   [exact offsite return](../opportunities/reading.md#return-to-a-paragraph-inside-a-long-offsite-fic) on a new device or synchronized external

@@ -1,6 +1,6 @@
 # Can a guide answer a question from another page?
 
-[Current contract](../../zones/reading.md#find-a-passage-in-a-guide)
+[Current contract](../../capabilities/zones/reading.md#find-a-passage-in-a-guide)
 
 **Use a Zone for a small field guide whose answers live in published prose.**
 A visitor arrives at a crossing note and needs to collect a bicycle. Both branches
@@ -29,7 +29,7 @@ The [block link instructions](https://www.notion.com/help/create-links-and-backl
 describe copying an individual block from the editor. That is evidence for a useful
 destination granularity. I did not verify that an anonymous visitor gets the editor’s
 menu. In REZICS the reader can copy the section directly. The owner can correct
-repeated titles during [guest review](../../zones/configuration.md#check-a-whole-guide)
+repeated titles during [guest review](../../capabilities/zones/configuration.md#check-a-whole-guide)
 or change a path and retain the old address. The site audience still applies.
 There is no separate switch to hide one readable page from guide search.
 

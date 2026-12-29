@@ -1,7 +1,7 @@
 # Group recommendations in Lists
 
 Start with [the reader](index.tsx) or the [composer](write.tsx). The [native contract](../../../../../../services/kernel/src/content/fic-post.md)
-owns publication, current disclosure, notification and author withdrawal. [Library](../../../../../../docs/library/fic.md)
+owns publication, current disclosure, notification and author withdrawal. [Library](../../../../../../docs/capabilities/library/fic.md)
 owns private versions, progress and the ordered Post references a reader deliberately saves.
 
 - The discussion handoff carries only `?view=fic&post=…`. A protected Realm can preselect itself with
@@ -47,7 +47,7 @@ recommendation and search again after creating a private list.
 
 Check the selected list, choose the start or end and confirm **Add link**. The [server action](private-list-actions.ts)
 rechecks the viewer, list owner, title, visibility, member creation permission and current protected
-Post revision. The [ordinary placement](../../../../../../docs/library/collections.md#one-collection-abstraction)
+Post revision. The [ordinary placement](../../../../../../docs/capabilities/library/collections.md#one-collection-abstraction)
 sends the Post identity, private audience guard and chosen position. A Collection holds a link to the
 current Post. Opening it still depends on the reader’s current access. No protected wording, shelf
 data, curator note or Favorite change travels with the placement.

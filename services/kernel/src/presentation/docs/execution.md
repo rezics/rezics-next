@@ -80,7 +80,7 @@ credentials and redirect custody. The fixed-plan growth case in `test/presentati
 native subject dispatch, database rows and wire bytes at 64, 512 and 4096 unrelated subjects and revision histories.
 This evidence covers aggregate admission and custody, without claiming whole-query privacy or release promotion.
 
-For [Zone pages](../../../../../docs/zones.md), verify direct and prepared plans, including preparation
+For [Zone pages](../../../../../docs/capabilities/zones/README.md), verify direct and prepared plans, including preparation
 after an earlier read. Require current LOCAL and FOREIGN query-safety acknowledgements, revocation
 after the first read, finite retained completion and native aggregate counters. Return an atomic
 200, `202 {next}` or 503 without a cursor. Check session and cursor restart separately. Neither an

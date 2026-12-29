@@ -77,7 +77,7 @@ Use the shared `support/deletion-fixture.ts` to exercise each path independently
 native `AuthoritativeTime` object for attribution. A missing route cannot certify later effects or larger
 growth scales. [Aggregate disclosure](../aggregate-disclosure.md) owns public counts.
 
-This independent lifecycle acceptance preserves the [filtered-list contract](../../../../../docs/filtered-lists.md):
+This independent lifecycle acceptance preserves the [filtered-list contract](../../../../../docs/capabilities/search/filtered-lists.md):
 complete indexed observations, current disclosure and the pending identity epoch remain separate obligations.
 Individual delete/restore and the ordinary subject-publication component checks do not certify query-level
 privacy acknowledgement, filtered-list execution or durable identity publication. Existing native Source chunk

@@ -1,6 +1,6 @@
 # Should an old reading assignment follow a correction?
 
-[Current contract](../../knowledge/public-notebooks.md)
+[Current contract](../../capabilities/knowledge/public-notebooks.md)
 
 **Use a new notebook link for the next class. Keep a maintained site for instructions
 that must change at the address already in circulation.** A curator selected four
@@ -53,7 +53,7 @@ This is a source inference, without a build, hosting or cache experiment.
 | --- | --- | --- |
 | Live document address | Opens the current public result. | Can open the new publication. |
 | Exact citation or notebook position | Can still show 12% while that publication is admitted. The [guest reader](../../../apps/web/src/knowledge/series/reading.tsx) checks the selected identity. | The earlier citation stays closed. The [selection query](../../../services/kernel/src/content/knowledge-public-exact-selection.sql) requires the active generation and the [public reader](../../../apps/web/src/knowledge/public-read.ts) checks the publication ID. |
-| Managed revision reference in another note | Targets the original revision, independently of the notebook order. | Can resolve again if the revision, digest, optional block and current disclosure all match. See [reference meaning](../../knowledge/references.md#reference-and-mathematical-meaning). |
+| Managed revision reference in another note | Targets the original revision, independently of the notebook order. | Can resolve again if the revision, digest, optional block and current disclosure all match. See [reference meaning](../../capabilities/knowledge/references.md#reference-and-mathematical-meaning). |
 
 The third row follows from the contract. The public notebook never uses a reference
 as proof of admission. A sentence the author wrote in another public note may still

@@ -1,6 +1,6 @@
 # How authors assemble and share knowledge
 
-[Current contract](../../knowledge-workspaces.md)
+[Current contract](../../capabilities/knowledge/README.md)
 
 In a private notebook, copying a passage and sharing access to the source have different consequences. The product comparisons below show why these actions need distinct labels.
 

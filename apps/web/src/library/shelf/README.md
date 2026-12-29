@@ -29,7 +29,7 @@ When space runs out, find Browse and the landing page’s Account bookmarks link
 The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
 the prefix starts at the first window through the directory GET form. Without that header the form shows
 its own field. Label drafts keep their navigation guard. Tracked entries use the
-[private title lookup](../../../../../docs/library/visits.md#personal-shelf-ordering) in the
+[private title lookup](../../../../../docs/capabilities/library/visits.md#personal-shelf-ordering) in the
 same header. The expanded field shows the matching rule and the all-pages scope.
 After deleting a label, focus the single Undo form above the directory rows. While focused it stays below
 the shell header, keeping the current rows in place. Moving focus releases it. Keep the form available through
@@ -67,7 +67,7 @@ and **Select entries**. On phones keep the order visible and let the controls wr
 The sort menu has separate checked choices for field and direction. Each change navigates immediately
 and returns focus to the same control on the next visit. The menu remains available while the order is
 being prepared, including when the sortable table has been replaced by a recovery action.
-Before hydration the same choices are ordinary links. See [personal shelf ordering](../../../../../docs/library/visits.md#personal-shelf-ordering).
+Before hydration the same choices are ordinary links. See [personal shelf ordering](../../../../../docs/capabilities/library/visits.md#personal-shelf-ordering).
 **View** selects large, medium or small covers, List or Table. In a tracked table, **Show** controls
 the columns. **Reset view** clears the current display overrides. Before hydration, the layouts and reset
 remain ordinary links. Keep the current filters and their clear actions visible.
@@ -163,7 +163,7 @@ timed retries and deliberate retry. Keep it out of shelf history and discard it 
 reader changes, a cursor goes stale or access ends.
 Back from Progress to Continue restores the exact link only on a matching mounted list for the same
 reader. Never select an adjacent work when the original row disappears. The session page owns
-[editing independent units](../../../../../docs/library/progress-measures.md#web-consumer). Use Progress across
+[editing independent units](../../../../../docs/capabilities/library/progress-measures.md#web-consumer). Use Progress across
 media. Group the exact return links before starting another session or inspecting Footprints. Keep the
 private journal entry available even on first use. Omit a redundant saved-value list only for an untouched
 revision zero with all values null and no unresolved observation. Preserve a zero score, intentionally
@@ -247,7 +247,7 @@ current page observations, without an atomic snapshot across pages.
 Import `rezics-shelf.csv` as UTF-8 comma-separated text with formula evaluation disabled.
 The header uses stable keys. Each field is quoted with doubled internal quotes, records end with
 CRLF and leading zeros remain in the file. The preview and file prefix possible formulas with an
-apostrophe. NUL or malformed Unicode blocks the selected field. For [private recovery](../../../../../docs/library/portability.md)
+apostrophe. NUL or malformed Unicode blocks the selected field. For [private recovery](../../../../../docs/capabilities/library/portability.md)
 use the archive. [Why this inventory has no provider preset](../../../../../docs/research/product-visits/shelfexport.md).
 
 ### Resolve saved preferences

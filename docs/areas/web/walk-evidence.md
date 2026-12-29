@@ -82,7 +82,7 @@ NATIVE_WEB_COLLECTION_FILTERS=1 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
 - **[Knowledge workspaces](../../../apps/web/tests/native/knowledge-journey.host.test.ts) (W38).**
   Create a private nested notebook, attach a Subject, publish one exact revision and reuse that
   revision in another notebook. Confirm private material remains withheld.
-  [Knowledge acceptance](../../knowledge-workspaces-acceptance.md) covers the broader contract.
+  [Knowledge acceptance](../../capabilities/knowledge/knowledge-workspaces-acceptance.md) covers the broader contract.
 
 ## What the walk cannot show
 
@@ -94,6 +94,6 @@ The [Web stack](../../../apps/web/tests/native/stack.host.test.ts),
 [agent identity](../../../apps/web/tests/native/native-agent-identity.host.test.ts) and
 [publication interruption](../../../apps/web/tests/native/web-publication-interrupt.host.test.ts)
 checks run independently of the walk. Capture each required viewport and
-locale through the [interface review](../../development/interface-review.md).
+locale through the [interface review](../../design/interface-review.md).
 A filename match cannot establish what appeared or whether the reader
 could complete the task.

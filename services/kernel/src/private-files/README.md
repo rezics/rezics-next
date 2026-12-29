@@ -1,8 +1,8 @@
 # Private save snapshots
 
-Launcher can store a reviewed [imported game save](../../../../docs/launcher/saves.md#imported-local-games),
+Launcher can store a reviewed [imported game save](../../../../docs/capabilities/launcher/saves.md#imported-local-games),
 VN backup or single Minecraft world under the acting account. The
-[Launcher transfer](../../../../docs/launcher/cloud-sync.md) owns local selection, profile binding,
+[Launcher transfer](../../../../docs/capabilities/launcher/cloud-sync.md) owns local selection, profile binding,
 archive validation and restore. Kernel treats the archive as opaque bytes. Only portable profile and
 world IDs belong in metadata. A Subject, local installation, filename or device path cannot select a
 remote save. Clearing portable settings leaves the player's backups available.

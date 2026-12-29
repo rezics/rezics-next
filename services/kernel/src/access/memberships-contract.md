@@ -89,7 +89,7 @@ The existing transition producer owns retirement of the exact settled membership
 entry. It must prove the actual committed/cancelled generation; inverse cleanup or a forced leave cannot stand
 in for settlement. Current Realm member/participation reads may reconcile a pending UI; no workflow-status API
 is introduced. Accounts adopts the current direct manager-add model and records Realm ownership and remaining
-delete and restore rules at the [membership boundary](../../../../docs/accounts/memberships.md#realms-and-spaces-boundary).
+delete and restore rules at the [membership boundary](../../../../docs/capabilities/accounts/memberships.md#realms-and-spaces-boundary).
 
 ### Realm ban release
 
@@ -121,7 +121,7 @@ catalogue does not define one. Supply the trusted service's `access` to use its 
 including explicitly installed extensions and roles dropped for unmounted actions. Omitting it restricts the
 read to built-in definitions. A grant row alone never installs a role. Neither action
 inference nor group membership supplies a direct role or current account eligibility. These private ranks
-serve role comparisons. [Succession eligibility](../../../../docs/accounts/memberships.md#realm-succession-after-account-erasure)
+serve role comparisons. [Succession eligibility](../../../../docs/capabilities/accounts/memberships.md#realm-succession-after-account-erasure)
 is narrower.
 
 `readRealmOwnerLeaveObservation(client: AccessClient, input: {resource: Resource, accountId: string,
@@ -236,7 +236,7 @@ owner source (or its durable decision); it conveys no person or Global action.
 
 Each application examines 99 current native role keys plus one lookahead, retaining a durable cursor, finite native
 frontier/horizon and best interval locator. Only installed roles in the
-[Accounts succession rule](../../../../docs/accounts/memberships.md#realm-succession-after-account-erasure) enter the
+[Accounts succession rule](../../../../docs/capabilities/accounts/memberships.md#realm-succession-after-account-erasure) enter the
 candidate page. The native interval comparison preserves timestamp precision. An ineligible best candidate or
 a changed role set clears unfinished progress before another selection. Completed decisions replay unchanged.
 Current pages use `readCurrentResourceRolePage` and final same-writer

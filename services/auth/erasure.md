@@ -2,7 +2,7 @@
 
 [Auth service](README.md) · [`erasure-native`](src/erasure-native.ts) · [`erasure-consumers`](src/erasure-consumers.ts) · [`erasure-copy`](src/erasure-copy.ts) · [`erasure-history`](src/erasure-history.ts)
 
-Track the permanent obligation from the first fence through each native consumer and shared workflow copy. [Deletion](../../docs/deletion.md#access-and-auth-participants) defines what counts as participant completion.
+Track the permanent obligation from the first fence through each native consumer and shared workflow copy. [Deletion](../../docs/capabilities/accounts/deletion.md#access-and-auth-participants) defines what counts as participant completion.
 
 ## Native erasure and custody
 
@@ -259,7 +259,7 @@ binding. Auth imports shared types from `@rezics/auth-contract`, never kernel
 runtime modules or a kernel pool. Local completion and submission progress live
 outside DBOS, so final purge, executor loss and lost replies cannot erase them.
 Neither proof phase is an Auth or shared-history participant acknowledgement. See the
-[deletion owner](../../docs/deletion.md#access-and-auth-participants) for independent participant obligations.
+[deletion owner](../../docs/capabilities/accounts/deletion.md#access-and-auth-participants) for independent participant obligations.
 
 ## What can still block erasure
 

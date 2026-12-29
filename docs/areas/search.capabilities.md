@@ -1,9 +1,9 @@
 # Acceptance for Search and composed pages
 
-Start with a [Book visit](#find-the-right-book) and a [page comparison](#compare-the-visible-page).
-For a failure, identify the first step that changed the answer. Check the [executed request](#refine-and-recover),
+Compare a [Book visit](#find-the-right-book) and [visible page](#compare-the-visible-page).
+Trace the first change to the [request](#refine-and-recover),
 [disclosure](#query-privacy), [freshness](#freshness-and-recovery) or
-[installed runtime](search/runtime.md). The [Search brief](search.md) identifies the owners.
+[installed runtime](search/runtime.md). [Search owners](search.md)
 
 ## Find the right book
 
@@ -35,7 +35,7 @@ the site. Use a guest, an owner with one saved item and a different account.
 [Edition to Work and Continue](../../apps/web/tests/native/hosted-book-resume.host.test.ts) ·
 [Served Book journey](../../apps/web/tests/native/book-catalogue-journey.host.test.ts) ·
 [Default public runtime](../../services/kernel/test/search/default-public-runtime.test.ts) ·
-[Result rows](../../apps/web/tests/search-results.test.ts) · [Public scope](../scope.md#public-systems)
+[Result rows](../../apps/web/tests/search-results.test.ts) · [Public scope](../products/scope.md#public-systems)
 
 ## Compare the visible page
 
@@ -58,7 +58,7 @@ The [breakdown](../../apps/web/src/search/result-analysis.tsx) builds on demand 
 additional request, persistent aggregate or event collection. Check space linear in page size
 and sorting bounded by `O(n log n)`. Expand the extra groups in place.
 
-[Page analysis contract](../entity-analysis.md#compare-a-page-of-results) ·
+[Page analysis contract](../capabilities/catalogue/entity-analysis.md#compare-a-page-of-results) ·
 [Namesake and date examples](../../apps/web/tests/search-results.test.ts) ·
 [Shared credits](../../apps/web/src/stories/discover/search/result-components.stories.tsx) ·
 [Ranked return](../../apps/web/src/search/search-window/result-return.ts)
@@ -127,7 +127,7 @@ where native GET is supported.
 | Invalid or stale cursor | Malformed, tampered or mismatched input fails validation. An authenticated expired or obsolete basis requires a first-page restart of the same executed operands. A temporary source failure allows retry of the unchanged request. |
 | Index or source unavailable | Preserve the usable address and typed readiness or retryable 503. Subject reading remains independently available during a Search outage. Require a current native response before showing success. |
 
-Probe [text and condition bounds](../search/conditions.md#text-and-order) exactly at and beyond
+Probe [text and condition bounds](../capabilities/search/conditions.md#text-and-order) exactly at and beyond
 512 UTF-8 bytes, four groups deep, 64 text leaves and 32 phrase tokens. Empty text differs
 from omission. Bound the fully expanded filter at 32 leaves, depth four, 16 OR children,
 64 values per `in` and four qualifiers. Check page limits 1–100. Do not silently drop a clause.
@@ -194,12 +194,12 @@ platform claims. A fixture descriptor or a saved query alone cannot satisfy a mo
   Check tag-weight ranges against the same statement, retaining metric and spoiler context.
   In Works mode combine a selected kind with text on the same credit. A name on a different
   credit cannot satisfy it. An identity epoch change invalidates the credited request.
-- Exercise one to eight distinct [facets](../search/facets.md), size 1–20, default 10.
+- Exercise one to eight distinct [facets](../capabilities/search/facets.md), size 1–20, default 10.
   Require request order, current labels and distinct native keys. Continue one property
   independently of another past the preview. Check failed continuation and repeated opaque
   tokens. A cycle stops paging and offers restart without losing accepted values.
 - Public hits and ordinary property/value facets omit totals and counts. For the
-  [kind exception](../search/conditions.md#kind-facets-and-generic-hits), remove only the
+  [kind exception](../capabilities/search/conditions.md#kind-facets-and-generic-hits), remove only the
   designated kind leaf directly under the top-level AND. Preserve nested OR and NOT. Authorize
   the broader population independently. Count distinct current identities. A positive witness
   supports a lower bound such as **3+**. Exact counts, including zero, require complete proof.
@@ -267,7 +267,7 @@ A current checkpoint or worker startup alone cannot prove that result.
 
 At each scale measure first, deep, sparse and final pages, including a stable empty result.
 Use the [native measurements](search/runtime.md#measure-the-work) and
-[filtered-list contract](../filtered-lists.md#freshness). A sparse raw scan internal to an
+[filtered-list contract](../capabilities/search/filtered-lists.md#freshness). A sparse raw scan internal to an
 owner, such as [profile contributions](#profile-contribution-search), has its own wire rules.
 
 ### Canonical keysets and generation
@@ -290,7 +290,7 @@ owner, such as [profile contributions](#profile-contribution-search), has its ow
   unavailability until the mapping is known. Preserve every original and eligible owner's
   conflicts, labels, sessions and copies. Check a changed public generation against saved scopes.
 
-[Consumed key and token bounds](../search/conditions.md#global-consumed-frontier) ·
+[Consumed key and token bounds](../capabilities/search/conditions.md#global-consumed-frontier) ·
 [Name cursor](../../services/kernel/test/search/bounded-name-cursor-outcomes.test.ts) ·
 [Generation pin](../../services/kernel/test/search/bounded-generation-readiness.test.ts) ·
 [Identity delivery](search/runtime.md#receive-a-new-identity)
@@ -298,11 +298,11 @@ owner, such as [profile contributions](#profile-contribution-search), has its ow
 ## Check other discovery surfaces
 
 These cases require the corresponding grant, route and real owner evidence. Apply the
-[public scope](../scope.md#public-systems) before interpreting any passing case as available.
+[public scope](../products/scope.md#public-systems) before interpreting any passing case as available.
 
 ### Guest Collection search
 
-Use the full [Subject search POST](../search/sources.md#search-within-one-collection) with
+Use the full [Subject search POST](../capabilities/search/sources.md#search-within-one-collection) with
 the actual Web fields. Run as a permitted guest, an unrelated account and a curator, then
 close the grant. Include public and unlisted curated lists and a sealed output. A directory
 search finds Collections. Members GET lists placements. Neither exercises this operation.
@@ -314,7 +314,7 @@ search finds Collections. Members GET lists placements. Neither exercises this o
 - In name order, compare a cold opening with an already built shared index. Cross a page
   boundary within a run of identical names. Account for the inclusive next match exactly
   once. Change an earlier title between pages. Replacing a build must invalidate its cursor.
-  Include preparation, repair and retirement in the [comparison](../search/filtered-list-cost.md#complete-collection-visits).
+  Include preparation, repair and retirement in the [comparison](../capabilities/search/filtered-list-cost.md#complete-collection-visits).
 - Put the only match last, then the highest-ranked match last among several pages. Compare
   canonical IDs through exact exhaustion. Include ties, zero and missing ratings, duplicate
   supports, a withheld original, an excluded keyword and an empty result.
@@ -324,7 +324,7 @@ search finds Collections. Members GET lists placements. Neither exercises this o
   disclosure. Require safe restart or denial without widening the audience.
 - Record the caller, query, revision, expected and reached result, time to first useful page,
   total work, peak retained bytes and outstanding cleanup under competing visits.
-  [Growth checks](../search/filtered-list-cost.md#three-scale-checks) and
+  [Growth checks](../capabilities/search/filtered-list-cost.md#three-scale-checks) and
   [capacity](performance.md#large-data-acceptance) answer separate questions.
 
 ### Mixed discovery
@@ -352,7 +352,7 @@ match. Inspect the authorized summaries without a follow-up read for each row.
   final More lands on the current remaining action or named region. No stale read or superseded
   action may reclaim focus.
 
-[Producer boundaries](../search/conditions.md#second-scope-producer-boundaries) ·
+[Producer boundaries](../capabilities/search/conditions.md#second-scope-producer-boundaries) ·
 [Collection directory](../../services/kernel/test/search/collection-directory.test.ts) ·
 [Selected output](../../services/kernel/test/search/catalogue-publication.test.ts) ·
 [Review readiness](../../services/kernel/test/search/review-population-readiness.test.ts)

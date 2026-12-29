@@ -84,7 +84,7 @@ baseline exception. The existing point series is the acceptance test for this ch
 
 ## Publishing grants
 
-[Shared publishing](../../../../docs/accounts/access.md#shared-publishing) extends `access.principal_assignment`.
+[Shared publishing](../../../../docs/capabilities/accounts/access.md#shared-publishing) extends `access.principal_assignment`.
 A non-null `publishing_place_id` identifies a scoped assignment. The assignment's immutable key, native
 temporal range and revocation trigger remain authoritative. Generic assignment lookups, including
 bearer issuance, permission preparation, durable initiators and organization speakers, exclude scoped rows.

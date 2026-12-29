@@ -144,7 +144,7 @@ edition identity, title and stored state. Missing labels and redirected or misma
 The point read incurs the existing single-entry and embedded Subject cost once per preview or decision.
 No shelf, history, other account, or follow-up reader is involved.
 
-For [developer registrations](../../../../docs/accounts/clients.md#sign-in-with-rezics), Auth establishes the
+For [developer registrations](../../../../docs/capabilities/accounts/clients.md#sign-in-with-rezics), Auth establishes the
 interactive human before checking out its writer. [`management-membership-source.ts`](management-membership-source.ts) authenticates the exact
 management client and scope and observes the owner twice with the current account floor, membership
 reservation, inverse and native management check. Each recheck compares the same reservation and public

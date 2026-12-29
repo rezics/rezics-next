@@ -12,7 +12,7 @@ and [source layout](../../apps/web/.storybook/README.md#source-layout) for story
 
 Lead with a populated, ordinary visit in the real shell. Reuse recordings and contract-shaped fakes across the
 journey. Vary records, images and relationships, including meaningful personal facts for signed-in readers.
-Exercise the product's [information hierarchy](feature-design.md#information-placement) with rich input.
+Exercise the product's [information hierarchy](../design/README.md#information-placement) with rich input.
 Keep fixture explanations in story docs. Give sparse, overflowing, unavailable and recovery outcomes their own
 examples where they change the experience.
 

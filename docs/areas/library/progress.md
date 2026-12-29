@@ -1,7 +1,7 @@
 # Verify progress, diary and reading statistics
 
-[Library acceptance](../library.capabilities.md) · [Recording rules](../../library/progress-measures.md)
-· [Consumption history](../../library/consumption-history.md)
+[Library acceptance](../library.capabilities.md) · [Recording rules](../../capabilities/library/progress-measures.md)
+· [Consumption history](../../capabilities/library/consumption-history.md)
 
 Choose a work with two reading sessions and one recorded completion. Reopen a prior occurrence,
 change its reported date and compare the private diary, totals and Continue. The original
@@ -12,7 +12,7 @@ Subject, occurrence identity, recorded time and accepted meaning must remain dis
 1. Exercise each admitted progress mode on a released profile. Use one mode per intent.
    Keep backward cursor movement, sparse completed-unit changes, a stale revision and a reread
    separate. Check the active session and actual next destination against the
-   [Continue contract](../../library/continue.md).
+   [Continue contract](../../capabilities/library/continue.md).
 2. In one scalar session, record chapters and volumes. Update one measure and correct the other
    concurrently. Preserve siblings, journal and history. Replay the original key and revision after
    lost acknowledgement. Establish the result through current readback without duplicate history
@@ -41,7 +41,7 @@ bun run --cwd services/kernel check test/library/hosted-reading-list.test.ts \
 
 ## Canonical episode completion
 
-[Episode rules](../../library/episode-progress.md) · [Native journey](../../../services/kernel/test/library/episode-progress.test.ts)
+[Episode rules](../../capabilities/library/episode-progress.md) · [Native journey](../../../services/kernel/test/library/episode-progress.test.ts)
 
 Using `progress_session.episodes` and `progress_session.record_episodes`, mark episodes 1 and 3
 while leaving 2 unmarked. Include specials and a reread. Use persisted Episode Subjects and
@@ -60,13 +60,13 @@ meaning. Session retirement and current profile support must remain distinguisha
 
 ## Private cross-subject diary
 
-Use [the diary](../../library/consumption-diary.md) through `GET /v1/libraryDiary` and
+Use [the diary](../../capabilities/library/consumption-diary.md) through `GET /v1/libraryDiary` and
 `POST /v1/libraryDiary:cancel`. Reopen the exact Session and journal. Include a repeated Subject,
 an incomplete session, no shelf Entry and unknown historical dates. Preserve descending recording
 start and UUID order independently of reported dates. No publication is necessary.
 
 - For each existing occurrence, write a partial start or finish date, private reflection and
-  integer assessment from 0 to 20, displayed in half units. The [journal](../../library/occurrence-reflections.md)
+  integer assessment from 0 to 20, displayed in half units. The [journal](../../capabilities/library/occurrence-reflections.md)
   has its own revision. Preserve assessment meaning separately from public questions and progress.
   Correct and clear through the journal owner.
 - Recheck current owner and Subject authority. Exercise caller-bound absolute expiry, the eight
@@ -76,10 +76,10 @@ start and UUID order independently of reported dates. No publication is necessar
 
 ### Reported-year occurrence navigation
 
-Open an owner-only [reported-year summary](../../library/reported-year-summary.md) through
+Open an owner-only [reported-year summary](../../capabilities/library/reported-year-summary.md) through
 `GET /v1/libraryReportedYearSummary?year=…` and the typed `libraryReportedYearSummary.get`
 operation. Check calendar precision and independent bucket grouping. Select a year, month and
-`unallocated`. The [filtered diary](../../library/consumption-diary.md#opening-a-reported-year-count)
+`unallocated`. The [filtered diary](../../capabilities/library/consumption-diary.md#opening-a-reported-year-count)
 must return the actual completed occurrence IDs, including repeat completions.
 
 - Seek the requested buckets through journal indexes. Compare summary and diary revisions against
@@ -90,17 +90,17 @@ must return the actual completed occurrence IDs, including repeat completions.
   and the addressed occurrence.
 - Reopen the exact session from a continued page. Replace the viewer and the source independently.
   Clear private results, cancel old requests and require fresh admission on retry. Check the
-  [whole continuity cost](../../library/consumption-statistics.md#composed-occurrence-continuity-cost).
+  [whole continuity cost](../../capabilities/library/consumption-statistics.md#composed-occurrence-continuity-cost).
 
 ## Count occurrences and explain the result
 
 Use the owner's `GET /v1/libraryConsumptionSummary` and `libraryConsumptionSummary.get()`.
-Compare [completed occurrences, distinct Subjects and repeats](../../library/consumption-statistics.md).
+Compare [completed occurrences, distinct Subjects and repeats](../../capabilities/library/consumption-statistics.md).
 An Entry state cannot establish completion. Check explicit completion, correction, clear, replay,
 removal, unknown historical profiles, another account, terminal fencing, bounded reads,
 cancellation and unavailability. Require the observed completeness of each result.
 
-In [reading insights](../../library/reading-insights.md) group by the full immutable accepting pin,
+In [reading insights](../../capabilities/library/reading-insights.md) group by the full immutable accepting pin,
 including release and Type. Pins above 1,024 encoded bytes belong in historical-unavailable coverage.
 Do not infer historical units from today's profile. Keep assessment frequencies and half-point
 values within their own meaning revision. Retain non-retired active sessions, remove retired ones

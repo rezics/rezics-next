@@ -1,7 +1,7 @@
 # Archived progress recovery
 
 The private route `/library/recover-progress` consumes only installed `KernelClient.libraryCopyArchives` methods.
-[Native recovery](../../../../docs/library/archive-progress-recovery.md) owns admission, effects, bounds and cost.
+[Native recovery](../../../../docs/capabilities/library/archive-progress-recovery.md) owns admission, effects, bounds and cost.
 Library navigation and the private export page link this journey separately from Entry/label/journal recovery.
 Decision: keep the original upload bytes for Restart after cancellation, and offer a completed export from this
 signed-in owner. All supported versions reach native validation as original bytes, preserving their manifests and unsupported coverage. An

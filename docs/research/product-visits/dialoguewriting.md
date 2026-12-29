@@ -1,6 +1,6 @@
 # Write from two answers to one question
 
-[Current contract](../../conversations.md#write-a-private-memo)
+[Current contract](../../capabilities/knowledge/conversations.md#write-a-private-memo)
 
 A harbor researcher wants to compare two counts of the pier lights in Notes. A
 crew contact and a private reminder share the conversation. The writer needs

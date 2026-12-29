@@ -1,6 +1,6 @@
 # What should I read before this meeting?
 
-[Current contract](../../library/collections.md#reading-club-schedules)
+[Current contract](../../capabilities/library/collections.md#reading-club-schedules)
 
 Use a saved reading when one participant needs a stopping point and a question
 for a meeting. Keep the club calendar for dates, the book reader for passages and

@@ -22,7 +22,7 @@ Record defaults have a separate Save and departure decision. A default applies t
 For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
 does not update any future default. From Privacy, open earlier public records
 in the owner’s list with the appropriate filter. Keep the departure decision for unsaved settings.
-After Back, restore the originating link only for the current owner. See [Record visibility](../../../../docs/library/visibility.md#public-and-private-records).
+After Back, restore the originating link only for the current owner. See [Record visibility](../../../../docs/capabilities/library/visibility.md#public-and-private-records).
 
 Settings consumes private Collection owner windows, privacy command/readback and Shelf type/default/column
 preferences through the typed Library port (`ports/library.ts`). Visibility, occurrence, frontier and

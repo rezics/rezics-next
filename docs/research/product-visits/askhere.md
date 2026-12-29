@@ -1,6 +1,6 @@
 # Ask about the edition after reading the results
 
-[Current contract](../../realm-classification.md#ask-from-a-populated-selection)
+[Current contract](../../capabilities/community/realm-classification.md#ask-from-a-populated-selection)
 
 A reader wants to know whether the Japanese paperback should have a foldout map.
 In Readers Across Languages they choose **Bugs**, **Opening links to Japanese

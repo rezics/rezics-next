@@ -1,6 +1,6 @@
 # What should Enter open when the selected Atlas revision changes?
 
-[Current contract](../../launcher/atlas.md#when-the-selected-revision-changes)
+[Current contract](../../capabilities/launcher/atlas.md#when-the-selected-revision-changes)
 
 A player has just tabbed to **Open Atlas · r8**. Before the next keystroke,
 the installation's shortcut switches to revision 10. Leave Enter with no

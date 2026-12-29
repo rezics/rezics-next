@@ -1,6 +1,6 @@
 # Can two paragraphs survive the retirement of a browser?
 
-[Current contract](../../library/passage-notebook.md#transfer-passage-notes)
+[Current contract](../../capabilities/library/passage-notebook.md#transfer-passage-notes)
 
 A reader wrote two paragraphs beside **The clock** on an old laptop.
 Tomorrow she wants to continue that explanation at home. She wants to leave
@@ -40,7 +40,7 @@ I did not sign into the other services or test their files for compatibility.
 
 ## The omitted case in Library
 
-The [bookmark archive](../../library/passage-notebook.md) restores positions
+The [bookmark archive](../../capabilities/library/passage-notebook.md) restores positions
 under recipient identities. The [reading report](shelfnotes.md) prepares
 reviewed comments for a memo. Neither carries an editable single note back
 to its original bookmark. [Transfer pairs](pairtransfer.md) already puts a

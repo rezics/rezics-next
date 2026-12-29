@@ -12,7 +12,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
 | [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
-| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, [sync Kobo through calibre](../../docs/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |
+| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, [sync Kobo through calibre](../../docs/capabilities/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/capabilities/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |
 | [Reading](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) | Choose books with a personal model, including confirmed copies and unfamiliar editions. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | [Discover tags and trace a change](#discover-tags-and-trace-a-change), read About, inspect files and plans or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
@@ -128,7 +128,7 @@ echo '{}' | bun examples/agents/cli.ts reading_plan
 echo '{"topic":"reading"}' | bun examples/agents/cli.ts rezics_guide
 ```
 
-To serve a reader without receiving a REZICS credential, use the [prompt exchange](../../docs/ai.md#choose-a-provider).
+To serve a reader without receiving a REZICS credential, use the [prompt exchange](../../docs/capabilities/knowledge/ai.md#choose-a-provider).
 The reader can copy the displayed request or share its exact text from a supported device.
 Return a single JSON object with the supplied ticket. For a plan, send the complete `plan`
 from the example, including any `unresolved` conditions. For an introduction, send a short
@@ -386,7 +386,7 @@ the workflow tools available and removes the guide reader. For services beyond t
 viewer's installed contract. Subject workflows declare their operation IDs alongside the tool.
 The catalogue links these operations to enabled tools. Read the schema of a linked tool using
 `rezics_capabilities`. A link covers that workflow's inputs and effects. For a new integration use the [typed client](../../packages/client/README.md).
-The [Launcher](../../docs/launcher/agent-sdk.md) and [asset workflows](../assets/README.md) own their
+The [Launcher](../../docs/capabilities/launcher/agent-sdk.md) and [asset workflows](../assets/README.md) own their
 separate local runtimes and grants.
 
 ## Review a week, a source or a correction

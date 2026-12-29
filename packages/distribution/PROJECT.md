@@ -20,7 +20,7 @@ bun --no-env-file examples/assets/project.ts capture --catalogue .temp/lighting-
 ```
 
 Use `--shop` instead of or alongside `--catalogue` to select purchases. It accepts a buyer page from
-[orders](../../examples/assets/SHOP.md) or a [native demonstration](../../docs/asset-shop.md) report.
+[orders](../../examples/assets/SHOP.md) or a [native demonstration](../../docs/capabilities/economy/asset-shop.md) report.
 For the report, the command uses the final `receipt` only. After the campaign demonstration,
 the following captures the held, settled or refunded states actually present in the final page.
 

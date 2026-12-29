@@ -1,12 +1,12 @@
 # Module ownership and the architecture check
 
-Start with [the operation](services.md) and [the dependency rules](../architecture.md#modules-and-boundaries).
+Start with [the operation](services.md) and [the dependency rules](scale.md#modules-and-boundaries).
 Use the [manifest](modules.json) to find the owner of a production file, then open the public entry
 closest to the behavior. [Bindings by domain](bindings.md) explains where an application gets its
 dependencies. For user-facing ownership start with [the area briefs](../areas/README.md).
 
-Follow [bounded operations](../architecture.md#bounded-operations) across the whole call,
-including work deferred to a producer. Use the [growth scenarios](../architecture.md#first-release-growth)
+Follow [bounded operations](scale.md#bounded-operations) across the whole call,
+including work deferred to a producer. Use the [growth scenarios](scale.md#first-release-growth)
 to compare a new service boundary with the existing local operation.
 
 ## Changing a boundary

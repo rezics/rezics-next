@@ -1,6 +1,6 @@
 # Which volunteer logs should move to fieldwork?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 A river group has a hundred private notes. Two seasons share a prefix.
 The boardwalk repair and the inlet survey belong in `fieldwork`. The

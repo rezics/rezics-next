@@ -1,6 +1,6 @@
 # Semantic deletion contract
 
-Apply [record deletion](../../../../docs/deletion.md) and the [first public scope](../../../../docs/scope.md).
+Apply [record deletion](../../../../docs/capabilities/accounts/deletion.md) and the [first public scope](../../../../docs/products/scope.md).
 An owner deletion, a moderation takedown and account erasure have distinct authority and consequences.
 [Account closure](account-erasure-contract.md) has no 30-day grace period. Content owns authored bodies,
 media and source fences. Access owns the account barrier.
@@ -130,7 +130,7 @@ owner retention hooks, not broad JSON scans in production. Test-wide JSON eviden
 
 Native `record-purge-authority.ts` binds `RecordPurgeReference` to `subjectId`, `candidateId`, original `revision`, optional exact `documentId` and `deletionGeneration`. `NativeRecordPurgeReference` adds exactly `{kind:'context',contextId,deletionGeneration}` or `{kind:'zone',zoneId,deletionGeneration}` for native rows/versions; resource links, including Realm/Space removal, confer no Context lifecycle or purge authority. Opaque authority stays in a private identity registry, never JSON or workflow payloads.
 
-`prepareRecordPurgeAuthority({pool,clock?},reference,{deadline})` verifies committed ordinary deletion; `readRecordPurgeAuthoritySource` revalidates after source-home release; `lockRecordPurgeAuthoritySource(tx,authority)` locks current source in the consuming command. Reads return source version, deletion transaction/time and expiry; only stale/ineligible lifecycle returns null. Missing commit or changed/unavailable home errors. Hold, restore, generation and takedown serialize before removal. No early, legal-order or account-erasure authority applies. The [Zones contract](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup) owns its branch operand/CAS; Content order scope, Access grants and History closure remain pending.
+`prepareRecordPurgeAuthority({pool,clock?},reference,{deadline})` verifies committed ordinary deletion; `readRecordPurgeAuthoritySource` revalidates after source-home release; `lockRecordPurgeAuthoritySource(tx,authority)` locks current source in the consuming command. Reads return source version, deletion transaction/time and expiry; only stale/ineligible lifecycle returns null. Missing commit or changed/unavailable home errors. Hold, restore, generation and takedown serialize before removal. No early, legal-order or account-erasure authority applies. The [Zones contract](../../../../docs/capabilities/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup) owns its branch operand/CAS; Content order scope, Access grants and History closure remain pending.
 
 Content alone implements `purgeAuthoredFieldForDeletedRecord(tx,authority)` and exact body/binding validation.
 Accounts owns preparation and minimization in the [History purge adapter](../history/adapters/record-purge.ts)

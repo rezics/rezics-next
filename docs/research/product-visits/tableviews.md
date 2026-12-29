@@ -1,6 +1,6 @@
 # Can a private file replace a research database?
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 **Use it for one researcher comparing a bounded set of sources.** A reader studying
 a disputed crossing needs the number of witnesses and whether the account is direct.

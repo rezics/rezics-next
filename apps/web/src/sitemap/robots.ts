@@ -1,7 +1,7 @@
 import { locales as siteLocales } from '../paraglide/runtime.js';
 import { validatePublicOrigin } from '../shell/origin.ts';
 
-// Private workspaces and editor paths below a locale (docs/seo.md Indexing). Robots wildcards match any sequence,
+// Private workspaces and editor paths below a locale (docs/capabilities/search/seo.md Indexing). Robots wildcards match any sequence,
 // so shared reader families get only editor suffix rules. Public readers and noindex listings remain crawlable;
 // native admission, current disclosure and page noindex remain authoritative regardless of these discovery rules.
 const notCrawledRoutes = [

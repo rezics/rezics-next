@@ -1,6 +1,6 @@
 # Edit Search criteria
 
-[Search interface](README.md) · [Condition grammar](../../../../docs/search/conditions.md) · [Editor model](condition-editor-model.ts)
+[Search interface](README.md) · [Condition grammar](../../../../docs/capabilities/search/conditions.md) · [Editor model](condition-editor-model.ts)
 
 ## Filters and condition authoring
 
@@ -87,7 +87,7 @@ For an unscoped Book, [direct tags](book-criteria-model.ts) are single-Concept
 `schema:keywords` statements. Preserve each scheme and opt into narrower tags separately.
 Require A and B and exclude C and D as `A AND B AND NOT C AND NOT D`. A repeated facet
 admits alternatives. A minus in a text expression excludes text. Only the native
-[negative evidence rules](../../../../docs/search/conditions.md) can establish absence.
+[negative evidence rules](../../../../docs/capabilities/search/conditions.md) can establish absence.
 Keep other clauses and saved references intact when removing one tag, including on an empty page.
 
 In **Find a tag**, one character such as 猫 starts a [compact search](header.md#choosing-a-subject)

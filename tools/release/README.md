@@ -6,7 +6,7 @@ The commands below cover the hosted services.
 The [Product build workflow](../../.github/workflows/product-build.yml) accepts one component per dispatch.
 It publishes an image to GHCR or archives Cloudflare Build Output, then attaches a JSON manifest.
 It has no deployment credentials. A push never deploys these products. Keep the existing
-[source qualification](../../docs/development/release.md) and [product exposure](../../docs/scope.md) decisions.
+[source qualification](../../docs/operations/release.md) and [product exposure](../../docs/products/scope.md) decisions.
 
 Run the release tool from the repository root on one trusted Linux operator host. Use the pinned Bun,
 GitHub CLI with Actions read and dispatch permission, Docker with Compose supporting raw env files,
@@ -104,7 +104,7 @@ advance Kernel. Migrate only the intended writable store. Deploy the same build 
 After activation check status and the affected journey. Verify the other products and access rules.
 For an interrupted release inspect pending state and history before retrying. Use
 `bun run release rollback <component> --env production` for a compatible code rollback.
-Database changes survive rollback. For damaged state follow [restore admission](../../docs/development/database-restore.md).
+Database changes survive rollback. For damaged state follow [restore admission](../../docs/operations/database-restore.md).
 For a compromised credential replace the affected binding, verify it, then revoke the compromised access.
 
 ## First Account and Vault deployment
@@ -242,14 +242,14 @@ The tool supplies the registered WEBSITE_SCOPES. Provision the Worker storage in
 The standalone Account build omits optional links to an unlaunched Website.
 
 A migrated store with no books can pass the API health check. For
-[first-public qualification](../../docs/scope.md#release-sequence), prepare approved representative data
+[first-public qualification](../../docs/products/scope.md#release-sequence), prepare approved representative data
 in the retained environment. Verify the
 [search indexes](../../services/kernel/docs/search.md#rebuilding-the-search-index) and confirm a reader
 can find a known book, open an available chapter and return to it from their Library.
 
 ### Optional Zone homes
 
-By default, `main-web.json` leaves [the four shortcuts](../../docs/zones.md#public-directory) on their
+By default, `main-web.json` leaves [the four shortcuts](../../docs/capabilities/zones/README.md#public-directory) on their
 built-in destinations. To select published Zone homes, supply distinct native Zone UUID strings in any
 of `BOOKS_ZONE_ID`, `CATALOGUE_ZONE_ID`, `ZONES_DIRECTORY_ZONE_ID` and `REALMS_DIRECTORY_ZONE_ID`.
 Use `GUEST_SIDEBAR_ZONE_IDS` for an ordered comma-separated list of up to nine extra homes within

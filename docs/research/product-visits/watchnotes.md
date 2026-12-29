@@ -1,6 +1,6 @@
 # Did I change my mind about the ending?
 
-[Current contract](../../library/consumption-diary.md#film-journal)
+[Current contract](../../capabilities/library/consumption-diary.md#film-journal)
 
 **Put my two private reactions beside the exact viewings I chose.** The same day,
 film and release can describe both screenings. A film score alone cannot tell me

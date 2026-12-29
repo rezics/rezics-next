@@ -42,7 +42,7 @@ both the label and its actual stored language tag. These functions perform no I/
 
 ## Type list presentation
 
-Use [Collection presentation and editor](../../../docs/library/collection-presentation.md)
+Use [Collection presentation and editor](../../../docs/capabilities/library/collection-presentation.md)
 for runtime behavior. The definition only suggests a frame and an ordered list
 of facts. A list cannot assert a new fact, change membership or grant access to
 a private field.
@@ -160,7 +160,7 @@ It rejects other origins, queries, fragments, extra path segments and nonstrings
 
 Omit the field on Types without an annotation. It does not inherit, imply ontology
 equivalence, change native identity or follow automatically from a class name,
-Wikidata ID or mapping. [Web JSON-LD](../../../docs/seo.md#structured-data) tries
+Wikidata ID or mapping. [Web JSON-LD](../../../docs/capabilities/search/seo.md#structured-data) tries
 `schemaOrgType`, then the existing `schema:` mapping, then `Thing`.
 
 The [1.0.37 bundle](../release/rezics.json) groups the following Types by class.

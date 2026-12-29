@@ -1,6 +1,6 @@
 # Hosted model tasks
 
-[Product contract](../../../../docs/ai.md) · [Account metering and recovery](../../../../docs/economy/inference.md)
+[Product contract](../../../../docs/capabilities/knowledge/ai.md) · [Account metering and recovery](../../../../docs/capabilities/economy/inference.md)
 · [Provider evidence](../../../../docs/research/product-visits/hosted-ai.md)
 
 The [routes](routes.ts) bind a native caller to a fixed task. Neither a model nor a prompt
@@ -10,7 +10,7 @@ task schemas without mounting these operations.
 ## Install or close the adapter
 
 Hosted model use is closed by default. Keep it off first-public stacks. An authorized
-installation needs a single [Economy configuration](../../../../docs/economy/inference.md)
+installation needs a single [Economy configuration](../../../../docs/capabilities/economy/inference.md)
 with `KERNEL_ECONOMY_INFERENCE`, a private `KERNEL_INFERENCE_OPENAI_API_KEY` on the Kernel
 listener, the [matching Account profile](../../../auth/production.md#optional-hosted-inference)
 and the applicable account permissions. Never put a key in Web, an MCP tool, an

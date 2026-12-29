@@ -349,7 +349,7 @@ walks, both jump endpoints and a survivor per home adds 13 statements for that s
 Packing does not reduce the number of index probes or certified facts.
 Refills and terminal probes pay their own window and key costs. Charge closing selection on
 failure too. Search generation, Subject access, predicates, hydration and other owners remain
-additional. This does not establish the [full page budgets](../../../../docs/search/filtered-list-cost.md#budgets).
+additional. This does not establish the [full page budgets](../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
 Qualification needs physical plans for both generic continuation keys, same-home probes, all-home
 gates and the lateral walk, including current and revoked authority, topology change and deadline.
 

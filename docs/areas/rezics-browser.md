@@ -3,7 +3,7 @@
 A person can browse normally without an account or model, organize resources in workspaces,
 sign in with REZICS Account, manage logins with Vault and delegate approved tasks to an agent.
 The browser owns the [Chromium integration](../../browser/README.md). Account owns authentication.
-[Vault](../vault.md) owns encrypted storage, recovery, grants and sync. Existing
+[Vault](../capabilities/vault.md) owns encrypted storage, recovery, grants and sync. Existing
 [browser clients](browser.md) remain independent.
 
 ## Product boundaries

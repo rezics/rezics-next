@@ -1,8 +1,8 @@
 # Which account names can be reused?
 
-[Current contract](../../accounts/identity.md)
+[Current contract](../../capabilities/accounts/identity.md)
 
-A name change can break a link or send someone to the wrong person. Compare the reservation, redirection and release choices below. [REZICS account identity](../../accounts/identity.md)
+A name change can break a link or send someone to the wrong person. Compare the reservation, redirection and release choices below. [REZICS account identity](../../capabilities/accounts/identity.md)
 
 ## Characters, case and length
 

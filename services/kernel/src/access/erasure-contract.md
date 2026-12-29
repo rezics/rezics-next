@@ -5,7 +5,7 @@ blocked or late items before trusting a terminal outcome.
 
 ## Deletion
 
-Access follows the [platform deletion policy](../../../../docs/deletion.md). It owns no user-authored content,
+Access follows the [platform deletion policy](../../../../docs/capabilities/accounts/deletion.md). It owns no user-authored content,
 so nothing in Access is soft-deleted in that policy's sense; its records describe identity and authority
 ([schema](../../db/access/schema.sql)).
 
@@ -45,7 +45,7 @@ so nothing in Access is soft-deleted in that policy's sense; its records describ
 Before deletion, explain the consequences and require fresh confirmation. Compare the current handle after NFC
 normalization and case folding. Accounts without a handle skip that field. Deletion becomes permanent at the
 barrier. Expiry limits only the authority to continue cleanup. Governance can renew that authority while the
-account stays deleted. [Deletion](../../../../docs/deletion.md#account-erasure) defines the participants and
+account stays deleted. [Deletion](../../../../docs/capabilities/accounts/deletion.md#account-erasure) defines the participants and
 completion conditions.
 
 There is no self-serve export at launch. Before or after deletion, a person may request a copy of their data through

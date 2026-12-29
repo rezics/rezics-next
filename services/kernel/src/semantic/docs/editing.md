@@ -2,7 +2,7 @@
 
 [Kernel Semantic](../README.md)
 
-A proposal, an editorial decision and the current selection are separate actions. [Catalogue editing](../../../../../docs/catalogue-editing.md) describes the author journey.
+A proposal, an editorial decision and the current selection are separate actions. [Catalogue editing](../../../../../docs/capabilities/catalogue/catalogue-editing.md) describes the author journey.
 
 `candidate-proposal.ts`, `candidate-decision.ts`, `candidate-adoption.ts` and `candidate-read.ts` own proposal writes, acceptance/rejection, adoption, and paged current readback. `candidate-contract.ts`, `candidate-command.ts`, `candidate-authored.ts` and `candidate-pagination.ts` own shared contracts and collaborators. HTTP and bulk bind directly to these owners; `candidates.ts` remains a re-export compatibility facade.
 

@@ -18,7 +18,7 @@ relays catch up. Finite relay convergence and the next completed repair pass cor
 or rebuild time and private activity never determine freshness. Merged subject reads retain the API 308 and web 301;
 removed and unreadable subjects retain an indistinguishable 404.
 
-This technical unfiltered feed is outside the [filtered-list useful-page contract](../../../../../docs/filtered-lists.md).
+This technical unfiltered feed is outside the [filtered-list useful-page contract](../../../../../docs/capabilities/search/filtered-lists.md).
 It consumes a raw limit+1 candidate window in one home; short or empty 200 responses and cursor advancement remain
 valid, with current disclosure for every returned entry. This exception does not apply to Zone, TypeList,
 Collection or library filters.

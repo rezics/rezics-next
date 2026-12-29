@@ -2,9 +2,9 @@
 
 Use [trusted host status](#trusted-host-status) to decide whether to wait or return control
 to the person using Vault. Keep the [client](src/client.ts) and its snapshots in the
-[authorized host](../../docs/vault.md#trusted-host-status).
+[authorized host](../../docs/capabilities/vault.md#trusted-host-status).
 
-[Vault behavior](../../docs/vault.md) · [Acceptance](../../docs/areas/vault.md)
+[Vault behavior](../../docs/capabilities/vault.md) · [Acceptance](../../docs/areas/vault.md)
 
 ## Observe an existing session
 
@@ -61,7 +61,7 @@ four fields returned by `vaultStatus`.
 | `setup`, `sign-in`, `check-account` | Let the person [choose protection or check the paired account](../../apps/vault/profiles.md). Keep edits with the original profile. |
 | `unlock`, `recover`, `device-approval` | Return to [Vault's unlock or recovery flow](../../apps/vault/recovery.md). Leave verification and code comparison there. |
 | `reconnect`, `review-sync` | Wait for connectivity or inspect Sync in Vault. Local browsing can continue where available. |
-| `review-unsent`, `review-password` | Let the person review isolated edits or [competing password changes](../../docs/vault.md#master-passwords-across-devices) in Vault. |
+| `review-unsent`, `review-password` | Let the person review isolated edits or [competing password changes](../../docs/capabilities/vault.md#master-passwords-across-devices) in Vault. |
 | `review-vaults` | No local vault is visible. Review the profile and its vaults before choosing what to create or connect. |
 | `none` | No follow-up is indicated by this snapshot. |
 

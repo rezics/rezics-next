@@ -47,7 +47,7 @@ Choose **This workspace** in Notes for local writing, file imports and notes sav
 
 Open the workspace switcher in a regular browser window. **Save snapshot to Vault** lists the exact destinations eligible for sharing. Select up to 64, choose **Continue in Vault**, unlock Vault and select the destination vault before requesting review. Check the destinations and profiles with access, enter a title and choose **Save as new encrypted note**.
 
-Vault handles [encryption, device pairing, sync and access](../../docs/vault.md). A local vault works offline. To use another device, pair and sync that Vault profile through the existing REZICS Account flow. To distribute a snapshot to a team, save in an existing shared vault or use the owner’s access controls to grant a recipient access to just that note. No sharing grant is created by saving a snapshot.
+Vault handles [encryption, device pairing, sync and access](../../docs/capabilities/vault.md). A local vault works offline. To use another device, pair and sync that Vault profile through the existing REZICS Account flow. To distribute a snapshot to a team, save in an existing shared vault or use the owner’s access controls to grant a recipient access to just that note. No sharing grant is created by saving a snapshot.
 
 ### Publish a revision
 

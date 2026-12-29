@@ -44,7 +44,7 @@ On a Subject page, keep recording values, credit qualifiers and related destinat
 Use the shared credit labels, show the role first and keep a distinct credited name. Preserve the order
 that distinguishes repeated credits. Album and edition entries use their own disclosed role targets.
 An unavailable label carries no link. Keep native wording and order available in the recording inspector.
-Use the [shared Sources section](../../../../../docs/catalogue/sources.md#selected-fact-sources) for notes,
+Use the [shared Sources section](../../../../../docs/capabilities/catalogue/sources.md#selected-fact-sources) for notes,
 evidence and verification. A return to a recording statement locates its row without opening an inspector.
 
 In the standalone Recording reader, keep one inspector immediately after the selected statement’s Evidence
@@ -141,7 +141,7 @@ external character service.
 
 RelationStream owns paging, retry, stale visits and Context changes. Characters, performers and linked
 facts open in the same tab. Keep the native page, exact appearance and optional performer and credit
-statement in the [return address](../../../../../docs/catalogue/connections.md#return-to-a-works-characters). Restore
+statement in the [return address](../../../../../docs/capabilities/catalogue/connections.md#return-to-a-works-characters). Restore
 focus only while the same destination remains visible. A fresh visit starts from reader preferences.
 
 The attributed Ever17 Storybook recording preserves the 8, 10 and 16 visible character records at
@@ -150,7 +150,7 @@ the database metadata and locally written descriptions.
 
 ## Inspect complete routed examples
 
-[Storybook](../../../../../docs/development/detail-page-story-acceptance.md#routed-subject-examples)
+[Storybook](../../../../../docs/design/detail-page-story-acceptance.md#routed-subject-examples)
 uses synthetic examples. Verify actual native admission and visual behavior separately.
 
 ### Routed Anime reading

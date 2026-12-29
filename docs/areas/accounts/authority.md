@@ -1,6 +1,6 @@
 # Verify permissions and public identity
 
-[Accounts acceptance](../accounts.capabilities.md) · [Access rules](../../accounts/access.md) ·
+[Accounts acceptance](../accounts.capabilities.md) · [Access rules](../../capabilities/accounts/access.md) ·
 [Account journeys](walk-evidence.md)
 
 Start with one operation that succeeds. Keep the same resource, action and bearer while withdrawing
@@ -60,7 +60,7 @@ bun run --cwd services/kernel check test/access/gates/platform-gates-outcome.tes
 
 ## Advertised actions
 
-[Viewer actions](../../viewer-actions.md) · [Collection cases](../../../specs/viewer-actions-outcomes.test.ts)
+[Viewer actions](../../capabilities/catalogue/viewer-actions.md) · [Collection cases](../../../specs/viewer-actions-outcomes.test.ts)
 · [Subject and TypeList cases](../../../specs/viewer-actions-surfaces-outcomes.test.ts)
 
 - Give a delegated editor the curator's rights. Compare Collection detail and list rows. Remove
@@ -80,7 +80,7 @@ bun run --cwd services/kernel check test/access/viewer-actions-outcomes.test.ts 
 
 ## Agent identity
 
-Follow [one public identity](../../accounts/identity.md) as an anonymous reader, the operator and an
+Follow [one public identity](../../capabilities/accounts/identity.md) as an anonymous reader, the operator and an
 outsider. Use real account-agent identities and verified Subjects. Check
 [agent profiles](../../../specs/agent-profile-outcomes.test.ts) and
 [account lifecycle](../../../specs/account-lifecycle-outcomes.test.ts).
@@ -170,7 +170,7 @@ bun run --cwd services/kernel check test/library/follow-counts-outcomes.test.ts
 
 ## Membership and ban protection
 
-Use [membership policy](../../accounts/memberships.md#realms-and-spaces-boundary) for public self-join,
+Use [membership policy](../../capabilities/accounts/memberships.md#realms-and-spaces-boundary) for public self-join,
 direct manager admission, self-leave and ordinary resource roles. A follow or management role alone
 grants no membership. A denied action alone cannot establish a ban.
 

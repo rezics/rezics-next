@@ -4,7 +4,7 @@
 
 Use a saved revision to compare writing or trace a reference. Use the lifecycle
 record to decide whether editing or recovery is available. The
-[native contract](../../../../docs/knowledge/objects.md#native-first-loop-contract)
+[native contract](../../../../docs/capabilities/knowledge/objects.md#native-first-loop-contract)
 owns the saved object and its identity.
 
 ## Keep unsaved writing
@@ -75,7 +75,7 @@ your draft, including old text you never touched. Saving it can undo another wri
 
 With read, edit and comparison access, use **Choose edits to keep** to start from the current save.
 This also works when another tab or device saved your own note first.
-In the [collaboration pilot](../../../../docs/knowledge/access.md#private-notebook-collaboration-pilot)
+In the [collaboration pilot](../../../../docs/capabilities/knowledge/access.md#private-notebook-collaboration-pilot)
 an Editor can check this exact pair without opening a history list.
 
 1. Review up to four changes per page. Block numbers refer to the current save. Independent
@@ -202,7 +202,7 @@ Even the same body digest must fail that check. **Interrupted recovery** fails t
 
 ### Live document backlinks
 
-From **Saved revisions**, [live links](../../../../docs/knowledge/references.md#live-links-to-this-page)
+From **Saved revisions**, [live links](../../../../docs/capabilities/knowledge/references.md#live-links-to-this-page)
 can be read without loading the revision list. Switching between that panel and a revision’s backlinks
 starts a new search. Both reuse notebook selection, the twenty-source page, local filters and the
 occurrence reader. Live results require the explicit live discriminator and an observed head. Reject
@@ -230,7 +230,7 @@ No source document body is fetched while browsing backlinks. The mounted history
 test cover exact operands, bounded traversal, draft retention and retirement. The Kernel scenario covers cross-notebook
 citation and copy, independent historical selections, scoped continuation, unauthorized reads and source trash.
 
-[View context and repair](../../../../docs/knowledge/references.md#check-and-repair-a-passage) reuse
+[View context and repair](../../../../docs/capabilities/knowledge/references.md#check-and-repair-a-passage) reuse
 the editor’s private operations and departure protection. The shared dialog keeps one selected occurrence
 through a change of viewport. Dismissal after a source change rereads the supplying page. The separate
 repair link in source details carries a visit token when the current owner can revise.
@@ -260,7 +260,7 @@ metadata, command reviews and credentials belong to one session/exposure/address
 in browser storage or a shared query.
 
 Require saved edits and explicit confirmation for subtree trash and restore.
-The [lifecycle contract](../../../../docs/knowledge/access.md#access-and-lifecycle)
+The [lifecycle contract](../../../../docs/capabilities/knowledge/access.md#access-and-lifecycle)
 and [native owner](../../../../services/kernel/src/content/knowledge-contract.md#trash-and-restore-lifecycle)
 define the operation. See the [routes](../../../../services/kernel/src/content/knowledge-routes.ts)
 and [schemas](../../../../services/kernel/src/content/knowledge-schemas.ts) for the wire format.

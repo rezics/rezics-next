@@ -36,7 +36,7 @@ The CLI and MCP expose this projection under `error`. Private details and extens
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
 
-[Pick a book](../../docs/library/reading-choice.md) uses `@rezics/client/reading-choice`. Use
+[Pick a book](../../docs/capabilities/library/reading-choice.md) uses `@rezics/client/reading-choice`. Use
 `topics: ['reading']` to let a personal model interpret the request and inspect authorized
 evidence. The separate `@rezics/client/inference` client requires a host-reviewed
 [quote and exact approval](../../services/kernel/src/ai/README.md#calling-sequence).
@@ -76,15 +76,15 @@ through `rezics_destinations` and viewer-specific discovery through `rezics_oper
 `rezics_operation`. Use the [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md)
 for continuations and recovery.
 
-Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md) and
-[Books by work and Read next](../../docs/library/reading-shelf.md).
+Use `topics: ['library']` with an account and token for [Continue](../../docs/capabilities/library/continue.md) and
+[Books by work and Read next](../../docs/capabilities/library/reading-shelf.md).
 
-Use [`finishReading`](../../docs/library/consumption-diary.md#finish-a-book) from
+Use [`finishReading`](../../docs/capabilities/library/consumption-diary.md#finish-a-book) from
 `@rezics/client/reading-finish` with the acting reader’s authorized client. Keep the confirmed
-session, journal revision and keys across retries. The [shelf and publication audiences](../../docs/library/visibility.md#check-a-book-or-edition)
+session, journal revision and keys across retries. The [shelf and publication audiences](../../docs/capabilities/library/visibility.md#check-a-book-or-edition)
 require separate decisions.
 
-For [private exports](../../docs/library/export.md), additionally set `allowLibraryExport: true`
+For [private exports](../../docs/capabilities/library/export.md), additionally set `allowLibraryExport: true`
 and select `draft` or `publish` access only in a host approved to receive those records.
 The [Library guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md) covers page recovery and cancellation.
 
@@ -102,7 +102,7 @@ retains earlier pages or walks the prefix again.
 For [tag discovery](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#find-a-subject-by-its-properties),
 `subject_facets` and Web use [one page validator](src/subject-facets.ts) for the exact requested
 properties, sizes and cursors. Keep the same predicate in `subject_search` when adding a returned
-ID or code. Public property choices have [no counts](../../docs/search/facets.md).
+ID or code. Public property choices have [no counts](../../docs/capabilities/search/facets.md).
 `subject_history` and `subject_revision` share the [revision summaries and exact detail checks](src/subject-revisions.ts)
 with Web. A receipt remains necessary for `subject_proposal_status`.
 
@@ -112,7 +112,7 @@ resolves a [selected source](src/reading-sources.ts) and the Library shelf verif
 [book identities](src/reading-book-identity.ts). Choose those topics for their own tasks and keep
 the host's account and private grants separate from public Subject discovery.
 
-Openings is [outside the first public release](../../docs/scope.md#what-a-release-promises) and closed by default.
+Openings is [outside the first public release](../../docs/products/scope.md#what-a-release-promises) and closed by default.
 For [private requests and proposals](../../examples/agents/README.md#review-an-opening)
 explicitly select `topics: ['openings']`, an origin and one account with its own token. Kernel requires
 the direct `gate:openings` grant and `opening:read` on both methods, plus `opening:write` for changes.
@@ -152,7 +152,7 @@ account attribution or a null target. Keep `targetId` as the followed Subject fo
 
 Use `client.atlases` for publications and `client.accounts({ accountId })['application-data'].atlas.exploration`
 for the account's private journal. Both use the mounted Kernel declarations and shared document types.
-See [World atlases](../../docs/atlas.md).
+See [World atlases](../../docs/capabilities/places/atlas.md).
 
 [Application Data](../../services/kernel/src/application-data/README.md) stores typed private Launcher records.
 Use `readApplicationData(client, accountId, { kind: 'settings', id: 'default' })` for a review. Send the
@@ -256,7 +256,7 @@ for the session. A token callback can renew credentials for that same `accountId
 the dispatcher when the viewer changes. A callback without a bound account and a host using
 `subjectSearchLifetime: 'call'` retain direct paging only.
 
-In session mode every opening has a fresh private [Search visit](../../docs/search/sources.md#ordered-visitor-results).
+In session mode every opening has a fresh private [Search visit](../../docs/capabilities/search/sources.md#ordered-visitor-results).
 The dispatcher holds up to 12 active positions. Each holds the request digest, visit and exact
 native position. A ready page replaces its handle with `nextCursor` or closes it at null.
 Preparation and manual retries reuse the current position. Follow `retryAfterSeconds` and

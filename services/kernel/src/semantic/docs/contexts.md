@@ -80,7 +80,7 @@ An unknown batch, failed comparison or exhausted allowance supplies no partial p
   [runtime inventory](../../zones/README.md) for callable methods and explicit ordered-owner unavailability.
 - Bound: original 16 scopes and 16 mounts; structural UUID work shares aggregate 256 raw keys including aliases,
   rejects, lookahead and final rereads. Name/count output uses the independently named direct/ready operation
-  classes in [Filtered lists](../../../../../docs/search/filtered-list-cost.md#cost), not UUID post-sorting or a universal 256.
+  classes in [Filtered lists](../../../../../docs/capabilities/search/filtered-list-cost.md#cost), not UUID post-sorting or a universal 256.
   Common admission retains 16 reads/128 slots and native independent receipts; the shared summary cost stays in
   the [operation table](cost-model.md). Retained locators have bounded slots and bytes and use Accounts' encrypted profile.
 - Growth check: exercise the native Zone union, current target, cursor and finite outcomes at three scales.

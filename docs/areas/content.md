@@ -26,7 +26,7 @@ author withdraws access, following the citation cannot reopen the withdrawn chap
 - **A community can start small.** A Realm can open for discussion without an encyclopedia.
   Membership, following, moderation and publication have independent effects. Choosing a
   catalogue later keeps the Realm’s identity and creates stable shelves for published Subjects.
-  [Classifying discussions](../realm-classification.md) has its own evidence and governance.
+  [Classifying discussions](../capabilities/community/realm-classification.md) has its own evidence and governance.
 - **A score is interpretable.** A reader can distinguish their answer, a published quotation,
   the current group average and a ranking score. The question, population, scale and disclosed
   evidence support the comparison. A private Realm cannot supply a public score.
@@ -36,7 +36,7 @@ author withdraws access, following the citation cannot reopen the withdrawn chap
 
 ## Scope
 
-[Public scope](../scope.md#public-systems) includes complete books and hosted novels,
+[Public scope](../products/scope.md#public-systems) includes complete books and hosted novels,
 ordinary discussions, Realm participation, ratings and reviews, mixed Home, reports,
 moderator decisions, limited appeals and in-app notices. Content coordinates
 [Subject-connected Knowledge](knowledge-workspaces.md) under its own release criteria.
@@ -53,11 +53,11 @@ No case here opens paid publishing, automatic recommendations, email, account mu
 
 | Question | Responsible owner |
 | --- | --- |
-| Which bytes, versions and permissions make up the publication? | [Content](../../services/kernel/src/content/README.md) owns native manuscripts, hosted releases, Posts, media lifecycle, reactions, reports, appeals, notice delivery and its part of [deletion](../deletion.md). |
+| Which bytes, versions and permissions make up the publication? | [Content](../../services/kernel/src/content/README.md) owns native manuscripts, hosted releases, Posts, media lifecycle, reactions, reports, appeals, notice delivery and its part of [deletion](../capabilities/accounts/deletion.md). |
 | Who can participate here? | [Community](../../services/kernel/src/community/README.md) owns Realms and local policies. [Accounts](accounts.md) supplies authentication, membership authority, grants, bans, preferences and account lifecycle. |
 | What does the displayed number mean? | [Rating](../../services/kernel/src/rating/README.md) owns questions, private votes, eligible populations and published figures. [Search](search.md) consumes permitted figures for discovery and ordered results. |
 | Which identity or personal selection is involved? | [Semantic](semantic.md) owns bibliography, Subjects, Contexts and identity. [Library](library.md) owns copies, reading state, progress, Collections and follows. [Commerce](commerce.md) owns financial and rights authority. |
-| Who assembles the visit? | Content composes [Home](../feeds.md) from admitted sources. Search owns its public discovery input and continuation. [Web](web.md) owns the [document package](../../packages/document/README.md), Studio, media transport, editor, reader and browser navigation. |
+| Who assembles the visit? | Content composes [Home](../capabilities/community/feeds.md) from admitted sources. Search owns its public discovery input and continuation. [Web](web.md) owns the [document package](../../packages/document/README.md), Studio, media transport, editor, reader and browser navigation. |
 
 ## Acceptance
 

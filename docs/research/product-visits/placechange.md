@@ -1,6 +1,6 @@
 # Can a reader recover the right letter after moving a place?
 
-[Current contract](../../feeds.md#catch-up-across-authors)
+[Current contract](../../capabilities/community/feeds.md#catch-up-across-authors)
 
 **Review the two letters before replacing the place. Offer Undo beside that writer after
 confirmation.** A reader comparing ferry reports might subscribe to two people named Mira.

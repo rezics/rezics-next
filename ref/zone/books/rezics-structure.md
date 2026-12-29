@@ -16,9 +16,9 @@ for an equivalent REZICS capability. The shared [Games](../games/rezics-structur
 
 ## Reader journey and ownership
 
-The [Books discovery model](../../../docs/book-discovery.md) maps the editorial home to native
+The [Books discovery model](../../../docs/capabilities/catalogue/book-discovery.md) maps the editorial home to native
 sources, separates tags from genres and defines the missing ranking and publication evidence.
-Use its [capability inventory](../../../docs/book-discovery.md#capability-inventory) for implementation.
+Use its [capability inventory](../../../docs/capabilities/catalogue/book-discovery.md#capability-inventory) for implementation.
 
 | Destination | Purpose and data boundary |
 | --- | --- |
@@ -31,8 +31,8 @@ Use its [capability inventory](../../../docs/book-discovery.md#capability-invent
 
 The [configured Books starter](../../../packages/definitions/presentation/book/zone.json) supplies the starter's
 current pages and released scopes. It is input data for a user-created Zone. The
-[Zone contract](../../../docs/zones.md) governs installed routes and access, and the
-[composed sections contract](../../../docs/zone-sections.md) governs configured sections.
+[Zone contract](../../../docs/capabilities/zones/README.md) governs installed routes and access, and the
+[composed sections contract](../../../docs/capabilities/zones/zone-sections.md) governs configured sections.
 
 ## Discovery structure to review
 
@@ -45,7 +45,7 @@ chapter. Time-to-read, popularity and completion need their own supported eviden
 Use real anchors for browse destinations, and use form controls for filters. On a phone, keep classification links keyboard
 reachable in their scroll container and put the selected scope and useful result fields before long descriptions.
 On a wide screen, additional columns can help compare facts without changing the reading order. Published lists
-use the owner-approved [filter and continuation contract](../../../docs/filtered-lists.md). Preparing, unavailable,
+use the owner-approved [filter and continuation contract](../../../docs/capabilities/search/filtered-lists.md). Preparing, unavailable,
 admitted empty and withheld results remain distinct. A missing Zone source never substitutes Global rows.
 
 ## Coverage

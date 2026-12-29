@@ -1,6 +1,6 @@
 # Insert a field report at the caret
 
-[Current contract](../../editor.md#complete-authoring)
+[Current contract](../../capabilities/creation/editor.md#complete-authoring)
 
 A writer has already described the crossing and written tomorrow’s plan. Between
 them belongs a Markdown excerpt from a local log. It contains a heading, two

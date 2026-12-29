@@ -27,7 +27,7 @@ For calibre, install calibredb on the trusted host. Use bare custom column names
 Confirm the Kobo Utilities profile belongs to this reader and updates both columns for this edition.
 Finish importing the percent and last-read time and close calibre before each comparison.
 Check the source timestamp in UTC. Revoke and enroll a new link to change readers or editions.
-See docs/library/reader-position.md for consent and recovery.`;
+See docs/capabilities/library/reader-position.md for consent and recovery.`;
 
 function setting(name: string) {
   const value = process.env[name];

@@ -1,6 +1,6 @@
 # Can one bag of carrots cover four dishes and still leave the garnish separate?
 
-[Current contract](../../catalogue/recipes.md#review-a-shopping-total)
+[Current contract](../../capabilities/catalogue/recipes.md#review-a-shopping-total)
 
 **Use a reviewed total for a single shopper who can identify the same purchase across dishes.**
 A shopping list can add grams exactly. It cannot decide whether the carrots for a tart can also

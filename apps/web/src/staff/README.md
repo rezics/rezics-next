@@ -61,5 +61,5 @@ grant editor owns its private draft and request lifetime independently of link e
 individual tools perform no additional Global directory reads.
 
 [Staff stories](../stories/staff/README.md) use the production shell and synthetic native responses.
-[Interface guidance](../../../../docs/development/feature-design.md) ·
+[Interface guidance](../../../../docs/design/README.md) ·
 [Reference review](../../../../ref/web/reference-structure.md#outside-references)

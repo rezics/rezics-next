@@ -1,6 +1,6 @@
 # Can a writer send just the second answer and its prompt?
 
-[Current contract](../../conversations.md)
+[Current contract](../../capabilities/knowledge/conversations.md)
 
 **Use Dialogue for a reviewed text excerpt once the writer has the export.** Keep the
 provider's archive for recovery and native JSON for a collaborator who needs to reopen

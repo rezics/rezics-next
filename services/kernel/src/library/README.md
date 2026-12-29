@@ -1,22 +1,22 @@
 # Library
 
 Library owns private records, progress, physical Copies, follows and Collections. Start with the
-[product contract](../../../../docs/library/README.md) for what a person may do and the
+[product contract](../../../../docs/capabilities/library/README.md) for what a person may do and the
 [acceptance guide](../../../../docs/areas/library.capabilities.md) for the journeys to verify.
 The [domain composition](composition.md) connects these decisions to native commands and reads.
 
-For [guest Collection search](../../../../docs/search/sources.md#search-within-one-collection)
+For [guest Collection search](../../../../docs/capabilities/search/sources.md#search-within-one-collection)
 compare [shared ranges](cost-collection-reads.md#shared-collection-ranges), the
 [actual POST](../../../../docs/areas/search.capabilities.md#guest-collection-search) and
-[the complete visit](../../../../docs/search/filtered-list-cost.md#complete-collection-visits).
+[the complete visit](../../../../docs/capabilities/search/filtered-list-cost.md#complete-collection-visits).
 
 ## Change a user journey
 
 | When a person wants to… | Start here | Check before returning a result |
 | --- | --- | --- |
 | Change a record, label or score | [Entry identity and Undo](entry-retention.md), [viewer facts](visibility.md) | Match the current account, exact incarnation, release and audience. A private record alone contributes no public signal. |
-| Describe a book or edition | [Reading feedback](../../../../docs/library/reading-signals.md), [bounded totals](cost-progress.md#reading-feedback) | Keep the owner answer private by default and recheck author authority at disclosure. |
-| Keep a Fic recommendation | [Private versions](../../../../docs/library/fic.md), [page and write costs](cost-progress.md#private-fic-records) | Scope every operation to the reader and resolve a referenced Post through Content on each visit. |
+| Describe a book or edition | [Reading feedback](../../../../docs/capabilities/library/reading-signals.md), [bounded totals](cost-progress.md#reading-feedback) | Keep the owner answer private by default and recheck author authority at disclosure. |
+| Keep a Fic recommendation | [Private versions](../../../../docs/capabilities/library/fic.md), [page and write costs](cost-progress.md#private-fic-records) | Scope every operation to the reader and resolve a referenced Post through Content on each visit. |
 | Continue a book or record progress | [Hosted reading and sessions](hosted-reading.md) | Preserve the checkpoint and its independent access checks. Keep published logs separate. |
 | Browse a shelf | [Shelf reads](shelf-contract.md), [ordering and FULL rows](shelf-ordering.md) | Use a complete generation and the current owner. Recheck enriched rows before serialization. |
 | Record a Copy, loan or import | [Copy operations](cost-personal.md#private-physical-copy-loans), [import recovery](imports.md) | Check the accepting profile, exact source, loan or disposition guard and receipt. |

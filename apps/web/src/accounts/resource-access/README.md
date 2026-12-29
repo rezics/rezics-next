@@ -85,7 +85,7 @@ The mounted route keeps unresolved controllers under its QueryClient, resource a
 Return reattaches the original IO and reloads current disclosure without sending a command. Route IO captures
 the original CSRF header and checks the existing session observer before dispatch; caller replacement hides the
 old loader observations and starts a current read. Settled controllers are released. This implements the
-[Accounts decision](../../../../../docs/accounts/access.md#recover-an-uncertain-grant) with the existing
+[Accounts decision](../../../../../docs/capabilities/accounts/access.md#recover-an-uncertain-grant) with the existing
 controller, session observer, CSRF check and native replay, without a new transport or persisted command format.
 
 Decision: permission search filters only the current native response, keeps the selected choice visible, and shows

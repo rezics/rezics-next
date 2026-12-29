@@ -1,7 +1,7 @@
 # Check Collection membership, order and disclosure
 
-[Library acceptance](../library.capabilities.md) · [Collection rules](../../library/collections.md) ·
-[Ordering and owner queries](../../library/owner-queries.md)
+[Library acceptance](../library.capabilities.md) · [Collection rules](../../capabilities/library/collections.md) ·
+[Ordering and owner queries](../../capabilities/library/owner-queries.md)
 
 ## Shared curated and built-in Collections
 
@@ -18,11 +18,11 @@ review. Repeat under suspended and terminal accounts.
 3. Check the Collection's identity through follow, public ItemList export, permitted Zone mount
    and bulk selection. Removing a mount leaves the Collection intact. Compare anonymous, visitor
    and curator views, including hidden targets, empty results and unavailable source authority.
-4. For [saved queries](../../library/dynamic-collections.md), verify private definition ownership,
+4. For [saved queries](../../capabilities/library/dynamic-collections.md), verify private definition ownership,
    accepted meaning, revision-guarded edits, ALL-leaf admission and explicit publication. Revoke
-   source access before reopening. Follow [release scope](../../scope.md) for this later workflow.
+   source access before reopening. Follow [release scope](../../products/scope.md) for this later workflow.
 
-Review [Collection presentation](../../library/collection-presentation.md) with a mixed list and
+Review [Collection presentation](../../capabilities/library/collection-presentation.md) with a mixed list and
 with a specific released Type. Reorder an occurrence and open it from a continued page. Keep
 the exact return address through editing. Change the display and inspect membership, profile
 pins and disclosure again. A display choice must leave all three unchanged.
@@ -35,7 +35,7 @@ cases. A constructed preview cannot establish native export or membership.
 
 ### Review a bulk change
 
-Use [filtered selection](../../library/bulk.md) and its
+Use [filtered selection](../../capabilities/library/bulk.md) and its
 [native execution contract](../../../services/kernel/src/library/bulk-contract.md).
 Choose an explicit source Collection, canonical Members filter and order. Check captured source
 operands, current viewer authority and stable source revision through the last native page.
@@ -65,16 +65,16 @@ bun run --cwd services/kernel check test/library/collection-bulk-capture.test.ts
 - Create [independent records](records.md#independent-personal-facts-and-library-presence).
   Read Everything immediately after each write. Exercise label-only, annotation-only,
   provenance-only, retained session and holding sources. Exclude a follow-only or curated-only
-  work. [Liked](../../library/liked.md) requires the actual reaction source.
-- Verify tab ordering and ties, current state filters, common shelf mode and [Continue](../../library/continue.md).
+  work. [Liked](../../capabilities/library/liked.md) requires the actual reaction source.
+- Verify tab ordering and ties, current state filters, common shelf mode and [Continue](../../capabilities/library/continue.md).
   Check unavailable and absent destinations separately. Compare exact members across Library,
   selected-state, curated and mounted views. Check canonical ordering and owner-write visibility
   against the native store across pages.
-- Exercise the same [filters](../../filtered-lists.md) over public, private and unlisted sources.
+- Exercise the same [filters](../../capabilities/search/filtered-lists.md) over public, private and unlisted sources.
   Include a hidden candidate, unsupported and private predicates, revoked public source,
   unavailable source, another owner, anonymous visitor, token issued before suspension and terminal account.
   A changed source invalidates its old cursor. Check owner, caller, expiry and tampering.
-- Verify sparse matching and finite preparation with the [Source contract](../../library/collection-source.md).
+- Verify sparse matching and finite preparation with the [Source contract](../../capabilities/library/collection-source.md).
   Preserve the Members bounds of 16 body statements, 464 History registrations and 429 receive
   or readback units. Include Core, Access, transfer, execution, retries and cleanup. Verify complete
   child declaration, native SQL, closure, currentness, custody and final physical authority separately.
@@ -88,7 +88,7 @@ overrides. Preserve language, cover and duplicate occurrence order. Exclude look
 and viewer authority. After foreign reads reauthorize the exact native page. A disclosed Subject
 with no keys returns `{}`. Withhold a denied or changed row.
 
-Use [viewer facts](../../library/viewer-facts.md) and their
+Use [viewer facts](../../capabilities/library/viewer-facts.md) and their
 [native cases](../../../services/kernel/test/library/viewer-facts.test.ts) with real vote and merge
 commands and the worker, including late selected-row changes. Prepare before checkout, read in
 the caller snapshot and finish after release. Preserve duplicate request correlations, exact Entry
@@ -103,7 +103,7 @@ before any result. A blocked generator likewise cannot establish typed-client de
 
 ## Personal-score shelf order
 
-[Score ordering](../../library/personal-score-order.md) uses the owner's current counted vote.
+[Score ordering](../../capabilities/library/personal-score-order.md) uses the owner's current counted vote.
 Test `orderBy=personalScore` in both directions after bounded installation. Prepare at most
 100 entries per call. Verify rated-first order, zero, ties, unrated entries, both supported
 filters, write, clear, counted-target changes, Entry identity and removal. Reject invalid and
@@ -124,7 +124,7 @@ bun apps/web/scripts/check.ts --host tests/native/library-personal-score.host.te
 
 ### Choose the audience of one record
 
-Use [public and private records](../../library/visibility.md) and the full Library view. Give one
+Use [public and private records](../../capabilities/library/visibility.md) and the full Library view. Give one
 owner both audiences in a single built-in list. Compare All, Public and Private, including a
 selected state. A state transition inherits the previous choice unless explicitly changed.
 An audience-only edit preserves identity without recording another transition or repeating
@@ -142,7 +142,7 @@ unpublished History never leak through public discovery, sitemaps or notificatio
 
 ### Follow and read back authority
 
-Use [private counts](../../library/private-follow-counts.md) and the
+Use [private counts](../../capabilities/library/private-follow-counts.md) and the
 [native full views](../../../services/kernel/test/library/full-views.test.ts). Verify Subject,
 Collection and Realm destinations together. Cover a destination with and without an address,
 a changed Realm address and caller-current actions. A follow cannot grant membership.
@@ -171,7 +171,7 @@ handles at 64, 512 and 4,096 independently from the mounted Search and Home visi
 
 ## Personal feeds
 
-In [personal feeds](../../feeds.md#personal-feeds) duplicate Book updates, add authors from one
+In [personal feeds](../../capabilities/community/feeds.md#personal-feeds) duplicate Book updates, add authors from one
 Collection and pin the copy. Retain followed books, exclude other authors and leave both original
 selections unchanged. Verify the signed-in Book Club example and
 [mixed source reader](../../../apps/web/src/feeds/read.test.ts) on desktop and phone.

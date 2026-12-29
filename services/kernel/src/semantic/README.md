@@ -1,17 +1,17 @@
 # Semantic
 
 Semantic owns Subject identities, facts, candidate selection, relations and immutable definition
-releases. Start with [the Subject experience](../../../../docs/subject-pages.md) and
-[catalogue editing](../../../../docs/catalogue-editing.md) for the reader and editor outcomes.
+releases. Start with [the Subject experience](../../../../docs/capabilities/catalogue/subject-pages.md) and
+[catalogue editing](../../../../docs/capabilities/catalogue/catalogue-editing.md) for the reader and editor outcomes.
 
 A Subject’s original ID, canonical representative, current selected facts and indexed projection can
 differ. Carry the exact original and Context, use the recorded release to interpret each statement and
 check current authority when disclosing it. Keep a missing witness distinct from proven absence.
 
-To explain a book’s genre, find the [exact assertion](../../../../docs/catalogue/relationships.md#current-relationship-authority)
+To explain a book’s genre, find the [exact assertion](../../../../docs/capabilities/catalogue/relationships.md#current-relationship-authority)
 and its [candidate slot](docs/relations.md#candidate-slots). Trace the
 [candidate verdict](candidate-decision.ts) and [slot adoption](candidate-adoption.ts) separately.
-The [slot reader](slots.ts) resolves [what the selected Context shows](../../../../docs/catalogue/context.md#realm-context).
+The [slot reader](slots.ts) resolves [what the selected Context shows](../../../../docs/capabilities/catalogue/context.md#realm-context).
 
 For a new Book, [price the stored model](../../../../docs/areas/performance/operations.md#price-a-data-model)
 and trace [the write and both indexing paths](../../../../docs/development/performance/product-serving.md#score-one-offer).

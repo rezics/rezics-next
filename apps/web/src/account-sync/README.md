@@ -1,6 +1,6 @@
 # Sync a saved item
 
-[User choices and product owners](../../../../docs/accounts/device-sync.md) ·
+[User choices and product owners](../../../../docs/capabilities/accounts/device-sync.md) ·
 [Application Data operations](../../../../services/kernel/src/application-data/README.md#selected-website-data)
 
 Use an existing account operation when one owns the record. For example, Tables

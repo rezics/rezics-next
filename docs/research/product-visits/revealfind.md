@@ -1,6 +1,6 @@
 # Which occurrence will Replace change?
 
-[Current contract](../../editor.md#complete-authoring)
+[Current contract](../../capabilities/creation/editor.md#complete-authoring)
 
 Suppose two surveyors put the same *beacon* on opposite banks. One report
 needs a correction. An author needs to see the sentence around each

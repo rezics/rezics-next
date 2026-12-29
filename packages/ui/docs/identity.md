@@ -45,7 +45,7 @@ Identical page source can still yield different results when a renderer or share
 
 ## Identifiers
 
-First decide [whether a reference belongs here](../../../docs/development/design/components.md#comparing-identifiers).
+First decide [whether a reference belongs here](../../../docs/design/components.md#comparing-identifiers).
 For an inline reference import `ShortIdentifier` from `@rezics/ui/short-identifier`. Web supplies
 translations through [ResourceIdentifier](../../../apps/web/src/resource-identifier.tsx). Pass the exact
 `value`, only the disclosed IDs in the comparison group as `peers`, and localized `labels` for

@@ -1,6 +1,6 @@
 # What should come back when the tart goes in?
 
-[Current contract](../../catalogue/recipes.md#follow-the-method)
+[Current contract](../../capabilities/catalogue/recipes.md#follow-the-method)
 
 A cook has just stirred the soup for the second time. The tart needs attention. On
 return the phone shows the right instruction, yet the carrots have gone from 200 g
@@ -66,4 +66,4 @@ changes since the last explicit save behind.
 This works for two different recipes on one device. Two pans of the same soup with
 different yields would compete for the same place. That case would justify separately
 named batches and a choice of which batch to resume. For keeping both family versions
-beyond this visit, use the [comparison files](../../catalogue/recipes.md#compare-family-versions).
+beyond this visit, use the [comparison files](../../capabilities/catalogue/recipes.md#compare-family-versions).

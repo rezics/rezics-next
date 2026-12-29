@@ -1,7 +1,7 @@
 # Discovery document format
 
 This document owns the native discovery source format. Query authorization, current disclosure, candidate order and
-shared analyzer requirements remain under [universal search conditions](../../../../docs/search/conditions.md).
+shared analyzer requirements remain under [universal search conditions](../../../../docs/capabilities/search/conditions.md).
 
 ## Canonical v1
 

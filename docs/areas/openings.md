@@ -3,8 +3,8 @@
 People can ask for a particular experience without committing to a date. A host can
 choose to stay closed, run one activity, or share a shift across several rooms.
 
-[Product decisions](../openings.md) · [Guide](../products/guides/openings.md) ·
-[Release scope](../scope.md) · [Service boundaries](../architecture/services.md#opening-a-venue)
+[Product decisions](../capabilities/openings.md) · [Guide](../products/guides/openings.md) ·
+[Release scope](../products/scope.md) · [Service boundaries](../architecture/services.md#opening-a-venue)
 
 ## Decisions that must survive a change
 
@@ -13,7 +13,7 @@ choose to stay closed, run one activity, or share a shift across several rooms.
 | No venue offers dates | A private target survives a failed move. An exact listed match with no dates can accept a reviewed transfer. An incompatible schedule cannot masquerade as undated. |
 | A participant can go all December | Saving and editing preserves the local January boundary. Switching to any time clears both limits. A new request that expires before an activity could start cannot enter the pool. |
 | One party requests alternatives | A party is indivisible. The same people cannot fund two rooms. Price, time, version, notice and resources all apply to the chosen room. |
-| Two rooms share a shift | At 60 and 50 seats in the [worked example](../openings.md#one-shift-two-rooms) both single plans lose money. Together they cover costs. With six fewer confirmations the operator cannot book. |
+| Two rooms share a shift | At 60 and 50 seats in the [worked example](../capabilities/openings.md#one-shift-two-rooms) both single plans lose money. Together they cover costs. With six fewer confirmations the operator cannot book. |
 | A grant or public link disappears | New commitments stop. An admitted participant can still withdraw when a linked Subject becomes private. A stale reply cannot accept a replacement round. |
 | Two hosts book the same account | Only one overlapping booking commits. The other request stays available. Adjacent intervals do not overlap. |
 | A scheduled decision runs twice or late | No second poll or duplicate booking. Give the full confirmation period, omit dates that cannot fit it and wait on a shortfall. |

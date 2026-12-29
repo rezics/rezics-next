@@ -89,7 +89,7 @@ commands, currentness and disclosure remain Library-owned. Semantic's disclosed 
 FULL views through Semantic's public summary schema, not a copied DTO.
 [Session operation contracts](performance-contract.md) own journal receipt identity and the native derivation boundary.
 
-Private [consumption statistics](../../../../docs/library/consumption-statistics.md) are mounted
+Private [consumption statistics](../../../../docs/capabilities/library/consumption-statistics.md) are mounted
 at `GET /v1/libraryConsumptionSummary` through `progress-routes.ts`. The native session table
 maintains owner/subject counters transactionally for completion, corrections and retirement;
 the pure `consumption-statistics.ts` reader returns exact counts and explicit source coverage.

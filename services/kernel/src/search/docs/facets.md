@@ -40,7 +40,7 @@ generation must serve every allowed page size. Its direct home baselines leave r
 contributors, targets and terminal seal on small pages. During initial preparation a retry resumes the
 same generation. Changing the page size never grants additional serving work to an in-flight page.
 
-The approved [public facet discovery contract](../../../../../docs/search/facets.md) is the single owner of the
+The approved [public facet discovery contract](../../../../../docs/capabilities/search/facets.md) is the single owner of the
 count-free continuation wire, with types in `facet-discovery-contract.ts`. The public service consumes
 `facet-discovery-runtime.ts`: it admits the entire request, authenticates per-property confidential cursors,
 resolves immutable native captures and requests one atomic native sibling page. It never calls the sampled

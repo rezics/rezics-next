@@ -1,6 +1,6 @@
 # Which of my memos refer to this book?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 Two books are called *The Tidal Atlas*. A field researcher linked both to
 a comparison memo. Three other observations mention only birds, water

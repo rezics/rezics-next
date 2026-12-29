@@ -1,6 +1,6 @@
 # Can a community use one index for sections and tags?
 
-[Current contract](../../realm-classification.md)
+[Current contract](../../capabilities/community/realm-classification.md)
 
 One list can present both choices if the query keeps their meanings separate. Equating
 a section and a similarly named tag loses discussions in both directions. A complete

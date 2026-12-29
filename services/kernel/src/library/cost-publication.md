@@ -242,6 +242,6 @@ exactly once, including terminal release after useful-work expiry; preserve same
 History and Work bind their execution adapters at service roots ([History](../history/docs/identity.md#selected-native-executor-binding),
 [Work](../work/docs/selected-runtime.md#selected-execution-producer)). No cross-owner mutable quote, refill, price profile, second consumer or new writer is authorized.
 
-The [architecture](../../../../docs/architecture.md#modules-and-boundaries) owns permission-core purity, public
+The [architecture](../../../../docs/architecture/scale.md#modules-and-boundaries) owns permission-core purity, public
 edges and adapter direction; [verification](../../../../docs/development/verification.md#capability-evidence)
 owns the limits of native, browser and finite-execution evidence.

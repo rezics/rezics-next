@@ -1,7 +1,7 @@
 # REZICS Editor
 
 `@rezics/editor` owns reusable editing and static reading over `@rezics/document`. The
-[editor product contract](../../docs/editor.md) defines supported authoring, preferences and acceptance.
+[editor product contract](../../docs/capabilities/creation/editor.md) defines supported authoring, preferences and acceptance.
 Hosts supply document identity, authorization, media, mentions, saving and publication.
 
 ## Public entries
@@ -36,7 +36,7 @@ even when the page cannot scroll further up. Replacement controls are absent.
 ## Count a passage
 
 The [built-in outline](src/components/editor-outline.tsx) compares a text selection or Select All
-with the [current document](../../docs/editor.md#count-a-passage). A host that supplies its own
+with the [current document](../../docs/capabilities/creation/editor.md#count-a-passage). A host that supplies its own
 inspection keeps that view. The word estimate still uses the document text with separators.
 
 While the outline is open, its deferred document scan records [character totals](src/components/editor-character-counts.ts)
@@ -329,9 +329,9 @@ every `RichTextEditor` host: Studio workspace (Book and Column), native draft co
 Knowledge private editor, authored catalogue field, Manga field and Recipe editor. Caller workflow migrations remain
 with their owners: [Studio](../../apps/web/src/studio/README.md) owns its canvas and navigation, with the
 [shared editing visit](../../apps/web/src/studio/workspace-language.md) owning save/preview/publication continuity;
-[Knowledge](../../docs/knowledge-workspaces.md#writer-and-reader-experience) owns its pending workspace migration.
+[Knowledge](../../docs/capabilities/knowledge/README.md#writer-and-reader-experience) owns its pending workspace migration.
 The other hosts inherit the schema repair within their existing workflows. Native writer and publication authority
-remain in those owner contracts and the [catalogue editing contract](../../docs/catalogue-editing.md).
+remain in those owner contracts and the [catalogue editing contract](../../docs/capabilities/catalogue/catalogue-editing.md).
 
 `RichTextEditor` also supplies optional `onSnapshotPending()` and `onSnapshotError(rawNodes)` callbacks. Pending is synchronous with a document update, before the existing debounced validated `onChange`. An update whose document is the one last published is an echo and reports no pending, so it keeps Send enabled. Error supplies only the live unnormalized editor node tree, for explicit local recovery; it is never a valid snapshot or a submission signal. The caller must retire its callback work with its existing visit. This adds no storage or second publication path.
 

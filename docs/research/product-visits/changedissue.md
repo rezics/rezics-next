@@ -1,6 +1,6 @@
 # The ferry has moved
 
-[Current contract](../../feeds.md#reading-queue)
+[Current contract](../../capabilities/community/feeds.md#reading-queue)
 
 A reader marks a departure notice read. The writer corrects the dock later
 that day. On the next visit the reader knows who posted the notice, but the

@@ -36,7 +36,7 @@ The reader can edit the audience from **Record visibility → Liked** or use the
 Closing the panel preserves pending writes. Require a fresh read after a lost acknowledgement.
 An unresolved read cannot authorize a new Like.
 
-Both audiences feed the private [Liked view](../../../../docs/library/liked.md). Like uses the existing
+Both audiences feed the private [Liked view](../../../../docs/capabilities/library/liked.md). Like uses the existing
 Content commands and readback independently of votes, ratings, status and curated visibility. Neither
 changing an audience nor removing the reaction edits a curated occurrence.
 

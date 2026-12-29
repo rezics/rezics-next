@@ -1,6 +1,6 @@
 # Which release would you choose for this translation task?
 
-[Current contract](../../benchmarks.md#comparing-releases)
+[Current contract](../../capabilities/benchmarks.md#comparing-releases)
 
 **Use Reported scores to share a decision about two known releases on a named measure.**
 Keep the original model card for intended use, limitations and files. Keep a suite leaderboard

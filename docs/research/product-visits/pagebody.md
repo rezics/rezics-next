@@ -1,6 +1,6 @@
 # Who should get the brass key?
 
-[Current contract](../../knowledge/outline.md#find-text-in-saved-pages)
+[Current contract](../../capabilities/knowledge/outline.md#find-text-in-saved-pages)
 
 **Use Find text when the owner remembers a phrase and knows the notebook.**
 The winter and summer instructions have the same title, *Shift report*.

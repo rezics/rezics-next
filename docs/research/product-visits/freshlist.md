@@ -1,6 +1,6 @@
 # Which calls belong on the next North bank round?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 Yesterday's observer checked off the dawn ferry and recorded a private
 result next to it. Two calls to Robin underneath are still open. One

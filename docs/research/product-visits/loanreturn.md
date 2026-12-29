@@ -1,6 +1,6 @@
 # Which of Wednesday’s two reminders should I move?
 
-[Current contract](../../library/loans.md)
+[Current contract](../../capabilities/library/loans.md)
 
 **Use Library → Loans → Calendar for a personal handoff to a calendar you manage.**
 Two copies of one edition are due on the same day. One comes back and the second

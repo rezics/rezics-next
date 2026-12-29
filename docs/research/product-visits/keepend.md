@@ -5,7 +5,7 @@
 **Use the note’s conflict review when the new instructions belong after an
 unchanged ending.** One owner can do this after another tab or device saves.
 Two people working in the same private notebook still need the
-[test-only collaboration pilot](../../knowledge/access.md#private-notebook-collaboration-pilot)
+[test-only collaboration pilot](../../capabilities/knowledge/access.md#private-notebook-collaboration-pilot)
 and an Editor needs permission to read, revise and compare.
 
 ## The second pier

@@ -1,6 +1,6 @@
 # Two edits to the ferry rota
 
-[Current contract](../../knowledge/access.md#private-notebook-collaboration-pilot)
+[Current contract](../../capabilities/knowledge/access.md#private-notebook-collaboration-pilot)
 
 **Use Notes for occasional collisions between writers editing existing paragraphs.**
 When people regularly restructure the same page together, use a live collaborative

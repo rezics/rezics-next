@@ -51,13 +51,13 @@ status deselection survives the saved review and confirmation, so labels and sco
 native per-value outcomes, assignment identities and remaining source indices. A separate exact canonical Subject
 assignment read reports current facts after acknowledgement and does not settle uncertain dispatch. Native limits,
 reservations, expiry, authorization and cancellation remain authoritative; see the
-[tag adoption owner](../../../../docs/library/import-mal-labels.md).
+[tag adoption owner](../../../../docs/capabilities/library/import-mal-labels.md).
 
 Confirmation follows the reviewed target and the saved field selection for each row. A pending or unreadable catalogue
 title leaves the exact target link and an inspectable identifier. Original privacy, creation and update values remain
 visible before the source checks, including absent, unknown and unsupported fields. For a row with a selected
 status and target, an unsupported source field means the entire
-[private observation](../../../../docs/library/entry-provenance.md) will be skipped. The selected status can
+[private observation](../../../../docs/capabilities/library/entry-provenance.md) will be skipped. The selected status can
 still apply. Source privacy never sets Library visibility.
 The source disclosure keeps the record, review version, label reasons and unchanged score details.
 Returning to review preserves an unchecked status and lets the owner select it again. Results also separate the
@@ -104,5 +104,5 @@ supplied unavailable reason through the same flow. Same-home selected votes comp
 foreign-home `atomic_guard_unavailable` is shown verbatim and leaves status and source effects visible. Native, signed-in
 browser and full importer acceptance remain with their existing owners and controller.
 
-The native caller-cost account is in [personal MAL import](../../../../docs/library/import-mal.md). Its bounded page,
+The native caller-cost account is in [personal MAL import](../../../../docs/capabilities/library/import-mal.md). Its bounded page,
 guard, prepared vote command, receipt, journal and transaction work are unchanged by the Web composition.

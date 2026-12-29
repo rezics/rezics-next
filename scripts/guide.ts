@@ -1,5 +1,5 @@
 // Read the same module boundaries and task comparisons that owners maintain for source lookup and Storybook.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -120,9 +120,10 @@ function ownerContext(path: string, all: boolean) {
     ...callers,
     documents: [...documents],
     handbook: handbook(documents, file),
-    growth: 'docs/architecture.md#bounded-operations',
-    capacity: 'docs/development/feature-design.md#research-and-capacity',
+    growth: 'docs/architecture/scale.md#bounded-operations',
+    capacity: 'docs/design/README.md#research-and-capacity',
     nearbyExamples: nearbyExamples.length ? nearbyExamples : undefined,
+    products: 'docs/products/README.md',
     productAreas: 'docs/areas/README.md',
     manifest: MANIFEST_PATH,
     ownershipIssue: production?.issue,
@@ -146,6 +147,39 @@ function ownerContext(path: string, all: boolean) {
   };
 }
 
+// The family directories contain the same task rows in Git and on the site.
+function productGuide(words: string[]) {
+  const directory = 'docs/products';
+  const map = directory + '/README.md';
+  const scope = directory + '/scope.md';
+  const families = readdirSync(join(root, directory), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map(({ name }) => directory + '/' + name + '/README.md')
+    .filter((file) => existsSync(join(root, file)))
+    .sort();
+  if (!words.length) return { map, scope, families, usage: 'bun run guide products <task>' };
+  const results = families.flatMap((file) => {
+    const source = readFileSync(join(root, file), 'utf8');
+    const lines = source.split(/\r?\n/);
+    const byLine = new Map<number, string[]>();
+    for (const link of localDocumentLinks(root, file, source)) {
+      const targets = byLine.get(link.line) ?? [];
+      targets.push(link.anchor ? link.file + '#' + link.anchor : link.file);
+      byLine.set(link.line, targets);
+    }
+    return lines.flatMap((line, index) => {
+      if (!line.startsWith('| [') || !matches(line, words)) return [];
+      const [task, outcome, boundary] = line
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .split('|')
+        .slice(1)
+        .map((cell) => cell.trim());
+      return [{ task, outcome, boundary, file, line: index + 1, links: byLine.get(index + 1) }];
+    });
+  });
+  return { map, scope, results };
+}
+
 async function guide(query: string, path?: string, all = false) {
   const words = query.trim().split(/\s+/).filter(Boolean);
   const context = path ? ownerContext(path, all) : undefined;
@@ -153,10 +187,12 @@ async function guide(query: string, path?: string, all = false) {
     return (
       context ?? {
         tasks: decisions.map(({ task }) => task),
+        products: 'bun run guide products',
         journeys: 'bun run guide journeys',
         capacity: 'bun run guide capacity',
       }
     );
+  if (words[0]?.toLowerCase() === 'products') return { ...productGuide(words.slice(1)), context };
   const capacity = capacityTerms.includes(words[0]!.toLowerCase());
   if (capacity || words[0]?.toLowerCase() === 'journeys') {
     const origin = 'https://storybook.rezics.com/?path=';
@@ -165,8 +201,8 @@ async function guide(query: string, path?: string, all = false) {
       guide: origin + journeyPath(capacity ? 'capacity' : undefined),
       ...(capacity
         ? {
-            rule: 'docs/development/feature-design.md#research-and-capacity',
-            operation: 'docs/architecture.md#from-a-step-to-a-complete-result',
+            rule: 'docs/design/README.md#research-and-capacity',
+            operation: 'docs/architecture/scale.md#from-a-step-to-a-complete-result',
           }
         : {}),
       topics: journeyTopics
@@ -226,6 +262,7 @@ if (import.meta.main) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
     console.log('Use --all for all cited stories, module entries, dependencies and caller locations.');
+    console.log('bun run guide products [task]');
     console.log('bun run guide journeys [topic, task or story ID]');
     console.log('bun run guide capacity [topic, task or story ID] [--path <caller>]');
     console.log('bun run guide journeys time loop');

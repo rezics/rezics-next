@@ -47,7 +47,7 @@ Set only the cover wrapper width, including in table cells. Use `ShelfTable` for
 
 ### List presentation
 
-The joint authority is [Collection presentation](../../../docs/library/collection-presentation.md). Import `MemberListRow`
+The joint authority is [Collection presentation](../../../docs/capabilities/library/collection-presentation.md). Import `MemberListRow`
 from `@rezics/ui/list-presentation` and the `ListPresentation` type from `@rezics/ui/cover`. Both member rows and
 `CoverCard` accept optional effective `listPresentation` input: `imageAspect` chooses portrait 5:7, landscape 16:9
 or square 1:1; `keyFacts` selects up to four ordered unique effective property CURIEs. The renderer never invents
@@ -102,7 +102,7 @@ the order, current window and selection.
 | Follow order links or mix scopes | `SortSelector` and `SortOption` from the same entry. Keep anchors, modified clicks and explicit headings for local choices. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/feed/home-feed.tsx) |
 | Switch between two views | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation. | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
 | Choose a view with multiple presets | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings. | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx) |
-| Commit order with dependent fields | Open one form in a dialog from the toolbar. Keep the applied order on the trigger until submission. Before hydration, anchor the same form below the trigger without [expanding the row](../../../docs/development/design/components.md#expanding-in-place). | [Search](../../../apps/web/src/search/search-regions/results.tsx) |
+| Commit order with dependent fields | Open one form in a dialog from the toolbar. Keep the applied order on the trigger until submission. Before hydration, anchor the same form below the trigger without [expanding the row](../../../docs/design/components.md#expanding-in-place). | [Search](../../../apps/web/src/search/search-regions/results.tsx) |
 | Reverse a visible column | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout. | [ShelfTable](../src/components/shelf-table.tsx) |
 
 Commit a field with its default direction in one change. A direction alone is useful for title lookup.
@@ -116,7 +116,7 @@ Offer Group by only where the owner can construct the whole groups.
 
 The UI Library groups reusable shelf components under `Data Display / Shelves`. The Web catalogue owns complete
 Library and Collection routes. Their owner document covers membership, route state, permissions and persistence.
-[Library and Collections](../../../docs/library/README.md)
+[Library and Collections](../../../docs/capabilities/library/README.md)
 
 - `ShelfList` supplies list semantics. Each `ShelfListRow` displays one supplied entry with independent links,
   progress, selection and actions. [List row](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-list-row--independent-controls)

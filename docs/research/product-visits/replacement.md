@@ -1,10 +1,10 @@
 # Which jobs can a reader move to REZICS?
 
-[Current contract](../../product-entries.md#portfolio-decisions)
+[Current contract](../../products/entries.md#portfolio-decisions)
 
 Try recovering a draft or edition with a namesake. Then check what another
 reader receives and what survives a change. Manuals, source, guest visits
-and local examples establish different things. [Release scope](../../scope.md) governs availability.
+and local examples establish different things. [Release scope](../../products/scope.md) governs availability.
 
 ## Keep working with personal knowledge
 
@@ -70,7 +70,7 @@ A quote still says `MIRA`. If code in the next turn needs that spelling,
 another replacement breaks it. Edit a working copy or omit the turn.
 Other clues can identify the speaker even when search finds nothing.
 
-In the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot), an editor with comparison access can [recover a title or plain wording](parallelnotes.md)
+In the [test-only pilot](../../capabilities/knowledge/access.md#private-notebook-collaboration-pilot), an editor with comparison access can [recover a title or plain wording](parallelnotes.md)
 after a rejected save. Adding a tide check above your paragraph preserves its identity.
 Deleting and recreating it breaks the match. Frequent joint rearrangements need a live editor.
 
@@ -97,7 +97,7 @@ A device search gives one page. Choose a map center to explore further.
 | [Zotero](citeintake.md) and [RIS](risintake.md) supply book records. Check [credits](bibliography.md), [saved projects](citehistory.md) and [combined passages](citeconflict.md) before using [numbers](../reading-and-writing/windows-citation.md), [Pandoc keys](citekeys.md) or [Chicago notes](citestyle.md). | Page 10 in two printings needs two references. Hardback page 45 could be another passage or a correction. For a correction, edit the original citation. |
 | [Resume Goodreads review](goodreadsresume.md) with the [source file](shelftransfer.md). Compare [exporting a shelf](shelfexport.md), [ISBN lookup](shelfscan.md), [LibraryThing and Koha copies](loanbook.md), [shelf checks](inventorywalk.md) and [loan reminders](loanreturn.md). | One work and two editions share a title. Even the right edition has two copies. Finding the signed one still leaves its loan open. |
 | [WeRead, Qidian and Legado](../reading-and-writing/windows-reading.md) help separate [release updates](serials.md), [edition changes](switchtext.md) and [skipped chapters](chapterqueue.md). Compare [returning from Find](readingfind.md) with resuming a book. | [Mark 7 read](readmark.md) before 5. A correction to 7 needs its own mark in this browser. Both chapters repeat a paragraph. Resuming at 7 cannot recover the line you left in 5. |
-| [Following a guide](../../library/collections.md), [adapting questions](guidecopy.md) and [reviewing a later revision](guideupdate.md) depend on the exact reading. | Use a book twice. Moving the second reading preserves the student’s question. Recreating it with identical wording breaks the match. |
+| [Following a guide](../../capabilities/library/collections.md), [adapting questions](guidecopy.md) and [reviewing a later revision](guideupdate.md) depend on the exact reading. | Use a book twice. Moving the second reading preserves the student’s question. Recreating it with identical wording breaks the match. |
 | [Pairwise placement](../../../apps/web/src/threads/subject-boards/README.md) helps one reader decide. Find [Saved boards](findtool.md#i-remember-the-command-in-another-language) or [open a file](boardreturn.md) to compare [earlier versions](rankhistory.md). For a [challenge](rankchallenge.md), compare [answer files](rankcircle.md). | Add a favourite at the top. Every book moves without a single reversal. Forcing each back to its number can introduce a disagreement. |
 | [Bookclubs and chapter prompts](clubagenda.md) distinguish meetings from readings. Compare a [calendar plan](clubcalendar.md) with [a reader’s progress](clubdesk.md) and [a private preparation file](clubcopy.md). Include questions by choice. | Assign chapter 2 twice on January 12. Finish one and pause the other. Moving the first date preserves completion. If the second becomes an interlude, choose whether to bring the question. Finishing chapter 2 says nothing about the interlude. |
 | [Stack Overflow](answer-and-edition.md#what-a-check-mark-can-settle) explains the choice. [Discourse and BookWyrm](editionanswer.md) help separate accepted wording from the reader’s printing. | The accepted reply describes a 356-page hardback with a map. Its edit describes a 368-page paperback. A librarian opening the shared reply may need either printing. |
@@ -154,7 +154,7 @@ A newer save allows comparison only. For crashes before download, choose timed r
 | [Linktree, ORCID and Mastodon](showcase.md) distinguish links from activity. Compare a [profile draft](showdraft.md), a [recommended notebook](livenotebook.md) and [Book credits](profilevisit.md). | The account recommends a series. The catalogue credits a translator only on the French edition. A directory of books crediting an author cannot supply that translator’s bibliography. |
 | [Notion and Baserow views](tableviews.md) organize [imported rows](tablemove.md). [Status changes](boardbatch.md) affect [filtered totals](tabletotals.md). [CSV](tableout.md) omits [notebook links](rowlinks.md) and [record numbers](../reading-and-writing/windows-tables.md). | The ferry’s first twelve logs sum to 462. Three more change the total. Appending a [corrected spreadsheet](tablereconcile.md) counts crossings twice. Match on a stable code. A duplicate hidden by a filter still makes that code ambiguous. |
 | [Discourse placement and classification](../communities/forum-replacement.md) affect what a reader can find and [what a new question can inherit](realmquestion.md). [Ask after reading matches](askhere.md). | A thread can lie beyond page one of both a section and a topic. Check their intersection and **Next page**. A glossary question leaves the map in doubt. Choose *Japanese paperback* as the opening Subject. A field with that label alone cannot supply it. |
-| [Feed readers](../../feeds.md) and [author inboxes](issueflow.md) organize letters. Compare [Miniflux read marks](issuequeue.md), [stars](authorqueue.md), [phrases](feedsearch.md) and [headline words](issuefind.md). | Five newer stars hide the letter. Choose its author and page onward. [Check the match in context](queuecontext.md). “Bridge is open” across a hidden negation reverses the meaning. Only the later, uninterrupted sentence says pedestrians can cross. |
+| [Feed readers](../../capabilities/community/feeds.md) and [author inboxes](issueflow.md) organize letters. Compare [Miniflux read marks](issuequeue.md), [stars](authorqueue.md), [phrases](feedsearch.md) and [headline words](issuefind.md). | Five newer stars hide the letter. Choose its author and page onward. [Check the match in context](queuecontext.md). “Bridge is open” across a hidden negation reverses the meaning. Only the later, uninterrupted sentence says pedestrians can cross. |
 
 A [single recommendation](onepublication.md) takes one profile link.
 For a study corrected from 12% to 2%, choose the exact public version.

@@ -11,7 +11,7 @@ status nor a last activity time tells us how many times somebody read a book.
 On the 637-entry Web shelf, select *Atlas of Water · 1*, jump to page 20 and select
 *Kitchen Almanac · 373*. The bar counts both. **Review this page** offers one status edit.
 [One book’s status](../../../apps/web/src/library/records.md#export-one-books-reading-status)
-would require two separate downloads. The [private archive](../../library/export.md)
+would require two separate downloads. The [private archive](../../capabilities/library/export.md)
 includes whole sections outside this selection. The [review text picker](../../../apps/web/src/ratings/own-votes/README.md#local-reading-copy)
 starts from answers and review openings. A book without a review can still be on the shelf.
 
@@ -62,4 +62,4 @@ explicitly. A new selection is necessary to take the changed facts.
 Reject this path for a one-click transfer into another catalogue. The shelf lacks reliable
 provider identifiers, authors and reread counts. A destination-specific file would need a
 verified edition mapping, a reviewed status conversion and a real destination trial.
-For native recovery use the [archive workflows](../../library/portability.md).
+For native recovery use the [archive workflows](../../capabilities/library/portability.md).

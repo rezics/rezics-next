@@ -6,7 +6,7 @@ Start with [vote commands](../votes.ts), [HTTP routes](../routes.ts) and [counte
 
 ## Questions, votes and populations
 
-Trace the [two ratings of a novel](../../../../../docs/catalogue/scores.md#which-book-rating-changes)
+Trace the [two ratings of a novel](../../../../../docs/capabilities/catalogue/scores.md#which-book-rating-changes)
 by the identity each operation uses.
 
 | Operation | Logical key | Evidence |
@@ -24,7 +24,7 @@ questions, including the standard question, participate in populations. Both use
 For shared questions, the **audience** (`private` or `public`) controls attribution in the [public profile](my-ratings.md).
 Both audiences count equally in every eligible aggregate. When a PUT omits `audience`, it preserves the
 current counted answer's audience and defaults a new answer to private, including after a clear.
-The [interactive editor](../../../../../docs/library/visibility.md#defaults-and-later-edits) can send a
+The [interactive editor](../../../../../docs/capabilities/library/visibility.md#defaults-and-later-edits) can send a
 different saved preference. A change to either score or audience advances the revision.
 An audience-only edit retains the score timestamp and counted revision. Its account-bearing event omits
 the units and produces no aggregate delivery, preserving the ordering among a controller's votes.
@@ -87,7 +87,7 @@ integer identifies the visible vote read at the exact Subject. `null` means the 
 after a clear. A fresh PUT or DELETE compares this field with the locked row and refuses a different visible
 revision or a vote counted from another original with 409. The observation participates in the receipt digest.
 An exact retry can return the previous acknowledgement after a later edit. Omitting this field leaves the
-question and Subject observation unchanged. [Launcher Activity](../../../../../docs/launcher/activity.md)
+question and Subject observation unchanged. [Launcher Activity](../../../../../docs/capabilities/launcher/activity.md)
 uses this condition for separately reviewed votes.
 
 ## Reviews

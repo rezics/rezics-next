@@ -1,6 +1,6 @@
 # Can a public reading guide run the next club discussion?
 
-[Current contract](../../library/collections.md#reading-club-schedules)
+[Current contract](../../capabilities/library/collections.md#reading-club-schedules)
 
 **Use Lists for a chapter-by-chapter reading group with an existing discussion.** A
 reader can start at the guide, find the next reading day, keep one assignment in a

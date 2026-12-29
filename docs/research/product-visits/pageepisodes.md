@@ -1,6 +1,6 @@
 # Marking the episodes on one page
 
-[Current contract](../../library/episode-progress.md#select-unmarked-episodes-on-one-page)
+[Current contract](../../capabilities/library/episode-progress.md#select-unmarked-episodes-on-one-page)
 
 A viewer has just rewatched a short season except for one of three
 entries called “4”. One special already has a mark. Another has left

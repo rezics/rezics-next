@@ -129,7 +129,7 @@ from the Web row in Overview. Filter all tasks there or narrow the list inside a
 `time loop`, `標籤投票`, a story ID or a pasted Storybook link. Open a task to see its steps.
 Each step starts a fresh visit. Back restores the filter, opens the task and focuses that step.
 
-For a task that depends on a [capacity boundary](../../../docs/development/feature-design.md#research-and-capacity),
+For a task that depends on a [capacity boundary](../../../docs/design/README.md#research-and-capacity),
 fill in `capacity` once on its topic entry. The **Large collections** guide and `bun run guide capacity`
 reuse the same steps. State what remains reachable beyond the preview or what a complete operation must cover.
 

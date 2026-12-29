@@ -1,6 +1,6 @@
 # Can a player return to the right edition after changing platforms?
 
-[Current contract](../../catalogue/games.md#return-to-a-game)
+[Current contract](../../capabilities/catalogue/games.md#return-to-a-game)
 
 **Use Library for a deliberate record of play on each release.** A player sets aside a Windows
 edition after 185 minutes. Months later they start the Switch edition and record 25 minutes.
@@ -40,10 +40,10 @@ belongs to each listed platform. I did not run the desktop client.
 
 | Decision | Entry and result | Limit |
 | --- | --- | --- |
-| Find something put aside | Choose video game or game release under **Type** in [Tracked entries](../../library/visits.md#tracked-entries-and-continue). State, title search and page navigation address the selected shelf. Switch between games and releases with the same explicit filters. | A work and its releases can have independent states. A filter can legitimately return an empty page. |
-| Choose the other platform | Use **Choose release** on the work. Inspect the [release directory](../../catalogue/games.md#read-a-game-work-and-its-editions), then open the exact record to check platform, version and language. Track that release separately. | Directory filters describe the returned release window. Follow its continuation. A second platform in a work description supplies no release identity. |
+| Find something put aside | Choose video game or game release under **Type** in [Tracked entries](../../capabilities/library/visits.md#tracked-entries-and-continue). State, title search and page navigation address the selected shelf. Switch between games and releases with the same explicit filters. | A work and its releases can have independent states. A filter can legitimately return an empty page. |
+| Choose the other platform | Use **Choose release** on the work. Inspect the [release directory](../../capabilities/catalogue/games.md#read-a-game-work-and-its-editions), then open the exact record to check platform, version and language. Track that release separately. | Directory filters describe the returned release window. Follow its continuation. A second platform in a work description supplies no release identity. |
 | Resume or correct | Open **Current session** beside the release. Verify the title, change the recorded minutes and use the original request on an uncertain response. Return with Back. Change the shelf state independently. | An entry can remain paused with an active session. A value of zero is a measurement. Completing a session and marking an entry Played are separate choices. |
-| Remember a finish | **Play log** opens the selected title's history when there is no direct session. Open **All release sessions** for [profile discovery](../../library/progress-discovery.md), including sessions without a tracked row. | Profile history starts a separate query. It retains neither shelf filters nor an assumption that every played entry has measured time. |
+| Remember a finish | **Play log** opens the selected title's history when there is no direct session. Open **All release sessions** for [profile discovery](../../capabilities/library/progress-discovery.md), including sessions without a tracked row. | Profile history starts a separate query. It retains neither shelf filters nor an assumption that every played entry has measured time. |
 
 The [shelf adapter](../../../apps/web/src/library/shelf/entries-read.ts) consumes the
 [existing response](../../../services/kernel/src/library/personal-routes.ts) and the

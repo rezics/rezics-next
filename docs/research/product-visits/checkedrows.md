@@ -1,6 +1,6 @@
 # Which two logs will the reader receive?
 
-[Current contract](../../knowledge/research-table.md#send-selected-columns)
+[Current contract](../../capabilities/knowledge/research-table.md#send-selected-columns)
 
 **Choose Checked records for an agreed list of sources.** A reader asks for
 the logs numbered `00017` and `00018`. The researcher checks the first in

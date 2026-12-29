@@ -1,6 +1,6 @@
 # Check the second visit
 
-Use fictional records and a fresh temporary [Research table](../../../docs/knowledge/research-table.md#keep-a-working-table).
+Use fictional records and a fresh temporary [Research table](../../../docs/capabilities/knowledge/research-table.md#keep-a-working-table).
 Download an edited copy before leaving. The last two exercises use other tools.
 
 ## A substitute on Sunday
@@ -35,7 +35,7 @@ went back in different parcels. Both parcels arrived.
 
 ## A deck with a changed back
 
-Open the [four sleeved cards](sleeves.research-table.json). [Compare](../../../docs/knowledge/research-table.md#compare-a-revised-spreadsheet)
+Open the [four sleeved cards](sleeves.research-table.json). [Compare](../../../docs/capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 the [first revision](sleeves-first.csv) by **Source or page**. Verify all
 five column assignments. Inspect the counts in **Edit record**. Review
 the changes before applying.

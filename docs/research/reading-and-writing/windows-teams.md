@@ -1,6 +1,6 @@
 # Can the next owner find and maintain the same runbook on Windows?
 
-[Current contract](../../knowledge/access.md#when-a-contributor-leaves)
+[Current contract](../../capabilities/knowledge/access.md#when-a-contributor-leaves)
 
 **Ask the successor to find the page again and perform the next review.** A working link
 alone leaves three questions open. Who can renew a verification? Who can change access?
@@ -188,20 +188,20 @@ with both IDs to return to 21. These are caller observations, without a live wor
    inspects a candidate and checks the document, revision and digest before accepting it.
    With the same first 240 characters, open the actual page to inspect the changed step.
    This local filter cannot answer which team documents Sam must review.
-2. **Change access.** In the [test-only collaboration pilot](../../knowledge/access.md#private-notebook-collaboration-pilot)
+2. **Change access.** In the [test-only collaboration pilot](../../capabilities/knowledge/access.md#private-notebook-collaboration-pilot)
    an owner uses [Manage collaborators](../../../apps/web/src/knowledge/notebook-collaboration-panel.tsx).
    Look up Sam's exact handle, confirm Editor and check the private link as Sam. Follow
    **More** across direct and Realm grants. Leaving a Realm ends that route, while
    an independent account grant can survive. Conversely, removing a direct grant can
    leave Realm access intact. The [collaboration route](../../../apps/web/src/knowledge/notebook-collaboration-route.tsx)
    allows Editor revisions but denies publication. A successful save proves neither
-   ownership nor review. The [selected public revision](../../knowledge-workspaces.md#writer-and-reader-experience)
+   ownership nor review. The [selected public revision](../../capabilities/knowledge/README.md#writer-and-reader-experience)
    can remain unchanged after a draft edit.
 3. **Follow the notebook owner.** Now make Rin the owner of the whole notebook. The
    [grant command](../../../services/kernel/src/content/knowledge-collaboration-access.ts)
-   accepts Reader, Editor or removal. The [notebook](../../knowledge/objects.md#objects-and-authority)
+   accepts Reader, Editor or removal. The [notebook](../../capabilities/knowledge/objects.md#objects-and-authority)
    stays with its account. Membership loss and account erasure have different effects.
-   Owner erasure closes access and removes grants. [Transfer](../../knowledge/references.md#copy-and-portable-export)
+   Owner erasure closes access and removes grants. [Transfer](../../capabilities/knowledge/references.md#copy-and-portable-export)
    copies or exports a chosen revision. It cannot move responsibility for the original.
 
 **Open decision.** If a team needs continuity after the owning account goes away,
@@ -218,7 +218,7 @@ Only mark the handoff complete after Sam can reopen the same page, receive the n
 and act on it. If access ends first, keep private text out of results and leave the handoff
 unresolved.
 
-For the [existing pilot](../../knowledge-workspaces-acceptance.md#private-collaboration-pilot),
+For the [existing pilot](../../capabilities/knowledge/knowledge-workspaces-acceptance.md#private-collaboration-pilot),
 put an independent grant beyond the first 20 roles. Remove the Realm membership, retry
 the save, then revoke the direct role and retry again. Repeat with Rin as notebook owner
 and compare leaving the Realm with erasing the account in an isolated fixture. Use separate

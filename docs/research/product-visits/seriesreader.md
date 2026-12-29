@@ -1,6 +1,6 @@
 # Which link lets the class continue after the lower gauge?
 
-[Current contract](../../knowledge/public-notebooks.md#read-and-cite-one-note)
+[Current contract](../../capabilities/knowledge/public-notebooks.md#read-and-cite-one-note)
 
 **Send the ordered link when the next reading is part of the assignment.**
 The second of three publications repeats “The recorder stopped at midnight.”

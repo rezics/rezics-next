@@ -11,7 +11,7 @@ counter mutex and native account-state share bind bounded immutable-key coverage
 the same operational client and contain locators only.
 
 The [operational executor](../operational.ts) supports the Collection members GET exception in
-[dynamic Collections](../../../../../docs/library/dynamic-collections.md). It persists derived
+[dynamic Collections](../../../../../docs/capabilities/library/dynamic-collections.md). It persists derived
 preparation records and durable work intents. An admitted [History registration](../../history/docs/members.md)
 also writes the original and its position in `operational-work/v1`. The partition position stays
 unchanged. The operation writes no command receipt, domain event, grant, resource header, outbox

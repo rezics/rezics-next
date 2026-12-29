@@ -186,7 +186,7 @@ The [seeded reviewed Person journey](../../../test/semantic/journey-identity-mer
 currently reaches committed mapping and Search acknowledgments. The installed Library participant refuses
 the unresolved owner handoff. Personal originals remain intact. A public redirect and survivor read can
 already succeed, while the authorized operation remains pending and other callers lack the result.
-Successful publication still requires the [Library seal](../../../../../docs/library/lifecycle.md#native-identity-expected-effects).
+Successful publication still requires the [Library seal](../../../../../docs/capabilities/library/lifecycle.md#native-identity-expected-effects).
 
 The SAME version-1 `library-private-follow-counts` identity participant covers ALL six member/entry/label/session/
 copy/output canonical drivers, directory/candidates/support, first apply, follows/totals, OLD withdrawal/NEW add,
@@ -198,7 +198,7 @@ rows. No per-fact witness/copy or required legacy canonical_source_fact write is
 Support per `(canonical target,follower)` changes totals at 0-to-1/1-to-0; derived data stays in target home and
 stored follows in source home. Legitimate first apply versus gate installation is serialized in the same native
 transaction; stale delivery rereads current source, account eligibility and mapping. Complete prior effect custody,
-crash/replay and terminal no-resurrection remain required. [Private follow counts](../../../../../docs/library/private-follow-counts.md)
+crash/replay and terminal no-resurrection remain required. [Private follow counts](../../../../../docs/capabilities/library/private-follow-counts.md)
 owns that store. Missing native adapters/locators cannot supply a noData ACK.
 
 Core OP is the actual `command/operational.ts:runOperationalTransaction` and `enqueueIntent`, with native fencing

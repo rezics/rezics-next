@@ -34,5 +34,5 @@ Start with [build and development](development.md), [browser integration](develo
 The [component catalogue](development.md#explore-vault-in-storybook) uses fictional records.
 Check actual storage, recovery and device behavior through the [acceptance journeys](../../docs/areas/vault.capabilities.md).
 
-[Vault behavior](../../docs/vault.md) · [Client API](../../packages/vault/src/client.ts) ·
+[Vault behavior](../../docs/capabilities/vault.md) · [Client API](../../packages/vault/src/client.ts) ·
 [Sync service](../../services/vault/README.md)

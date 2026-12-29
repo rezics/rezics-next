@@ -1,12 +1,12 @@
 # Private loan review
 
-The native [loan contract](../../../../docs/library/loans.md) owns permissions, dates, receipts, cursor order and
+The native [loan contract](../../../../docs/capabilities/library/loans.md) owns permissions, dates, receipts, cursor order and
 copy/person disclosure. Web projects the supplied page once, in its native order, with one selected operation and
 one retained command intent. It neither resolves identities nor invents a return permission for an unavailable copy.
 
 ## Private name search
 
-[Find by name](../../../../docs/library/loans.md#finding-returns-by-name) is an in-memory visit under
+[Find by name](../../../../docs/capabilities/library/loans.md#finding-returns-by-name) is an in-memory visit under
 the admitted open Loans page. Use one `readLoansCurrent` window at a time, starting with no cursor,
 direction or cutoff. Match a normalized, case-insensitive substring of each disclosed name, folding
 whitespace. A concealed label is never searchable. Typing sends no requests. Store no name in the
@@ -92,7 +92,7 @@ context stays explicit; concealed people have no guessed identity or destination
 
 ### Choosing a deadline across pages
 
-Follow [the reading group](../../../../docs/library/loans.md#planning-a-reading-group). Project
+Follow [the reading group](../../../../docs/capabilities/library/loans.md#planning-a-reading-group). Project
 shortcuts and relative day counts from the accepted Gregorian UTC boundary. Focus that day in an
 empty Calendar without selecting it. Omit shortcuts outside 0001–9999. Choosing a predicate starts
 one native first page. Preserve it through More and exact review. A cutoff on an exact return link can
@@ -106,7 +106,7 @@ a transport retry distinct from that restart and from retrying an uncertain comm
 
 ### Reviewing calendar events
 
-[Calendar handoff](../../../../docs/library/loans.md#taking-due-dates-to-a-personal-calendar) uses
+[Calendar handoff](../../../../docs/capabilities/library/loans.md#taking-due-dates-to-a-personal-calendar) uses
 the current Open filters. Read one 20-row window on opening and per page change. The first selected
 loan stays in memory when the reader finds loan 21. Keep one window and up to 100 explicit choices,
 each with a title of at most 120 UTF-16 code units. A rejected cursor offers the first page.
@@ -123,7 +123,7 @@ freeze later changes. Never store the selection in a URL or send event title dra
 
 ### Comparing a saved return with an open loan
 
-[Returning one of two copies](../../../../docs/library/loans.md#returning-one-of-two-copies) starts failing
+[Returning one of two copies](../../../../docs/capabilities/library/loans.md#returning-one-of-two-copies) starts failing
 when the reader closes the first receipt. Previously the old due day reappeared and changing rows
 discarded the result. Retain one receipt per changed row in this accepted page only. A mismatch in
 owner state, Copy, Loan, next revision or requested result keeps the attempt uncertain. An extension

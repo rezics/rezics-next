@@ -1,6 +1,6 @@
 # Would the same release clear both requirements?
 
-[Current contract](../../benchmarks.md#decision-sheet)
+[Current contract](../../capabilities/benchmarks.md#decision-sheet)
 
 Use the **Decision sheet** for two known releases when a reader needs to explain
 which requirements matter and revisit the same published observations. Keep the

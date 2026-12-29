@@ -1,8 +1,8 @@
 # Native owner fact invalidation prerequisite
 
-[Owner predicates](../../../../docs/library/owner-queries.md),
-[Library and Continue](../../../../docs/library/README.md) and
-[filtered-list cost](../../../../docs/search/filtered-list-cost.md#cost) own the consumer requirements.
+[Owner predicates](../../../../docs/capabilities/library/owner-queries.md),
+[Library and Continue](../../../../docs/capabilities/library/README.md) and
+[filtered-list cost](../../../../docs/capabilities/search/filtered-list-cost.md#cost) own the consumer requirements.
 This interface supplies private native invalidation metadata only. It activates no query, Continue,
 Source2a public projection, source factory or prepared result, and proves no dynamic/profile API outcome.
 

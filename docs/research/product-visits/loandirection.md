@@ -1,6 +1,6 @@
 # Who gives the copy back?
 
-[Current contract](../../library/loans.md)
+[Current contract](../../capabilities/library/loans.md)
 
 River lends me a blue cloth copy of *The Little Prince*. I lend River the
 paperback with a red bookmark. The edition, name, start day and even the deadline

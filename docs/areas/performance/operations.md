@@ -6,7 +6,7 @@
 Choose a real operation, such as reading a discussion or recovering a private
 Collection. Follow the route through every producer that can inspect, reject,
 write or publish something on the caller’s behalf. A handler returning one
-page can still scan a tenant’s history. Establish [who can finish](../../architecture.md#bounded-operations)
+page can still scan a tenant’s history. Establish [who can finish](../../architecture/scale.md#bounded-operations)
 before choosing a counter. For example, a visitor searching an unlisted Collection can be denied
 the curator's preparation path. Move the only match just beyond the direct budget. Identify the
 visitor's next authorized step and trace it to delivery. A cheap refusal would pass a cost-only check.
@@ -18,12 +18,12 @@ visitor's next authorized step and trace it to delivery. A cheap refusal would p
    byte limits, and all nested callers. Account for authorization, lookahead,
    rejected rows, rereads, aliases, locks, retries, cascade work, receipts,
    rollback and subsequent projections.
-2. Derive the work **before** measurement using [architecture’s growth variables](../../architecture.md#first-release-growth).
+2. Derive the work **before** measurement using [architecture’s growth variables](../../architecture/scale.md#first-release-growth).
    State what is constant, what requires index descent and what grows with
    admitted input or changes. Include per-step and total costs. If every candidate needs inspection
    and a step examines at most `b`, even an ideal visit takes at least `ceil(n / b)` steps. Check
    that against round trips, expiry and storage. Include competing visits and pending cleanup.
-   Apply the [service and recovery bounds](../../architecture.md#can-the-algorithm-keep-up) to
+   Apply the [service and recovery bounds](../../architecture/scale.md#can-the-algorithm-keep-up) to
    the same input. A bounded worker can fall behind even while every request succeeds.
 3. Link each operation to its native check and expected behavior. Exercise
    denial, genuine absence, hidden data, deep continuation, replay and
@@ -43,7 +43,7 @@ for all applicable surfaces.
 
 ### Price a data model
 
-Apply the [storage decisions](../../architecture.md#choose-the-data-model) at the point where
+Apply the [storage decisions](../../architecture/scale.md#choose-the-data-model) at the point where
 the plan branches. Vary each source of amplification separately.
 
 - **Graph read.** One root has 25 neighbours. Each has one further neighbour. Keep the same
@@ -57,7 +57,7 @@ the plan branches. Vary each source of amplification separately.
   Collection order. Compare a private sort with reading a shared order and probing membership.
   Reverse the skew by putting one member at the end of the ranked catalogue. Price misses,
   the first unconsumed row and changes to both orders, including concurrent withdrawal.
-  In the [name-order example](../../search/filtered-list-cost.md#complete-collection-visits)
+  In the [name-order example](../../capabilities/search/filtered-list-cost.md#complete-collection-visits)
   the seek is bounded. The same page still fails the full read budget. Draw every trip between
   stores in call order, including the proofs repeated after each return.
 - **Book write.** Compare one label with the same Book plus a word count and one existing
@@ -117,7 +117,7 @@ Verify projection updates and authorization separately.
 
 ## Follow costs across module boundaries
 
-[Architecture](../../architecture.md#modules-and-boundaries) separates a
+[Architecture](../../architecture/scale.md#modules-and-boundaries) separates a
 domain’s decisions from the adapters performing real work. An isolated test
 can verify the decision and preserved inputs. Follow that with the installed
 native path, including failed attempts and nested work. Adapter composition

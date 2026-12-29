@@ -2,7 +2,7 @@
 
 [Facet discovery](docs/facets.md) passes through [page admission](facet-discovery-runtime.ts),
 [native operations](facet-discovery-operations.ts) and [Search storage](facet-discovery-storage.ts).
-The [shared Search budgets](../../../../docs/search/filtered-list-cost.md#budgets) own the limits.
+The [shared Search budgets](../../../../docs/capabilities/search/filtered-list-cost.md#budgets) own the limits.
 The estimates below distinguish the cost of reading a prepared value page from building it.
 
 ## One common page

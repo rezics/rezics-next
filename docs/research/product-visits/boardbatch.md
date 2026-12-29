@@ -1,6 +1,6 @@
 # Which crossings did I just cite?
 
-[Current contract](../../knowledge/research-table.md#change-several-statuses)
+[Current contract](../../capabilities/knowledge/research-table.md#change-several-statuses)
 
 **Use the local research table when one reader can identify the records to change.**
 A footnote cites two ships’ logs. Three sources have the title

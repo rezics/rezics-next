@@ -1,6 +1,6 @@
 # Which gate for the last boat?
 
-[Current contract](../../zones/reading.md#find-a-passage-in-a-guide)
+[Current contract](../../capabilities/zones/reading.md#find-a-passage-in-a-guide)
 
 **Group by the link a guest can open. Within each group, let the reader
 choose a particular mention.** In a local field school guide I added six

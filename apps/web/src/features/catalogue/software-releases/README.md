@@ -116,7 +116,7 @@ the remaining rows usable.
 ## Finding an alternative
 
 On an ordinary Global release, **Find alternatives** starts with the task. The prepared reader
-needs the existing [Search grants](../../../../../../docs/scope.md) including Advanced Search for
+needs the existing [Search grants](../../../../../../docs/products/scope.md) including Advanced Search for
 a platform condition. A closed gate leaves the ordinary Compare path intact. Search release text
 and optionally require one distribution platform disclosed by this release. OS and licence entries
 stay in the dialog for review. They never silently remove incomplete candidates. The same application

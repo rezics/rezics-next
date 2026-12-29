@@ -88,7 +88,7 @@ Wikidata wikidata-6 composes the complete cited candidate with the actual bundle
 
 ## Identity, citations and media boundary
 
-Caller context supplies existing subject IDs and resolved references; source IDs and titles never resolve identity. Statements cite the source record and required field occurrence. Without a bound subject or available media, conversion may return only a deferred cover intent. It never fetches bytes or invents a media ID. The importer owns media admission, publication, replay and takedown; see the [importer media contract](../../services/importer/docs/bangumi.md#cover-acquisition-and-media) and [deletion policy](../../docs/deletion.md).
+Caller context supplies existing subject IDs and resolved references; source IDs and titles never resolve identity. Statements cite the source record and required field occurrence. Without a bound subject or available media, conversion may return only a deferred cover intent. It never fetches bytes or invents a media ID. The importer owns media admission, publication, replay and takedown; see the [importer media contract](../../services/importer/docs/bangumi.md#cover-acquisition-and-media) and [deletion policy](../../docs/capabilities/accounts/deletion.md).
 
 ## Cost derivation
 

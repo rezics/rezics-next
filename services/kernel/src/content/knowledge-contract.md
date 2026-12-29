@@ -34,7 +34,7 @@ One page reads its limit plus one summary, without table bodies or a count of th
 The cursor binds the reader, client, scopes, authentication and partition epochs and page size.
 Edits leave the ordering key intact. Restart for newer creations or a stale cursor.
 
-One explicit open, create or revision processes one [v1 table](../../../../docs/knowledge/research-table.md#file-and-work-limits)
+One explicit open, create or revision processes one [v1 table](../../../../docs/capabilities/knowledge/research-table.md#file-and-work-limits)
 of at most 3 MiB and 200 ordered records. The shape and cross-field checks match file import.
 An answer must fit its defined field, and a saved view cannot filter a missing property.
 References are inert coordinates. Resolving one requires a separate authorized read.
@@ -290,12 +290,12 @@ in the list. Resume after the last returned match on result overflow or the last
 overflow, even with no matches. Bind the cursor to the selector, address, source notebook and limit.
 Reject a changed source structure, anchor epoch or live target head as stale. Each request takes its
 own snapshot. Source edits can change matches between reads, including behind the cursor.
-[Live links in Notes](../../../../docs/knowledge/references.md#live-links-to-this-page) describes the
+[Live links in Notes](../../../../docs/capabilities/knowledge/references.md#live-links-to-this-page) describes the
 separate source and target checks before a writer relies on an occurrence.
 
 ### Trash and restore lifecycle
 
-[Access and lifecycle](../../../../docs/knowledge/access.md#access-and-lifecycle) owns the product contract.
+[Access and lifecycle](../../../../docs/capabilities/knowledge/access.md#access-and-lifecycle) owns the product contract.
 Native `documents/{id}:trash` and `:restore` require expected structure revision and lifecycle generation. They lock
 the notebook then the keyed document and authorize current ownership/retention before receipts. Trash updates the
 selected root immediately; current ancestor eligibility conceals every descendant without walking it. Leaf restore

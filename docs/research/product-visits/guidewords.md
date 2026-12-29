@@ -1,6 +1,6 @@
 # What does the link promise?
 
-[Current contract](../../zones/configuration.md#rename-or-remove-a-path)
+[Current contract](../../capabilities/zones/configuration.md#rename-or-remove-a-path)
 
 **Review the words and the destination together. Let the author decide whether
 to change either.** A walking club replaced a bus shelter stop with Market

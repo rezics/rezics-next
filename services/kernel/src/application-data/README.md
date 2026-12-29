@@ -1,7 +1,7 @@
 # Private Application Data
 
-Players can keep selected [Launcher records](../../../../docs/launcher/cloud-sync.md) on more than one
-computer. They can also save progress for an [enrolled browser game](../../../../docs/launcher/player-services.md#games-that-request-saves).
+Players can keep selected [Launcher records](../../../../docs/capabilities/launcher/cloud-sync.md) on more than one
+computer. They can also save progress for an [enrolled browser game](../../../../docs/capabilities/launcher/player-services.md#games-that-request-saves).
 The [installed client](../../../../packages/client/README.md) provides separate operations for each.
 
 ## Authority and ownership
@@ -27,7 +27,7 @@ checks current authority. All responses use private, no-store caching. Error res
 
 ## Selected Website data
 
-[Sync across devices](../../../../docs/accounts/device-sync.md) uses
+[Sync across devices](../../../../docs/capabilities/accounts/device-sync.md) uses
 [own-account operations](sync.ts) with a closed [area list](../../../../packages/operations/src/account-sync.ts).
 The [store](sync-store.ts) maps each literal to a separate namespace by replacing hyphens
 with underscores and adding the `sync_` prefix. No client-supplied namespace or owner
@@ -103,7 +103,7 @@ A read returns the journal or null, its generation and revision, and current wri
 the journal against both counters. A null replacement clears the singleton namespace under the same lock.
 The new generation invalidates old clients even if a later record reaches the previous revision. Launcher
 credentials, Atlas editors and Realm roles cannot grant access to a player's journal. Clearing a namespace
-preserves the others. See [World atlases](../../../../docs/atlas.md) for consent and recovery.
+preserves the others. See [World atlases](../../../../docs/capabilities/places/atlas.md) for consent and recovery.
 
 ## Browser game saves
 

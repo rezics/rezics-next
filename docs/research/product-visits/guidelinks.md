@@ -31,7 +31,7 @@ source. The ferry example uses fictional REZICS data.
 
 ## What should survive a change?
 
-Use the localized primary path from [Find in guide](../../zones/reading.md#find-a-passage-in-a-guide).
+Use the localized primary path from [Find in guide](../../capabilities/zones/reading.md#find-a-passage-in-a-guide).
 Show the path beside the heading, page title and guide name. Someone checking
 the same two titles can see which branch to choose before opening it. A profile
 editor confirms one of five public links. The recommendation follows changes

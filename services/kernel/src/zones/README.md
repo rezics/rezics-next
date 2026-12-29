@@ -1,7 +1,7 @@
 # Zone runtime integration
 
-[Zones](../../../../docs/zones.md), [membership](../../../../docs/zone-membership.md) and
-[filtered lists](../../../../docs/filtered-lists.md) own behavior. The [native site journey](page-user-case-contract.md) describes
+[Zones](../../../../docs/capabilities/zones/README.md), [membership](../../../../docs/capabilities/zones/zone-membership.md) and
+[filtered lists](../../../../docs/capabilities/search/filtered-lists.md) own behavior. The [native site journey](page-user-case-contract.md) describes
 which assertions need a published page, a direct Subject or an independently authorized Collection.
 
 Zone resource create, configure, publish, current-owner reads, mutation and platform hold/purge/takedown go through
@@ -56,7 +56,7 @@ menu. Its UUID traversal cannot reorder the list. Retained pages bind to the key
 must obtain fresh observations. Larger catalogues continue through native streaming. A reservation that
 cannot cover the next operation yields readiness without a partial document.
 
-After final confirmation, the [configured Hero list](../../../../docs/zones/reading.md#hero-statistics) can carry `zoneStatistic: { count, relation: 'exact' }`.
+After final confirmation, the [configured Hero list](../../../../docs/capabilities/zones/reading.md#hero-statistics) can carry `zoneStatistic: { count, relation: 'exact' }`.
 Books count the whole authorized selection across the complete NAME population, even when only a preview
 is displayed. Editions require a saved disjunct covering the type, an exhausted rank and a current canonical
 summary for every original. Each response obtains fresh proof. Streaming unions, page lengths and retained
@@ -121,8 +121,8 @@ for expired or incompatible tokens. The Zone reader restarts that stale token on
 Missing current summaries are unavailable, never omitted. TypeList membership and `zoneObservedReadKey` stay in
 that same runtime so Search does not import Zones and restricted observations cannot leak into a global Search
 dispatch. Generated OpenAPI and the installed client remain promotion outputs. The native Subject GET design is
-owned by [Zones](../../../../docs/zones.md#routes-and-native-declarations) and
-[Zone membership](../../../../docs/zone-membership.md).
+owned by [Zones](../../../../docs/capabilities/zones/README.md#routes-and-native-declarations) and
+[Zone membership](../../../../docs/capabilities/zones/zone-membership.md).
 
 Native takedown and release (`:takedown`, `:releaseTakedown`) withhold and restore exact configuration pointers
 under `moderation:takedown`; configuration edits rebind live decisions to moved elements and retain superseded or
@@ -136,7 +136,7 @@ time and captured primary-owner evidence. The Zone CAS saves its separate grant 
 until both stores complete, independently of
 [History receiving](../history/docs/zones.md#zone-receipts-outbox-events-and-current-closure-boundary). The ordinary
 record authority remains unchanged. Zone cleanup follows the
-[adopted branch contract](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
+[adopted branch contract](../../../../docs/capabilities/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
 Native, growth and browser acceptance for six-surface walks, source publication, privacy repair, withholding,
 purge, account cleanup and default-world outcomes remain unproved; helper setup and type evidence do not establish
 them. Full Content order-scope and History durable-work composition remain open.

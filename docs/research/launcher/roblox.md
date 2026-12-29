@@ -1,14 +1,14 @@
 # What would bring a Roblox player back to Launcher?
 
-[Current contract](../../launcher/player-services.md)
+[Current contract](../../capabilities/launcher/player-services.md)
 
 Consider a Friday group choosing between [DOORS](https://www.roblox.com/games/6516141723/DOORS),
 [Pressure](https://www.roblox.com/games/12411473842/Pressure) and a local Minecraft installation.
 One Roblox Player handles the first two. The player wants to put DOORS in both Friday and
 Finish later, keep a note for each game and find the agreed game again next week.
 
-[Workspaces](../../launcher/workspaces.md) and collections already organize games across providers.
-Once the group agrees on a game, it still needs a destination. The [server browser](../../launcher/game-servers.md)
+[Workspaces](../../capabilities/launcher/workspaces.md) and collections already organize games across providers.
+Once the group agrees on a game, it still needs a destination. The [server browser](../../capabilities/launcher/game-servers.md)
 lets players compare published addresses for games such as Minecraft Java. A REZICS server
 Subject can outlive a change of address. A saved local copy preserves the endpoint a player reviewed.
 Roblox manages access to its own sessions. This browser has no Roblox session feed or join adapter.
@@ -49,14 +49,14 @@ The licence links identify each tagged repository's primary licence. This compar
 | Task | Contract | Implementation | Exposed today | Evidence and gap |
 | --- | --- | --- | --- | --- |
 | Open a publisher's game | [External play](../../../apps/web/src/features/catalogue/game-reader/README.md#playing-and-getting-a-game) | [Link selection](../../../apps/web/src/features/catalogue/game-reader/external.ts) | [Web game reader](../../../apps/web/src/features/catalogue/game-reader/reading/external.tsx) shows eligible destinations and their hosts. | [Selection cases](../../../apps/web/tests/game-reader.test.ts) cover disclosure. Opening the link establishes no play session. |
-| Choose a server | [Server records](../../catalogue/games.md#index-a-multiplayer-server) | [Public search](../../../packages/launcher-core/src/plugins/server-catalogue.ts) and [extension lists](../../launcher/extension-sdk.md#contribute-a-server-list) | [Servers](../../../apps/launcher/src/plugins/game-servers/index.tsx) supports address review, local saves and Minecraft Java Quick Play. | [Acceptance cases](../../areas/launcher.capabilities.md#desktop-jobs) distinguish a game launch from a confirmed join. |
-| Pin games and tools | [Workspaces](../../launcher/workspaces.md) | [Game and tool references](../../../packages/launcher-contract/src/library.ts) | [Desktop workspace](../../../apps/launcher/src/renderer/workspaces.tsx) and [palette](../../launcher/command-palette.md) | [Restart cases](../../../apps/launcher/src/renderer/workspace-model.test.ts) cover both kinds. The [reader](../../../apps/launcher/src/renderer/workspace-model.ts) drops other keys on reload. |
-| Open an installed tool | [Installed tools](../../launcher/creative-tools.md) | [Reviewed executable](../../../packages/launcher-core/src/creative-tools.ts) | Add tool saves a shortcut. Open starts it without project arguments. | [File replacement fixture](../../../packages/launcher-core/test/creative-tools.test.ts) uses Linux executables. Studio on Windows remains unverified. |
-| Review time | [Activity](../../launcher/activity.md) | [Completed sessions](../../../packages/launcher-core/src/plugins/game-footprints.ts) | Optional local capture for linked games, separate private upload. | [Host evidence](../../launcher/host-evidence.md) covers export. One running Player can span both games. |
+| Choose a server | [Server records](../../capabilities/catalogue/games.md#index-a-multiplayer-server) | [Public search](../../../packages/launcher-core/src/plugins/server-catalogue.ts) and [extension lists](../../capabilities/launcher/extension-sdk.md#contribute-a-server-list) | [Servers](../../../apps/launcher/src/plugins/game-servers/index.tsx) supports address review, local saves and Minecraft Java Quick Play. | [Acceptance cases](../../areas/launcher.capabilities.md#desktop-jobs) distinguish a game launch from a confirmed join. |
+| Pin games and tools | [Workspaces](../../capabilities/launcher/workspaces.md) | [Game and tool references](../../../packages/launcher-contract/src/library.ts) | [Desktop workspace](../../../apps/launcher/src/renderer/workspaces.tsx) and [palette](../../capabilities/launcher/command-palette.md) | [Restart cases](../../../apps/launcher/src/renderer/workspace-model.test.ts) cover both kinds. The [reader](../../../apps/launcher/src/renderer/workspace-model.ts) drops other keys on reload. |
+| Open an installed tool | [Installed tools](../../capabilities/launcher/creative-tools.md) | [Reviewed executable](../../../packages/launcher-core/src/creative-tools.ts) | Add tool saves a shortcut. Open starts it without project arguments. | [File replacement fixture](../../../packages/launcher-core/test/creative-tools.test.ts) uses Linux executables. Studio on Windows remains unverified. |
+| Review time | [Activity](../../capabilities/launcher/activity.md) | [Completed sessions](../../../packages/launcher-core/src/plugins/game-footprints.ts) | Optional local capture for linked games, separate private upload. | [Host evidence](../../capabilities/launcher/host-evidence.md) covers export. One running Player can span both games. |
 
-The connected [Library source reader](../../launcher/library-sources.md#choose-and-read-sources)
+The connected [Library source reader](../../capabilities/launcher/library-sources.md#choose-and-read-sources)
 can already show a REZICS Collection and open linked installations. A player who has only a public
-game link has no installation to select. The [extension contract](../../launcher/plugin-architecture.md)
+game link has no installation to select. The [extension contract](../../capabilities/launcher/plugin-architecture.md)
 leaves new launch actions with the host. A layout change alone would lose the link on restart.
 
 ## Further experiments for Roblox
@@ -69,7 +69,7 @@ leaves new launch actions with the host. A layout change alone would lose the li
    a moved destination after review.
 2. **Prepare for the session.** Offer the selected game's guide and an already reviewed tool
    such as OBS together. Show what will open and keep the tool independent if the game fails.
-   An [agent](../../launcher/commands.md#player-reviewed-agent-commands) could propose a batch of
+   An [agent](../../capabilities/launcher/commands.md#player-reviewed-agent-commands) could propose a batch of
    public shortcuts and flag duplicates for review. Applying the same approved batch twice should
    leave one copy of each shortcut. These actions would require new host support.
 3. **Return to a creator project.** For a different audience, try a Work entry for a local place

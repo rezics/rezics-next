@@ -1,6 +1,6 @@
 # Which printing did I open this answer from?
 
-[Current contract](../../catalogue/community.md#subject-discussion-and-questions)
+[Current contract](../../capabilities/catalogue/community.md#subject-discussion-and-questions)
 
 Keep the printing as a hint for this visit. Give a second reader the exact reply revision alone.
 These choices diverge as soon as two printings share a title and a single discussion.

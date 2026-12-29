@@ -47,7 +47,7 @@ Trace one private entry from its active slot through clear, Undo and collection.
   clear/Undo fresh order, denied/CAS/replay/overflow rollback and terminal no-resurrection, with three-scale
   owner/entry/history captures. The entry lifecycle checks below cover clear/Undo fresh order, rejected/replayed
   envelopes and live-slot contention. They do not establish every state writer or the terminal graph obligation.
-  [Filtered lists](../../../../docs/filtered-lists.md) retains ownership of filter-plan numeric budgets.
+  [Filtered lists](../../../../docs/capabilities/search/filtered-lists.md) retains ownership of filter-plan numeric budgets.
 
 ## Book shelf pages
 
@@ -57,7 +57,7 @@ Trace one private entry from its active slot through clear, Undo and collection.
   two observations of one owner entry key, no other filters or cursor, and at most one FULL
   presentation. Failure to present that row cannot prove absence. The optional `expectedState`
   clear condition compares the locked entry in the existing transaction and binds its receipt.
-- Bound: [Books by work](../../../../docs/library/reading-shelf.md) spends one Everything request
+- Bound: [Books by work](../../../../docs/capabilities/library/reading-shelf.md) spends one Everything request
   and up to six exact Subject reads, six outgoing relation pages, six copy pages and six session
   pages. Explicit selection replaces Everything with up to six exact status reads. Comparison
   reads a selected Subject, its optional outgoing page and work, one inverse page of four

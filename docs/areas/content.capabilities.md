@@ -3,7 +3,7 @@
 Follow [one Book](content/books.md) from a private draft to a published
 chapter, then [discuss it](#threads-and-boards), [review it](#ratings-and-reviews) and
 [check a decision](#moderation-reports-appeals). Use [the Content brief](content.md)
-to identify the owner and [public scope](../scope.md#public-systems) for availability.
+to identify the owner and [public scope](../products/scope.md#public-systems) for availability.
 
 For every case record the actual publication, audience and revision. Check with another
 reader and repeat after permission changes. Keep the author’s receipt, the current head and
@@ -147,7 +147,7 @@ Only compatible boards can be compared. A placement cannot change the Subject’
 
 Publish an [interactive map](../../apps/web/src/threads/subject-boards/maps.md) and locate
 a Subject in the drawing and list. Check spoiler layers, current links, original Post access
-and the exact selected drawing revision. For a [world atlas](../atlas.md#acceptance),
+and the exact selected drawing revision. For a [world atlas](../capabilities/places/atlas.md#acceptance),
 combine two protected sources. Follow a building entrance and an event across Posts and a
 chapter, then revoke each source independently. Compare pinned and current links. Keep notes,
 goals, runs and personal choices out of public views. Include competing edits, offline return,
@@ -209,7 +209,7 @@ independently of catalogue shelves.
 
 ## Home and discovery
 
-Compare a guest and an owner on [Home](../feeds.md). Check one bounded mixed stream with
+Compare a guest and an owner on [Home](../capabilities/community/feeds.md). Check one bounded mixed stream with
 public discovery, eligible recent activity from Following and the person’s Continue rows.
 Kinds, Realms and Contexts select candidates. The reader should not receive one section per
 source. Compare a recently followed item, an older one outside 30 days and more than 2,000
@@ -381,7 +381,7 @@ decision events. Repeat after changing preferences or withdrawing access.
 
 ## Conversation publication
 
-Use an [existing exchange](../conversations.md) with two speakers, two direct answers to the
+Use an [existing exchange](../capabilities/knowledge/conversations.md) with two speakers, two direct answers to the
 same prompt, one reply addressed to a different participant, an omitted turn and one model
 mentioned only as a topic. The reader should be able to compare the answers without sending
 a message or invoking a model.
@@ -416,10 +416,10 @@ a message or invoking a model.
    isolation and an independent copy already forked. The command receipt and event contain
    no transcript.
 
-Check [native limits](../conversations.md#kernel-contract) of 2 MiB, 2,000 messages, 128
+Check [native limits](../capabilities/knowledge/conversations.md#kernel-contract) of 2 MiB, 2,000 messages, 128
 participants and 64 distinct Subjects. A draft list examines at most 33 entries and a Subject
 list at most 13 candidates. Keep publisher, independent reader and agent observations separate.
-The [Knowledge acceptance cases](../knowledge-workspaces-acceptance.md#first-release-scenarios)
+The [Knowledge acceptance cases](../capabilities/knowledge/knowledge-workspaces-acceptance.md#first-release-scenarios)
 own the wider private notebook and publication journey.
 
 [Import](../../packages/document/tests/conversation-import.test.ts) ·

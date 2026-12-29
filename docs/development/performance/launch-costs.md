@@ -86,7 +86,7 @@ Charge Access, revision counts, status reads, retries and governance occupancy t
 [Export](../../../apps/web/src/sitemap/export.ts) checks its 2,000-family and 20-request step
 limits after each page. At 1,000 items per page with short URLs, use these capacities.
 
-| Families per item | Shards per page | [Flat index](../../seo.md#sitemaps) capacity before other feeds |
+| Families per item | Shards per page | [Flat index](../../capabilities/search/seo.md#sitemaps) capacity before other feeds |
 | ---: | ---: | ---: |
 | 1 | ½ | 100 million items |
 | 4 | 2 | 25 million items |

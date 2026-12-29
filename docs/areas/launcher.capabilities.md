@@ -1,13 +1,13 @@
 # Launcher capability acceptance inventory
 
-The [Launcher brief](launcher.md) and [workbench](../launcher/workbench.md) define the player journeys. Record
+The [Launcher brief](launcher.md) and [workbench](../capabilities/launcher/workbench.md) define the player journeys. Record
 the commit, package digest, OS and runtime for every release check. Local fixtures never prove a service
 or game vendor accepted a real account.
 
 ## Desktop jobs
 
 Run `bun run --cwd apps/launcher <selector>` from the root after installing locked dependencies.
-Run [desktop checks](../launcher/native-checks.md) sequentially. They share a build directory.
+Run [desktop checks](../capabilities/launcher/native-checks.md) sequentially. They share a build directory.
 
 | Actor and fixture | Selector | Remaining evidence |
 | --- | --- | --- |
@@ -20,13 +20,13 @@ Run [desktop checks](../launcher/native-checks.md) sequentially. They share a bu
 | A player chooses offline or mock sign-in, launches twice with a reviewed load order and keeps the library after mock expiry. | `verify:desktop` and `src/renderer/launcher-mode.test.tsx` | Installed Windows game, save restore, account switch and reconnect. |
 | A new user starts the unpacked production executable offline twice and opens the Minecraft add menu. | `verify:package` after `package:windows` | Installer, shortcuts, protocol registration and removal. |
 | A player organizes games, detaches instances, switches layout, runs a contributed command and recovers a disabled provider. | `verify:library` | Personal library and Steam artwork cache at scale. |
-| A reader imports two novels, edits routes, catalog and launch presets, backs up and restores saves. | `verify:novels` and [`verify:renpy`](../launcher/native-checks.md#restore-a-real-renpy-checkpoint) | Patched edition, external saves and installed Windows game. |
+| A reader imports two novels, edits routes, catalog and launch presets, backs up and restores saves. | `verify:novels` and [`verify:renpy`](../capabilities/launcher/native-checks.md#restore-a-real-renpy-checkpoint) | Patched edition, external saves and installed Windows game. |
 | A player creates isolated instances, selects an account and manages local JARs, ZIPs and YSM. | `verify:minecraft` | Licensed play, packs, shader renderer and model loading in-game. |
 | A developer opens docked DevTools and edits CSS and React while retaining a draft. Unrelated HTTP clients cannot load source. | `verify:desktop` and `verify:live` | Physical keys and focus on Windows. |
 
 ## Host and author jobs
 
-Run `bun test` with the repository-relative selectors below. See the [native guide](../launcher/native-checks.md)
+Run `bun test` with the repository-relative selectors below. See the [native guide](../capabilities/launcher/native-checks.md)
 for packaged CLI runs and opt-in public metadata checks.
 
 | Task and observation | Test files | Remaining evidence |
@@ -48,14 +48,14 @@ bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-sch
 Use [compiler placement](../development/compiler-check-placement.md) for SQL-backed entrypoints. A refusal
 leaves the corresponding acceptance open. The [schema unit](../../services/kernel/test/application-data/contract.test.ts)
 checks the wire shape independently. It cannot establish persisted data, self-only authorization, erasure
-or replay. The [sync inventory](../launcher/cloud-sync.md) tracks each remaining data class.
+or replay. The [sync inventory](../capabilities/launcher/cloud-sync.md) tracks each remaining data class.
 
 ## Surface coverage
 
 | Surface | In scope | Open evidence or reason for exclusion |
 | --- | --- | --- |
 | Electron renderer and main | Library, Extensions, game details, IPC, first use, Overlay settings, DevTools and isolated profiles | Installed Windows package and actual OS focus remain open. |
-| Host CLI and agents | Discovery, import, inspection, development watch, file review, command execution, mod changes and explicit sync | Separate stdio MCP servers handle author fixtures and [player-reviewed VN plans](../launcher/agent-sdk.md#review-a-visual-novel-with-a-local-agent). Neither can execute arbitrary host commands. |
+| Host CLI and agents | Discovery, import, inspection, development watch, file review, command execution, mod changes and explicit sync | Separate stdio MCP servers handle author fixtures and [player-reviewed VN plans](../capabilities/launcher/agent-sdk.md#review-a-visual-novel-with-a-local-agent). Neither can execute arbitrary host commands. |
 | Overlay | Contributed panels, existing bridge and settings | The [Windows qualification script](../../apps/overlay/tools/qualify-windows.ps1) needs a visible native window, WebView2 and real shortcuts. Hidden checks leave the sidecar off. |
 | Kernel and typed client | Typed private Application Data and Launcher settings | Settings are private. There is no anonymous or administrator write journey. Local game operations need no Kernel route. |
 | REZICS Web and mobile | Web Library handoff and account preferences | No new extension management or mobile UI ships here. Public discovery of external plugin releases remains open. |
@@ -85,7 +85,7 @@ replace [installed Windows checks](../../apps/launcher/README.md).
   branch on two PCs. Installed Windows and Linux evidence is separate from source acceptance.
 - Website and Kernel own game save consent and storage. Check exact requester and account, read-only
   access, denial, disconnect, stale writes, quota, deletion and an independent second game. Keep
-  deployment admission closed until configured separately. [User journey](../launcher/player-services.md)
+  deployment admission closed until configured separately. [User journey](../capabilities/launcher/player-services.md)
 
 ## Interruption and recovery
 

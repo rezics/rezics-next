@@ -4,7 +4,7 @@ Access decides which Accounts and public fields can enter Search. Search combine
 records with other kinds, applies the query and rechecks current disclosure.
 A profile can be reachable by ID and absent from discovery.
 
-- [Search conditions](../../../../docs/search/conditions.md) and [facets](../../../../docs/search/facets.md)
+- [Search conditions](../../../../docs/capabilities/search/conditions.md) and [facets](../../../../docs/capabilities/search/facets.md)
   own the public query and counts.
 - [Maintenance](account-discovery-maintenance.md) owns delivery, changes of authority, recovery
   and the evidence required for a full population.

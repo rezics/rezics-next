@@ -1,6 +1,6 @@
 # Which links will a guide edit break?
 
-[Current contract](../../zones/configuration.md#rename-or-remove-a-path)
+[Current contract](../../capabilities/zones/configuration.md#rename-or-remove-a-path)
 
 **Review local references in the Zone draft, then test the saved main paths as a guest.**
 A walking club retires its station meeting point. The home page still sends walkers

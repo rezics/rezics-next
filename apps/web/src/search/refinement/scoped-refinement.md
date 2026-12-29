@@ -6,7 +6,7 @@ Combining these fields preserves the result population without sending Discovery
 to the Subject facet compiler. The `subjects:facets` route runs the shared Search scope admission with the verified
 actor, current reader, Access instance and request deadline before cursor or native producer work. Its response DTO and
 opaque per-property continuation remain owned by
-[Public facet discovery](../../../../../docs/search/facets.md).
+[Public facet discovery](../../../../../docs/capabilities/search/facets.md).
 
 Collection facets use the installed service-bound Search Scope candidate and current-membership interfaces. Search
 prepares canonical values from the complete authorized Collection population and rechecks the same scope, contributor,

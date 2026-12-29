@@ -2,17 +2,17 @@
 
 Search indexes public projections, plans bounded queries and checks the source owners again before
 returning results. An index row nominates a candidate. The current owner decides whether it can be
-shown. Start with the [product contract](../../../../docs/search/README.md) for what readers can ask
+shown. Start with the [product contract](../../../../docs/capabilities/search/README.md) for what readers can ask
 and [Web Search](../../../../apps/web/src/search/README.md) for navigation and recovery.
 
-For catalogue changes, price [First, Next and exhaustion](../../../../docs/search/filtered-list-cost.md#budgets).
+For catalogue changes, price [First, Next and exhaustion](../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
 For a common Book title, follow [the winner after 1,000 matches](docs/cost-filters.md#scored-book-literals).
 Keep the [creation and discovery workload](../../../../docs/development/performance/product-serving.md#when-to-reopen-capacity-work)
 fixed when attributing contention to a reader, writer or publisher.
 
-For [search within one Collection](../../../../docs/search/sources.md#search-within-one-collection),
+For [search within one Collection](../../../../docs/capabilities/search/sources.md#search-within-one-collection),
 trace [the guest case](../../../../docs/areas/search.capabilities.md#guest-collection-search)
-and [the cost of a complete visit](../../../../docs/search/filtered-list-cost.md#complete-collection-visits).
+and [the cost of a complete visit](../../../../docs/capabilities/search/filtered-list-cost.md#complete-collection-visits).
 
 ## Follow a request
 
@@ -54,7 +54,7 @@ and [the cost of a complete visit](../../../../docs/search/filtered-list-cost.md
 ## Cost
 
 Measure the operation and every dispatched child, including unsuccessful attempts. Use the
-[shared budgets](../../../../docs/search/filtered-list-cost.md#budgets) with the applicable work below.
+[shared budgets](../../../../docs/capabilities/search/filtered-list-cost.md#budgets) with the applicable work below.
 
 - [Search, facets, rating phases, continuation and disclosure](docs/cost-queries.md)
 - [Scope and prepared filters](docs/cost-filters.md)

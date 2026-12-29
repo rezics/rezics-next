@@ -3,14 +3,14 @@
 ## Outcome
 
 A person can open games and installed software from one local library, organize overlapping
-[workspaces](../launcher/workspaces.md) and return to a preferred view without changing what each app can do.
+[workspaces](../capabilities/launcher/workspaces.md) and return to a preferred view without changing what each app can do.
 A player can start with a disconnected computer, import a local game and manage it without a REZICS account.
 The same workbench handles demanding games such as Minecraft Java. Players can replace parts of their
 workspace and add a new game's loader without waiting for a Launcher upgrade. A person or agent can build,
 test, share and improve that support. Another player can use it without an agent or developer tools.
 
-The [Launcher owner contract](../launcher.md) defines shared UI, plugins, game support, data custody and
-distribution. [The six stages](../launcher/workbench.md#delivery-stages) connect local use to community
+The [Launcher owner contract](../capabilities/launcher/README.md) defines shared UI, plugins, game support, data custody and
+distribution. [The six stages](../capabilities/launcher/workbench.md#delivery-stages) connect local use to community
 distribution. [Game qualification](launcher.capabilities.md#stock-game-qualification) covers visual novels
 and Minecraft Java.
 
@@ -25,7 +25,7 @@ and Minecraft Java.
 - A local player can keep the game list visible, filter and sort a cover grid, import Steam and standalone
   games, and create manual or dynamic collections. A provider's collection can offer its own actions.
   Detaching an instance survives restart without changing launchability, save history or other memberships.
-- An independent author can use the [SDK](../launcher/extension-sdk.md) to add game support. A second author
+- An independent author can use the [SDK](../capabilities/launcher/extension-sdk.md) to add game support. A second author
   can target that game with a separate loader, change its rules, test on fixtures and ship a portable package.
   A player can review the source, change an enabled mod, reorder a list, recover a configuration and disable
   either provider. An invalid update, script error or missing provider leaves the local library usable.
@@ -70,7 +70,7 @@ and Minecraft Java.
   and move a portable backup to another local installation. Tests preserve unrelated worlds, instances
   and files across restore and interruption.
 
-- A player can follow a disclosed [external release](../launcher/player-services.md), review one
+- A player can follow a disclosed [external release](../capabilities/launcher/player-services.md), review one
   protected run of a compatible portable game and resume a reviewed local save on a second installation.
   A separately registered browser game can request scoped slot access. Denial, revocation, conflicting
   versions, an unavailable sandbox and missing cloud access preserve ordinary play and private data.
@@ -91,9 +91,9 @@ and Minecraft Java.
 
 ## Scope
 
-The [capability inventory](../launcher/workbench.md#capabilities-and-gaps) distinguishes usable features,
-unfinished platform work and the next verification for each. The [native sync plan](../launcher/cloud-sync.md)
-owns portable data classes. [Public scope](../scope.md) still governs access to online services.
+The [capability inventory](../capabilities/launcher/workbench.md#capabilities-and-gaps) distinguishes usable features,
+unfinished platform work and the next verification for each. The [native sync plan](../capabilities/launcher/cloud-sync.md)
+owns portable data classes. [Public scope](../products/scope.md) still governs access to online services.
 
 ## Ownership and verification
 
@@ -119,6 +119,6 @@ Services and a licensed Java account to verify sign-in, world entry and a second
 follow their own approval and distribution rules.
 
 A connected release also needs an admitted Auth issuer and Kernel. Follow the
-[device flow](../accounts/clients.md#launcher-device-authorization), the [two-computer journey](../launcher/cloud-sync.md#acceptance)
-and [extension discovery](../launcher/marketplace.md) against the installed application. Public service exposure
+[device flow](../capabilities/accounts/clients.md#launcher-device-authorization), the [two-computer journey](../capabilities/launcher/cloud-sync.md#acceptance)
+and [extension discovery](../capabilities/launcher/marketplace.md) against the installed application. Public service exposure
 and release qualification retain their own decisions.

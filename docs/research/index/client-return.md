@@ -1,6 +1,6 @@
 # Where can I get back to my work?
 
-[Current contract](../../product-entries.md#choose-the-right-owner)
+[Current contract](../../products/entries.md#choose-the-right-owner)
 
 You left a note open, checked a second translation or edited a file elsewhere.
 Start with [a Browser tab](#find-the-tab-with-the-new-count), [a download](#return-to-a-downloaded-chapter),
@@ -8,7 +8,7 @@ Start with [a Browser tab](#find-the-tab-with-the-new-count), [a download](#retu
 [a reading copy](#choose-what-a-reader-gets), [a checklist](#continue-a-checklist-in-source)
 or [a manuscript](#keep-your-place-in-a-manuscript).
 These comparisons use public manuals, source and local examples.
-Check [release scope](../../scope.md) before relying on a particular host.
+Check [release scope](../../products/scope.md) before relying on a particular host.
 
 ## Find the tab with the new count
 

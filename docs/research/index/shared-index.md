@@ -1,10 +1,10 @@
 # Can a software release use the same index as a book?
 
-[Current contract](../../architecture.md#reusing-the-common-index)
+[Current contract](../../architecture/scale.md#reusing-the-common-index)
 
 2026-12-14 · Reviewed at `cfd91e21fe482` with bundled catalogue `1.0.21`.
-[Architecture](../../architecture.md#reusing-the-common-index) owns the decision.
-[First public scope](../../scope.md#public-systems) owns availability.
+[Architecture](../../architecture/scale.md#reusing-the-common-index) owns the decision.
+[First public scope](../../products/scope.md#public-systems) owns availability.
 
 A person should be able to find a screen reader by a shared Concept, distinguish its versions, rate
 one release and discuss a review of that release. This checks whether the index can carry meaning from
@@ -45,10 +45,10 @@ Concept and saying what a Concept stands for are different claims from assigning
 
 | User action | Evidence in the inspected revision | What remains to demonstrate |
 | --- | --- | --- |
-| Classify the release in the Wiki | Concept and ConceptScheme have identities. A tag points to a Concept. A [private or local assignment](../../library/labels.md) has its own owner. | Select a cited statement on the exact release. Read it back independently, then find it with the same Concept ID in another language. Check the application and sibling release separately. |
+| Classify the release in the Wiki | Concept and ConceptScheme have identities. A tag points to a Concept. A [private or local assignment](../../capabilities/library/labels.md) has its own owner. | Select a cited statement on the exact release. Read it back independently, then find it with the same Concept ID in another language. Check the application and sibling release separately. |
 | Rate the release | [Rating](../../../services/kernel/src/rating/votes.ts) resolves a [Semantic Subject](../../../services/kernel/src/semantic/adapters/rating-votes.ts). The [standard question](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/rating/migrations/20261026175811_rating_votes.sql) asks about a work. The schema also permits a release question. | The inspected vote preflight checks units and resolves a target. It does not establish which questions apply to that type. Verify that a release question can be used and that an incompatible question cannot contaminate the work score. Check vote change, clear and separate [populations](../../../services/kernel/src/rating/docs/votes.md#questions-votes-and-populations). |
 | Review in a Realm and reply | [Content](../../../services/kernel/src/content/commands.ts) fixes one Subject on a review. The [live review lookup](../../../services/kernel/src/content/live-review-read.sql) includes author and place. A review can cite a vote revision. A reply belongs to the thread. | Read the same review from its home and [Subject feed](../../../services/kernel/src/content/discussions-contract.md#subject-community-feed). Change the vote without silently rewriting the citation. Restrict the place and recheck both paths. |
-| Find through a Zone and save in Library | [Zones](../../zones.md) govern presentation. A [copy profile](../../../packages/definitions/docs/authoring.md#library-profiles) describes holdings. [Search](../../search/conditions.md#one-request-and-configured-kinds) separates public projections from private producers. | When those sources are admitted, find the same release through the Zone and an authorized private view. Saving it must leave another account's hits, counts and order unchanged. A static route gives no evidence of enumeration. |
+| Find through a Zone and save in Library | [Zones](../../capabilities/zones/README.md) govern presentation. A [copy profile](../../../packages/definitions/docs/authoring.md#library-profiles) describes holdings. [Search](../../capabilities/search/conditions.md#one-request-and-configured-kinds) separates public projections from private producers. | When those sources are admitted, find the same release through the Zone and an authorized private view. Saving it must leave another account's hits, counts and order unchanged. A static route gives no evidence of enumeration. |
 
 **One interface loses the distinction.** [Realm question management](../../../apps/web/src/ratings/question-management/page.tsx)
 offers work, release, episode and character questions. In the [review composer](../../../apps/web/src/threads/review-vote-read.ts),
@@ -74,7 +74,7 @@ projection and a complete empty result. Only the last establishes absence.
 
 After the independent reads above, correct the tag and delay delivery of the earlier event. Then withdraw
 the cited fact while a copy is stale. Check positive and negative results, order, counts and visible
-evidence against [current disclosure](../../filtered-lists.md#meaning-and-indexed-observations).
+evidence against [current disclosure](../../capabilities/search/filtered-lists.md#meaning-and-indexed-observations).
 An older delivery must never restore withdrawn information. The sibling release and unrelated private
 holding should remain intact. Measure publication work per edit, recovery time and the number of owners
 requiring manual repair. These checks would expose the operational cost of sharing a fact across surfaces.

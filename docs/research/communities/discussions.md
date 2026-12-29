@@ -17,7 +17,7 @@ Compare the relationship between a work, its discussion, the individual post and
   distinguishes listed identifiers and local licence references. Recommendation: preserve authored text and the
   recorded licence through edits; keep Content's existing identifier/`LicenseRef` subset, without a relicensing UI.
 - [ActivityPub §6.4](https://www.w3.org/TR/activitypub/#delete-activity-outbox) permits tombstones in references
-  and absence responses. Adopted [deletion](../../deletion.md), retention and disclosure policy wins: retain the
+  and absence responses. Adopted [deletion](../../capabilities/accounts/deletion.md), retention and disclosure policy wins: retain the
   30-day author undo window, immediate account-erasure rules and existing status codes. Federation stays outside this work.
 
 The shared pattern is stable reply/revision identity with separately controlled availability. Applying it costs

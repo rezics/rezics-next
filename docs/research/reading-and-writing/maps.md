@@ -4,7 +4,7 @@
 
 Reviewed 2026-12-13. Public manuals, product listings and indexed controls describe the interactions below.
 No signed-in walkthrough or storage audit was performed. The [Post map contract](../../../apps/web/src/threads/subject-boards/maps.md)
-and [world atlas](../../atlas.md) own the REZICS decisions.
+and [world atlas](../../capabilities/places/atlas.md) own the REZICS decisions.
 
 ## What an author needs
 

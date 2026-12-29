@@ -1,9 +1,9 @@
 # Publishing the REZICS Handbook
 
-[How REZICS works](../../docs/README.md) opens at [docs.rezics.com](https://docs.rezics.com/).
+[How REZICS works](../../docs/README.md) opens at [handbook.rezics.com](https://handbook.rezics.com/).
 The site serves [repository development](../../docs/development/documentation.md#write-for-a-change).
-The [engineering reference](../../docs/reference.md) links product decisions to code and verification.
-The [product guide](../../docs/products/index.md) describes the interfaces used in those journeys.
+The [engineering reference](../../docs/engineering/README.md) links product decisions to code and verification.
+The [product map](../../docs/products/README.md) describes the interfaces used in those journeys.
 
 ## Tool application
 
@@ -18,12 +18,13 @@ a concrete publication failure. Keep the existing checks in a requested publicat
   The site publishes every tracked Markdown file under `docs/`, [Contributing](../../CONTRIBUTING.md),
   engineering guides in workspaces, examples, scripts, tools, interface studies and fixture notes.
   Begin each engineering article with a single H1. It supplies the title in the directory and search.
-- **Follow a journey.** Put the instructions in [products](../../docs/products/index.md).
-  Set a short title and description in YAML frontmatter. Assign the page to a group in
-  [the menu](src/products.ts) and link it from a relevant journey. Moving a menu entry leaves
-  its public URL intact. Keep existing public paths when reorganizing a topic.
+- **Describe a product.** Add the task to its [product directory](../../docs/products/README.md).
+  Use a heading or a title in YAML frontmatter. Link the visit, owner and first missing step.
+  The [sidebar](src/navigation.ts) follows the directory tree. Section links in the repository
+  homepage determine its order. Each README opens its folder. Put old published addresses
+  in the [redirects](public/_redirects) when moving a page.
 - **Explain the evidence.** Put a comparison under [research](../../docs/research/README.md).
-  Its first link leads to the current owner in Git and the [topic directory](https://docs.rezics.com/engineering/research/#reports).
+  Its first link leads to the current owner in Git and the [topic directory](https://handbook.rezics.com/research/#reports).
   Use [performance guides](../../docs/development/performance/README.md) to explain how to measure a workload.
   Keep raw work files outside Git.
 
@@ -32,13 +33,11 @@ sends code, data, line references, legal notices and agent downloads to the sour
 Each link needs a tracked target. Include the filename for a document or a trailing slash for a directory.
 **View source on GitHub** opens the revision used to build that page.
 
-[Starlight navigation](https://starlight.astro.build/guides/sidebar/) can group guides independently
-of their directories. The [collection](src/content.config.ts) keeps studies, interface reference material
-and acceptance evidence out of default search while leaving them directly readable.
-[Pagefind ranking](https://pagefind.app/docs/ranking/) and [content weights](https://pagefind.app/docs/weighting/)
-prioritize engineering titles and source contracts. [Result titles](https://pagefind.app/docs/metadata/)
-distinguish area briefs, contracts and product guides with the same name. Clear the content cache on static
-builds so links across untouched articles also use the revision being published.
+For example, `docs/products/guides/books.md` opens at `/products/guides/books/`.
+Module guides stay with their code and appear in [Engineering](../../docs/engineering/README.md).
+The [collection](src/content.config.ts) keeps studies, interface references and detailed acceptance
+evidence in their own directories. [Search titles](src/Title.astro) identify the owning section.
+Clear the content cache on static builds to refresh revision links across untouched articles.
 
 ## Match the applications
 
@@ -72,8 +71,10 @@ directory. The [site setting](astro.config.ts) supplies canonical links and the 
 ## Publish manually
 
 [Deploy handbook](../../.github/workflows/handbook-deploy.yml) uploads only `apps/handbook/dist/`.
-A push, merge or pull request never starts the workflow. The [static Worker](cloudflare.config.ts)
-serves permanent redirects to article URLs and a Starlight error page with HTTP 404 for missing pages.
+A push to `dev` that changes documentation, Handbook or its build inputs publishes automatically.
+The [static Worker](cloudflare.config.ts) uses `handbook.rezics.com` as its canonical host.
+Keep the previous domain available for existing links until it has a new owner.
+Missing articles return HTTP 404.
 
 Open **Actions → Deploy handbook → Run workflow** and select `dev`. Check **Build and check the handbook
 without uploading to Cloudflare** for a credential-free preview. Leave it unchecked to deploy. The workflow
@@ -81,7 +82,7 @@ checks product and engineering pages, the 404 page, redirects, search files and 
 After activation it compares the live pages, search metadata and sitemap with the built files.
 
 For a local rehearsal, build first, then run `bun scripts/publish-static-worker.ts handbook --dry-run`
-from the repository root. See [static Worker releases](../../docs/development/README.md#static-worker-releases)
+from the repository root. See [static Worker releases](../../docs/operations/README.md#static-worker-releases)
 for the environment, domain and rollback procedures.
 
 After publishing, follow the module map from the home page. Search for Benchmarks, open its contract

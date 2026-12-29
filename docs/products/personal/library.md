@@ -11,7 +11,7 @@ Open **Books** to find something to read. Open **My Library** to return to your 
 shelves or manage your follows. [Feeds](feeds.md) can put updates from those works and
 authors on Home.
 
-Bringing your shelf from [StoryGraph or Goodreads](../../library/import-goodreads.md)?
+Bringing your shelf from [StoryGraph or Goodreads](../../capabilities/library/import-goodreads.md)?
 In **Library → Import**, review edition matches and choose which private details to keep.
 Select **Record dated readings in History** to count past finishes in your reports.
 
@@ -37,7 +37,7 @@ Use [Continue](progress.md) to resume actual reading. Adding an edition creates 
 
 ## Compare editions and choose what to read next
 
-Open **My Library → Books by work**. Use [**Pick a book**](../../library/reading-choice.md)
+Open **My Library → Books by work**. Use [**Pick a book**](../../capabilities/library/reading-choice.md)
 to compare suggestions or **View all editions** to compare versions. From a book, choose
 **My editions and reading history**. Check the language and format before changing a plan.
 Select **Progress** to find earlier readings or **Owned copies** to inspect your copies.
@@ -82,7 +82,7 @@ on loan and this is a second copy, choose **Add another copy** and save its loca
 If a complete lookup finds no edition, **Add edition or release** opens a new tab
 with the ISBN. Choose the book by title and **Check existing publications** first.
 An edition may already exist without that ISBN. Opening the tab saves nothing.
-[Adding an edition](../../catalogue/releases.md#independently-identified-publications)
+[Adding an edition](../../capabilities/catalogue/releases.md#independently-identified-publications)
 requires separate permission. Return to the scanner tab to continue.
 
 For software, record the version and where you got it. A mod on another store can appear

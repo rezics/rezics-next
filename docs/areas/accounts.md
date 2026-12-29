@@ -12,10 +12,10 @@ Use [account acceptance](accounts.capabilities.md) to choose the checks for a ta
 ## Done when
 
 - **Sign in and recover.** A human can register, sign in, authorize a device, step up, review sessions
-  and recover without a password under the [protection policy](../accounts/sign-in.md#passwordless-accounts-and-device-approval).
+  and recover without a password under the [protection policy](../capabilities/accounts/sign-in.md#passwordless-accounts-and-device-approval).
   A suspended account cannot establish or continue a session.
 - **Connect an app.** The publisher can register a test client, request review, publish it and retire it.
-  Another person can approve, decline or disconnect [Sign in with REZICS](../accounts/clients.md#sign-in-with-rezics)
+  Another person can approve, decline or disconnect [Sign in with REZICS](../capabilities/accounts/clients.md#sign-in-with-rezics)
   independently of private API access. The person can review and withhold optional identity fields
   and one book's reading status, or stop either category without ending sign-in.
 - **Manage trust.** A member can test a private organization client. Current owners with management
@@ -32,17 +32,17 @@ Use [account acceptance](accounts.capabilities.md) to choose the checks for a ta
   while cleanup is running.
 - **Control personal data.** Change preferences, download selected private data and follow deletion
   across all participating stores. Old authority stops working immediately. Retained public
-  contributions disclose only the attribution allowed by [deletion policy](../deletion.md).
+  contributions disclose only the attribution allowed by [deletion policy](../capabilities/accounts/deletion.md).
 
 ## Scope
 
-[Public scope](../scope.md#public-systems) governs availability. A native operation, a developer
+[Public scope](../products/scope.md#public-systems) governs availability. A native operation, a developer
 listing or a successful fixture cannot grant exposure. Test restricted paths under explicit grants.
 Unreleased adapters have no acceptance obligation solely because operation discovery can list them.
 
 ## Ownership
 
-[Accounts policy](../accounts.md) owns identity, delegation, consent, publication of identities and
+[Accounts policy](../capabilities/accounts/README.md) owns identity, delegation, consent, publication of identities and
 preferences. The [module manifest](../architecture/modules.json) assigns these implementation boundaries.
 
 - Accounts owns [Auth](../../services/auth/README.md), the Auth contract, [Access](../../services/kernel/src/access/README.md),

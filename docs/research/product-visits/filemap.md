@@ -18,7 +18,7 @@ step visible when it matters, even for a familiar filename.
 Bangumi publishes [a list of collected works](https://github.com/bangumi/api/blob/65d29cff2331e08c0110d30d515f7f1b6488f845/open-api/v0.yaml#L1054-L1090)
 and [episode marks for one work](https://github.com/bangumi/api/blob/65d29cff2331e08c0110d30d515f7f1b6488f845/open-api/v0.yaml#L1215-L1269).
 The two responses describe different things. In REZICS the
-[collection review](../../library/import-bangumi.md) takes a prepared
+[collection review](../../capabilities/library/import-bangumi.md) takes a prepared
 `rezics.bangumi-collection.v1` file. A raw list response is insufficient.
 Use an active tracking session for episode marks. Choosing a route never
 requests data from Bangumi.

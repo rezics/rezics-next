@@ -43,7 +43,7 @@ import or hosted conversion was performed.
 
 The [one-page editor](../../../apps/web/src/knowledge/notebook-page-import.tsx)
 can format a single draft but drops link destinations from formatted text.
-[Backup restore](../../knowledge/references.md#restore-authoring-files) can
+[Backup restore](../../capabilities/knowledge/references.md#restore-authoring-files) can
 remap an entire graph atomically. It requires an admitted REZICS backup and
 a separate grant. A Markdown folder supplies neither native identities nor a
 reason to change that grant.

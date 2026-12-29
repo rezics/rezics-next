@@ -1,6 +1,6 @@
 # Request-only Realm and Collection conditions
 
-This editor implements the request-only resource operands owned by [universal search conditions](../../../../docs/search/conditions.md). It does not define another filter grammar or evaluate authorization in the browser.
+This editor implements the request-only resource operands owned by [universal search conditions](../../../../docs/capabilities/search/conditions.md). It does not define another filter grammar or evaluate authorization in the browser.
 
 ## Adopted resource journey
 

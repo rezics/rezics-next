@@ -1,7 +1,7 @@
 # Products inside the main site
 
 Start with the reason someone returns. Use the [route inventory](route-inventory.md) to find the
-entry points and [public scope](../../docs/scope.md) to check what is available to whom. The
+entry points and [public scope](../../docs/products/scope.md) to check what is available to whom. The
 questions below guide design review. They describe the experience to aim for across those entries.
 A family can have several products, and several products can share an address.
 
@@ -34,7 +34,7 @@ map. Choose the preview, ordering and resume action for that unit. A mixed Colle
 curator-defined order.
 
 Look inside existing pages for products that have no independent route. For example,
-[the asset library](../../docs/asset-library.md) uses a Library query parameter,
+[the asset library](../../docs/capabilities/library/asset-library.md) uses a Library query parameter,
 [game saves](../../apps/web/src/settings/game-save-settings.tsx) live under Settings and
 [a software release](../../apps/web/src/open-source-market) has its own project view. Check the
 entry, the user's recurring task and recovery before deciding whether it needs separate navigation.
@@ -50,7 +50,7 @@ object that prompted it. Its controls and recovery belong to that job.
 | [Representation requests](../../apps/web/src/account-verification/README.md) | Prove which person or organization a member represents and check what visitors see. | [Open an approved request](https://storybook.rezics.com/?path=/story/pages-account-settings--verification-approved). Check the public identity separately, including when it still refers to an earlier application. |
 | [Following](../../apps/web/src/library/following-reading/mixed-reading.md) | Read discussions across a personal selection of Realms. | Choose four Realms. Return after one becomes private. A saved selection can identify the set, while current access determines what can be read. |
 | [Series](https://storybook.rezics.com/?path=/story/pages-subjects-literary-work--series) | Compare translations and formats within one volume. | Pick the first volume, find an English paperback among twelve editions, open it and return first to that selection and then to the volume. |
-| [Catalogue corrections](../../docs/catalogue/relationships.md#missing-related-work) | Create a missing work while documenting a relationship. | [Return with a new candidate](https://storybook.rezics.com/?path=/story/catalogue-missing-related-work--create-and-return). The editor can decline it without losing the citation or submitting the relation. |
+| [Catalogue corrections](../../docs/capabilities/catalogue/relationships.md#missing-related-work) | Create a missing work while documenting a relationship. | [Return with a new candidate](https://storybook.rezics.com/?path=/story/catalogue-missing-related-work--create-and-return). The editor can decline it without losing the citation or submitting the relation. |
 | [Account activity](../../apps/web/src/inbox/README.md) | Understand which contributions earned a particular achievement. | [Open a notice](https://storybook.rezics.com/?path=/story/account-activity--inbox) from Unread, inspect the exact achievement version and return with the filter intact. |
 | [Uploaded media](../../apps/web/src/media/own-inventory/README.md) | Identify an upload by its use before removing it. | [Open the discussion](https://storybook.rezics.com/?path=/story/library-private-data-my-uploaded-media--browse-uploads) for the second of two similar files. Return to that exact file. After an interrupted removal the next attempt must still refer to it. |
 

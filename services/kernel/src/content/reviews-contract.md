@@ -31,7 +31,7 @@ boards live in other partitions.
 ### Living review summaries
 
 `GET /v1/publication-places/{placeId}/review-summaries/{subjectId}` resolves the current Post for
-[Reviews](../../../../docs/catalogue/community.md#editorial-review-summaries). The place and canonical Subject
+[Reviews](../../../../docs/capabilities/catalogue/community.md#editorial-review-summaries). The place and canonical Subject
 identify a single selection. Omit an unreadable source just like an absent one. Fetch the exact returned
 revision for credits, body and citations, then confirm that the place still returns that revision.
 A changed source is absent until a fresh visit. No older revision substitutes for a withheld head.

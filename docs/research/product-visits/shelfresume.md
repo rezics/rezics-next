@@ -1,6 +1,6 @@
 # Three copies of Birds of Hollow Bay
 
-[Current contract](../../library/copies.md#find-changes-since-the-last-shelf-check)
+[Current contract](../../capabilities/library/copies.md#find-changes-since-the-last-shelf-check)
 
 The pencilled guide now has a stamp. The copy with the spare key has a new
 recorded location. The one with a loose map is still on the original shelf.

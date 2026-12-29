@@ -17,7 +17,7 @@ const areas: Record<string, string> = {
   scripts: 'Repository scripts',
 };
 function directoryGroup(id: string) {
-  const [, area, child, folder, module] = id.split('/');
+  const [area, child, folder, module] = id.replace(/^engineering\//, '').split('/');
   if (area === 'research' && child) return child.replaceAll('-', ' ');
   if (area === 'ref') return 'Interface studies';
   if (area === 'apps' || area === 'packages' || area === 'services') {
@@ -28,12 +28,12 @@ function directoryGroup(id: string) {
     if (child && folder) return `${areas[area] ?? area} · ${child.replaceAll('-', ' ')}`;
     return areas[area] ?? area;
   }
-  if (id.startsWith('engineering/development/performance/')) return 'Performance';
+  if (id.startsWith('development/performance/')) return 'Performance';
   return child ? (areas[area!] ?? area!.replaceAll('-', ' ')) : 'Contracts and directories';
 }
 const entries = (await getCollection('docs')).flatMap(({ id, data }) => {
-  if (!id.startsWith('engineering/')) return [];
   const kind = referenceKind(id);
+  if (section === 'pages' && !id.startsWith('engineering/')) return [];
   if (
     section === 'reports'
       ? kind !== 'research'

@@ -1,8 +1,8 @@
 # Comparing views of the same index
 
-[Current contract](../../entity-analysis.md)
+[Current contract](../../capabilities/catalogue/entity-analysis.md)
 
-A catalogue can show a directory, a summary and a record-level view of one admitted population. These examples informed [Index & Analytics](../../entity-analysis.md). The source and the way back matter in every view.
+A catalogue can show a directory, a summary and a record-level view of one admitted population. These examples informed [Index & Analytics](../../capabilities/catalogue/entity-analysis.md). The source and the way back matter in every view.
 
 ## Reviewed Cockpit surfaces
 

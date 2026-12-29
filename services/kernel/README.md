@@ -4,7 +4,7 @@ Kernel serves the main REZICS product API and runs its background work. Its modu
 request authorization, command receipts and a durable work runtime. Start with the API and database to inspect
 the service. Add a worker for queued operations, Auth for sign-in and OpenSearch for indexed discovery.
 
-[Product model](../../docs/product-model.md) · [Module dependencies](#product-modules) · [Operating guides](#commands) · [Configuration](#environment)
+[Product model](../../docs/products/model.md) · [Module dependencies](#product-modules) · [Operating guides](#commands) · [Configuration](#environment)
 · [Growth checks](#growth-checks) · [Cost by operation](#cost)
 
 Before choosing an algorithm, [follow one operation](../../docs/areas/performance/operations.md)
@@ -56,7 +56,7 @@ operations with their declared exposure, actions and rate limits. The [worker](s
 | Look up an indexed work or change a fact | [Semantic](src/semantic/README.md)                                                                 | Subject identity, types, statements and relations. [Content](src/content/README.md) supplies source documents and editions when present.                                                             |
 | Find candidates or measure relevance     | [Search](src/search/README.md)                                                                     | Index generations and projection checkpoints. The product owner still resolves current disclosure, summaries and freshness.                                                                          |
 | Read a collection, rating or publication | [Library](src/library/README.md), [Rating](src/rating/README.md), [Content](src/content/README.md) | These modules add member state, aggregate evidence or a selected publication to the indexed identity. They do not create an independent catalogue.                                                   |
-| Read a Benchmark or submit evidence      | [Benchmarks](../../docs/benchmarks.md)                                                             | [Reports](src/content/benchmark-reports/reads.ts) and task versions share [Subject checks](src/content/benchmark-shared/disclosure.ts). [Paid execution](#benchmark-providers) is optional.          |
+| Read a Benchmark or submit evidence      | [Benchmarks](../../docs/capabilities/benchmarks.md)                                                             | [Reports](src/content/benchmark-reports/reads.ts) and task versions share [Subject checks](src/content/benchmark-shared/disclosure.ts). [Paid execution](#benchmark-providers) is optional.          |
 | Admit a reader or grant a right          | [Access](src/access/README.md), [Community](src/community/README.md)                               | Auth supplies identity. Access checks current account state, client scope and resource permissions, including Realm roles.                                                                           |
 | Change state or deliver work             | [Commands](src/command/README.md), [Events](src/events/README.md), [Work](src/work/README.md)      | The native transaction binds changes, receipt and outbox. Relays and durable steps update projections under their own bounds. [History](src/history/README.md) owns shared retirement.               |
 

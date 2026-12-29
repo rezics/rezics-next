@@ -37,5 +37,5 @@ scopes, gate authority, object access and replay at execution. Native actions ca
 The Kernel records response privacy, raw input, custom reads and rate cost independently.
 `defineRateLimit` snapshots a family and a cost of one unit or the validated command count.
 
-The product owners define [progress recording](../../docs/library/progress-measures.md#record-and-correct),
-[Continue](../../docs/library/continue.md) and [Home and Following](../../docs/feeds.md).
+The product owners define [progress recording](../../docs/capabilities/library/progress-measures.md#record-and-correct),
+[Continue](../../docs/capabilities/library/continue.md) and [Home and Following](../../docs/capabilities/community/feeds.md).

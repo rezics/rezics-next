@@ -152,7 +152,7 @@ Account does not need the provider key or price configuration.
 
 Generate the Account Pages and Website bindings from the same release. Reloading a session
 cannot increase its consent. Sign in again after granting new scopes. Every charge still
-requires a [separate approval](../../docs/economy/inference.md#authorize-one-request).
+requires a [separate approval](../../docs/capabilities/economy/inference.md#authorize-one-request).
 An unsupported setting or a release missing the requested mount fails startup.
 
 Both enabled profiles register the separate first-party native client

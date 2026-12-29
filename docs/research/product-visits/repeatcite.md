@@ -1,6 +1,6 @@
 # Which parts of a book note can a writer reuse?
 
-[Current contract](../../catalogue/overview.md#chicago-print-book-notes)
+[Current contract](../../capabilities/catalogue/overview.md#chicago-print-book-notes)
 
 **Reuse the wording the writer has checked for this edition. Rebuild each
 note from its passage.** A page number, a lead-in such as “see also” and

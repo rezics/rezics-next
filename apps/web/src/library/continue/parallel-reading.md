@@ -85,7 +85,7 @@ a choice for that pair. Copy any unsaved wording before reloading an editor.
 5. Choose **Compare passages** on an imported pair or use the finder later.
    Opening checks the original sources again. An unavailable source leaves
    its reference, the note and any other readable side. Import creates no
-   bookmarks or access. A [Passage Notebook](../../../../../docs/library/passage-notebook.md)
+   bookmarks or access. A [Passage Notebook](../../../../../docs/capabilities/library/passage-notebook.md)
    restore with a new bookmark ID cannot replace the original.
 
 ## Disclosure and work

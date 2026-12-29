@@ -17,13 +17,13 @@ can reveal private interests or members-only material. Check the text before sha
   **Preview suggestions**. Keep this panel open. If your browser blocks copying, select the prompt manually.
   An external provider may retain text or charge you according to its terms.
 
-- **Use OpenAI with Wallet** appears for an optional [hosted request](../../../../docs/ai.md).
+- **Use OpenAI with Wallet** appears for an optional [hosted request](../../../../docs/capabilities/knowledge/ai.md).
   Inspect the prompt, account, price and maximum first. Only sending an approved quote
   can bill a Wallet. This path uses the same ticket and the same product validation.
 
 Check the draft and its preview before applying it. The model can suggest phrases to promote or demote,
 exceptions to demotion, required or excluded terms, percentage limits and variety. The same
-[eligibility and scoring rules](../../../../docs/feeds.md#how-ranking-works-today) govern Web and
+[eligibility and scoring rules](../../../../docs/capabilities/community/feeds.md#how-ranking-works-today) govern Web and
 Agent previews. Editing the rules clears the proposed order.
 The order applies to the reviewed items only. Later batches use the feed settings. The personal and device options
 require no REZICS model subscription or provider credential in REZICS.

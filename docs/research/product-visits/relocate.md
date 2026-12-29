@@ -1,6 +1,6 @@
 # Which twelve books went south?
 
-[Current contract](../../library/copies.md#move-checked-copies)
+[Current contract](../../capabilities/library/copies.md#move-checked-copies)
 
 A librarian found twelve books for the South bookcase over two pages at North.
 Several were copies of the same edition. The signed copy was out on loan and a

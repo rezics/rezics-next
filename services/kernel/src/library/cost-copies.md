@@ -17,7 +17,7 @@ recorded, cleared and unavailable states plus independent current editing advice
 capability on a released kind. A kind named physical remains unavailable without it.
 The [client contract](../../../../packages/client/src/copy-contracts.ts) carries both observations.
 [Web](../../../../apps/web/src/library/copies-page.tsx) checks the selected kind on creation and the returned
-editing advice on an existing Copy. The [Library contract](../../../../docs/library/copies.md#physical-copy-condition)
+editing advice on an existing Copy. The [Library contract](../../../../docs/capabilities/library/copies.md#physical-copy-condition)
 governs acceptance. Condition edits preserve loan and disposal authority through the original copy revision and command.
 
 Helpers inspect two fields and eight fixed values, with constant CPU/bytes and no pools, SQL, network or history
@@ -62,7 +62,7 @@ and restore authority. Check native costs, Financial composition and the Web jou
 - Growth check: `test/library/growth-personal-reads.test.ts`: `Copy read has constant rows and statements as copies grow`. Whole-read rows and statements stay constant and blocks stay logarithmic at scales 1, 4 and 16 as the reading account's copies, other accounts' copies in its partition and another partition, Access accounts, receipts, outbox and write-basis rows grow by 500 rows per population times scale.
 
 Owner detail alone additionally accepts `presentation=FULL`, independent of summary `view=FULL`.
-[Profile consumers](../../../../docs/library/profile-consumers.md#owner-copy-detail-and-current-status-advice)
+[Profile consumers](../../../../docs/capabilities/library/profile-consumers.md#owner-copy-detail-and-current-status-advice)
 owns the exact DTO, qualified current status advice and adopted kind/status provenance split.
 `copy-presentation.ts` reads each accepting kind/status release by exact digest. `copy-store-read.sql` reads one live
 owner row and private pins. `readPresentedCopy` renders inside before/final owner, principal/denial, partition,
@@ -87,7 +87,7 @@ Restore resolves kind/status independently. Whole-row
 
 ## Owned purchase summary
 
-The [private summary](../../../../docs/library/copies.md#how-you-got-a-copy) requires the first
+The [private summary](../../../../docs/capabilities/library/copies.md#how-you-got-a-copy) requires the first
 BASIC page for one Subject filtered only to owned copies. Each existing observation and recheck
 adds one [statement](copy-owned-purchase.sql) returning one row of two booleans. Its two
 `EXISTS` probes use `copy_account_subject_purchase` on route, account, Subject and answer,
@@ -146,7 +146,7 @@ platform and shelf selectors, fixed `(created_at, copy_id)` ascending order and 
 Timestamp and Copy ID remain a deterministic tie-breaker. A changed native basis is stale; a cursor from another account or predicate is invalid.
 Edits keep current-keyset behavior: a page is read from the current rows, not a hidden snapshot or a page-refill loop.
 
-The [Web ISBN visit](../../../../docs/library/copies.md#check-a-book-by-isbn) cannot
+The [Web ISBN visit](../../../../docs/capabilities/library/copies.md#check-a-book-by-isbn) cannot
 answer from the open inventory window. A matching Copy can be the 101st row or
 outside a selected location. One explicit ISBN lookup reads at most eight candidate
 Editions plus lookahead. Each pair on screen reads current public facts for at most

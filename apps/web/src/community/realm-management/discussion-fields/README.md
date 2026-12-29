@@ -96,7 +96,7 @@ Clear names, IDs and descriptions of unconfirmed Subjects, retaining the option 
 and rules. If a retry after an uncertain save returns 404, the first write may have succeeded.
 Reload the current fields to check. The editor never starts a replacement write from that draft.
 
-[Classification contract](../../../../../../docs/realm-classification.md) ·
+[Classification contract](../../../../../../docs/capabilities/community/realm-classification.md) ·
 [Protected book club](../../../stories/realms/readers-across-languages/protected-classification.stories.tsx) ·
 [Management examples](../../../stories/realms/readers-across-languages/discussion-field-settings.stories.tsx) ·
 [Replacing one choice](../../../stories/realms/readers-across-languages/discussion-choice-picker.stories.tsx) ·

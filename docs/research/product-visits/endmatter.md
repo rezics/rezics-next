@@ -1,6 +1,6 @@
 # What goes at the end of a paper with three book notes?
 
-[Current contract](../../catalogue/overview.md#chicago-print-book-bibliography)
+[Current contract](../../capabilities/catalogue/overview.md#chicago-print-book-bibliography)
 
 **Use Cite for a short Chicago 18 bibliography of checked print books.**
 Keep the manuscript and any mixed bibliography in a document-aware citation

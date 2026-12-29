@@ -21,8 +21,8 @@ claim. A reference group says where the evidence came from.
 | Which edition was translated? | Edition | `schema:exampleOfWork` → Work, plus its own `schema:translator` credit |
 
 Two sources may disagree. Preserve the exact statement each supports. The released definition sets
-the allowed targets, qualifiers and directions. Semantic records [candidates and corrections](../../../docs/catalogue/relationships.md#current-relationship-authority).
-An [editorial Context](../../../docs/catalogue/context.md#realm-context) selects a reading.
+the allowed targets, qualifiers and directions. Semantic records [candidates and corrections](../../../docs/capabilities/catalogue/relationships.md#current-relationship-authority).
+An [editorial Context](../../../docs/capabilities/catalogue/context.md#realm-context) selects a reading.
 
 ### Reuse a Type
 

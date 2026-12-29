@@ -8,7 +8,7 @@ supplies neither. Opening a row takes the reader to the Realm for current partic
 
 ## Public directory
 
-The direct and configured routes share the [discovery home and full catalogue](../../../../../docs/zones.md#public-directory).
+The direct and configured routes share the [discovery home and full catalogue](../../../../../docs/capabilities/zones/README.md#public-directory).
 Popular and Trending open the selected ranking. All Realms returns to the unranked catalogue.
 Keep the selected order alongside the results,
 show the UTC period for ranked orders and disclose qualification through the help control. Keep the compact

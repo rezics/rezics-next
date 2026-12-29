@@ -1,6 +1,6 @@
 # What will I find beside the passage tomorrow?
 
-[Current contract](../../product-entries.md#keep-and-reuse-personal-knowledge)
+[Current contract](../../products/entries.md#keep-and-reuse-personal-knowledge)
 
 A student wants to compare a clock in two translations and practice four exam questions.
 Start with [the printing](#choose-a-printing) or [the chapter order](#plan-three-stops).
@@ -77,7 +77,7 @@ and the chapter title and language match. Sending the reader to paragraph
 two would misplace the explanation. Read your own words against the original
 reference if access permits. Removing the note leaves the bookmark intact.
 
-The short name stays with the account. The [passage note](../../library/passage-notebook.md#passage-notes)
+The short name stays with the account. The [passage note](../../capabilities/library/passage-notebook.md#passage-notes)
 stays in this browser. Bookmark files omit it.
 
 Open the saved note for *The clock*. In [**Excerpt for report**](../product-visits/reportexcerpt.md),

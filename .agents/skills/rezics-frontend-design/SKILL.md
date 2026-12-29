@@ -5,28 +5,28 @@ description: Design or review REZICS screens, interactions and Storybook journey
 
 # REZICS interface design
 
-Start with the [placement rule](../../../docs/development/feature-design.md#information-placement),
-the surface owner's contract and the current product. Use the [review workspace](../../../docs/development/interface-review.md)
+Start with the [placement rule](../../../docs/design/README.md#information-placement),
+the surface owner's contract and the current product. Use the [review workspace](../../../docs/design/interface-review.md)
 to keep the journey, evidence and next observation available to the next session.
 
-- Use the [product owner brief](../../../docs/development/interface-review.md#product-owner-brief) even when a ticket names one small defect.
-- Identify the [promise of each list or choice](../../../docs/development/feature-design.md#research-and-capacity).
+- Use the [product owner brief](../../../docs/design/interface-review.md#product-owner-brief) even when a ticket names one small defect.
+- Identify the [promise of each list or choice](../../../docs/design/README.md#research-and-capacity).
   Keep previews compact. Trace the first omitted candidate that would change the user's decision through
   the full journey, including its return path. Find relevant examples with `bun run guide capacity`.
 - Enter through the user's starting point. Identify what they must recognize, the decision, its effect and
   where they return. Compare the destination and other instances of the same interaction. A list of API fields
   tells you what is available. Choose what belongs here and what needs to change upstream.
-- Audit each region against [information placement](../../../docs/development/feature-design.md#information-placement).
+- Audit each region against [information placement](../../../docs/design/README.md#information-placement).
   Trace repeated commands, counts and headings to their shared owner. Follow the
-  [identifier guidance](../../../docs/development/design/components.md#comparing-identifiers) for long references
+  [identifier guidance](../../../docs/design/components.md#comparing-identifiers) for long references
   and same-name choices through confirmation. Inspect an idle composer before editing and a list across a
   real read boundary. Check how much actual content fits on the phone. Keep test-only focus targets out of the representative story.
 - Open the actual baseline images with your visual tools. Inspect the whole page, a normal first viewport and
   the densest region at reading size. Look for an existing strong example in REZICS and a counterexample.
-  Use the [reference guide](../../../docs/development/reference-audit.md) for a substantial redesign.
+  Use the [reference guide](../../../docs/design/reference-audit.md) for a substantial redesign.
 - Describe the effect of the interaction before choosing a control. Run `bun run guide <task>` from the
   repository root, for example `bun run guide select` or `bun run guide pager`. Follow the
-  [owner's guidance](../../../docs/development/feature-design.md#shared-interface-components) and a real
+  [owner's guidance](../../../docs/design/README.md#shared-interface-components) and a real
   caller. Check what survives dismissal and what happens on activation. Change shared behavior once,
   revisit a different caller and correct misleading examples in the [inventory](../../../docs/development/storybook/preview.md#agent-access).
 - For a consequential layout choice, render distinct structures with identical records. Explain which task
@@ -44,5 +44,5 @@ to keep the journey, evidence and next observation available to the next session
   Storybook view with simulated host capabilities when it answers the question. Check the native host
   when the uncertainty concerns a host boundary such as clipboard permission or window focus.
 - Hand off the observed outcome, revision, evidence and limits once. Reuse owner decisions during
-  integration. Follow [interface acceptance](../../../docs/development/interface-review.md#ownership-and-independent-critique)
+  integration. Follow [interface acceptance](../../../docs/design/interface-review.md#ownership-and-independent-critique)
   for cross-journey interactions, missing evidence and disputed decisions.

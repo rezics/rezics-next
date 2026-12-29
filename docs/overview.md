@@ -68,10 +68,10 @@ the chapter and can choose a translation. The essay keeps its author and revisio
 A correction can reach one edition while the other keeps its original citation. The shared
 content and the two editorial decisions are all knowledge worth preserving.
 
-A reader can [compare model releases](benchmarks.md) or rate a work for REZICS Judgment. Later models can
+A reader can [compare model releases](capabilities/benchmarks.md) or rate a work for REZICS Judgment. Later models can
 try to predict that audience from the same text, and the reader can inspect how each prediction fared.
 
-A researcher publishes a [Conversation](conversations.md) with two different answers to one question.
+A researcher publishes a [Conversation](capabilities/knowledge/conversations.md) with two different answers to one question.
 Each answer links to the model that produced it. A reader can open the exact exchange from a model's
 Subject page, cite one reply in a Knowledge document and continue that branch in private.
 
@@ -101,7 +101,7 @@ references and communities in REZICS.
 Judge growth by what becomes possible as people contribute. Can a newcomer find a work from
 a clue in another field? Can they see why two recommendations differ? Can a correction help
 readers in several languages? Can someone return years later and discover what others have
-learned since? These are the outcomes that [guide the architecture](architecture.md#scaling-the-index).
+learned since? These are the outcomes that [guide the architecture](architecture/scale.md#scaling-the-index).
 
 ### A simple check for every work
 
@@ -121,7 +121,7 @@ be able to distinguish the two uses without revealing the hidden one. Repeat wit
 contributor creating the missing entry, returning to the draft and supplying the source.
 
 Use internal destinations for the things people explore. Keep outside links with the evidence or
-the explicit choice to use another service. The [architecture](architecture.md#providing-content-at-scale)
+the explicit choice to use another service. The [architecture](architecture/scale.md#providing-content-at-scale)
 separates the knowledge we can share from the content we can deliver.
 
 ## The shared index
@@ -141,7 +141,7 @@ replies to the review. Someone saves version 3 in their private Library. When ve
 review, rating and saved copy still refer to version 3. A visitor can learn about the software without
 learning who owns a copy.
 
-This example describes the [architecture we need](architecture.md#reusing-the-common-index).
+This example describes the [architecture we need](architecture/scale.md#reusing-the-common-index).
 REZICS will grow over successive releases. A shared capability can work for many kinds before each has
-a polished interface or opens to the public. [First public scope](scope.md#what-a-release-promises)
+a polished interface or opens to the public. [First public scope](products/scope.md#what-a-release-promises)
 identifies what people can expect at launch.

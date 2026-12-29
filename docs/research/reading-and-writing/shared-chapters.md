@@ -6,7 +6,7 @@ A reader opens a chapter through a particular book. The underlying text can be s
 
 ## Providing the works
 
-Measure [direct delivery](../../architecture.md#providing-content-at-scale) from the requested
+Measure [direct delivery](../../architecture/scale.md#providing-content-at-scale) from the requested
 work to the first usable passage and the return to the same location. A Post already has revisions
 and its document can declare a language. For a chapter based on that Post, charge one exact
 read plus the Book's decisions about placement, title, language binding and consent. A manuscript

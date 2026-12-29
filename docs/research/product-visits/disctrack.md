@@ -1,6 +1,6 @@
 # Which pressing has the track I remember?
 
-[Current contract](../../catalogue/music.md#find-and-check-a-track)
+[Current contract](../../capabilities/catalogue/music.md#find-and-check-a-track)
 
 Start from the two releases on the album. Use the title to find candidates,
 the recording length to decide which one to investigate first, and the

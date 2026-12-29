@@ -1,6 +1,6 @@
 # Regional basemap delivery
 
-REZICS geography uses MapLibre with PMTiles for geographic context. The public basemap release contains attributed source data, a MapLibre style and self-hosted glyphs. The authenticated Web map fetches REZICS locations and aggregates from Kernel with current disclosure and `private, no-store`. [Geo contract](../../docs/geo.md) · [PMTiles in MapLibre](https://docs.protomaps.com/pmtiles/maplibre)
+REZICS geography uses MapLibre with PMTiles for geographic context. The public basemap release contains attributed source data, a MapLibre style and self-hosted glyphs. The authenticated Web map fetches REZICS locations and aggregates from Kernel with current disclosure and `private, no-store`. [Geo contract](../../docs/capabilities/places/geo.md) · [PMTiles in MapLibre](https://docs.protomaps.com/pmtiles/maplibre)
 
 ## Build and inspect the development bundle
 
@@ -67,4 +67,4 @@ Use an isolated acceptance account with a valid `geo:read` scope. Use a city fix
 2. Grant `geo_read` and compare the Kernel responses for both zoom levels with the admitted fixture. Check feature and cluster geometry, count only disclosed locations, and check the cluster cursor against its query and zoom. The Web dynamic source should render those results and preserve the current account and query scope.
 3. Revoke the grant while the same session is open with a request in flight. Replay the admitted request and its cursor with the same bearer. The native route must deny both requests. Once Web observes the denial or authority invalidation, the map and list should clear, and an earlier response must leave them cleared. Verify the static PMTiles and glyphs stay readable after revocation.
 
-Record the tested Web and Kernel revisions, both zooms and visible totals, the first denial receipt, and the denial after revocation. Keep native projection, Kernel route, and browser receipts together for this journey. [Geo contract](../../docs/geo.md) · [Native access checks](../../services/kernel/test/access/gates/discovery.test.ts)
+Record the tested Web and Kernel revisions, both zooms and visible totals, the first denial receipt, and the denial after revocation. Keep native projection, Kernel route, and browser receipts together for this journey. [Geo contract](../../docs/capabilities/places/geo.md) · [Native access checks](../../services/kernel/test/access/gates/discovery.test.ts)

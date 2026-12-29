@@ -63,7 +63,7 @@ at most 64 candidates and returns at most 12 matching pages per request. A user 
 cross eight windows, stopping on matches, interruption or exhaustion. Title pages hold up
 to 20 rows. Only a selected destination needs a document read. Lookups keep private words out
 of the route. Searching for an absent phrase among a million small pages would still take at least
-[15,625 bounded scans](../../knowledge/outline.md#find-text-in-saved-pages). Prefer **Find page** when
+[15,625 bounded scans](../../capabilities/knowledge/outline.md#find-text-in-saved-pages). Prefer **Find page** when
 the title prefix is known. Repeat a text search to pick up later edits behind the current position.
 
 I tried these examples in the English web editor with synthetic reads, a desktop keyboard

@@ -1,6 +1,6 @@
 # Which call did the other device finish?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 **Use Notes when each device can identify the same saved tasks.** If both
 versions change the writing, keep one complete text in view while deciding

@@ -1,7 +1,7 @@
 # Verify preference changes and account erasure
 
-[Accounts acceptance](../accounts.capabilities.md) · [Notification policy](../../accounts/preferences.md) ·
-[Deletion policy](../../deletion.md#account-erasure)
+[Accounts acceptance](../accounts.capabilities.md) · [Notification policy](../../capabilities/accounts/preferences.md) ·
+[Deletion policy](../../capabilities/accounts/deletion.md#account-erasure)
 
 Use the actual recipient or deleting owner, another account with related data, an anonymous reader
 and a credential that was valid before access changed. A saved preference proves only the stored

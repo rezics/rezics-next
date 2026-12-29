@@ -1,6 +1,6 @@
 # Where did I leave off?
 
-[Current contract](../../product-entries.md#choose-the-right-owner)
+[Current contract](../../products/entries.md#choose-the-right-owner)
 
 You remember a place name, the sound of a bell or an episode number.
 Start with [a newsletter](#find-an-old-letter), [a saved place](#restore-a-saved-place),

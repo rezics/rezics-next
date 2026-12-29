@@ -2,7 +2,7 @@
 
 An operator vets the author or publisher, their right to distribute one exact file, the allowed terms
 and the maximum number of readers. A host can then publish a single giveaway from that allocation.
-The [asset shop](../../../../../docs/asset-shop.md) supplies file verification and private delivery
+The [asset shop](../../../../../docs/capabilities/economy/asset-shop.md) supplies file verification and private delivery
 primitives. Economy promotions discount priced lines. Neither a discount, a catalogue credit, a paid
 order nor a personal Library copy authorizes distribution. Giveaways create no offer, order, Wallet
 movement, address, transferable asset, public file URL or automatic Library entry.

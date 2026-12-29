@@ -1,6 +1,6 @@
 # Four matches for River Lee, two books on the counter
 
-[Current contract](../../library/loans.md)
+[Current contract](../../capabilities/library/loans.md)
 
 The visitor brings back the blue cloth edition of *The Little Prince*. Another
 reader with the same name still has the paperback. The librarian also has a

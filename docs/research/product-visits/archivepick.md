@@ -1,6 +1,6 @@
 # Which copy of a conversation should move?
 
-[Current contract](../../conversations.md#local-import-in-dialogue)
+[Current contract](../../capabilities/knowledge/conversations.md#local-import-in-dialogue)
 
 **Use Dialogue to recover a particular exchange when you remember words from it.**
 Keep the original archive. Someone moving an entire account, relying on attachments

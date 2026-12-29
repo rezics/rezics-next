@@ -1,6 +1,6 @@
 # Which book is reference 1 after a chapter moves?
 
-[Current contract](../../catalogue/overview.md#citations-in-chapter-order)
+[Current contract](../../capabilities/catalogue/overview.md#citations-in-chapter-order)
 
 **Keep one saved passage and place it wherever it occurs.** A writer has already
 pasted `[1, p. 10]` for the paperback. They move a case study quoting page 10 of

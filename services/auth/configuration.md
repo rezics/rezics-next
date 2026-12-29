@@ -221,7 +221,7 @@ and private keys out of the kernel worker. The host owns its Auth pools and
 
 Trusted composition defers Auth construction and uses public inward imports, preserving store entry,
 canonical errors, erasure, verification and durable fences. For policy placement see the
-[architecture](../../docs/architecture.md).
+[architecture](../../docs/architecture/scale.md).
 
 Automated and organization creation must verify the actual Auth session before and after released I/O. A
 fresh-human precheck, unchanged Access proof or token floor alone is no post-callback live-session proof. Native

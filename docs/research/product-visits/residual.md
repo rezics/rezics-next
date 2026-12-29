@@ -1,6 +1,6 @@
 # Did the name survive in the handout?
 
-[Current contract](../../conversations.md#review-a-local-text-file)
+[Current contract](../../capabilities/knowledge/conversations.md#review-a-local-text-file)
 
 **Check the text the recipient will receive.** A writer changes `Mira` to
 `Guest` in two turns. That rule leaves `MIRA` in a quotation. Searching the

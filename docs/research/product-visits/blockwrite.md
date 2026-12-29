@@ -1,6 +1,6 @@
 # Can I move one checked task without moving the checklist?
 
-[Current contract](../../editor.md#move-one-step-in-a-notebook-page)
+[Current contract](../../capabilities/creation/editor.md#move-one-step-in-a-notebook-page)
 
 **Use a notebook page for local reordering.** In a field journal, the meter has
 to be calibrated before reserving the ferry. The checked task owns two steps,

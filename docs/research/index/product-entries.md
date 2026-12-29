@@ -1,6 +1,6 @@
 # Which task deserves its own address?
 
-[Current contract](../../product-entries.md)
+[Current contract](../../products/entries.md)
 
 A reading group can share a guide with ten thousand visitors. A student might open the same
 private writing field ten times in a day. Both need direct access. Only the second example
@@ -8,7 +8,7 @@ gives us a reason to spend the first screen on recent work. To decide whether th
 a site, ask who will maintain it, what its readers will return for and whether one ordered
 list can answer their question.
 
-Use the [forty visits](../../product-entries.md#portfolio-decisions) to choose the task.
+Use the [forty visits](../../products/entries.md#portfolio-decisions) to choose the task.
 The studies below pair help and design guides with concrete open source implementations.
 They tell us which behavior to look for. Switching cost, demand, import fidelity and catalogue
 coverage still need evidence from people bringing their own work.
@@ -19,10 +19,10 @@ coverage still need evidence from people bringing their own work.
 | --- | --- |
 | Save two thoughts on different days. Return after a week without writing anything | [Memos calendar code and Craft daily notes](../../../apps/web/src/knowledge/writing.md#design-evidence) inform navigation between days with entries. Opening an empty day leaves the notebook alone |
 | Remember the title of a project but forget where it lives | [Notebook links](../reading-and-writing/references.md#observed-operations) show why a writer needs the notebook and a few words of context beside each result. Opening a result must preserve the unsaved draft |
-| Move one paper from To read to Reading on a board and reopen its table | [Notion and Baserow](../product-visits/tableviews.md#follow-the-comparison) show how views can share a record. Check that [the same record](../../knowledge/research-table.md#ask-a-question-about-each-source) keeps its number and source across views and a JSON backup. This exercise leaves concurrent editing untested |
-| Change a private page after sending the reading order | [Publishing choices](../../knowledge/public-notebooks.md#reference-decisions) separate a link to chosen publications from a whole site. Check what a guest sees if one publication is withdrawn |
+| Move one paper from To read to Reading on a board and reopen its table | [Notion and Baserow](../product-visits/tableviews.md#follow-the-comparison) show how views can share a record. Check that [the same record](../../capabilities/knowledge/research-table.md#ask-a-question-about-each-source) keeps its number and source across views and a JSON backup. This exercise leaves concurrent editing untested |
+| Change a private page after sending the reading order | [Publishing choices](../../capabilities/knowledge/public-notebooks.md#reference-decisions) separate a link to chosen publications from a whole site. Check what a guest sees if one publication is withdrawn |
 | Resume a saved article on a train, then check the wording of the cited paper online | The [clip queue](../../../apps/browser-extension/README.md#design-references) retains a local reading copy. [Research](../../../apps/web/src/knowledge/public-reading.md#papers-and-editorial-changes) compares disclosed versions and asks the reader to choose the evidence again |
-| Lend two copies of one printing and take back only the annotated one | [Copy identity](../../library/loans.md#evidence-and-choice) must survive checkout and return. The same distinction between a recording and a copy matters for [music](recordings-and-copies.md) |
+| Lend two copies of one printing and take back only the annotated one | [Copy identity](../../capabilities/library/loans.md#evidence-and-choice) must survive checkout and return. The same distinction between a recording and a copy matters for [music](recordings-and-copies.md) |
 
 For the application around a visit, follow the [client and product studies](product-visits.md).
 A tab, saved file, account setting and public citation have different destinations on return.
@@ -44,8 +44,8 @@ introduce a continuing responsibility to review information. A shared editor alo
 demonstrate that a departing owner has a successor.
 
 For publication, distinguish three concrete choices. [Notion's site guidance](https://www.notion.com/help/public-pages-and-web-publishing)
-calls out subpages and automatic updates. A REZICS [notebook publication](../../knowledge-workspaces.md)
-selects a revision of one document. A [Zone audience change](../../zones/configuration.md)
+calls out subpages and automatic updates. A REZICS [notebook publication](../../capabilities/knowledge/README.md)
+selects a revision of one document. A [Zone audience change](../../capabilities/zones/configuration.md)
 applies to the whole configured site. Put a second page on each side of the example. Ask the author
 to predict which page a guest can open after a private edit, an update and a withdrawal.
 
@@ -112,5 +112,5 @@ also matters if the same public reading is reachable under several names.
 First give someone the direct route and see if they complete the task. Keep the destination
 identical when testing whether they remember a shorter address. A permanent product origin
 deserves separate work if visitors need their own navigation, support or search identity there.
-The [entry plan](../../product-entries.md#decide-from-observed-visits) sets out the observations
+The [entry plan](../../products/entries.md#decide-from-observed-visits) sets out the observations
 that can change these recommendations.

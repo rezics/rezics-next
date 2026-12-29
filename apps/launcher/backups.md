@@ -3,7 +3,7 @@
 [Launcher](README.md)
 
 Use the [terminal host](host.md) with the installation’s Launcher profile. Review the chosen source
-and destination before a restore. For desktop instructions see [saves](../../docs/launcher/saves.md).
+and destination before a restore. For desktop instructions see [saves](../../docs/capabilities/launcher/saves.md).
 
 ## Select and inspect a backup
 

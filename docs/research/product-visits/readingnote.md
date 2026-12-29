@@ -1,6 +1,6 @@
 # From a pair of passages to a first paragraph
 
-[Current contract](../../library/passage-notebook.md#reading-report)
+[Current contract](../../capabilities/library/passage-notebook.md#reading-report)
 
 A reader has two explanations for a stopped clock. One belongs in an essay.
 The other is a question for a friend. The reader needs both chapters beside

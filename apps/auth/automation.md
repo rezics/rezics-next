@@ -99,7 +99,7 @@ A missing submission reply has one unresolved status and a read-only review acti
 independently dismissible. Only offer another execution after the current relationship matches and the same
 step can be confirmed again. Destination acceptance leads to returning the file to the sender for submission.
 
-Imported data follows the [Accounts operator contract](../../docs/accounts/management.md#operators-and-automated-accounts).
+Imported data follows the [Accounts operator contract](../../docs/capabilities/accounts/management.md#operators-and-automated-accounts).
 Destination advice cannot establish source approval or execution.
 
 ## Keep the original transfer request

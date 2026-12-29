@@ -5,13 +5,13 @@ keys in a separate PostgreSQL database. [Access](../kernel/src/access/README.md)
 `account_id`, account state, operator relationships and resource authorization. Auth uses trusted
 ports to read those facts. It never queries Kernel account tables or maintains its own account profile.
 
-[Accounts](../../docs/accounts.md) defines the product. [Account pages](../../apps/auth/README.md)
+[Accounts](../../docs/capabilities/accounts/README.md) defines the product. [Account pages](../../apps/auth/README.md)
 own private browser state. [The shared contract](../../packages/auth-contract/README.md) sets the
 wire types and receiving limits for both sides.
 
 ## Set up an issuer
 
-Start with [local setup](../../docs/development/local-stack.md) and [platform gates](../../docs/accounts/access.md#platform-gates).
+Start with [local setup](../../docs/development/local-stack.md) and [platform gates](../../docs/capabilities/accounts/access.md#platform-gates).
 A local persona or catalogue grants no production authority. Use [configuration and host assembly](configuration.md)
 for database setup, keys, bindings and focused checks. The [production host](production.md) serves login,
 registration, recovery and the optional Website and Vault clients.

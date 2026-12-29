@@ -1,6 +1,6 @@
 # Which interviews still need a name?
 
-[Current contract](../../knowledge/research-table.md#find-incomplete-sources)
+[Current contract](../../capabilities/knowledge/research-table.md#find-incomplete-sources)
 
 **Save a review of the answers that are still missing.** On Friday an
 archivist needs the 1954 interviews with a known witness count and an

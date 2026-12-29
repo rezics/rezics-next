@@ -6,7 +6,7 @@
 
 ## Search
 
-[Filtered lists](../../../../../docs/filtered-lists.md) is the shared authority for complete indexed observations,
+[Filtered lists](../../../../../docs/capabilities/search/filtered-lists.md) is the shared authority for complete indexed observations,
 current disclosure, direct/prepared admission, freshness, canonical list identity and cost. Semantic owns the
 selected-fact projection and complete disclosure dependencies consumed by Search, including compact/expanded
 conformance, datatype/unit normalization, same-statement qualifiers, ranks, adoption, suppression, retraction,
@@ -173,7 +173,7 @@ must be omitted without approximate/as_of, zero or row-length substitutes.
 ### List and Zone acceptance
 
 Selective evidence covers the addressed native facts. A list still requires a population and a bounded
-execution plan. Preserve independent slot, graph, history and command bounds. For [Zones](../../../../../docs/zones.md)
+execution plan. Preserve independent slot, graph, history and command bounds. For [Zones](../../../../../docs/capabilities/zones/README.md)
 exercise membership, actual pages and default composition, withholding, purge, account cleanup and scheduled
 work. Require two release pins, the shared Search runtime, current grant, source and fact revocation,
 canonical cross-page order, native cursor restart, session and cache behavior, API personas and growth.

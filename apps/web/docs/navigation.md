@@ -148,7 +148,7 @@ Search `ResultList` and subject/related `CoverList` use the shared member row/ca
 `src/media/type-presentation.ts` as a narrow adapter for effective compiled annotations. This does not claim that
 current generated definitions publish `listPresentation`. Older releases use exact current member-Type fallbacks;
 no label matching or Collection-kind mutation selects a member's Type. The joint field contract remains owned by
-[Collection presentation](../../../docs/library/collection-presentation.md).
+[Collection presentation](../../../docs/capabilities/library/collection-presentation.md).
 
 `CoverList.memberFacts` optionally accepts already supplied current-page facts keyed by member ID, using the
 existing Search Fact union. It makes no reads. The member-fact batch producer remains pending. Missing input stays

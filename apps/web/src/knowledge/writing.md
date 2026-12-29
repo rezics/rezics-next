@@ -25,7 +25,7 @@ cursors. Row 21 takes a second explicit request. Selecting a memo or revision ch
 body and resolves up to 16 currently disclosed links together. Hidden slots remain removable by
 position. No page, target list or draft enters route state, persistent storage or shared query data.
 [Memo stories](../stories/content/knowledge/knowledge-memos.stories.tsx) exercise the installed
-entry using an in-memory account. See [Knowledge workspaces](../../../../docs/knowledge-workspaces.md)
+entry using an in-memory account. See [Knowledge workspaces](../../../../docs/capabilities/knowledge/README.md)
 for native ownership and deletion.
 
 A capture, restoration or group of saved imports can introduce results before
@@ -368,7 +368,7 @@ The ordinary editor reads again under its own access rules.
 
 See [return and cost decisions](../../../../docs/research/product-visits/vaultreturn.md)
 and [source limits](../../../../docs/research/product-visits/vaultimport.md).
-[Backup restore](../../../../docs/knowledge/references.md#restore-authoring-files)
+[Backup restore](../../../../docs/capabilities/knowledge/references.md#restore-authoring-files)
 has separate grants and a different file format.
 
 ### Save an unfiled page as a memo
@@ -397,7 +397,7 @@ in Notes. See the [first save visit](../../../../docs/research/product-visits/fi
 ### Finish an unfiled page later
 
 The [first-page editor](first-page-recovery.tsx) can offer a [local file](first-page-file.ts)
-only at the explicit notebook start. Follow the [current visit boundary](../../../../docs/knowledge/objects.md)
+only at the explicit notebook start. Follow the [current visit boundary](../../../../docs/capabilities/knowledge/objects.md)
 and keep the unsaved warning. No background retention, tab transfer or browser cache.
 An existing page has a separate [changes file](history-recovery.md#keep-unsaved-writing).
 
@@ -486,7 +486,7 @@ A list of collaborators can go stale without any structure change. Only the nati
 check for grants at commit. A shared notebook blocks this save and leaves the editable draft in
 place. An unknown outcome retries the same guarded command and key. A receipt confirms the
 audience at insertion only. Anyone subsequently granted notebook access may read the saved note.
-Ordinary new notes and unguarded revisions follow the existing [collaboration rules](../../../../docs/knowledge/access.md).
+Ordinary new notes and unguarded revisions follow the existing [collaboration rules](../../../../docs/capabilities/knowledge/access.md).
 [Mounted examples](../stories/content/knowledge/knowledge-memo-insert.stories.tsx) include
 duplicate copies, a changed or deleted source, an intervening grant and a lost response.
 
@@ -507,7 +507,7 @@ edit. Redo can restore it, so the private save condition stays with the visit.
 
 **Save revision** and the editor shortcut now open the same
 [destination review](revision-destination.tsx). Check the current page and proposed title.
-Only confirmation sends the [guarded revision](../../../../docs/knowledge/access.md#revise-in-an-unshared-notebook).
+Only confirmation sends the [guarded revision](../../../../docs/capabilities/knowledge/access.md#revise-in-an-unshared-notebook).
 If another session shares the notebook after review, keep the draft. Resolve access before
 trying again. For a changed destination or head, reread and review the saved version
 before another save. An uncertain reply keeps the frozen request and key for exact retry.
@@ -589,7 +589,7 @@ publication require independent grants. The exact private address is available i
 Leaving with unsaved changes or an unresolved command requires a decision. Staying keeps this visit's
 draft and any retry. A confirmed save cannot clear edits made after submission.
 
-Use the [adjacent move controls](../../../../docs/editor.md#move-one-step-in-a-notebook-page)
+Use the [adjacent move controls](../../../../docs/capabilities/creation/editor.md#move-one-step-in-a-notebook-page)
 to reorder a passage or checklist inside a draft. The [River survey story](../stories/content/knowledge/knowledge-private.stories.tsx)
 keeps the submitted page in memory across a return to notebook reading and a fresh editor visit.
 
@@ -688,12 +688,12 @@ Both panels clear retained private values on visit retirement.
 ### Find a page and link it
 
 In the notebook route, [Find page](title-search.tsx) searches a
-[title prefix across every branch](../../../../docs/knowledge/outline.md#find-a-live-page-by-title).
+[title prefix across every branch](../../../../docs/capabilities/knowledge/outline.md#find-a-live-page-by-title).
 It can take the loaded filter text as a starting prefix. Compare the ancestor path and document ID
 even if only one match is visible. A partial page can be empty. Use the offered next page to
 continue. Retry repeats the interrupted page. A stale search restarts at the beginning.
 
-[Find text](body-search.tsx) searches [saved page bodies](../../../../docs/knowledge/outline.md#find-text-in-saved-pages)
+[Find text](body-search.tsx) searches [saved page bodies](../../../../docs/capabilities/knowledge/outline.md#find-text-in-saved-pages)
 in an owned notebook. It can also start with the filter text. On a same-tab visit, the editor
 [resolves the phrase](body-arrival.tsx) against the fresh, unmodified head. The result row
 never supplies editable content. Retain the existing Save and departure decisions.

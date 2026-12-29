@@ -1,6 +1,6 @@
 # Can I check a correction without losing the rest of my file?
 
-[Current contract](../../library/footprint.md#review-a-launcher-file-in-web)
+[Current contract](../../capabilities/library/footprint.md#review-a-launcher-file-in-web)
 
 A player confirms two sessions for one release. The first reply never arrives.
 The second run stays selected. Before deciding whether to retry, the player wants to

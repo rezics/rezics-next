@@ -1,6 +1,6 @@
 # What can a fan, collector or game group do on the next visit?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 Start with **one saved route**, **two mod folders** or **one playlist**. Each gives a
 second person something to try with their own files. The first question is whether
@@ -9,7 +9,7 @@ they can continue without the author explaining the setup again.
 These are public examples and source checks from 28 December 2026. A request
 shows a problem, a workaround shows effort and a listed price shows an offer.
 Payers and repeat visits below are hypotheses. No customer or release was verified.
-Use known, readable Subject links. [First public scope](../../scope.md#public-systems)
+Use known, readable Subject links. [First public scope](../../products/scope.md#public-systems)
 starts discovery with books. Other Search and hosted media are closed by default.
 A direct link still needs the data and access. Local trials assume development builds
 of [Launcher](../../products/applications/launcher.md) and [Overlay](../../products/applications/overlay.md)
@@ -21,7 +21,7 @@ on Windows x64.
 
 **Combine.** A [viewer wants seasons, films and specials in one order](https://www.reddit.com/r/animeapp/comments/1wwiq6j/is_there_any_app_or_website_where_i_can_find_the/).
 [Bangumi editors disagree about chronology and release order](https://bgm.tv/group/topic/354814).
-A club host can check [season membership](../../catalogue/screen.md#imported-screen-works),
+A club host can check [season membership](../../capabilities/catalogue/screen.md#imported-screen-works),
 then [make two signed-in lists](../../products/personal/collections.md#make-a-reading-list).
 Repeat the series around a special or film and note the episode ranges. Link the return entry.
 A club might sponsor updates each season. Give a newcomer only that link.
@@ -33,8 +33,8 @@ With the [`orders`](../../../examples/opportunities/worksheets.md#choose-a-check
 
 **Direct.** A [Chinese community extension](https://bgm.tv/m/topic/group/437784)
 groups related series on Bangumi. From a known game, follow
-[Connections across works](../../catalogue/connections.md#follow-a-connection-from-overview)
-to its adaptation and side stories. Inspect the [Global graph and table](../../catalogue/connections.md#use-the-graph-and-its-accessible-table)
+[Connections across works](../../capabilities/catalogue/connections.md#follow-a-connection-from-overview)
+to its adaptation and side stories. Inspect the [Global graph and table](../../capabilities/catalogue/connections.md#use-the-graph-and-its-accessible-table)
 up to two steps away. A wiki editor could use this for each new spin-off.
 Ask them to distinguish a sequel from a second adaptation using a cited link.
 Stop if either edge is missing. A partial graph cannot establish the whole franchise.
@@ -43,9 +43,9 @@ Stop if either edge is missing. A partial graph cannot establish the whole franc
 
 **Direct.** [Bangumi contributors](https://bgm.tv/group/topic/379696) describe reversed
 dub edits and multiple regional casts. [A Japanese recasting announcement](https://www.animatetimes.com/news/details.php?id=1630911536)
-even singles out the outgoing actor’s last episode. In [cast by character](../../catalogue/credits.md#work-cast-comparison),
-inspect the exact performance, then [check the actor’s credit](../../catalogue/credits.md#person-cast-credits)
-for language and part. Use the [Credits directory](../../catalogue/credits.md#credits-directory)
+even singles out the outgoing actor’s last episode. In [cast by character](../../capabilities/catalogue/credits.md#work-cast-comparison),
+inspect the exact performance, then [check the actor’s credit](../../capabilities/catalogue/credits.md#person-cast-credits)
+for language and part. Use the [Credits directory](../../capabilities/catalogue/credits.md#credits-directory)
 to check another role when a preview omits a performer.
 A localization editor might pay for checks each episode.
 Give them two actors and one unlabeled performance. Reject a result that infers
@@ -67,7 +67,7 @@ to keep files bound after leaving. Test club sponsorship only if they repeat the
 ### Teach two interpretations of a passage
 
 **Combine.** A [classical listener asks what to compare](https://www.reddit.com/r/classicalmusic/comments/1vktlcw).
-A teacher can [check the performance](../../catalogue/music.md#read-a-recording),
+A teacher can [check the performance](../../capabilities/catalogue/music.md#read-a-recording),
 open each recording in [Cite](../../products/knowledge/cite.md#pick-the-source-you-used)
 and save just those two [time references](../../products/knowledge/cite.md#cite-passages-in-a-document).
 [Generate a listening sheet](../../../examples/opportunities/exports/README.md#make-a-listening-sheet)
@@ -87,7 +87,7 @@ If a copy changed, select the new revision yourself. Can you name the part worth
 replacing at the next fair without pulling both records off the shelf?
 
 [Discogs](https://support.discogs.com/hc/en-us/articles/360014145653-How-To-Add-To-Your-Collection-On-iOS)
-already records both. Stay there if it answers that question. [Separate grades](../../library/copies.md#physical-copy-condition)
+already records both. Stay there if it answers that question. [Separate grades](../../capabilities/library/copies.md#physical-copy-condition)
 require the [music release profile](../../../packages/definitions/catalogue/works.yaml)
 with physical grading enabled. A digital copy, a generic album or an older release
 can lack the controls. Use [a private sheet](../../../examples/opportunities/pressings.research-table.json)
@@ -97,7 +97,7 @@ to try the comparison locally. Neither path appraises the records.
 
 **Direct.** [Festival editors](https://www.setlist.fm/forum/setlistfm/website-support/sets-at-festivals-7bd6b680)
 struggle with performers sharing a stage. From the exact concert open
-[Music Context](../../catalogue/music.md#read-a-music-place-area-event-or-instrument)
+[Music Context](../../capabilities/catalogue/music.md#read-a-music-place-area-event-or-instrument)
 and inspect the [instrument on that performer credit](../../../packages/definitions/docs/relations.md#use-a-place-or-event).
 A venue archivist could check each programme. Try the same guest on guitar on Friday
 and piano on Saturday. Require the right event and role both times.
@@ -110,7 +110,7 @@ An event credit cannot identify the track.
 
 **Direct.** [An Ultimate Edition buyer](https://steamcommunity.com/app/2842040/discussions/0/592891465952142126/)
 saw missing DLC despite a season pass. A store support team could reuse
-[Game → Contents](../../catalogue/games.md#read-a-game-work-and-its-editions)
+[Game → Contents](../../capabilities/catalogue/games.md#read-a-game-work-and-its-editions)
 for each bundle question. Follow the named edition, pass and add-on, then confirm
 the platform in **Releases**. Try a bonus chapter, a separate soundtrack and a
 pass with no listed contents. Keep this only if agents can cite the inclusion and
@@ -131,7 +131,7 @@ has no evidence to evaluate.
 
 **Direct.** [A player reports spoilers while checking a decision](https://www.reddit.com/r/otomegames/comments/1imergn).
 [Otome Kitten](https://otomekitten.com/walkthroughs/) already offers route guides.
-In [Routes and endings](../../catalogue/games.md#follow-a-walkthrough), import a REZICS guide.
+In [Routes and endings](../../capabilities/catalogue/games.md#follow-a-walkthrough), import a REZICS guide.
 [Step by step](../../../apps/web/src/features/catalogue/subject-comparison/endings/README.md#show-only-the-next-choice)
 uses the selected route. Switching routes requires opening the full guide. Even one line can spoil.
 
@@ -143,8 +143,8 @@ and see whether readers return for a second session and would sponsor another ro
 ### Recover the save from a translation test
 
 **Direct.** [A player reports trouble using a Japanese save in the English version](https://www.reddit.com/r/visualnovels/comments/f8c7s1).
-A translation team can name [launch presets](../../launcher/visual-novel-presets.md),
-then inspect the [automatic backup’s original setup](../../launcher/saves.md#recognize-visual-novel-backups)
+A translation team can name [launch presets](../../capabilities/launcher/visual-novel-presets.md),
+then inspect the [automatic backup’s original setup](../../capabilities/launcher/saves.md#recognize-visual-novel-backups)
 after every patch. Run [`backup-setups`](../../../apps/launcher/backups.md#review-an-installation)
 for this installation. Check changed labels on the same preset ID and leave
 unrecorded setups unknown. Presets share backup settings. Restoring files leaves the launch
@@ -157,7 +157,7 @@ The label cannot prove which executable wrote the save or whether it will load.
 **Combine.** [MapGenie announced multiple profiles](https://www.reddit.com/r/MapGenie/comments/1wbopx3/new_feature_multiple_profiles_per_map/).
 The [US App Store](https://apps.apple.com/us/app/mapgenie-elden-ring-map/id1618843254)
 listed its Elden Ring Map PRO upgrade at USD 9.99. Test whether players would support
-maps maintained for different builds. [Pin one Atlas revision per installation](../../launcher/atlas.md),
+maps maintained for different builds. [Pin one Atlas revision per installation](../../capabilities/launcher/atlas.md),
 open it through [Overlay](../../products/applications/overlay.md#open-the-panel)
 and choose the [playthrough](../../products/knowledge/atlas.md#explore-a-world)
 in the browser. For repeated checks, [`read-game-atlas`](../../../apps/launcher/backups.md#review-an-installation)
@@ -171,8 +171,8 @@ and a readable Atlas. It cannot track the player’s live position.
 ### Match mod files before game night
 
 **Direct.** [Players compare two mod lists in Excel or a text editor](https://www.reddit.com/r/feedthebeast/comments/bqfhs1).
-In **Task Hub → Portable mod list**, [export one closed installation’s list](../../launcher/game-profiles.md#collect-missing-files-offline)
-and review it against the other offline. [Collect missing files](../../launcher/manual-mods.md#start-or-resume)
+In **Task Hub → Portable mod list**, [export one closed installation’s list](../../capabilities/launcher/game-profiles.md#collect-missing-files-offline)
+and review it against the other offline. [Collect missing files](../../capabilities/launcher/manual-mods.md#start-or-resume)
 from trusted copies. Try a same-name file with different bytes and a missing archive.
 The second player should resume after restarting without asking for the entire folder.
 A host might pay for fewer setup calls each pack update. This excludes worlds and pack
@@ -181,7 +181,7 @@ overrides. Matching files cannot prove the game will start.
 ### Find the disabled Fabric dependency
 
 **Direct.** [A player still sees missing dependencies after adding files](https://www.reddit.com/r/fabricmc/comments/sirxta).
-In **Mods → Needs attention**, [search the requested ID](../../launcher/minecraft-mods.md#trace-a-local-fabric-requirement)
+In **Mods → Needs attention**, [search the requested ID](../../capabilities/launcher/minecraft-mods.md#trace-a-local-fabric-requirement)
 and inspect disabled candidates, including aliases. A pack maintainer could repeat this
 on each update. Give them two disabled files providing the same ID and different versions.
 Keep the check if they find the requester and inspect both versions before enabling one.
@@ -190,17 +190,17 @@ Nested JARs and version resolution are outside this check.
 ### Switch between two groups of players
 
 **Direct.** [A co-op player wants to stop reinstalling mods](https://www.reddit.com/r/lethalcompany_mods/comments/1cj3ng0).
-For a supported Windows Unity installation, save [BepInEx profiles](../../launcher/thunderstore.md#choose-what-play-loads).
+For a supported Windows Unity installation, save [BepInEx profiles](../../capabilities/launcher/thunderstore.md#choose-what-play-loads).
 Review the selected profile on **Play**, then switch to the original game for the other group.
 Return next weekend and verify the earlier choices. A group host has little reason to
-pay if Thunderstore already suffices. [REZICS imports](../../launcher/thunderstore.md#create-or-import)
+pay if Thunderstore already suffices. [REZICS imports](../../capabilities/launcher/thunderstore.md#create-or-import)
 its own shares and original ZIPs. Drop this pitch for groups requiring other managers’ codes.
 
 ### Move one Minecraft world without replacing the source
 
 **Direct.** [Prism users describe copying saves, mods and configuration](https://www.reddit.com/r/PrismLauncher/comments/1wtmvjs).
-A club technician can [import one Prism instance or isolated PCL or HMCL folder](../../launcher/minecraft-folder.md#choose-the-source)
-and [review selected files](../../launcher/minecraft-folder.md#review-the-copy)
+A club technician can [import one Prism instance or isolated PCL or HMCL folder](../../capabilities/launcher/minecraft-folder.md#choose-the-source)
+and [review selected files](../../capabilities/launcher/minecraft-folder.md#review-the-copy)
 on each replacement PC. Test one world with an embedded data pack. Require the technician
 to notice the omission and disabled JARs before playing. Keep the original.
 A one-time move is weak subscription evidence. Test paid help only for repeated moves.
@@ -234,7 +234,7 @@ Another reader wrote a script. [Combuddy](https://pypi.org/project/combuddy/0.2.
 models to workflows. [ComfyUI Model Manager](https://github.com/StefanT71/comfyui-model-manager#known-limitations)
 documents a drawback of matching by name when two folders contain the same filename.
 
-In **Work → ComfyUI workflows**, [compare up to twelve exports](../../launcher/creative-tools.md#compare-comfyui-workflows)
+In **Work → ComfyUI workflows**, [compare up to twelve exports](../../capabilities/launcher/creative-tools.md#compare-comfyui-workflows)
 against one folder. Choose **All files**. In a local Launcher preview, two files named
 `Harbour.json` shared one checkpoint. [The report](../../../apps/launcher/src/renderer/creative-workflow/index.tsx)
 showed both requesters and copied that path once. A second folder with the same filename
@@ -341,7 +341,7 @@ or a difference that needs to be located.
 
 **Direct.** [Collectors rotate cartridges](https://audiokarma.org/forums/threads/who-and-how-do-you-track-stylus-hours.568428/).
 [One listener](https://community.naimaudio.com/t/stylus-wear/37758) counts record sides.
-With readable catalogue entries, save private [Footprints](../../library/footprint.md#finding-a-record-from-usage-footprints)
+With readable catalogue entries, save private [Footprints](../../capabilities/library/footprint.md#finding-a-record-from-usage-footprints)
 with the release as activity and cartridge model as Device. Change models between sides and
 log the sessions separately. Revisit by Device, then add the release. Use both date bounds
 for a period total and keep unknown durations separate from zero.
@@ -357,7 +357,7 @@ cartridges of the same model. A model reference cannot distinguish them.
 **Direct.** [One player sorts games by length and builds a short list](https://www.reddit.com/r/patientgamers/comments/osz6bz).
 [Backloggd](https://backloggd.com/changelog/) supports organizing games by platform.
 When two versions have separate play histories, open **Play log → Tracked releases**.
-Choose **Shortlist** across pages, then [Next session](../../catalogue/games.md#plan-the-next-session).
+Choose **Shortlist** across pages, then [Next session](../../capabilities/catalogue/games.md#plan-the-next-session).
 Enter today's available minutes and whether you can use each release. Give each intended
 session its own estimate.
 
@@ -370,13 +370,13 @@ detected automatically. A planned duration supplies no completion estimate.
 **Combine.** [An otome player on Switch](https://www.reddit.com/r/otomegames/comments/1h6wak2)
 risks overwriting a save the guide uses much later. [A Japanese player](https://note.com/arcome_b10g/n/n271c7b44566b)
 distinguishes branches from nightly stopping points. For an installed PC visual novel,
-use [Reading journal → Add route](../../launcher/visual-novel-journal.md#track-a-story)
+use [Reading journal → Add route](../../capabilities/launcher/visual-novel-journal.md#track-a-story)
 and **Add notes** to map the guide's number to the actual slot. Check the
-[backup's setup](../../launcher/saves.md#recognize-visual-novel-backups) in Saves.
+[backup's setup](../../capabilities/launcher/saves.md#recognize-visual-novel-backups) in Saves.
 For a saved journal, [`draft-route-note`](../../../apps/launcher/backups.md#review-an-installation)
 can combine a supplied guide reference and slot with the exact backup ID and setup.
 Review the private copy in **Import journal** before replacing any notes.
-Return to [Reading journal](../../launcher/visual-novel-journal.md#pause-a-draft),
+Return to [Reading journal](../../capabilities/launcher/visual-novel-journal.md#pause-a-draft),
 **Reveal notes** and **Save journal** before quitting.
 
 Launcher cannot identify a slot for you. Drop this if the game's own save names work as well next week.
@@ -417,7 +417,7 @@ were hard to read from the covers and many books lacked online records. [Another
 describes skipping a book by mistake as well as buying one twice.
 
 Open the [fair example](../../../examples/opportunities/README.md#before-a-small-press-fair).
-Keep one row for each copy and each possible purchase. Use [Totals](../../knowledge/research-table.md#find-repeated-text)
+Keep one row for each copy and each possible purchase. Use [Totals](../../capabilities/knowledge/research-table.md#find-repeated-text)
 with Title and Circle. Check the entire result before looking at a single stand.
 Nine rows share titles. Only four have both values in common. Two lack the imprint.
 Compare the printing and the intended recipient before deciding.
@@ -435,7 +435,7 @@ spine strips. [Game Collection Master](https://booth.pm/ja/items/9329812) advert
 ¥980 spreadsheet recording boxes, manuals and strips.
 
 On an admitted edition, [record the copy and its location](../../products/personal/library.md#record-something-you-have).
-For a small parts hunt, use the copy code as Title in a [private table](../../knowledge/research-table.md#ask-a-question-about-each-source).
+For a small parts hunt, use the copy code as Title in a [private table](../../capabilities/knowledge/research-table.md#ask-a-question-about-each-source).
 Put the release in Source. Add one choice per part with Present, Missing and Unverified.
 Filter by missing manual and open the exact Copy before ordering. Return to the table
 by hand when it arrives. An [insert might never have been supplied](https://www.reddit.com/r/SegaSaturn/comments/15bf0vr).
@@ -452,7 +452,7 @@ includes recording a partial disposal.
 
 Try one row per physical badge. Put the print run in Title, the exact tray in Source and
 a private copy code in a text property. Add a choice for Keep, Offered, Promised or Gone.
-[Save a filtered view](../../knowledge/research-table.md#compare-and-return)
+[Save a filtered view](../../capabilities/knowledge/research-table.md#compare-and-return)
 for Offered. Promise one of three to someone. Use another tray for the second copy and
 verify only the remaining offer before the next meeting. A total alone can double-promise
 one copy. Keep names, contacts and addresses outside the table. Use the existing gallery
@@ -501,7 +501,7 @@ lists *Moon* on the regular release at ¥3,143. The ¥3,353 limited edition lack
 The label page alone settles that question. Neither price values a catalogue service.
 
 On an eligible Album in REZICS, use **Check edition → Compare track lists**.
-Choose a second release and **Compare with**. [Check both lists](../../catalogue/music.md#compare-two-track-lists),
+Choose a second release and **Compare with**. [Check both lists](../../capabilities/catalogue/music.md#compare-two-track-lists),
 load remaining pages and inspect **Differences only**. On the next reissue try a different
 take with the same title. Follow recording links and citations. A work link alone or an
 incomplete index leaves the answer open. Prefer the label or [Discogs](https://support.discogs.com/hc/en-us/articles/17114733929229-Release-Page-Guide)
@@ -552,7 +552,7 @@ offers a free demonstration on fixed data and checks names and sizes. Ask the
 artist whether both lists already exist. Preparing them can take longer than checking.
 
 In the [twelve-file example](../../../examples/opportunities/README.md#check-an-illustration-delivery),
-[match Folder and Filename](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+[match Folder and Filename](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet).
 Check both repeated names and expand **Absent from file**. Five complete pairs
 are missing. One requested name is blank. Record only the zero size and ask
 for a replacement. Check it again when the next list arrives.
@@ -626,7 +626,7 @@ Keep self-contained episode packs if those already reproduce each proof.
 explains why a patch stopped working after a game update.
 [A Japanese translator](https://steamcommunity.com/sharedfiles/filedetails/?id=3406803068)
 records the same problem on a different title. Before recommending a link,
-[open the precise release](../../catalogue/games.md#choose-a-release-for-a-language-or-patch).
+[open the precise release](../../capabilities/catalogue/games.md#choose-a-release-for-a-language-or-patch).
 Under **Patches, language packs and other packages** compare two translations.
 Read **Also requires**. A single cited requirement and a single cited published
 version may settle the question. Try a newer translation aimed at an older
@@ -653,8 +653,8 @@ on a clean export if the team has no use for the file and component records.
 **Direct.** [A strategy player](https://www.reddit.com/r/playnite/comments/1n0ss7r/)
 and [a mod user](https://www.reddit.com/r/playnite/comments/1lep6y9/) report losing
 playtime when a starter exits. For a linked local import on Windows x64, enable
-[Game Footprints](../../launcher/activity.md). Choose
-[Game session tracking → Track child processes](../../launcher/local-game.md#when-another-program-starts-the-game).
+[Game Footprints](../../capabilities/launcher/activity.md). Choose
+[Game session tracking → Track child processes](../../capabilities/launcher/local-game.md#when-another-program-starts-the-game).
 Save near the end and check when the session and backup finish. A helper that
 stays open can extend the clock. On another evening hand off to a running
 client with **Confirm manually**. This defers backup and skips measured time.
@@ -668,7 +668,7 @@ already works. These are proposed checks on a suitable build.
 has expansions across stores and little space. [Bungie](https://help.bungie.net/hc/en-us/articles/360049498031-Destiny-2-Cross-Save-Guide)
 explains what cross save leaves behind. On a connected device allowed to read
 private copies and game Subjects, open
-[Library sources → Games I own](../../launcher/library-sources.md#games-i-own).
+[Library sources → Games I own](../../capabilities/launcher/library-sources.md#games-i-own).
 Choose **Owned on Steam → Installed only → Any source**, then **Steam**.
 If the only installation linked to the same base game is from Epic,
 the game appears only in the first view. Check later pages. With the known game
@@ -686,10 +686,10 @@ shows the right copy before checkout.
 separates text box fixes from unresolved audio problems. A [studio hiring testers](https://itch.io/t/6794415/paid-4-6hr-usd-qa-tester-playtester-anime-raising-sim-vn-part-time-long-term)
 asks about regression work. In a Research table for build B keep each public
 title, issue ID in Source and build and result as text. Start with blank
-results. [Match the return](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+results. [Match the return](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by ID and build. Skip incoming titles. Try a blank result, two conflicting
 rows and a pass from build A. Leave all three issues open. Check evidence
-outside the table. [Export only confirmed fix titles](../../knowledge/research-table.md#send-selected-columns)
+outside the table. [Export only confirmed fix titles](../../capabilities/knowledge/research-table.md#send-selected-columns)
 to the editor. Recheck after a new delivery. Stop on any false claim,
 spoiler or extra work over [the usual rerun](https://support.testrail.com/hc/en-us/articles/16081372340628-Rerunning-test-cases).
 
@@ -715,10 +715,10 @@ when paths suffice. This check cannot establish what players can reach.
 **Combine.** [Celestial Crowns](https://harlevin.itch.io/celestial-crowns/devlog/552069/june-27-update)
 announced partial voice acting. [A developer](https://www.reddit.com/r/gamedev/comments/t3bbs4/steam_store_page_translation_question/)
 paid for store translations even for a largely textless game. For a small
-commission [pin one passage](../../knowledge/research-table.md#check-the-source-of-a-finding)
+commission [pin one passage](../../capabilities/knowledge/research-table.md#check-the-source-of-a-finding)
 of a saved private brief to each Research table record. Match returns by
 phrase ID and locale. Change full voicing to partial in the brief. Keep
-playtime unchanged in another paragraph. [Review sources](../../knowledge/research-table.md#review-sources-across-records)
+playtime unchanged in another paragraph. [Review sources](../../capabilities/knowledge/research-table.md#review-sources-across-records)
 across both languages. [Compare the two briefs and the returns](../../../examples/opportunities/writing.md#review-translations)
 by phrase ID and locale. Confirm just the two voice claims need review. Recheck
 after a second revision. Keep [Crowdin](https://support.crowdin.com/file-management/)
@@ -735,7 +735,7 @@ recommends checking lyrics with each contributor. Try the
 In a Research table keep separate rows for each master and booklet entry.
 Record the version due and the version named in the latest explicit reply.
 
-In **Totals**, group by Item and [compare the two fields](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+In **Totals**, group by Item and [compare the two fields](../../capabilities/knowledge/research-table.md#compare-two-fields-in-each-record).
 All fourteen replies are in. Only the seventh master has changed. After a new reply,
 revise just the booklet credit. Reopen the table and identify which confirmation is now stale.
 Read the actual reply before sending anything. Stop on a missed correction or if two
@@ -752,7 +752,7 @@ asked about retaining an earlier game's translation alongside a later one.
 
 For an existing private list of disputed names, put a stable string ID in Source,
 original text in Title, translation in a text property and your reason in Finding.
-[Compare a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+[Compare a revised CSV](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by Source alone. Skip Finding. Reorder two identical originals with different meanings.
 Change one translation, then change its original in the next release. Can you retrieve
 the right reason both times? Keep team decisions in ParaTranz. Stop without stable IDs,
@@ -835,7 +835,7 @@ if the extra handoff saves no corrections. Check the actual host separately.
 
 **Direct.** [Another Gate’s designers](https://note.com/anothergatetcg/n/n7792ea3650db#16a0f889-054b-467a-8382-53c558f20393) reported around twenty
 cards to revise. [A designer](https://www.reddit.com/r/BoardgameDesign/comments/1r145ip/comment/o4xqyg0/) gives identical copies one code.
-In [Research table](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+In [Research table](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 start with the last physically checked deck. Use Source for the design code.
 Record front, back and number of copies. Two cards called Ferry have
 codes `007` and `7`. Print two of the former and one of the latter.
@@ -855,7 +855,7 @@ With the [`reprints`](../../../examples/opportunities/worksheets.md#choose-a-che
 sorting. [Others like the shortage](https://www.reddit.com/r/Gloomhaven/comments/1socfjn/comment/ogs7yhl/) when a party holds the cards.
 Try this only for independent campaigns. Number each piece. Record the
 intended location for each campaign and a third text field for its last
-observed location. In [Totals](../../knowledge/research-table.md#compare-two-fields-in-each-record)
+observed location. In [Totals](../../capabilities/knowledge/research-table.md#compare-two-fields-in-each-record)
 compare Packed against B. Move the salve from Rin to Shop and find
 the rope whose location is blank.
 
@@ -908,11 +908,11 @@ checks the return faster or if the files require alignment.
 **Direct.** A [Keeper’s Toll developer](https://steamcommunity.com/app/2002220/discussions/0/6929409304782632990/)
 traced lost progress to an older Soul Survivors folder on a second PC.
 A fresh start had missed it. In an isolated test installation, [choose
-a dedicated save folder](../../launcher/local-game.md#locate-a-moved-game).
+a dedicated save folder](../../capabilities/launcher/local-game.md#locate-a-moved-game).
 With the game closed, back up the old state. After an upgrade leaves
 new progress, preview and restore the old state on that disposable copy.
 
-On the current receipt, [preview the replaced saves](../../launcher/saves.md#review-the-saves-replaced-by-a-restore).
+On the current receipt, [preview the replaced saves](../../capabilities/launcher/saves.md#review-the-saves-replaced-by-a-restore).
 For a terminal rehearsal [`preview-replaced-backup`](../../../apps/launcher/backups.md#review-an-installation)
 uses the receipt's recovery ID directly, even when two backups have the same label.
 Verify progress in the game. Repeat with a new build. Do not use a live
@@ -928,13 +928,13 @@ The download deliberately excludes tracks 5 and 9. [Oluja](https://oluja.bandcam
 a wrong printed sequence on a disc that plays correctly.
 
 For a catalogue copied from an incorrect sleeve, check the physical disc first.
-With proposal access, open [Edit work parts](../../catalogue/relationships.md#work-parts)
+With proposal access, open [Edit work parts](../../capabilities/catalogue/relationships.md#work-parts)
 on that release. On the same page move position 5 to 6. Review the named
 member still at 6. Include its move to 5 and check the hint clears.
 Two members can intentionally share a position. Another page or pressing
 can hide a conflict. Review the evidence and both proposals separately.
 
-Next batch, [compare the two releases](../../catalogue/music.md#compare-two-track-lists).
+Next batch, [compare the two releases](../../capabilities/catalogue/music.md#compare-two-track-lists).
 Check the shorter download still omits the song. Keep the band's notice
 alone if it answers the question.
 
@@ -950,7 +950,7 @@ queue. [The transfer](https://blog.youtube/news-and-events/youtube-music-transfe
 convenient way to act on them.
 
 Open [two takes](../../../examples/opportunities/follow-up/README.md#a-listening-queue-without-favourites)
-in a [Research table](../../knowledge/research-table.md#compare-and-return).
+in a [Research table](../../capabilities/knowledge/research-table.md#compare-and-return).
 Use the exact recording code and one explicit decision each. Neither is
 a favourite. Only R71 is undecided. After the listener rejects that take,
 confirm both decisions before closing the queue. A blank can also remove
@@ -968,7 +968,7 @@ same collector [bought boxes with their papers](https://makaimuranotami.livedoor
 one complete set against several listings for the same printing.
 
 Open [four rows](../../../examples/opportunities/follow-up/README.md#a-complete-game-or-separate-parts).
-[Total the delivered prices](../../knowledge/research-table.md#reconcile-totals)
+[Total the delivered prices](../../capabilities/knowledge/research-table.md#reconcile-totals)
 by buying route in one currency. Read every blank. A free card
 and an unpriced manual need different answers. When a photo arrives,
 check the edition and change just the manual. A quote of ¥600 favours

@@ -24,8 +24,8 @@ a new file with `--save`. Use a new name each time. Keep both the report and sav
 
 [checkFiles](../../apps/web/scripts/worksheets/index.ts) takes the selected check, one or two
 host-approved Files and the optional value. The same reader accepts UTF-8 CSV, TSV,
-[Research table backups](../../docs/knowledge/research-table.md#keep-the-whole-table) and
-[answers from one memo template](../../docs/knowledge/research-table.md#bring-in-answers-from-memos).
+[Research table backups](../../docs/capabilities/knowledge/research-table.md#keep-the-whole-table) and
+[answers from one memo template](../../docs/capabilities/knowledge/research-table.md#bring-in-answers-from-memos).
 Use the actual file extension. A static Collection ItemList with occurrence identifiers supplies
 Source for ordered comparisons. Check the collection and scope before comparing.
 No network read, automatic save, account mutation or publication occurs.

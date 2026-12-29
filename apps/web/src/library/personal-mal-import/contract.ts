@@ -76,7 +76,7 @@ export type MalReviewInput = Omit<NativeMalReviewInput, 'score' | 'labels'> & {
 export type MalQuestion = RatingQuestion;
 export type MalOwnVoteReadback = OwnVoteReadback;
 
-/** Score review accepts only the standard question at revision 1 (docs/library/import-mal.md). */
+/** Score review accepts only the standard question at revision 1 (docs/capabilities/library/import-mal.md). */
 export const MAL_STANDARD_QUESTION_ID = '00000000-0000-7000-8000-000000000001' as const;
 export const MAL_STANDARD_QUESTION_REVISION = 1 as const;
 

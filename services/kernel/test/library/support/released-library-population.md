@@ -3,12 +3,12 @@
 This is the Commerce extension of the [shared released discovery fixture](../../../../../packages/definitions/src/released-discovery-fixtures.md),
 version 1. It supplies native setup and acceptance specification, not a product implementation, frozen acceptance,
 release promotion, membership oracle or completed parent capability. The owning rules remain
-[Library](../../../../../docs/library/README.md),
-[profiles](../../../../../docs/library/profile-consumers.md),
-[labels](../../../../../docs/library/labels.md),
-[dynamic Collections](../../../../../docs/library/dynamic-collections.md),
-[filtered lists](../../../../../docs/filtered-lists.md) and
-[erasure](../../../../../docs/deletion.md).
+[Library](../../../../../docs/capabilities/library/README.md),
+[profiles](../../../../../docs/capabilities/library/profile-consumers.md),
+[labels](../../../../../docs/capabilities/library/labels.md),
+[dynamic Collections](../../../../../docs/capabilities/library/dynamic-collections.md),
+[filtered lists](../../../../../docs/capabilities/search/filtered-lists.md) and
+[erasure](../../../../../docs/capabilities/accounts/deletion.md).
 
 ## Actual interface
 
@@ -262,7 +262,7 @@ executed or modified. The API acceptance gaps report supplies evidence; adopted 
 - Bound: fixed named subjects and three curated controls; each family executes only explicit finite setup calls.
   Native errors propagate. Provider, metadata, Auth, setup and worker work are separate from measured requests;
   none is hidden as a free query counter. No automatic retry or raw SQL fallback exists.
-- Growth check: downstream member/filter/API bindings use [three-scale checks](../../../../../docs/search/filtered-list-cost.md#three-scale-checks)
+- Growth check: downstream member/filter/API bindings use [three-scale checks](../../../../../docs/capabilities/search/filtered-list-cost.md#three-scale-checks)
   and their counted-unit harness. This population acceptance claims neither composed numeric cost nor completion
   of the unbound owner suites or parent capabilities.
 

@@ -14,7 +14,7 @@ a genuinely different work, preserve that identity and cite the relationship sep
 | Novel serialized across issues | Put the serialized form Concept on the Work’s `wdt:P7937`. [Book lifecycle](../../../services/kernel/src/semantic/book-lifecycle.md) owns the publication scheme and status evidence. |
 | A song, its recorded performance and two albums containing the recording | Keep composition, recording, album and release identities separate. Put each track number on the relevant placement. A track number proves no physical medium. |
 | A specific game release, game edition or bundle | Distinguish a published version from a collection of included works. See [software versions](software.md#application-and-game-releases). |
-| A store page, file or personal holding | Use a [listing](software.md#platforms-and-distribution), [file](#catalogue-files-and-release-groups) or [Copy](../../../docs/library/README.md) for the corresponding claim. |
+| A store page, file or personal holding | Use a [listing](software.md#platforms-and-distribution), [file](#catalogue-files-and-release-groups) or [Copy](../../../docs/capabilities/library/README.md) for the corresponding claim. |
 
 A Work may explicitly select `rezics:representativeEdition` from `bf:Instance`,
 `rezics:AnimeRelease` or `wd:Q20631656`. The `schema:inLanguage` qualifier distinguishes

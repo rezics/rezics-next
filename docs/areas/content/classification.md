@@ -1,9 +1,9 @@
 # Accept a discussion classification
 
-Start with [the owner contract](../../realm-classification.md) and the
+Start with [the owner contract](../../capabilities/community/realm-classification.md) and the
 [forum comparison](../../research/communities/forum-classification.md).
 These are delivery cases. Passing one does not establish the others or expand
-[public scope](../../scope.md#public-systems).
+[public scope](../../products/scope.md#public-systems).
 
 ## Boundaries to exercise together
 
@@ -13,7 +13,7 @@ These are delivery cases. Passing one does not establish the others or expand
 | Follow what the writer linked | Content owns current opening references and the Realm index. Web owns the directory and return. | A Book, Person and AI model are discoverable by exact identity without also creating Concepts. A namesake, reply or stale candidate cannot supply the match. |
 | Assign a classification as a manager | Community establishes governance, Access authorizes the actor and Content owns the field policy and decision on the Thread. | An author can link the same target and later remove the link. Only the manager can change the independent assignment. |
 | Endorse a genre as a club | Community owns the [Realm decision](../../../services/kernel/src/community/docs/book-labels.md). | Two clubs with the same catalogue independently withdraw or retain the same genre. Both directions show the decision under current access. |
-| Rate the same book twice for different reasons | Rating owns the [question, answer and population](../../catalogue/scores.md#which-book-rating-changes). Web owns authoring and return. | Changing a characterization score leaves the overall score intact. A personal definition and answer cannot appear in a club directory, review or aggregate without a separate sharing decision. |
+| Rate the same book twice for different reasons | Rating owns the [question, answer and population](../../capabilities/catalogue/scores.md#which-book-rating-changes). Web owns authoring and return. | Changing a characterization score leaves the overall score intact. A personal definition and answer cannot appear in a club directory, review or aggregate without a separate sharing decision. |
 
 For rating, compare a book with its specific translation. Submit a release question to both
 through the actual write path. The book must not accept an edition-only answer. Repeat on a
@@ -25,7 +25,7 @@ to the group figure without rewriting the question or the reader's score.
 
 On an installation chosen for a pilot, start with one public Realm, a manager, an ordinary
 participant and a signed-out visitor. Use the same model and discussion throughout. Keep
-the [three platform decisions](../../realm-classification.md#change-a-classification) separate.
+the [three platform decisions](../../capabilities/community/realm-classification.md#change-a-classification) separate.
 
 | Who acts | Change | What the next reader must see |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ command already took effect, show the current definition before another change.
 ## Separate decisions
 
 Start with two public Realms, one editor, one local manager and one ordinary author. Let the
-Realms use the same [reading](../../catalogue/context.md#realm-context). Repeat in a Realm
+Realms use the same [reading](../../capabilities/catalogue/context.md#realm-context). Repeat in a Realm
 without a catalogue. Create an opening whose primary Subject is the book. Add references to
 the translator and model. A reply links another model.
 
@@ -61,7 +61,7 @@ the translator and model. A reply links another model.
    option and an unchanged protected value. Confirm no partial publication or duplicate event.
 
 Have both clubs endorse the same topic for one Book. Check the [Book and label lists](../../../services/kernel/src/community/docs/book-labels.md#review-the-current-pair)
-for attribution to managers acting for that Realm. Membership and [catalogue assessments](../../relationships.md#who-speaks-for-a-group)
+for attribution to managers acting for that Realm. Membership and [catalogue assessments](../../capabilities/catalogue/relationship-model.md#who-speaks-for-a-group)
 cannot supply this decision. Follow the discussion link with access to public discovery.
 An opening linking that Book qualifies even if the writer disputes the label. A namesake,
 an edition or a reply alone cannot qualify. Withhold directory access and verify the
@@ -209,7 +209,7 @@ access between requests. Require restart or live suppression as appropriate. Rep
 a new link to an older discussion.
 
 Measure statements, rows, bytes, latency and maintenance backlog across three scales,
-increasing unrelated data, one hot value and hidden prefixes separately. Follow [complete operations](../../architecture.md#bounded-operations)
+increasing unrelated data, one hot value and hidden prefixes separately. Follow [complete operations](../../architecture/scale.md#bounded-operations)
 and the [existing Content evidence rules](../content.capabilities.md#evidence-and-receiving).
 
 A section that changes readership also needs Content, Accounts and Search to prove the same

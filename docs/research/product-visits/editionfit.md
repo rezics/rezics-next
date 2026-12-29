@@ -1,6 +1,6 @@
 # Which citation supports the second translation?
 
-[Current contract](../../catalogue/games.md#choose-a-release-for-a-language-or-patch)
+[Current contract](../../capabilities/catalogue/games.md#choose-a-release-for-a-language-or-patch)
 
 **Start with the exact base release. Compare the cited game requirement, then check the
 specific language on each contender.** Use this to narrow a shortlist. A publisher remains

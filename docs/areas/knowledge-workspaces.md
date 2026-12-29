@@ -6,8 +6,8 @@ A writer or learner organizes private documents around shared public Subjects, d
 revisions, and reuses exact references to public knowledge. A Subject stays useful across independent authors and
 notebooks. The same viewer-aware page/API may combine public content with that viewer's authorized private work.
 
-The [product contract](../knowledge-workspaces.md) owns the model and release sequence;
-[delivery and acceptance](../knowledge-workspaces-acceptance.md) owns the scenarios, baseline and native growth proof.
+The [product contract](../capabilities/knowledge/README.md) owns the model and release sequence;
+[delivery and acceptance](../capabilities/knowledge/knowledge-workspaces-acceptance.md) owns the scenarios, baseline and native growth proof.
 Both are adopted requirements; none of this area is claimed implemented by documentation alone.
 
 ## Done when
@@ -34,11 +34,11 @@ The first-public scope is the complete first row of the product contract's relea
 notebooks, primary outline, subject attachments, same-page audience composition, exact/live navigation references,
 revision publication and useful public Subject discovery, single-document copy/export and full lifecycle.
 
-The explicitly granted [private-collaboration pilot](../knowledge/access.md#private-notebook-collaboration-pilot)
+The explicitly granted [private-collaboration pilot](../capabilities/knowledge/access.md#private-notebook-collaboration-pilot)
 is a follow-on development increment with its own acceptance. Local databases, rich math, general team sharing,
 reference placements, synced content, realtime/offline editing, formulas, bulk import and formal proof integrations
 are subsequent versions with their own acceptance gates. Existing
-Articles/hosted works, general Search and Zone source exposure remain governed by [scope](../scope.md); the new
+Articles/hosted works, general Search and Zone source exposure remain governed by [scope](../products/scope.md); the new
 capability does not open every old grant-closed surface.
 
 ## Ownership
@@ -61,10 +61,10 @@ must register their ordinary public surfaces and dependency direction.
 
 ## Dependencies
 
-Use [architecture](../architecture.md), [Document](../../packages/document/README.md),
+Use [architecture](../architecture/scale.md), [Document](../../packages/document/README.md),
 [Access](../../services/kernel/src/access/README.md), [Content](../../services/kernel/src/content/README.md),
-[Semantic](../../services/kernel/src/semantic/README.md), [filtered lists](../filtered-lists.md) and
-[deletion](../deletion.md). The delivery sequence starts with a native feasibility slice covering source authority,
+[Semantic](../../services/kernel/src/semantic/README.md), [filtered lists](../capabilities/search/filtered-lists.md) and
+[deletion](../capabilities/accounts/deletion.md). The delivery sequence starts with a native feasibility slice covering source authority,
 paused-index withdrawal, bounded lifecycle and useful public association pages. Missing producer behavior is
 implementation work assigned to its owner, not evidence that a mock API supplies it.
 

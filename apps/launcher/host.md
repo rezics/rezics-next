@@ -58,19 +58,19 @@ port. Running games and showing Overlay require their normal operating-system fa
 to stderr for the caller to open where needed.
 
 Use trusted modules with `run`. They have the host process's local access. The
-[Steam shortcut guide](../../docs/launcher/steam-shortcuts.md) covers creating a shortcut with the
-installed Windows host. The [Thunderstore guide](../../docs/launcher/thunderstore.md) covers reviewing
+[Steam shortcut guide](../../docs/capabilities/launcher/steam-shortcuts.md) covers creating a shortcut with the
+installed Windows host. The [Thunderstore guide](../../docs/capabilities/launcher/thunderstore.md) covers reviewing
 local packages, preparing a BepInEx profile, and confirming a separate Play selection.
-For a distributed extension, use the [isolated provider API](../../docs/launcher/extension-sdk.md#script-contract).
+For a distributed extension, use the [isolated provider API](../../docs/capabilities/launcher/extension-sdk.md#script-contract).
 
 ## Read the online Library
 
 The desktop opens local games with or without a Subject link. In **REZICS online**, use a
-[named device session](../../docs/launcher/rezics-shelf.md) or open the Web Library. Protected sign-in
+[named device session](../../docs/capabilities/launcher/rezics-shelf.md) or open the Web Library. Protected sign-in
 storage is optional. The command line never reads the desktop credential.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
 IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
-With a connected desktop, [Agent review](../../docs/launcher/commands.md#player-reviewed-agent-commands)
+With a connected desktop, [Agent review](../../docs/capabilities/launcher/commands.md#player-reviewed-agent-commands)
 offers a visual novel match, a player-selected local repair or read-only Overlay status for a single
 session to the scoped CLI and `agent-mcp` server. Players approve each write plan in Launcher.
 
@@ -96,7 +96,7 @@ could not be read.
 When Kernel reports `semantic_not_ready` for the full shelf view, the command retries that page in the basic
 view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
 Both commands keep credentials in their own process memory.
-[REZICS account clients and consent](../../docs/accounts/clients.md#launcher-device-authorization)
+[REZICS account clients and consent](../../docs/capabilities/accounts/clients.md#launcher-device-authorization)
 
 ## Native preference sync
 
@@ -113,7 +113,7 @@ The command always uses device approval, including when `--device` is omitted. P
 [Application Data settings record](../../services/kernel/src/application-data/README.md). Begin with
 `{"accountId":"<UUID>","action":"preview"}`. Add the returned `revision` for `pull-overlay` or
 `pull-favorites`. For `push` or `clear` also include a fresh UUID in `key`.
-[Scope, conflict and retry behavior](../../docs/launcher/cloud-sync.md)
+[Scope, conflict and retry behavior](../../docs/capabilities/launcher/cloud-sync.md)
 
 ## Trace a command
 

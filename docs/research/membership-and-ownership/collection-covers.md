@@ -1,6 +1,6 @@
 # Which image represents a Collection?
 
-[Current contract](../../library/collection-presentation.md)
+[Current contract](../../capabilities/library/collection-presentation.md)
 
 A curated cover, a representative member and a generated collage respond differently to a membership change. Compare how other products communicate that choice.
 

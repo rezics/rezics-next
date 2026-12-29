@@ -1,8 +1,8 @@
 # Creating and repairing a Minecraft installation
 
-[Current contract](../../launcher.md#minecraft-maturity)
+[Current contract](../../capabilities/launcher/README.md#minecraft-maturity)
 
-Compare the decisions exposed by different launchers. The [Minecraft guide](../../launcher/minecraft.md) identifies supported REZICS journeys.
+Compare the decisions exposed by different launchers. The [Minecraft guide](../../capabilities/launcher/minecraft.md) identifies supported REZICS journeys.
 
 ## Source findings
 

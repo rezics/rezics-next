@@ -4,7 +4,7 @@ Start with a real person signing in, then repeat the affected operation as someo
 changes before completion. Check what the person sees, which record changed and whether an earlier
 credential can still be used.
 
-- [Account outcomes and owners](accounts.md) · [Policy](../accounts.md) · [Public scope](../scope.md)
+- [Account outcomes and owners](accounts.md) · [Policy](../capabilities/accounts/README.md) · [Public scope](../products/scope.md)
 - [Credentials and sign-in](#authentication) · [Connecting an app](#account-centre-and-developer-connections)
   · [Launcher devices](#launcher-device-authorization)
 - [Permission and exposure](accounts/authority.md) · [Agent identity and profile](accounts/authority.md#agent-identity)
@@ -25,7 +25,7 @@ boundary. Capture phone and desktop separately. Bind every result to its actual 
 
 ## Authentication
 
-[Sign-in policy](../accounts/sign-in.md) · [Session lifecycle](../accounts/sessions.md) ·
+[Sign-in policy](../capabilities/accounts/sign-in.md) · [Session lifecycle](../capabilities/accounts/sessions.md) ·
 [Account outcomes](../../specs/account-lifecycle-outcomes.test.ts)
 
 1. Register through Better Auth. Claim the pending handle for the same immutable account. Confirm
@@ -55,7 +55,7 @@ bun run --cwd services/kernel check test/access/account-lifecycle-outcome.test.t
 
 ## Passwordless access
 
-Follow the [device and recovery policy](../accounts/sign-in.md#passwordless-accounts-and-device-approval).
+Follow the [device and recovery policy](../capabilities/accounts/sign-in.md#passwordless-accounts-and-device-approval).
 Exercise [verified signup and total device loss](../../services/auth/test/passwordless.test.ts),
 cancellation, duplicate completion, upgrade and retirement of password access. Require the second proof
 before issuing a session or OAuth authority. Copy a synced credential and cookie to another installation
@@ -155,7 +155,7 @@ independent clients.
 
 ## Launcher device authorization
 
-The [Accounts contract](../accounts/clients.md#launcher-device-authorization) and
+The [Accounts contract](../capabilities/accounts/clients.md#launcher-device-authorization) and
 [issuer endpoints](../../services/auth/device-authorization.md#device-authorization) own behavior. The entry remains gated.
 
 - The mounted Auth page tests cover code entry, signed-in review and account switch, an explicit Allow or Deny,

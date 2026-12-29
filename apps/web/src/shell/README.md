@@ -19,7 +19,7 @@ when the host has none. Independent documents such as the script-free receipt ow
 ## Product navigation
 
 The displayed route selects one product inside the existing shell. Use [productForPath](product-navigation.ts)
-with the active locale and pathname. The [entry rules](../../../../docs/product-entries.md) supply the same
+with the active locale and pathname. The [entry rules](../../../../docs/products/entries.md) supply the same
 ordinary addresses for links and [dedicated sites](../../docs/public-pages.md#product-addresses).
 Dialogue owns Studio conversations and public transcripts. Research owns published Knowledge documents,
 while private notebook documents belong to Notes. A Zone keeps its own identity regardless of its name or shortcut.
@@ -78,7 +78,7 @@ visitors can reach them without an account. Search stays in the header. Create a
 or the phone tabs.
 A current workspace can replace global links and sections together.
 
-[Feeds owns the source groups and sidebar customization](../../../../docs/feeds.md#sidebar-source-groups).
+[Feeds owns the source groups and sidebar customization](../../../../docs/capabilities/community/feeds.md#sidebar-source-groups).
 The shell renders the same ordered sections in the desktop rail and phone drawer. Use
 [the placement model](../feeds/sidebar.ts) to project each pin once. An unqualified
 Realm, Subject or Collection preset can use the existing Follow preview and
@@ -113,11 +113,11 @@ feeds and their pins. If the layout or feeds change elsewhere, cancel and reopen
 Collapsing section options preserves unfinished shortcut fields until the dialog closes or the section is removed.
 The desktop panel and phone menu share the current disclosure state.
 
-The [guest selection](guest-zone-navigation.ts) uses the [Web site entries](../../../../docs/zones.md#public-directory).
+The [guest selection](guest-zone-navigation.ts) uses the [Web site entries](../../../../docs/capabilities/zones/README.md#public-directory).
 Show a configured Zone only with a current anonymous public Home and a readable localized name.
 Use its own name, avatar and UUID address. Signing in retires this list even when the reader has no follows.
 
-[Browse by type](../discovery/browse.tsx) opens a [catalogue Zone](../../../../docs/zones.md#public-directory)
+[Browse by type](../discovery/browse.tsx) opens a [catalogue Zone](../../../../docs/capabilities/zones/README.md#public-directory)
 when configured. Set `DISCOVER_OCCUPATIONS` to a query string mapping any of `writers`, `video`,
 `artists` and `developers` to public occupation Concept UUIDs. Each link applies the Person occupation
 predicate (`wdt:P106`) or starts a localized keyword search when no binding exists.
@@ -142,7 +142,7 @@ new document through the router and keeps the public page, query and fragment in
 rereads native data with translated controls. Supplied names and source text keep their original language.
 One note explains a necessary fallback to the language home.
 
-On the current work overview, carry a [shared Collection entry](../../../../docs/library/collections.md#share-a-public-occurrence)
+On the current work overview, carry a [shared Collection entry](../../../../docs/capabilities/library/collections.md#share-a-public-occurrence)
 into the selected language only when the route accepted that exact return. Keep the Collection and occurrence IDs
 and the display layout. The destination validates the return again. Opening it requires a fresh public read.
 A different language cannot revive a rejected occurrence. Other return addresses keep their original spelling.
@@ -422,7 +422,7 @@ More can wrap beneath the name. The toolbar stays mounted in the hero when the m
 Native links remain available before hydration. Global exits belong to platform navigation. The only trails in
 the Zone reader describe a local hierarchy.
 
-`AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, scrolling past the
+`AppShell` uses the [saved Zone header mode](../../../../docs/capabilities/zones/README.md). In `replace`, scrolling past the
 hero replaces the platform layout with one row. The REZICS home link always uses the mark alone and stays
 in place. The Zone identity sits beside it. Local destinations get priority after reserving the search button
 and session controls. The scoped search field takes the remaining space and becomes an icon only when the

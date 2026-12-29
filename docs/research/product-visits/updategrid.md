@@ -1,6 +1,6 @@
 # Correcting a full survey register
 
-[Current contract](../../knowledge/research-table.md#compare-corrected-memos)
+[Current contract](../../capabilities/knowledge/research-table.md#compare-corrected-memos)
 
 **Use the station and survey day together when each station reports once
 a day.** At the end of May a researcher has 200 observations. The corrected

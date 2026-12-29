@@ -1,6 +1,6 @@
 # Can I resume a Goodreads import after the spreadsheet changes?
 
-[Current contract](../../library/import-goodreads.md#save-and-resume)
+[Current contract](../../capabilities/library/import-goodreads.md#save-and-resume)
 
 Use **Save progress** when deciding which printings to add will take several sittings.
 Keep both files. The CSV supplies the books, while the smaller selection of prior decisions
@@ -62,6 +62,6 @@ using a suggestion. When that evidence is unavailable, leave the row unresolved.
 
 A local index can locate row 160 without previewing the preceding nineteen pages. It
 cannot know which printings are still offered. Each jump costs another bounded preview
-of the CSV. For a complete migration the [full pass cost](../../library/import-goodreads.md#cost-and-acceptance)
+of the CSV. For a complete migration the [full pass cost](../../capabilities/library/import-goodreads.md#cost-and-acceptance)
 still applies. These comparisons cover public instructions, source and the synthetic
 caller, with no third-party imports or account changes.

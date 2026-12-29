@@ -152,7 +152,7 @@ has at most 16 pages, sorted by primary route. Each page has a stable Zone-local
 a composition document, one primary route and up to 16 nonempty aliases. All paths are unique
 in the Zone. The required home page has the empty primary route. `isZoneRoute` checks the
 relative path syntax and `zonePageIndex` finds an exact route or alias. See
-[Zone paths](../../docs/zones/reading.md#page-paths) for the reader and owner rules.
+[Zone paths](../../docs/capabilities/zones/reading.md#page-paths) for the reader and owner rules.
 The scope contains at most 16 distinct saved-filter IDs defined by the same
 definition release. `validateZoneStarter` checks this envelope and validates each page with
 `validateComposition`.

@@ -169,5 +169,5 @@ card returns focus to the stable region heading; replacing the source remounts i
 Compare anonymous, member and writer visits. Change a current scale, retire or
 merge the original target and conceal the context. Preserve exact source identity
 through keyboard open, action and return. Inspect wrapping in each launch locale
-at phone and desktop widths in both themes. Check [the routed Overview](../../../../../docs/catalogue/overview.md#overview)
+at phone and desktop widths in both themes. Check [the routed Overview](../../../../../docs/capabilities/catalogue/overview.md#overview)
 with actual permissions separately from prepared card examples.

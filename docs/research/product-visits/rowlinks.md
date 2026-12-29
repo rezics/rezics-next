@@ -1,6 +1,6 @@
 # Which crossing did Rivera describe?
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 Choose the second *Crossing*. Cite the line about a lighthouse, keep the table
 on another computer and open the row after the writer corrects the note.
@@ -74,7 +74,7 @@ Move #14 into a separate file on a colleague's computer and revoke their
 access to the note. The local count can now miss a citation, and neither side
 can retract an identifier already downloaded. If every affected writer must
 be found before a correction goes out, use a managed source collection with
-reverse lookup, such as [saved revision backlinks](../../knowledge/references.md#backlinks-to-a-saved-revision)
+reverse lookup, such as [saved revision backlinks](../../capabilities/knowledge/references.md#backlinks-to-a-saved-revision)
 within one authorized source notebook. For a team that needs reciprocal
 editable columns, prefer a shared relational database and retain the relations
 there. Achieving that in REZICS would require a table collection, permission

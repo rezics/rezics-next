@@ -1,6 +1,6 @@
 # Benchmark workspace
 
-[Product contract](../../../../docs/benchmarks.md) · [Reports](../../../../packages/document/src/benchmark-reports.ts) · [Tasks](../../../../packages/document/src/benchmark-tasks.ts)
+[Product contract](../../../../docs/capabilities/benchmarks.md) · [Reports](../../../../packages/document/src/benchmark-reports.ts) · [Tasks](../../../../packages/document/src/benchmark-tasks.ts)
 
 In **Browse by type**, choose **Benchmark methods** for indexed Subjects, **Reported scores**
 for aggregate evidence or **Benchmarks** for task versions. **More → Benchmarks** also opens versions. The **Versions** scope in the site
@@ -44,7 +44,7 @@ use the unfiltered version.
   A selected score starts in A. Apply the ordered pair to open a dedicated comparison.
   The Web-only `releaseA` and `releaseB` keys retain the choice. **Change releases** edits
   it and **All model releases** restores the full report scope. Follow a score or report
-  and return to the same decision. [Rules](../../../../docs/benchmarks.md#comparing-releases)
+  and return to the same decision. [Rules](../../../../docs/capabilities/benchmarks.md#comparing-releases)
 - **Start decision sheet** saves the public release pair and its first requirement. Add public
   report scopes from other pages. **Reports → Decision sheet** opens the local editor at
   `?view=reports&sheet=1`. This address bypasses the directory read. Each row reuses the session-bound
@@ -60,7 +60,7 @@ use the unfiltered version.
   Recheck the local snapshot or the expected pair inside it. Browsers without Web Locks
   can still save locally. Incoming changes require the lock. Refresh the active evidence
   after receiving changes, waiting for open drafts, dialogs and comparisons to close.
-  [Storage and limits](../../../../docs/benchmarks.md#decision-sheet)
+  [Storage and limits](../../../../docs/capabilities/benchmarks.md#decision-sheet)
 - **Compare sheets** opens a [read-only comparison](sheet-comparison.tsx) for the same A.
   One read per distinct report selection feeds both sets of requirement facts. The editor
   remounts on return. Keep the two sheet names and the temporary choice out of URLs.
@@ -139,7 +139,7 @@ the selected condition if still present. Filtered-out conditions leave the compa
 no selection, a new order or filter starts with its first result. Changing pages alone keeps
 both selections. Only the complete ranking and index support numbered jumps.
 
-Reports, Versions and entry evidence keep [opaque page positions](../../../../docs/benchmarks.md#continue-a-list)
+Reports, Versions and entry evidence keep [opaque page positions](../../../../docs/capabilities/benchmarks.md#continue-a-list)
 in memory for the current reader and query. **Next page** can follow an empty window. If a position
 expires or becomes invalid, **Back to the first page** clears saved positions and rereads page one,
 even if only the other page of a comparison expired.
@@ -153,7 +153,7 @@ weights. Each column shows the applied multiplier. Follow a version score to ins
 Each answer identifies its condition and score. Overall score, task coverage and sample count come
 from that condition’s ranking across the version. HTTPS claims show their destination before opening.
 
-Use **Export JSON** on selected answers or a revealed pair. The [Conversation](../../../../docs/conversations.md)
+Use **Export JSON** on selected answers or a revealed pair. The [Conversation](../../../../docs/capabilities/knowledge/conversations.md)
 file preserves the common input as a parent turn, each reply's release and available token and time
 measurements. Review the import in Studio before sharing it. Ballots, reader responses, answer keys
 and private execution settings stay out of the file.

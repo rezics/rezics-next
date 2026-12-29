@@ -1,6 +1,6 @@
 # How much of last week’s briefing belongs in the next one?
 
-[Current contract](../../knowledge/objects.md#start-a-blank-outline)
+[Current contract](../../capabilities/knowledge/objects.md#start-a-blank-outline)
 
 Use a **blank outline** when the only model is a completed briefing. For
 example, the reading group wants to choose another passage and invite a
@@ -56,6 +56,6 @@ registry, recurrence, implicit relation or synchronization with the original.
 **When a clean master wins.** Suppose the facilitator maintains a blank
 agenda with three paragraphs of instructions and a reference to the same
 reading guide each week. A heading and task outline would lose the
-instructions and the guide. Use [single-document copy](../../knowledge/references.md#copy-and-portable-export)
+instructions and the guide. Use [single-document copy](../../capabilities/knowledge/references.md#copy-and-portable-export)
 for that prepared master, or copy the entire eligible section for plain
 instructions. Neither path should be used to strip private answers.

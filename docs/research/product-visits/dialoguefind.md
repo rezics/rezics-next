@@ -1,6 +1,6 @@
 # Which saved answer mentions the survey pier?
 
-[Current contract](../../conversations.md#work-in-dialogue)
+[Current contract](../../capabilities/knowledge/conversations.md#work-in-dialogue)
 
 **Use Dialogue when a researcher can narrow the question to a few private drafts.**
 A title can identify the project. It seldom distinguishes two answers to the same

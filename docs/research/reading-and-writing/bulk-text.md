@@ -1,8 +1,8 @@
 # Bounded bulk text replacement
 
-[Current contract](../../editor.md#bounded-bulk-text-execution)
+[Current contract](../../capabilities/creation/editor.md#bounded-bulk-text-execution)
 
-Inspected: 2026-11-15. The adopted execution contract is [Editor](../../editor.md#bounded-bulk-text-execution).
+Inspected: 2026-11-15. The adopted execution contract is [Editor](../../capabilities/creation/editor.md#bounded-bulk-text-execution).
 This report supplies evidence and design constraints, not an implementation or acceptance claim.
 
 ## Reached failure

@@ -1,6 +1,6 @@
 # Which chapters are in the Windows proof?
 
-[Current contract](../../editor-source-and-desktop.md#standalone-editor)
+[Current contract](../../capabilities/creation/editor-source-and-desktop.md#standalone-editor)
 
 An editor wants the last chapter of volume I and the first of volume II, in Chinese and English.
 Volume II must open on a right-hand page. Chapter 22 must stay private. **Choose the chapters by

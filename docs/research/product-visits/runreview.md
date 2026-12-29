@@ -1,6 +1,6 @@
 # Which runs should go into my private history?
 
-[Current contract](../../library/footprint.md#local-game-capture)
+[Current contract](../../capabilities/library/footprint.md#local-game-capture)
 
 One Launcher export can span several releases. A player wants the sessions for one card.
 Between the first and last plays there is a damaged line, a Windows session and a copy of
@@ -67,7 +67,7 @@ A match establishes the current values and cannot distinguish an insertion from 
 
 For thousands of runs requiring unattended transfer, choosing a dozen at a time is costly.
 For an unreachable device, a file is useful. For repeated sends with an intact installation,
-[Launcher Activity](../../launcher/activity.md) has a durable queue. The Web selection lives
+[Launcher Activity](../../capabilities/launcher/activity.md) has a durable queue. The Web selection lives
 only for this visit. A file without stable run IDs needs its source repaired. Adopting a
 same-time match would lose legitimate simultaneous sessions and could attach the wrong
 device to a corrected record.

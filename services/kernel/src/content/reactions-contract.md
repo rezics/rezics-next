@@ -15,7 +15,7 @@ reaction endpoint never changes a Like. A Like never changes the vote or Subject
 `audience` (`private` by default or `public`). It sets a Like or changes the existing audience, preserving a
 historical Love. `DELETE` clears only Like or Love. Both commands require `reaction:set`, the usual target
 checks and a structured `Idempotency-Key`. Both return 204. A change to the audience alone has zero net
-effect on counts and the [Liked Collection](../../../../docs/library/liked.md).
+effect on counts and the [Liked Collection](../../../../docs/capabilities/library/liked.md).
 
 `GET /v1/likes` requires current owner account access. Filter by `audience` or check a single `targetId`
 when opening the Like control. Supplying `accountId` instead always requests a public profile, including
@@ -26,7 +26,7 @@ reply ancestry. They recheck account visibility and membership after resolving t
 
 The owner partition has partial indexes on actor, reaction time and target, with and without audience.
 One page seeks 20 candidates and a lookahead, newest first with target ID breaking ties. Changing
-the audience keeps the reaction time. One [Resource batch](../../../../docs/architecture.md#resource-identity)
+the audience keeps the reaction time. One [Resource batch](../../../../docs/architecture/scale.md#resource-identity)
 resolves the targets, including a bounded lookup of all containing Threads before exact Post disclosure.
 A private, no-store response contains `entries` and a sealed `nextCursor`
 bound to the account, view, audience and partition epoch. Follow the cursor even on sparse pages.
@@ -46,7 +46,7 @@ exact retry. If Access denies `board:read`, `thread:read` or `post:read` in the 
 `404 not_found` with `not_applied`, just like a missing target. Denial of `reaction:set` on a readable target
 returns `403 forbidden`.
 
-Reactions admit Subject, Thread and Post [Resources](../../../../docs/architecture.md#resource-identity).
+Reactions admit Subject, Thread and Post [Resources](../../../../docs/architecture/scale.md#resource-identity).
 Viewer reads bind both family and ID, including a mixed Thread and Post page. The actor's native key
 permits a vote and an emoji slot per UUID. A set checks those two slots in the same statement and
 refuses a conflicting family. A clear selects only the requested family. A Subject merge must roll

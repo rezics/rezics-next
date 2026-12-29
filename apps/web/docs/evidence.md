@@ -64,7 +64,7 @@ windows. Count those separately from [the server-rendered shell](navigation.md).
 At `09980f12bfc83` the Collection workbench still needed native preview summaries, cover references,
 presentation type and member facts, batch removal and transfer, and saved dynamic rules. A separate Like
 or Report capability could not be inferred from a follow or pin. For current controls check
-[Collection presentation](../../../docs/library/collection-presentation.md) and
+[Collection presentation](../../../docs/capabilities/library/collection-presentation.md) and
 [the workbench](../src/library/collections/editor/README.md#collection-authoring-workbench).
 Do not use the old list to decide whether a command is available.
 

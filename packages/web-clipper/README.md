@@ -1,6 +1,6 @@
 # Web clipper
 
-[REZICS Connect](../../docs/browser.md) calls this package from its [side panel](../../apps/browser-extension/src/capture/index.tsx).
+[REZICS Connect](../../docs/capabilities/browser.md) calls this package from its [side panel](../../apps/browser-extension/src/capture/index.tsx).
 The package has no browser permission, persistence or network dependency. Its DOM entry runs by value in the
 isolated main frame. Keep that function self-contained, including after production bundling.
 

@@ -1,6 +1,6 @@
 # Native Auth metadata privacy and creation custody
 
-[Auth service](../README.md) · [Account policy](../../../docs/accounts.md) · [Deletion](../../../docs/deletion.md)
+[Auth service](../README.md) · [Account policy](../../../docs/capabilities/accounts/README.md) · [Deletion](../../../docs/capabilities/accounts/deletion.md)
 
 ## Job and boundary
 

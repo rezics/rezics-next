@@ -9,17 +9,18 @@ const root = resolve(import.meta.dir, '..');
 
 test('a caller finds its own contract before general advice and skips neighboring routes', () => {
   const readme = `# Content
-[Model](../../docs/product-model.md)
+[Model](../../docs/products/model.md)
 ## Operations
-[Reports](../../docs/benchmarks.md#reports)
+[Reports](../../docs/capabilities/benchmarks.md#reports)
 use [disclosure](reports.ts).
 
-| [Open](tasks.ts) | [Task](../../docs/benchmarks.md#optional-execution) |
-| [Create](books.ts) | [Book](../../docs/book-discovery.md) |`;
-  const lookup = (file: string) => handbookLinks(root, 'services/example/README.md', readme, 'services/example/' + file);
-  expect(lookup('reports.ts')).toEqual(['docs/benchmarks.md#reports', 'docs/product-model.md']);
-  expect(lookup('books.ts')).toEqual(['docs/book-discovery.md', 'docs/product-model.md']);
-  expect(lookup('new.ts')).toEqual(['docs/product-model.md']);
+| [Open](tasks.ts) | [Task](../../docs/capabilities/benchmarks.md#optional-execution) |
+| [Create](books.ts) | [Book](../../docs/capabilities/catalogue/book-discovery.md) |`;
+  const lookup = (file: string) =>
+    handbookLinks(root, 'services/example/README.md', readme, 'services/example/' + file);
+  expect(lookup('reports.ts')).toEqual(['docs/capabilities/benchmarks.md#reports', 'docs/products/model.md']);
+  expect(lookup('books.ts')).toEqual(['docs/capabilities/catalogue/book-discovery.md', 'docs/products/model.md']);
+  expect(lookup('new.ts')).toEqual(['docs/products/model.md']);
 });
 
 function reachableFrom(start: string, pages: Set<string>) {
@@ -63,15 +64,17 @@ test('agent defaults lead through the handbook to every tracked article without 
   expect([...localDocumentLinks(root, 'AGENTS.md', defaults)].map((link) => link.file)).toContain(entry);
   const required = [
     entry,
-    'docs/architecture.md',
-    ...['README', 'feature-design', 'delivery', 'verification', 'efficiency', 'maintenance'].map(
-      (name) => `docs/development/${name}.md`,
-    ),
+    'docs/architecture/scale.md',
+    'docs/design/README.md',
+    ...['README', 'delivery', 'verification', 'efficiency', 'maintenance'].map((name) => `docs/development/${name}.md`),
     ...readdirSync(resolve(root, 'docs/areas'))
       .filter((file) => file.endsWith('.md') && !file.endsWith('.capabilities.md'))
       .map((file) => `docs/areas/${file}`),
   ];
   for (const file of required) expect(pages.has(file), file).toBe(true);
   const seen = reachableFrom(entry, pages);
-  expect([...pages].filter((file) => !seen.has(file)), 'Link from the owning guide or task directory').toEqual([]);
+  expect(
+    [...pages].filter((file) => !seen.has(file)),
+    'Link from the owning guide or task directory',
+  ).toEqual([]);
 });

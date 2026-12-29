@@ -46,7 +46,7 @@ example in `apps/web/src/stories/catalogue/presentation/presentation-draft-previ
 
 ## Deletion lifecycle
 
-[Deletion](../../../../../docs/deletion.md) and [first public scope](../../../../../docs/scope.md) apply to the source
+[Deletion](../../../../../docs/capabilities/accounts/deletion.md) and [first public scope](../../../../../docs/products/scope.md) apply to the source
 records rendered on pages. Presentation stores platform configuration: immutable `presentation.profile` bodies keyed
 by `(route, digest)`, and append-only `presentation.profile_activation` rows keyed by `(route, head)` referencing
 those bodies. These are composition templates and activation history, not accounts' public profile records or copies

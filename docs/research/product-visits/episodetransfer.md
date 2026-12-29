@@ -1,6 +1,6 @@
 # Which episode marks should travel between lists?
 
-[Current contract](../../library/episode-progress.md#compare-episode-marks)
+[Current contract](../../capabilities/library/episode-progress.md#compare-episode-marks)
 
 A viewer returns to a season with two catalogue entries numbered 4. Both say
 “Clouds over the Planetarium”. The viewer remembers a special, a different
@@ -16,7 +16,7 @@ has progress and repeat counts. [Repeating](https://docs.anilist.co/reference/en
 can describe a second pass. That is useful for a viewer who wants to update
 a chapter count or record a rewatch quickly. A progress value of three fits
 1, 2, 3 as well as 1, 3, special. It cannot settle which 4 to mark on this
-pass. Preserve the [existing import of progress](../../library/import-progress-adoption.md)
+pass. Preserve the [existing import of progress](../../capabilities/library/import-progress-adoption.md)
 separately from the checklist.
 
 **Bangumi.** I inspected the [episode collection request and response](https://github.com/bangumi/api/blob/65d29cff2331e08c0110d30d515f7f1b6488f845/open-api/v0.yaml#L1231-L1269)
@@ -27,7 +27,7 @@ distinct from the [episode fields](https://github.com/bangumi/api/blob/65d29cff2
 The outer type 2 means watched. Inner type 2 means an opening. Sort order
 can differ from the episode number and specials have a separate type.
 A page can establish a source mark more precisely than the
-[subject collection import](../../library/import-bangumi.md). The subject ID
+[subject collection import](../../capabilities/library/import-bangumi.md). The subject ID
 belongs to the request path. The response alone gives us no authoritative
 link to this REZICS parent. Pair watched entries by hand. Treat an update
 timestamp as insufficient evidence of a viewing date. This is a study of
@@ -63,8 +63,8 @@ number on this page can recur on the next.
 For a second pass, start with another session for the same parent and use
 the file as a reference. An empty checklist plus last year's marks can
 otherwise turn a new rewatch into an apparent completion. Nothing is
-preselected. The [private archive](../../library/export.md) and
-[recovery into a fresh session](../../library/archive-progress-recovery.md)
+preselected. The [private archive](../../capabilities/library/export.md) and
+[recovery into a fresh session](../../capabilities/library/archive-progress-recovery.md)
 serve different jobs. This visit corrects selected marks in the open
 session. It does not import repeat history or update the other database.
 

@@ -52,7 +52,7 @@ An existing follow’s visibility panel outside Following links to its kind when
 and the editor has no unsaved change. An account attribution leads to People or Organizations.
 The link carries only the kind. Following reads its own current window on arrival.
 
-A saved Public choice allows [profile publication](../../../../../docs/library/visibility.md#profiles-and-publication).
+A saved Public choice allows [profile publication](../../../../../docs/capabilities/library/visibility.md#profiles-and-publication).
 On opening that choice, check the follower's own Collections switch under Public activity independently
 of the follow read. Resolve the current handle by ID, then require the same active account and handle on
 the public profile. With Collections off, explain why this public choice stays hidden. With it on, offer
@@ -78,7 +78,7 @@ with the visitor's current access. Private lists, counts, feed selection and Rea
 ## Finding and saving a follow
 
 Open **Follow counts** beside Feeds above the current list, including when the list is empty.
-The [private report](../../../../../docs/library/private-follow-counts.md) admits its own counts.
+The [private report](../../../../../docs/capabilities/library/private-follow-counts.md) admits its own counts.
 Keep the current kind, cursor and local search out of the report link.
 
 On phones show the selected kind as one button beside the page order. Its popover contains the
@@ -248,7 +248,7 @@ growth and promoted-revision acceptance remain separate from illustrative source
 
 ## Admission and command custody
 
-The shared [Library visit contract](../../../../../docs/library/visits.md#destinations-and-actions) applies.
+The shared [Library visit contract](../../../../../docs/capabilities/library/visits.md#destinations-and-actions) applies.
 A native signed-in `403` keeps the requested kind, cursor and locale as a private permission page; it replaces rows
 and inspection without supplying read or Follow authority. It remains distinct from empty, not-found, preparing,
 unsupported and dependency-unavailable results. Only an explicit current-owner refresh may replace that state.

@@ -1,6 +1,6 @@
 # Two notes called Crossing
 
-[Current contract](../../knowledge/research-table.md#build-a-board-from-saved-notes)
+[Current contract](../../capabilities/knowledge/research-table.md#build-a-board-from-saved-notes)
 
 I have a diary entry and a revised account of the same trip. Both pages
 are titled *Crossing*. I want to compare them on my Evidence board, see

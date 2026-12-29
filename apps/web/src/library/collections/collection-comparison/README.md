@@ -36,7 +36,7 @@ references assert the `collectionMemberReturnAddress` owner preserves its normal
 checks linked curator identity separately from the readable member count and native update time.
 
 Use the [comparison stories](../../../stories/lists/collections/collection-comparison.stories.tsx) to
-[review the reader](../../../../../../docs/library/collection-presentation.md#browser-verification-plan).
+[review the reader](../../../../../../docs/capabilities/library/collection-presentation.md#browser-verification-plan).
 Start with the four occurrence IDs in List and Grid. Inspect two entries with the same title, compare
 their notes and check the reference IDs. Include unavailable definitions and replacement while away.
 

@@ -1,6 +1,6 @@
 # Platform ownership
 
-Platform owns the durable identity used by [Account](../../docs/accounts.md), the Global governance
+Platform owns the durable identity used by [Account](../../docs/capabilities/accounts/README.md), the Global governance
 bootstrap, the authoritative ledger of direct product grants and the decisions on hosted Vault entry.
 Auth owns credentials, sessions and factor evidence in its own store. The issuer mounts native Access
 commands in process. Only the authenticated private listener exposes a Vault admission decision to other

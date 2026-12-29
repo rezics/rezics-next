@@ -7,7 +7,7 @@ Use existing instance IDs for changes. For games installed from a REZICS release
 
 ## Multiplayer servers
 
-The [server browser](../../docs/launcher/game-servers.md) and the host share the same profile.
+The [server browser](../../docs/capabilities/launcher/game-servers.md) and the host share the same profile.
 Pass a JSON file or `-` for standard input when the command takes an object.
 
 | Command | Request |
@@ -156,7 +156,7 @@ instance ID and backup history remain available when repairing paths after movin
 
 ## Select an installed mod profile
 
-Use [Mod profiles](../../docs/launcher/thunderstore.md#use-the-host) or the same local host commands.
+Use [Mod profiles](../../docs/capabilities/launcher/thunderstore.md#use-the-host) or the same local host commands.
 `list-thunderstore-profiles` and `read-thunderstore-profile` inspect the local store. Review the
 selected pins or original game with `preview-thunderstore-play`, then supply the review revision
 to `select-thunderstore-profile`. After interrupted play, close the game and its children before
@@ -164,7 +164,7 @@ to `select-thunderstore-profile`. After interrupted play, close the game and its
 
 ## Start and stop a game
 
-For a [Steam shortcut](../../docs/launcher/steam-shortcuts.md), `steam-play <instance-id>` uses the
+For a [Steam shortcut](../../docs/capabilities/launcher/steam-shortcuts.md), `steam-play <instance-id>` uses the
 running host when available. With a free profile it owns one direct session through shutdown and
 after-exit work. Keep a signed-in host open for Minecraft.
 
@@ -172,7 +172,7 @@ For `start-game`, open Launcher or start `serve` for the profile. In terminal mo
 then send commands to that same profile from another terminal. The running host owns the game process,
 the Overlay and work after game exit. Terminal launches use direct play.
 
-A [desktop launch with child tracking](../../docs/launcher/local-game.md#when-another-program-starts-the-game)
+A [desktop launch with child tracking](../../docs/capabilities/launcher/local-game.md#when-another-program-starts-the-game)
 has a `session.lifetime` in `game-status`. These sessions reject `stop-game`. A `job` PID belongs to the
 observer. A `manual` PID belongs to the starting program. Zero means no verified attachment remains.
 Use the desktop to confirm game closure when prompted. An interrupted session can coexist with idle

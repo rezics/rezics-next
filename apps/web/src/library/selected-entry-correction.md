@@ -1,6 +1,6 @@
 # Selected Entry correction receiver
 
-The [owner](../../../../docs/library/entry-selected-correction.md) defines the native protocol and bounds.
+The [owner](../../../../docs/capabilities/library/entry-selected-correction.md) defines the native protocol and bounds.
 The selection review opens the editor on the shelf. `useSelectedEntryCorrection` keeps the visit alive
 when the dialog closes and returns focus to the review action on exit. Opening captures
 canonical Subject IDs, incarnations and Entry revisions from current loaded rows, capped at 16. Both field selectors

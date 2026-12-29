@@ -1,6 +1,6 @@
 # How do you take a useful note before you have one to copy?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 Two editions of a novel put different scenes on page 112. A page number
 alone loses the passage. Start with **Book passage**, record the edition

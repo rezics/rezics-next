@@ -1,6 +1,6 @@
 # Which release can I play in the next half hour?
 
-[Current contract](../../catalogue/games.md#plan-the-next-session)
+[Current contract](../../capabilities/catalogue/games.md#plan-the-next-session)
 
 **Use the private play log when the player knows which device is available and wants
 to compare two tracked releases.** Keep a device library for automatically finding
@@ -31,7 +31,7 @@ or assigning a work record to that version would erase the distinction a player 
    selecting. Shortlist the original and the reissue on separate pages. A shelf change
    can invalidate the earlier selection. Verify both source pages again before showing
    the comparison.
-2. Check the exact catalogue record and, where available, the player's [Copies](../../library/copies.md).
+2. Check the exact catalogue record and, where available, the player's [Copies](../../capabilities/library/copies.md).
    A storefront on a Copy and a supported operating system on a release answer different
    questions. Neither establishes that a device is present. Leave that answer open.
 3. With 30 minutes free, the player can use the reissue and plans 25 minutes. The original

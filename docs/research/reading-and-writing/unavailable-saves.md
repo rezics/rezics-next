@@ -33,7 +33,7 @@ A row number changes when the reader sorts or moves a pin. Reusing a former titl
 a withdrawn identity or name a different destination.
 
 Compare unavailable saves by their own save times. Break a tie within the displayed minute
-with a reference to the save. For [pins](../../library/pins.md#current-target-projection)
+with a reference to the save. For [pins](../../capabilities/library/pins.md#current-target-projection)
 the owner already has the stored Collection IDs. For
 [Following](../../../apps/web/src/library/following-reading/README.md#finding-and-saving-a-follow)
 the supplied kind and owner reference can distinguish namesakes. Keep identifying details

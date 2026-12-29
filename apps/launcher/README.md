@@ -17,24 +17,24 @@ Link the installation to a REZICS Subject in Settings if you want the connection
 
 | Task                                    | Desktop behavior                                                                                                 | Terminal operations                              |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Organize and run a game                 | [Local library](../../docs/launcher/library.md), [visual novels](../../docs/launcher.md#visual-novels)           | [Import, link, edit and launch](games.md)        |
-| Read a REZICS shelf or sync settings    | [Online shelf](../../docs/launcher/rezics-shelf.md), [preference sync](../../docs/launcher/cloud-sync.md)        | [Host, credentials and device approval](host.md) |
-| Install a package or extend the Overlay | [Workbench](../../docs/launcher/workbench.md#delivery-stages), [marketplace](../../docs/launcher/marketplace.md) | [Packages and extensions](packages.md)           |
-| Manage Minecraft Java                   | [Instances and accounts](../../docs/launcher/minecraft.md)                                                       | [Versions, mods, packs and worlds](minecraft.md) |
-| Protect local saves                     | [Saves](../../docs/launcher/saves.md)                                                                            | [Back up, inspect and restore](backups.md)       |
+| Organize and run a game                 | [Local library](../../docs/capabilities/launcher/library.md), [visual novels](../../docs/capabilities/launcher/README.md#visual-novels)           | [Import, link, edit and launch](games.md)        |
+| Read a REZICS shelf or sync settings    | [Online shelf](../../docs/capabilities/launcher/rezics-shelf.md), [preference sync](../../docs/capabilities/launcher/cloud-sync.md)        | [Host, credentials and device approval](host.md) |
+| Install a package or extend the Overlay | [Workbench](../../docs/capabilities/launcher/workbench.md#delivery-stages), [marketplace](../../docs/capabilities/launcher/marketplace.md) | [Packages and extensions](packages.md)           |
+| Manage Minecraft Java                   | [Instances and accounts](../../docs/capabilities/launcher/minecraft.md)                                                       | [Versions, mods, packs and worlds](minecraft.md) |
+| Protect local saves                     | [Saves](../../docs/capabilities/launcher/saves.md)                                                                            | [Back up, inspect and restore](backups.md)       |
 
-For desktop navigation see [workspaces](../../docs/launcher/workspaces.md),
-[installed tools](../../docs/launcher/creative-tools.md), [command palette](../../docs/launcher/command-palette.md)
-and [Task Hub](../../docs/launcher/tasks.md). Extension authors can start with the
-[author kit](../../docs/launcher/agent-sdk.md), [commands](../../docs/launcher/commands.md) and
-[GitHub publishing](../../docs/launcher/github-releases.md).
+For desktop navigation see [workspaces](../../docs/capabilities/launcher/workspaces.md),
+[installed tools](../../docs/capabilities/launcher/creative-tools.md), [command palette](../../docs/capabilities/launcher/command-palette.md)
+and [Task Hub](../../docs/capabilities/launcher/tasks.md). Extension authors can start with the
+[author kit](../../docs/capabilities/launcher/agent-sdk.md), [commands](../../docs/capabilities/launcher/commands.md) and
+[GitHub publishing](../../docs/capabilities/launcher/github-releases.md).
 
 ## Build and check the desktop
 
-Use [native debugging and hot reload](../../docs/launcher/debugging.md) for the full process.
+Use [native debugging and hot reload](../../docs/capabilities/launcher/debugging.md) for the full process.
 
 Run `bun run --cwd apps/launcher check` for formatting, types and tests. The
-[native checks](../../docs/launcher/native-checks.md) use separate profiles.
+[native checks](../../docs/capabilities/launcher/native-checks.md) use separate profiles.
 `bun run --cwd apps/launcher build` bundles Electron main, sandboxed preload and the production renderer.
 It uses Node.js to render the [Launcher mark](../../packages/ui/brand/launcher.svg) for the window, tray,
 Windows programs and installer. The macOS menu bar uses the [monochrome artwork](../../packages/ui/brand/launcher-mono.svg).
@@ -54,7 +54,7 @@ there when adding new renderer scenarios. The install review keeps its
 The preview uses the renderer styles, shared locale provider and an in-memory desktop API.
 The Electron entry point, preload and host stay outside the browser. Each story starts with
 fresh synthetic records. Native execution, file access and sign-in require separate
-[native checks](../../docs/launcher/native-checks.md).
+[native checks](../../docs/capabilities/launcher/native-checks.md).
 
 `bun run --cwd apps/launcher build-storybook` writes `apps/launcher/storybook-static/`.
 `bun run --cwd apps/launcher test:stories` runs the browser stories in Chromium at
@@ -89,4 +89,4 @@ rows and keyboard targets. The shelf owns the full local game order and the disp
 [Collections](src/renderer/library/collections/collection-page.tsx),
 [imports](src/renderer/library/imports/library-import.tsx) and
 [online sources](src/renderer/library/sources/library-cloud.tsx) keep their own command boundaries.
-See the [navigation contract](../../docs/launcher/library.md#navigation) for return behavior.
+See the [navigation contract](../../docs/capabilities/launcher/library.md#navigation) for return behavior.

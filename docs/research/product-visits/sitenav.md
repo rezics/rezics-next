@@ -1,6 +1,6 @@
 # Can a reader return to the second occurrence in a public notebook?
 
-[Current contract](../../knowledge/public-notebooks.md#read-and-cite-one-note)
+[Current contract](../../capabilities/knowledge/public-notebooks.md#read-and-cite-one-note)
 
 **Use a public notebook when a short, fixed reading order matters and the reader
 needs to cite one observation independently.** In the second of three notes, two

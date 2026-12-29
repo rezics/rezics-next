@@ -47,7 +47,7 @@ input restores the previous draft.
 ## Deletion
 
 Import `Tombstone` from `@rezics/ui/tombstone` for a reference to a deleted, withheld or unavailable record. Ordinary reads
-omit deleted records; only references keep a tombstone, following [the deletion policy](../../../docs/deletion.md).
+omit deleted records; only references keep a tombstone, following [the deletion policy](../../../docs/capabilities/accounts/deletion.md).
 Pass the replaced `shape` (`post`, `card` or `row`). Never pass the record's
 title, author, image or link. Cards keep an empty cover frame and inherit the ratio from `CoverGrid` or `CoverRow`;
 outside a collection pass `ratio`. Match a surface's known item dimensions with `className` or `style`.

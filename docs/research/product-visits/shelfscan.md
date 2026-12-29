@@ -1,6 +1,6 @@
 # Is this the copy I lent out?
 
-[Current contract](../../library/copies.md#check-a-book-by-isbn)
+[Current contract](../../capabilities/library/copies.md#check-a-book-by-isbn)
 
 **Use Copies to check a book in hand before adding another one.** An ISBN can narrow
 the choice to a printing. The pencil inscription on the endpaper might be the only clue

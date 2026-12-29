@@ -3,8 +3,8 @@
 The [Zone page route](http.ts) accepts `POST /v1/zones/{id}:readPage`.
 The [site cases](../../test/zones/user-site.test.ts) distinguish access to a configured page
 from access to a Collection mounted on it and to each Subject in that Collection.
-[Zones](../../../../docs/zones.md), [membership](../../../../docs/zone-membership.md),
-[Collection sources](../../../../docs/library/collection-source.md) and [filtered lists](../../../../docs/filtered-lists.md)
+[Zones](../../../../docs/capabilities/zones/README.md), [membership](../../../../docs/capabilities/zones/zone-membership.md),
+[Collection sources](../../../../docs/capabilities/library/collection-source.md) and [filtered lists](../../../../docs/capabilities/search/filtered-lists.md)
 own disclosure, transport and cost.
 
 ## What the site cases exercise

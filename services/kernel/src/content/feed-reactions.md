@@ -266,7 +266,7 @@ The existing consumers are `apps/web/src/features/feed/home-feed-item.tsx` and
 reviewed work and citation; absent, concealed or unavailable context never falls back to discovery metadata.
 
 Home puts the native review context in metadata and the immediate parent in the preview. Attribution identifies
-the author, account and creation time. [Image credits](../../../../docs/development/feature-design.md#image-credits) belong at the destination. Work progress
+the author, account and creation time. [Image credits](../../../../docs/design/README.md#image-credits) belong at the destination. Work progress
 and a known personal score belong beside the title. The action row pairs commands with their own counts.
 Shared `PublicReviewDetails` and
 `PublicReplyParent` keep their other callers.

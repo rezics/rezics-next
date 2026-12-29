@@ -65,7 +65,7 @@ patch carries the ordered pairs through advice, acknowledgement and readback.
 
 ## Recommend a guide page or section
 
-On a listed public Zone, use [Find in guide](../../../../docs/zones/reading.md#find-a-passage-in-a-guide).
+On a listed public Zone, use [Find in guide](../../../../docs/capabilities/zones/reading.md#find-a-passage-in-a-guide).
 Expand the result and choose **Copy link**. For a whole page use the page’s own
 copy action. In Profile, add a label under **Links** and paste the full address.
 Check **Guide page** or **Guide section**, the title and the branch path. Open
@@ -116,19 +116,19 @@ later hides the row. [Why keep the selected publication?](../../../../docs/resea
 ## Recommend a public notebook
 
 Under **Links**, choose **Start a public notebook**. In the new tab
-[choose and review two to four published notes](../../../../docs/knowledge/public-notebooks.md#choose-the-reading-order).
+[choose and review two to four published notes](../../../../docs/capabilities/knowledge/public-notebooks.md#choose-the-reading-order).
 Copy the reviewed link and paste it into a labeled row. Check the order, titles and
 publication codes. Save and confirm the public pairs. A visitor sees the label and
 number of positions. Opening the notebook checks each exact selection. Only the
 publisher can publish or withdraw a note.
 
 Give returning readers a unique label. Open the recommendation on the public
-profile to [copy the latest link or this version](../../../../docs/knowledge/public-notebooks.md#share-a-notebook-that-can-change).
+profile to [copy the latest link or this version](../../../../docs/capabilities/knowledge/public-notebooks.md#share-a-notebook-that-can-change).
 Keep the label when replacing the order so the latest link still works.
 Only a reviewed fixed order belongs in the profile editor.
 
 For a correction, use **Open notebook**, **Make a new version** and
-[check the affected position](../../../../docs/knowledge/public-notebooks.md#check-a-correction).
+[check the affected position](../../../../docs/capabilities/knowledge/public-notebooks.md#check-a-correction).
 Paste the newly reviewed link over that row. Expand a notebook in a file or the
 confirmation to inspect the full address. Compare the publication codes in order.
 A lost selection can be removed directly when at least two other slots remain.

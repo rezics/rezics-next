@@ -1,6 +1,6 @@
 # Can a cook keep two family versions of one recipe?
 
-[Current contract](../../catalogue/recipes.md#compare-family-versions)
+[Current contract](../../capabilities/catalogue/recipes.md#compare-family-versions)
 
 **Use the Web checklist for two adaptations of one selected recipe. Keep a separate cookbook
 when each version needs its own method, readership or history.** The practical test is whether the

@@ -1,6 +1,6 @@
 # Who gets the brass key?
 
-[Current contract](../../knowledge/outline.md#find-text-in-saved-pages)
+[Current contract](../../capabilities/knowledge/outline.md#find-text-in-saved-pages)
 
 The winter porter, the summer supervisor and the museum store all have
 instructions for the same key. Two notebooks are called *Night watch*.

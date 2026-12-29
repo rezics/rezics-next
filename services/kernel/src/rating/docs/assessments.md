@@ -21,11 +21,11 @@ statement digest. The actor's partition stores the identifiers and a digest of t
 Reads never follow redirects. A replacement candidate with the same label must qualify on its
 own and inherits no ballots. A changed binding cannot silently reuse the old slot.
 
-The ballot writes no [editorial verdict or selection](../../../../../docs/catalogue/relationships.md#compare-and-decide-an-exact-slot).
+The ballot writes no [editorial verdict or selection](../../../../../docs/capabilities/catalogue/relationships.md#compare-and-decide-an-exact-slot).
 It also leaves ratings, reaction counts and rankings alone. Source confidence and imported
 counts never seed a native tally. **Club ballots are a proposal.** The current aggregate has
 no Realm electorate and the reader admits no Realm-local statement. To claim that a club
-endorsed an association, establish [who speaks for the group](../../../../../docs/relationships.md#who-speaks-for-a-group).
+endorsed an association, establish [who speaks for the group](../../../../../docs/capabilities/catalogue/relationship-model.md#who-speaks-for-a-group).
 
 ## Write and read a ballot
 
@@ -43,7 +43,7 @@ One current slot belongs to the authenticated account and exact association.
 Both writes require an `Idempotency-Key`. The optional query `expectedRevision` must match the
 locked slot revision. An acknowledgement cannot establish the public result.
 Use the [mounted schemas](../schemas.ts) for response types. The generated Client and
-[Subject controls](../../../../../docs/catalogue/scores.md#classification-assessment-on-pages)
+[Subject controls](../../../../../docs/capabilities/catalogue/scores.md#classification-assessment-on-pages)
 consume the methods backed by `createClassificationBallotCommands` in [Rating](../register.ts).
 
 Below five eligible ballots, suppress all numbers, progress and ordering clues. At five or more,

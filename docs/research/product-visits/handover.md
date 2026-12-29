@@ -1,6 +1,6 @@
 # Who can maintain the second shift manual?
 
-[Current contract](../../knowledge/access.md#when-a-contributor-leaves)
+[Current contract](../../capabilities/knowledge/access.md#when-a-contributor-leaves)
 
 **Use the collaboration pilot for an editor leaving a notebook with an active owner.**
 Ask the next editor to open the correct document and save a real correction before

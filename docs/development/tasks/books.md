@@ -1,8 +1,8 @@
 # Browse and return in Books
 
-Start with the [Books inventory](../../book-discovery.md#capability-inventory) and use the
-[delivery checks](../../book-discovery.md#delivery-and-acceptance) in order. Changes stay behind
-[Zone admission](../../zones.md#public-exposure-boundary). Keep the ordinary catalogue and previously saved
+Start with the [Books inventory](../../capabilities/catalogue/book-discovery.md#capability-inventory) and use the
+[delivery checks](../../capabilities/catalogue/book-discovery.md#delivery-and-acceptance) in order. Changes stay behind
+[Zone admission](../../capabilities/zones/README.md#public-exposure-boundary). Keep the ordinary catalogue and previously saved
 configurations usable.
 
 Open an illustrated edition on the second page of a filtered list. Return to that exact row,

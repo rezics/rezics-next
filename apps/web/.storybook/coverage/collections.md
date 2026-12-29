@@ -197,7 +197,7 @@ In this example, remove **author** to keep the keywords and word count on the fi
 Find Everything and Liked on the [owner’s shelf](library.md#library-overview).
 The [older dynamic fixture](../../src/kernel/fake/dynamic-collections.ts) returns private Everything, state
 and Liked data to signed-out previews. Those aliases cannot establish guest access or an owner’s session.
-Use [built-in visibility rules](../../../../docs/library/collections.md) when choosing a reader.
+Use [built-in visibility rules](../../../../docs/capabilities/library/collections.md) when choosing a reader.
 
 ## Create a Collection
 
@@ -233,7 +233,7 @@ uses a recorded title. It cannot demonstrate readback of the submitted title.
   and blocks sign-in. Test loss of access in a mounted visit. There is no ordinary suspended editor.
 - The [owner’s built-in Favorites address](../../src/library/collections/reader/collection-load.ts) redirects to `/favorites`.
   Another reader can browse disclosed public records separately.
-- [Zone sources](../../../../docs/scope.md#public-systems) require platform grants. The editor owns the
+- [Zone sources](../../../../docs/products/scope.md#public-systems) require platform grants. The editor owns the
   mounting decision. In the simulated visit, one public Collection supplies every book in Field Notes.
   After removal the Zone still opens with no results. A guest with the original Collection address can
   still read the list under its own permissions. The Zone does not redirect to it.

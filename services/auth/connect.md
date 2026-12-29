@@ -6,7 +6,7 @@ Use Connect for an external sign-in. The application can request selected profil
 
 ## Developer clients and Sign in with REZICS
 
-[Product behavior](../../docs/accounts/clients.md#sign-in-with-rezics) · [Console](../../apps/auth/developers.md) ·
+[Product behavior](../../docs/capabilities/accounts/clients.md#sign-in-with-rezics) · [Console](../../apps/auth/developers.md) ·
 [Reader example](../../examples/connect/README.md)
 
 The Connect issuer is the configured Auth origin followed by `/connect`. Discover it at

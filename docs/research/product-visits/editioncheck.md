@@ -1,6 +1,6 @@
 # Which edition does this translation need?
 
-[Current contract](../../catalogue/games.md#choose-a-release-for-a-language-or-patch)
+[Current contract](../../capabilities/catalogue/games.md#choose-a-release-for-a-language-or-patch)
 
 **Use the release catalogue to shortlist a translation when a reader already knows
 their edition.** Keep the specialist catalogue for finding every partial translation,

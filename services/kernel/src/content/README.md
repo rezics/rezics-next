@@ -5,7 +5,7 @@ and in-app delivery. Each thread belongs to Global or one Realm. The
 [opening command](commands.ts) resolves its internal Board from the
 [place and purpose](read-publication-policy.sql). A reference in a reply stays with that Post.
 
-For a forum change, compare [Realm classification](../../../../docs/realm-classification.md)
+For a forum change, compare [Realm classification](../../../../docs/capabilities/community/realm-classification.md)
 with the [thread acceptance cases](../../../../docs/areas/content.capabilities.md#threads-and-boards).
 Follow the [request and worker bindings](composition-contract.md) across HTTP, reads and commands.
 For [author erasure](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts),
@@ -43,7 +43,7 @@ grow the history of a single post as well as the number of posts.
 
 ## Compare benchmark results
 
-A contributor can submit a [benchmark report](../../../../docs/benchmarks.md#reports) without a task or
+A contributor can submit a [benchmark report](../../../../docs/capabilities/benchmarks.md#reports) without a task or
 provider. [Intake](benchmark-reports/ingestion.ts) validates the evidence. The report
 [commands](benchmark-reports/commands.ts) and [queries](benchmark-reports/reads.ts) use independent
 storage. [Disclosure](benchmark-reports/disclosure.ts) decides which results a reader can compare.
@@ -75,4 +75,4 @@ owner can restore a trashed memo before its 30-day deadline. Account erasure inc
 Use the [cost table](cost-contract.md#cost) to find the operation, its bound and the cited growth case.
 The journey contracts above own nested reader, runner and byte limits. Follow
 [source fences and account erasure](erasure-contract.md) for takedown, participant progress and media
-delivery. [Platform deletion](../../../../docs/deletion.md) defines completion across owners.
+delivery. [Platform deletion](../../../../docs/capabilities/accounts/deletion.md) defines completion across owners.

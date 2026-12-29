@@ -66,7 +66,7 @@ manga to volumes. Keep work names and bylines in the example. Zone catalogues re
 Prove backend capabilities through the API before accepting their interfaces. Exercise changed permissions and invalid
 external input through native Access and production contracts. Cover promised lifecycle, replay and dependency failures.
 For scheduled acceptance, run each persona's user jobs on real-shaped released fixtures without a frontend or mocked
-owner modules. Freeze missing cases when scheduling their evidence. See the [architecture](../architecture.md) and
+owner modules. Freeze missing cases when scheduling their evidence. See the [architecture](../architecture/scale.md) and
 [area outcomes](../areas/README.md).
 
 For each capability in `docs/areas/<area>.capabilities.md`, record the user job, personas, released fixtures, native
@@ -107,7 +107,7 @@ revision. Independent source landings continue during repair.
 Maintain browser scripts, Storybook play tests, recorded fixtures and accessibility checks as development quality
 checks. Keep applicable evidence for release. During development, use a focused check only to
 diagnose or confirm an actual blocker. Review the running product in the browser with representative seeded data and fix
-visual and interaction defects before release closeout. Follow the [first-public sequence](../scope.md#release-sequence)
+visual and interaction defects before release closeout. Follow the [first-public sequence](../products/scope.md#release-sequence)
 for its data preparation and review.
 
 Full Web release acceptance excludes browser scripts and Storybook suites, including when the root release gate
@@ -130,7 +130,7 @@ seeded store for subsequent Web fixes.
   cases for shared runtime, authorization, data integrity and money, and wider coverage for unknown inputs.
 - Run the full workspace check for workspace-wide changes, the full Kernel check for shared Kernel runtime contracts.
   Documentation-only changes require neither gate.
-- Keep interface, scale and recovery work separate from required [release checks](release.md). Exercise those conditions
+- Keep interface, scale and recovery work separate from required [release checks](../operations/release.md). Exercise those conditions
   on the candidate when behavior depends on them. Preserve actual safety and performance bounds and report failed
   setup as unavailable evidence.
 - Start with source, retained results, logs and existing measurements. When missing evidence needs a host, confirm the

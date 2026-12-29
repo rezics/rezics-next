@@ -31,7 +31,7 @@ prepared and what they can retry.
 
 ## Scope
 
-[Public scope](../scope.md#public-systems) includes Book, Book series and Edition discovery.
+[Public scope](../products/scope.md#public-systems) includes Book, Book series and Edition discovery.
 Other Search requires separate grants. The [broader cases](search.capabilities.md#check-other-discovery-surfaces)
 retain acceptance for advanced facets, selected sources, mixed resources, profile contributions
 and rating order. Presenting a page or supplying a fixture does not open those systems.
@@ -44,13 +44,13 @@ their owner.
 ### Collection search at scale
 
 A [guest Collection search](search.capabilities.md#guest-collection-search) must have a
-[completion path](../architecture.md#bounded-operations) for each supported reader and source.
+[completion path](../architecture/scale.md#bounded-operations) for each supported reader and source.
 The shared route covers direct reads and can continue beyond them. Compare the
-[shared title index and materialized orders](../search/filtered-list-cost.md#complete-collection-visits).
+[shared title index and materialized orders](../capabilities/search/filtered-list-cost.md#complete-collection-visits).
 A dense materialization can exceed storage. Even in an indexed title order a sparse filter
 can require thousands of requests.
 Keep those cases open. Confirm the same caller reaches the last item within the
-[whole-operation budgets](../search/filtered-list-cost.md#budgets) before claiming support
+[whole-operation budgets](../capabilities/search/filtered-list-cost.md#budgets) before claiming support
 at the target scale. Qualification also needs sustained recovery and
 [erasure evidence](../../services/kernel/src/search/docs/erasure.md).
 
@@ -58,7 +58,7 @@ at the target scale. Qualification also needs sustained recovery and
 
 | Decision | Owner and dependency |
 | --- | --- |
-| Which entries match, in what order, and can this reader continue? | [Search](../../services/kernel/src/search/README.md) owns public indexing, admitted plans, preparation, current disclosure and continuation under [shared list rules](../filtered-lists.md) and [Search conditions](../search/conditions.md). |
+| Which entries match, in what order, and can this reader continue? | [Search](../../services/kernel/src/search/README.md) owns public indexing, admitted plans, preparation, current disclosure and continuation under [shared list rules](../capabilities/search/filtered-lists.md) and [Search conditions](../capabilities/search/conditions.md). |
 | Which fact or identity supports a match? | [Semantic](semantic.md) owns released meanings, public facts, identities, relation projections and Zones. [Imports](imports.md) owns provider bindings. [Accounts](accounts.md) owns credentials, grants, consent and account state. |
 | What can a selected source expose? | [Library](library.md) owns personal facts, Collection eligibility and public output. [Content](content.md) owns readable reviews, Spaces and public rating figures. The source supplies its complete eligible population and current summary. |
 | Which profile and reads make this page? | Search owns [presentation](../../services/kernel/src/presentation/README.md) and [composition](../../packages/composition/README.md). [Web](../../apps/web/src/search/README.md) owns interaction, page analysis, navigation, rendering and public metadata. |

@@ -1,8 +1,8 @@
 # Recording, track, pressing and copy
 
-[Current contract](../../catalogue/music.md)
+[Current contract](../../capabilities/catalogue/music.md)
 
-A track has a position on a medium. The same recording can fill two positions, and a listener can own two copies of that medium. [Catalogue rules](../../catalogue/music.md) and [copy records](../../library/copies.md) answer different questions.
+A track has a position on a medium. The same recording can fill two positions, and a listener can own two copies of that medium. [Catalogue rules](../../capabilities/catalogue/music.md) and [copy records](../../capabilities/library/copies.md) answer different questions.
 
 ## MusicBrainz
 
@@ -27,7 +27,7 @@ Keep a master grouping, a particular release and the copy in a listener’s coll
 ## From an episode to a pressing
 
 Which performance did you hear and which edition carries it? These are separate lookups.
-The [music reader](../../catalogue/music.md#trace-a-scene-to-an-edition) follows the two statements.
+The [music reader](../../capabilities/catalogue/music.md#trace-a-scene-to-an-edition) follows the two statements.
 
 | Public evidence | Observed operation | Decision for REZICS |
 | --- | --- | --- |

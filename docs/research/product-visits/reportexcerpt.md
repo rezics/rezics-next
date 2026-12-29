@@ -1,6 +1,6 @@
 # Which high tide belongs in the reading report?
 
-[Current contract](../../library/passage-notebook.md#reading-report)
+[Current contract](../../capabilities/library/passage-notebook.md#reading-report)
 
 A reader has seven entries in a report. Her 1,200-unit note on **The clock**
 mentions high tide twice. The first observation names a friend. The later

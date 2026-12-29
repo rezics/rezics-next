@@ -103,7 +103,7 @@ lose depth and error locations. The residual omits empty conjunctions left by ex
 a conjunction reduced to one sibling. Alternatives and negations survive intact. A negative-only
 residual is still constrained by membership. An undefined residual means membership alone.
 
-Keep the Collection condition with its [native source](../../docs/search/sources.md#personal-library-and-collection-members).
+Keep the Collection condition with its [native source](../../docs/capabilities/search/sources.md#personal-library-and-collection-members).
 The grammar establishes neither permission nor an execution plan. A residual alone cannot authorize
 a broader fallback. See the [focused cases](test/collection.test.ts).
 
@@ -158,7 +158,7 @@ error without throwing.
 
 ## Owner context and complete traversal
 
-The [owner predicate contract](../../docs/library/owner-queries.md) owns private fact meanings. `OwnerLeaf` is part
+The [owner predicate contract](../../docs/capabilities/library/owner-queries.md) owns private fact meanings. `OwnerLeaf` is part
 of the same `FilterDocument` union and may occur anywhere a leaf is allowed, including below NOT and in saved
 expansions. Each owner object selects exactly one family. All operand objects are closed, with no account, route,
 client or accepting-pin selector. `DataId` uses the native released Library identifier rule: 1–64 ASCII characters,
@@ -216,7 +216,7 @@ and the `FieldErrorCode`, `FilterProblem`, `FilterRange`, `FilterQualifier`, `Fi
 
 ## Execution admission and conformance
 
-[Filtered lists](../../docs/filtered-lists.md) owns list execution, freshness, current disclosure and cost. This
+[Filtered lists](../../docs/capabilities/search/filtered-lists.md) owns list execution, freshness, current disclosure and cost. This
 package admits released **meaning**; `admitFilter` does not establish an executable page plan. Search/Commerce admit
 filter + source + order together as direct catalogue index, direct owner index, prepared public result or prepared
 owner result plans. These are prose responsibility names, not new executable discriminants. A composed Zone page

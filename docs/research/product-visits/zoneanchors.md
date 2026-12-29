@@ -1,6 +1,6 @@
 # Did the guest reach the bus instructions?
 
-[Current contract](../../zones/configuration.md#check-a-whole-guide)
+[Current contract](../../capabilities/zones/configuration.md#check-a-whole-guide)
 
 **Keep a page result separate from every link to that page.** The Saturday walking
 club moved its meeting point from a bus shelter to the market. In the original

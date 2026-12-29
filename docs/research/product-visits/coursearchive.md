@@ -1,6 +1,6 @@
 # Did the two answers address the same question?
 
-[Current contract](../../conversations.md#compare-separate-exports)
+[Current contract](../../capabilities/knowledge/conversations.md#compare-separate-exports)
 
 **Use Dialogue for a local comparison of two recorded answers when you can
 check the prompts.** A student has two exports titled *Restoring the harbour

@@ -1,8 +1,8 @@
 # Zone discovery home
 
-These are development-only examples. See [discovery sources](../../../../../docs/zone-sections.md#discovery-sources)
+These are development-only examples. See [discovery sources](../../../../../docs/capabilities/zones/zone-sections.md#discovery-sources)
 for the distinction between a tag, a category, a curated list and a computed ranking.
-The [Books inventory](../../../../../docs/book-discovery.md#capability-inventory) maps each region to
+The [Books inventory](../../../../../docs/capabilities/catalogue/book-discovery.md#capability-inventory) maps each region to
 its native dependencies and acceptance.
 
 Software, Games, Zones and Realms share one discovery home. Sample data supplies the featured
@@ -65,7 +65,7 @@ preview routes. Each discovery site opens with a signed-in reader and offers a s
 [Zones](../../stories/zones/discovery/zones.stories.tsx) and [Realms](../../stories/zones/discovery/realms.stories.tsx)
 lead with Home and Catalogue alongside Software. Editorial Settings changes the sample for the current visit.
 
-Public Home and All Zones or All Realms exercise the [native discovery and catalogue routes](../../../../../docs/zones.md#public-directory)
+Public Home and All Zones or All Realms exercise the [native discovery and catalogue routes](../../../../../docs/capabilities/zones/README.md#public-directory)
 using isolated responses. These routes have no dependency on the illustrative rankings and topic collections.
 Each site keeps its direct-route, continuation and recovery examples alongside its public home.
 
@@ -126,6 +126,6 @@ stories. Settings can change the featured carousel, daily picks, home shelves, n
 The settings preview follows the ordinary sample routes and uses the same renderer in the Web shell.
 Each save belongs to the current Storybook visit. Catalogue facts and artwork come from the source fixtures.
 The editor can reorder sample result arrays. In Books, changing a category's preview works does not
-rewrite its destination list. Use the [native configuration requirements](../../../../../docs/catalogue/book-discovery-queries.md#a-bounded-native-page)
+rewrite its destination list. Use the [native configuration requirements](../../../../../docs/capabilities/catalogue/book-discovery-queries.md#a-bounded-native-page)
 when connecting these controls to saved Zones.
 The shared configuration editor continues to own settings for Zones built from native composition blocks.

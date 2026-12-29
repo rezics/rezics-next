@@ -1,6 +1,6 @@
 # Which survey follows the ferry timetable?
 
-[Current contract](../../knowledge/references.md#live-links-to-this-page)
+[Current contract](../../capabilities/knowledge/references.md#live-links-to-this-page)
 
 **Use live links to check who follows a changing page.** On Sunday, the writer
 copies the timetable section from *River survey* into its own page.

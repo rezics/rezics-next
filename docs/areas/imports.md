@@ -8,7 +8,7 @@ the catalogue shows, who supplied the evidence and which editorial choice made i
 That visit must still work if the publisher goes offline after the correction.
 
 [Reader and contributor guide](../products/knowledge/sources.md) ·
-[Acceptance cases](imports.capabilities.md) · [Public scope](../scope.md#public-systems)
+[Acceptance cases](imports.capabilities.md) · [Public scope](../products/scope.md#public-systems)
 
 ## Done when
 
@@ -37,7 +37,7 @@ terms apply separately to facts, copied prose and images.
 [Provider and operator cases](imports.capabilities.md#operator-and-development-acceptance) cover
 explicitly selected jobs and development fixtures. Each official bulk publication needs a separate
 dataset, rights and publication decision. No contribution schedules synchronization.
-[Personal Library import](../library/import-vndb.md) has its own consent and release boundary.
+[Personal Library import](../capabilities/library/import-vndb.md) has its own consent and release boundary.
 
 ## Ownership
 
@@ -45,7 +45,7 @@ dataset, rights and publication decision. No contribution schedules synchronizat
 | --- | --- |
 | Which record did the caller acquire and submit? | [Importer](../../services/importer/docs/contribution.md) retains the chosen source, destination and request. Its operator tools also own staging, journals and recovery. |
 | What does the external value mean? | [Conversion](../../packages/conversion/README.md) preserves grain, precision, qualifiers and provenance or explains the omission. [Definitions](../../packages/definitions/README.md) owns admitted vocabulary. |
-| What does a reader see? | [Semantic](semantic.md) owns Source identities, update reports, candidate decisions and selection. [Web](../catalogue/sources.md) owns comparison, correction and return. [Accounts](accounts.md) checks the current actor and grant on each operation. |
+| What does a reader see? | [Semantic](semantic.md) owns Source identities, update reports, candidate decisions and selection. [Web](../capabilities/catalogue/sources.md) owns comparison, correction and return. [Accounts](accounts.md) checks the current actor and grant on each operation. |
 | Who can publish an image or use a score? | [Content](content.md) owns media rights and takedown. [Rating](../../services/kernel/src/rating/docs/provider-figures.md) owns provider statistics. [Library](library.md) owns private imports. |
 
 ## Acceptance

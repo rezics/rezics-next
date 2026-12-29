@@ -44,7 +44,7 @@ on different sheets cannot establish that connection. When events lead to differ
 their destination sheets. Leave the section out when no events qualify.
 
 Reuse the binding lookup at each event's effective date. Grouping costs linear time and space
-for [at most 256 events](../../../../docs/atlas.md#location-and-time).
+for [at most 256 events](../../../../docs/capabilities/places/atlas.md#location-and-time).
 Marker selection now looks up one group instead of scanning every event. A scrollable list keeps
 the entire group reachable in date and author order. It needs no extra source reads, Subject
 lookups or journal data. Each jump still depends on the destination Post and layer controls.
@@ -96,7 +96,7 @@ previous and next. Earlier dates and portals keep it. Choose **Show full timelin
 reveals cleared. The link selects a place and time, even when several events coincide there. Opening
 from the gallery, resuming a playthrough and reading an embedded map keep their usual timeline.
 
-The limit controls presentation. Readers with access can inspect [released text and locators](../../../../docs/atlas.md#what-is-shared).
+The limit controls presentation. Readers with access can inspect [released text and locators](../../../../docs/capabilities/places/atlas.md#what-is-shared).
 An editor’s preview checks the exact revision as published, even for an earlier release. Withdrawal
 closes access to the release history. A link cannot enable a spoiler layer or carry a reader's
 chapter, choices, private notes, search, zoom or checks.

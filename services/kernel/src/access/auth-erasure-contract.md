@@ -75,7 +75,7 @@ registration cannot permanently pin a caller-selected Source or barrier. A held 
 retired on early transfer or historical custody. Other native consumers retain
 their original release requirements.
 
-Operational restore follows [Deletion](../../../../docs/deletion.md#access-and-auth-participants): fresh random
+Operational restore follows [Deletion](../../../../docs/capabilities/accounts/deletion.md#access-and-auth-participants): fresh random
 incarnation, rotated Access proof key, deletion replay and retired old writers before traffic. There is no required
 runtime physical-owner ABI or restore-generation witness protocol. Retained receiving-control schemas still carry
 implementation identity/custody fields, and current guards refuse unavailable inputs. This is an unverified

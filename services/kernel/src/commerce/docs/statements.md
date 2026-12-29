@@ -107,7 +107,7 @@ Each snapshot supplies at most 256 balance objects plus integration and actual p
 route/order/object/context index seeks with one recorded known interpretation per key; buyer cleanup touches at most
 100 indexed rows per page.
 
-The [module map](../../../../../docs/commerce-modules.md#preserve-todays-facts-for-a-later-ledger) owns future immutable
+The [module map](../../../../../docs/capabilities/economy/commerce-modules.md#preserve-todays-facts-for-a-later-ledger) owns future immutable
 party/capacity, benefit/terms, money/unit, source/effect and royalty evidence requirements. Historical incomplete
 facts stay unknown. Future reconstruction versus reconciled opening balances is an explicit accounting choice;
 no synthetic historical balanced postings or current ledger implementation.

@@ -114,7 +114,7 @@ and `bun run --cwd packages/vault wasm` before building the full catalogue. The 
 in the artifact identity, checks that identity before reuse and records the triggering commit in the published
 `build.json`.
 
-Use the [static Worker release procedure](../README.md#static-worker-releases) for credentials and routing.
+Use the [static Worker release procedure](../../operations/README.md#static-worker-releases) for credentials and routing.
 The [catalogue configuration](../../../apps/web/.storybook/cloudflare.config.ts) targets `rezics-storybook`.
 The workflow publishes the version and verifies the existing domain.
 

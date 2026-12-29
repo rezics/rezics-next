@@ -1,6 +1,6 @@
 # From a week of river memos to a count
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 A writer visits two stations at dawn and records the station, the number
 of fish and a short note. On Friday they want the largest counts first

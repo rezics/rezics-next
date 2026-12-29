@@ -1,7 +1,7 @@
 # Access
 
 Use this guide when an action fails, a reader sees unexpected data, or an account change must
-take effect across services. [Accounts](../../../../docs/accounts.md) describes the product.
+take effect across services. [Accounts](../../../../docs/capabilities/accounts/README.md) describes the product.
 These contracts define what Kernel must prove before serving a request or committing work.
 
 ## Policy boundary
@@ -35,7 +35,7 @@ also depends on who removed it and under which role.
 
 ## Follow deletion to the last copy
 
-Start with the [platform deletion policy](../../../../docs/deletion.md) and the
+Start with the [platform deletion policy](../../../../docs/capabilities/accounts/deletion.md) and the
 [barrier and status reader](erasure-contract.md). A terminal account cannot be reopened by an expired cleanup
 continuation. If status is pending, inspect the [affected stores](retention-contract.md) and
 [blocked native work](cleanup-contract.md). An exhausted page or completed local phase alone cannot close

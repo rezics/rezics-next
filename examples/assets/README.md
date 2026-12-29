@@ -212,7 +212,7 @@ covers access denial, local saving and integration with a host's account transpo
 
 Use the [agent shop guide](SHOP.md) to review a development Kernel quote, buy with test units,
 download a verified file and settle or refund an order. It also covers seller listings and credits.
-For a supported ZIP from any reviewed source, [preview a local game pack](../../docs/launcher/game-packs.md)
+For a supported ZIP from any reviewed source, [preview a local game pack](../../docs/capabilities/launcher/game-packs.md)
 with `game-pack.ts` before installing it for Factorio, Mindustry or Terraria.
 
 ## Prepare paired listening clips

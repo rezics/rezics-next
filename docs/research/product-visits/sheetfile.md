@@ -1,6 +1,6 @@
 # Should I take my decision sheet or its results?
 
-[Current contract](../../benchmarks.md#decision-sheet)
+[Current contract](../../capabilities/benchmarks.md#decision-sheet)
 
 For a second browser, take the working sheet and look up the reports again.
 For a colleague who needs to read exactly what I saw, I would still use the

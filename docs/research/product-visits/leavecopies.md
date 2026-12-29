@@ -1,6 +1,6 @@
 # Can I safely leave after a move loses its reply?
 
-[Current contract](../../library/copies.md#leaving-a-copy-review)
+[Current contract](../../capabilities/library/copies.md#leaving-a-copy-review)
 
 A box of books has reached the South bookcase. The blue cloth binding saved.
 The pencil sketch and foldout map both reported an interruption. The reader

@@ -9,7 +9,7 @@ and custody rules.
 
 ## Sync across devices
 
-In **Settings → Account**, [review automatic sync](../../../../docs/accounts/device-sync.md).
+In **Settings → Account**, [review automatic sync](../../../../docs/capabilities/accounts/device-sync.md).
 The [selection](../account-sync/selection.tsx) starts enabled for each account in
 this browser. Pause all or change a category immediately. **Sync now** checks all
 enabled features. Each result opens its ordinary controls for conflicts, pause
@@ -86,7 +86,7 @@ Under **Settings → Account**, open **Browser game cloud saves** and choose a r
 and HTTPS origin. This loads up to 64 registrations including retired games. An entry says nothing
 about whether the player has played that game. Selecting one loads only its slot names and byte counts
 (up to 16 slots). No save contents, account IDs or personal game lists enter the finder, URLs or
-browser storage. The [connection window](../../../../docs/launcher/player-services.md#games-that-request-saves)
+browser storage. The [connection window](../../../../docs/capabilities/launcher/player-services.md#games-that-request-saves)
 is independent. Closing or disconnecting one window ends its permission and leaves other windows alone.
 
 The active personal Account panel needs the current session, CSRF token and `game_save.read`.

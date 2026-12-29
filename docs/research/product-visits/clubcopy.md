@@ -1,6 +1,6 @@
 # Keep my question when the club changes the assignment
 
-[Current contract](../../library/collections.md#preparing-for-one-reading)
+[Current contract](../../capabilities/library/collections.md#preparing-for-one-reading)
 
 Keep a preparation file for **one meeting**. A reader with twelve saved
 meetings can take the thirteenth draft to another browser without clearing

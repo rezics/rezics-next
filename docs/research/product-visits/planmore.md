@@ -1,6 +1,6 @@
 # Keep a chapter comparison in a list already in use
 
-[Current contract](../../library/collections.md#save-and-reopen-a-chapter-plan)
+[Current contract](../../capabilities/library/collections.md#save-and-reopen-a-chapter-plan)
 
 A reader has a note on the opening chapter, a marker at the ferry crossing
 and a skipped detour. In Compare they find a different printing of the

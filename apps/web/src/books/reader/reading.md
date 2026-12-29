@@ -70,7 +70,7 @@ bookmarks in the edition. Device bookmarks describe this book on this device.
 ### Find in chapter
 
 **Tools → Find in chapter** searches the active article in its current publication, occurrence and language.
-In a saved [reading report memo](../../../../../docs/library/passage-notebook.md#reading-report),
+In a saved [reading report memo](../../../../../docs/capabilities/library/passage-notebook.md#reading-report),
 choose a numbered **Open in Reader** button to focus the passage. **Back to memos**
 returns to Notes. Moving around before the body loads cancels the jump.
 
@@ -166,7 +166,7 @@ checks the 4 MiB stored archive budget including headers, even when the browser 
 OPDS verifies renderability and size without writing a ZIP. One server isolate may reuse one set of
 rendered files or its archive for up to a minute, only under the same renderer, offer and exact outline
 including chapter digests and language selections. Each request still verifies the bodies and rights.
-Responses remain private and uncached. See [where to generate files](../../../../../docs/architecture.md#where-to-generate-files).
+Responses remain private and uncached. See [where to generate files](../../../../../docs/architecture/scale.md#where-to-generate-files).
 
 ### Chapter contents and publication selection
 

@@ -107,7 +107,7 @@ and exception. It does not imply that the account-wide erasure is complete while
 effects frontier remain pending.
 
 Memberships are closed and erased. Archived revision text is erased; current revisions and creator IDs remain under
-item 5 of `docs/deletion.md`. Bans against the account are deleted. The account is removed from bans it issued,
+item 5 of `docs/capabilities/accounts/deletion.md`. Bans against the account are deleted. The account is removed from bans it issued,
 membership operations and curator verdicts. The recent ban reason above is the only Community retention exception.
 
 ### Community account-erasure phases and cost

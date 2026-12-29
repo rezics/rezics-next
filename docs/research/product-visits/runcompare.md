@@ -1,6 +1,6 @@
 # Where did my Switch session go?
 
-[Current contract](../../library/footprint.md#review-a-launcher-file-in-web)
+[Current contract](../../capabilities/library/footprint.md#review-a-launcher-file-in-web)
 
 A player imports a session from October 4. The file says 20 minutes and three
 seconds on a Switch card. The player had already corrected that run to 30 seconds

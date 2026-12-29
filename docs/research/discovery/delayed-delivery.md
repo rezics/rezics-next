@@ -8,7 +8,7 @@ A home can publish an update late even when every reader sees the same native wr
 
 A delayed derived projection can be kept from disclosing stale membership if the page remains bound to its original native observation and final revalidation checks committed relevant reductions since that observation's covered cut. A live repair ACK cannot erase the fact that an older PIT may still contain the removed value. An unrelated finite query can remain useful only when complete dependency routing classifies the committed reduction as irrelevant and its returned rows still pass their own current checks.
 
-This recommendation follows the existing [Filtered lists contract](../../filtered-lists.md) and [Search consumer contract](../../../services/kernel/src/search/public-filter-consumer-contract.md). The external sources below support the storage, progress, and visibility boundaries; they do not prove that this repository's native producer implements them. Only the requested two-home test can establish that finite feasibility. No native test or server run was performed in this worker.
+This recommendation follows the existing [Filtered lists contract](../../capabilities/search/filtered-lists.md) and [Search consumer contract](../../../services/kernel/src/search/public-filter-consumer-contract.md). The external sources below support the storage, progress, and visibility boundaries; they do not prove that this repository's native producer implements them. Only the requested two-home test can establish that finite feasibility. No native test or server run was performed in this worker.
 
 ## Primary-source evidence
 

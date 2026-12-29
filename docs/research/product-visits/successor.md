@@ -1,6 +1,6 @@
 # Can the next shift keep editing after the owner leaves?
 
-[Current contract](../../knowledge/access.md#before-the-notebook-owner-leaves)
+[Current contract](../../capabilities/knowledge/access.md#before-the-notebook-owner-leaves)
 
 **Use the pilot for a planned, consensual handoff of one independent manual.**
 Keep a team workspace when the original address, permission history or administrative

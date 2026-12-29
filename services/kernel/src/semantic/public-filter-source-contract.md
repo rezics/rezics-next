@@ -17,7 +17,7 @@ protocol; `public-filter-source.ts`, `public-filter-source-binding.ts` and their
 The installed maintained population and default-root implementation remains Search-owned. Source delivery
 and typing do not establish native acceptance, physical growth bounds or whole-journey readiness.
 
-The shared authority is [Filtered lists](../../../../docs/filtered-lists.md). This boundary follows complete
+The shared authority is [Filtered lists](../../../../docs/capabilities/search/filtered-lists.md). This boundary follows complete
 indexed observations, immutable accepted meaning, public disclosure now, same-statement qualifiers and the existing
 pure matcher. It selects the per-home reduction log with property/order-key narrowing and all-home logical coverage. It does not revive sampled witnesses,
 leaf verdicts, final replay, home certificates or an identity-basis sweep. Original `subjectSource.read/count`,

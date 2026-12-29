@@ -1,6 +1,6 @@
 # Finding one saved letter by its headline
 
-[Current contract](../../feeds.md#search-subscribed-posts)
+[Current contract](../../capabilities/community/feeds.md#search-subscribed-posts)
 
 A reader remembers the writer and two words. Start in **Feeds → Author updates →
 Reading queue**. Let the reader narrow the writer before looking through stars,

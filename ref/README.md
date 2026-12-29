@@ -1,7 +1,7 @@
 # Reference library
 
 This directory keeps reusable, dated product-structure evidence. The
-[workflow](../docs/development/reference-audit.md) maps a reference batch to a REZICS design and verified implementation.
+[workflow](../docs/design/reference-audit.md) maps a reference batch to a REZICS design and verified implementation.
 
 Use one directory per domain. Group multiple relevant products and page types in each batch. Keep these distinct:
 

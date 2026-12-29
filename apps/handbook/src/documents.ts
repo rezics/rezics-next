@@ -2,21 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { researchContract } from '../../../scripts/docs-research';
-import { products } from './products';
 
 // Astro loads this module from both its source and a generated server chunk.
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 export const repository = pathToFileURL(root + '/');
 export const upstream = 'https://github.com/rezics/rezics-next';
 export const directory = '../../';
-const productRoot = 'docs/products/';
 const git = (...args: string[]) =>
   execFileSync('git', args, {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });
-const revision = git('rev-parse', 'HEAD').trim();
+export const revision = git('rev-parse', 'HEAD').trim();
 // Only indexed regular files are publishable. Never follow a symlink out of the checkout.
 const files = new Set(
   git('ls-files', '--stage', '-z')
@@ -37,13 +35,10 @@ export function sourceURL(path: string, tree = false) {
 
 function route(file: string): string | undefined {
   if (!file.endsWith('.md')) return;
-  if (file === 'docs/products/index.md') return 'products';
-  if (file.startsWith(productRoot)) return file.slice(productRoot.length, -3);
   if (file === 'CONTRIBUTING.md') return 'engineering/contributing';
   if (file === 'docs/README.md') return 'index';
-  if (file === 'docs/reference.md') return 'engineering';
-  if (file === 'docs/architecture/README.md') return 'engineering/architecture/modules';
-  // Preserve the workspace path for source references, including nested modules.
+  // Only source guides outside docs/ get an extra namespace.
+  const source = !file.startsWith('docs/');
   let path: string;
   if (file.startsWith('docs/')) path = file.slice(5);
   else if (/^(?:apps|services|packages)\/[^/]+\//.test(file)) {
@@ -54,7 +49,7 @@ function route(file: string): string | undefined {
     path = file.replace(/^scripts\/docs\//, 'scripts/');
   } else return;
   return (
-    'engineering/' +
+    (source ? 'engineering/' : '') +
     path
       .replace(/\/README\.md$|\.md$/, '')
       .toLowerCase()
@@ -83,17 +78,11 @@ for (const [file, slug] of pages) {
   contracts.set(slug, owner);
 }
 
-const productPages = new Set(products.flatMap((group) => group.items));
-for (const [path, slug] of pages) {
-  if (path.startsWith(productRoot) && !productPages.has(slug)) throw new Error(`Choose a navigation group for ${path}`);
-}
-
 export function referenceKind(id: string) {
   if (id.startsWith('engineering/ref/')) return 'references';
-  if (id.startsWith('engineering/research/')) return 'research';
-  if (id.startsWith('engineering/development/performance/')) return 'measurements';
-  if (id.startsWith('engineering/areas/') && (id.endsWith('-capabilities') || id.split('/').length > 3))
-    return 'acceptance';
+  if (id.startsWith('research/')) return 'research';
+  if (id.startsWith('development/performance/')) return 'measurements';
+  if (id.startsWith('areas/') && (id.endsWith('-capabilities') || id.split('/').length > 2)) return 'acceptance';
 }
 
 /** Keep published navigation local and tie other files to the revision used for this build. */

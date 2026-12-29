@@ -2,7 +2,7 @@
 
 [Kernel Commerce](../README.md)
 
-[Offer discovery](../subject-offers.ts) reveals confirmed public terms under [Commerce exposure](../../../../../docs/commerce.md#system-boundary-and-release-status). For a purchase check [the exact benefit](delivery.md) and [the accepted revision](orders.md).
+[Offer discovery](../subject-offers.ts) reveals confirmed public terms under [Commerce exposure](../../../../../docs/capabilities/economy/commerce.md#system-boundary-and-release-status). For a purchase check [the exact benefit](delivery.md) and [the accepted revision](orders.md).
 
 ## Journey, APIs and native homes
 

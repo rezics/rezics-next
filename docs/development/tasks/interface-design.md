@@ -1,6 +1,6 @@
 # REZICS interface design renewal
 
-[Web area](../../areas/web.md) · [Launch scope](../../scope.md) · [Feature design](../feature-design.md)
+[Web area](../../areas/web.md) · [Launch scope](../../products/scope.md) · [Feature design](../../design/README.md)
 
 A reader can identify what they are looking at, choose an action, understand the effect and return to their
 place across the site. A contributor can publish with the same confidence. Improve whole journeys, including
@@ -9,7 +9,7 @@ boundaries. Keep authorization, disclosure and product semantics with their owne
 
 ## Repository coverage
 
-Use the [review workspace](../interface-review.md) across all product surfaces. Account for every app,
+Use the [review workspace](../../design/interface-review.md) across all product surfaces. Account for every app,
 including native hosts, extensions, embedded pages and desktop tools. Examine all six Storybook catalogues
 as products, including their information architecture, search, examples, controls, composition and deep links.
 Trace problems through shared UI, editor and reader packages, data contracts, services, developer tooling and
@@ -49,5 +49,5 @@ to the remaining inventory. Retain a reproducible reference and an adverse examp
 Each owner keeps a local task record outside disposable worktrees with the source, entry, decision, destination,
 return, visual observations, next change, evidence and unresolved gaps. Inspect the actual images before
 and after each change. Repeat when the candidate still has a concrete issue. The journey owner walks the interaction and
-owns acceptance. Follow the [handoff and integration rules](../interface-review.md#ownership-and-independent-critique)
+owns acceptance. Follow the [handoff and integration rules](../../design/interface-review.md#ownership-and-independent-critique)
 when work crosses ownership boundaries or evidence conflicts.

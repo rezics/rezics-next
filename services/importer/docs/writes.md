@@ -95,6 +95,6 @@ record's facts. Recheck current source and media fences on unchanged input, cach
 A fenced refresh keeps at most three omission groups without another SQL lookup, fence read or statistic
 write for the omission. Source statistics clear at most once per record per run.
 
-[Account erasure](../../../docs/deletion.md#account-erasure) operates through native participants.
+[Account erasure](../../../docs/capabilities/accounts/deletion.md#account-erasure) operates through native participants.
 The private Importer database stays outside that workflow. [Local retention](recovery.md#back-up-and-retire-local-history)
 and native takedown are independent.

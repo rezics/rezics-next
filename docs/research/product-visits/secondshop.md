@@ -1,6 +1,6 @@
 # What did the other shopper buy?
 
-[Current contract](../../catalogue/recipes.md#compare-two-shopping-files)
+[Current contract](../../capabilities/catalogue/recipes.md#compare-two-shopping-files)
 
 Two shoppers save copies of the same list before going to different shops. One buys
 carrots. The other checks off lentils and parsley and adds a tart. When they meet,

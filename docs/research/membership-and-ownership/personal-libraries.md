@@ -1,8 +1,8 @@
 # Personal libraries across media
 
-[Current contract](../../library/README.md)
+[Current contract](../../capabilities/library/README.md)
 
-These examples distinguish a curated shelf, saved progress, ownership and activity history. See the [Library model](../../library/README.md) for the corresponding records.
+These examples distinguish a curated shelf, saved progress, ownership and activity history. See the [Library model](../../capabilities/library/README.md) for the corresponding records.
 
 ## Feature map
 

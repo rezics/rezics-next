@@ -74,17 +74,17 @@ Use `ToolbarButton` from `@rezics/ui/toolbar` for a labelled command or disclosu
 order legible first. Use `scopeClassName` to wrap a list heading as a unit before a command is stranded.
 The bars supply grouping and spacing. The caller owns links, forms, permissions and persistence.
 When the trigger shares its row with another command, use a menu, popover or dialog.
-See [expanding in place](../../docs/development/design/components.md#expanding-in-place),
-[order and view](docs/lists.md#order-and-view) and [placement](../../docs/development/design/components.md#controls-and-placement).
+See [expanding in place](../../docs/design/components.md#expanding-in-place),
+[order and view](docs/lists.md#order-and-view) and [placement](../../docs/design/components.md#controls-and-placement).
 
 ### Library navigation
 
 [LibraryRailGroup and LibraryRailItem](src/components/library-rail/index.tsx) keep a destination, its
 disclosure and optional row actions independent. Compare the [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
-and [Launcher](../../docs/launcher/library-sources.md). Supply ordinary links or buttons, localized names,
+and [Launcher](../../docs/capabilities/launcher/library-sources.md). Supply ordinary links or buttons, localized names,
 and counts only when known. The caller owns access, data windows and the selected occurrence.
 With a link or row action, members open in a popup inside the rail. A single full-row trigger can
-[expand in place](../../docs/development/design/components.md#expanding-in-place).
+[expand in place](../../docs/design/components.md#expanding-in-place).
 [Try both controls](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-library-rail--browse-collection)
 with the keyboard or by touch.
 
@@ -117,7 +117,7 @@ before supplying private details.
 and [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) for visited cursors.
 [Jump in Games](https://storybook.rezics.com/?path=/story/zones-game--catalogue) or
 [return to a visited account page](https://storybook.rezics.com/?path=/story/pages-account-management-accounts--return-to-second-page).
-See the [paging decision](../../docs/development/design/lists.md#moving-through-a-list).
+See the [paging decision](../../docs/design/lists.md#moving-through-a-list).
 
 ## Work on a shared interaction
 

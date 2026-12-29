@@ -6,7 +6,7 @@ Price the private session independently of its hosted reader, current presentati
 
 ## Reading feedback
 
-A [reader's answer](../../../../docs/library/reading-signals.md) costs one indexed owner
+A [reader's answer](../../../../docs/capabilities/library/reading-signals.md) costs one indexed owner
 lookup by route, account and Subject. One change adds a conditional write, the owner
 admission, receipt, account lock and native fence. The JSON answer is at most 4 KiB.
 Choice lists reject duplicates and stop at 14 moods, 3 focus areas and 11 warnings.
@@ -35,7 +35,7 @@ access, disclosure, worker and command costs still apply.
 
 ## Private Fic records
 
-[Five owner operations](../../../../docs/library/fic.md) share the reading progress gate. The reader pays for
+[Five owner operations](../../../../docs/capabilities/library/fic.md) share the reading progress gate. The reader pays for
 the exact record or selected page. Reading does one owner admission, checks the partition and selects the
 row or page in the same transaction. Selection uses the primary key `(route, account_id, id)`. A Post
 filter uses `fic_post_return` to seek by `(route, account_id, post_id, id)`, then looks up at most one
@@ -47,7 +47,7 @@ There is no remote source access and no Post or Subject hydration.
 A mutation admits one owner command with a request receipt, account lock and native source fence.
 It affects one parent with at most 64 reading runs and 32 Post IDs. Replacing the draft removes up to
 32 old index rows and inserts up to 32 in one transaction. Deletion cascades to the same bounded set.
-The event has an empty payload. [Export](../../../../docs/library/export.md#private-fic-records) and
+The event has an empty payload. [Export](../../../../docs/capabilities/library/export.md#private-fic-records) and
 [terminal cleanup](retention-inventory.md#retention-inventory) page independently.
 [Acceptance](../../test/library/fic-shelf.test.ts) crosses both a cursor and an intervening edit,
 moves an indexed Post reference and verifies owner isolation and replay.
@@ -112,7 +112,7 @@ After owner authorization and receipt lookup, a fresh guarded start rejects redi
 each distinct incoming ID with both `subject_id` and `version_subject_id` on this account. A single
 active, abandoned or completed match yields `409 conflict`. A work with a recorded edition and a
 session directly on that edition therefore block each other. A relationship in the catalogue alone
-does not link [different original IDs](../../../../docs/library/records.md#personal-facts-and-profile-meaning).
+does not link [different original IDs](../../../../docs/capabilities/library/records.md#personal-facts-and-profile-meaning).
 
 For imports, send `onlyIfNoOtherHistory: true` on completion and journal PATCH. Require
 `progress_session:list` and update permission even for replay. This flag also participates in each
@@ -194,7 +194,7 @@ clear, private isolation, stale revision and replay. No separate measure-store g
 ## Independent scalar measure composition
 
 Independent scalar measures retain their existing producer in `sessions.ts`, with exact historical presentation in
-`progress-presentation.ts`. [Measure correction and recovery](../../../../docs/library/progress-measures.md)
+`progress-presentation.ts`. [Measure correction and recovery](../../../../docs/capabilities/library/progress-measures.md)
 owns the composed journey and inclusive source cost. `list-import-progress-adoption.ts` sequences selected measures
 on the returned shared revision; last-write `transactionId` is not immutable occurrence identity. New effects pass
 the reviewed profile binding to the native writer. Pending acknowledgements dispatch the original key/operands to
@@ -213,7 +213,7 @@ Use `test/library/progress-measures.test.ts` for the focused cases and check inc
 
 ## Canonical episode completion
 
-[Canonical episode progress](../../../../docs/library/episode-progress.md) owns the exact native checklist contract,
+[Canonical episode progress](../../../../docs/capabilities/library/episode-progress.md) owns the exact native checklist contract,
 limits, lifecycle and Web integration. canonical episode completions are a separate per-session fact set,
 independent of scalar/manual progress; exact canonical IDs and direct `schema:isPartOf` membership admit additions,
 while correction and clear survive catalogue removal. `episode-progress.ts` and `episode-source.ts` mount through
@@ -255,11 +255,11 @@ The private per-session journal is stored on that same owner row. Its exact read
 effective edit locks that row and compare-and-swaps `journal_revision`, without touching progress revision, activity,
 units or progress-change history. Receipt replay retains only the session ID, resulting journal revision and changed
 flag; private fields are read through the owner-only journal GET. See
-[Private progress-session journal](../../../../docs/library/occurrence-reflections.md) for the source-derived fixed-cost
+[Private progress-session journal](../../../../docs/capabilities/library/occurrence-reflections.md) for the source-derived fixed-cost
 terms. Measure inclusive growth separately.
 
 The owner detail additionally accepts `presentation=FULL`, independently of summary `view=FULL`. The
-[profile consumer contract](../../../../docs/library/profile-consumers.md#owner-session-display-and-current-recording)
+[profile consumer contract](../../../../docs/capabilities/library/profile-consumers.md#owner-session-display-and-current-recording)
 owns the exact display/advisory DTO and preservation rules. `progress-presentation.ts` uses the stored pin's exact
 immutable release, resolved by digest through Library's composed identity-disclosure capability, for historic
 labels and count forms. Session discovery, owner detail, ordered shelves and FULL Continue all use
@@ -281,7 +281,7 @@ privacy and inclusive growth separately. See `test/library/progress-presentation
 
 ## Cross-subject private diary
 
-The [diary contract](../../../../docs/library/consumption-diary.md) owns exact HTTP/client methods and recovery.
+The [diary contract](../../../../docs/capabilities/library/consumption-diary.md) owns exact HTTP/client methods and recovery.
 `diary-reads.ts` mounts through `diary-routes.ts` and reads native occurrences using
 `progress_session_diary_seek (route,account_id,started_at DESC,session_id DESC)`, preserving exact microseconds.
 Two bounded page observations fence revision/retirement races around one batched current Semantic summary read.
@@ -295,7 +295,7 @@ accepted historical profile presentation remain readable independently. Reflecti
 Reported-year summary and filtered diary share the existing all-time source generation. Even reflection/assessment
 correction invalidates a filtered continuation while leaving year membership unchanged; original command receipt replay
 changes neither. Missing schema/coverage is unavailable. Request abort checks fence both observations, slot creation
-and final serialization. [Inclusive composed cost](../../../../docs/library/consumption-statistics.md#composed-occurrence-continuity-cost)
+and final serialization. [Inclusive composed cost](../../../../docs/capabilities/library/consumption-statistics.md#composed-occurrence-continuity-cost)
 charges all native pools, repeated authority, indexed counters, receipts/retries, nine-key catalog probes, serialization,
 locks and lifecycle/cleanup work separately from population-dependent index blocks and background campaigns.
 
@@ -371,7 +371,7 @@ today in the specified time zone against authoritative command time. Insert, mov
 one indexed mutation. A move and deletion require the exact current revision. A successful change
 advances the owner generation and emits an empty private event. Replays return the original receipt.
 Private export uses the check-in seek. Account [erasure](erasure-owned-reading-day.sql) deletes at most
-100 dates per step, then drains any recreated source fence. See the [guide](../../../../docs/library/reading-days.md)
+100 dates per step, then drains any recreated source fence. See the [guide](../../../../docs/capabilities/library/reading-days.md)
 for date semantics, corrections, archive review and agent usage.
 
 ## Session page

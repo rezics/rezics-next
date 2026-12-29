@@ -6,7 +6,7 @@ Borrowed Days* even when the Book has no catalogue tags and the club has no cata
 A second club using the same Context has its own decision. Withdrawing the topic leaves the
 club’s genre decision for the same Concept alone.
 
-This is an explicit [group decision](../../../../../docs/relationships.md#who-speaks-for-a-group).
+This is an explicit [group decision](../../../../../docs/capabilities/catalogue/relationship-model.md#who-speaks-for-a-group).
 It neither publishes the Book on a [shelf](publications.md) nor changes a catalogue statement,
 a [reader’s ballot](../../rating/docs/votes.md) or the voters counted by a rating.
 A change in membership, manager or catalogue leaves the decision in place.

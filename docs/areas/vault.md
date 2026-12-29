@@ -3,7 +3,7 @@
 ## Outcome
 
 Manage personal and team credentials locally and across devices, with encrypted portable history.
-[Vault](../vault.md) owns behavior.
+[Vault](../capabilities/vault.md) owns behavior.
 
 ## Done when
 
@@ -16,7 +16,7 @@ read-only items. Password history follows changed secrets. Undo preserves later 
 historical values only to confirmed current readers. Supported credential providers require a
 matching site and local verification before using a synced passkey.
 
-An authorized person can use [device unlock](../vault.md#device-unlock) without a master password,
+An authorized person can use [device unlock](../capabilities/vault.md#device-unlock) without a master password,
 transfer access with an existing approver and recover an encrypted archive offline.
 
 A person without an account can create, use, back up and recover a vault offline. Two authorized devices
@@ -39,7 +39,7 @@ the user chooses independent storage.
 
 Standalone open-source clients and server for private use and self-hosting. Hosted Web and Sync are a
 [closed beta](../../services/kernel/src/access/gates/README.md#hosted-vault) with separate Account sign-in. No change to
-[public main site exposure](../scope.md). No device, item or history tier limits.
+[public main site exposure](../products/scope.md). No device, item or history tier limits.
 
 ## Ownership
 

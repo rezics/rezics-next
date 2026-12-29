@@ -51,7 +51,7 @@ per-partition anchored batches and 256-ID ceiling. Unknown or currently withheld
 final owner, complete Source, disclosure and version comparisons run after this batch; a changed source returns the
 existing unavailable response without delivering either the page or its headers. Successful BASIC pages keep
 their existing shape and order. A bounded scan still seeking lookahead can return a
-[private preparation position](../../../../docs/library/continue.md) after comparing the same source fences.
+[private preparation position](../../../../docs/capabilities/library/continue.md) after comparing the same source fences.
 
 For revision-zero private Everything, the owner's current shelf count can admit an ID-ordered direct read of up
 to two requested pages of explicit Entries. Indexed probes must establish that Entries cover the whole
@@ -85,8 +85,8 @@ dispatch. Search does not import Library owner SQL or reimplement its native fac
 
 ## Scoped Subject search
 
-[Owner search](../../../../docs/library/owner-search.md) requires `subject.search` with a Library or
-Collection scope alongside catalogue, owner and text conditions. Follow the [shared grammar](../../../../docs/search/conditions.md).
+[Owner search](../../../../docs/capabilities/library/owner-search.md) requires `subject.search` with a Library or
+Collection scope alongside catalogue, owner and text conditions. Follow the [shared grammar](../../../../docs/capabilities/search/conditions.md).
 Verify logical owner authorization, exactly one Library scope, Everything basis reuse, indexed text,
 ranking, Source privacy and identity. Successfully resolving a Collection filter alone does not establish
 support for native owner text search.
@@ -109,7 +109,7 @@ Collection source contract. Bulk preview/execution bind the same admitted filter
 selection, prevent replay effects and retain inspectable partial failures. Existing stub factories satisfy none of these
 runtime obligations; no new bulk/export ABI is defined here.
 
-Use the [native persona contract](../../../../docs/library/continue.md#native-authorization-boundary): no valid
+Use the [native persona contract](../../../../docs/capabilities/library/continue.md#native-authorization-boundary): no valid
 suspended bearer exists. Suspension advances the authentication floor/fences before Auth revokes sessions. The actual
 pre-suspension token receives `401`, JSON `invalid_credentials`, and
 `WWW-Authenticate: Bearer error="invalid_token"`. Correct-password sign-in receives `403 ACCOUNT_SUSPENDED` with no

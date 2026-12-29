@@ -57,15 +57,15 @@ const directory = await Bun.file(new URL('../index/opportunities.md', topics)).t
 const listed = new Set(
   Array.from(directory.matchAll(/\]\(\.\.\/opportunities\/([^)]+#[^)]+)\)/g), ([, link]) => folder + '/' + link),
 );
-const index = await Bun.file(new URL('../../opportunities.md', topics)).text();
+const index = await Bun.file(new URL('../../products/opportunities.md', topics)).text();
 const shortlist = index.split(/^## What to try first\r?$/m)[1]?.split(/^## /m)[0] ?? '';
 const first = new Map<string, number>();
-for (const [, path] of shortlist.matchAll(/^\| \[[^\]]+\]\((research\/opportunities\/[^)]+)\)/gm)) {
+for (const [, path] of shortlist.matchAll(/^\| \[[^\]]+\]\(\.\.\/(research\/opportunities\/[^)]+)\)/gm)) {
   const source = 'docs/' + path;
-  if (first.has(source)) throw new Error('Repeated trial in docs/opportunities.md · ' + source);
+  if (first.has(source)) throw new Error('Repeated trial in docs/products/opportunities.md · ' + source);
   first.set(source, first.size + 1);
 }
-if (!first.size) throw new Error('Link the first trials to their studies in docs/opportunities.md');
+if (!first.size) throw new Error('Link the first trials to their studies in docs/products/opportunities.md');
 // Each study uses one plain H3 per job. Keep the narrative with the decision owner.
 const cases: Candidate[] = [];
 const before = revision === undefined ? undefined : previousSections(revision, !!values.ideas);
@@ -102,7 +102,7 @@ for (const name of files) {
     });
   }
 }
-if (first.size) throw new Error('Unknown trial in docs/opportunities.md · ' + [...first.keys()].join(', '));
+if (first.size) throw new Error('Unknown trial in docs/products/opportunities.md · ' + [...first.keys()].join(', '));
 if (listed.size) throw new Error('Unknown opportunity in the directory · ' + [...listed].join(', '));
 const entries = values.visits ? await productVisits(cases) : values.ideas ? await productIdeas(cases, before) : cases;
 if (before?.size && page === 1) {

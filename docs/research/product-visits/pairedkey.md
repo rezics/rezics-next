@@ -1,6 +1,6 @@
 # Which day at Marsh changed?
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 **Match the station and survey day together when the register contains one
 observation per station per day.** A returned CSV corrects Marsh on day

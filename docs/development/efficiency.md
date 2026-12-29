@@ -32,7 +32,7 @@ owner and environment before reserving capacity. Keep other independent work mov
 
 ## Release and repair metrics
 
-For each [release batch](release.md#candidate-and-time-budget), distinguish the time from integration
+For each [release batch](../operations/release.md#candidate-and-time-budget), distinguish the time from integration
 to publication from the time spent qualifying the candidate. Include holds, scope reductions and
 withdrawals against the original scope. Track the first actionable failure, time to repair, repeated
 physical runs, check-host occupancy, rollback and hotfixes. Compare like workloads and identify any
@@ -46,7 +46,7 @@ development capacity displaced by verification.
   effort for the task. Use the standard service tier. Fast requires maintainer permission.
 - Commission [research](agent-conduct.md#research) for a named decision and consumer. Hand off the
   revision, open decision and proposed answer. A concrete counterexample can change the design.
-- Check [scope](../scope.md) before starting work on a closed or deferred system. Preserve access,
+- Check [scope](../products/scope.md) before starting work on a closed or deferred system. Preserve access,
   data integrity, financial controls and release evidence when simplifying a guard.
   For process checks, compare the defects actually caught with the delay they impose. Remove checks
   that repeatedly stop work the owner can repair in place.

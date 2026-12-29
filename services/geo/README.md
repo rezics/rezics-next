@@ -1,6 +1,6 @@
 # Geo service
 
-The [Geo contract](../../docs/geo.md) owns spatial behavior and disclosure. This service is the Earth query
+The [Geo contract](../../docs/capabilities/places/geo.md) owns spatial behavior and disclosure. This service is the Earth query
 projection. Native owners retain authoritative Subject identity, acceptance, source disclosure and immutable
 historical source geometry.
 

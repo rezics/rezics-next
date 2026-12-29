@@ -1,6 +1,6 @@
 # Can one shopping trip cover two recipes without losing the garnish?
 
-[Current contract](../../catalogue/recipes.md#shop-for-several-dishes)
+[Current contract](../../capabilities/catalogue/recipes.md#shop-for-several-dishes)
 
 **Use a private checklist for one shopper who wants to take exact amounts from several
 visible recipes.** Keep the separate uses on the same list. A cook can already have enough

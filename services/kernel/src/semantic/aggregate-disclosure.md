@@ -1,6 +1,6 @@
 # Current public aggregate disclosure
 
-This contract applies the [deletion policy](../../../../docs/deletion.md) to Semantic's current public numbers.
+This contract applies the [deletion policy](../../../../docs/capabilities/accounts/deletion.md) to Semantic's current public numbers.
 Stored Global skeleton aggregates serve internal readers. Context counts use current disclosed page evidence.
 
 ## Disclosure rule

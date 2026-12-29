@@ -2,7 +2,7 @@
 
 [Library](README.md)
 
-Use the [copy contract](../../../../docs/library/copies.md) for identity and privacy.
+Use the [copy contract](../../../../docs/capabilities/library/copies.md) for identity and privacy.
 A Subject can have several copies. Editing one inventory row must preserve the
 other rows, their loan state and any independent personal record.
 
@@ -80,7 +80,7 @@ The native writer remains responsible for concurrent changes and active-loan ref
 
 Shell close, Escape, backdrop, drawer dismissal and browser navigation use
 [CopyDraftNavigation](copy-draft-navigation.tsx). Only unsaved edits offer a draft discard.
-Pending or uncertain individual commands keep the editor open. The [move review](../../../../docs/library/copies.md#leaving-a-copy-review)
+Pending or uncertain individual commands keep the editor open. The [move review](../../../../docs/capabilities/library/copies.md#leaving-a-copy-review)
 has a separate choice about losing retry details after a request settles.
 A blocked exit during a request cannot become permission to leave later.
 Stay comes first and returns to the connected opener or the review’s recheck control.
@@ -95,7 +95,7 @@ Copy owns admission, draft preservation and the effect of a dismissal.
 **How I got this copy (private)** defaults to **Not recorded**. The enhanced editor omits an
 unchanged answer. A deliberate clear writes null. In the [editor journey](../stories/library/copies/copy-editor-journey.stories.tsx),
 clear a purchase and review the concurrent answer. Adopting the current revision keeps the local
-clear in the draft until Save. See the [Copy contract](../../../../docs/library/copies.md#how-you-got-a-copy).
+clear in the draft until Save. See the [Copy contract](../../../../docs/capabilities/library/copies.md#how-you-got-a-copy).
 
 ## Reopen an exact Copy
 

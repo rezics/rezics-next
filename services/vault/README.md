@@ -1,6 +1,6 @@
 # Self-hosting Vault sync
 
-[Vault behavior](../../docs/vault.md) · [Wire types](../../packages/vault/src/protocol.ts) · [Account setup](identity.md)
+[Vault behavior](../../docs/capabilities/vault.md) · [Wire types](../../packages/vault/src/protocol.ts) · [Account setup](identity.md)
 
 Run one API process against a dedicated PostgreSQL 15+ database and a separate durable POSIX volume.
 Compose initializes PostgreSQL 19 in a fresh `database19` volume under `/var/lib/postgresql`.

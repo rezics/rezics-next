@@ -30,5 +30,5 @@ Stories are explicitly illustrative consumer states, not recordings or native pa
 installation, original whole erasure closure, external/backup erasure and later Web visual review remain separate.
 
 Source surfaces read: Access README's account deletion policy and internal erasure status; Access's
-`erasure.ts` status type and state construction; `docs/deletion.md`; the existing account management, lifecycle
+`erasure.ts` status type and state construction; `docs/capabilities/accounts/deletion.md`; the existing account management, lifecycle
 and profile editor BFF/session patterns. No external reference-project source is named for this surface.

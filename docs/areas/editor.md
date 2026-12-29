@@ -4,8 +4,8 @@
 
 People write chapters, knowledge documents, authored fields and discussions through one complete, configurable
 editor product. They can edit supported document structures, choose their writing environment and retain their
-work through saving, recovery and revision operations. The [editor product contract](../editor.md) owns behaviour;
-[public scope](../scope.md) retains publication and collaboration boundaries.
+work through saving, recovery and revision operations. The [editor product contract](../capabilities/creation/editor.md) owns behaviour;
+[public scope](../products/scope.md) retains publication and collaboration boundaries.
 
 ## Done when
 

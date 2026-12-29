@@ -77,6 +77,6 @@ bounded at 2 MiB.
 
 Only a new note started with a saved memo offers this action. A previously
 saved notebook page can have a different audience. Keep that page under its
-ordinary editor rules. The [unshared condition](../../knowledge/access.md#first-save-in-an-unshared-notebook)
+ordinary editor rules. The [unshared condition](../../capabilities/knowledge/access.md#first-save-in-an-unshared-notebook)
 guards the first save. Sharing the notebook later can expose the copied
 words. Leave concealed material and unsupported sources in Notes.

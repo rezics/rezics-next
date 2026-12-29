@@ -5,51 +5,18 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 
 - [Discuss open outcomes](delivery.md#before-assigning-work) at assignment and as new questions emerge during the work.
   [Product areas](../areas/README.md) · [Direct ownership](ownership.md)
-- [Design the feature](feature-design.md) and [merge on `dev` in maximum efficiency mode](delivery.md#maximum-efficiency-mode).
-  [Qualify and publish a pinned candidate](release.md) separately.
+- [Design the feature](../design/README.md) and [merge on `dev` in maximum efficiency mode](delivery.md#maximum-efficiency-mode).
+  [Qualify and publish a pinned candidate](../operations/release.md) separately.
 - [Assess costly work](efficiency.md#costly-work), [investigate delays](efficiency.md#incident-method)
   and [maintain shared tools](maintenance.md).
 - Choose [open work](tasks/README.md) and check the [current acceptance requirements](../areas/README.md).
 - Follow [agent conduct](agent-conduct.md) and the [documentation rules](documentation.md) for research and instructions.
 - Follow [Web check entrypoints](web-check-entrypoints.md) and [remote input custody](remote-check-input-custody.md) for placed work.
-- For isolated recovery, proof-key rotation and erasure replay before traffic, follow the [database restore procedure](database-restore.md).
+- For isolated recovery, proof-key rotation and erasure replay before traffic, follow the [database restore procedure](../operations/database-restore.md).
 
 ## Static Worker releases
 
-Pin the Cloudflare CLI (`cf`) once in the [root devDependencies](../../package.json). Run
-`bun install --frozen-lockfile` at the repository root. Filtered installs for deployment must include
-`--filter rezics`. Both sites run the root CLI with Node.js from their own project directories.
-Use [Cloudflare profiles](https://developers.cloudflare.com/cf/get-started/) for interactive work.
-Keep development credentials in the primary checkout's private vault. Store production credentials
-outside Git on the operator host. Select the token issuer only for provisioning. Check the active
-identity with `cf auth whoami` and verify the token's grant on the selected Worker.
-
-| GitHub environment | Worker | Project directory | Built assets relative to project | Publication |
-| --- | --- | --- | --- | --- |
-| `handbook` | `rezics-docs` | [apps/handbook](../../apps/handbook/cloudflare.config.ts) | `dist` | [Manual](../../apps/handbook/README.md#publish-manually) |
-| `storybook` | `rezics-storybook` | [apps/web/.storybook](../../apps/web/.storybook/cloudflare.config.ts) | `../storybook-static` | [Push to dev or manual](storybook/publication.md#publication-transport) |
-
-Create each Worker once with an operator credential. Review the domain and the account first. Run
-`cf deploy <assets> --dry-run` and then `cf deploy <assets>` in the project directory for initial setup or
-an intentional routing change. Creating a Worker requires Workers Admin. Changing a custom domain also
-requires Workers Routes Write for its zone. Check for conflicting records and retain the existing target
-until the new deployment serves the intended site.
-
-Restrict each GitHub environment to the `dev` branch. Store `CLOUDFLARE_ACCOUNT_ID` and a separate
-`CLOUDFLARE_WORKER_TOKEN` in that environment. Grant [Individual Workers Editor](https://developers.cloudflare.com/workers/authorization/workers/)
-on exactly the selected Worker. If the issuer's permission catalogue marks that role unavailable, use
-**Account API tokens → Start from scratch → Specified Workers** in the dashboard. Verify the Worker
-and Editor role before saving. Keep DNS, route management and token issuance outside CI.
-
-The [publisher](../../scripts/publish-static-worker.ts) uploads the built directory with
-`cf workers versions create` and activates the returned ID with `cf workers deployments create`.
-It leaves triggers and domains in place. For rollback, use `cf workers deployments list --worker <name>`
-to find the last known good version. Set `WORKER` to the Worker name and replace `<version-id>`. Review the following request with `--dry-run` before applying it.
-Verify the live site using its publication procedure afterwards.
-
-```sh
-cf workers deployments create --worker "$WORKER" --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]' --dry-run
-```
+See [publication and domain management](../operations/README.md#static-worker-releases) for Handbook and Storybook.
 
 ## Commands
 

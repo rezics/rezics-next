@@ -1,7 +1,7 @@
 # Auth pages
 
 The Account site handles sign-in, account protection, connected apps and account
-management. [Account rules](../../docs/accounts.md) define what a person can do.
+management. [Account rules](../../docs/capabilities/accounts/README.md) define what a person can do.
 [Native Auth](../../services/auth/README.md) establishes the session and handles commands.
 [Kernel Access](../../services/kernel/src/access/README.md) owns account state and permissions.
 

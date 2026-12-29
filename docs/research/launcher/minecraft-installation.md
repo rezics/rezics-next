@@ -1,12 +1,12 @@
 # Minecraft Java after installation
 
-[Current contract](../../launcher.md#minecraft-maturity)
+[Current contract](../../capabilities/launcher/README.md#minecraft-maturity)
 
 **Can a player keep two copies of the same release, choose a different identity for each and change one
 copy's content without disturbing the other?** This is the test that ties accounts, Mods and mod-owned
 resources together. [Creation](minecraft-creation.md) and the [maturity study](minecraft-repair.md)
-cover version selection, pack installation, Java and world recovery. The [Minecraft owner](../../launcher/minecraft.md)
-and [distribution owner](../../launcher/distribution.md) define supported behavior.
+cover version selection, pack installation, Java and world recovery. The [Minecraft owner](../../capabilities/launcher/minecraft.md)
+and [distribution owner](../../capabilities/launcher/distribution.md) define supported behavior.
 
 ## What other launchers actually do
 

@@ -35,7 +35,7 @@ To check an exact publication place, supply `realmId` without a cursor. The dire
 Realm directly and returns at most one row with no continuation. This skips the candidate seek and
 uses the same adoption, Realm, Subject and settings checks as the list. A concealed or withdrawn
 adoption contributes no row. Only `includeInFeed` establishes a dedicated source for a
-[Subject return](../../../../../docs/catalogue/community.md#ask-and-return).
+[Subject return](../../../../../docs/capabilities/catalogue/community.md#ask-and-return).
 
 **Cost.** Directory defaults to six and accepts at most ten returned Realms. One route-prefixed seek reads at most
 `2 × limit + 1` candidate keys. The first `2 × limit` keys share one head batch and at most one active address

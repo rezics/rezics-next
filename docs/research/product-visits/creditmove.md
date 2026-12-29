@@ -1,6 +1,6 @@
 # Can I keep a credit when it moves to another page?
 
-[Current contract](../../catalogue/music.md#update-a-saved-location)
+[Current contract](../../capabilities/catalogue/music.md#update-a-saved-location)
 
 A viewer has two uses of the same recording in a cue sheet. The 42:18 ending
 moves to another page. Retry can say whether the saved page shows that credit.

@@ -7,7 +7,7 @@ Use maintained owner facts for Everything and state views. Liked uses Content ob
 ## Required built-ins and personal space
 
 Use one Collection members service/surface for curated, Everything, state and Liked. Native personal facts remain
-truth. The [native owner plan](../../../../docs/library/owner-observations.md#native-candidate-support-and-complete-observations)
+truth. The [native owner plan](../../../../docs/capabilities/library/owner-observations.md#native-candidate-support-and-complete-observations)
 owns the ONE private OWNER candidate/support directory, native indexed truth and complete selective dependency/
 repair design, shared by Everything/state/Continue/Liked and admitted owner queries. No per-built-in membership
 cache or copied exact-fact-witness store. Every qualifying producer must insert discovery coverage atomically or establish
@@ -16,12 +16,12 @@ candidates lose membership/disclosure immediately under current native checks. L
 detail reads are pure: no repair, header/grant creation, receipt or domain event. The common members GET and the
 precisely admitted subject-search consumer above may start the SAME bounded idempotent derived preparation and
 work intent, keyed by actual viewer, Collection, validated
-filter/sort and accepted release/meaning, under [Dynamic Collections](../../../../docs/library/dynamic-collections.md#model-and-identity).
+filter/sort and accepted release/meaning, under [Dynamic Collections](../../../../docs/capabilities/library/dynamic-collections.md#model-and-identity).
 It writes no domain state, header, grant, event or receipt. Members GET preparation returns `202 application/json`,
 exactly `{preparing:true}`, `Retry-After` and owner-private `no-store`; retry the same validated URL and cursor.
 No members, next, operation ID or partial data accompanies `202`. Genuine exhaustion stays
 `200 {members:[],next:null}`; unavailable runtime/work stays `503`. Zone POST remains unchanged.
-[Continue GET](../../../../docs/library/continue.md#http-contract) starts no work; the members exception does not apply.
+[Continue GET](../../../../docs/capabilities/library/continue.md#http-contract) starts no work; the members exception does not apply.
 The Accounts operational producer uses SERIALIZABLE/current deadline/contention retry, existing command gate,
 request-mode actual Access/current-T finalization and actor-free work-step partition/up-to-two active/unfenced
 account FOR SHARE fences. Atomic intent uses pinned DBOS `enqueueInTransaction` on the SAME pg client as derived
@@ -45,7 +45,7 @@ currently supported accepted release digest containing that state. Discovery uni
 including empty states; each native fact retains its own accepted pin and meaning. Digest order expresses neither
 chronology nor semantic compatibility. A materialized header keeps its accepted meaning, a completed public generation
 keeps its own meaning, and an explicit owner rename wins. Public DTOs expose no private pins, predicates or digests.
-[Dynamic Collections](../../../../docs/library/dynamic-collections.md) owns the detailed contract.
+[Dynamic Collections](../../../../docs/capabilities/library/dynamic-collections.md) owns the detailed contract.
 [`builtin-materialization.ts`](builtin-materialization.ts) seeks the supported digest in
 `owner_index_state` ordered by release digest and pin. Check the `owner_index_state_presentation`
 index as unrelated releases grow. Never substitute a scan over the owner’s accepted releases.
@@ -126,7 +126,7 @@ OWNER candidate/support directory and concurrent first-apply rekey custody. Its 
 transactionId AND component/job/epoch/version/scope and every prior removal/addition/fence, current terminal/
 account/source admission and stale destination rejection. Follow-only completion is insufficient; no third
 participant or independent ACK. Consume the semantic scoped concurrent closure through the
-[owner plan](../../../../docs/library/owner-observations.md#shared-operational-identity-and-disclosure-producers);
+[owner plan](../../../../docs/capabilities/library/owner-observations.md#shared-operational-identity-and-disclosure-producers);
 actual native participant, whole-query Source2a and custody proofs remain required pending.
 
 ## Working Source generation replacement

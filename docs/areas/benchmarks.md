@@ -3,7 +3,7 @@
 ## Outcome
 
 Find a method, compare independent measurements and trace a difference to the original evidence.
-[Benchmarks](../benchmarks.md) also supports task-based evaluation, Arena and Judgment.
+[Benchmarks](../capabilities/benchmarks.md) also supports task-based evaluation, Arena and Judgment.
 
 ## Done when
 
@@ -14,7 +14,7 @@ Running a model remains optional. Blind assignments and private responses stay p
 ## Scope
 
 The index covers repeatable methods in any field. The current evaluation tools target AI model
-releases. [Public scope](../scope.md) governs availability.
+releases. [Public scope](../products/scope.md) governs availability.
 
 ## Ownership
 

@@ -1,6 +1,6 @@
 # What should a new question inherit from an empty forum search?
 
-[Current contract](../../realm-classification.md#start-from-an-empty-selection)
+[Current contract](../../capabilities/community/realm-classification.md#start-from-an-empty-selection)
 
 **Keep the selected Subject and Realm together.** A reader looking for a missing map in a
 Japanese paperback has already identified both the edition and the club. Asking for the

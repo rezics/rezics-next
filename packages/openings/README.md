@@ -1,6 +1,6 @@
 # Openings
 
-A portable contract and planner for [opening a venue](../../docs/openings.md).
+A portable contract and planner for [opening a venue](../../docs/capabilities/openings.md).
 The package has no database, server clock, account, queue or browser dependency.
 Use the same calculation for simulation and for a plan derived from current venue data.
 

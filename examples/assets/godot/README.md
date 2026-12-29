@@ -10,7 +10,7 @@ Keep all account credentials, the project snapshot and the review outside the Go
 
 Choose one settled, downloadable buyer order and a file within it. Use fresh authorized evidence.
 For a synthetic example from the workspace root, follow the
-[test shop setup](../../../docs/asset-shop.md#run-a-self-contained-example) and choose an unused
+[test shop setup](../../../docs/capabilities/economy/asset-shop.md#run-a-self-contained-example) and choose an unused
 demonstration path.
 
 ```sh

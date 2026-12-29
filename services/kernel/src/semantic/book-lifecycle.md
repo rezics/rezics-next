@@ -1,6 +1,6 @@
 # Book publication evidence
 
-The [Books lifecycle](../../../../docs/book-discovery.md#four-clocks-and-a-work-lifecycle) is a Global Work observation.
+The [Books lifecycle](../../../../docs/capabilities/catalogue/book-discovery.md#four-clocks-and-a-work-lifecycle) is a Global Work observation.
 Keep the existing catalogue, Zone and Search gates. These owner reads do not authorize a list or a public response.
 
 ## Server bindings and editing

@@ -1,6 +1,6 @@
 # Can two chapter bibliographies share one set of references?
 
-[Current contract](../../catalogue/overview.md#combine-an-open-bibliography-and-a-project)
+[Current contract](../../capabilities/catalogue/overview.md#combine-an-open-bibliography-and-a-project)
 
 **Use Cite to combine checked passages from two short projects.** Start with
 the list whose order you need to keep. A writer can bring in a second chapter,

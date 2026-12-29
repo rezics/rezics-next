@@ -1,6 +1,6 @@
 # A current reading list and a citation of last term’s version
 
-[Current contract](../../knowledge/public-notebooks.md#share-a-notebook-that-can-change)
+[Current contract](../../capabilities/knowledge/public-notebooks.md#share-a-notebook-that-can-change)
 
 A teacher sends *River readings* to a class. The next term starts with the
 flood study and drops the first translation note. The original three-note
@@ -28,7 +28,7 @@ In the [revised notebook example](../../../apps/web/src/stories/account/profile/
 a signed-out reader opened the profile and copied both links. On the next
 visit the same named address opened two readings. Following the fixed copy
 still showed three. A bare position from a previous order stopped at contents.
-The reader can also [cite a particular passage](../../knowledge/public-notebooks.md#read-and-cite-one-note).
+The reader can also [cite a particular passage](../../capabilities/knowledge/public-notebooks.md#read-and-cite-one-note).
 
 The [resolver](../../../apps/web/src/settings/profile-showcase-read.ts) reads
 one public account. It never requests a URL from a profile. A duplicate label

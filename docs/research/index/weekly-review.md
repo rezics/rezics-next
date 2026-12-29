@@ -1,6 +1,6 @@
 # Which records belong in Friday’s handout?
 
-[Current contract](../../knowledge/research-table.md#find-incomplete-sources)
+[Current contract](../../capabilities/knowledge/research-table.md#find-incomplete-sources)
 
 The archivist asks for every interview still missing a name. A colleague
 wants two particular logs, even if you have since cited them. In **Notes →
@@ -20,7 +20,7 @@ Enter an interviewer on 14. **Apply** drops the list to thirteen.
 **Undo** brings 14 back. Choose **Export CSV → Current results** even if
 you have other records checked. Include the three questions. Expect fourteen
 interviews across both pages. To run the same review next week, choose
-[**Keep a copy**](../../knowledge/research-table.md#keep-the-whole-table) and save the full table as private JSON.
+[**Keep a copy**](../../capabilities/knowledge/research-table.md#keep-the-whole-table) and save the full table as private JSON.
 
 Change Evidence to **Missing** too. With **All missing**, only 16 qualifies.
 Why does **Any missing** admit fifteen interviews and still exclude 17?

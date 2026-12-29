@@ -1,6 +1,6 @@
 # Which trip needs the new stop?
 
-[Current contract](../../zones/configuration.md#rename-or-remove-a-path)
+[Current contract](../../capabilities/zones/configuration.md#rename-or-remove-a-path)
 
 **Start with the author’s direction of travel.** Before retiring a stop, look
 for links **to** its page. While correcting a walk, start **from** the day’s

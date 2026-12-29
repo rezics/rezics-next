@@ -1,0 +1,76 @@
+# Model assistance and reader control
+
+A task starts with an explicit reader action. Its product owner defines the allowed inputs,
+the proposed result and how the reader can correct it. A model has no implicit permission
+to read a Library, publish a rating, change a feed, edit a queue or spend from a Wallet.
+
+| Task | What a model can receive | What the product does with a reply |
+| --- | --- | --- |
+| [Pick a book](../library/reading-choice.md) | A reader's request and the supported filters | Validate a proposed plan. The reader selects the source. The SDK compares real records. |
+| Personal introduction | A reviewed request, title, languages, character count and selected public descriptive traits | Show short plain text beside the evidence. No automatic review, link, warning override or book mutation. |
+| [Tune a feed](../../../apps/web/src/feeds/model-assist.md) | A request and up to 20 optionally selected, numbered summaries | Validate the order and draft rules. The feed still decides eligibility, and the reader decides whether to save. |
+
+The [task contracts](../../../packages/operations/src/inference.ts) and
+[Web exchange](../../../apps/web/src/ai/model-exchange.tsx) keep these choices independent of
+the model. The task uses a fresh ticket. Changing its input invalidates an old reply.
+Keep book facts, private state and the presentation language distinct. Treat both record
+text and model output as untrusted. A valid JSON shape establishes neither intent nor truth.
+
+## Display choices
+
+In **Settings → Display → AI assistance**, readers can independently hide personalized
+book introductions and the option to pay with Wallet. Both controls are shown by default
+where the host offers them. These switches only change this browser. A blocked storage
+write applies to the current tab. Neither setting sends text, grants access or approves a charge.
+
+An introduction already opened for a book keeps its prompt and answer until the reader
+leaves that interaction. A submitted payment keeps its status, receipt and recovery actions
+even if another tab hides new offers. Wallet history, manual filters, copy and paste for
+book plans and feeds, and direct agent operations stay available.
+
+## Choose a provider
+
+1. A **personal agent** can use the [Reading skill](../../../apps/web/public/agents/skills/rezics-reading/SKILL.md)
+   or [Feeds skill](../../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) through CLI or MCP.
+   The host chooses its own model and may offer a separately paid service. REZICS charges
+   no inference fee for this path. Disclose only approved sources to the host. A read grant
+   reaches no paid operation in the model tool registry.
+2. **Copy prompt** and paste the reply, or run an available **on-device model**. Open
+   **Review the full prompt** to inspect the text. On supported devices, **Share prompt**
+   offers just that text to an app you choose. Keep this panel open and paste the complete
+   JSON reply here. If you cancel or sharing fails, you can still copy the prompt.
+   A custom app can call `inferencePrompt` and validate book
+   responses with `readBookAnswer` from `@rezics/operations/inference` without a REZICS model
+   key or paid account. The pasted reply carries the original ticket.
+3. **Hosted AI** is optional and closed by default. The user sees the provider, prompt,
+   account, model, rates, maximum and expiry before deciding to send. A quote goes to
+   REZICS only. Each paid call needs its own reviewed approval. Reject a stale prompt,
+   including after a staged client update. A failed or unavailable personal model cannot
+   switch to paid inference automatically. Choosing a book and requesting an introduction
+   are separate decisions.
+
+## Operating boundaries
+
+The product controls which data leaves its surface. Personal selection happens after plan
+review. Do not send shelf snapshots, ownership, reading history, private notes, warning lists,
+links or account identifiers as book facts. A reader can include identifying text in their
+own request. A connected personal model can see the tools and data the host discloses.
+Feed excerpts may contain private text. Closing or resetting a draft cannot recall a request
+already copied or dispatched.
+
+[Kernel](../../../services/kernel/src/ai/README.md) accepts the fixed task union, compares the
+displayed prompt, selects the installed adapter and settles verified usage.
+[Economy](../economy/inference.md) owns metering, integer prices, per-account daily commitments,
+idempotency, allocation, capture, release, receipts and authorized resolution. Usage can be
+billable even when the reply fails product validation. Review ambiguous work in Wallet
+before approving a new quote. No prompt or answer is stored in a receipt.
+
+[Benchmark runs](../benchmarks.md) use operator-approved execution and a separate funding
+decision. External evaluation evidence and user-provided results do not authorize a paid
+run. A sponsor grant never authorizes a reader Wallet charge.
+
+For a new task, define an exact projection, a bounded proposal and independent evidence
+checks. Offer the same provider-neutral exchange and agent operations. If hosted execution
+is intended, register its explicit purpose in Economy, surface its quote and recovery path,
+and update the shared disclosure and access descriptions. Keep model output separate from
+reviewed writes.

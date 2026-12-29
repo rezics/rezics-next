@@ -58,15 +58,15 @@ in a saved Definitions filter. The same property, filter and inverse reader work
 The released `catalogue/*` scopes let a Zone include platforms, organizations, people, software,
 music, television seasons and episodes, and concepts. A topic glossary can narrow Concepts by scheme or broader concept.
 
-Every currently listed Type supports [private Copies](../../../docs/library/README.md). Preserve the
+Every currently listed Type supports [private Copies](../../../docs/capabilities/library/README.md). Preserve the
 Type’s own [Library profile](authoring.md#library-profiles) when it has tracking capabilities.
 The shared `catalogue.copies` profile supplies digital and physical holdings only. A Copy refers
 to exactly the recorded Subject. Owning a series adds no volumes. A work’s release inherits no
 personal holdings.
 
 The name REZICS confers no authority. The platform and its listings use ordinary Subjects. Only
-[Commerce](../../../docs/commerce.md) supplies a native purchase action. An external store link
-remains external even when its label matches an internal service. A [Zone](../../../docs/zones.md)
+[Commerce](../../../docs/capabilities/economy/commerce.md) supplies a native purchase action. An external store link
+remains external even when its label matches an internal service. A [Zone](../../../docs/capabilities/zones/README.md)
 can present a publisher's catalogue without owning the seller, offers or delivery.
 
 ## AI models
@@ -86,7 +86,7 @@ snapshot. In particular, the publication date of a message cannot establish its 
 
 The `catalogue/ai-models` filter includes all three Types. A reader can browse from family to
 model to snapshot through inverse links. Each model and each release has its own private Copies.
-[Conversation](../../../docs/conversations.md) records the generation claim on the individual turn.
+[Conversation](../../../docs/capabilities/knowledge/conversations.md) records the generation claim on the individual turn.
 A reference to a model in the topic or text establishes no such claim.
 
 ## Benchmarks
@@ -112,7 +112,7 @@ From a suite use `rezics:includesBenchmark` for each component, qualifying its `
 when known. Target the exact edition if specified. Both relations are acyclic and expose inverse
 links to editions and containing suites, respectively.
 
-The [evaluation workspace](../../../docs/benchmarks.md) owns publisher-specific versions, tasks,
+The [evaluation workspace](../../../docs/capabilities/benchmarks.md) owns publisher-specific versions, tasks,
 scoring rules, submissions and results. Publishing there does not require creating a new Catalogue
 edition. A revision to a Wiki fact cannot change an existing run. Keep private inputs, answer keys,
 votes and reader responses out of public statements and references.
@@ -158,7 +158,7 @@ and `schema:license` require a `schema:url` reference. A licence page, a rights 
 An encoding format qualifier can identify the format at one location. Search uses the selected facts
 on that Subject. No rights propagate from another revision, a package, a preview or a linked file.
 Use existing cover, gallery image and video statements for previews with their own sources and credits.
-See [editing](../../../docs/catalogue/create.md#assets-and-packages) and
+See [editing](../../../docs/capabilities/catalogue/create.md#assets-and-packages) and
 [agent discovery](../../../examples/assets/README.md) for the end-to-end example.
 
 ## Technical asset facts

@@ -1,6 +1,6 @@
 # Which crossing changed?
 
-[Current contract](../../knowledge/research-table.md)
+[Current contract](../../capabilities/knowledge/research-table.md)
 
 **Use a stable accession code when bringing corrections back to a private
 research table.** Two logs titled *The crossing* carry sources `00017` and

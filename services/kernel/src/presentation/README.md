@@ -49,7 +49,7 @@ is never converted into an empty catalogue read. The Home's four selectors are
 
 The shared renderer consumes released definitions and the closed composition format.
 A valid configuration alone cannot establish native or browser behavior for each type.
-Use [the Zones contract](../../../../docs/zones.md) for common Zone execution.
+Use [the Zones contract](../../../../docs/capabilities/zones/README.md) for common Zone execution.
 
 Profile commands retain their invocation digest, detached plain-data body and original callback or authorization capability. Validation, hashing and storage use the same captured body. Authority is checked fresh on every attempt and before receipt replay. Bootstrap returns after one active-pointer read without writing when a profile is already active.
 

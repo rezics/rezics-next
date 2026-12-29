@@ -1,6 +1,6 @@
 # What should survive removing the last passage?
 
-[Current contract](../../library/passage-notebook.md#reading-report)
+[Current contract](../../capabilities/library/passage-notebook.md#reading-report)
 
 A reader adds **The clock** twice, once for the timetable and once for the
 stopped watch. She writes a different observation on each visit. She unchecks

@@ -1,6 +1,6 @@
 # Which name identifies a resource?
 
-[Current contract](../../paths.md#how-names-resolve)
+[Current contract](../../capabilities/accounts/paths.md#how-names-resolve)
 
 One resource can have a display label, an address and a stable key. These examples test where allowing a user-supplied name to double as authority would change the outcome.
 
@@ -23,9 +23,9 @@ An editor vendor wants to let users install `aurora/format` in its desktop app. 
 4. An optional Web entry maps one reserved first segment to a namespace. With `npm → N` configured, the Web adapter may send `npm/aurora/ui` to N with the relative key `[aurora, ui]`. A request for `npm` alone need not return a resource. Creating a plugin called `npm` inside another namespace never creates this entry. Only an explicit administrative operation can publish it. A generic alias to an individual resource still exposes no descendants.
 5. A private client can exchange a structured reference containing the stable authority ID and relative key, subject to access. For durable installation records preserve the original source and resolved identities. Removing the Web entry leaves configured clients working. Changing the default affects fresh unqualified requests. An unavailable pinned source stops an update.
 
-The editor and a companion application might both select registry A. An enterprise edition might also select B explicitly. If A and B each contain `aurora/format`, keep the two results distinct. Confirm the source and host compatibility before replacing an installed plugin with the same runtime ID. The [Launcher](../../launcher/plugin-architecture.md#choose-game-support) already distinguishes an installed extension from finding a provider again. The [registry implementation](../../../packages/launcher-core/src/extensions/registry.ts) carries separate origin and manifest checks. This proposal supplies name resolution upstream of those checks.
+The editor and a companion application might both select registry A. An enterprise edition might also select B explicitly. If A and B each contain `aurora/format`, keep the two results distinct. Confirm the source and host compatibility before replacing an installed plugin with the same runtime ID. The [Launcher](../../capabilities/launcher/plugin-architecture.md#choose-game-support) already distinguishes an installed extension from finding a provider again. The [registry implementation](../../../packages/launcher-core/src/extensions/registry.ts) carries separate origin and manifest checks. This proposal supplies name resolution upstream of those checks.
 
-Reuse the same [organization authority](../../accounts.md) where appropriate. A team can be granted the right to allocate names in A and B independently. Connecting a host to A creates no publisher rights in A. Removing the team grant at A leaves B unchanged. A registry supplies releases and source policy. A namespace controls collisions among names. Allocate a new namespace only when a separate set of claims is wanted. Two clients that should see the same allocation can simply share it.
+Reuse the same [organization authority](../../capabilities/accounts/README.md) where appropriate. A team can be granted the right to allocate names in A and B independently. Connecting a host to A creates no publisher rights in A. Removing the team grant at A leaves B unchanged. A registry supplies releases and source policy. A namespace controls collisions among names. Allocate a new namespace only when a separate set of claims is wanted. Two clients that should see the same allocation can simply share it.
 
 ## Three names that should survive independent changes
 

@@ -1,6 +1,6 @@
 # The morning report and the correction
 
-[Current contract](../../feeds.md#search-subscribed-posts)
+[Current contract](../../capabilities/community/feeds.md#search-subscribed-posts)
 
 A reader wants to know whether the old landing is still open. In **Feeds →
 Author updates → Reading queue**, the first mention says boats can dock there.

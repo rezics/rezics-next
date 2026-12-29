@@ -6,7 +6,7 @@ The [sign-in page](../../apps/auth/sign-in.md) selects the client and profile. A
 
 ## Installation and approval
 
-[Account protection](../../docs/accounts/sign-in.md#passwordless-accounts-and-device-approval) runs in the same native
+[Account protection](../../docs/capabilities/accounts/sign-in.md#passwordless-accounts-and-device-approval) runs in the same native
 issuance transaction as passkey authentication. The session hook stops protected primary authentication
 before insertion and returns HTTP 202 with an opaque challenge and optional hardware options. The issuer
 stores a digest, the account, client and scopes, presented session, Access floor and policy generation.

@@ -1,6 +1,6 @@
 # Which field note mentions the footbridge?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 A surveyor remembers “kingfisher” and a tag. Two entries begin with the same tide
 report, down to the minute. One bird crossed the path. The other nested beside a

@@ -1,7 +1,7 @@
 # Which credit would I be correcting?
 
-[Current contract](../../catalogue/screen.md#screen-correction-visit-and-return)
-and [manga correction origins](../../catalogue/book-editing.md#manga-correction-public-origin)
+[Current contract](../../capabilities/catalogue/screen.md#screen-correction-visit-and-return)
+and [manga correction origins](../../capabilities/catalogue/book-editing.md#manga-correction-public-origin)
 
 A reader questions the second director on *A Letter to the Morning Star*. The production
 register credits Yui Kagawa after Aoi Mizuhara. Should opening the correction form put

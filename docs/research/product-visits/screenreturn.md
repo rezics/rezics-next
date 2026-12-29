@@ -1,6 +1,6 @@
 # Which screening did I mean?
 
-[Current contract](../../library/consumption-diary.md#film-journal)
+[Current contract](../../capabilities/library/consumption-diary.md#film-journal)
 
 **Let me choose two sessions of one film and read their reported finish dates together.**
 If I enter my old viewings this week, the order I recorded them tells me very little

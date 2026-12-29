@@ -1,11 +1,11 @@
 # Search interface
 
 Web owns the draft, the submitted address and what the current reader can see in a visit.
-[Search](../../../../docs/search/README.md) defines matching and execution. A result page,
+[Search](../../../../docs/capabilities/search/README.md) defines matching and execution. A result page,
 a header preview and a saved Feed can describe the same criteria. Only an admitted result
 page supplies evidence for [page analysis](results.md#page-analysis).
 
-For [guest Collection search](../../../../docs/search/sources.md#search-within-one-collection)
+For [guest Collection search](../../../../docs/capabilities/search/sources.md#search-within-one-collection)
 trace [retry and return](scoped-search-session.md#check-a-collection-in-progress) through
 [the full POST](../../../../docs/areas/search.capabilities.md#guest-collection-search).
 

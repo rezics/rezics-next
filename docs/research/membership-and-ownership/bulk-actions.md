@@ -1,6 +1,6 @@
 # What a bulk confirmation actually covers
 
-[Current contract](../../library/bulk.md)
+[Current contract](../../capabilities/library/bulk.md)
 
 A changing selection can turn a bulk operation into a different command. These examples explain when to bind a membership snapshot and when to ask for a fresh choice.
 

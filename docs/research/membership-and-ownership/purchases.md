@@ -1,8 +1,8 @@
 # What does a purchase grant?
 
-[Current contract](../../commerce-modules.md)
+[Current contract](../../capabilities/economy/commerce-modules.md)
 
-A purchase, custody of an item and permission to use it can belong to different people. The following cases explain why the [Commerce contracts](../../commerce-modules.md) separate them. [Public scope](../../scope.md) determines availability.
+A purchase, custody of an item and permission to use it can belong to different people. The following cases explain why the [Commerce contracts](../../capabilities/economy/commerce-modules.md) separate them. [Public scope](../../products/scope.md) determines availability.
 
 ## Evidence and limits
 

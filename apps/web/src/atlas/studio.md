@@ -183,7 +183,7 @@ records a visit or changes the draft. [Comparison and limits](../../../../docs/r
 The first failure was an event reachable through a second Post after the author assumed that
 withholding the plan hid its timeline entry. The ordinary reader still reads only the active
 drawing. Simulation skips that read. Review reuses the timeline decision and location identity
-across the [bounded definition](../../../../docs/atlas.md#location-and-time). Filtering visits at
+across the [bounded definition](../../../../docs/capabilities/places/atlas.md#location-and-time). Filtering visits at
 most 256 events and checks at most 200 bindings per event. Sorting costs O(n log n) for n
 matching events. Only eight rows render together. No background map or audience lookup is needed.
 

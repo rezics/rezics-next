@@ -59,7 +59,7 @@ draft. Both the attachment picker and public passage links show the chosen text 
 reader can distinguish repeated beginnings. Editing, opening and inspection
 share one row per reference and retain separate controls for each action.
 
-For a [selected catalogue fact](../../../../docs/knowledge/references.md), Review fact to add checks the incoming
+For a [selected catalogue fact](../../../../docs/capabilities/knowledge/references.md), Review fact to add checks the incoming
 assertion before Apply reference can add it. Each attached fact has its own numbered check. The private editor
 uses the same visible draft text as Attach to. Opening a fact for editing retires any previous inspection.
 Only a fresh check can display the edition, field, value and sources. In a private note, a matching
@@ -152,7 +152,7 @@ lead to different content later. See [the peak flow correction](../../../../docs
 
 In **References → Add reference**, choose a note from this notebook. **Filter loaded titles** stays
 within the open outline. Use the same words with **Find page** for a title prefix across branches,
-or **Find text** for a phrase in a saved paragraph. These [notebook searches](../../../../docs/knowledge/outline.md)
+or **Find text** for a phrase in a saved paragraph. These [notebook searches](../../../../docs/capabilities/knowledge/outline.md)
 require an owner's outline and private reads. Text search additionally requires notebook search access.
 When it is unavailable, browse the outline or enter a locator manually.
 
@@ -190,7 +190,7 @@ A change of reader retires the selection.
 **Link a note** rechecks the current document and stores only its address. A pasted live link must be
 canonical. An exact citation or a private link cannot become a live public link. Manual ID entry remains
 available. See [two identical shift entries](../../../../docs/research/product-visits/chooseblock.md)
-and [reference identity](../../../../docs/knowledge/references.md#reference-identity-and-disclosure).
+and [reference identity](../../../../docs/capabilities/knowledge/references.md#reference-identity-and-disclosure).
 
 ## Research a claim
 

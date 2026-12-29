@@ -1,6 +1,6 @@
 # Which screenings still need a decision?
 
-[Current contract](../../library/consumption-diary.md#transfer-a-letterboxd-diary-row)
+[Current contract](../../capabilities/library/consumption-diary.md#transfer-a-letterboxd-diary-row)
 
 Someone moving ten years of viewing history can spend an evening just identifying films.
 **Prepare several screenings and save one at a time.** Download private progress before

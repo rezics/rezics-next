@@ -124,7 +124,7 @@ the package identities used by its mounted declarations, including Money, Progre
 
 Use memoized getters for shared computed values that require stable identity. Keep literals such
 as Access account fences, Community identifiers and Rating page limits on their defining leaves.
-See [dependency rules](../architecture.md#dependency-rules) for initialization timing.
+See [dependency rules](scale.md#dependency-rules) for initialization timing.
 
 ## Earlier measurements
 

@@ -116,7 +116,7 @@ optional contribution attribution is received when that producer lands.
 Pin bounds retain the full 100-ID owner projection, charge the real insert arbitration/CAS schedule and its
 native source-fence trigger, and visit only selected current headers with the existing Collection reader.
 
-The preference contract remains in [docs/library/pins.md](../../../../docs/library/pins.md). `pin-operation-bounds.ts`
+The preference contract remains in [docs/capabilities/library/pins.md](../../../../docs/capabilities/library/pins.md). `pin-operation-bounds.ts`
 uses immutable nine-axis declarations and the installed Library work translation; every native pin declaration carries
 `engineRequests: 0`, checked before it reaches the eight-axis bridge. The exact SQL and original scalar/UUID-array binds
 come from `pin-store.ts`, and the shared Collection point declaration is executed by `collection-reads.ts` through

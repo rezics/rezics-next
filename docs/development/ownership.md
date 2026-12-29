@@ -22,9 +22,9 @@ existing safety, tool, release or authority rule.
    implementing a user-facing redesign, share desktop and mobile proposals covering section purpose, data sources
    and empty states. Use real output for native proof. [Reference browser hygiene](#reference-browser-hygiene)
 3. When changing how data is found, updated or published, follow the
-   [complete caller](../architecture.md#bounded-operations) before choosing the algorithm.
+   [complete caller](../architecture/scale.md#bounded-operations) before choosing the algorithm.
    In the owner's existing cost entry, identify the first failing input, the work before and
-   after the change, and [whether it keeps up](../architecture.md#can-the-algorithm-keep-up).
+   after the change, and [whether it keeps up](../architecture/scale.md#can-the-algorithm-keep-up).
    Reuse unchanged decisions and evidence. Use a separate session for complex mathematical modeling.
    Fix infeasible bounds at their source. Changing a release promise needs a maintainer decision.
 4. Choose [effort by task](efficiency.md#operating-discipline). The owner may delegate bounded slices to native

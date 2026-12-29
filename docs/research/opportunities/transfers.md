@@ -1,12 +1,12 @@
 # What survives a change of tools or devices?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 A person may pay for help with a difficult move once. Before proposing recurring
 support, try a second export, a corrected record or a different device. Keep the
 originals private. A person who can read a progress file may learn what you read.
 These comparisons and public examples were checked on 28 December 2026.
-[Personal list imports](../../library/README.md) belong to later release scope.
+[Personal list imports](../../capabilities/library/README.md) belong to later release scope.
 Use the exact input named in each case. A shared file extension guarantees very little.
 
 ## Keep a personal record of a work
@@ -15,17 +15,17 @@ Use the exact input named in each case. A shared file extension guarantees very 
 
 **Gated.** [A reader sees a dated book among undated reads after moving](https://www.reddit.com/r/TheStoryGraph/comments/1hveid7).
 With personal import access, open `/library/import-goodreads` and choose
-[Preview Goodreads by page](../../library/import-goodreads.md#review-across-pages).
+[Preview Goodreads by page](../../capabilities/library/import-goodreads.md#review-across-pages).
 This sends the full UTF-8 CSV to private preview, up to 2 MiB and 5,000 rows.
 **Match all books** accepts 16 MiB and can also import ratings, reflections and dated readings.
 
 After **Keep existing status** or **Apply to private Library**, choose
-[Review Date Read](../../library/import-goodreads.md#reading-date). Try one exact day and one
+[Review Date Read](../../capabilities/library/import-goodreads.md#reading-date). Try one exact day and one
 completed reading of that edition missing a finish date. Any supplied Read Count must be 1.
 A repeated ISBN or matching title and author blocks correction on both rows.
 
 Choose **Save progress** and reorder the CSV. Select it again, open
-[Resume from saved progress](../../library/import-goodreads.md#save-and-resume) and load the saved JSON.
+[Resume from saved progress](../../capabilities/library/import-goodreads.md#save-and-resume) and load the saved JSON.
 Can the reader recheck the suggestions without applying one finish to two readings?
 Compare with [StoryGraph's template](https://thestorygraph.freshdesk.com/support/solutions/articles/79000146300-bulk-import-template).
 Stop if the reader needs an unattended history transfer.
@@ -34,7 +34,7 @@ Stop if the reader needs an unattended history transfer.
 
 **Direct.** [One viewer tried to transfer multiple watches](https://www.reddit.com/r/Letterboxd/comments/1wicfwj).
 [Letterboxd explains the distinction between marking a film and logging it](https://letterboxd.zendesk.com/hc/en-us/articles/15178773269263-I-ve-been-marking-films-watched-instead-of-logging-them-to-my-Diary-How-can-I-fix-this).
-With History and journal access, [open the extracted diary.csv](../../library/consumption-diary.md#transfer-a-letterboxd-diary-row).
+With History and journal access, [open the extracted diary.csv](../../capabilities/library/consumption-diary.md#transfer-a-letterboxd-diary-row).
 Use two genuine screening rows with different diary links. Choose the film, cut if known
 and date for each separately. A rewatch flag cannot supply another viewing.
 Keep the original diary for ratings, reviews and tags.
@@ -47,13 +47,13 @@ needs the review and its audience to travel too.
 
 **Combine.** [Bangumi members maintain export tools](https://bgm.tv/group/topic/442781)
 and [players can sync progress automatically](https://github.com/x-Armin/mpv_bangumi_sync).
-For a disputed special, use [Compare episode marks](../../library/episode-progress.md#compare-episode-marks)
+For a disputed special, use [Compare episode marks](../../capabilities/library/episode-progress.md#compare-episode-marks)
 on an editable session. Use the saved Bangumi v0 episode response for this season.
 A general collection export will not work. **Select possible matches** stages ordinary
 episodes with matching titles and unique numbers for review. Check both sides and pair
 specials, conflicting numbers and ambiguous entries individually.
 
-Save pairing progress after confirming one batch. [Return with both files](../../library/episode-progress.md#resume-bangumi-pairing)
+Save pairing progress after confirming one batch. [Return with both files](../../capabilities/library/episode-progress.md#resume-bangumi-pairing)
 and the same account and session. Reject a pairing based on the number alone.
 A fan editor may need this again at a season boundary. A viewer seeking automatic
 two-way sync should keep the player integration.
@@ -146,7 +146,7 @@ two same-titled editions and a December finish recorded in January.
 
 This file is a private inventory. It leaves out ratings, notes and reading history.
 [Account data](../../products/platform/accounts.md#get-your-data-before-leaving) and the
-[personal Library archive](../../library/portability.md#personal-portability) have different
+[personal Library archive](../../capabilities/library/portability.md#personal-portability) have different
 scopes and access requirements. Keep the original records. Reject the CSV as a recovery
 plan when even one needed fact is missing.
 
@@ -155,14 +155,14 @@ plan when even one needed fact is missing.
 **Direct.** [A Kindle reader went back to a book and found only a few annotations](https://www.reddit.com/r/kindle/comments/1kj9onf).
 [Kobo offers annotation exports](https://help.kobo.com/hc/en-us/articles/29991333812631-Export-annotations-from-your-books).
 In REZICS, try **Export your Library → Passage Notebook** with 129 bookmarks
-across five editions. [Keep downloading](../../library/passage-notebook.md) until **Final file**.
+across five editions. [Keep downloading](../../capabilities/library/passage-notebook.md) until **Final file**.
 Each file holds up to 128 bookmarks within 512 KiB. In an eligible account open
 **Restore entries and labels**. Start with the last file and preview up to 20 rows at a time.
 Check an accessible paragraph and try a different file for an unavailable one.
 A file grants no rights.
 
 Restore one available bookmark, rename it and try its file again. Reject a duplicate or an
-overwritten name. Restored bookmarks get fresh IDs. [Transfer passage notes](../../library/passage-notebook.md#transfer-passage-notes)
+overwritten name. Restored bookmarks get fresh IDs. [Transfer passage notes](../../capabilities/library/passage-notebook.md#transfer-passage-notes)
 requires the same account and original bookmark. Routine device changes may only need sync.
 These files cannot recover Kindle or Kobo annotations.
 
@@ -253,7 +253,7 @@ export with two identically titled chats and a repeated answer. Check **Import d
 for skipped records. A single readable chat opens directly. Batch search needs both chats
 to load. Allow up to 8 MiB per source conversation and 2 MiB per converted record.
 
-[Search across branches](../../conversations.md#find-an-exchange-across-branches).
+[Search across branches](../../capabilities/knowledge/conversations.md#find-an-exchange-across-branches).
 Clear the date filter to include undated turns. Check the question just before the result.
 
 Choose **Select branch through → Preview on this device → Export JSON**.
@@ -276,7 +276,7 @@ got lists back but could no longer find their notes in Takeout. Keep an earlier 
 From one [Saved CSV](https://www.routeconverter.com/formats/google-maps-saved-list/),
 take up to 200 rows starting under the header. Remove any description above it on a copy.
 
-Before the next trip, [compare by unique URL](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+Before the next trip, [compare by unique URL](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet).
 Try [two cafés with the same name](../../../examples/opportunities/README.md#find-the-note-missing-from-a-new-file).
 A blank Note keeps the old Finding even on an unchanged row. An absent café is a separate check.
 Keep [csv-diff](https://github.com/simonw/csv-diff) if it is quicker. Stop on unstable keys.
@@ -329,10 +329,10 @@ uses the latest book. [Book edits](https://support.polarsteps.com/hc/en-us/artic
 can differ from the trip. Before preparing volume two, record the approved
 selection from the preview. Use your own step codes in Source. For Harbour H1
 write “red then blue” in Finding. Give a later Harbour visit code H2.
-[Save the table](../../knowledge/research-table.md#keep-the-whole-table).
+[Save the table](../../capabilities/knowledge/research-table.md#keep-the-whole-table).
 
 Next year recreate the first volume by hand. Transcribe the proposed selection
-and [compare by step code](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+and [compare by step code](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet).
 Substitute H2 for H1 on purpose. Check the missing and new records. Restore H1
 with the pictures reversed and record “blue then red”. Only the text can
 reveal the swap. Inspect the preview before ordering. Keep screenshots if

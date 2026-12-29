@@ -1,6 +1,6 @@
 # Can a writer tell which pasted citations are out of date?
 
-[Current contract](../../catalogue/overview.md#in-text-references)
+[Current contract](../../capabilities/catalogue/overview.md#in-text-references)
 
 **A new bibliography can make an unchanged citation point to the wrong edition.**
 Keep the old matching bibliography with the draft. Compare the source behind each

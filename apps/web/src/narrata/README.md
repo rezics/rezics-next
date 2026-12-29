@@ -187,7 +187,7 @@ first. It batches outstanding keys in groups of 24 against the same saved genera
 Only a tab trial walks its small in-memory route. Leaving the map cancels outstanding reads.
 An abandoned sibling, a destination preview or an unconfirmed
 operation cannot reveal an Atlas choice. Each Atlas checks its own sources and spoiler preferences.
-[World atlases](../../../../docs/atlas.md)
+[World atlases](../../../../docs/capabilities/places/atlas.md)
 
 ## Interactive previews
 

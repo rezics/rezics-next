@@ -1,6 +1,6 @@
 # Which Low Water credits can I take to a screening?
 
-[Current contract](../../catalogue/music.md#export-a-reader-cue-sheet)
+[Current contract](../../capabilities/catalogue/music.md#export-a-reader-cue-sheet)
 
 A programmer is preparing notes on a recurring piece of music. Two cuts
 have the same title and time on the first scene. The ending uses a particular

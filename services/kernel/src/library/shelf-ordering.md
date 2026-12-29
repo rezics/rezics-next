@@ -136,7 +136,7 @@ Exercise the receiver in `test/library/shelf-title-inputs-composition.test.ts` a
 
 ## Personal score extension
 
-[Personal-score ordering](../../../../docs/library/personal-score-order.md) owns the added native question,
+[Personal-score ordering](../../../../docs/capabilities/library/personal-score-order.md) owns the added native question,
 indexed access path, explicit installation, identity-currentness port and cursor rules. Existing date semantics
 and defaults remain unchanged. An unbound Content identity-currentness producer returns preparing/unavailable;
 installing the score index alone does not enable a successful personal-score page.
@@ -205,4 +205,4 @@ present zero, clear/absence, and row-level unavailable values. Its value-free pa
 `identity`, `currentness`, or `response_limit`. This overlay remains separate from private score ordering. The default
 shelf reader supplies Content's same-RR owner identity/currentness binding for personal-score order. The order remains
 unavailable while its index is being prepared, identity repair is active, or voter standing is ineligible; otherwise
-the owner-selected order is executable as described in [personal-score shelf ordering](../../../../docs/library/personal-score-order.md).
+the owner-selected order is executable as described in [personal-score shelf ordering](../../../../docs/capabilities/library/personal-score-order.md).

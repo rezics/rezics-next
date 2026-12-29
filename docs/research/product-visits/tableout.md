@@ -1,6 +1,6 @@
 # Can I hand over a reading list without sending my private table?
 
-[Current contract](../../knowledge/research-table.md#send-selected-columns)
+[Current contract](../../capabilities/knowledge/research-table.md#send-selected-columns)
 
 **Use a reviewed CSV for a one-time exchange with someone who can import
 text.** A colleague needs the field observations in date order. Two logs

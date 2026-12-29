@@ -1,8 +1,8 @@
 # Organizing a collection across different types
 
-[Current contract](../../library/README.md)
+[Current contract](../../capabilities/library/README.md)
 
-Compare shared lists with type-specific shelves, personal scores and owned copies. [Library and Collections](../../library/README.md)
+Compare shared lists with type-specific shelves, personal scores and owned copies. [Library and Collections](../../capabilities/library/README.md)
 
 ## Comparison
 

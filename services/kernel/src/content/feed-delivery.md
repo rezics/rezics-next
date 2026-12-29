@@ -1,6 +1,6 @@
 # Native feed delivery
 
-[Feeds](../../../../docs/feeds.md) owns selection, source views, reading and user control. This file owns
+[Feeds](../../../../docs/capabilities/community/feeds.md) owns selection, source views, reading and user control. This file owns
 the wire contract, bounded assembly and final disclosure of Home and Following, including reactions.
 
 - [Choose, assemble and page an eligible stream](#home-and-following-streams).

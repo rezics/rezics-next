@@ -1,6 +1,6 @@
 # Which pressing has the second appearance of a recording?
 
-[Current contract](../../catalogue/music.md#compare-a-recording-across-pressings)
+[Current contract](../../capabilities/catalogue/music.md#compare-a-recording-across-pressings)
 
 **Use the album comparison when the sleeve and track evidence distinguish two
 indexed editions. Keep a specialist catalogue at hand for physical identification.**
@@ -39,7 +39,7 @@ without opening a private collection or testing any write.
 | --- | --- |
 | Expand the versions of a [master release](https://support.discogs.com/hc/en-us/articles/360005055493-Database-Guidelines-16-Master-Release). Track lists within it can vary substantially. | Start from the album and check each edition’s own identifiers. A work-level track list cannot fill a blank release. |
 | Check [track positions](https://support.discogs.com/hc/en-us/articles/360005055373-Database-Guidelines-12-Tracklisting#Position). The auto-coupled double LP example pairs A with D and B with C. | Preserve printed placement evidence. Assigning A and B to disc one by sequence would select the wrong disc. A REZICS slot label is a clue. Check the cited sleeve before relying on it. |
-| Open the individual release before [adding to Collection](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work). Check identifiers, then record sleeve and media condition. | Enter [Copies](../../library/copies.md) with the exact edition selected. A second worn copy can have its own condition and notes. Public metadata never indicates whether this reader owns one. |
+| Open the individual release before [adding to Collection](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work). Check identifiers, then record sleeve and media condition. | Enter [Copies](../../capabilities/library/copies.md) with the exact edition selected. A second worn copy can have its own condition and notes. Public metadata never indicates whether this reader owns one. |
 
 ## Try the decision twice
 

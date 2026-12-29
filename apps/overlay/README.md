@@ -66,7 +66,7 @@ They don't establish how either shell restores focus internally.
 
 ## Tracking games started by another program
 
-The [desktop choice](../../docs/launcher/local-game.md#when-another-program-starts-the-game) can launch
+The [desktop choice](../../docs/capabilities/launcher/local-game.md#when-another-program-starts-the-game) can launch
 a separate invocation of this executable with `--track-game`. This observer runs independently of the
 hotkey, WebView and Overlay preferences. Main supplies the reviewed executable, working directory,
 argument array and random session UUID over a private input pipe. The observer creates an exclusive

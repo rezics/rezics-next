@@ -180,7 +180,7 @@ under reader loss inject a short page with a continuation.
 The separate [preparation](../../src/search/scoped-search-session.md#check-a-collection-in-progress)
 fixture supplies 420 distinct Books in name order. Two different authors’ Works titled
 *Harbour Journal 100* occupy positions 100 and 101. Pages come from the simulated
-transport. They do not establish native capacity or release qualification. [The native contract](../../../../docs/search/sources.md#search-within-one-collection)
+transport. They do not establish native capacity or release qualification. [The native contract](../../../../docs/capabilities/search/sources.md#search-within-one-collection)
 owns complete selection, order, access and refusal. Custom questions are outside Search.
 
 ### Books and returning to results

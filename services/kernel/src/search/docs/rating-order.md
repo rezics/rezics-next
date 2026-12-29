@@ -10,7 +10,7 @@ ordering, including public Realms, stays native. Private Realm figures never ent
 [Rating](../../rating/README.md) owns the score formula, disclosure thresholds and privacy rules.
 Search uses the published score and does not recompute or reinterpret that policy.
 
-For a [required Collection](../../../../../docs/search/sources.md#search-within-one-collection),
+For a [required Collection](../../../../../docs/capabilities/search/sources.md#search-within-one-collection),
 [Search](../collection-search.ts) obtains exact figure evidence before slicing. Global uses
 the rated Subject snapshot and current public view. A selected Realm uses its keyed native
 proof and Semantic canonical name ties. Both include zero before unscored Subjects.

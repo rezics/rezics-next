@@ -1,9 +1,9 @@
 # Following kind navigation
 
-The final link in a signed-in [source group](../../../../../docs/feeds.md#sidebar-source-groups) opens its complete personal list. All Zones and All Realms start at
+The final link in a signed-in [source group](../../../../../docs/capabilities/community/feeds.md#sidebar-source-groups) opens its complete personal list. All Zones and All Realms start at
 `/{locale}/library/following?kind=…`. Each starts on Following. Browse opens the configured public
 directory for Zones or Realms, defaulting to `/zones` and `/realms/directory`. The People and
-Organizations filters inside Following share Browse accounts in Search. The [Channels feed](../../../../../docs/feeds.md#personal-feeds)
+Organizations filters inside Following share Browse accounts in Search. The [Channels feed](../../../../../docs/capabilities/community/feeds.md#personal-feeds)
 combines their authored activity. Subjects open Browse by type. Collections open the public Collection
 directory. Browse links carry no private cursor, names or local search text.
 

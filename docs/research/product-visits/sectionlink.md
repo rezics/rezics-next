@@ -1,6 +1,6 @@
 # Keep one ferry timetable
 
-[Current contract](../../knowledge/objects.md#keep-a-heading-and-a-live-reference)
+[Current contract](../../capabilities/knowledge/objects.md#keep-a-heading-and-a-live-reference)
 
 A survey has two headings named *Crossing*. The first records a bridge
 closure. The second contains sailing days and a *Timing* subheading.

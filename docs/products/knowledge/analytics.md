@@ -110,7 +110,7 @@ If you want to avoid spoilers, ask someone who has finished the story for a guid
    Open it in [Rank](../community/boards.md#keep-an-editable-copy) to arrange them yourself.
 
 Choose **Save in this browser** to keep the guides, your criteria and any progress in
-[Routes and endings](../../catalogue/games.md#follow-a-walkthrough). People who share
+[Routes and endings](../../capabilities/catalogue/games.md#follow-a-walkthrough). People who share
 your browser profile may see them. A downloaded guide includes one release, its sources
 and all its paths. Review the wording before sharing. Your personal preferences and
 checkmarks stay out of the file.

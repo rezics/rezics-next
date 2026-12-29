@@ -1,6 +1,6 @@
 # Which two interviews belong in the report?
 
-[Current contract](../../conversations.md#choose-exchanges-for-txt)
+[Current contract](../../capabilities/knowledge/conversations.md#choose-exchanges-for-txt)
 
 **Use Choose exchanges in Review TXT** to take several answers and their
 questions into a private handout. Use the outer selection for a different

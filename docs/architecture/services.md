@@ -1,6 +1,6 @@
 # Where a module ends and a service begins
 
-Start from [the product model](../product-model.md). Pick one operation, such as comparing two
+Start from [the product model](../products/model.md). Pick one operation, such as comparing two
 observations, and remove a dependency. What can still be read, corrected or withdrawn? Now try a
 different operation in the same screen. The answers tell you which contracts the screen needs.
 
@@ -8,15 +8,15 @@ different operation in the same screen. The answers tell you which contracts the
 
 | Decision | Authority | What consumers get |
 | --- | --- | --- |
-| Which object did someone mean? | [Shared index](../architecture.md#reusing-the-common-index) for Subjects, otherwise the [resource owner](../architecture.md#resource-identity) | Stable identity, relevant relationships and evidence that this viewer may inspect |
+| Which object did someone mean? | [Shared index](scale.md#reusing-the-common-index) for Subjects, otherwise the [resource owner](scale.md#resource-identity) | Stable identity, relevant relationships and evidence that this viewer may inspect |
 | Who recorded what? | The domain that accepts the record | An attributed observation, occurrence, revision or event with its own access rules |
-| What can be inferred? | The domain that defines the measure, using [shared analysis principles](../entity-analysis.md) | A bounded result, coverage, exclusions and a way back to the input |
+| What can be inferred? | The domain that defines the measure, using [shared analysis principles](../capabilities/catalogue/entity-analysis.md) | A bounded result, coverage, exclusions and a way back to the input |
 | Which action can a person take? | The product composing these contracts | A complete path through the main website, an app or an integration |
 | Who performs optional work? | An adapter or worker | A result for one admitted request. Its caller decides whether that result can still be accepted |
 
 A [module](README.md) gives one owner a public interface. A service adds another process, transport,
 failure mode and release procedure. One service can run many modules. One product can span several
-services and apps. Use [the module map](modules.json) for source ownership and [release scope](../scope.md)
+services and apps. Use [the module map](modules.json) for source ownership and [release scope](../products/scope.md)
 for what can actually be used.
 
 ## Comparing models when nobody can run them
@@ -38,7 +38,7 @@ A second reader enters a result from a different lab. No lab needs to be a REZIC
    must disappear from other readers' results, including comparisons.
 
 A benchmark **version** adds a task set and rules for scoring or judging contributions.
-[Platform execution](../benchmarks.md#optional-execution) is one way to supply an answer. Published
+[Platform execution](../capabilities/benchmarks.md#optional-execution) is one way to supply an answer. Published
 answers and imported or manually entered observations keep their original attribution. A provider
 failure can prevent a new answer. It cannot turn a submitted answer into a platform measurement.
 
@@ -62,7 +62,7 @@ following requirements apply to a future split.
   currentness cannot be established, withhold the affected record. An outage cannot widen access.
 
 Do not introduce a second publication path, grant a runner catalogue write access or let an analytics
-cache keep deleted evidence visible. [Benchmark behavior and costs](../benchmarks.md) remain with the product.
+cache keep deleted evidence visible. [Benchmark behavior and costs](../capabilities/benchmarks.md) remain with the product.
 
 ## Opening a venue
 
@@ -83,7 +83,7 @@ two rooms ready and still be missing the right to show a film. Keep the authorit
   response period, and every booking requires an explicit current decision.
 
 An independent licence issuer, venue system or settlement provider would own its own receipts.
-Their obligations are outside the [current product](../openings.md).
+Their obligations are outside the [current product](../capabilities/openings.md).
 
 ## Reading a chapter that occurs twice
 
@@ -96,15 +96,15 @@ people who finished reading it now have different answers.
 | Identify the work or compare print editions | [Catalogue placements](../../services/kernel/src/semantic/chapter-discovery.md), including their order and holder | A print edition can be cited without any hosted text |
 | Publish the essay | A [Post or manuscript and its revision](../../services/kernel/src/content/hosted-chapters.md), editor authority and an outline | The original Post retains its author and history. Different editors can choose different revisions |
 | Open one occurrence | An exact placement, selected release and permission to read its source | Losing access hides the protected text. Independently public bibliography remains useful |
-| Resume or count reading sessions | The reader's [Library records](../library/consumption-statistics.md) with their original scope | Reordering an outline cannot create another completed session |
+| Resume or count reading sessions | The reader's [Library records](../capabilities/library/consumption-statistics.md) with their original scope | Reordering an outline cannot create another completed session |
 
 A book product composes these operations with discovery, reader controls and discussions.
 Moving a viewer into a separate app leaves the identities, release and access decisions unchanged.
 
 ## When the index is optional
 
-[Launcher](../launcher.md) can start an installed work offline. A linked Subject adds shared identity
-and discovery. A broken link should leave the local installation usable. [Vault](../vault.md)
+[Launcher](../capabilities/launcher/README.md) can start an installed work offline. A linked Subject adds shared identity
+and discovery. A broken link should leave the local installation usable. [Vault](../capabilities/vault.md)
 can protect a local login without a catalogue identity or an account. Its [sync service](../../services/vault/README.md)
 has a separate device and recovery contract. Sharing sign-in with the website gives the index no
 rights over credentials.

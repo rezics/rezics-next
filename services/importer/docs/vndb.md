@@ -122,7 +122,7 @@ remain invalid-row gaps. Edition grouping cannot establish order, part or editio
 ## Private list preview
 
 Use the [personal client](../src/dev-fixtures/showcase/showcase-personal-list.ts) with explicit
-preview, review and apply. [Library](../../../docs/library/import-vndb.md) owns matching, consent,
+preview, review and apply. [Library](../../../docs/capabilities/library/import-vndb.md) owns matching, consent,
 visibility and native cleanup. Report only the actual upload ID and row count. Missing private input
 is unavailable. Never infer activity or export the underlying list.
 

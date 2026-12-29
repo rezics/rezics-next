@@ -6,10 +6,10 @@ Start with the stored source, then check authorization, currentness and selected
 
 ## Collection sources and authority
 
-[Library and Collections](../../../../docs/library/README.md) owns the user contract. Follow the
-[dynamic rule](../../../../docs/library/dynamic-collections.md), [Collection source](../../../../docs/library/collection-source.md),
-[filtered list](../../../../docs/filtered-lists.md), [label](../../../../docs/library/labels.md),
-[profile](../../../../docs/library/profile-consumers.md) and [Collection editor](../../../../docs/library/collection-presentation.md)
+[Library and Collections](../../../../docs/capabilities/library/README.md) owns the user contract. Follow the
+[dynamic rule](../../../../docs/capabilities/library/dynamic-collections.md), [Collection source](../../../../docs/capabilities/library/collection-source.md),
+[filtered list](../../../../docs/capabilities/search/filtered-lists.md), [label](../../../../docs/capabilities/library/labels.md),
+[profile](../../../../docs/capabilities/library/profile-consumers.md) and [Collection editor](../../../../docs/capabilities/library/collection-presentation.md)
 owners for their respective decisions. [Platform references](imports.md#platform-references-on-copies)
 support the private `owner.holding.platformId` predicate. Runtime compatibility in `schema:gamePlatform` remains
 a separate catalogue fact.
@@ -19,7 +19,7 @@ progress sessions/units/history, follows and published logs have production comm
 listing stores public Collection pairs and counts; it is not personal membership truth.
 
 Personal AniList evidence/reviews in `list_import_anilist` are private and account-leading; the appended owned-graph
-phase erases 100 keys per page, including wrappers and all review/command operands. See [the source contract](../../../../docs/library/import-anilist.md).
+phase erases 100 keys per page, including wrappers and all review/command operands. See [the source contract](../../../../docs/capabilities/library/import-anilist.md).
 
 ### Read next
 

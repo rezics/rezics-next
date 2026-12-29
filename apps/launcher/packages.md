@@ -47,9 +47,9 @@ Extensions list and the active Overlay update after a successful change.
 
 ## Develop an extension
 
-Start with [extension commands](../../docs/launcher/commands.md).
+Start with [extension commands](../../docs/capabilities/launcher/commands.md).
 `extension-init` creates a project. Check a fixture with `extension-test` and inspect a mismatch with
 `extension-debug`. `extension-prepare` tests a packed asset and prepares a local release for review.
 It does not upload the result. `dev-extension` watches a local manifest. Review any expanded permissions
 before restarting. `extension-mcp` serves schema, validation and offline fixtures over standard I/O.
-Use the separate `agent-mcp` server for [player-reviewed operations](../../docs/launcher/commands.md#player-reviewed-agent-commands).
+Use the separate `agent-mcp` server for [player-reviewed operations](../../docs/capabilities/launcher/commands.md#player-reviewed-agent-commands).

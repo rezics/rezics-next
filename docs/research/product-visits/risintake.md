@@ -1,6 +1,6 @@
 # Can a library RIS download identify the book I quoted?
 
-[Current contract](../../catalogue/overview.md#return-from-a-citation-manager)
+[Current contract](../../capabilities/catalogue/overview.md#return-from-a-citation-manager)
 
 **Use RIS to find a printing when you have the book in hand.** Check one
 ISBN and decide which edition you used. Save the passages in Cite. Keep the

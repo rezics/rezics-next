@@ -80,7 +80,7 @@ Use `FileDropzone` from `@rezics/ui/file-dropzone` for a native file field that 
 Supply localized instructions and drop errors, a field label, and the accepted types. The caller owns file reads,
 validation for submission, and upload. The native input carries the selected files for both interactions.
 
-Check [expanding in place](../../../docs/development/design/components.md#expanding-in-place) in the closed layout.
+Check [expanding in place](../../../docs/design/components.md#expanding-in-place) in the closed layout.
 For a toolbar or Library rail popup that must stay inside its host for focus or navigation, pass the
 host ref to [LocalPopoverContent](../src/components/local-popover-content.tsx) as `container`.
 Use the whole row as `anchor` when a side placement could cover the adjacent destination.

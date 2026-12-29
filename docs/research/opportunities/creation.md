@@ -1,11 +1,11 @@
 # Which handoffs cost a writer a second edit?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 Look for an existing proof, style sheet or reader exchange. Repeat the handoff after
 the author changes a chapter. Public references checked on 28 December 2026.
 Competing tools demonstrate a practice. A buyer, a preference for REZICS and any
-saving in time still need observation. See [first public scope](../../scope.md).
+saving in time still need observation. See [first public scope](../../products/scope.md).
 
 ## Before the next instalment
 
@@ -120,7 +120,7 @@ and feature [a public notebook](../../../apps/web/src/settings/profile.md#recomm
 when the catalogue Person and account have a verified match. Arrange two to four
 published notes as a guide. Ask a reader to distinguish two pen names. Give them the
 latest link and a fixed order. Keep the same label on the replacement order. Does only
-the latest link change what it opens? [Review a correction](../../knowledge/public-notebooks.md#check-a-correction)
+the latest link change what it opens? [Review a correction](../../capabilities/knowledge/public-notebooks.md#check-a-correction)
 before changing the recommended edition. A public recommendation
 can expose associations. Reject use across identities the author wants kept separate.
 Profile links alone cannot establish authorship or deliver email alerts.
@@ -172,7 +172,7 @@ Reject use for required per-player secrecy. Worlds remains in development.
 [A phone author asked about spacing](https://syosetu.com/bbstopic/top/topicid/5277/).
 [Syosetu](https://syosetu.com/helpcenter/helppage/helppageid/46) already remembers text size.
 In a Studio manuscript open **Editor preferences → This device → Writing appearance**.
-Choose an installed face, line spacing and width. These [personal settings](../../editor.md#user-preferences)
+Choose an installed face, line spacing and width. These [personal settings](../../capabilities/creation/editor.md#user-preferences)
 leave the chapter text and authored formatting alone.
 
 Open the next draft on the phone and review the same words on desktop. A serial
@@ -184,7 +184,7 @@ published page or if size alone already solves the problem in the writer's own e
 **Direct.** [A reader describes navigating ebooks by heading level](https://www.haveabook.eu/blog/how-blind-individuals-navigate-ebooks).
 [LibreOffice](https://help.libreoffice.org/latest/en-US/text/swriter/01/accessibility_check.html)
 includes a free accessibility check. In Studio try **Outline and statistics → Heading issues**.
-Use the [outline](../../editor.md#complete-authoring) to find a jump from H2 to H4 under a
+Use the [outline](../../capabilities/creation/editor.md#complete-authoring) to find a jump from H2 to H4 under a
 collapsed heading. Recheck the second of two identically named sections after the next edit.
 
 A press could compare time spent finding structural mistakes in two chapters.
@@ -308,7 +308,7 @@ recorded the lengths of 25 episodes and considered cutting them to about
 [SHIFT programme](https://shift.xthree.io/creatorgrant/2/) specifies at
 least 5,000 characters excluding spaces per qualifying public episode.
 Keep two adjacent scenes in a private notebook page. [Select through the
-proposed break](../../editor.md#count-a-passage) and read **Selection →
+proposed break](../../capabilities/creation/editor.md#count-a-passage) and read **Selection →
 Without spaces**. Select the remainder. Move the break and recheck both
 halves. The venue decides eligibility and timing. Keep the writer's sheet
 if the real task is comparing an entire season.
@@ -319,7 +319,7 @@ if the real task is comparing an entire season.
 allowed 3,000–10,000 characters for the story and fewer than 50 for the
 title, including spaces. A [previous submission](https://www.amisdeproust.fr/images/DocsPdf/Pastiches2024.V1.pdf#page=18)
 ran to 20,608. In Studio put a heading in the chapter body.
-[Count the selected heading](../../editor.md#count-a-passage) with spaces
+[Count the selected heading](../../capabilities/creation/editor.md#count-a-passage) with spaces
 and the story separately. Revise until the title has exactly 50 and the
 story exactly 10,000. Only the title still needs a cut. Check again after
 the last edit. These are historical rules. Use the submission system's
@@ -333,7 +333,7 @@ if the story already lives there.
 publishes [separate limits](https://www.alpenverein-schwaben.de/236%20-%20Sektion%20Schwaben/Dokumente/Medien/Redaktions-Manual.pdf#page=2)
 for volunteer contributors. A two-page report gets 4,000–5,000 characters
 for the body, 150–300 for its lead and 20–60 for each caption, including
-spaces. In a chapter or private notebook [select each part](../../editor.md#count-a-passage).
+spaces. In a chapter or private notebook [select each part](../../capabilities/creation/editor.md#count-a-passage).
 Try a 61-character caption even when the whole piece looks short. Add
 a sidebar and check the body again. The editor calls for cutting slightly
 more than the sidebar's length. Confirm page fit in layout. Stay with
@@ -348,9 +348,9 @@ copies a clean Google Docs manuscript to KadoKado and uses the vocus version for
 The author tracks the outlets in Notion.
 
 In an editable private notebook save the master and the vocus text separately.
-For KadoKado and vocus [cite the clean revision](../../knowledge/research-table.md#check-the-source-of-a-finding).
+For KadoKado and vocus [cite the clean revision](../../capabilities/knowledge/research-table.md#check-the-source-of-a-finding).
 For CxC cite the vocus revision. Correct a typo in the master. Pause and
-[check all three references](../../knowledge/research-table.md#review-sources-across-records).
+[check all three references](../../capabilities/knowledge/research-table.md#review-sources-across-records).
 The immediate note for CxC can still be current. [Check the copy routes](../../../examples/opportunities/writing.md#follow-a-correction)
 to see why CxC should wait for vocus. Correct vocus, keep its own footer and run the
 check again. Verify each actual destination before recording its new version.
@@ -370,7 +370,7 @@ give each question a code and short description in Title. From one client's file
 [start a new round](../../../examples/opportunities/writing.md#start-a-new-round)
 with only Title, Concern and the new version. Enter a fresh judgment and a reason in
 Finding. Mark the withheld chapter **Outside pass**. **Needs decision or reason**
-finds [either field missing](../../knowledge/research-table.md#find-incomplete-sources).
+finds [either field missing](../../capabilities/knowledge/research-table.md#find-incomplete-sources).
 
 Try thirteen questions on two rewrites. Move the motive past the return
 journey. Withhold one ending. Before preparing the letter, check that nobody

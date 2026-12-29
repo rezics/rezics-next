@@ -2,7 +2,7 @@
 
 A club host needs to decide where two editions should stop. A student needs to reconstruct
 which answer influenced a paragraph. Try each task with a few entries before building an
-integration. These [Research tables](../../docs/knowledge/research-table.md) have
+integration. These [Research tables](../../docs/capabilities/knowledge/research-table.md) have
 up to four editable properties and saved views. Start with a blank file or practise
 [revising a list](#correct-a-list-after-someone-leaves) with fictional records.
 No account, public catalogue entry or particular source site is needed to open a file.
@@ -26,20 +26,20 @@ property for your own decision. The example files are in English in every locale
 | [Two-edition host](host-blank.research-table.json) | Use one record per meeting. Put the common scene in Source or page. Give each edition a labelled stop. | [Move the meeting](#hand-over-the-second-meeting) once. Export the one date, both stops and the scene with the meeting title. Keep private preparation out. |
 | [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
 | [Review dates](review-dates.research-table.json) | Give one event a row. Use a book code in Title, an outlet code in Source or page and a day in `YYYY-MM-DD` when known. | [Compare two outlets](#check-a-review-promise). A file can expire before a requested review window. Confirm instructions before changing any agreement. |
-| [Bingo](bingo.research-table.json) | Start with A1–E5. Add a short prompt, a book and edition in Source or page and consistent work and author codes. Use Finding for exceptions. Give a second candidate the same square title and set Pick to Spare. | Choose **On the card**. Under [Totals](../../docs/knowledge/research-table.md#find-repeated-text), check **Rows with repeats** separately for Title, Work code and Author code. Check blanks too. A repeated author can be allowed. Verify the rules before replacing a pick. |
+| [Bingo](bingo.research-table.json) | Start with A1–E5. Add a short prompt, a book and edition in Source or page and consistent work and author codes. Use Finding for exceptions. Give a second candidate the same square title and set Pick to Spare. | Choose **On the card**. Under [Totals](../../docs/capabilities/knowledge/research-table.md#find-repeated-text), check **Rows with repeats** separately for Title, Work code and Author code. Check blanks too. A repeated author can be allowed. Verify the rules before replacing a pick. |
 | [Small press fair](fair.research-table.json) | Enter one copy at home or one item to check. Put the shelf or stand in Source or page and the printing or reason in Finding. Keep one spelling per circle. | [Try the 16-row example](#before-a-small-press-fair) or bring a few of your own rows. Compare a planned purchase and an existing copy. Keep requests for a friend separate. |
 | [AI use](ai-use.research-table.json) | Give one reviewed answer a task title. Give the [local excerpt](../../docs/products/personal/conversations.md#take-a-text-excerpt) a unique filename. Record it with the answer number from that file in Source or page. Each excerpt starts at #1. Record what changed and how you checked it in Finding. | **Review missing details** catches blank fields. **By use** separates considered and discarded answers from revisions. Follow the actual assignment rules. A log cannot prove authorship. |
 | [Beta notes](beta-notes.research-table.json) | Use the scene as Title and one paragraph as locator. Record one response in Finding. Use reader codes, an exact version and a decision. | **Compare readers** groups repeated titles. **After editing** finds Recheck rows. Return to the draft before closing a concern. Keep feedback private. |
 | [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |
 | [Pressings](pressings.research-table.json) | Give each copy of the same pressing the same Title. Identify the edition in Source or page. Enter a distinct copy code, your own disc and sleeve observations and a decision. | In **Side by side**, compare a scratched disc in a clean sleeve with the reverse. Check **Missing observations** before choosing. Recheck the codes on the records yourself. The sheet never edits your Library. |
-| [Illustrations](illustrations.research-table.json) | Use an image code in Title and a private quote reference in Source or page. Enter production and use fees on separate rows. Use one currency, one consistent code per supplier and a count of cents. | Put zero for a waived fee. Leave a pending amount empty. In **Awaiting a price**, follow up on blanks. In [Totals](../../docs/knowledge/research-table.md#reconcile-totals) on **All fees**, summarize cents by supplier. A price settles no rights. |
+| [Illustrations](illustrations.research-table.json) | Use an image code in Title and a private quote reference in Source or page. Enter production and use fees on separate rows. Use one currency, one consistent code per supplier and a count of cents. | Put zero for a waived fee. Leave a pending amount empty. In **Awaiting a price**, follow up on blanks. In [Totals](../../docs/capabilities/knowledge/research-table.md#reconcile-totals) on **All fees**, summarize cents by supplier. A price settles no rights. |
 | [Delivery](delivery.research-table.json) | Enter one promised file. Put the expression in Title and leave Bytes empty until a list comes back. | [Check two equal counts](#check-an-illustration-delivery). A repeated filename in a different folder can be correct. A file of zero bytes still has a name. |
 | [Discovery trial](trial.research-table.json) | Name one recurring job. Record the public evidence in Source or page, then its date, the obstacle, the exact REZICS action and what would disprove the fit in Finding. | Use **Try existing** before adding a tool. In **Counterexamples**, look for users who chose the previous method on a second visit. Keep private research out of the public index. |
 
-**Before leaving**, save a file or choose a [storage location](../../docs/knowledge/research-table.md#keep-a-working-table).
+**Before leaving**, save a file or choose a [storage location](../../docs/capabilities/knowledge/research-table.md#keep-a-working-table).
 A temporary table can disappear on reload. Anyone with the file or access to the browser profile
 may see your entries. A view hides rows on screen only. A full backup keeps all of them.
-For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
+For one recipient, review [selected CSV columns and records](../../docs/capabilities/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
 [Ten more return visits](follow-up/README.md) cover a Sunday substitution,
@@ -87,7 +87,7 @@ handoff with one row per edition. Allow time for a second check of the dates.
 3. In **Next meetings**, check #3. Blue still says 14 March. Set it to 21 March.
    Check that both earlier rows still say 7 March. A missing-field filter cannot
    find a date that looks complete but disagrees with another edition.
-4. Check #3 and #4 and choose [Export CSV](../../docs/knowledge/research-table.md#send-selected-columns).
+4. Check #3 and #4 and choose [Export CSV](../../docs/capabilities/knowledge/research-table.md#send-selected-columns).
    Keep Title, remove Year and add Source or page, Meeting day, Edition and
    Stop after. **Preview CSV** should show two rows and five columns.
    Check the downloaded file for the string `Private`. It should be absent.
@@ -162,7 +162,7 @@ have each replied twice. One master changed after its contributor listened.
 
 1. In **Totals**, summarize Required, select Confirmed as the **Second field**
    and group by Item. No code is missing and no pair repeats. Under Master,
-   open [**Fields differ**](../../docs/knowledge/research-table.md#compare-two-fields-in-each-record).
+   open [**Fields differ**](../../docs/capabilities/knowledge/research-table.md#compare-two-fields-in-each-record).
    Record 13 has T07-M2 due and T07-M1 confirmed.
 2. After a reply for T07-M2, update Confirmed in that record. Check **Undo**,
    apply the correction again and return to **Totals**.
@@ -344,7 +344,7 @@ Keep the old shelf and the new list in the same table. These steps read no event
    Verify the first title, *Last Train*, is in Box 2. Keep a private file.
 2. Choose **Whole shelf → Totals**. Summarize Title. Nine rows have repeated titles.
    Under **Also match by**, choose Circle. Group by **At the fair**. The overall
-   [Rows with repeats](../../docs/knowledge/research-table.md#find-repeated-text) now has
+   [Rows with repeats](../../docs/capabilities/knowledge/research-table.md#find-repeated-text) now has
    four records. The Own and Look for groups each have zero. Open the four.
 3. Compare 1 with 13 and 3 with 14. Record 2 shares the first title but comes from another
    circle. Open 13 to check the printing. Record 14 is a request from a friend.
@@ -455,7 +455,7 @@ These UTF-8 files contain only field names and blanks.
 2. Choose **Open in editor**, then **Fill blank** for each single-line answer. Save one private
    memo per observation. Keep the labels in the same order. Leave an unknown count blank.
 3. To compare observations later, download the selected memos as JSON. In **Research table**,
-   [import rows from memo JSON](../../docs/knowledge/research-table.md#bring-in-answers-from-memos).
+   [import rows from memo JSON](../../docs/capabilities/knowledge/research-table.md#bring-in-answers-from-memos).
    For a garden trial map Variety to Title, Plot to Source or page, Trial code and Sowing day
    to text properties, the two counts to number properties and Observation to Finding.
    Check a zero and an unanswered field separately before applying.
@@ -463,7 +463,7 @@ These UTF-8 files contain only field names and blanks.
 ## Bring the opportunity list into REZICS
 
 From the repository root, use the [catalogue reader](catalogue.ts) to make a local snapshot
-of the [research](../../docs/opportunities.md). It reads the Markdown headings and the first
+of the [research](../../docs/products/opportunities.md). It reads the Markdown headings and the first
 fit label under each one. The writer uses the [same format as Notes](../../packages/definitions/src/research-table.ts).
 No network, account or private research is involved.
 
@@ -473,7 +473,7 @@ bun examples/opportunities/catalogue.ts > .temp/opportunities.research-table.jso
 ```
 
 Open the file like a starter. Choose **By fit** to compare direct visits with handoffs.
-**First trials** follows the people linked under [What to try first](../../docs/opportunities.md#what-to-try-first).
+**First trials** follows the people linked under [What to try first](../../docs/products/opportunities.md#what-to-try-first).
 **Missing steps** isolates gaps. **Check access** finds the gated cases. Search a finding
 or the domain of its first public reference. Use the source path to check the cited evidence
 and follow the actual product guide. The page number and row
@@ -506,7 +506,7 @@ bun examples/opportunities/catalogue.ts --ideas > .temp/ideas.research-table.jso
 bun examples/opportunities/catalogue.ts --ideas --domain booth.pm > .temp/offers.research-table.json
 bun examples/opportunities/catalogue.ts --ideas --updates-since HEAD~1 > .temp/changed-ideas.research-table.json
 bun examples/opportunities/catalogue.ts --topic reading --fit Gap > .temp/reader-gaps.research-table.json
-bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
+bun examples/opportunities/catalogue.ts --owner docs/capabilities/catalogue/recipes.md > .temp/kitchen.research-table.json
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
 bun examples/opportunities/catalogue.ts --updates-since HEAD~1 > .temp/changes.research-table.json
 bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
@@ -514,7 +514,7 @@ bun examples/opportunities/catalogue.ts --without-idea --fit Direct > .temp/ungr
 bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
 ```
 
-- **Plan a trial.** Use `--trials` to collect the [first comparisons](../../docs/opportunities.md#what-to-try-first)
+- **Plan a trial.** Use `--trials` to collect the [first comparisons](../../docs/products/opportunities.md#what-to-try-first)
   in priority order. Choose `--fit` with Direct, Combine, Gap or Gated. Use `--topic`
   with an [article name](../../docs/research/opportunities/reading.md) without the extension.
   Fit and topic describe a job. A proposal can include different fits or topics.
@@ -561,7 +561,7 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
 Filters combine. Use the same options with `--page 2` when prompted. An empty first
 page means no matches. A shared file is a review lead. A study can cover a single
 control, repeat a job in another client or describe a proposal. Check the current
-owner and [look for independent evidence](../../docs/opportunities.md#discovery)
+owner and [look for independent evidence](../../docs/products/opportunities.md#discovery)
 before adding a job. Keep unsupported requests and release limits visible.
 
 ## Recheck the sources behind a decision
@@ -592,7 +592,7 @@ bun examples/opportunities/catalogue.ts --visits --sources > .temp/study-sources
 - Enter **Next check** as `YYYY-MM-DD`. **Next checks** sorts those text values
   with the earliest first. **Set a date** shows undated revisits. Choose
   **Oldest checks** to review earlier work. There is no automatic date check or reminder.
-  [Keep a copy](../../docs/knowledge/research-table.md#keep-the-whole-table)
+  [Keep a copy](../../docs/capabilities/knowledge/research-table.md#keep-the-whole-table)
   before leaving.
 
 Keep that annotated file. Generate future selections under **new names**.
@@ -606,10 +606,10 @@ the note and dates in place. For a batch, keep the original untouched snapshot t
 
 1. Generate the **same selection** again and check every page. One missing or
    reordered line can have the same count. A narrower filter can change the title.
-2. [Export all records](../../docs/knowledge/research-table.md#send-selected-columns)
+2. [Export all records](../../docs/capabilities/knowledge/research-table.md#send-selected-columns)
    from the new file with only **Source or page**, **Finding** and **Related entries**.
    Leaving out Title blocks additions. Leaving out Status preserves reading progress.
-3. [Compare by Source or page](../../docs/knowledge/research-table.md#compare-a-revised-spreadsheet)
+3. [Compare by Source or page](../../docs/capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
    against the untouched snapshot first. Preview without applying. Resolve duplicate
    URLs and investigate removals separately. An absent row stays in the old file.
 4. Repeat on a copy of your annotated file for the confirmed changes. Edit the

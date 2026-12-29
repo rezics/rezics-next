@@ -1,6 +1,6 @@
 # Can I check my saves without losing a route note?
 
-[Current contract](../../launcher/visual-novel-journal.md#pause-a-draft)
+[Current contract](../../capabilities/launcher/visual-novel-journal.md#pause-a-draft)
 
 A reader has two installations of Night Train. In the Reading copy, they check a
 second route and write three paragraphs about the next choice. They want to check

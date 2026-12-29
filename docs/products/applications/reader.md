@@ -47,7 +47,7 @@ Choose **Use this browser’s layout** to review and copy those differences.
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
 - **To return to the exact words**, open [**Tools → Quotation sync**](../../../apps/web/src/books/reader/progress.md#passage-bookmarks)
   in the original chapter. Use **Preview match** and **Copy for sync** to include
-  one named selection. [Quotation bookmarks](../../accounts/device-sync.md)
+  one named selection. [Quotation bookmarks](../../capabilities/accounts/device-sync.md)
   syncs these chosen copies by default. The selection uses a range and a digest. The quotation stays in the book.
 - **To find a passage on another device**, sign in to the same account. In **My Library**,
   choose **Account bookmarks** or open it from **Continue**. This works with an empty shelf.

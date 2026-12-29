@@ -1,6 +1,19 @@
 name: Deploy handbook
 
 on:
+  push:
+    branches: [dev]
+    paths:
+      - 'docs/**'
+      - '**/*.md'
+      - 'apps/handbook/**'
+      - 'packages/brand-tools/**'
+      - 'packages/ui/brand/**'
+      - 'scripts/docs-research.ts'
+      - 'scripts/publish-static-worker.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/handbook-deploy.yml'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -22,7 +35,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: handbook
-      url: https://docs.rezics.com
+      url: https://handbook.rezics.com
       deployment: ${{ inputs.dry_run != true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,10 +53,13 @@ jobs:
         run: |
           bun run build
           test -s dist/index.html
-          test -s dist/guides/books/index.html
-          test -s dist/knowledge/analytics/index.html
+          test -s dist/products/index.html
+          test -s dist/products/guides/books/index.html
+          test -s dist/products/guides/openings/index.html
+          test -s dist/capabilities/index.html
+          test -s dist/products/knowledge/analytics/index.html
           test -s dist/engineering/index.html
-          test -s dist/engineering/research/index.html
+          test -s dist/research/index.html
           test -s dist/pagefind/pagefind.js
           test -s dist/sitemap-index.xml
           test -s dist/404.html
@@ -65,10 +81,11 @@ jobs:
         working-directory: apps/handbook/dist
         run: |
           for attempt in {1..15}; do
-            if curl -fsS --max-time 15 https://docs.rezics.com/ | cmp -s index.html - &&
-               curl -fsS --max-time 15 https://docs.rezics.com/engineering/ | cmp -s engineering/index.html - &&
-               curl -fsS --max-time 15 https://docs.rezics.com/pagefind/pagefind-entry.json | cmp -s pagefind/pagefind-entry.json - &&
-               curl -fsS --max-time 15 https://docs.rezics.com/sitemap-index.xml | cmp -s sitemap-index.xml -; then
+            if curl -fsS --max-time 15 https://handbook.rezics.com/ | cmp -s index.html - &&
+               curl -fsS --max-time 15 https://handbook.rezics.com/products/ | cmp -s products/index.html - &&
+               curl -fsS --max-time 15 https://handbook.rezics.com/engineering/ | cmp -s engineering/index.html - &&
+               curl -fsS --max-time 15 https://handbook.rezics.com/pagefind/pagefind-entry.json | cmp -s pagefind/pagefind-entry.json - &&
+               curl -fsS --max-time 15 https://handbook.rezics.com/sitemap-index.xml | cmp -s sitemap-index.xml -; then
               exit 0
             fi
             sleep 2

@@ -1,6 +1,6 @@
 # Can I bring my Goodreads book club shelf into Library?
 
-[Current contract](../../library/import-goodreads.md#custom-shelves)
+[Current contract](../../capabilities/library/import-goodreads.md#custom-shelves)
 
 A reader has a hundred books on a club shelf. Some are finished, some are still
 waiting and one translation is already in Library. They want to keep using their

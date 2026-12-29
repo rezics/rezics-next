@@ -1,6 +1,6 @@
 # Which translation note mentions Ana Bell?
 
-[Current contract](../../knowledge/public-notebooks.md#find-text-across-the-selection)
+[Current contract](../../capabilities/knowledge/public-notebooks.md#find-text-across-the-selection)
 
 **Search the reading order when you remember a phrase but have forgotten the
 source.** A seminar assigned four publications. Two carry the title *Translation

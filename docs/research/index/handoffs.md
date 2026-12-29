@@ -1,6 +1,6 @@
 # When a task crosses tools
 
-[Current contract](../../opportunities.md#how-to-read-a-case)
+[Current contract](../../products/opportunities.md#how-to-read-a-case)
 
 Start with the action in the middle column. Each task links to its evidence, limits and a worked example.
 These 94 tasks were originally classified as **Combine**. The individual study owns the current fit.

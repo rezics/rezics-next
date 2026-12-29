@@ -127,7 +127,7 @@ inspect the fresh preview before deciding again.
 
 ## Add one passage
 
-Check [who has access](../../knowledge/access.md#check-whether-a-notebook-is-shared).
+Check [who has access](../../capabilities/knowledge/access.md#check-whether-a-notebook-is-shared).
 For a personal passage, use an unshared notebook you own. A colleague with
 editing rights cannot make this transfer.
 
@@ -145,7 +145,7 @@ earlier edits and selected words intact. The saved memo stays unchanged. Undo re
 
 Review the destination again at **Save revision**. Confirm to send the change.
 If a reply goes missing, retry the save without appending again. If another session shared
-the notebook, keep the draft and [check access](../../knowledge/access.md#revise-in-an-unshared-notebook).
+the notebook, keep the draft and [check access](../../capabilities/knowledge/access.md#revise-in-an-unshared-notebook).
 For a public observation, write directly in the shared report if you have permission.
 Sharing the personal notebook later can expose the saved passage.
 
@@ -190,7 +190,7 @@ supervisor have different instructions. **Choose a passage** and check paragraph
 Apply it to the draft before saving. Search needs access and misses unsaved edits.
 
 Both shifts say the gate stayed open. [Cite the paragraph after 23:10](../product-visits/chooseblock.md). The 18:00 entry repeats the words.
-[Check backlinks](../../knowledge/references.md#check-and-repair-a-passage) to [two uses of that citation](../product-visits/notepath.md) and **Return to draft**.
+[Check backlinks](../../capabilities/knowledge/references.md#check-and-repair-a-passage) to [two uses of that citation](../product-visits/notepath.md) and **Return to draft**.
 For tomorrow’s crew use **Link a note** to follow the changing report.
 In **Saved revisions**, [find live links](../product-visits/liveuses.md) in one notebook you own, 20 sources per page.
 Try **More** on an empty page. The citation still requests last night’s version.

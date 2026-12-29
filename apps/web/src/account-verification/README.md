@@ -1,6 +1,6 @@
 # Account verification review
 
-The [Accounts directory](../../../../docs/accounts/management.md#accounts-directory) and verification status link to review
+The [Accounts directory](../../../../docs/capabilities/accounts/management.md#accounts-directory) and verification status link to review
 only after the same reviewer check. Discovery of `account.revoke_verification` allows one native pending-list
 read with limit one. Only a successful read, including an empty page, admits the link. Discard the evidence on
 the server without resolving labels. A failed, cancelled or denied read supplies no entry. The directory checks

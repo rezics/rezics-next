@@ -1,6 +1,6 @@
 # Which plays belong in October?
 
-[Current contract](../../catalogue/games.md#review-time-played)
+[Current contract](../../capabilities/catalogue/games.md#review-time-played)
 
 A player returns to a card after trying the Windows port. They enter several October plays on
 November 3, including two ten-minute plays on the same day. One older session needs another ten
@@ -44,7 +44,7 @@ open a private journal or test another product's handling of conflicting writes.
 ## Reconcile one release in Web
 
 The [release shelf](../../../apps/web/src/library/playlog-links.tsx) sends only the exact
-activity subject into the [private timeline](../../library/footprint.md). Entering through
+activity subject into the [private timeline](../../capabilities/library/footprint.md). Entering through
 a progress session still limits that visit to the session. A work with a version stays a work.
 The monthly view uses the [same indexed reads](../../../apps/web/src/footprint/server.ts)
 as the ordinary timeline, including the native date and role predicates. It requests a single

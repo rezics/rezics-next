@@ -7,7 +7,7 @@
 ## Privacy and retention
 
 Orders, entitlements and use history are private; public offer/subject caches exclude private ownership.
-Disclosure/rights stay with existing Access and target owners. [Shared deletion](../../../../../docs/deletion.md) and
+Disclosure/rights stay with existing Access and target owners. [Shared deletion](../../../../../docs/capabilities/accounts/deletion.md) and
 [Accounts erasure](../../access/erasure-contract.md#erasure-consumers) govern T, restricted retention and fixed-participant completion.
 Financial Commerce is separate from Library's erasure participant. It must acknowledge actual minimized cleanup
 or no applicable data, never mere dispatch; minimal completion outside workflow history prevents late resurrection.

@@ -1,6 +1,6 @@
 # Can a Zotero bibliography become a list of passages in Cite?
 
-[Current contract](../../catalogue/overview.md#return-from-a-citation-manager)
+[Current contract](../../capabilities/catalogue/overview.md#return-from-a-citation-manager)
 
 **Bring back selected books when you can check the printing.** Start with
 the copy in hand. A bibliography can point to a book. It cannot tell the

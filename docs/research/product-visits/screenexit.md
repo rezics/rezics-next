@@ -1,6 +1,6 @@
 # Can I open one saved viewing without losing two drafts?
 
-[Current contract](../../library/consumption-diary.md#transfer-a-letterboxd-diary-row)
+[Current contract](../../capabilities/library/consumption-diary.md#transfer-a-letterboxd-diary-row)
 
 **Ask before leaving the review, while the whole queue is still available to download.**
 The journal and the local queue have different lifetimes. Saving one viewing gives that

@@ -1,6 +1,6 @@
 # Can a planned film lead back to the right screening?
 
-[Current contract](../../library/consumption-diary.md#film-journal)
+[Current contract](../../capabilities/library/consumption-diary.md#film-journal)
 
 **Use Library for a private screening diary. Keep Letterboxd when the point of the visit
 is to share reviews with followers.** A viewer can plan a second screening while the first

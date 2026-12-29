@@ -5,7 +5,7 @@
 ## Editor and document body
 
 The editor, static reader, schema bridge and prose styles are owned by `@rezics/editor`. See the
-[editor product contract](../../../docs/editor.md) and [package integration guide](../../editor/README.md).
+[editor product contract](../../../docs/capabilities/creation/editor.md) and [package integration guide](../../editor/README.md).
 UI supplies their generic primitives and does not import or re-export the editor.
 
 ## Spoilers

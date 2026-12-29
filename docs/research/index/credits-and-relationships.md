@@ -1,8 +1,8 @@
 # Where a catalogue puts credits, relationships and ratings
 
-[Current contract](../../subject-pages.md)
+[Current contract](../../capabilities/catalogue/subject-pages.md)
 
-A book and a performance of that book need different information before a reader can identify the right entry. The comparisons below cover representative real products. [Subject page contracts](../../subject-pages.md)
+A book and a performance of that book need different information before a reader can identify the right entry. The comparisons below cover representative real products. [Subject page contracts](../../capabilities/catalogue/subject-pages.md)
 
 ## Comparative product evidence
 

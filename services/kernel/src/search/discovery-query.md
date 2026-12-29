@@ -1,7 +1,7 @@
 # Native mixed discovery query
 
 This page records the adopted second-scope mixed-query contract and what the retained source currently executes. The
-[universal search conditions](../../../../docs/search/conditions.md) document owns condition meaning, domain
+[universal search conditions](../../../../docs/capabilities/search/conditions.md) document owns condition meaning, domain
 applicability, authorization and privacy rules. The [Search area](../../../../docs/areas/search.md) owns the Goal
 boundary. A source-level implementation does not prove native producer readiness or runtime acceptance.
 

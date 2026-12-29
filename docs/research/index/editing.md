@@ -1,8 +1,8 @@
 # How editors identify a work before making a change
 
-[Current contract](../../catalogue-editing.md)
+[Current contract](../../capabilities/catalogue/catalogue-editing.md)
 
-Compare the way catalogues handle duplicate names, source choice and identity changes. The [editing guide](../../catalogue-editing.md) defines the actual REZICS flow.
+Compare the way catalogues handle duplicate names, source choice and identity changes. The [editing guide](../../capabilities/catalogue/catalogue-editing.md) defines the actual REZICS flow.
 
 ## Primary-source patterns and what they change
 

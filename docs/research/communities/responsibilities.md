@@ -2,7 +2,7 @@
 
 [Current contract](../../products/community/realms.md)
 
-Compare who can change a community, approve a member or act on a report. The [source inventory](sources.json) identifies the projects behind the comparison. REZICS ownership follows [the current scope](../../scope.md).
+Compare who can change a community, approve a member or act on a report. The [source inventory](sources.json) identifies the projects behind the comparison. REZICS ownership follows [the current scope](../../products/scope.md).
 
 ## What the forum comparisons add
 

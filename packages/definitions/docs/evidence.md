@@ -7,13 +7,13 @@ Subject express different relationships.
 
 ## Subject reading and citations
 
-[Review summaries](../../../docs/catalogue/community.md#editorial-review-summaries) belong to the Content
+[Review summaries](../../../docs/capabilities/catalogue/community.md#editorial-review-summaries) belong to the Content
 review place and are independent of the Subject Type.
 
 Release 1.0.38 admits `rezics:aboutPost` on every Subject type. Types inherit the property from
 `schema:Thing`. Video Game Release (`wd:Q20631656`) declares it directly because it has no base type.
 The value pairs the exact path `/posts/{postId}/revisions/{revisionId}` with a canonical article language.
-[Long introductions](../../../docs/catalogue/text.md#long-introductions) require an existing Subject and a
+[Long introductions](../../../docs/capabilities/catalogue/text.md#long-introductions) require an existing Subject and a
 reviewed selection. The path carries no host, display locale or visit state.
 
 Profiles that admit further reading also allow three independent longer accounts.
@@ -143,7 +143,7 @@ scope of any qualified assertion or withhold it if the current bindings would lo
 that information. Keep older statements and their original release pins. Neither a
 mapping nor a count grants rights to fetch or upload text.
 
-The [shared filtered-list matrix](../../../docs/filtered-lists.md#shared-acceptance-matrix)
+The [shared filtered-list matrix](../../../docs/capabilities/search/filtered-lists.md#shared-acceptance-matrix)
 requires these predicates separately and together in public Zones/Collections and
 a personal library without and with state, including mounted Zones and configured TypeLists.
 Check every consumer case, including privacy, preparation, projection, query compilation

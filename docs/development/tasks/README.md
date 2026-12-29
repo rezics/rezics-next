@@ -1,7 +1,7 @@
 # Tasks for new assignments
 
 Start a fresh session and worktree from current `dev`. Check the [area brief](../../areas/README.md),
-[public scope](../../scope.md) and latest evidence. Retire a proven outcome with its receipt.
+[public scope](../../products/scope.md) and latest evidence. Retire a proven outcome with its receipt.
 Give remaining work a new task, owner and acceptance check.
 
 ## Open outcomes

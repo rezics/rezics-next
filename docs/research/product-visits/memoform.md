@@ -1,6 +1,6 @@
 # Which parts of yesterday’s river survey belong in today’s memo?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 Two observers used the same station at 09:15. One measured current and the
 other recorded turbidity. The second report names the observer and links to

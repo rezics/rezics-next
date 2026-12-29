@@ -1,6 +1,6 @@
 # Can I clear a winter backlog and still find the ferry report?
 
-[Current contract](../../feeds.md#reading-queue)
+[Current contract](../../capabilities/community/feeds.md#reading-queue)
 
 **Use the Reading queue for a shortlist of native posts in one browser.** A reader
 wants to finish a fortnight of dispatches, leave two unanswered and keep a report

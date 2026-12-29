@@ -1,6 +1,6 @@
 # Which editions still need a session count?
 
-[Current contract](../../knowledge/research-table.md#fill-a-property-on-checked-records)
+[Current contract](../../capabilities/knowledge/research-table.md#fill-a-property-on-checked-records)
 
 **Fill unanswered questions on explicitly checked records.** A reader has
 confirmed three sessions for two editions of *The crossing*. A diary with

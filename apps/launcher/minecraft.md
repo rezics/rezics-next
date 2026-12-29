@@ -3,11 +3,11 @@
 [Launcher](README.md)
 
 Use the [terminal host](host.md). Run `list-installed` to identify the exact instance you intend to
-change. See [Minecraft Java](../../docs/launcher/minecraft.md) for the desktop flow.
+change. See [Minecraft Java](../../docs/capabilities/launcher/minecraft.md) for the desktop flow.
 
 ## Prepare a runtime and account
 
-The profile uses official sources by default. Choose [optional BMCLAPI downloads](../../docs/launcher/minecraft.md#use-bmclapi-for-minecraft-downloads)
+The profile uses official sources by default. Choose [optional BMCLAPI downloads](../../docs/capabilities/launcher/minecraft.md#use-bmclapi-for-minecraft-downloads)
 in the desktop or through the Host CLI. Each queued preparation keeps its original choice.
 
 Start `serve` to keep authorization, preparation and launch in the same host. These commands also work
@@ -116,7 +116,7 @@ interrupt to see the committed release. On desktop, **Cancel installation** keep
 
 Use `minecraft-mod-folder <instance-id>` to inspect the actual JARs and repeated IDs in a modded
 instance. Identified Fabric v1 files can include `fabric.provides`, `fabric.requires` (declared versions and
-an optional top-level ID match) and `fabric.requiredBy`. See [scan limits](../../docs/launcher/minecraft-mods.md#trace-a-local-fabric-requirement).
+an optional top-level ID match) and `fabric.requiredBy`. See [scan limits](../../docs/capabilities/launcher/minecraft-mods.md#trace-a-local-fabric-requirement).
 For manual files with a `revision`, pass a JSON file to `set-minecraft-mod-file` with
 `instanceId`, the exact current `name`, boolean `enabled` and that `revision`. The reply contains the
 resulting file name and state. Rescan after an external change. If `minecraft-mod-folder` returns

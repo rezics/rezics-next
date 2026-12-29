@@ -1,7 +1,7 @@
 # Capture and retire a Collection source
 
 Use this contract to register, hold or retire a native source. For a search or a Zone read,
-start at [source selection](../../../../docs/library/collection-source.md#authority-and-source-selection).
+start at [source selection](../../../../docs/capabilities/library/collection-source.md#authority-and-source-selection).
 A capture preserves evidence. Readers still need their own permission and complete membership.
 [Source costs](cost-source-custody.md) cover control reads, locks and cleanup.
 

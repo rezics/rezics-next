@@ -1,6 +1,6 @@
 # Can a student adapt a reading guide after the curator revises it?
 
-[Current contract](../../library/guide-adaptation.md#check-the-selection)
+[Current contract](../../capabilities/library/guide-adaptation.md#check-the-selection)
 
 Use a private Collection for an independent seminar plan. Keep the public
 guide as a reference. A student with a link-only copy can follow **Copied

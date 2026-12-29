@@ -1,6 +1,6 @@
 # REZICS Connect
 
-[Install Connect](../../docs/browser.md). Panel and workspace share a build. Only the panel
+[Install Connect](../../docs/capabilities/browser.md). Panel and workspace share a build. Only the panel
 requests capture. Background keeps a brief menu intent per invoking window without page reads or
 transcripts. Install [Scripts](../browser-scripts/README.md) separately.
 

@@ -1,6 +1,6 @@
 # Can I finish counting this shelf after the third page fails?
 
-[Current contract](../../library/copies.md#check-a-shelf)
+[Current contract](../../capabilities/library/copies.md#check-a-shelf)
 
 A librarian has checked 100 copies. One is out on loan and one wasn't where
 expected. The next page shows no books. A request for the page after that fails.

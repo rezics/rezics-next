@@ -154,7 +154,7 @@ export const decisions: Decision[] = [
       '展開',
       '獨佔一行',
     ],
-    rule: 'docs/development/design/components.md#expanding-in-place',
+    rule: 'docs/design/components.md#expanding-in-place',
     related: 'Choose a question from Reviews',
     example: 'book-works-ratings-and-reviews--advanced-ratings',
     choices: [
@@ -290,7 +290,7 @@ export const decisions: Decision[] = [
   {
     task: 'Choose a pager',
     terms: ['pagination', 'cursor', 'page jump', 'page navigation', 'next page', 'load more'],
-    rule: 'docs/development/design/lists.md#moving-through-a-list',
+    rule: 'docs/design/lists.md#moving-through-a-list',
     related: 'Pagination markup',
     ui: true,
     example: 'navigation-pagination--default',
@@ -397,7 +397,7 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Display or change a rating',
-    rule: 'docs/catalogue/scores.md#scores-on-pages',
+    rule: 'docs/capabilities/catalogue/scores.md#scores-on-pages',
     related: 'Try on a Subject',
     example: 'patterns-subjects-subject-rating--ready',
     choices: [
@@ -424,7 +424,7 @@ export const decisions: Decision[] = [
   {
     task: 'Read or write reviews',
     terms: ['review', 'reviews', 'review list'],
-    rule: 'docs/catalogue/community.md#browse-and-narrow-reviews',
+    rule: 'docs/capabilities/catalogue/community.md#browse-and-narrow-reviews',
     related: 'Inspect the rating distribution',
     example: 'forms-rating--at-threshold-shows-distribution',
     ui: true,
@@ -475,7 +475,7 @@ export const decisions: Decision[] = [
   {
     task: 'Read a feed',
     terms: ['infinite scroll', 'continuous list', 'feed browsing', 'load more', 'next page', 'cursor'],
-    rule: 'docs/development/design/lists.md#moving-through-a-list',
+    rule: 'docs/design/lists.md#moving-through-a-list',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',
     choices: [

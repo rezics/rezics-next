@@ -1,6 +1,6 @@
 # What happens when the next pressing is on another page?
 
-[Current contract](../../catalogue/music.md#compare-two-track-lists)
+[Current contract](../../capabilities/catalogue/music.md#compare-two-track-lists)
 
 **Keep the pressing you chose while you browse the album.** The first and
 twenty-first listings can both be called Option 1. Compare their track lists

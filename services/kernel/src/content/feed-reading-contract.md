@@ -5,7 +5,7 @@ items. If activity is stale, trace the original publication through [repair](con
 
 ## Mixed Home summaries
 
-Content owns mixed Home composition through the existing Home port. The [feed contract](../../../../docs/feeds.md)
+Content owns mixed Home composition through the existing Home port. The [feed contract](../../../../docs/capabilities/community/feeds.md)
 owns selection, source limits and sparse cursors. Search owns its public discovery source, result and
 continuation, adapters and worker composition. Keep Library data private to the authorized reader.
 

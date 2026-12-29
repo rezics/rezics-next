@@ -2,7 +2,7 @@
 
 ## Outcome
 
-Use the [browser clients](../browser.md) to keep a portable conversation, cite the web, revisit a
+Use the [browser clients](../capabilities/browser.md) to keep a portable conversation, cite the web, revisit a
 Subject and extend a selected site. Local work requires neither sign-in nor permission to read other tabs.
 
 ## Done when
@@ -19,10 +19,10 @@ Subject and extend a selected site. Local work requires neither sign-in nor perm
 
 ## Scope and ownership
 
-Connect owns the Chromium client and integration. Document owns the [portable record](../conversations.md).
+Connect owns the Chromium client and integration. Document owns the [portable record](../capabilities/knowledge/conversations.md).
 Conversation export owns archive selection and file writers. Web capture owns templates and annotations.
 Scripts owns its separate installation, SDK and catalogue. Web and Kernel retain identity, authorization,
-content and publication under [public scope](../scope.md). No store publication or new access grants.
+content and publication under [public scope](../products/scope.md). No store publication or new access grants.
 
 ## Dependencies and acceptance
 

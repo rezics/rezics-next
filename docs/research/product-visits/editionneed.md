@@ -1,6 +1,6 @@
 # Which package does this translation require?
 
-[Current contract](../../catalogue/games.md#choose-a-release-for-a-language-or-patch)
+[Current contract](../../capabilities/catalogue/games.md#choose-a-release-for-a-language-or-patch)
 
 **Follow the prerequisite named by the translation’s own statement.** A citation answers
 who reported the requirement. Opening the related record answers which item they meant.

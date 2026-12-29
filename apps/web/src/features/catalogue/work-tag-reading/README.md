@@ -5,7 +5,7 @@ pagination. Hidden associations contribute no placeholders or counts. A native
 window may be empty and still offer a continuation.
 Repeated labels retain their original Concept identities. Disclosed associations retain their
 statement, source weight, citation and qualification when navigating to Concepts.
-The [assessment](../../../../../../docs/catalogue/scores.md#classification-assessment-on-pages)
+The [assessment](../../../../../../docs/capabilities/catalogue/scores.md#classification-assessment-on-pages)
 uses the same visible rows. The Subject slot supplies local assessment controls only in the full reader.
 Short Concept references distinguish namesakes. Short association references distinguish multiple assertions
 for the same Concept in a group. Both comparisons use only rows admitted at the current preference.

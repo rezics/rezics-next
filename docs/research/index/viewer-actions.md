@@ -1,8 +1,8 @@
 # Which actions stay with an item?
 
-[Current contract](../../viewer-actions.md)
+[Current contract](../../capabilities/catalogue/viewer-actions.md)
 
-An action can apply to a work, a version or a personal record. Compare how existing services signal the target. [Viewer actions](../../viewer-actions.md)
+An action can apply to a work, a version or a personal record. Compare how existing services signal the target. [Viewer actions](../../capabilities/catalogue/viewer-actions.md)
 
 ## Survey method
 

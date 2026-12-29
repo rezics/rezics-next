@@ -7,7 +7,7 @@ each boundary and then the same observation end to end.
 
 [Search contract](../../../services/kernel/src/search/README.md) ·
 [Worker harness](../../../services/kernel/test/search/README.md) ·
-[Public scope](../../scope.md#public-systems) · [Verification](../../development/verification.md)
+[Public scope](../../products/scope.md#public-systems) · [Verification](../../development/verification.md)
 
 ## Installed analyzer acceptance
 
@@ -130,7 +130,7 @@ owner, preserved occurrences and current disclosure on the next read.
 ## Native account erasure participant
 
 [Accounts](../../../services/kernel/src/access/erasure-contract.md#erasure-consumers) coordinates
-[erasure](../../deletion.md#account-erasure). Search is responsible for its own
+[erasure](../../capabilities/accounts/deletion.md#account-erasure). Search is responsible for its own
 [live copies and acknowledgement](../../../services/kernel/src/search/docs/erasure.md#native-account-participant).
 Observe the following independently in the [participant cases](../../../services/kernel/test/search/erasure-participant.test.ts).
 
@@ -161,7 +161,7 @@ open. Shared-store cleanup, backups, legal holds and restoration require their o
 
 ## Measure the work
 
-Use [current budgets](../../search/filtered-list-cost.md#budgets) at 64, 512 and 4,096. At fixed output
+Use [current budgets](../../capabilities/search/filtered-list-cost.md#budgets) at 64, 512 and 4,096. At fixed output
 size vary population, matching rows, sparse gaps, duplicates, history, aliases, owner pools,
 depth and privacy traffic independently. Include 4,096 actual originals in one group.
 Exercise direct and prepared public and owner reads plus an aggregate page with 16 distinct

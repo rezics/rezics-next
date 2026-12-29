@@ -1,5 +1,6 @@
 ---
+import { revision } from './documents';
 const { editUrl } = Astro.locals.starlightRoute;
 ---
 
-{editUrl && <a href={editUrl}>View source on GitHub</a>}
+{editUrl && <a href={editUrl}>View source on GitHub · {revision.slice(0, 10)}</a>}

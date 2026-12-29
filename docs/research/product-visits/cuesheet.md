@@ -1,6 +1,6 @@
 # Can I get back to the second use of a recording?
 
-[Current contract](../../catalogue/music.md#keep-a-cue-sheet)
+[Current contract](../../capabilities/catalogue/music.md#keep-a-cue-sheet)
 
 A viewer checking a festival cut wants to return to the closing credits after
 looking up the release. Saving the recording alone loses which scene mattered.

@@ -10,7 +10,7 @@ of authority, a closed validity interval or a terminal flag does not itself eras
 [Access schema](../../db/access/schema.sql) has no account-deletion cascade. Auth has its
 [own inventory](../../../auth/erasure.md#native-erasure-and-custody); other domains decide their own data lifetimes.
 
-Use the [participant contract](../../../../docs/deletion.md#access-and-auth-participants) to check the
+Use the [participant contract](../../../../docs/capabilities/accounts/deletion.md#access-and-auth-participants) to check the
 effect of each command. Presence in the inventory cannot establish final erasure.
 
 ## Retention inventory

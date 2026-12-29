@@ -2,7 +2,7 @@
 
 An author wants to share a useful exchange without revealing where they live. Use the synthetic
 [echo conversation](echo.md) to prepare an anonymous excerpt. The examples run from the checkout root
-with the installed Bun workspace and jq. [Content](../../docs/conversations.md) owns publication and withdrawal.
+with the installed Bun workspace and jq. [Content](../../docs/capabilities/knowledge/conversations.md) owns publication and withdrawal.
 
 The [combined agent host](../agents/README.md) exposes the same `conversation_*` tools alongside
 Subject and Knowledge workflows. Use that entry for a note that cites a published turn.
@@ -56,7 +56,7 @@ Aliases replace all participant identities. Model and application links, topic I
 survive. Local projection does not verify Subjects or grant publication rights. Preserve the
 `excerpt` and `edited` markers on subsequent edits.
 
-To export the reviewed copy, use the same writer as [Connect](../../docs/browser.md) and Studio.
+To export the reviewed copy, use the same writer as [Connect](../../docs/capabilities/browser.md) and Studio.
 The local tool accepts `md`, `html`, `txt`, `jsonl` and `json`. It returns text and never opens a path.
 
 ```sh

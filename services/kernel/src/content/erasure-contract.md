@@ -40,7 +40,7 @@ partition-local statement. Legacy takedowns, standing fences and missing tuples 
 
 `(takedownId, takenDownAt)` identifies one takedown period; repeats within the period keep the same pair. The first
 scope has no fence restore, so a period never ends and its pair never changes. Fences hide imported data and keep
-it, as [Deletion](../../../../docs/deletion.md) requires. A future restore will end the period with its own event
+it, as [Deletion](../../../../docs/capabilities/accounts/deletion.md) requires. A future restore will end the period with its own event
 carrying that period's `takedownId` and clear the current pair. A later takedown starts a new period with a fresh id
 and time. Consumers key on `takedownId` and never assume one period per tuple.
 

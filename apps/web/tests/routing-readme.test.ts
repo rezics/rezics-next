@@ -18,10 +18,10 @@ function rule(label: string, patterns: RegExp[]) {
 
 describe('routing reference', () => {
   test('the SEO link reaches the Routing section and its links resolve', () => {
-    const seo = readFileSync(resolve(import.meta.dir, '../../../docs/seo.md'), 'utf8');
-    expect(seo).toContain('../apps/web/README.md#routing');
+    const seo = readFileSync(resolve(import.meta.dir, '../../../docs/capabilities/search/seo.md'), 'utf8');
+    expect(seo).toContain('../../../apps/web/README.md#routing');
     expect(readme).toMatch(/^## Routing\s*$/m);
-    expect(routing).toContain('../../docs/seo.md');
+    expect(routing).toContain('../../docs/capabilities/search/seo.md');
     const links = [...routing.matchAll(/\]\(([^)]+)\)/g)];
     expect(links.length).toBeGreaterThan(0);
     for (const [, target] of links) {

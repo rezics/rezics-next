@@ -1,6 +1,6 @@
 # Can Cite prepare a bibliography from an incomplete book record?
 
-[Current contract](../../catalogue/overview.md#assemble-a-bibliography-in-cite)
+[Current contract](../../capabilities/catalogue/overview.md#assemble-a-bibliography-in-cite)
 
 **Use Cite for a short list of public REZICS books when you have the copies in hand.**
 You can supply a missing byline once, keep the translator, cite several passages and

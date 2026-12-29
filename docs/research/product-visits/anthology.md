@@ -1,6 +1,6 @@
 # Can a public notebook replace a published reading list?
 
-[Current contract](../../knowledge/public-notebooks.md)
+[Current contract](../../capabilities/knowledge/public-notebooks.md)
 
 **Use a public notebook for a short, ordered reading assignment. Keep a publishing
 site for a living handbook.** A curator wants a class to read an attribution,

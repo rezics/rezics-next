@@ -1,6 +1,6 @@
 # Browsing and editing Collections
 
-Use [Collection presentation](../../../docs/library/collection-presentation.md) for the cross-service contract and
+Use [Collection presentation](../../../docs/capabilities/library/collection-presentation.md) for the cross-service contract and
 [the Web workbench](../src/library/collections/editor/README.md#collection-authoring-workbench) for the current interaction.
 These request counts distinguish a public page from its personal state and subsequent edits.
 
@@ -67,7 +67,7 @@ explicit Type returns to Mixed. Each member retains its own Type and hints, incl
 pending. The automatic cover label and the native metadata revision and idempotency commands remain independent.
 
 Member images use their own actual Type and the exact fallback in
-[Collection presentation](../../../docs/library/collection-presentation.md), then existing valid release `coverRatio` hints.
+[Collection presentation](../../../docs/capabilities/library/collection-presentation.md), then existing valid release `coverRatio` hints.
 No new release fields are cast into existence. Rows consume supplied member facts through the released Type's
 key-fact configuration; absent or unavailable context remains explicit. Supplied notes have a bounded inline preview
 and a complete independent Inspect view. Public and private disclosure, hidden subject concealment, cursor
@@ -77,15 +77,15 @@ browse totals retain the native total rather than the preview/page length.
 
 ### Producer boundaries
 
-Use the native declarations and generated Client for each control. The [presentation contract](../../../docs/library/collection-presentation.md)
+Use the native declarations and generated Client for each control. The [presentation contract](../../../docs/capabilities/library/collection-presentation.md)
 owns the current producer requirements. Earlier handoff assumptions are [recorded separately](evidence.md#collection-producers).
 
 - A preview can use up to three admitted summaries in native order. A missing preview cannot trigger member
   or detail requests for each Collection. Use admitted media for covers. Never infer a type from the first page.
-- For [batch removal and transfer](../../../docs/library/collection-editor.md#batch-removal-and-cross-collection-move),
+- For [batch removal and transfer](../../../docs/capabilities/library/collection-editor.md#batch-removal-and-cross-collection-move),
   use distinct occurrence IDs, current parent revisions and same-curator authorization. Copying a member
   and deleting its source loses the original identity.
-- Built-in rules remain immutable. Change the current view through Filters. A [saved dynamic rule](../../../docs/library/collection-presentation.md#saved-dynamic-rule)
+- Built-in rules remain immutable. Change the current view through Filters. A [saved dynamic rule](../../../docs/capabilities/library/collection-presentation.md#saved-dynamic-rule)
   uses its own command. Dynamic results have no manual member editor.
 - A personal pin, public follow or copied link supplies no Collection Like or Report authority.
 

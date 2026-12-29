@@ -59,7 +59,7 @@ This is highlight review (visit 05). Recall, grading and rescheduling (visit 09)
 from a separate [study card](../../../apps/web/src/library/continue/study.md). Looking up
 the text here says nothing about whether the reader remembered it.
 
-**Export a reference.** The [Passage Notebook](../../library/passage-notebook.md) carries
+**Export a reference.** The [Passage Notebook](../../capabilities/library/passage-notebook.md) carries
 private names and frozen addresses for recovery. A [comparison note](readingnotes.md) can keep
 the chosen order for this browser only. Neither the pair nor a notebook file gives
 anyone the right to read a chapter. A Markdown collection of quotations or a continuously synced notebook would

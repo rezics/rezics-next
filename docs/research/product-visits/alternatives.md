@@ -33,7 +33,7 @@ I could not examine the KDE catalogue renderer on Invent.
 
 ## Follow the decision in REZICS
 
-[Search scope](../../scope.md) matters. A reader needs General Search for this directory and
+[Search scope](../../products/scope.md) matters. A reader needs General Search for this directory and
 Advanced Search for the platform condition. Both remain closed by default. For an ungranted guest
 the known-pair reader cannot replace an alternatives directory.
 

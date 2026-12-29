@@ -2,7 +2,7 @@
 
 Choose a user action, then verify the resulting native record, the next authorized read and
 the mounted page. The [area brief](library.md) defines scope and dependencies. Use the
-[Library owner guide](../library/README.md) for behavior and wire contracts.
+[Library owner guide](../capabilities/library/README.md) for behavior and wire contracts.
 
 ## Capability map
 
@@ -94,7 +94,7 @@ Home, Subjects and Zones follow the owning page's controls and the same Library 
 
 Check implementation, native execution, measured growth and mounted behavior
 separately on the revision under review. Use the [Library lifecycle and cost
-rules](../library/lifecycle.md#acceptance-and-cost-evidence) for deletion and
+rules](../capabilities/library/lifecycle.md#acceptance-and-cost-evidence) for deletion and
 ownership changes. A missing fixture leaves the corresponding outcome open.
 
 ## Review a story
@@ -104,7 +104,7 @@ settle. Include 390 and 1280 widths, all eight launch locales, light and dark th
 a sample, record exactly which locales and states were observed. Check keyboard, touch, fine and
 coarse pointers independently. Width alone cannot establish pointer behavior. Inspect focus order,
 Escape and return, targets, retry, uncertain publication, intent, Continue, private counts, labels,
-covers and progress. Use the [Web review procedure](../development/interface-review.md).
+covers and progress. Use the [Web review procedure](../design/interface-review.md).
 
 ```sh
 bun run --cwd apps/web screenshots --story 'pages-library-*' --width 390 --width 1280
@@ -215,7 +215,7 @@ example covers only the first change of authority.
 - [Reading club](../../apps/web/src/stories/lists/collections/reading-club.stories.tsx)
   `#ReadTogether` `#MissingReply`. Ask to show reactions after saving a finished reading.
   Keep the prompt closed, the reread independent and a missing reply unavailable.
-  Check [partner consent and withdrawal](../library/reading-matches.md) independently.
+  Check [partner consent and withdrawal](../capabilities/library/reading-matches.md) independently.
 
 - [Book and edition feedback](../../apps/web/src/stories/subjects/literary-works/reading-signals.stories.tsx)
   `#Book` `#Edition` `#ChangedElsewhere` `#Author`. Save privately, share, revise and remove an answer.

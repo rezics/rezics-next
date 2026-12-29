@@ -1,6 +1,6 @@
 # Can a subscriber catch up with two writers on the same subject?
 
-[Current contract](../../feeds.md#author-updates)
+[Current contract](../../capabilities/community/feeds.md#author-updates)
 
 **Use Author updates for a small reading list of native writers read in sequence.**
 Use [Reading queue](issuequeue.md) for independent marks in one browser. Keep a feed

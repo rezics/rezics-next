@@ -39,7 +39,7 @@ In the [synthetic edition visit](../../../apps/web/src/stories/catalogue/changes
 I opened proposal 2 on the 2018 English hardback. Decision 3 accepted it. Global
 still used another statement. In the comparison, the proposed 356 had separate
 links to the imprint and a recorded reply. The public 352 cited the publisher’s
-catalogue. The [decision record](../../catalogue/changes.md#individual-revision-explanation)
+catalogue. The [decision record](../../capabilities/catalogue/changes.md#individual-revision-explanation)
 contains no reviewer explanation. The map is the contributor’s evidence.
 
 I opened the cited version ending in 8104 and read the sentence about the map.

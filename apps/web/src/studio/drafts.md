@@ -9,9 +9,9 @@ For original Book documents, use the [manuscript workspace](manuscript-workspace
 
 ## Conversations
 
-Open **Conversations** in Studio to resume a private [Conversation](../../../../docs/conversations.md).
+Open **Conversations** in Studio to resume a private [Conversation](../../../../docs/capabilities/knowledge/conversations.md).
 Choose an exported chat, select one exchange from a local archive, or write messages manually.
-[Connect](../../../../docs/browser.md) can transfer a reviewed JSON selection to the blank import form. Apply each turn to the working copy.
+[Connect](../../../../docs/capabilities/browser.md) can transfer a reviewed JSON selection to the blank import form. Apply each turn to the working copy.
 Use **Edit message and references** on an AI response to link its model, release or application.
 Keep models mentioned in the text under **Topics discussed**.
 

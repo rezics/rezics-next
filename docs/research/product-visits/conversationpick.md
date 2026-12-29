@@ -1,6 +1,6 @@
 # Which mention of the meeting place was the correction?
 
-[Current contract](../../conversations.md#find-an-exchange-across-branches)
+[Current contract](../../capabilities/knowledge/conversations.md#find-an-exchange-across-branches)
 
 A field trip organizer remembers changing the time at the south gate on Saturday.
 Every chat has the same title. Opening the right chat still leaves a problem. The

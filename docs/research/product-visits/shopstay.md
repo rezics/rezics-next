@@ -1,6 +1,6 @@
 # Can I switch dishes without losing my shopping list?
 
-[Current contract](../../catalogue/recipes.md#leave-a-shopping-list)
+[Current contract](../../capabilities/catalogue/recipes.md#leave-a-shopping-list)
 
 A cook pauses the soup, opens the salad recipe and checks off vegetable stock on a
 shopping list that also includes two versions of a tart. **Saved dishes** has a link

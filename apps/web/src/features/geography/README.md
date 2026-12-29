@@ -1,6 +1,6 @@
 # Geography in Web
 
-[Geo](../../../../../docs/geo.md) owns coordinate spaces, native disclosure, adopted versions and query meaning.
+[Geo](../../../../../docs/capabilities/places/geo.md) owns coordinate spaces, native disclosure, adopted versions and query meaning.
 The signed-in Geography route uses the shared native exposure observation. Subject and Zone pages mount the same
 Subject map entry after one exact admitted location read. The passive entry observes the shared viewer query.
 It must not force polling or a mount refresh that would retire a reader’s open community window. Active maps
@@ -127,7 +127,7 @@ committed Search, locale or viewer. Nearby results stay inside their visit. A fi
 operation that would widen its query to an area. Source disclosure and retry belong to the selected row.
 
 The tools menu opens separate [area subscriptions](../../geo-subscriptions/README.md) and
-[spatial annotations](../../../../../docs/geo-spatial-annotations.md). Only a manager sees the candidate
+[spatial annotations](../../../../../docs/capabilities/places/geo-spatial-annotations.md). Only a manager sees the candidate
 review entry. Each destination repeats its own admission. Its Geography link opens a fresh map. Browser Back
 returns to the original address and rechecks the visit. No task requires loading another task's inventory.
 

@@ -25,8 +25,8 @@ widget would need to learn about publications, source revisions and private sele
 Keep the combination executable at its existing product owner. Connect it to the catalogue through
 a routed example and reuse the controls underneath it.
 
-See [how to choose a component](../../docs/development/feature-design.md#shared-interface-components)
-and [the Subject review journey](../../docs/catalogue/community.md#browse-and-narrow-reviews).
+See [how to choose a component](../../docs/design/README.md#shared-interface-components)
+and [the Subject review journey](../../docs/capabilities/catalogue/community.md#browse-and-narrow-reviews).
 
 ## Local comparison
 

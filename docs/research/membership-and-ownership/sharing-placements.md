@@ -1,8 +1,8 @@
 # Sharing a placement in a public Collection
 
-[Current contract](../../library/collections.md)
+[Current contract](../../capabilities/library/collections.md)
 
-If a curator includes a work twice, the title alone cannot select the intended note. Compare the effects of sharing the work, a position or the placement itself. [Collections](../../library/collections.md)
+If a curator includes a work twice, the title alone cannot select the intended note. Compare the effects of sharing the work, a position or the placement itself. [Collections](../../capabilities/library/collections.md)
 
 ## PeerTube · distinguish a work link from a positional list link
 

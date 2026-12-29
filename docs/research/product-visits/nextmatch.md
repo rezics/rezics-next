@@ -1,6 +1,6 @@
 # Which bell should ring twice?
 
-[Current contract](../../knowledge/objects.md#private-memos)
+[Current contract](../../capabilities/knowledge/objects.md#private-memos)
 
 A ferry log says “Ring the bell.” under Dawn, Noon and Dusk. Only the last
 sailing now needs a second signal. Even after finding [the right field

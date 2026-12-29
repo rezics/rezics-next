@@ -1,6 +1,6 @@
 # Vault capability acceptance
 
-Use [Vault’s acceptance criteria](vault.md) and [product contract](../vault.md).
+Use [Vault’s acceptance criteria](vault.md) and [product contract](../capabilities/vault.md).
 For release checks, use the [source archive](../../apps/vault/scripts/source.sh) for the candidate revision.
 For an isolated candidate, use synthetic credentials, a fresh database and v3 clients.
 Keep live accounts, provider storage and production databases outside local walks.

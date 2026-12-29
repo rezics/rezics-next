@@ -29,7 +29,7 @@ device identifiers or Vault content. Platform and version matching happen locall
 
 Use a trusted operator checkout with the source commit available locally, pinned Bun, GitHub CLI with
 read access to the source and release write access to the distribution repository, and the
-[product qualification procedure](../../docs/development/release.md). Keep immutable releases enabled.
+[product qualification procedure](../../docs/operations/release.md). Keep immutable releases enabled.
 Use a new three-part numeric version in the application's package.json for every distinct set of files.
 Keep Vault's Tauri version in sync. Browser records the Chromium pin separately. Nightly and beta
 builds share the product tag namespace, so reserve distinct versions or reuse identical files.

@@ -2,7 +2,7 @@
 
 Read [the routing contract](../README.md#routing) before adding a request. Server rendering uses anonymous
 defaults and public data. The browser waits for hydration and a signed-in session before asking for personal
-reading preferences, Library state, reactions and scores. The [catalogue guide](../../../docs/catalogue/README.md)
+reading preferences, Library state, reactions and scores. The [catalogue guide](../../../docs/capabilities/catalogue/README.md)
 owns the individual reading and editing workflows.
 
 Use the [Web cost units](../README.md#cost) for outbound requests and size limits. Paths here start in `apps/web` unless they name another workspace.
@@ -182,7 +182,7 @@ and acquire fresh authority when followed. Graph exploration remains unavailable
 a Context selector; qualifiers remain on the native relation streams. Imports source gaps and unresolved endpoints
 keep their exact producer identities.
 
-The [Subject owner contract](../../../docs/catalogue/connections.md#mounted-cross-media-visits) defines caps, disclosure,
+The [Subject owner contract](../../../docs/capabilities/catalogue/connections.md#mounted-cross-media-visits) defines caps, disclosure,
 return navigation and the final native capture. Focused boundary tests live in `tests/subject-connections.test.ts`;
 they are response-double coverage, not a native execution claim. Native `tests/native/cross-media-pages.test.ts`
 requires a retained mounted stack and authentic selected full-graph seed via `REZICS_CROSS_MEDIA_VISIT`; it creates

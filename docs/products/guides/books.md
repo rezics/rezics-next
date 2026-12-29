@@ -14,14 +14,14 @@ In **Books → Discover**, open **Pick a book**. Try “A light Chinese book up 
 characters, no tragedies. Prefer an unread book I bought.” Choose your [bookshelf](../personal/library.md#compare-editions-and-choose-what-to-read-next)
 as the source. A gift and a purchase both count as owned. Mark purchases in **Copies**.
 
-Set the filters yourself, ask your own agent or [review an AI request](../../ai.md).
+Set the filters yourself, ask your own agent or [review an AI request](../../capabilities/knowledge/ai.md).
 Check the language, character limit, mood and exclusions. Leave purchases and unstarted
 books as preferences if you also want suggestions from outside that group.
 
 Open **Needs checking** to see which books lack evidence for a requirement.
-[Warnings](../../library/reading-signals.md) can help you avoid an ending you dislike,
+[Warnings](../../capabilities/library/reading-signals.md) can help you avoid an ending you dislike,
 but cannot guarantee it. Save an edition to **Read next**, or [find a reading
-partner](../../library/reading-matches.md) on the work.
+partner](../../capabilities/library/reading-matches.md) on the work.
 
 ## Find books by title, language or ISBN
 

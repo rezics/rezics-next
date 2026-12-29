@@ -7,7 +7,7 @@ or [retire and restore it](question-lifecycle.md).
 
 ## Define a question for a club
 
-For the [book example](../../../../../docs/catalogue/scores.md#which-book-rating-changes), use the
+For the [book example](../../../../../docs/capabilities/catalogue/scores.md#which-book-rating-changes), use the
 standard question to compare overall enjoyment among club members. To ask about characterization,
 first check the club's active definitions. Reuse the exact question if it fits. Otherwise a manager
 can send the following body to `POST /v1/realms/{realmId}/rating-questions` with an `Idempotency-Key`.

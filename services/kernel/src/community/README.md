@@ -2,8 +2,8 @@
 
 A Realm owns its address, membership, governance and choice of catalogue. A Realm can host
 discussions before choosing a catalogue. [Content](../content/README.md) owns the threads and
-Posts. [Zones](../../../../docs/zones.md) have their own identity and authority.
-See [Realm classification](../../../../docs/realm-classification.md) and
+Posts. [Zones](../../../../docs/capabilities/zones/README.md) have their own identity and authority.
+See [Realm classification](../../../../docs/capabilities/community/realm-classification.md) and
 [Realm acceptance](../../../../docs/areas/content.capabilities.md#realms-and-spaces).
 
 [Public exports](index.ts) · [HTTP and worker composition](docs/composition.md)

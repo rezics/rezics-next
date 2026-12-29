@@ -1,6 +1,6 @@
 # What can I trust from this morning’s shelf check?
 
-[Current contract](../../library/copies.md#resume-from-a-shelf-file)
+[Current contract](../../capabilities/library/copies.md#resume-from-a-shelf-file)
 
 A librarian found two copies of the same atlas before lunch. The signed one
 was due to move to a different bookcase. A reader has since borrowed it.

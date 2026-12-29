@@ -1,7 +1,7 @@
 # Library profile ABI
 
-[Library and Collections](../../../docs/library/README.md) owns product behavior.
-[Library profile consumers](../../../docs/library/profile-consumers.md) specifies acceptance and historical reads.
+[Library and Collections](../../../docs/capabilities/library/README.md) owns product behavior.
+[Library profile consumers](../../../docs/capabilities/library/profile-consumers.md) specifies acceptance and historical reads.
 
 ## Canonical immutable data
 
@@ -66,7 +66,7 @@ type LibraryProfile = {
 Copy condition admission requires explicit `condition: 'physical-v1'` on the accepting released kind;
 omission grants no capability, and unknown values or null are invalid. Compilation preserves authored admission
 without inferring it from kind IDs or labels. Historical descriptors remain valid without this optional field.
-Library owns the [condition vocabulary and field semantics](../../../docs/library/copies.md#physical-copy-condition).
+Library owns the [condition vocabulary and field semantics](../../../docs/capabilities/library/copies.md#physical-copy-condition).
 
 Use bounded ASCII data identifiers for profile/state-set/state/unit/dimension/copy-kind/status/source/mapping-version
 and record-kind IDs: 1–64 characters, first `[a-z]`, remaining `[a-z0-9_.-]`. Match the entire string, including rejecting
@@ -198,7 +198,7 @@ These eleven profiles support tracking. Keep work and edition or release distinc
 types remain absent. Each normal profile uses `libraryProfile` in the fixture helper: the five states and roles declared by the catalogue,
 a primary scalar unit with minimum `0`, optional total, absent precision and no identity or structure.
 The primary percent unit has a maximum of `100`. Both book profiles also support
-[elapsed seconds and percent](../../../docs/library/progress-measures.md#listening-and-percent).
+[elapsed seconds and percent](../../../docs/capabilities/library/progress-measures.md#listening-and-percent).
 Copies are physical `{owned,disposed}` and digital `{owned}` personal assertions, and imports empty.
 
 | Source            | Class            | Accepting type   | Profile ID           | Primary |

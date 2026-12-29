@@ -1,6 +1,6 @@
 # Moving saved work to a second device
 
-[Current contract](../../accounts/device-sync.md)
+[Current contract](../../capabilities/accounts/device-sync.md)
 
 A reader arranged two shortcuts yesterday. Today they want both shortcuts and
 their study schedule on a new phone, with larger text on the phone. The old

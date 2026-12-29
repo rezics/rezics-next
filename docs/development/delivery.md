@@ -13,7 +13,7 @@ This is the default for development on `dev`. It takes precedence over routine d
 - [Reuse the decision](#reuse-a-decision) and investigate the uncertainty that could change the fix.
 - Skip separate checks for the [Handbook tool](../../apps/handbook/README.md#tool-application).
 - For interface design, rendering alternatives, inspecting the actual images and using the changed interaction
-  are [part of authorship](interface-review.md). Schedule them with the journey. Keep unrelated browser sweeps
+  are [part of authorship](../design/interface-review.md). Schedule them with the journey. Keep unrelated browser sweeps
   and release checks out of the merge path.
 - If the change can be merged manually, merge it without tests. Skip routine tests, typechecks, builds,
   browser sweeps and benchmarks both before and after integration. Never queue a catch-up run for a skipped
@@ -101,7 +101,7 @@ limits and publication needs once in the shared journey journal. The manager rea
   limits and any dependency on another change. Reuse the existing journal. A single handoff suffices.
   Managers integrate accepted changes without replaying the owner's work. Review how the combined source
   connects at changed boundaries. Return specific gaps to the same owner with the expected outcome.
-  [Interface acceptance](interface-review.md#ownership-and-independent-critique) · [Release qualification](release.md)
+  [Interface acceptance](../design/interface-review.md#ownership-and-independent-critique) · [Release qualification](../operations/release.md)
 
 For example, one owner follows a work from a Home card to its page, image viewer and return. A second can own
 collection selection, detail and cover editing. Both use the same image credit renderer. The manager reviews
@@ -109,8 +109,8 @@ the combined behavior and handles shared translations. Send [questions](#worker-
 
 ## Visible dispatch and continuity
 
-Send the [outcome](feature-design.md#complete-a-capability), the useful starting point and any constraints
-or overlaps that change the work. For [visual work](interface-review.md#product-owner-brief) give the ordinary
+Send the [outcome](../design/README.md#complete-a-capability), the useful starting point and any constraints
+or overlaps that change the work. For [visual work](../design/interface-review.md#product-owner-brief) give the ordinary
 entry point. The manager owns coordination and integration. Product owners decide implementation and acceptance.
 
 Omit standing instructions, workflow reminders and skill lists already available to the worker. Keep checkout,
@@ -155,7 +155,7 @@ If the maintainer contacts a worker directly, answer that request and return sub
 
 When asked for release status, report outstanding backend and frontend outcomes with their owners and smallest
 decisive checks. Distinguish a missing API from a defect in its consumer. Report the pinned candidate and its [release time
-remaining](release.md#candidate-and-time-budget) separately from source progress on `dev`.
+remaining](../operations/release.md#candidate-and-time-budget) separately from source progress on `dev`.
 
 ## Direct source integration
 
@@ -169,14 +169,14 @@ and the other handoffs. Resolve duplicate cases and fixture setup across owners 
 Preserve product contracts, authorization, money invariants and production input validation.
 Route observed blockers to the owner while unrelated landings continue. The publisher qualifies and advances
 the pinned release independently. Behind platform grants, choose evidence by impact on shared behavior and granted users.
-[Public exposure](../scope.md) follows its own scope rules.
+[Public exposure](../products/scope.md) follows its own scope rules.
 
 ## Implementation and acceptance
 
 Name the observable outcome and acceptance owner before assigning work. Record requirements
 in [capability evidence](verification.md#capability-evidence). Integrate the change and hand
 remaining evidence to its owner. A worker waiting on a remote check takes independent work or
-returns the slot. Track [release qualification](release.md) separately.
+returns the slot. Track [release qualification](../operations/release.md) separately.
 
 Identify the revision, reached assertions, missing evidence and first actionable failure.
 Send defects to the product, fixture or runner owner. Preserve usable work and resolve
@@ -191,7 +191,7 @@ proof open with its next check. This acceptance work adds no pre-merge gate.
 ## Brief preflight
 
 Name the outcome, owner contract, write boundary, manager and return path. For growing data
-include the [case that outgrows one step](../architecture.md#bounded-operations) for the actual
+include the [case that outgrows one step](../architecture/scale.md#bounded-operations) for the actual
 caller. Share decisive constraints and gaps. Put future work in the [task index](tasks/README.md).
 
 ## Skill instructions
@@ -209,4 +209,4 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) from c
 An owner hands off a clean commit to the integrating manager. Review existing changes on both sides,
 resolve shared files once, and include any new upstream work before closeout. Use
 `bun run worktree:finish <task-branch>` for the reviewed tip. Keep unrelated worktrees and user
-changes intact. Follow [release qualification](release.md) for a separately authorized release.
+changes intact. Follow [release qualification](../operations/release.md) for a separately authorized release.

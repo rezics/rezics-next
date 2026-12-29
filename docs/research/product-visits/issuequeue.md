@@ -1,6 +1,6 @@
 # Can I skip one letter and still find it after reading another writer?
 
-[Current contract](../../feeds.md#reading-queue)
+[Current contract](../../capabilities/community/feeds.md#reading-queue)
 
 **Use Reading queue for native authors in one browser.** For example, keep the first
 ferry report for class, read two accounts of the same bell, then put just the island

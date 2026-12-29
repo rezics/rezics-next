@@ -1,11 +1,11 @@
 # What costs a small press another round of work?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 Try the second commission, correction or printing with a freelancer and the person
 buying the work. Prices below are offers for services, checked on 28 December 2026.
 Whether anyone would pay for the tools is open. Use private examples with permission.
-[Release scope](../../scope.md#what-a-release-promises) applies even when a local tool works.
+[Release scope](../../products/scope.md#what-a-release-promises) applies even when a local tool works.
 
 ## Before agreeing a price
 
@@ -37,8 +37,8 @@ Drop the pitch if conversion takes longer or a private note escapes.
 lists €350 a day for work including sourcing and price negotiations.
 [The Hearst Museum](https://hearstmuseum.berkeley.edu/media-permissions/) distinguishes
 production and use fees. Open [Illustrations](../../../examples/opportunities/illustrations.research-table.json)
-as a [device table](../../knowledge/research-table.md#keep-a-working-table) in a trusted browser.
-Enter one row per image and fee type, with a supplier code and a count in cents. Use one currency. [Group by supplier](../../knowledge/research-table.md#reconcile-totals)
+as a [device table](../../capabilities/knowledge/research-table.md#keep-a-working-table) in a trusted browser.
+Enter one row per image and fee type, with a supplier code and a count in cents. Use one currency. [Group by supplier](../../capabilities/knowledge/research-table.md#reconcile-totals)
 and open **Blank**. On the next estimate, change a blank to zero. A press might pay to
 avoid chasing the wrong supplier. Prefer its spreadsheet if it already distinguishes both
 or the job needs currency conversion. Check permission separately.
@@ -52,11 +52,11 @@ quotes $8–15 per image to write alt text. [University Press of Colorado](https
 asks for an image name, a tab and a short description per line in a separate Word file.
 [University of Minnesota Press](https://manifold.umn.edu/read/university-of-minnesota-press-manuscript-preparation-guide-and-production-overview/section/c4453704-b257-4d97-a5b7-85528e0c93d9)
 also specifies Word. A freelance accessibility
-editor can [match a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+editor can [match a revised CSV](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by chapter and figure, keeping the full image name in Title and the description in Finding.
 Check the artwork again. Blank corrections retain old text.
 
-[Selected columns](../../knowledge/research-table.md#send-selected-columns) export as CSV.
+[Selected columns](../../capabilities/knowledge/research-table.md#send-selected-columns) export as CSV.
 Try ten rows with two figures numbered 1 in different chapters. Preserve the
 [file warnings](../../../apps/web/src/knowledge/table/csv-output.ts). Import both columns
 as text in a spreadsheet. Check the press's 150-character limit, blanks, tabs, line breaks
@@ -72,7 +72,7 @@ With the [`descriptions`](../../../examples/opportunities/worksheets.md#choose-a
 **Direct.** [A novelist](https://syosetu.com/bbstopic/top/topicid/4248/) could add a reading
 to a name in kanji but struggled with the same name in kana. In a
 [Studio chapter draft](../../products/creation/studio.md#start-a-manuscript), select the
-name and [edit its ruby reading](../../editor.md#complete-authoring).
+name and [edit its ruby reading](../../capabilities/creation/editor.md#complete-authoring).
 Save, reopen and change the reading in only one of two appearances.
 A serial author may pay to avoid rechecking each occurrence in later episodes.
 [One reading per base sequence](../../../packages/document/README.md#interoperability)
@@ -153,7 +153,7 @@ describes the cost of correcting a transcription and a derived punctuated copy s
 In a private notebook use your own permitted transcription. Pin the same passage in two
 Research table records. Keep an exact copy in one Finding. Add punctuation in the other.
 
-Correct one character in the source. [Check revisions](../../knowledge/research-table.md#review-sources-across-records)
+Correct one character in the source. [Check revisions](../../capabilities/knowledge/research-table.md#review-sources-across-records)
 on both records. **Also replace finding** requires an exact text match to the old passage.
 Update the annotated version by hand. Try an eleventh citation on the next review page.
 Compare the time and lost edits with [MediaWiki's diff](https://www.mediawiki.org/wiki/Help:Diff/zh).
@@ -203,14 +203,14 @@ includes closing stock in event preparation. [Conventory](https://www.conventory
 lists a $45 annual offer for sales and inventory tracking. A retrospective tally has a
 smaller job.
 
-Try a [private table](../../knowledge/research-table.md#ask-a-question-about-each-source)
+Try a [private table](../../capabilities/knowledge/research-table.md#ask-a-question-about-each-source)
 after the show. Enter one design and size per row. Record the event in Source and
 counts for Packed, Sold, Given away and Returned. Put exceptions in Finding. Check
 the calculated balance against the physical stock. With twelve packed, seven sales,
 one gift and three returned, find the missing print before choosing how many to bring.
 A torn display print can explain the difference.
 
-At the next event, compare [the same size across dates](../../knowledge/research-table.md#compare-and-return).
+At the next event, compare [the same size across dates](../../capabilities/knowledge/research-table.md#compare-and-return).
 Check zero sales separately from missing tallies. Keep point of sale, receipts and
 stock changes with the artist's existing process. Stop if the second entry costs more
 time than reviewing that system's report.
@@ -255,7 +255,7 @@ In [Dialogue](../../products/personal/conversations.md#compare-two-exports), pai
 source with a human translation in each Markdown file. Compare corresponding turns.
 Check a disputed term again in dialogue. When the hour differs, **Show prompt changes**
 reveals a different time in the source. A reviewer could otherwise penalize an accurate
-translation. Long changes may exceed the [highlight limits](../../conversations.md#compare-separate-exports).
+translation. Long changes may exceed the [highlight limits](../../capabilities/knowledge/conversations.md#compare-separate-exports).
 
 Count time spent coding and checking the next sample against [LibreOffice Compare](https://help.libreoffice.org/latest/zh-TW/text/shared/guide/redlining_doccompare.html).
 Keep the publisher's normal process if formatting takes longer than the review.
@@ -271,7 +271,7 @@ With the [`excerpts`](../../../examples/opportunities/worksheets.md#choose-a-che
 excludes spaces, chapter headings and several other parts of the manuscript.
 [Another offer](https://rainrainsayhi.wixsite.com/rainrainsayhi/copy-of-%E5%A7%94%E8%A8%97-%E6%9B%B8%E5%B0%81%E6%8E%92%E7%89%88)
 includes spaces, punctuation and front matter in its first 20,000 characters.
-In Studio or a private notebook [select the body below the heading](../../editor.md#count-a-passage).
+In Studio or a private notebook [select the body below the heading](../../capabilities/creation/editor.md#count-a-passage).
 Compare **Selection** with **Document**. For separate passages in a local text file,
 [count all agreed ranges together](../../../examples/opportunities/writing.md#compare-counts)
 and compare with the whole document. Repeat after adding a title and a full-width
@@ -290,11 +290,11 @@ a clean copy and checking twice saves no revision.
 describes corrections that failed to reach finished files. Changing a
 [DriveThruRPG print file](https://help.drivethrupartners.com/hc/en-us/articles/12780799946647-Publishing-Partner-Conduct-Guidelines)
 can pause sales of that format and require another proof. In a private
-[Research table](../../knowledge/research-table.md#keep-a-working-table)
+[Research table](../../capabilities/knowledge/research-table.md#keep-a-working-table)
 use 13 shared rulings. Put a page in text fields A1 and B1 only after
 checking the respective PDFs. For round two add A2 and B2. Restore the
 old wording of rule 13 in book B only. Leave B2 blank. Filter both new
-fields by **Missing** and choose [Any missing](../../knowledge/research-table.md#find-incomplete-sources).
+fields by **Missing** and choose [Any missing](../../capabilities/knowledge/research-table.md#find-incomplete-sources).
 **All missing** hides that failure. Keep assigned checks or
 [InDesign comments](https://helpx.adobe.com/indesign/desktop/collaborate-and-review/share-and-collaborate/import-pdf-comments.html)
 if they catch it as quickly.
@@ -324,10 +324,10 @@ asked backers to check their exported names and request changes or removals.
 already supports preferred names and opting out. Try 14 fictional credits
 including two identical names. Use an order code in Source, a name in Title
 and a Print or Omit choice. For the next proof
-[match the CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+[match the CSV](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by code. Correct one spelling and set the other to Omit. A blank or absent
 entry leaves the old name intact. Filter to Print and
-[export Current results](../../knowledge/research-table.md#send-selected-columns)
+[export Current results](../../capabilities/knowledge/research-table.md#send-selected-columns)
 with Title alone. Verify all 13 credits on the proof. Stop on any disclosure
 or if the original export is as easy to reconcile.
 
@@ -339,10 +339,10 @@ With the [`credits`](../../../examples/opportunities/worksheets.md#choose-a-chec
 lists a $25 reading fee and a six-poem limit across previous chapbooks
 combined. [A poet](https://www.chollaneedles.com/2019/03/tobi-alfier-organization.html)
 records publication details alongside each accepted poem. In a
-[Research table](../../knowledge/research-table.md#ask-a-question-about-each-source)
+[Research table](../../capabilities/knowledge/research-table.md#ask-a-question-about-each-source)
 keep one row per poem with the current title, book titles in Source and
 former titles in Finding. Add a Yes or No choice for previous chapbook
-publication. In [Totals](../../knowledge/research-table.md#reconcile-totals)
+publication. In [Totals](../../capabilities/knowledge/research-table.md#reconcile-totals)
 start with six Yes answers. Investigate blanks separately. Replace a new
 poem with a retitled one from a second chapbook. Open the seven records
 and verify them against the books. Keep [Poetry Marketplace](https://poetrymarketplace.com/help/poets/your-desk/manuscript-and-acknowledgments)
@@ -379,7 +379,7 @@ and communication, with a two-hour cap per tester. Which size still needs
 evidence after changing the target?
 
 In a Research table give each tester an anonymous row, with choices for Size
-and Stitches per 10 cm after blocking. [Group stitches by size](../../knowledge/research-table.md#reconcile-totals).
+and Stitches per 10 cm after blocking. [Group stitches by size](../../capabilities/knowledge/research-table.md#reconcile-totals).
 Try S at 18 twice, M at 20 and L unknown. No one tried XL. Start with
 a target of 18. Then change it to 20 and add the L result of 20. S has
 two returns but neither now matches. Check XL against the list of planned
@@ -433,7 +433,7 @@ establish that a replacement changed hands.
 
 Try the [two invented claims](../../../examples/opportunities/follow-up/README.md#a-corrected-convention-pickup)
 with a seller who handles repeat requests. Keep proof in the original
-channel. Use [Totals](../../knowledge/research-table.md#compare-two-fields-in-each-record)
+channel. Use [Totals](../../capabilities/knowledge/research-table.md#compare-two-fields-in-each-record)
 to compare what the offer promised with what the buyer reports.
 Check the show before filling a blank. Both buyers report a card.
 Only A warrants a folder check. Keep the original thread if it

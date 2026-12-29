@@ -54,7 +54,7 @@ The optional `filters` array admits up to 16 exact selections. Each names an act
 `schema:Book`-only list by `node`, a `property` of `schema:keywords` or `schema:genre`, and the `scheme`
 and `concept` UUIDs. The list retains its
 configured type, predicate and ordering. All refinements combine with AND. The caller must still enforce the
-current definition release and source access. See [Books discovery](../../docs/catalogue/book-discovery-queries.md#a-bounded-native-page).
+current definition release and source access. See [Books discovery](../../docs/capabilities/catalogue/book-discovery-queries.md#a-bounded-native-page).
 
 ### Read and output limits
 

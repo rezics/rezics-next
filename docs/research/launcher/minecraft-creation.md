@@ -1,11 +1,11 @@
 # Creating a Minecraft Java instance in a game library
 
-[Current contract](../../launcher/minecraft.md)
+[Current contract](../../capabilities/launcher/minecraft.md)
 
 A player adding a game from a collection can start with a clean instance or a pack with its own requirements.
 What can the Launcher decide on the player's behalf, and which decisions need an explicit choice?
 
-The [Minecraft contract](../../launcher/minecraft.md) owns the supported configurations and verification rules.
+The [Minecraft contract](../../capabilities/launcher/minecraft.md) owns the supported configurations and verification rules.
 This note complements the [maturity study](minecraft-repair.md) with a source review of the
 player's first choices on 2026-12-12. The two repositories were shallow-cloned without a working tree.
 Inspection used Git tree and blob reads. No upstream programs were run, and no code, artwork or UI text

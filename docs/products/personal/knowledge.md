@@ -587,7 +587,7 @@ Keep either copy private. The selected page titles, written text and
 labels can still identify people or a project. Closing the dialog clears
 the selection. It cannot remove a copy you already made.
 
-Use a [native backup](../../knowledge/references.md#restore-authoring-files)
+Use a [native backup](../../capabilities/knowledge/references.md#restore-authoring-files)
 when you need to restore writing. Only matching links within the selection
 travel as links. Other references become text. Expect losses in styles,
 tables and quotations. Attachments, spoilers, revision history and exact

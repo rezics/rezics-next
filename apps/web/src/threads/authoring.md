@@ -90,7 +90,7 @@ or missing session stops the read. The browser ranks up to four suggestions with
 text or selected Subjects. The sample cannot rule out duplicates.
 
 A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
-appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/catalogue/community.md#subject-discussion-and-questions)
+appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/capabilities/catalogue/community.md#subject-discussion-and-questions)
 with the current publication place selected for writing. The list still covers the Subject. Its native
 authoring advice determines whether the reader can ask. Answer status filters remain specific to places
 that supply those statuses.
@@ -209,7 +209,7 @@ A changed rating needs fresh consent.
 [Review themes](./review-theme-picker.tsx) and **Other ratings** share the row above the title.
 Theme search opens beside its button or in a phone sheet. The button shows the chosen names.
 Authors can inspect and change their choices in **Edit** after publication.
-The work's list shows [theme counts](../../../../docs/catalogue/community.md#review-themes).
+The work's list shows [theme counts](../../../../docs/capabilities/catalogue/community.md#review-themes).
 
 **Other ratings** offers saved answers from Global or a joined Realm. Changing the rating source keeps
 the publication destination unchanged. The source and question picker opens in a dialog. Dismiss it to
@@ -260,7 +260,7 @@ Open the latter directly to edit the saved opening or return to the book.
 
 ## Maintaining an editorial review summary
 
-Open the [summary Post](../../../../docs/catalogue/community.md#editorial-review-summaries) for editing, resume its
+Open the [summary Post](../../../../docs/capabilities/catalogue/community.md#editorial-review-summaries) for editing, resume its
 account draft or start a discussion with one Subject. **Check review sources** uses that Subject and the
 actual Global or Realm publication place. It makes no request until opened. Changing the draft body or place
 retires the report. The check works independently of whether the Post appears on the Subject page.
@@ -306,7 +306,7 @@ for this reader. Keep withheld or deleted text out of inspection and recovery. C
 the prepared submission. Editing or retrying still uses the exact original destination. A later change to
 the visible selection cannot silently redirect a submitted command.
 
-A reply starts with the [quick reply controls](../../../../docs/editor.md#complete-authoring). **Aa** reveals
+A reply starts with the [quick reply controls](../../../../docs/capabilities/creation/editor.md#complete-authoring). **Aa** reveals
 formatting and **Full editor** opens the writing workspace in place. Keep the same reply target, draft,
 attachments and send action through every mode. A refusal retains the current mode and writing. A confirmed
 send that clears the draft returns to quick reply. New discussions and reviews start in the full workspace.

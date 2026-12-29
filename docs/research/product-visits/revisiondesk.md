@@ -1,6 +1,6 @@
 # Can an owner recover one instruction from a shared note?
 
-[Current contract](../../knowledge/objects.md#native-first-loop-contract)
+[Current contract](../../capabilities/knowledge/objects.md#native-first-loop-contract)
 
 **Use Notes when an owner wants one earlier paragraph back in a private draft.**
 Keep a file recovery tool for a deleted local file. Keep an editorial record

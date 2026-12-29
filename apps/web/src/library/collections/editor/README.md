@@ -38,7 +38,7 @@ pin at the end or the Pinned Collections heading after the last removal. A reade
 another control while waiting keeps that control.
 
 In Library, row, preview heading and curated pin links carry the admitted My collections title, layout and cursor.
-[My lists](../../../../../../docs/library/collections.md#lists-in-web) reuses this directory with a narrower return.
+[My lists](../../../../../../docs/capabilities/library/collections.md#lists-in-web) reuses this directory with a narrower return.
 Keep a title search and its cursor in the current viewer's tab. For an unfiltered page allow only the
 same-locale My lists path, layout and cursor. Opening a new list binds its confirmed ID to this visit.
 Wait for fresh directory rows before restoring focus. A deliberate visit to Library starts there without

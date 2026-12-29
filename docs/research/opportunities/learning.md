@@ -1,11 +1,11 @@
 # When does someone need the original words again?
 
-[Current contract](../../opportunities.md#discovery)
+[Current contract](../../products/opportunities.md#discovery)
 
 Start with a second visit that could expose a mistake. Did the grant writer reuse last
 year's headcount? Did the marker see the prompt that actually produced the answer?
-These are uses of the [existing workspaces](../../product-entries.md). The links below
-identify source paths and limits, without establishing [public availability](../../scope.md#what-a-release-promises).
+These are uses of the [existing workspaces](../../products/entries.md). The links below
+identify source paths and limits, without establishing [public availability](../../products/scope.md#what-a-release-promises).
 A request documents one person's problem. A course or form establishes a task.
 Each trial asks whether the practitioner or their organization has reason to return
 and pay. Neither outcome is verified. Dollar prices are US examples checked in December 2026.
@@ -21,7 +21,7 @@ Names and URLs can survive aliases. Keep the original private.
 **Combine.** [NUS](https://fass.nus.edu.sg/globalstudies/wp-content/uploads/sites/27/2025/09/HT-Gen-AI-Usage-Declaration-Template-rev-Sept-2025.pdf#page=2)
 asks for separate prompts, outputs and use in specified cases. [UTM](https://comp.utm.my/psm/wp-content/uploads/sites/2566/2026/10/AI-Usage-Declaration-Form_FC.pdf#page=3)
 also asks for dates and revisions. For an assignment allowing AI, [choose exchanges](../../products/personal/conversations.md#take-a-text-excerpt),
-inspect the TXT and [open a private table](../../knowledge/research-table.md#keep-a-working-table)
+inspect the TXT and [open a private table](../../capabilities/knowledge/research-table.md#keep-a-working-table)
 with the [AI use example](../../../examples/opportunities/ai-use.research-table.json).
 For native JSON, [generate a private TXT and table together](../../../examples/conversations/README.md#prepare-an-ai-use-appendix)
 from explicit message IDs. The command numbers only included messages and records
@@ -161,7 +161,7 @@ independent archival proof. Capture times cannot date the edit.
 ## Which previous work is safe to reuse?
 
 Use [Notes](../../../apps/web/src/routes/knowledge/index.tsx) at `/knowledge`.
-Account memos and notebook revisions need the appropriate grants. A [research table](../../knowledge/research-table.md#keep-a-working-table)
+Account memos and notebook revisions need the appropriate grants. A [research table](../../capabilities/knowledge/research-table.md#keep-a-working-table)
 at `/knowledge?view=table` can stay on a trusted device. Guest tables share the browser
 profile. Keep a private backup. Each table holds up to 200 rows.
 
@@ -208,8 +208,8 @@ already extracts contributions from Git commits.
 **Direct.** A [conference author](https://www.reddit.com/r/PhD/comments/i95bmp/) was advised
 to make a spreadsheet after rejection. Give each numbered point its own row. Store reviewer
 and point as text, the reply as Finding and the revised page as a separate field.
-[Filter for missing answers](../../knowledge/research-table.md#find-incomplete-sources)
-and [match a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+[Filter for missing answers](../../capabilities/knowledge/research-table.md#find-incomplete-sources)
+and [match a revised CSV](../../capabilities/knowledge/research-table.md#compare-a-revised-spreadsheet)
 by reviewer and point within one round. Test a second pass with two comments numbered 3.
 Reject if one reply overwrites the other. Blank imports keep old values. Live coauthor editing
 belongs in the existing shared sheet.
@@ -217,9 +217,9 @@ belongs in the existing shared sheet.
 ### Remember a search that found no ancestor
 
 **Direct.** [This FamilySearch research log guide](https://cms-b-assets.familysearch.org/01/25/c00a060d4c78a32196e4c0fd5917/research-logs-2021-koford.pdf#page=1)
-asks genealogists to keep unsuccessful searches. [Define fields](../../knowledge/research-table.md#ask-a-question-about-each-source)
+asks genealogists to keep unsuccessful searches. [Define fields](../../capabilities/knowledge/research-table.md#ask-a-question-about-each-source)
 for register, years, spelling and hits. Enter zero for an unsuccessful search and leave an
-unsearched register blank. [Review missing counts](../../knowledge/research-table.md#find-incomplete-sources)
+unsearched register blank. [Review missing counts](../../capabilities/knowledge/research-table.md#find-incomplete-sources)
 before the next archive visit. Would a professional researcher avoid paying for a repeat
 lookup while still pursuing an unchecked spelling? Zero only describes the search performed.
 
@@ -227,7 +227,7 @@ lookup while still pursuing an unchecked spelling? Zero only describes the searc
 
 **Direct.** A [technical writer](https://www.reddit.com/r/technicalwriting/comments/xqdutn/)
 wanted to avoid editing six bulletins among 300 Word files. With bulletins already citing
-a saved Notes passage, a publications editor can [inspect backlinks](../../knowledge/references.md#check-and-repair-a-passage)
+a saved Notes passage, a publications editor can [inspect backlinks](../../capabilities/knowledge/references.md#check-and-repair-a-passage)
 one owned notebook at a time. Check live links separately. Try a changed date with three
 references and an unlinked paste. Only linked cases surface here. Repair changes the reference alone.
 Rule out this use when the buyer needs automatic propagation to Word or PDF.
@@ -283,7 +283,7 @@ offers full-text search and archiving. If the reader only wants the page, compar
 When both papers already cite REZICS editions, use
 [Cite → Check & export → BibLaTeX](../../products/knowledge/cite.md#write-with-pandoc-and-biblatex).
 Copy the Pandoc citation for each passage and download the bibliography.
-Two pages of one edition should share a [stable key](../../catalogue/overview.md#stable-passage-keys-for-pandoc).
+Two pages of one edition should share a [stable key](../../capabilities/catalogue/overview.md#stable-passage-keys-for-pandoc).
 A different edition with the same ISBN needs a different key.
 
 Repeat in the coauthor's project. Check the rendered page numbers and any custom roles.
@@ -309,12 +309,12 @@ needs a lossless round trip of article and chapter metadata.
 searched several vaults manually after forgetting where a note belonged.
 [Another user](https://forum.obsidian.md/t/search-across-vaults/35486) wanted to keep
 the vaults separate. In Notes choose **Your notebooks → Find text**.
-Use [one phrase within a paragraph](../../knowledge/outline.md#find-text-in-saved-pages).
+Use [one phrase within a paragraph](../../capabilities/knowledge/outline.md#find-text-in-saved-pages).
 Continue past an empty group. Compare notebook names, references and the surrounding text.
 
 For a handover, put the old and new instructions under the same title in different
 owned notebooks. Have the author reopen the right wording after an edit.
-[Find page](../../knowledge/outline.md#find-a-live-page-by-title) helps when only the title
+[Find page](../../capabilities/knowledge/outline.md#find-a-live-page-by-title) helps when only the title
 is known. Search reads current saved text. Media, local drafts and earlier revisions need
 another route. Keep the operating system's search for a collection of local files.
 
@@ -324,11 +324,11 @@ another route. Keep the operating system's search for a collection of local file
 
 **Direct.** [An editor reports identical article titles across issues](https://forums.zotero.org/discussion/123761/zotero-mislabels-same-title-articles-as-duplicates-a-cv-fix).
 [Airtable](https://support.airtable.com/articles/2534579068-dedupe-extension) can match
-multiple fields. For a small [CSV](../../knowledge/research-table.md#bring-in-a-spreadsheet)
+multiple fields. For a small [CSV](../../capabilities/knowledge/research-table.md#bring-in-a-spreadsheet)
 from one journal, put the title in Title and a complete volume and issue code in one
 text property. Keep the page in Source.
 
-In [Totals](../../knowledge/research-table.md#find-repeated-text), compare Title alone with
+In [Totals](../../capabilities/knowledge/research-table.md#find-repeated-text), compare Title alone with
 Title plus issue. Inspect blank issues separately. Bring back next month's recurring
 column and an actual second entry in the old issue. Both old records should be available
 to inspect. Compare pages and credited authors before changing either. Even the same
@@ -452,7 +452,7 @@ block is cited. Use [Taguette](https://www.taguette.org/about.html) to code a lo
 **Direct.** About four in ten pupils in [one Japanese class](https://www.nits.go.jp/jisedai/achievement/jirei/jirei75.html)
 reported difficulty justifying a reading from the text. A teacher can prepare
 a discussion privately. From **Library → Continue → Account bookmarks**,
-add one readable hosted passage twice to a [reading report](../../library/passage-notebook.md#reading-report).
+add one readable hosted passage twice to a [reading report](../../capabilities/library/passage-notebook.md#reading-report).
 Choose **Include my comment** on each to explain how the same farewell
 could be a threat or a promise. Preview and save as a private memo.
 Next lesson open each numbered reference in Reader. Both should return to
@@ -580,7 +580,7 @@ documents two live pages giving 3:25 and 3:30 as closing time. Its
 [operator](https://everythingmorgantown.org/about/) pays the running costs.
 Automated link checks cannot settle the discrepancy.
 
-Try a [Research table](../../knowledge/research-table.md#keep-a-working-table)
+Try a [Research table](../../capabilities/knowledge/research-table.md#keep-a-working-table)
 with one full URL per row. In the [source example](../../../examples/opportunities/README.md#recheck-the-sources-behind-a-decision)
 keep the competing facts in Finding. Mark both for review. Give one a date.
 Tomorrow check **Next checks** and **Set a date**. Can a substitute recover

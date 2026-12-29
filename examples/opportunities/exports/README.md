@@ -51,7 +51,7 @@ No address is followed. Review the actual episode and the cohost's save options 
 
 ## Check saved labels
 
-Download two complete [private Library exports](../../../docs/library/export.md) from the same
+Download two complete [private Library exports](../../../docs/capabilities/library/export.md) from the same
 account. Use the exact Subject IDs for the editions or platform releases under review.
 
 ```sh

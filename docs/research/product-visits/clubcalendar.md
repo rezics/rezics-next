@@ -1,6 +1,6 @@
 # Which reading moved in my calendar?
 
-[Current contract](../../library/collections.md#reading-club-schedules)
+[Current contract](../../capabilities/library/collections.md#reading-club-schedules)
 
 Use **Reading dates** for a personal selection from one public guide. Keep a meeting
 organiser if an edit needs to reach everyone. A deadline file can take someone back

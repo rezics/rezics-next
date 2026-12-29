@@ -1,8 +1,8 @@
 # Who controls membership in a local game library?
 
-[Current contract](../../launcher/library.md#navigation)
+[Current contract](../../capabilities/launcher/library.md#navigation)
 
-Built-in filters, imported selections and user-maintained collections have different owners. [Launcher library](../../launcher/library.md)
+Built-in filters, imported selections and user-maintained collections have different owners. [Launcher library](../../capabilities/launcher/library.md)
 
 ## Who controls membership?
 

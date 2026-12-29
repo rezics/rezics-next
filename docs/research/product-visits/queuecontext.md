@@ -1,6 +1,6 @@
 # When a missing word reverses a letter
 
-[Current contract](../../feeds.md#search-subscribed-posts)
+[Current contract](../../capabilities/community/feeds.md#search-subscribed-posts)
 
 In **Author updates → Reading queue → All**, a subscriber looks for
 `bridge is open`. A dawn report says the opposite. Its author put the

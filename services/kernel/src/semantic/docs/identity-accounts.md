@@ -117,7 +117,7 @@ history-based permission. Do not compare authoritative T to a database cutoff or
 BACKLOG-ONLY vector. `readErasureStatus` reports open locator work as outstanding and overdue status under its
 existing `outstanding` reporting; this contract invents no callable or status field. An overdue held pass logs only
 the workflow id at error level, with no workflow inputs, personal data or locators. The Access
-[erasure-consumer policy](../../access/erasure-contract.md#erasure-consumers) and [account-erasure policy](../../../../../docs/deletion.md#account-erasure)
+[erasure-consumer policy](../../access/erasure-contract.md#erasure-consumers) and [account-erasure policy](../../../../../docs/capabilities/accounts/deletion.md#account-erasure)
 own the overdue duty: alert after 24 hours of database age and named platform resolution within 7 days after the
 alert, only after the owner handled the copy. These are cited owner-policy values, not Semantic constants. An alert,
 age or duty breach never clears the hold or certifies cleanup. Account/queue scoping remains a later option only

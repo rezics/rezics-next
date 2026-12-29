@@ -1,8 +1,8 @@
 # Who should see a follower count?
 
-[Current contract](../../library/private-follow-counts.md)
+[Current contract](../../capabilities/library/private-follow-counts.md)
 
-Compare the relation with its aggregate. A count can reveal membership even when the list of people stays private. [Follow counts](../../library/private-follow-counts.md) governs the REZICS result.
+Compare the relation with its aggregate. A count can reveal membership even when the list of people stays private. [Follow counts](../../capabilities/library/private-follow-counts.md) governs the REZICS result.
 
 ## Survey: twenty products
 

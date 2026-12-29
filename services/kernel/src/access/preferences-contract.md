@@ -68,7 +68,7 @@ records. Each record has its own revision and uses dedicated application permiss
     a locator stores no results, cursor, filters or rights. It does not follow the Zone.
   - Each `searchFeeds` entry stores a UUID, title, sidebar pin and serialized Search query of up to
     4096 characters. Queries must be distinct. A continuation cannot be part of the saved predicate.
-  - Optional [authorUpdates](../../../../docs/feeds.md#author-updates) stores up to 16 unique
+  - Optional [authorUpdates](../../../../docs/capabilities/community/feeds.md#author-updates) stores up to 16 unique
     account UUIDs in subscription order. Each record has `accountId` and an optional `threadId`
     for the reader’s chosen place. Neither key proves attribution or access. Removing one record
     drops its place and leaves follows, notifications and other subscriptions unchanged.
@@ -92,7 +92,7 @@ records. Each record has its own revision and uses dedicated application permiss
     phrases in increments of five from 5 to 95. Optional `weights` sets `position`, `more`, `less`,
     `affinity` and `variety` to integers from 0 to 100. The two native streams, eight presets,
     saved `feeds` and mixes are the only valid tuning targets. The browser owns
-    [tuning and session history](../../../../docs/feeds.md#how-ranking-works-today).
+    [tuning and session history](../../../../docs/capabilities/community/feeds.md#how-ranking-works-today).
   - The [shared validator](sidebar-settings.ts) caps the layout at 48 KiB of compact UTF-8 JSON.
     The database allows 64 KiB for PostgreSQL's JSONB text representation including separator spaces.
 
@@ -204,7 +204,7 @@ at the actual recipient notice commit, using current native recipient preference
 current resource Access. Content retains delivery and must durably preserve suppression/replay; separate helper
 and Access reads plus deduplicating insertion do not alone establish this race outcome. Required moderation,
 report and appeal outcomes are independent of optional toggles. Optional off affects future optional sends,
-not old inbox entries, content authority or follows. See [notification decisions](../../../../docs/accounts/preferences.md#notification-decisions).
+not old inbox entries, content authority or follows. See [notification decisions](../../../../docs/capabilities/accounts/preferences.md#notification-decisions).
 
 Preserve the effective map, default, null reset, shared version and replay rules. Distinguish an
 ambiguous save from a confirmed save and unavailable unread data from zero. Keep session and CSRF

@@ -115,10 +115,10 @@ leaving the page. If you cancel, request the file again.
   Keep `rezics-film-progress.json` and the original CSV. Reopen both under the same
   account and check suggested matches before saving any viewing. For episodes,
   open the tracking session and save `rezics-episodes.json` from its checklist.
-  For [Bangumi](../../library/episode-progress.md#resume-bangumi-pairing), **Save pairing progress**
+  For [Bangumi](../../capabilities/library/episode-progress.md#resume-bangumi-pairing), **Save pairing progress**
   keeps confirmed pairs separately. Reopen the original Bangumi file first in the same session.
 - In **Copies → Check shelf**, choose **Save observations to a file → Download observations**.
-  Open `rezics-shelf.json` under the same account to [recheck the shelf](../../library/copies.md#resume-from-a-shelf-file).
+  Open `rezics-shelf.json` under the same account to [recheck the shelf](../../capabilities/library/copies.md#resume-from-a-shelf-file).
   Earlier marks are suggestions. Move selections stay out of the file.
 - In [Fic](../personal/fic.md#take-your-records-with-you), choose **My shelf → Import and export**.
   Prepare each part and check that `rezics-fic.json`, then `rezics-fic-2.json` and any further
@@ -160,7 +160,7 @@ leaving the page. If you cancel, request the file again.
 - To list up to 100 tracked entries, choose **Select entries → Export CSV** on your shelf.
   Check the columns, then **Download CSV**. Keep `rezics-shelf.csv` private. Import it
   as UTF-8 text with formulas disabled. If **Save** never opens, try a smaller selection.
-  The [shelf check file](../../library/copies.md#resume-from-a-shelf-file) keeps separate observations.
+  The [shelf check file](../../capabilities/library/copies.md#resume-from-a-shelf-file) keeps separate observations.
 - In **Rank**, choose **Review board** → **Download editable board**. Save
   `editable.rezics-board.json` privately. Use a different name in the Save dialog to keep
   an earlier copy. In another visit choose **Open board file** in Rank. The
@@ -176,14 +176,14 @@ outside the filter. Open it in a browser and choose **Export CSV**.
 
 ## Take dates and a reading list with you
 
-In [Loans → Calendar](../../library/loans.md#taking-due-dates-to-a-personal-calendar),
-check each loan reference even when the dates match. In [Reading dates](../../library/collections.md#a-calendar-for-selected-readings),
+In [Loans → Calendar](../../capabilities/library/loans.md#taking-due-dates-to-a-personal-calendar),
+check each loan reference even when the dates match. In [Reading dates](../../capabilities/library/collections.md#a-calendar-for-selected-readings),
 use **Review plan** for several readings. The first date names the file.
 For a Realm, include the meetings you want in the agenda on **About**.
 Save the `.ics` file and choose a private calendar when importing it. If a due date
 or meeting changes, check the earlier entry yourself. The file cannot update it.
 
-Choose **Download Markdown** for a [complete public list](../../library/portability.md#collection-exports)
+Choose **Download Markdown** for a [complete public list](../../capabilities/library/portability.md#collection-exports)
 when you want title links without notes. In Research use the public citation list
 to keep the precise revisions and locations. Check the saved file before leaving.
 

@@ -6,7 +6,7 @@ Realm. The server selects the Context. A successful response must describe the s
 metadata, Subject, links and session.
 
 The suite has **21 cases**. Thirteen check the result for a given state. Eight change authority while a
-request is running. The [catalogue contract](../../../../docs/catalogue/context.md#realm-context)
+request is running. The [catalogue contract](../../../../docs/capabilities/catalogue/context.md#realm-context)
 owns the public response and the distinction between a reading and other Realm populations.
 
 ## Fixture and authority
@@ -108,5 +108,5 @@ Keep the [16-read and 128-slot limits](../../../../packages/composition/src/read
 workers and original deadline. Reserve the closing Subject read. Include opening and closing Realm,
 publication and Context checks when measuring cost. The trace above counts Subject and links requests
 only. It cannot establish total database work, growth at scale, deployment status or acceptance of
-[other populations](../../../../docs/catalogue/context.md#native-acceptance-and-ownership) such as
+[other populations](../../../../docs/capabilities/catalogue/context.md#native-acceptance-and-ownership) such as
 ratings, reviews, discussions and Library lists.
