@@ -971,19 +971,43 @@ test('a removed personal result with equal values requires a new admitted bounde
 test('the reply composer shows the selected post excerpt and author without a profile link', async () => {
   const threadId = id(129);
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
+  const { withShelfAdvice } = await import('../src/settings/preferences');
+  const preferences = spyOn(await import('../src/settings/actions'), 'readSettingsPage').mockResolvedValue({
+    signedIn: true,
+    accountId: viewerId,
+    securityHref: null,
+    preferences: withShelfAdvice({ spoilerLevel: 0, suitability: 'blur', shelf: {}, version: 1 }),
+  });
   try {
     await page.settlePage(0, pageWithReply(threadId));
     await page.settlePersonal(0, personalFor(threadId, id(45)));
+    const editor = () => page.host.querySelector('#reply .ProseMirror[contenteditable="true"]');
+    await until(() => !!editor(), 'the prepared reply editor');
+    const prepared = editor();
+    const composer = page.host.querySelector(`section[aria-label="${m.thread_reply_label()}"]`);
+    expect(composer?.getAttribute('aria-hidden')).toBe('true');
+    expect(preferences).not.toHaveBeenCalled();
     const reply = page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
     expect(reply?.disabled).toBe(false);
     await act(async () => reply!.click());
-    const composer = page.host.querySelector(`section[aria-label="${m.thread_reply_label()}"]`);
+    expect(preferences).toHaveBeenCalledTimes(1);
     const context = composer?.querySelector('[data-slot="reply-context"]');
     expect(context?.textContent).toContain('Private reply body disclosure');
     expect(context?.textContent).toContain(privateAuthor.displayName);
     expect(context?.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(45)}`);
     expect(context?.querySelector('a[href*="/@"]')).toBeNull();
+
+    const minimize = [...composer!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === m.thread_reply_minimize(),
+    );
+    await act(async () => minimize!.click());
+    expect(composer?.getAttribute('aria-hidden')).toBe('true');
+    await act(async () => page.host.querySelector<HTMLButtonElement>('[data-slot="thread-reply-entry"]')!.click());
+    expect(composer?.getAttribute('aria-hidden')).toBe('false');
+    expect(editor()).toBe(prepared);
+    expect(preferences).toHaveBeenCalledTimes(1);
   } finally {
+    preferences.mockRestore();
     await page.dispose();
   }
 });
