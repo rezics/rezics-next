@@ -105,6 +105,7 @@ export function ClaimManagement({
   const summary = useRef<HTMLHeadingElement | null>(null);
   const editor = useRef<HTMLFormElement | null>(null);
   const active = useRef<AbortController | null>(null);
+  useEffect(() => summary.current?.focus(), []);
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
     if (choice) editor.current?.querySelector<HTMLElement>('input,textarea,button')?.focus();
@@ -120,7 +121,8 @@ export function ClaimManagement({
     enabled: personalRead.enabled && subject === viewerId,
   });
   const page = query.isError ? undefined : query.data;
-  if (subject !== viewerId || page === null) return null;
+  if (subject !== viewerId) return null;
+  if (page === null) return <p role="alert">{m.av_denied()}</p>;
   const editable = !!csrfToken && !query.isFetching && !command && state !== 'busy';
   function choose(next: Choice, trigger: HTMLButtonElement) {
     origin.current = trigger;
@@ -196,10 +198,13 @@ export function ClaimManagement({
       }}
     >
       {choice.action !== 'create' && (
-        <p className="font-medium">
-          <bdi>{choice.row.label ?? m.av_subject_unavailable()}</bdi> ·{' '}
-          <ResourceIdentifier value={choice.row.subjectId} />
-        </p>
+        <div>
+          <p className="font-medium">
+            <bdi>{choice.row.label ?? m.av_subject_unavailable()}</bdi> ·{' '}
+            <ResourceIdentifier value={choice.row.subjectId} peers={page?.claims.map((item) => item.subjectId)} />
+          </p>
+          <p className="text-sm text-muted-foreground">{claimDescription(choice.row)}</p>
+        </div>
       )}
       {name && (
         <Field>
@@ -253,22 +258,39 @@ export function ClaimManagement({
   return (
     <section className="min-w-0 border-t pt-4" aria-labelledby="agent-claims-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="sr-only" ref={summary} tabIndex={-1} id="agent-claims-title">
+        <h2 className="text-lg font-medium" ref={summary} tabIndex={-1} id="agent-claims-title">
           {m.agentclaim_links()}
         </h2>
-        {!review && accountId === viewerId && operations.includes('account.create_pen_name') && (
+        <div className="flex flex-wrap gap-2">
           <Button
             className="ui-control"
-            variant="outline"
-            disabled={!editable || !!choice}
-            onClick={(event) => choose({ action: 'create' }, event.currentTarget)}
+            variant="ghost"
+            disabled={query.isFetching || !!choice}
+            onClick={() => {
+              setState('idle');
+              void query.refetch();
+            }}
           >
-            {m.agentclaim_add()}
+            {m.av_refresh()}
           </Button>
-        )}
+          {!review && accountId === viewerId && operations.includes('account.create_pen_name') && (
+            <Button
+              className="ui-control"
+              variant="outline"
+              disabled={!editable || !!choice}
+              onClick={(event) => choose({ action: 'create' }, event.currentTarget)}
+            >
+              {m.agentclaim_add()}
+            </Button>
+          )}
+        </div>
       </div>
       {state === 'accepted' && <p role="status">{m.agentclaim_saved()}</p>}
-      {state === 'conflict' && <p role="alert">{m.av_conflict()}</p>}
+      {state === 'conflict' && (
+        <p role="alert" className="my-3 text-sm font-medium">
+          {m.agentclaim_conflict()}
+        </p>
+      )}
       {(name || (editingId && !page?.claims.some((row) => row.id === editingId))) && form}
       {query.isError ? (
         <p role="alert">
@@ -292,7 +314,11 @@ export function ClaimManagement({
             if (review && permits(row, 'account.revoke_agent_claim')) actions.push({ action: 'revoke', row });
             return (
               <li key={row.id} className="py-3">
-                <div className="grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div
+                  className={
+                    editingId === row.id ? 'hidden' : 'grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'
+                  }
+                >
                   <div className="min-w-0">
                     <a
                       className="ui-control inline-flex items-center font-medium underline underline-offset-4"

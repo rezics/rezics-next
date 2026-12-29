@@ -250,6 +250,7 @@
   "agentclaim_add": "Ajouter un pseudonyme",
   "agentclaim_choose": "Choisissez le compte pour cette demande",
   "agentclaim_claim": "Revendiquer ou représenter cette fiche",
+  "agentclaim_conflict": "Ce lien a changé. Vérifiez son état actuel avant de vous prononcer à nouveau.",
   "agentclaim_create_help": "Crée une nouvelle fiche. Le nom sera visible. Le lien avec ce compte restera privé.",
   "agentclaim_empty": "Aucun nom lié sur cette page.",
   "agentclaim_hide": "Rendre privé",

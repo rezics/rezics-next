@@ -1,4 +1,4 @@
-import { setFakeAgentClaims, setPublishedExample } from '../../../kernel/fake/verification';
+import { hideExampleAgain, setFakeAgentClaims, setPublishedExample } from '../../../kernel/fake/verification';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -115,6 +115,28 @@ export const PenNames: Story = {
     };
   },
   render: applicant,
+};
+export const ChangedLink: Story = {
+  beforeEach: () => {
+    const reset = selectVerificationStory('applicant');
+    setFakeAgentClaims(1);
+    return () => {
+      setFakeAgentClaims(0);
+      reset();
+    };
+  },
+  render: applicant,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.agentclaim_links() }));
+    await userEvent.click(await view.findByRole('button', { name: m.agentclaim_publish() }));
+    const editor = (await view.findByText(m.agentclaim_publish_help())).closest('form')!;
+    hideExampleAgain();
+    await userEvent.click(within(editor).getByRole('button', { name: m.agentclaim_publish() }));
+    await expect(await view.findByText(m.agentclaim_conflict())).toBeVisible();
+    await expect(view.queryByText(m.agentclaim_publish_help())).toBeNull();
+    await expect(view.queryByRole('button', { name: m.agentclaim_hide() })).toBeNull();
+  },
 };
 export const LaterNamesake: Story = {
   beforeEach: () => {

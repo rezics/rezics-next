@@ -250,6 +250,7 @@
   "agentclaim_add": "ペンネームを追加",
   "agentclaim_choose": "申請するアカウントを選択",
   "agentclaim_claim": "本人または代理人として申請",
+  "agentclaim_conflict": "関連付けが変更されました。現在の状態を確認してから、もう一度操作してください。",
   "agentclaim_create_help": "新しい目録項目を作成します。名前は公開されますが、このアカウントとの関連は非公開です。",
   "agentclaim_empty": "このページに関連付けられた名前はありません。",
   "agentclaim_hide": "非公開にする",

@@ -250,6 +250,7 @@
   "agentclaim_add": "Add a pen name",
   "agentclaim_choose": "Choose the account for this request",
   "agentclaim_claim": "Claim or represent this entry",
+  "agentclaim_conflict": "This link changed. Check its current status before deciding again.",
   "agentclaim_create_help": "Creates a new catalogue entry. Readers can see the name. The link to this account stays private.",
   "agentclaim_empty": "No linked names on this page.",
   "agentclaim_hide": "Make private",

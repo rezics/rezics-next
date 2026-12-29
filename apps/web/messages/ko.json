@@ -250,6 +250,7 @@
   "agentclaim_add": "필명 추가",
   "agentclaim_choose": "신청할 계정 선택",
   "agentclaim_claim": "본인 또는 대리인 인증 신청",
+  "agentclaim_conflict": "연결이 변경되었습니다. 현재 상태를 확인한 후 다시 결정하세요.",
   "agentclaim_create_help": "새 목록 항목을 만듭니다. 이름은 공개되며 이 계정과의 연결은 비공개로 유지됩니다.",
   "agentclaim_empty": "이 페이지에 연결된 이름이 없습니다.",
   "agentclaim_hide": "비공개로 전환",

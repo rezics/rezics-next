@@ -482,7 +482,11 @@ function AccountVerificationPageViewContent({
   const reviewClaims =
     reviewer && viewerId !== accountId && operations.includes('verification_request.list_agent_claims');
   const editing = viewerId && applying && value?.canRequest;
-  const manageAvailable = viewerId && (reviewClaims || operations.includes('account.list_agent_claims'));
+  const manageAvailable =
+    viewerId &&
+    (reviewClaims ||
+      ((viewerId === accountId || latest.state === 'ready') && operations.includes('account.list_agent_claims')));
+  const showClaims = !!manageAvailable && managing && !editing;
   const privateVisible = latest.state === 'ready' || reviewer;
   return (
     <VerificationDecisions operation={operation} authorized={authorized}>
@@ -497,8 +501,14 @@ function AccountVerificationPageViewContent({
             <AccountReference account={null} />
           )}
           {!editing && (
-            <Button className={verificationButtonClass} type="button" variant="outline" onClick={refresh}>
-              {m.av_refresh()}
+            <Button
+              className={verificationButtonClass}
+              type="button"
+              variant="outline"
+              disabled={editingClaim}
+              onClick={showClaims ? () => setManaging(false) : refresh}
+            >
+              {showClaims ? m.av_status_title() : m.av_refresh()}
             </Button>
           )}
         </div>
@@ -513,6 +523,15 @@ function AccountVerificationPageViewContent({
               setApplying(false);
               refresh();
             }}
+          />
+        ) : showClaims && viewerId ? (
+          <ClaimManagement
+            onEditing={setEditingClaim}
+            review={reviewClaims}
+            key={'links:' + accountId + reviewClaims}
+            accountId={accountId}
+            viewerId={viewerId}
+            operations={operations}
           />
         ) : (
           <>
@@ -530,25 +549,14 @@ function AccountVerificationPageViewContent({
               {manageAvailable && (
                 <Button
                   className="ui-control"
-                  variant={managing ? 'secondary' : 'outline'}
-                  disabled={editingClaim}
-                  aria-expanded={managing}
-                  onClick={() => setManaging(!managing)}
+                  variant="outline"
+                  disabled={operation.busy || !!operation.attempt}
+                  onClick={() => setManaging(true)}
                 >
                   {m.agentclaim_links()}
                 </Button>
               )}
             </div>
-            {manageAvailable && viewerId && managing && (
-              <ClaimManagement
-                onEditing={setEditingClaim}
-                review={reviewClaims}
-                key={'links:' + accountId + reviewClaims}
-                accountId={accountId}
-                viewerId={viewerId}
-                operations={operations}
-              />
-            )}
             {privateVisible && (operation.result || operation.attempt) && (
               <OperationFeedback
                 operation={operation}

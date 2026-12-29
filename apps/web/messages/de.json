@@ -250,6 +250,7 @@
   "agentclaim_add": "Pseudonym hinzufügen",
   "agentclaim_choose": "Konto für diese Anfrage wählen",
   "agentclaim_claim": "Eintrag für mich oder als Vertretung bestätigen",
+  "agentclaim_conflict": "Die Verknüpfung wurde geändert. Prüfe den aktuellen Stand, bevor du erneut entscheidest.",
   "agentclaim_create_help": "Erstellt einen neuen Katalogeintrag. Der Name ist sichtbar. Die Verbindung zu diesem Konto bleibt privat.",
   "agentclaim_empty": "Keine verknüpften Namen auf dieser Seite.",
   "agentclaim_hide": "Auf privat setzen",

@@ -250,6 +250,7 @@
   "agentclaim_add": "添加笔名",
   "agentclaim_choose": "选择发起申请的账号",
   "agentclaim_claim": "认领条目或申请代表认证",
+  "agentclaim_conflict": "此关联已更改。请查看最新状态，再决定是否继续。",
   "agentclaim_create_help": "将新建目录条目。读者可以看到笔名，与此账号的关联保持私密。",
   "agentclaim_empty": "本页没有关联的名称。",
   "agentclaim_hide": "隐藏关联",

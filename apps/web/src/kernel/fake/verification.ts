@@ -156,6 +156,12 @@ export function setPublishedExample(accountId: string) {
   rows[0]!.visibility = 'public';
   rows[1]!.label = 'Private name';
 }
+/** The owner published the link in another tab, then hid it again. */
+export function hideExampleAgain() {
+  const row = claimRows?.[0];
+  if (!row || row.visibility !== 'private') throw new Error('Open a private link before changing it');
+  row.visibilityRevision = String(BigInt(row.visibilityRevision) + 2n);
+}
 function examples(accountId: string) {
   return (claimRows ??= Array.from({ length: penCount }, (_, index) =>
     exampleClaim(accountId, index === 0 || index === penCount - 1 ? 'Kaoru' : 'River Atlas ' + (index + 1), index),

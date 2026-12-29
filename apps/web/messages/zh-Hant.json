@@ -250,6 +250,7 @@
   "agentclaim_add": "新增筆名",
   "agentclaim_choose": "選擇提出申請的帳號",
   "agentclaim_claim": "認領條目或申請代表認證",
+  "agentclaim_conflict": "此關聯已變更。請查看最新狀態，再決定是否繼續。",
   "agentclaim_create_help": "將建立新的目錄條目。讀者可以看到筆名，與此帳號的關聯保持私密。",
   "agentclaim_empty": "本頁沒有關聯的名稱。",
   "agentclaim_hide": "隱藏關聯",

@@ -250,6 +250,7 @@
   "agentclaim_add": "Añadir seudónimo",
   "agentclaim_choose": "Elige la cuenta para esta solicitud",
   "agentclaim_claim": "Reclamar o representar esta ficha",
+  "agentclaim_conflict": "El vínculo ha cambiado. Comprueba su estado actual antes de volver a decidir.",
   "agentclaim_create_help": "Crea una ficha nueva. El nombre será visible y el vínculo con esta cuenta seguirá siendo privado.",
   "agentclaim_empty": "No hay nombres vinculados en esta página.",
   "agentclaim_hide": "Hacer privado",
