@@ -89,6 +89,7 @@ import {
   parseCommandPhases,
   remoteCheckPhaseReceipt,
   remoteCheckPhaseReporter,
+  type PhysicalResourceReceipt,
   type TryOnce,
 } from './remote-check.ts';
 import { cleanTestEnvironment, isolateCheckSuite } from './test-support/check-environment.ts';
@@ -1078,9 +1079,18 @@ if (script.includes('/proc/loadavg')) {
   if (config.resources) {
     const host = address.slice(address.indexOf('@') + 1).replace(/\\.test$/, '');
     const run = readFileSync(dir + '/' + hostKey + '.run-id', 'utf8');
+    if (config.firstResourceReply) {
+      log({ kind: 'resource-read', slotHeld: slotHeld() });
+      if (count('resource-read') === 0) {
+        if (config.firstResourceReply === 'timeout') await Bun.sleep(10_000);
+        reply('resources', '{');
+        process.exit(0);
+      }
+    }
     reply('resources', JSON.stringify({ ...config.resources, host, run }));
   }
 } else if (script.includes('REMOTE_CHECK_PREPARED_INPUTS')) {
+  if (config.firstResourceReply) log({ kind: 'prepared-read' });
   if (!config.preparedInputs) process.exit(4);
   if (config.receiptWarning) console.error(config.receiptWarning);
   console.log(JSON.stringify(config.preparedInputs));
@@ -1170,9 +1180,10 @@ if (script.includes('/proc/loadavg')) {
         [stage + '/files/000.bin']: bytes.toString('base64') },
         present: [transport, stage + '/manifest.json', stage + '/files/000.bin'] });
     }
-    updateConfig({ returnedBytesFile, preparedInputs: { schema: 1, host, run: physicalRun,
-      sourceSha256: config.treeSource, manifestSha256: 'a'.repeat(64), fileCount: 1, totalBytes: 12 } });
+    updateConfig({ returnedBytesFile });
   }
+  if (config.preparedSource) updateConfig({ preparedInputs: { schema: 1, host, run: runId,
+    sourceSha256: config.preparedSource, manifestSha256: 'a'.repeat(64), fileCount: 1, totalBytes: 12 } });
   if (runNumber < (config.transportFailures ?? 0)) {
     rmSync(statusFile, { force: true });
     process.exit(255);
@@ -1364,7 +1375,9 @@ type HostConfig = {
   receiptWarning?: string;
   stderrOnly?: 'stop' | 'cleanup' | 'lifetime';
   invalidProbeLine?: boolean;
-  resources?: ReturnType<typeof resourceClock>;
+  resources?: Omit<PhysicalResourceReceipt, 'host' | 'run'>;
+  firstResourceReply?: 'timeout' | 'malformed';
+  preparedSource?: string;
   retainedPreparationAbort?: boolean;
   stallHeartbeats?: boolean;
   slotReleaseExit?: number;
@@ -1455,7 +1468,6 @@ type HostConfig = {
   returnedFiles?: Record<string, string>;
   treeArtifact?: string;
   treeBundle?: string;
-  treeSource?: string;
   treeWrongRun?: boolean;
   treeCorrupt?: boolean;
   stallUpload?: boolean;
@@ -10354,7 +10366,7 @@ test.each(['complete', 'wrong-source', 'wrong-run', 'corrupt', 'missing', 'faile
       const physical = scenario({
         a: {
           treeBundle: bytes.toString('base64'),
-          treeSource: source.sourceSha256,
+          preparedSource: source.sourceSha256,
           treeWrongRun: mode === 'wrong-run',
           treeCorrupt: mode === 'corrupt',
           exit: mode === 'failed' || mode === 'consumer-failed' ? 23 : 0,
@@ -10421,7 +10433,7 @@ test.each(['direct', 'shell'] as const)(
       const source = await currentCheckSourceManifest(caller, [stage, PROFILE.transport]);
       const bytes = encodeOutputTree(producer, { host: 'a', run: 'template-run', sourceSha256: source.sourceSha256 });
       const physical = scenario({
-        a: { treeArtifact: physicalId, treeBundle: bytes.toString('base64'), treeSource: source.sourceSha256 },
+        a: { treeArtifact: physicalId, treeBundle: bytes.toString('base64'), preparedSource: source.sourceSha256 },
       });
       const result = await remote(
         physical.env,
@@ -11008,6 +11020,61 @@ test('real caller cancellation uses exact remote stop before releasing its lease
   expect(events[stopped]!.slotHeld).toBe(true);
   expect(slotMarkers(fixture.env, 'a')).toEqual([]);
 });
+
+for (const [firstResourceReply, name] of [
+  ['timeout', 'after a reaped timeout'],
+  ['malformed', 'rejects a malformed first reply'],
+] as const) {
+  test(`bound resource recovery ${name}`, async () => {
+    const directory = workspace();
+    const source = await currentCheckSourceManifest(directory);
+    const resources = {
+      ...resourceClock(),
+      cgroup: { path: '/fixture', device: 1, inode: 2, invocation: 'fixture' },
+    };
+    const fixture = scenario({
+      a: { available: 8e9, preparedSource: source.sourceSha256, resources, firstResourceReply },
+    });
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        '--eval',
+        `
+    import { remoteCheck, readHosts } from ${JSON.stringify(remoteCheck)};
+    const source = ${JSON.stringify(source)};
+    process.exitCode = await remoteCheck({
+      hosts: readHosts(process.env.KERNEL_CHECK_REMOTE), workspace: ${JSON.stringify(directory)},
+      command: ['true'], expectedSourceManifest: source, expectedSourceSha256: source.sourceSha256,
+      completed: value => console.log(JSON.stringify(value)),
+      settled: value => console.log(JSON.stringify(value)),
+    }, new AbortController().signal);
+  `,
+      ],
+      { env: fixture.env, stdout: 'pipe', stderr: 'pipe' },
+    );
+    const [code, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    expect(code, stderr).toBe(0);
+    const [completed, settlement] = stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(settlement.preparedInputs.sourceSha256).toBe(source.sourceSha256);
+    expect(settlement.cleanup.status).toBe('verified');
+    expect(completed).toEqual(settlement.native);
+    const retry = firstResourceReply === 'timeout';
+    expect(completed.resources).toEqual(retry ? { ...resources, host: 'a', run: settlement.run } : null);
+    const events = fixture.events();
+    expect(events.filter((event) => event.kind === 'resource-read').every((event) => !event.slotHeld)).toBe(true);
+    const steps = events
+      .map(({ kind }) => kind)
+      .filter((kind) => ['run', 'release', 'resource-read', 'prepared-read', 'cleanup'].includes(kind));
+    expect(steps).toEqual(['run', 'release', 'resource-read', 'prepared-read', ...(retry ? ['resource-read'] : []), 'cleanup']);
+  });
+}
 
 test.each([false, true])(
   'lifetime settlement with lost lease acknowledgement and exact cleanup proof %s',
