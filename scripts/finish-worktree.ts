@@ -192,11 +192,12 @@ export function publishedMigrationAdvice(root: string, base: string, tip: string
   if (stores.size) {
     const before = publishedMigrations(root, base);
     const after = publishedMigrations(root, tip);
-    const edited = new Set<string>();
-    const added = new Set<string>();
-    const removed = new Set<string>();
-    const renumbered = new Set<string>();
+    let details = '';
     for (const name of ['Main', 'Platform', 'Auth'] as const) {
+      const edited = new Set<string>();
+      const added = new Set<string>();
+      const removed = new Set<string>();
+      const renumbered = new Set<string>();
       const additions = new Map<string, string>();
       for (const [version, identity] of after[name]) {
         if (before[name].has(version)) continue;
@@ -216,14 +217,16 @@ export function publishedMigrationAdvice(root: string, base: string, tip: string
           if (next) renumbered.add(version + ' → ' + next);
         }
       }
+      const detail =
+        migrationDetail(edited, 'edited in place') +
+        migrationDetail(removed, 'removed') +
+        migrationDetail(added, 'added') +
+        migrationDetail(renumbered, 'same SQL under a new version');
+      if (detail) details += ` ${name} —${detail}`;
     }
-    const detail =
-      migrationDetail(edited, 'edited in place') +
-      migrationDetail(removed, 'removed') +
-      migrationDetail(added, 'added') +
-      migrationDetail(renumbered, 'same SQL under a new version');
     advice.push(
-      `Review ${[...stores].sort().join(', ')} migration inputs at ${tip}.${detail} ` +
+      `Review ${[...stores].sort().join(', ')} migration inputs at ${tip}.${details} ` +
+        'Recheck each affected store’s evidence for fresh installs, restored copies and same-edition replay. ' +
         'Compare bun services/kernel/scripts/migration-versions.ts against the installation record before reusing data.',
     );
   }
