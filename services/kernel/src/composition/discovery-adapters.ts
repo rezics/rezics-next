@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { Pool } from 'pg';
 import type { Access } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -9,19 +8,10 @@ import {
   CollectionDiscoveryReadinessError,
   createNativeCollectionDiscoveryAdapter,
 } from '../search/collection-discovery.ts';
-import { DiscoveryReviewFrontierError, DiscoveryReviewInvalidationPendingError } from '../search/operation-outcomes.ts';
-import { createReviewDiscoveryAdapter } from '../search/review-discovery.ts';
-import { realmDependencyReader, type RealmDiscoveryAdapter } from '../search/realm-discovery.ts';
-import { companionRealmDependencyReader, type IndexedRealm, type RealmDiscoverySummary } from '../community/index.ts';
-import { bindBookOwnerReads } from '../search/book-owner-query.ts';
-import {
-  REVIEW_DISCOVERY_PAGE_LIMIT,
-  prepareReviewDiscoveryAdmission,
-  ReviewDiscoverySourceError,
-  type IndexedReview,
-  type NativeReviewDiscoverySource,
-  type ReviewDiscoverySource,
-} from '../content/review-discovery.ts';
+import { prepareReviewDiscovery, type ReviewDiscoveryInput } from '../search/review-registration.ts';
+import type { RealmDiscoveryAdapter } from '../search/realm-discovery.ts';
+import type { IndexedRealm, RealmDiscoverySummary } from '../community/index.ts';
+import type { IndexedReview } from '../content/review-discovery.ts';
 import type { CollectionDiscoveryItem, CollectionDiscoverySource } from '../library/collection-discovery-source.ts';
 import type {
   DiscoveryOwnerAdapterSlots,
@@ -33,7 +23,7 @@ import type {
   DiscoveryMetadataProducers,
   DiscoveryMetadataRecord,
 } from '../search/index.ts';
-import { DiscoveryPopulationCutChangedError, DiscoveryProducerCoverageError } from '../search/index.ts';
+import { DiscoveryProducerCoverageError } from '../search/index.ts';
 
 export type DiscoveryOwnerAdapters = DiscoveryOwnerAdapterSlots &
   Readonly<{
@@ -147,6 +137,12 @@ function reviewRecords(partition: number, position: bigint, reviews: readonly In
   return records;
 }
 
+const reviewProjection = {
+  pageKeys: (reviews: readonly IndexedReview[]) => reviews.map((review) => metadataKey('content', 'review', review.id)),
+  requestedKeys: (partition: number, ids: readonly string[]) => requestedKeys('content', 'review', partition, ids),
+  records: reviewRecords,
+};
+
 function realmRecords(partition: number, position: bigint, realms: readonly IndexedRealm[]) {
   return realms.map((realm): DiscoveryMetadataRecord => {
     const key = metadataKey('content', 'realm', realm.id);
@@ -230,115 +226,6 @@ function createCollectionPopulationProducer(
   };
 }
 
-/** Access and command unavailability set these names; composition does not import the private Access file. */
-function isAccessOrCommandUnavailable(error: unknown): boolean {
-  return (
-    error instanceof Error && (error.name === 'AccessUnavailableError' || error.name === 'CommandUnavailableError')
-  );
-}
-
-function createReviewPopulationProducer(
-  source: ReviewDiscoverySource | undefined,
-  native: boolean,
-): DiscoveryMetadataProducer {
-  async function observe<T>(read: () => Promise<T>, retryEmpty: boolean): Promise<T> {
-    for (;;) {
-      try {
-        return await read();
-      } catch (error) {
-        if (!(error instanceof ReviewDiscoverySourceError)) throw error;
-        // Content compares two snapshots for an empty-key read. A fresh pair can settle a concurrent advance.
-        if (
-          retryEmpty &&
-          error.state === 'changed' &&
-          error.missing === 'eligibility-dependency' &&
-          error.observation === 'empty-position'
-        ) {
-          retryEmpty = false;
-          continue;
-        }
-        if (error.state === 'preparing' && error.missing === 'lifecycle-invalidation')
-          throw new DiscoveryReviewInvalidationPendingError(error);
-        throw new DiscoveryReviewFrontierError(error);
-      }
-    }
-  }
-  function read(partition: number, ids: readonly string[]) {
-    if (!source) throw new TypeError('Content review discovery source is unavailable');
-    return observe(() => source.read(partition, ids), ids.length === 0);
-  }
-  const readEmptyPositions = source?.readEmptyPositions?.bind(source);
-  const readEmptyFirstPages = source?.readEmptyFirstPages?.bind(source);
-  return {
-    kind: 'review',
-    owner: 'content',
-    ...(readEmptyFirstPages && {
-      async readEmptyFirstPages(partitions: readonly number[]) {
-        const positions = await readEmptyFirstPages(partitions);
-        return new Map([...positions].map(([partition, position]) => [partition, { position }]));
-      },
-    }),
-    ...(native && { pageCapabilityWitness: 'none' }),
-    ...(source?.populationInvalidationPending && {
-      populationInvalidationPending: source.populationInvalidationPending.bind(source),
-    }),
-    async readiness(purpose) {
-      if (!source?.pageWithCut) return 'unavailable';
-      try {
-        if (purpose === 'population' && source.populationReadiness) return await source.populationReadiness(0);
-        const page = await source.pageWithCut(0, null, 1);
-        if (page.state === 'ready') return 'ready';
-        if (page.state === 'unavailable') return 'unavailable';
-        if (purpose === 'population' && (page.state === 'changed' || page.missing === 'lifecycle-invalidation'))
-          return 'ready';
-        return 'preparing';
-      } catch (error) {
-        if (isAccessOrCommandUnavailable(error)) return 'preparing';
-        if (error instanceof ReviewDiscoverySourceError)
-          return error.state === 'unavailable' ? 'unavailable' : 'preparing';
-        throw error;
-      }
-    },
-    async page(partition, after, continuation, limit) {
-      if (!source?.pageWithCut) throw new TypeError('Content review discovery pageWithCut capability is unavailable');
-      if (continuation !== null && after === null)
-        throw new TypeError('Review continuation has no native full-key frontier');
-      const cursor = continuation === null ? null : { ...after!, token: continuation };
-      const page = await source.pageWithCut(partition, cursor, Math.min(limit, REVIEW_DISCOVERY_PAGE_LIMIT));
-      if (page.state === 'preparing' && page.missing === 'lifecycle-invalidation')
-        throw new DiscoveryReviewInvalidationPendingError();
-      // A changed first page has no retained cut to abandon.
-      if (page.state === 'changed' && cursor === null) throw new DiscoveryReviewFrontierError();
-      if (page.state !== 'ready') throw new DiscoveryPopulationCutChangedError('review');
-      if (page.next && (typeof page.next.token !== 'string' || !page.next.token))
-        throw new TypeError('Content review population returned an invalid opaque continuation');
-      return {
-        position: page.position,
-        next: page.next ? { route: page.next.route, id: page.next.id } : null,
-        continuation: page.next?.token ?? null,
-        keys: page.reviews.map((review) => metadataKey('content', 'review', review.id)),
-        records: reviewRecords(partition, page.position, page.reviews),
-      };
-    },
-    async read(partition, ids) {
-      const keys = requestedKeys('content', 'review', partition, ids);
-      const snapshot = await read(partition, ids);
-      return {
-        position: snapshot.position,
-        keys,
-        records: reviewRecords(partition, snapshot.position, snapshot.reviews),
-      };
-    },
-    async position(partition) {
-      return (await read(partition, [])).position;
-    },
-    ...(readEmptyPositions && {
-      readEmptyPositions: (partitions: readonly number[]) =>
-        observe(() => readEmptyPositions(partitions, { omitChanged: true }), true),
-    }),
-  };
-}
-
 function createRealmPopulationProducer(adapter: RealmDiscoveryAdapter): DiscoveryMetadataProducer {
   const readEmptyPositions = adapter.source.readEmptyPositions;
   const readEmptyFirstPages = adapter.source.readEmptyFirstPages;
@@ -382,17 +269,15 @@ function createRealmPopulationProducer(adapter: RealmDiscoveryAdapter): Discover
 }
 
 /** Bind the delivered Commerce and Content leaves to the canonical current-reader slots. */
-export type DiscoveryOwnerCompositionInput = Readonly<{
-  readResources?: import('../resource/reader.ts').ResourceReader;
-  pool: Pool;
-  routeKey: Uint8Array;
-  access: Access;
-  clock: KernelClock;
-  collectionSource: CollectionDiscoverySource;
-  reviewSource?: ReviewDiscoverySource;
-  nativeReviewSource?: NativeReviewDiscoverySource;
-  realm: RealmDiscoveryAdapter;
-}>;
+export type DiscoveryOwnerCompositionInput = ReviewDiscoveryInput &
+  Readonly<{
+    readResources?: import('../resource/reader.ts').ResourceReader;
+    routeKey: Uint8Array;
+    access: Access;
+    clock: KernelClock;
+    collectionSource: CollectionDiscoverySource;
+    realm: RealmDiscoveryAdapter;
+  }>;
 
 export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionInput): DiscoveryOwnerAdapters {
   const collection = createNativeCollectionDiscoveryAdapter(
@@ -406,21 +291,10 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
     },
     DISCOVERY_OWNER_METADATA.collection,
   );
-  const reviewSource = config.reviewSource ?? config.nativeReviewSource;
-  const review = createReviewDiscoveryAdapter(reviewSource);
+  const review = prepareReviewDiscovery(config);
   const realm = config.realm;
   const ownerContext = (context: DiscoveryReadContext) => ({ deadline: context.deadline });
-  const reviewSlot = review
-    ? {
-        readiness: 'ready' as const,
-        adapter: {
-          owner: 'content' as const,
-          kind: 'review' as const,
-          metadata: DISCOVERY_OWNER_METADATA.review,
-          readCurrent: review.readCurrent,
-        },
-      }
-    : { readiness: 'unavailable' as const };
+  const reviewSlot = review.current(DISCOVERY_OWNER_METADATA.review);
   const realmSlot = {
     readiness: 'ready' as const,
     adapter: {
@@ -493,22 +367,10 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
   const metadataProducers: Readonly<Record<DiscoveryMetadataKind, DiscoveryMetadataProducer>> = Object.freeze({
     template: template.producer,
     collection: createCollectionPopulationProducer(collection),
-    review: createReviewPopulationProducer(
-      reviewSource,
-      config.reviewSource === undefined && reviewSource !== undefined,
-    ),
+    review: review.population(reviewProjection),
     realm: createRealmPopulationProducer(realm),
   });
-  const dependencies = realmDependencyReader(realm.source);
-  const read = dependencies && companionRealmDependencyReader(config.pool, dependencies);
-  const sample =
-    config.reviewSource === undefined && reviewSource && prepareReviewDiscoveryAdmission(reviewSource, config.pool);
-  if (read && sample)
-    bindBookOwnerReads(config.pool, metadataProducers.realm, metadataProducers.review, {
-      realm: read,
-      sample,
-      current: () => realmDependencyReader(realm.source) === dependencies,
-    });
+  review.bindBookOwners(realm, metadataProducers);
   return Object.freeze({
     collection: collection.registration,
     review: reviewSlot,
