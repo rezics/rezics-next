@@ -1,3 +1,4 @@
+import { BOOK_CHARACTER_BANDS } from '@rezics/filter';
 import { SESSION_HEADER, isSidebarSettings } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -12,7 +13,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { validZoneCursor, zoneConfiguredRoute } from '../zones/visit';
 import { SEARCH_CURSOR_LIMIT } from '../search/visited-pages';
 import { interestKey } from './topic-selection';
-import { bookFacetProperties, type TopicPage, type BookFacets } from './topics';
+import { bookFacetProperties, type TopicQuery, type TopicPage, type BookFacets } from './topics';
 import type { FeedDefinition, FeedPage } from './model';
 import { placeLimit } from './issue-passage';
 
@@ -35,8 +36,8 @@ const rule = v.custom<FeedDefinition>((value) =>
 
 async function context(input: { subject: string; locale: string }) {
   setResponseHeader('cache-control', 'private, no-store');
-  const { env } = await import('cloudflare:workers');
   const request = getRequest();
+  const { env } = await import('cloudflare:workers');
   if (await prepareSession(request, env as Partial<SessionEnv>)) throw new Error('Session unavailable');
   const authorization = viewerCredential(request);
   if (!authorization || sessionSubject(request) !== input.subject) throw new Error('Feed viewer changed');
@@ -148,15 +149,33 @@ const topicRequest = v.strictObject({
         concept: subject,
       }),
     ),
-    v.minLength(1),
     v.maxLength(2),
     v.check((terms) => new Set(terms.map(interestKey)).size === terms.length),
   ),
   zone: v.exactOptional(listAddress),
+  characterBands: v.exactOptional(
+    v.pipe(
+      v.array(v.picklist(BOOK_CHARACTER_BANDS)),
+      v.minLength(1),
+      v.maxLength(BOOK_CHARACTER_BANDS.length),
+      v.check((bands) => new Set(bands).size === bands.length),
+    ),
+  ),
 });
+const validTopic = ({ zone, terms, characterBands }: TopicQuery) => (characterBands ? !!zone : terms.length > 0);
 
 export const loadTopic = createServerFn({ method: 'POST' })
-  .validator(v.parser(v.union([topicRequest, v.strictObject({ ...selectionRequest, zone: listAddress })])))
+  .validator(
+    v.parser(
+      v.union([
+        v.pipe(
+          topicRequest,
+          v.check((value) => validTopic(value)),
+        ),
+        v.strictObject({ ...selectionRequest, zone: listAddress }),
+      ]),
+    ),
+  )
   .handler(async ({ data }): Promise<TopicPage> => {
     if ((data.zone && data.cursor && !validZoneCursor(data.cursor)) || (!data.zone && data.revision))
       return { state: 'unavailable' };
@@ -174,7 +193,14 @@ function anonymousBooks(locale: string) {
 }
 
 export const loadGuestZoneTopic = createServerFn({ method: 'GET' })
-  .validator(v.parser(v.omit(topicRequest, ['subject'])))
+  .validator(
+    v.parser(
+      v.pipe(
+        v.omit(topicRequest, ['subject']),
+        v.check((value) => validTopic(value)),
+      ),
+    ),
+  )
   .handler(async ({ data }): Promise<TopicPage> => {
     if (!data.zone || !data.revision || (data.cursor && !validZoneCursor(data.cursor))) return { state: 'unavailable' };
     const reader = anonymousBooks(data.locale);

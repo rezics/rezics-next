@@ -1,7 +1,10 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ActivityTime } from '@rezics/ui/relative-time';
+import { datedChoices } from '../dated-choices';
 import { m } from '../paraglide/messages.js';
+import { languageName } from '../subject/language';
 import { knowledgeDiscoveryExactHref, type KnowledgeDiscoveryDocument } from './discovery';
 import {
   canRestartKnowledgeDiscovery,
@@ -18,12 +21,6 @@ const linkClass =
 
 function localeOptions(locale: string) {
   return { locale: locale as never };
-}
-
-function publicationTime(value: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
-    new Date(value),
-  );
 }
 
 export function KnowledgeDiscoveryReturnLink({ href, locale }: { href: string; locale: string }) {
@@ -57,43 +54,60 @@ function DiscoveryNotice({
   );
 }
 
-type DocumentAction = (document: KnowledgeDiscoveryDocument) => ReactNode;
+type DocumentAction = (document: KnowledgeDiscoveryDocument, label: string) => ReactNode;
+
+function publicationChoices(documents: readonly KnowledgeDiscoveryDocument[], locale: string) {
+  return datedChoices(documents, locale, (document) => ({
+    id: document.publicationId,
+    title: document.title,
+    context: document.language ? (languageName(document.language, locale) ?? document.language) : '',
+    at: document.publishedAt,
+  }));
+}
 
 function DiscoveryRow({
   documentAction,
   locale,
-  document,
+  choice,
   returnTo,
 }: {
   locale: string;
-  document: KnowledgeDiscoveryDocument;
+  choice: ReturnType<typeof publicationChoices>[number];
   documentAction?: DocumentAction | undefined;
   returnTo: string;
 }) {
   const options = localeOptions(locale);
+  const { row: document, context: language, date, reference, detail, repeated } = choice;
+  const label = repeated ? [document.title, detail].filter(Boolean).join(' · ') : document.title;
   return (
     <li className="min-w-0 border-t border-border pt-2">
       <a
         href={knowledgeDiscoveryExactHref(locale, document, returnTo)}
+        aria-label={label === document.title ? undefined : label}
         {...(documentAction ? { target: '_blank', rel: 'noreferrer' } : {})}
         className={`${linkClass} min-h-11 font-medium text-foreground`}
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{document.title}</span>
         {documentAction && <ExternalLink aria-hidden className="ms-1 size-4 shrink-0" />}
       </a>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <time dateTime={document.publishedAt}>
-          <span className="sr-only">{m.knowledge_published({}, options)} </span>
-          {publicationTime(document.publishedAt, locale)}
-        </time>
-        {document.language && (
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        {language && (
           <span>
             <span className="sr-only">{m.knowledge_language({}, options)} </span>
-            <bdi dir="ltr">{document.language}</bdi>
+            <bdi className="[overflow-wrap:anywhere]">{language}</bdi>
           </span>
         )}
+        <span>
+          {m.knowledge_published({}, options)}{' '}
+          {date ? (
+            <time dateTime={document.publishedAt}>{date}</time>
+          ) : (
+            <ActivityTime value={document.publishedAt} locale={locale} inspect />
+          )}
+        </span>
+        {reference && <bdi className="font-mono text-xs">{reference}</bdi>}
       </div>
-      {documentAction?.(document)}
+      {documentAction?.(document, label)}
     </li>
   );
 }
@@ -388,12 +402,12 @@ export function KnowledgeDiscoveryPanel({
       ) : null}
       {documents.length > 0 ? (
         <ul className="min-w-0 space-y-1">
-          {documents.map((document) => (
+          {publicationChoices(documents, locale).map((choice) => (
             <DiscoveryRow
               documentAction={documentAction}
-              key={`${document.documentId}:${document.revisionId}:${document.publicationId}`}
+              key={`${choice.row.documentId}:${choice.row.revisionId}:${choice.row.publicationId}`}
               locale={locale}
-              document={document}
+              choice={choice}
               returnTo={returnTo}
             />
           ))}

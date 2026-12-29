@@ -184,7 +184,9 @@ function GlobalWindow<Data extends DiscussionResult, Key extends QueryKey>({
     const returning = hash.startsWith('discussion-');
     if (!cursorChanged) {
       const restored = restoreHistoryReturnFocus(router, 'global-discussions', region.current, undefined, (id) => {
-        const rows = region.current?.querySelectorAll<HTMLElement>(rowLinks);
+        const rows = region.current?.querySelectorAll<HTMLElement>(
+          rowLinks + ', button[data-history-return-key^="unread-"]',
+        );
         return (
           (rows && Array.from(rows).find((link) => (link.dataset.historyReturnKey ?? link.closest('li')?.id) === id)) ??
           region.current ??
@@ -385,6 +387,7 @@ function GlobalWindow<Data extends DiscussionResult, Key extends QueryKey>({
               <DiscussionRows
                 key={returnHref}
                 page={page}
+                activityOrder={sort === 'active'}
                 answeredOnly={search.replyStatus === 'answered'}
                 returnHref={returnHref}
                 verification={data.verification}

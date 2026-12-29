@@ -198,7 +198,7 @@ export const CLIENT_RUNTIME_ENTRIES = [
   'content/contract/bounds.ts',
   'rating/question-management-schemas.ts',
 ] as const;
-const RUNTIME_PACKAGES: ReadonlySet<string> = new Set(['elysia', 'typebox', 'typebox/value']);
+const RUNTIME_PACKAGES: ReadonlySet<string> = new Set(['@rezics/filter', 'elysia', 'typebox', 'typebox/value']);
 
 export function runtimeClosure(
   entries: readonly string[] = CLIENT_RUNTIME_ENTRIES,

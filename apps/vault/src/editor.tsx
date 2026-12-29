@@ -1,4 +1,4 @@
-import { vaultChoices, Reference, choiceLabels, folderNames } from './references';
+import { vaultChoices, Reference, ChoiceHint, type ChoiceHintProps, choiceLabels, folderNames } from './references';
 import { LocalChoice } from './local-choice';
 import { useAttachment } from './attachment-field';
 import { CertificateEditor, certificatePem } from './certificates';
@@ -38,6 +38,7 @@ export type Draft = {
   startVersion?: number;
   site?: { origin: string; vault: string; epoch: number };
   showVaultId?: boolean;
+  hint?: ChoiceHintProps;
 };
 
 function ExtraFields({ compact, children }: { compact: boolean; children: ReactNode }) {
@@ -166,6 +167,7 @@ function SaveOptions({
       <FormActions className="justify-between">
         <div className="min-w-0 flex-auto">
           <ItemAudience view={view} audience={audience} />
+          {draft.hint && <ChoiceHint {...draft.hint} />}
         </div>
         <div className="ml-auto flex gap-2">
           <CancelPrompt />
@@ -423,6 +425,11 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               </>
             )}
             {!compact && !chooseKind && ' · ' + kinds[kind]}
+            {draft.hint && (
+              <span className="block">
+                <ChoiceHint {...draft.hint} />
+              </span>
+            )}
           </p>
         )}
         <FormFields className={!chooseKind ? 'sm:grid-cols-1' : undefined}>

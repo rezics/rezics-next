@@ -3,7 +3,9 @@
 [Library](../README.md)
 
 A member may appear more than once. Keep the occurrence, curator’s note,
-ordering, originating page and selected member together. Use the
+ordering, originating page and selected member together. For a Post with a curator’s note, show the note
+with its position and keep the exact posting time in **Details**. Without a note the row also shows
+the age of the Post. Club assignments keep their reading dates beside the chapter. Use the
 [comparison contract](collection-comparison/README.md) for paired inspection and
 [Collection editing](editor/README.md) for changing membership.
 

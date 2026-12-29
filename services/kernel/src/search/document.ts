@@ -10,6 +10,7 @@ import {
   type SubjectSnapshot,
 } from './source.ts';
 import { DOCUMENT_TEXT_COST, DOCUMENT_TEXT_RECIPE } from './document-text.ts';
+import { BOOK_CHARACTER_PREFIX, bookCharacterPostings } from './book-character-index.ts';
 import { COMPLETE_BOOK_GENRES, COMPLETE_BOOK_KEYWORDS } from './book-keyword-pruning.ts';
 import { creditSearchFields, type CreditedNameDocument, type CreditSearchFields } from './credit-search-document.ts';
 
@@ -196,6 +197,7 @@ function subjectDocument(partition: number, subject: IndexedSubject, credit: Cre
           populationId: GLOBAL_CONTEXT.id,
           subjectId: subject.id,
         });
+  const characterPostings = bookCharacterPostings(subject);
   const labels = [...subject.labels].sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : 0));
   return {
     id: subject.id,
@@ -208,19 +210,20 @@ function subjectDocument(partition: number, subject: IndexedSubject, credit: Cre
     facts: subjectFacts(subject.statements),
     ...documentTextFields(subject, partition),
     ...(rating === undefined ? {} : { rating_score: rating.score, rating_prior_epoch: rating.priorEpoch }),
-    ...(subject.relationFacetOverflow === undefined || subject.relationFacetOverflow.length === 0
+    ...(!characterPostings.length && !subject.relationFacetOverflow?.length
       ? {}
       : {
           relation_facet_overflow: uniqueValues([
-            ...subject.relationFacetOverflow,
+            ...(subject.relationFacetOverflow ?? []),
+            ...characterPostings,
             ...(subject.type === 'schema:Book' &&
             subject.completeBookKeywords === true &&
-            subject.relationFacetOverflow.includes('schema:keywords')
+            subject.relationFacetOverflow?.includes('schema:keywords')
               ? [COMPLETE_BOOK_KEYWORDS]
               : []),
             ...(subject.type === 'schema:Book' &&
             subject.completeBookGenres === true &&
-            subject.relationFacetOverflow.includes('schema:genre')
+            subject.relationFacetOverflow?.includes('schema:genre')
               ? [COMPLETE_BOOK_GENRES]
               : []),
           ]),
@@ -332,7 +335,10 @@ export function validateIndexObservation(
         (!Array.isArray(subject.relationFacetOverflow) ||
           !subject.relationFacetOverflow.every(
             (property) =>
-              typeof property === 'string' && property !== COMPLETE_BOOK_KEYWORDS && property !== COMPLETE_BOOK_GENRES,
+              typeof property === 'string' &&
+              property !== COMPLETE_BOOK_KEYWORDS &&
+              property !== COMPLETE_BOOK_GENRES &&
+              !property.startsWith(BOOK_CHARACTER_PREFIX),
           ))) ||
       (subject.completeBookKeywords !== undefined &&
         (subject.completeBookKeywords !== true ||

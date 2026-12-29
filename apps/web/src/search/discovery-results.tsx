@@ -1,6 +1,6 @@
 import type { FilterRange } from '@rezics/filter';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { revealFocusedShelf } from './search-window/result-return';
+import { revealFocusedResult } from './search-window/result-return';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ResultEmptyState } from './result-empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -10,7 +10,8 @@ import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { displayRating } from '../ratings/question-contract';
 import { PersonalRating, readerStateText } from '../shell/reader-facts';
 import { ResultAnalysis } from './result-analysis';
-import { MatchEvidenceView, ResultRow, localizedLabel, resultTitles, type ResultHit } from './results';
+import { MatchEvidenceView, ResultRow, localizedLabel, type ResultHit } from './results';
+import { resultTitles } from './result-titles';
 import {
   discoveryKey,
   isAccountHit,
@@ -186,6 +187,7 @@ export function DiscoveryResults({
   subjectHrefFor,
   renderPersonal,
   librarySignedIn,
+  publicationRange,
   scopeType,
   creditRoleLabels,
   emptyAction,
@@ -195,6 +197,7 @@ export function DiscoveryResults({
   triangleRange?: FilterRange | undefined;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
+  publicationRange?: boolean | undefined;
   scopeType?: string | undefined;
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
@@ -216,7 +219,7 @@ export function DiscoveryResults({
   );
   const viewer = state.status === 'ready' ? state.page.viewerFacts : undefined;
   useLayoutEffect(() => {
-    if (viewer && list.current) revealFocusedShelf(list.current);
+    if (viewer && list.current) revealFocusedResult(list.current);
   }, [viewer]);
   if (state.status !== 'ready' || state.page.hits.length === 0) {
     const options = messageOptions(locale);
@@ -354,6 +357,7 @@ export function DiscoveryResults({
                 as="div"
                 titles={titles}
                 librarySignedIn={librarySignedIn}
+                publicationRange={publicationRange}
                 scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
                 hit={subjectRow(hit)}

@@ -24,8 +24,10 @@ export function searchPrefixes(values: readonly string[]) {
   return prefixes;
 }
 
+export type ChoiceHintProps = { item?: string | undefined; vault?: string | undefined };
+
 // A choice is already a button. Keep its label searchable without nesting a copy action.
-export function ChoiceHint({ item, vault }: { item?: string | undefined; vault?: string | undefined }) {
+export function ChoiceHint({ item, vault }: ChoiceHintProps) {
   return (
     <span className="inline-flex flex-wrap gap-x-2 text-xs font-normal text-muted-foreground">
       {item && (

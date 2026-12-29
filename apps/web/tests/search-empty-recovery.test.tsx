@@ -120,7 +120,7 @@ test('a closed plain search can opt into the public Book family without dropping
   expect(family.syntax).toBe('advanced');
   expect(request?.text).toEqual({ kind: 'term', value: initial.query });
   expect(request?.languages).toEqual(initial.languages);
-  expect(request?.filter.type.in.slice().sort()).toEqual(['bf:Instance', 'schema:Book', 'schema:BookSeries']);
+  expect(request?.filter.type?.in.slice().sort()).toEqual(['bf:Instance', 'schema:Book', 'schema:BookSeries']);
   for (const restricted of [
     family,
     { ...initial, cursor: 'next' },

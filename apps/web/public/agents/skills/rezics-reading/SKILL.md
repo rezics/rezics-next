@@ -55,3 +55,13 @@ A personal model or service may have its own terms.
    For a change to Read next, use the [Library topic](/agents/skills/rezics-library/SKILL.md) with explicit
    draft access. Review the exact edition and queue revision first. After a lost response reuse the original
    key and arguments and check current state. Never infer consent from a recommendation.
+
+## Exact character ranges
+
+`reading_choices` accepts an inclusive `maxCharacters`. For fewer than 200,000 characters
+use 199999. A minimum or a gap between ranges cannot be expressed by a maximum alone.
+For an authorized catalogue search, check `rezics_capabilities` for the Subjects tools
+and use [Book character bands](/agents/skills/rezics-subjects/SKILL.md#choose-exact-book-character-bands)
+with `subject_search`. Keep private Library scope and personal preferences separate.
+If the available tools cannot express the request, keep the unresolved bounds and explain
+the limitation before suggesting a change.

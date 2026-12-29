@@ -171,7 +171,7 @@ export function SourceLookup({
                   ...(csrfToken ? { headers: { 'X-CSRF-Token': csrfToken } } : {}),
                 })
               }
-              documentAction={(row) => (
+              documentAction={(row, label) => (
                 <Button
                   type="button"
                   disabled={busy}
@@ -187,7 +187,7 @@ export function SourceLookup({
                   }}
                 >
                   {action}
-                  {comparison && <span className="sr-only"> · {row.title}</span>}
+                  <span className="sr-only"> · {label}</span>
                 </Button>
               )}
             />

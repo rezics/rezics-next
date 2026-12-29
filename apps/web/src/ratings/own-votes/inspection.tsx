@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { meaningExcerpt } from '../question-presentation';
 import { voteReferences } from '../vote-references';
@@ -124,7 +125,11 @@ export function OwnVotesInspection({
                 {changedAt ? (
                   <span className="text-muted-foreground">
                     <span className="sr-only @min-[21rem]/ratings:not-sr-only">{m.library_my_ratings_changed()} </span>
-                    <time dateTime={entry.own.at}>{changedAt}</time>
+                    {selected ? (
+                      <time dateTime={entry.own.at}>{changedAt}</time>
+                    ) : (
+                      <ActivityTime value={entry.own.at} locale={locale} />
+                    )}
                   </span>
                 ) : null}
               </div>

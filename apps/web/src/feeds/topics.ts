@@ -19,8 +19,8 @@ export type ZoneFeed = NonNullable<SidebarSettings['zoneFeeds']>[number];
 export type ZoneList = Pick<ZoneFeed, 'zone'>;
 export type SavedList = TopicFeed | ZoneFeed;
 export type ListSelection = Topic | ZoneList;
-export type Topic = Pick<TopicFeed, 'terms' | 'zone'>;
-export type TopicQuery = Pick<TopicFeed, 'zone'> & { terms: Predicate[] };
+export type Topic = Pick<TopicFeed, 'terms' | 'zone' | 'characterBands'>;
+export type TopicQuery = Pick<TopicFeed, 'zone' | 'characterBands'> & { terms: Predicate[] };
 export type TopicBook = {
   id: string;
   type?: string;
@@ -45,13 +45,15 @@ export type TopicPage =
 export function topicKey(input: TopicQuery | ZoneList) {
   const { zone } = input;
   const terms = 'terms' in input ? input.terms.map(interestKey).sort() : null;
-  return JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, terms]);
+  const bands = 'terms' in input ? input.characterBands?.toSorted() : undefined;
+  return JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, terms, ...(bands ? [bands] : [])]);
 }
 
 // Keep the editable name, private feed ID and display labels out of source requests.
-export function topicQuery({ terms, zone }: Topic): TopicQuery {
+export function topicQuery({ terms, zone, characterBands }: Topic): TopicQuery {
   return {
     ...(zone ? { zone } : {}),
+    ...(characterBands ? { characterBands } : {}),
     terms: terms.map(({ property, scheme, concept }) => ({ property, scheme, concept })),
   };
 }

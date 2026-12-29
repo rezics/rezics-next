@@ -212,7 +212,8 @@ topmost game, Overlay tracks the stacking order even when the client area stays 
 above that game and keeps passing pointer input through.
 Moving focus within the panel keeps it open. Each opening starts keyboard focus at
 the game title, and only commands from that opening can close it, pin it or open a destination. Panel updates within
-an opening keep the current focus. Both desktop apps build their frontend assets locally from the workspace.
+an opening keep focus on an unchanged choice. A removed link or a [replaced Atlas view](atlas.md#when-the-selected-revision-changes)
+returns focus to the title. Both desktop apps build their frontend assets locally from the workspace.
 The Windows packager checks the x64 Overlay executable before creating a candidate. It reads the PE import
 table and includes the adjacent x64 `WebView2Loader.dll` when the Overlay imports it. The pinned WebView2
 bindings use that DLL on GNU targets and statically link the loader on MSVC. A missing or incompatible

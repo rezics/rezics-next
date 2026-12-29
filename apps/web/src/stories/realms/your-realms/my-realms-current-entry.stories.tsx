@@ -136,12 +136,13 @@ const meta = {
       const contributions = row.queryByRole('link', { name: m.my_realms_contributions() });
       if (realm.current.actions.enter.state === 'available') await expect(contributions).toBeVisible();
       else await expect(contributions).toBeNull();
-      if (realm.current.actions.leave.state === 'available' && args.currentController?.ready) {
-        await expect(row.queryByText(m.realm_membership_label(), { selector: 'summary' })).toBeNull();
-        continue;
-      }
       const membership = row.getByText(m.realm_membership_label(), { selector: 'summary' });
       await expect(membership.closest('details')).not.toHaveAttribute('open');
+      if (realm.current.actions.leave.state === 'available' && args.currentController?.ready) {
+        await expect(membership.closest('details')?.querySelector('time')).toBeInTheDocument();
+        await expect(row.queryByText(m.my_realms_action_prohibited({ action: m.my_realms_manage() }))).toBeNull();
+        continue;
+      }
       if (realm.current.actions.leave.state !== 'available') {
         await expect(membership.closest('details')).toContainElement(row.getByText(m.my_realms_leave_owner()));
       }
@@ -263,7 +264,13 @@ export const RoutedMemberEntry: Story = {
     const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(
       new Date(source.since),
     );
-    await expect(view.getByText(m.rw_directory_joined_on({ date }))).toHaveAttribute('datetime', source.since);
+    const joined = row.getByText(m.rw_directory_joined_on({ date }));
+    await expect(joined).toHaveAttribute('datetime', source.since);
+    await expect(joined).not.toBeVisible();
+    const membership = row.getByText(m.realm_membership_label());
+    await userEvent.click(membership);
+    await waitFor(() => expect(joined).toBeVisible());
+    await userEvent.click(membership);
     await expect(view.getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms/directory?view=all`,

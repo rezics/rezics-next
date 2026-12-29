@@ -3,6 +3,30 @@ import { facetProperties, searchFactKind, type FilterRelease } from './filter.ts
 const YEAR_LIMIT = 4;
 const FACTS_PER_TYPE = 2;
 
+/** Keep the same priority before and after disclosure. A missing fact leaves space for the next
+ * property. The holder's reader checks availability, then emits at most four nonempty properties. */
+export function bookCardFactOrder(
+  keys: readonly string[],
+  counts: readonly string[],
+  active: readonly string[],
+  context?: 'schema:genre' | 'schema:inLanguage',
+) {
+  const pages = 'schema:numberOfPages';
+  const remaining = counts.filter((id) => !active.includes(id));
+  const firstCount =
+    context === 'schema:genre' && !counts.some((id) => active.includes(id)) ? remaining.shift() : undefined;
+  return [
+    ...new Set([
+      ...keys.filter((id) => !counts.includes(id) && id !== pages),
+      ...counts.filter((id) => active.includes(id)),
+      ...(firstCount ? [firstCount] : []),
+      ...(context ? [context] : []),
+      ...remaining,
+      ...keys.filter((id) => id === pages),
+    ]),
+  ];
+}
+
 function propertyDefinition(release: FilterRelease, property: string) {
   return Object.hasOwn(release.properties, property) ? release.properties[property] : undefined;
 }

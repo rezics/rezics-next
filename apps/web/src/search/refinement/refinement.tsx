@@ -28,6 +28,7 @@ import {
 } from './range-draft';
 import { type FacetPage, type FacetState, type RequestedFacet } from './request';
 import { RESOURCE_LANGUAGE_PROPERTY } from '../language-refinement';
+import { languageDisplayName } from '../language-display-name';
 import { bookKeywords } from '../book-criteria-model';
 
 export type { RefinementData } from './model';
@@ -96,6 +97,9 @@ type RefinementProps = {
     | undefined;
   preserveSelectedWhenUnavailable?: readonly string[];
   resultChoices?: ReadonlyMap<string, readonly string[]> | undefined;
+  readingChoices?: boolean;
+  readingNames?: ReadonlyMap<string, string>;
+  pageExamples?: ReadonlyMap<string, FacetPage['facets'][number]['values']> | undefined;
   selectionLimits?: Record<string, number>;
   onShownChange?: (properties: string[]) => void;
   rangeName?: (property: string, bound: 'from' | 'to') => string;
@@ -142,6 +146,9 @@ function RefinementInstance({
   collectionTag,
   preserveSelectedWhenUnavailable = [],
   resultChoices,
+  readingChoices = false,
+  readingNames,
+  pageExamples,
   selectionLimits = {},
   onShownChange,
   rangeName,
@@ -438,6 +445,11 @@ function RefinementInstance({
     !pages.length &&
     (state?.status === 'preparing' || (state?.status === 'unavailable' && state.code !== 'invalid_facet_response'));
   const suggestions = waitingForChoices ? resultChoices : undefined;
+  const browsing = readingChoices && !perPropertyState && !state;
+  const deferredChoices = browsing
+    ? shown.filter((property) => !pageExamples?.get(property)?.length && !conditions.facetValues[property]?.length)
+    : [];
+  const browseTarget = browsing && (deferredChoices[0] ?? shown[0]);
   const pageTags =
     waitingForChoices || (state?.status === 'ready' && !pages.some(({ property }) => property === bookKeywords))
       ? collectionTag?.pageTags
@@ -629,12 +641,23 @@ function RefinementInstance({
           )}
         </div>
       )}
+      {readingChoices && !failed && (pageExamples?.size || pages.some((entry) => entry.values.length)) ? (
+        <p className="text-xs text-muted-foreground">
+          {m.search_book_facet_any({}, options)}{' '}
+          {!state && !!pageExamples?.size && m.search_book_facet_examples({}, options)}
+        </p>
+      ) : null}
       {facetFields
         .flatMap(([property, values]) => values.map((value, occurrence) => ({ property, value, occurrence })))
         .filter(
           ({ property, value }) =>
             !shown.includes(property) ||
-            ((!(suggestions?.has(property) || (property === bookKeywords && pageTags)) || busy) &&
+            ((!(
+              suggestions?.has(property) ||
+              (!state && pageExamples?.has(property)) ||
+              (property === bookKeywords && pageTags)
+            ) ||
+              busy) &&
               !perPropertyState &&
               (disabled ||
                 !pages.find((entry) => entry.property === property)?.values.some((entry) => entry.value === value))),
@@ -643,6 +666,7 @@ function RefinementInstance({
           <input key={JSON.stringify([property, occurrence])} type="hidden" name={`f.${property}`} value={value} />
         ))}
       {shown.map((property) => {
+        if (deferredChoices.includes(property)) return null;
         const definition = data.properties.find((entry) => entry.property === property)!;
         const page = pages.find((entry) => entry.property === property);
         const currentState = propertyState(property);
@@ -650,9 +674,11 @@ function RefinementInstance({
         const tag = property === bookKeywords && definition.mode === 'values' ? collectionTag : undefined;
         const excluded = tag?.excluded;
         const fromPage = tag && pageTags;
+        const examples = !currentState ? pageExamples?.get(property) : undefined;
         const codes = suggestions?.get(property);
         const suggested = fromPage || codes;
-        const visibleValues = page?.values ?? fromPage ?? codes?.map((value) => ({ value, labels: {} })) ?? [];
+        const visibleValues =
+          page?.values ?? fromPage ?? examples ?? codes?.map((value) => ({ value, labels: {} })) ?? [];
         const keepSelectedEditable =
           !!excluded || (preserveSelectedWhenUnavailable.includes(property) && selectedValues.length > 0);
         const missing = (excluded ? [excluded] : selectedValues)
@@ -664,7 +690,7 @@ function RefinementInstance({
             )
           : visibleValues;
         const values = excluded ? [...missing, ...choices] : [...choices, ...missing];
-        const identities = tag ? [...visibleValues, ...missing].map((entry) => entry.value) : [];
+        const identities = tag || readingChoices ? [...visibleValues, ...missing].map((entry) => entry.value) : [];
         const title =
           definition.mode === 'types' ? m.search_subject_types({}, options) : label(definition.labels) || property;
         const compactLoad =
@@ -673,6 +699,7 @@ function RefinementInstance({
           !definition.help &&
           !page &&
           !fromPage &&
+          !examples &&
           !excluded &&
           !selectedValues.length &&
           !failed &&
@@ -707,7 +734,17 @@ function RefinementInstance({
             >
               {title}
             </FieldLegend>
-            {definition.help && <p className="text-sm text-muted-foreground wrap-anywhere">{definition.help}</p>}
+            {definition.help && (
+              <p
+                className={
+                  readingChoices && property === RESOURCE_LANGUAGE_PROPERTY
+                    ? 'sr-only'
+                    : 'text-sm text-muted-foreground wrap-anywhere'
+                }
+              >
+                {definition.help}
+              </p>
+            )}
             {definition.mode === 'types' && (
               <p className="text-sm text-muted-foreground">{m.search_subject_types_help({}, options)}</p>
             )}
@@ -744,134 +781,159 @@ function RefinementInstance({
                       : m.search_collection_exact_tags({}, options)}
                   </p>
                 )}
-                {values.map((entry, index) => {
-                  const picked = localizedLabel(entry.labels, locale);
-                  const code = tag ? shortenIdentifier(entry.value, identities) : undefined;
-                  const assetLabel = assetValueLabel(property, entry.value, locale);
-                  const text =
-                    assetLabel ||
-                    picked.text.trim() ||
-                    (selectedValues[0] === entry.value ? selectedLabels[property] : undefined) ||
-                    (currentState?.status === 'preparing' &&
-                    definition.datatype === 'wikibase-item' &&
-                    selectedValues.length === 1 &&
-                    selectedValues[0] === entry.value
-                      ? m.search_constraint_identity_value_preparing({}, options)
-                      : undefined) ||
-                    ((definition.mode === 'values' && definition.datatype === 'string') ||
-                    selectedValues.includes(entry.value)
-                      ? entry.value
-                      : undefined) ||
-                    (perPropertyState ? entry.value : m.refinement_selected_value({}, options));
-                  const choice = (
-                    <Label
-                      key={entry.value}
-                      htmlFor={`${id}-${property}-${index}`}
-                      className={cn(
-                        'min-w-0 items-start gap-2',
-                        deferNavigation && 'ui-touch-target w-full items-center',
-                      )}
-                    >
-                      <NativeCheckbox
-                        id={`${id}-${property}-${index}`}
-                        name={`f.${property}`}
-                        value={entry.value}
-                        checked={selectedValues.includes(entry.value)}
-                        disabled={
-                          !!excluded ||
-                          (busy && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
-                          (disabled && !suggested && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
-                          (perPropertyState && propertyFailed(property) && !selectedValues.includes(entry.value)) ||
-                          (!selectedValues.includes(entry.value) &&
-                            selectedValues.length >=
-                              (fromPage ? 1 : (selectionLimits[property] ?? Number.POSITIVE_INFINITY)))
-                        }
-                        onChange={(event) => {
-                          const nextValues = event.currentTarget.checked
-                            ? [...selectedValues, entry.value]
-                            : selectedValues.filter((value) => value !== entry.value);
-                          // Collection addresses retain the supplied label, without the format display hint.
-                          if (onValueSelectionChange)
-                            onValueSelectionChange(
-                              property,
-                              nextValues,
-                              nextValues[0],
-                              nextValues[0] === entry.value
-                                ? (property !== 'schema:encodingFormat' && assetLabel) ||
-                                    picked.text.trim() ||
-                                    selectedLabels[property]
-                                : undefined,
-                            );
-                          if (onConditionsChange) {
-                            onConditionsChange({
-                              ...conditions,
-                              facetValues: { ...conditions.facetValues, [property]: nextValues },
-                            });
-                            return;
-                          }
-                          if (!onNavigate && !router) {
-                            event.currentTarget.form?.requestSubmit();
-                            return;
-                          }
-                          navigate(
-                            href({
-                              ...conditions,
-                              facetValues: {
-                                ...conditions.facetValues,
-                                [property]: nextValues,
-                              },
-                            }),
-                          );
-                        }}
-                      />
-                      <span
-                        className="min-w-0 wrap-anywhere"
-                        lang={tag || property === RESOURCE_LANGUAGE_PROPERTY ? picked.lang : undefined}
+                <div className={readingChoices ? 'flex min-w-0 flex-wrap gap-1.5' : 'contents'}>
+                  {values.map((entry, index) => {
+                    const picked = localizedLabel(entry.labels, locale);
+                    const namesake =
+                      readingChoices &&
+                      definition.datatype === 'wikibase-item' &&
+                      values.some(
+                        (other) =>
+                          other.value !== entry.value && localizedLabel(other.labels, locale).text === picked.text,
+                      );
+                    const code = tag || namesake ? shortenIdentifier(entry.value, identities) : undefined;
+                    const assetLabel = assetValueLabel(property, entry.value, locale);
+                    const text =
+                      assetLabel ||
+                      picked.text.trim() ||
+                      (readingChoices && selectedValues.includes(entry.value) && readingNames?.get(entry.value)) ||
+                      (readingChoices &&
+                        property === RESOURCE_LANGUAGE_PROPERTY &&
+                        languageDisplayName(entry.value, locale)) ||
+                      (selectedValues[0] === entry.value ? selectedLabels[property] : undefined) ||
+                      (readingChoices &&
+                        definition.datatype === 'wikibase-item' &&
+                        (code
+                          ? m.refinement_selected_value({}, options)
+                          : shortenIdentifier(entry.value, identities))) ||
+                      (currentState?.status === 'preparing' &&
+                      definition.datatype === 'wikibase-item' &&
+                      selectedValues.length === 1 &&
+                      selectedValues[0] === entry.value
+                        ? m.search_constraint_identity_value_preparing({}, options)
+                        : undefined) ||
+                      ((definition.mode === 'values' && definition.datatype === 'string') ||
+                      selectedValues.includes(entry.value)
+                        ? entry.value
+                        : undefined) ||
+                      (perPropertyState ? entry.value : m.refinement_selected_value({}, options));
+                    const choice = (
+                      <Label
+                        key={entry.value}
+                        htmlFor={`${id}-${property}-${index}`}
+                        className={cn(
+                          'min-w-0 items-start gap-2',
+                          deferNavigation && 'ui-touch-target items-center',
+                          readingChoices
+                            ? 'max-w-full cursor-pointer rounded-full border px-3 py-1 has-checked:border-foreground has-checked:bg-muted'
+                            : deferNavigation && 'w-full',
+                        )}
                       >
-                        {code ? picked.text.trim() : text}
-                        {code && <bdi className="ms-1 text-xs text-muted-foreground">{code}</bdi>}
-                      </span>
-                    </Label>
-                  );
-                  if (!tag) return choice;
-                  const active = excluded === entry.value;
-                  const name = [picked.text.trim(), code].filter(Boolean).join(' · ');
-                  const action = active
-                    ? m.refinement_remove({ value: m.search_book_tag_excluded({ tag: name }, options) }, options)
-                    : m.search_book_exclude({}, options) + ' · ' + name;
-                  const available = !missing.some((other) => other.value === entry.value);
-                  return (
-                    <div key={entry.value} className="flex min-w-0 flex-wrap items-center gap-x-2">
-                      {active ? (
-                        <span className="min-w-0 flex-1 text-sm wrap-anywhere">
-                          {m.search_book_tag_excluded({ tag: name }, options)}
-                        </span>
-                      ) : (
-                        <div className="min-w-0 flex-1">{choice}</div>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="ui-touch-target h-auto max-w-full whitespace-normal wrap-anywhere"
-                        aria-label={action}
-                        disabled={
-                          !active &&
-                          (!available ||
-                            (disabled && !fromPage) ||
+                        <NativeCheckbox
+                          id={`${id}-${property}-${index}`}
+                          name={`f.${property}`}
+                          value={entry.value}
+                          checked={selectedValues.includes(entry.value)}
+                          disabled={
                             !!excluded ||
-                            selectedValues.some((value) => value !== entry.value))
-                        }
-                        onClick={() => {
-                          if (!available) propertyRegions.current.get(property)?.focus();
-                          tag.onExclude(active ? undefined : entry.value);
-                        }}
-                      >
-                        {active ? <XIcon aria-hidden="true" /> : m.search_book_exclude({}, options)}
-                      </Button>
-                    </div>
-                  );
-                })}
+                            (busy && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
+                            (disabled &&
+                              !suggested &&
+                              !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
+                            (perPropertyState && propertyFailed(property) && !selectedValues.includes(entry.value)) ||
+                            (!selectedValues.includes(entry.value) &&
+                              selectedValues.length >=
+                                (fromPage ? 1 : (selectionLimits[property] ?? Number.POSITIVE_INFINITY)))
+                          }
+                          onChange={(event) => {
+                            const nextValues = event.currentTarget.checked
+                              ? [...selectedValues, entry.value]
+                              : selectedValues.filter((value) => value !== entry.value);
+                            // Collection addresses retain the supplied label, without the format display hint.
+                            if (onValueSelectionChange)
+                              onValueSelectionChange(
+                                property,
+                                nextValues,
+                                nextValues[0],
+                                nextValues[0] === entry.value
+                                  ? (property !== 'schema:encodingFormat' && assetLabel) ||
+                                      picked.text.trim() ||
+                                      selectedLabels[property]
+                                  : undefined,
+                              );
+                            if (onConditionsChange) {
+                              onConditionsChange({
+                                ...conditions,
+                                facetValues: { ...conditions.facetValues, [property]: nextValues },
+                              });
+                              return;
+                            }
+                            if (!onNavigate && !router) {
+                              event.currentTarget.form?.requestSubmit();
+                              return;
+                            }
+                            navigate(
+                              href({
+                                ...conditions,
+                                facetValues: {
+                                  ...conditions.facetValues,
+                                  [property]: nextValues,
+                                },
+                              }),
+                            );
+                          }}
+                        />
+                        <span
+                          className="min-w-0 wrap-anywhere"
+                          lang={
+                            tag || readingChoices || property === RESOURCE_LANGUAGE_PROPERTY ? picked.lang : undefined
+                          }
+                        >
+                          {code ? picked.text.trim() : text}
+                          {code && <bdi className="ms-1 text-xs text-muted-foreground">{code}</bdi>}
+                        </span>
+                      </Label>
+                    );
+                    if (!tag) return choice;
+                    const active = excluded === entry.value;
+                    const name = [picked.text.trim(), code].filter(Boolean).join(' · ');
+                    const action = active
+                      ? m.refinement_remove({ value: m.search_book_tag_excluded({ tag: name }, options) }, options)
+                      : m.search_book_exclude({}, options) + ' · ' + name;
+                    const available = !missing.some((other) => other.value === entry.value);
+                    return (
+                      <div key={entry.value} className="flex min-w-0 flex-wrap items-center gap-x-2">
+                        {active ? (
+                          <span className="min-w-0 flex-1 text-sm wrap-anywhere">
+                            {m.search_book_tag_excluded({ tag: name }, options)}
+                          </span>
+                        ) : (
+                          <div className="min-w-0 flex-1">{choice}</div>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="ui-touch-target h-auto max-w-full whitespace-normal wrap-anywhere"
+                          aria-label={action}
+                          disabled={
+                            !active &&
+                            (!available ||
+                              (disabled && !fromPage) ||
+                              !!excluded ||
+                              selectedValues.some((value) => value !== entry.value))
+                          }
+                          onClick={() => {
+                            if (!available) propertyRegions.current.get(property)?.focus();
+                            tag.onExclude(active ? undefined : entry.value);
+                          }}
+                        >
+                          {active ? <XIcon aria-hidden="true" /> : m.search_book_exclude({}, options)}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
                 {fromPage && !excluded && !selectedValues.length && choices.length < fromPage.length && (
                   <Button
                     type="button"
@@ -945,7 +1007,7 @@ function RefinementInstance({
                     {m.refinement_more_values({}, options)}
                   </Button>
                 )}
-                {!page && !failed && !propertyFailed(property) && (
+                {!page && !failed && !propertyFailed(property) && !browsing && (
                   <Button
                     ref={(node) => {
                       if (node) loadControls.current.set(property, node);
@@ -954,7 +1016,10 @@ function RefinementInstance({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
+                    className={cn(
+                      'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere',
+                      readingChoices && 'w-fit',
+                    )}
                     disabled={busy}
                     onClick={(event) => {
                       void read(
@@ -964,7 +1029,7 @@ function RefinementInstance({
                       );
                     }}
                   >
-                    {m.refinement_load_values({}, options)}
+                    {readingChoices ? m.search_book_facet_more({}, options) : m.refinement_load_values({}, options)}
                   </Button>
                 )}
               </>
@@ -972,6 +1037,30 @@ function RefinementInstance({
           </FieldSet>
         );
       })}
+      {browseTarget && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {deferredChoices.length > 0 && (
+            <span id={`${id}-browse`} className="text-sm wrap-anywhere">
+              {deferredChoices
+                .map((key) => label(data.properties.find((field) => field.property === key)!.labels) || key)
+                .join(' · ')}
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-describedby={deferredChoices.length ? `${id}-browse` : undefined}
+            className="ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
+            disabled={busy}
+            onClick={(event) => {
+              void read(shown, undefined, bindFocus(event.currentTarget, browseTarget, 'load'));
+            }}
+          >
+            {m.search_book_facet_more({}, options)}
+          </Button>
+        </div>
+      )}
       {resultChoices && picker}
     </div>
   );

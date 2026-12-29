@@ -75,12 +75,12 @@ function PanelIndex({ space, tabs, run }: { space: Workspace; tabs: ReturnType<t
           <h2>{title}</h2>
           <ul className="rows">
             {entries.map((entry, index) => (
-              <ListRow key={index}>
+              <ListRow key={entry.tab?.id ?? index}>
                 <Button variant="ghost" className="row-main" onClick={entry.action} title={entry.effect}>
                   <entry.icon />
                   <span className="row-label">
-                    <bdi>{entry.title}</bdi>
-                    <small>{entry.detail}</small>
+                    <bdi className={entry.tab ? 'local-name' : undefined}>{entry.title}</bdi>
+                    <small className={entry.tab ? 'destination' : undefined}>{entry.detail}</small>
                   </span>
                   <span className="sr-only">{entry.effect}</span>
                 </Button>

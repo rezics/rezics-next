@@ -120,7 +120,7 @@ async function build(): Promise<void> {
   const startedAt = Date.now();
   const existing = outputMatches(identity);
   if (existing) {
-    const bytes = checkStorybookSite(output);
+    const bytes = checkStorybookSite(output, root);
     const { publication: previousPublication, ...existingMetadata } = existing;
     if (
       existing.commit !== commit ||
@@ -217,7 +217,7 @@ async function build(): Promise<void> {
       artifactBytes: artifact.bytes,
       ...(publication === undefined ? {} : { publication }),
     });
-    checkStorybookSite(publicationDirectory);
+    checkStorybookSite(publicationDirectory, root);
     await publishStorybookDirectory(publicationDirectory, output);
   } catch (error) {
     publicationFailed = true;

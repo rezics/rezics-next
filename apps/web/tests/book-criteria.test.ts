@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
+import { bookCharacterFilter } from '@rezics/filter';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { bookConditions, bookFields, plainBookSearch } from '../src/search/book-criteria-model';
 import { conditionMetadata } from '../src/search/condition-editor-model';
 import { changeCharacterScale, rangeFromDraft } from '../src/search/refinement/range-draft';
 import { searchLoaderDeps } from '../src/search/search-params';
-import { discoveryRequest } from '../src/search/search-request';
+import { bookCatalogueSearchRequest, discoveryRequest } from '../src/search/search-request';
 
 const tag = {
   id: '018f0000-0000-7000-8000-000000000021',
@@ -51,6 +52,56 @@ test('changing a repeated direct tag preserves independent occurrences and remov
   const mixed = bookConditions({ and: [{ not: a }, a] });
   expect(mixed.matching(tag)).toBeUndefined();
   expect(mixed.add(tag)).toEqual(a);
+});
+
+test('one length group can change without rewriting tags, saved alternatives or a negative range', () => {
+  const choice = bookCharacterFilter(['100k-200k', '500k-1m'])!;
+  const required = keyword(tag.id, tag.scheme);
+  const manual = { or: [{ saved: 'book/before-2000' }, keyword(sibling.id, sibling.scheme)] };
+  const initial = { and: [required, choice, manual] };
+  const grouped = bookConditions(initial, { lengths: true });
+  expect(grouped.bands).toEqual(['100k-200k', '500k-1m']);
+  expect(grouped.withBands([])).toEqual({ and: [required, manual] });
+  expect(grouped.without(0)).toEqual({ and: [choice, manual] });
+  expect(grouped.other).toEqual(manual);
+  for (const expression of [{ not: choice }, { or: [choice, required] }, { and: [choice, { not: choice }] }]) {
+    const advanced = bookConditions(expression, { lengths: true });
+    expect(advanced.advancedLength).toBe(true);
+    expect(advanced.withBands([])).toEqual(expression);
+  }
+});
+
+test('only a complete Book and a precise set of bands can use the public catalogue reader', () => {
+  const base = searchLoaderDeps({ q: 'Quiet Harbours', language: 'en', cursor: 'page+2' });
+  const type = 'schema:Book';
+  const condition = bookCharacterFilter(['100k-200k', '500k-1m'])!;
+  const filter = { and: [{ type: { in: [type] } }, condition] };
+  for (const state of [
+    { ...base, type, condition },
+    { ...base, condition: filter },
+    { ...base, filter: JSON.stringify(filter) },
+  ]) {
+    expect(bookCatalogueSearchRequest(state, ['fr'])).toEqual({
+      text: base.query,
+      languages: ['en'],
+      filter,
+      descriptions: true,
+      limit: 20,
+      cursor: base.cursor,
+    });
+  }
+  for (const state of [
+    { ...base, type: 'bf:Instance', condition },
+    { ...base, type, condition, facets: { 'schema:genre': [tag.id] } },
+    { ...base, type, condition, resourceScope: { kind: 'realm' as const, id: tag.id } },
+    { ...base, type, condition: { and: [condition, keyword(tag.id, tag.scheme)] } },
+    {
+      ...base,
+      type,
+      ranges: { 'rezics:characterCount': { type: 'quantity' as const, unit: '1', gte: '100000', lte: '200000' } },
+    },
+  ])
+    expect(bookCatalogueSearchRequest(state, ['fr'])).toBeNull();
 });
 
 test('only the selected record’s own released unit-1 counts appear in the length controls', () => {

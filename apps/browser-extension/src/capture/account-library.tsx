@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Expand, RefreshCw, Trash2 } from 'luci
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { decodeClip, readingCopy, writeAccountClip, type AccountClip, type AccountCopy } from './account-clip';
 import { ClipSummary } from './list';
+import { clipDates, clipTime } from './clip-time';
 import { Reader } from './reader';
 import { queuePlace } from './reading';
 import { clipPageSize, matchingEntries } from './saved';
@@ -71,6 +72,11 @@ export function AccountShelf({
   const restored = useRef<HTMLButtonElement>(null);
   const at = Math.min(page, Math.max(0, Math.ceil(rows.length / clipPageSize) - 1));
   const first = at * clipPageSize;
+  const visible = rows.slice(first, first + clipPageSize);
+  const dates = clipDates(
+    visible.map(({ entry }) => entry),
+    view === 'Read later',
+  );
   useLayoutEffect(() => {
     if (wasEditing.current && !editing) {
       (trigger.current?.isConnected
@@ -162,7 +168,7 @@ export function AccountShelf({
                   : 'Open a clip and choose Add to Read later.'}
           </p>
           <div>
-            {rows.slice(first, first + clipPageSize).map(({ copy, entry }) => (
+            {visible.map(({ copy, entry }, index) => (
               <div className="listing" key={entry.id + ':' + (entry.highlight?.start ?? '')}>
                 <Button
                   className="entry"
@@ -173,7 +179,7 @@ export function AccountShelf({
                     open({ copy, read: view !== 'All clips', start: entry.highlight?.start });
                   }}
                 >
-                  <ClipSummary item={entry} />
+                  <ClipSummary item={entry} date={dates[index]} later={view === 'Read later'} />
                   <ArrowRight aria-hidden />
                 </Button>
               </div>
@@ -374,7 +380,7 @@ export function AccountEditor({
         <div className="clip-source">
           <h1 dir="auto">{base.clip.title}</h1>
           <small>
-            {new Date(base.clip.captured).toLocaleString()} · {value.highlights.length} highlights
+            {clipTime(base.clip.captured)} · {value.highlights.length} highlights
           </small>
         </div>
         <div className="row">

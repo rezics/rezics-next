@@ -6,7 +6,7 @@ import { ProblemError } from '../../http/problem-error.ts';
 import { accessCheck, type Access, type AccessCheck, type Actor, type Resource } from '../../request/access.ts';
 import { GLOBAL_CONTEXT, type activeRelease } from '../../semantic/definitions.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
-import { hasPublicBookSearchShape } from '../request.ts';
+import { hasPublicCatalogueShape } from '../request.ts';
 import type { PublicSearchReadContext, SearchRequest, SearchServiceContract } from '../service-contract.ts';
 import { createCatalogueResponseAdapter, type SearchHttpResponse } from './catalogue.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
@@ -67,11 +67,12 @@ export function createRouteCatalogue(options: { pool: Pool; routeKey: Uint8Array
 
 async function execute(input: CatalogueInput, pool?: Pool): Promise<SearchHttpResponse> {
   const { search, body, actor, active, catalogue, context } = input;
+  const book = hasPublicCatalogueShape(body);
   const authority = context.scope ? { access: context.scope.access, actor } : undefined;
   let completed: SearchHttpResponse | undefined;
   const read: PublicSearchReadContext = {
     ...context,
-    ...(actor.kind === 'account' && (hasPublicBookSearchShape(body) || body.geo !== undefined)
+    ...(actor.kind === 'account' && (book || body.geo !== undefined)
       ? {
           bookViewer: {
             actor,
@@ -83,7 +84,8 @@ async function execute(input: CatalogueInput, pool?: Pool): Promise<SearchHttpRe
       completed = catalogue.publicBases(
         await catalogue.fill(page, input.authorize, body.languages, active, {
           deadline: context.deadline,
-          bookIdentity: body.descriptions === true && hasPublicBookSearchShape(body),
+          bookIdentity: body.descriptions === true && book,
+          bookChoices: book && body.bookPreviewDay === undefined && !context.bookPage,
           shareBookOpening: input.standaloneBooks === true && context.scope?.actor === actor,
           ...(authority ? { authority } : {}),
           ...(input.topicSample && { topicSample: input.topicSample }),

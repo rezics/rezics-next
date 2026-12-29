@@ -26,6 +26,7 @@ export type { SyncAdapter } from './types';
 
 type Props = {
   row?: boolean;
+  adjacentLabel?: boolean;
   explain?: string | undefined;
   adapter: SyncAdapter;
   onApplied?: (() => void) | undefined;
@@ -35,7 +36,7 @@ export function AccountSync(props: Props) {
   if (session.state !== 'signed-in' || session.subject !== props.adapter.owner) return null;
   return <Controls key={props.adapter.owner + props.adapter.area} {...props} />;
 }
-function Controls({ adapter, onApplied, explain, row }: Props) {
+function Controls({ adapter, onApplied, explain, row, adjacentLabel }: Props) {
   const t = copy(getLocale(), adapter.area);
   const state = useAccountSync(adapter, onApplied);
   const [open, setOpen] = useState(false);
@@ -210,8 +211,8 @@ function Controls({ adapter, onApplied, explain, row }: Props) {
           </>
         ) : (
           <>
-            <span>{t.name}</span>
-            <span aria-hidden>·</span>
+            <span className={adjacentLabel ? 'sr-only' : undefined}>{t.name}</span>
+            {!adjacentLabel && <span aria-hidden>·</span>}
             <span aria-live="polite">
               {t[state.status]}
               {state.conflicts.length ? ' (' + state.conflicts.length + ')' : ''}

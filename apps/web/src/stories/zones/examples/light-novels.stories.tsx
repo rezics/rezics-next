@@ -3,6 +3,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { dreamLine, fieldGuide, novelZoneId, summer } from '../../../kernel/fixtures/zone-catalogue';
 import { seriesBooks, seriesZoneId } from '../../../kernel/fixtures/zone-examples';
 import { series } from '../../../kernel/fixtures/configured-zones/rainfall-station';
+import { zoneRouteHref } from '../../../zones/visit';
+import { ReadingHome } from '../../feeds/home/reading-home';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -24,6 +26,20 @@ type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {
   name: 'Browse light novels',
+};
+
+export const CharacterBands: Story = {
+  name: 'Compare lengths across the full light novel shelf',
+  globals: { locale: 'en' },
+  render: () => (
+    <ReadingHome
+      visitor="Signed In"
+      path={zoneRouteHref('en', novelZoneId, '', undefined, {
+        tabs: { shelves: 'all' },
+        characterBands: { all: ['100k-200k', '500k-1m'] },
+      }).replace(/^\/en/, '')}
+    />
+  ),
 };
 
 export const BooksAcrossShops: Story = {

@@ -1,9 +1,11 @@
+import { datedChoices } from '../../dated-choices';
 import { useRouter } from '@tanstack/react-router';
 import { browserSessionOwner } from '../../session/browser-state';
 import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { openDraftStudio, takeStudioReturn } from './studio-return';
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { fullDateTime } from '@rezics/ui/relative-time';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -21,6 +23,7 @@ import { threadLocation } from '../thread-href';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
 import { DraftFinder, matchingDrafts } from './finder';
+import { draftDestination, DraftSaveTime, draftTitle } from './choices';
 import {
   admittedOwnDraftAction,
   documentForInspection,
@@ -116,7 +119,7 @@ function timestamp(value: string, locale: OwnDraftLocale): string {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime())) return value;
   try {
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+    return fullDateTime(value, locale);
   } catch {
     return value;
   }
@@ -142,14 +145,14 @@ function DraftDestination({ entry, locale }: { entry: OwnDraftEntry; locale: Own
         className="font-medium underline-offset-4 hover:underline focus-visible:underline"
         href={localizeHref(path, { locale })}
       >
-        {entry.board.title ?? m.own_drafts_board_unavailable({}, { locale })}
+        {draftDestination(entry, locale)}
       </ShellPathLink>
     </p>
   );
 }
 
 function DraftQueueRow({
-  entry,
+  choice,
   locale,
   coordinate,
   openerId,
@@ -159,7 +162,7 @@ function DraftQueueRow({
   onStudio,
   accountId,
 }: {
-  entry: OwnDraftEntry;
+  choice: ReturnType<typeof datedChoices<OwnDraftEntry>>[number];
   locale: OwnDraftLocale;
   coordinate: OwnDraftCoordinate;
   openerId: string;
@@ -169,16 +172,18 @@ function DraftQueueRow({
   onStudio: (event: MouseEvent<HTMLAnchorElement>) => void;
   accountId: string;
 }) {
+  const { row: entry, title, repeated, detail } = choice;
   const studio = isStudioDraft(entry, accountId);
+  const name = (action: string) => (repeated ? [action, title, detail].join(' · ') : undefined);
   return (
     <li className="min-w-0 space-y-1 py-3 wrap-anywhere">
       <div className="group relative flex min-h-11 min-w-0 items-center pe-11">
         <h2
           id={`${openerId}-title`}
-          className="line-clamp-3 min-w-0 text-lg leading-snug font-semibold tracking-tight underline-offset-4 group-hover:underline group-focus-within:line-clamp-none group-focus-within:underline"
+          className="min-w-0 text-lg leading-snug font-semibold tracking-tight underline-offset-4 group-hover:underline group-focus-within:underline"
           dir="auto"
         >
-          {entry.title ?? m.own_drafts_no_title({}, { locale })}
+          {title}
         </h2>
         <Button
           type="button"
@@ -186,7 +191,8 @@ function DraftQueueRow({
           className="absolute inset-0 h-full w-full justify-end rounded-md px-2 text-muted-foreground"
           title={m.own_drafts_inspect({}, { locale })}
           id={openerId}
-          aria-describedby={`${openerId}-title`}
+          aria-label={name(m.own_drafts_inspect({}, { locale }))}
+          aria-describedby={repeated ? undefined : `${openerId}-title`}
           disabled={!canInspect || pending}
           onClick={onInspect}
         >
@@ -196,14 +202,12 @@ function DraftQueueRow({
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
         <DraftDestination entry={entry} locale={locale} />
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {m.own_drafts_saved_at({}, { locale })}{' '}
-          <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
-        </p>
+        <DraftSaveTime choice={choice} locale={locale} />
         {studio && !pending ? (
           <a
-            className={cn(buttonVariants({ variant: 'link' }), control, 'px-0 sm:ms-auto')}
-            aria-describedby={`${openerId}-title`}
+            className={cn(buttonVariants({ variant: 'link' }), control, 'px-0 underline underline-offset-4 sm:ms-auto')}
+            aria-label={name(m.own_drafts_open_studio({}, { locale }))}
+            aria-describedby={repeated ? undefined : `${openerId}-title`}
             id={`${openerId}-studio`}
             onClick={onStudio}
             href={localizeHref(
@@ -1147,8 +1151,20 @@ function BoundOwnDraftsPage({
     );
   }
 
+  const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
+  const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
+  const choices = datedChoices(rows, locale, (entry) => ({
+    id: entry.id,
+    title: draftTitle(entry, locale),
+    context: [kindLabel(entry, locale), documentKindLabel(entry, locale), draftDestination(entry, locale)].join(' · '),
+    at: entry.savedAt,
+  }));
   if (selection) {
     const withdrawn = selection.state === 'stale' || selection.state === 'concealed';
+    const identifier =
+      selection.state === 'ready'
+        ? choices.find((choice) => choice.row.id === selection.entry.id)?.reference
+        : undefined;
     const title =
       selection.state === 'ready'
         ? (selection.entry.title ?? m.own_drafts_no_title({}, { locale }))
@@ -1170,6 +1186,7 @@ function BoundOwnDraftsPage({
         ) : null}
         <h1 ref={selectionHeading} tabIndex={-1} className={heading}>
           {title}
+          {identifier && <bdi className="ms-2 font-mono text-xs text-muted-foreground">{identifier}</bdi>}
         </h1>
         {eraseRecovery}
         {feedback}
@@ -1475,16 +1492,29 @@ function BoundOwnDraftsPage({
     );
   }
 
-  const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
-  const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
   const first = rows.find((entry) => admittedOwnDraftAction(entry, identity.accountId, 'resume'));
   return (
     <div className={frame} aria-busy={Boolean(!page || operation)}>
       <header className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-8">
         <div className="min-w-0 space-y-2">
-          <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
-            {m.own_drafts_title({}, { locale })}
-          </h1>
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
+              {m.own_drafts_title({}, { locale })}
+            </h1>
+            {inventory && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="ui-touch-target shrink-0"
+                title={m.own_drafts_refresh({}, { locale })}
+                {...movementHandlers(refresh)}
+              >
+                <RefreshCwIcon aria-hidden="true" />
+                <span className="sr-only">{m.own_drafts_refresh({}, { locale })}</span>
+              </Button>
+            )}
+          </div>
           {page?.state !== 'changed' ? (
             <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
               {m.rw_drafts_queue_hint({}, { locale })}
@@ -1546,23 +1576,14 @@ function BoundOwnDraftsPage({
       ) : null}
       {page && (page.state === 'ready' || page.state === 'preparing') ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <div className="min-w-0 flex-1 basis-40 space-y-1 text-sm">
-              {rows.length > 1 ? <p className="font-medium">{m.rwdraftfind_order({}, { locale })}</p> : null}
-              {first ? <p className="text-muted-foreground">{m.own_drafts_inspect_here({}, { locale })}</p> : null}
-              {page.state === 'ready' && !page.query && !rows.length ? (
-                <p role="status">
-                  {page.coordinate === null && page.page.next === null
-                    ? m.own_drafts_empty({}, { locale })
-                    : m.own_drafts_empty_page({}, { locale })}
-                </p>
-              ) : null}
-            </div>
-            <Button type="button" variant="outline" className={`${control} ms-auto`} {...movementHandlers(refresh)}>
-              <RefreshCwIcon aria-hidden="true" />
-              {m.own_drafts_refresh({}, { locale })}
-            </Button>
-          </div>
+          {rows.length > 1 && <p className="text-sm font-medium">{m.rwdraftfind_order({}, { locale })}</p>}
+          {page.state === 'ready' && !page.query && !rows.length && (
+            <p role="status" className="text-sm">
+              {page.coordinate === null && page.page.next === null
+                ? m.own_drafts_empty({}, { locale })
+                : m.own_drafts_empty_page({}, { locale })}
+            </p>
+          )}
           {page.state === 'preparing' ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
           {page.query && rows.length === 0 ? (
             <p role="status" className="border-y border-border py-6 text-sm text-muted-foreground">
@@ -1575,33 +1596,36 @@ function BoundOwnDraftsPage({
               className="divide-y divide-border border-y border-border"
               aria-label={m.own_drafts_title({}, { locale })}
             >
-              {rows.map((entry) => (
-                <DraftQueueRow
-                  key={entry.id}
-                  entry={entry}
-                  locale={locale}
-                  coordinate={page.coordinate}
-                  openerId={`${controlId}-${entry.id}`}
-                  canInspect={Boolean(admittedOwnDraftAction(entry, identity.accountId, 'resume'))}
-                  pending={Boolean(operation)}
-                  accountId={identity.accountId}
-                  onInspect={() => open(entry)}
-                  onStudio={(event) => {
-                    if (!current() || operationRef.current) {
-                      event.preventDefault();
-                      return;
-                    }
-                    if (router)
-                      openDraftStudio(router, event, {
-                        accountId: identity.accountId,
-                        authnEpoch: page.page.viewer.authnEpoch,
-                        coordinates,
-                        postId: entry.id,
-                        query: page.query,
-                      });
-                  }}
-                />
-              ))}
+              {choices.map((choice) => {
+                const entry = choice.row;
+                return (
+                  <DraftQueueRow
+                    key={entry.id}
+                    choice={choice}
+                    locale={locale}
+                    coordinate={page.coordinate}
+                    openerId={`${controlId}-${entry.id}`}
+                    canInspect={Boolean(admittedOwnDraftAction(entry, identity.accountId, 'resume'))}
+                    pending={Boolean(operation)}
+                    accountId={identity.accountId}
+                    onInspect={() => open(entry)}
+                    onStudio={(event) => {
+                      if (!current() || operationRef.current) {
+                        event.preventDefault();
+                        return;
+                      }
+                      if (router)
+                        openDraftStudio(router, event, {
+                          accountId: identity.accountId,
+                          authnEpoch: page.page.viewer.authnEpoch,
+                          coordinates,
+                          postId: entry.id,
+                          query: page.query,
+                        });
+                    }}
+                  />
+                );
+              })}
             </ol>
           ) : null}
           {operation ? <p role="status">{m.own_drafts_loading({}, { locale })}</p> : null}

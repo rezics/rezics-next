@@ -1,17 +1,33 @@
 import type { ViewerExposure } from '../kernel/viewer-exposure';
 import type { BrowserReader } from '../reader/lifetime/index';
 import type { KnowledgeNavigationFrontier } from './navigation-model';
+import type { KnowledgeNavigationRequest } from './navigation-read';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import type { KnowledgeNavigationFocusReturn, KnowledgeNavigationFocus } from './navigation-focus';
 
 export type KnowledgeNavigationRestoration = KnowledgeNavigationFocusReturn &
   Readonly<{
     frontier?: KnowledgeNavigationFrontier;
+    notebookId?: string;
+    filterText?: string;
     expired: boolean;
   }>;
 
-/** One ephemeral return, with no rows. Nothing is serialized into routes, query caches or storage. */
+const lifetime = 15 * 60_000;
+
+/** One directory → outline → document path. No rows, route parameters, query cache or storage. */
 export class KnowledgeNavigationReturn {
+  private directory:
+    | {
+        binding: string;
+        notebookId: string;
+        request: Extract<KnowledgeNavigationRequest, { kind: 'owned' }>;
+        filterText?: string;
+        detail?: string;
+        orientation?: KnowledgeNavigationFocus;
+        expires: number;
+      }
+    | undefined;
   private pending:
     | {
         binding: string;
@@ -26,14 +42,52 @@ export class KnowledgeNavigationReturn {
     | { binding: string; notebookId: string | undefined; orientation?: KnowledgeNavigationFocus }
     | undefined;
   constructor(private now = () => Date.now()) {}
-  save(binding: string, address: KnowledgePrivateAddress, frontier: KnowledgeNavigationFrontier, placementId?: string) {
+  openNotebook(
+    binding: string,
+    notebookId: string,
+    request: Extract<KnowledgeNavigationRequest, { kind: 'owned' }>,
+    detail: string,
+    filterText?: string,
+  ) {
     this.clear();
+    this.directory = {
+      binding,
+      notebookId,
+      request: { ...request },
+      ...(request.subjectId && filterText ? { filterText } : {}),
+      ...(detail ? { detail } : {}),
+      expires: this.now() + lifetime,
+    };
+  }
+  notebookDetail(binding: string, notebookId: string) {
+    const visit = this.directory;
+    return visit && visit.binding === binding && visit.notebookId === notebookId && visit.expires > this.now()
+      ? visit.detail
+      : undefined;
+  }
+  orientDirectory(binding: string, notebookId: string, orientation: KnowledgeNavigationFocus) {
+    if (this.directory?.binding !== binding || this.directory.notebookId !== notebookId) {
+      orientation.cancel();
+      return;
+    }
+    this.directory.orientation?.cancel();
+    this.directory.orientation = orientation;
+  }
+  save(binding: string, address: KnowledgePrivateAddress, frontier: KnowledgeNavigationFrontier, placementId?: string) {
+    if (
+      this.directory?.binding !== binding ||
+      this.directory.notebookId !== address.notebookId ||
+      frontier.directorySearch
+    )
+      this.clearDirectory();
+    this.intent?.orientation?.cancel();
+    this.intent = undefined;
     this.pending = {
       binding,
       address: { ...address },
       frontier: structuredClone(frontier),
       ...(placementId ? { placementId } : {}),
-      expires: this.now() + 15 * 60_000,
+      expires: this.now() + lifetime,
     };
   }
   get hasSearch() {
@@ -82,6 +136,22 @@ export class KnowledgeNavigationReturn {
     };
   }
   take(binding: string, notebookId?: string): KnowledgeNavigationRestoration | undefined {
+    const directory = this.directory;
+    if (notebookId === undefined && directory?.binding === binding && !this.intent) {
+      // The directory reads the exact page afresh, including on browser Back.
+      this.directory = undefined;
+      this.pending = undefined;
+      const orientation = directory.orientation ? { orientation: directory.orientation } : {};
+      if (directory.expires <= this.now()) return { expired: true, ...orientation };
+      return {
+        frontier: { request: directory.request, breadcrumbs: [] },
+        notebookId: directory.notebookId,
+        ...(directory.filterText ? { filterText: directory.filterText } : {}),
+        expired: false,
+        ...orientation,
+      };
+    }
+    if (directory && (directory.binding !== binding || directory.notebookId !== notebookId)) this.clearDirectory();
     const intent = this.intent;
     const pending = this.pending;
     // Transfer the focus request to the mounted reading; clearing the slot later cannot revive it.
@@ -113,6 +183,15 @@ export class KnowledgeNavigationReturn {
   }
   leave(pathname: string, view?: unknown) {
     const path = pathname.replace(/\/$/, '');
+    if (this.directory) {
+      const outline = `/knowledge/notebooks/${this.directory.notebookId}`;
+      if (
+        !path.endsWith(outline) &&
+        !path.includes(`${outline}/documents/`) &&
+        !(path.endsWith('/knowledge') && view === 'notebooks')
+      )
+        this.clearDirectory();
+    }
     if (this.pending) {
       const { notebookId, documentId } = this.pending.address;
       if (path.endsWith(`/knowledge/notebooks/${notebookId}/documents/${documentId}`)) return;
@@ -124,13 +203,24 @@ export class KnowledgeNavigationReturn {
         : path.endsWith(`/knowledge/notebooks/${this.intent.notebookId}`))
     )
       return;
-    this.clear();
+    this.intent?.orientation?.cancel();
+    this.pending = undefined;
+    this.intent = undefined;
   }
   retireUnless(binding: string) {
-    if ((this.pending && this.pending.binding !== binding) || (this.intent && this.intent.binding !== binding))
+    if (
+      (this.pending && this.pending.binding !== binding) ||
+      (this.intent && this.intent.binding !== binding) ||
+      (this.directory && this.directory.binding !== binding)
+    )
       this.clear();
   }
+  private clearDirectory() {
+    this.directory?.orientation?.cancel();
+    this.directory = undefined;
+  }
   clear() {
+    this.clearDirectory();
     this.intent?.orientation?.cancel();
     this.pending = undefined;
     this.intent = undefined;

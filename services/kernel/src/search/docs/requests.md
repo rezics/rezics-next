@@ -37,7 +37,7 @@ takes `work` and optionally `childCursor`. Sending either child field to a Subje
 The mounted Search host retains query execution and reader/cursor lifetimes; `search-regions/results.tsx` receives
 the admitted page, continuation permission, recovery callbacks and current personal-action renderer as bounded props.
 
-Except for the [basic public Book request](runtime.md#default-public-runtime-composition), the route checks
+Except for the [public Book requests](runtime.md#default-public-runtime-composition), the route checks
 `search` before field validation. Advanced requests also require `search_advanced`. Search, suggest and
 facets use one typed problem family: invalid, invalid-cursor, session, closed,
 denied, restart, index-not-ready, source-not-ready, unavailable and ready. `503 semantic_not_ready` is preparation;

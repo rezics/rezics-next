@@ -47,6 +47,33 @@ import type { GameAtlasApi } from './game-atlas.ts';
 
 export type DestinationId = 'info' | 'guide' | 'community' | 'atlas';
 
+// A saved view can change without changing the displayed Atlas revision. Only a number
+// within the current game session crosses into Overlay. The host keeps the file version.
+export type GameDestination =
+  | { id: Exclude<DestinationId, 'atlas'>; label: string; selection?: never }
+  | { id: 'atlas'; label: string; selection: number };
+
+export function gameDestinationKey(link: GameDestination) {
+  return link.id === 'atlas' ? `atlas:${link.selection}:${link.label}` : link.id;
+}
+
+function isAtlasSelection(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+export function hasGameDestination(session: Session, destination: DestinationId, selection?: number) {
+  if (destination === 'atlas' ? !isAtlasSelection(selection) : selection !== undefined) return false;
+  return session.destinations.some((link) => link.id === destination && link.selection === selection);
+}
+
+export function atlasChangeNotice(previous: string, destinations: readonly GameDestination[]) {
+  const current = destinations.find(({ id }) => id === 'atlas');
+  if (!current) return 'Atlas shortcut removed.';
+  return current.label === previous
+    ? 'Atlas view changed at this revision. Tab to choose again.'
+    : 'Atlas revision changed. Tab to choose again.';
+}
+
 export type OverlayPanel = {
   id: string;
   title: string;
@@ -68,7 +95,7 @@ export type Session = {
   lifetime?: 'sandbox' | 'job' | 'manual' | 'confirm' | 'lost' | 'interrupted' | 'cleanup';
   title: string;
   startedAt: number;
-  destinations: { id: DestinationId; label: string }[];
+  destinations: GameDestination[];
   panels?: OverlayPanel[];
 };
 
@@ -97,7 +124,7 @@ export type OverlayOutput =
   | { v: 1; type: 'hotkey-unavailable' }
   | { v: 1; type: 'webview2-unavailable'; runtimeDetected?: true }
   | { v: 1; type: 'session-status'; sessionId: string; attached: boolean }
-  | { v: 1; type: 'open-destination'; sessionId: string; destination: DestinationId };
+  | { v: 1; type: 'open-destination'; sessionId: string; destination: DestinationId; selection?: number };
 
 export type LocalInstanceInput = {
   installSource?: InstallSource;
@@ -735,7 +762,7 @@ export interface LauncherApi
   readRezicsLibraryPage(query: RezicsLibraryQuery, signal?: AbortSignal): Promise<RezicsLibraryPage>;
   openRezicsLibrary(): Promise<void>;
   openGameInfo(instanceId: string): Promise<void>;
-  openDestination(sessionId: string, destination: DestinationId): Promise<void>;
+  openDestination(sessionId: string, destination: DestinationId, selection?: number): Promise<void>;
   listSnapshots(instanceId: string): Promise<Snapshot[]>;
   readSnapshotHistory(instanceId: string): Promise<SnapshotHistory>;
   lastBackupFailure(instanceId: string): Promise<string | null>;
@@ -865,6 +892,17 @@ export function parseOverlayOutput(frame: string): OverlayOutput | undefined {
       return { v: 1, type: data.type, sessionId: data.sessionId, attached: data.attached };
     }
     if (data.type === 'open-destination' && 'destination' in data && isDestinationId(data.destination)) {
+      if (data.destination === 'atlas') {
+        if (!('selection' in data) || !isAtlasSelection(data.selection)) return;
+        return {
+          v: 1,
+          type: data.type,
+          sessionId: data.sessionId,
+          destination: data.destination,
+          selection: data.selection,
+        };
+      }
+      if ('selection' in data) return;
       return { v: 1, type: data.type, sessionId: data.sessionId, destination: data.destination };
     }
   } catch {

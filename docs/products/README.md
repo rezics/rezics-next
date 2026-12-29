@@ -8,6 +8,9 @@ Start with the job. Each directory links the visit to the decision that controls
 [First public scope](scope.md) leads with books and hosted novels. A guide can describe a private,
 local or proposed experience. Check access and evidence for the particular step.
 
+Try a [reader journey](../journeys/README.md) with sample data. Each task links to the guide,
+the relevant Storybook examples and what to check on return.
+
 ## Explore a product
 
 - **[Across products](guides/README.md)** Follow a book, a song, a research claim or a game asset between tools.

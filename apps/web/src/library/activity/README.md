@@ -25,9 +25,11 @@ Opening a destination does not load the other reports, start a session or change
 A personal shelf book opens through [the saved preference](../../settings/privacy.md#shelf-defaults),
 including in a label shelf. By default the [reader](../../books/reader/reading.md#chapter-contents-and-publication-selection)
 tries the saved chapter first. The other choices open the overview or locate Contents. Keep non-books
-on the work page. A named action such as **Continue reading**, **Contents** or **Details** always
-follows its own destination. Open a manual progress record at its measures. Never turn a count into
-a chapter address. Loading a shelf makes no per-work requests for a reading position.
+on the work page. [Check reading options](../../books/reader/book-link.ts) opens the saved
+chapter, Contents or work page according to what the reader can access at that moment.
+An explicit **Continue reading**, **Contents** or **Work details** follows its named destination.
+Open a manual progress record at its measures. Never turn a count into a chapter address.
+Loading a shelf makes no per-work requests for a reading position.
 
 For a same-tab reading intent, retain a return only across the immediate history replacement with
 the same work’s reader. Check the reader, locale and original shelf entry again when going back.
@@ -39,7 +41,8 @@ On the unfiltered shelf, **Interactive reading** shows up to three recently chan
 saves. Its heading opens [Continue](../../routes/library/continue.tsx) at
 `/{locale}/library/continue#interactive-reading`. Continue shows up to eight saved editions per page.
 This list, the saved chapter list and active Progress sessions each have their own destinations
-and paging. The same book can appear in all three.
+and paging. The same book can appear in all three. An empty first visit leaves room for active
+progress. Keep the result visible on a direct visit to Interactive reading or after a retry or deletion.
 
 Open the saved title to resume that edition at its exact visit in the last saved language.
 Each row shows the visit, language when recorded and time of the last change. The full list
@@ -115,7 +118,8 @@ save on the page, distinguish the Subjects by short reference. Chapter language 
 If a work title is missing, show the admitted chapter and its save time. When those chapter titles repeat,
 show the save date and distinguish the links and their Updates controls by the same short references.
 Only compare available rows on this page. Each link opens the exact chapter.
-The full list distinguishes a chapter start from a saved passage. A checkpoint without an explicit translation
+Distinguish a chapter start from a saved passage, including in the Books preview. On Continue,
+open **Updates** for the exact save time of a named work. A checkpoint without an explicit translation
 may have an admitted canonical body language. Show it without changing the link. Keep block identifiers and offsets out of the list, URL and
 history. The reader verifies the actual position after opening. Size the preview by the shelf section's width
 and let a single saved work fill it.

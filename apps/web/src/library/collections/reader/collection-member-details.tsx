@@ -2,6 +2,7 @@ import { EditReadingStep } from '../plan/reading';
 import { PlacementReferences } from '../plan/references';
 import { notePreview, readingTarget } from '../reading-schedule';
 import { ReadingAssignment } from './reading-schedule';
+import { ActivityTime, fullDateTime } from '@rezics/ui/relative-time';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -55,12 +56,14 @@ export function collectionPositionScopeMessage(scope: CollectionPositionScope): 
 export function CollectionMemberSummary({
   member,
   showType = true,
+  showPostTime = true,
   listPresentations,
   comparisonDefinitions,
   showNote = true,
 }: {
   member: CollectionReadMember;
   showType?: boolean;
+  showPostTime?: boolean;
   listPresentations?: CollectionListPresentations | undefined;
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   showNote?: boolean;
@@ -69,7 +72,7 @@ export function CollectionMemberSummary({
   const facts = collectionComparisonFacts(member, listPresentations, comparisonDefinitions, getLocale());
   const note = showNote && member.note?.trim() ? member.note : null;
   const type = showType && memberType(member)?.label;
-  const posted = member.resource?.post?.createdAt;
+  const posted = showPostTime && member.resource?.post?.createdAt;
   if (!type && !facts.length && !note && !posted) return null;
   return (
     <div className="min-w-0 space-y-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -82,12 +85,7 @@ export function CollectionMemberSummary({
             {type}
           </p>
         ) : null}
-        {posted && (
-          <time dateTime={posted}>
-            {new Date(posted).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })}{' '}
-            UTC
-          </time>
-        )}
+        {posted && <ActivityTime value={posted} locale={getLocale()} inspect />}
         {facts.length ? (
           <div data-slot="member-list-row-facts" data-context-state="supplied">
             <p className="line-clamp-2 [overflow-wrap:anywhere]">
@@ -251,6 +249,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
 }) {
   const subject = member.subject;
   const available = subject || member.resource;
+  const posted = member.resource?.post?.createdAt;
   const shareHref =
     share && available && member.id ? collectionSharedMemberAddress(share.pageHref, member.id) : undefined;
   const title = memberTitle(member);
@@ -272,6 +271,11 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
           <h4 className="font-medium">
             {member.resource ? memberType(member)?.label : m.collection_reading_metadata()}
           </h4>
+          {posted && Number.isFinite(Date.parse(posted)) && (
+            <time dateTime={posted} className="block text-sm text-muted-foreground">
+              {fullDateTime(posted, getLocale())}
+            </time>
+          )}
           <EditReadingStep member={member} />
           {subject && member.destination?.state === 'available' && (
             <PlacementReferences destination={member.destination} chapterId={subject.id} />

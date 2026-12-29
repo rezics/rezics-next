@@ -739,7 +739,11 @@ context. Public-context metadata is independently anonymous; authoring context r
 Unavailable groups or byte failures conceal their image/credit while the document and independent images remain
 useful. The existing MediaImage primitive owns lazy picture selection and failed-byte presentation.
 
-Discovery rows show the publication date and available language. The document keeps its licence beside the
+Discovery rows show the available language and let readers open the exact publication time.
+Compare [simultaneous publications](../stories/content/knowledge/knowledge-discovery.stories.tsx)
+with the ordinary list. When title and language coincide, show the precise time if it helps
+identify a choice. Use the public reference for remaining ties. Selecting or adding a source keeps the exact publication,
+revision and digest. The document keeps its licence beside the
 citation tools. List every disclosed image credit in Sources at the end of the document, including drafts and
 individual revisions. Repeated uses of one source share an entry while at least one copy has loaded successfully.
 Keep comparisons separate by revision. Changing access or losing the image removes the corresponding credit.

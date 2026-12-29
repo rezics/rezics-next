@@ -4,7 +4,13 @@ import { FILTER_LIMITS } from '@rezics/filter';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { createRouteCatalogue } from './catalogue-search.ts';
-import { hasPublicBookSearchShape, hasSoleBookType, isBookTopicSample } from '../request.ts';
+import {
+  hasBookCharacterSearchShape,
+  hasPublicBookSearchShape,
+  hasPublicCatalogueShape,
+  hasSoleBookType,
+  isBookTopicSample,
+} from '../request.ts';
 import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
@@ -388,13 +394,15 @@ export function searchRoutes<App>(
           'x-exposure': 'public',
           'x-action': 'subject:read',
           'x-private-response': true,
-          description: 'Exact Book, Book Series and Edition searches are public. Other requests use Search grants.',
+          description:
+            'Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants.',
           security: [{ bearerAuth: [] }, {}],
         },
       },
       async ({ body: input, request: httpRequest, authorize, admission, job, actor, set }) => {
         const bookTopicPreview = actor.kind === 'anonymous' && isBookTopicSample(input);
         const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
+        const characterSearch = hasBookCharacterSearchShape(body);
         const collection = hasCollectionScope(body.filter);
         const visit = collection ? httpRequest.headers.get('search-visit') : null;
         if (collection) set.headers['cache-control'] = 'private, no-store';
@@ -488,7 +496,8 @@ export function searchRoutes<App>(
                 errors: [{ pointer: '/geo', code: 'unsupported' }],
               });
           }
-          const publicBook = hasPublicBookSearchShape(body) && !requiresAdvancedSearch(body);
+          const publicBook =
+            (hasPublicBookSearchShape(body) || (characterSearch && !facetPreview)) && !requiresAdvancedSearch(body);
           noteKernelSearchMode(
             publicBook
               ? 'book'
@@ -522,11 +531,12 @@ export function searchRoutes<App>(
           if (
             body.population !== undefined ||
             body.representation === 'discovery-v1' ||
-            (actor.kind === 'account' && hasPublicBookSearchShape(nativeBody))
+            (actor.kind === 'account' && hasPublicCatalogueShape(nativeBody))
           )
             set.headers['cache-control'] = 'private, no-store';
           const needsAdvanced =
             bookOpening ||
+            (characterSearch && facetPreview !== undefined) ||
             (!publicBook &&
               (body.representation === 'discovery-v1'
                 ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
@@ -1095,6 +1105,7 @@ export function searchRoutes<App>(
               authorize: (resource) => authorize(resource, permit),
               standaloneBooks:
                 publicBook &&
+                !characterSearch &&
                 !composed &&
                 actor.kind === 'anonymous' &&
                 body.bookPreviewDay === undefined &&
@@ -1103,7 +1114,7 @@ export function searchRoutes<App>(
                 scopeAccess === installedAccess?.(),
               ...(publicBook && bookTopicPreview && !composed ? { topicSample: hasSpareCapacity } : {}),
               context: {
-                emptyRecovery: !collection && body.geo === undefined,
+                emptyRecovery: !collection && !characterSearch && body.geo === undefined,
                 ...(visit !== null && {
                   collectionVisit: {
                     nonce: visit,
@@ -1123,7 +1134,7 @@ export function searchRoutes<App>(
                   : {}),
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),
-                ...(publicBook && scopeAccess?.prepareReadDecisions
+                ...(publicBook && !characterSearch && scopeAccess?.prepareReadDecisions
                   ? {
                       bookAdmission: { wait: permit, run: (work) => admission.run('normal', job, work) },
                     }
@@ -1136,7 +1147,7 @@ export function searchRoutes<App>(
               return completed;
             }
             const emptyRecovery =
-              body.geo === undefined
+              !characterSearch && body.geo === undefined
                 ? await recoveryForPage(
                     permit,
                     {

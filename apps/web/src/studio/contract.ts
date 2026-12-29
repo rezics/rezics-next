@@ -39,6 +39,7 @@ export type StudioRevision = StudioRevisionHeader &
 export type StudioDocument = Readonly<{
   postId: string;
   title: string;
+  destination?: Readonly<{ boardId: string; label: string }>;
   revisionId: string;
   updatedAt: string;
   state: 'draft' | 'published' | 'protected' | 'taken_down';

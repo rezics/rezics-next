@@ -9,18 +9,15 @@ export function inboxNoticeDateFormat(locale: string): Intl.DateTimeFormat {
   });
 }
 
-/** A date alone cannot distinguish same-day updates with the same visible source and event. */
-export function repeatedNoticeTimes(items: readonly ResolvedNotice[], locale: string) {
-  const matching = Map.groupBy(items, (item) =>
-    JSON.stringify([
-      item.kind,
-      item.actor?.displayName,
-      item.target?.state === 'available' ? item.target.threadTitle : null,
-      item.summary,
-      new Date(item.createdAt).toISOString().slice(0, 10),
-    ]),
-  );
-  const times = new Map<string, { time: string; reference?: string }>();
+/** A compact age can repeat across dates. Compare only the labels this reader sees. */
+export function repeatedNoticeTimes(
+  items: readonly ResolvedNotice[],
+  locale: string,
+  visible: (item: ResolvedNotice) => readonly unknown[],
+) {
+  const matching = Map.groupBy(items, (item) => JSON.stringify(visible(item)));
+  const times = new Map<string, { day?: string; time?: string; reference?: string }>();
+  const calendar = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const clock = new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     hourCycle: 'h23',
@@ -31,25 +28,29 @@ export function repeatedNoticeTimes(items: readonly ResolvedNotice[], locale: st
   });
   for (const notices of matching.values()) {
     if (notices.length < 2) continue;
-    const replies = notices.filter(
-      (notice) =>
-        (notice.kind === 'reply' || notice.kind === 'thread_watch') &&
-        notice.target?.state === 'available' &&
-        notice.postId &&
-        notice.href,
-    );
-    const peers = identityPeers(
-      replies,
-      (notice) => notice.postId!,
-      (notice) => [notice.threadId, clock.format(new Date(notice.createdAt))],
-    );
-    for (const notice of notices) {
-      const time = clock.format(new Date(notice.createdAt));
-      const ids = notice.postId && peers.get(notice.postId);
-      times.set(
-        notice.id,
-        notice.postId && ids ? { time, reference: shortenIdentifier(notice.postId, ids) } : { time },
+    const days = Map.groupBy(notices, (notice) => new Date(notice.createdAt).toISOString().slice(0, 10));
+    for (const sameDay of days.values()) {
+      const replies = sameDay.filter(
+        (notice) =>
+          (notice.kind === 'reply' || notice.kind === 'thread_watch') &&
+          notice.target?.state === 'available' &&
+          notice.postId &&
+          notice.href,
       );
+      const peers = identityPeers(
+        replies,
+        (notice) => notice.postId!,
+        (notice) => [notice.threadId, clock.format(new Date(notice.createdAt))],
+      );
+      for (const notice of sameDay) {
+        const at = new Date(notice.createdAt);
+        const ids = notice.postId && peers.get(notice.postId);
+        times.set(notice.id, {
+          ...(days.size > 1 && { day: calendar.format(at) }),
+          ...(sameDay.length > 1 && { time: clock.format(at) }),
+          ...(notice.postId && ids && { reference: shortenIdentifier(notice.postId, ids) }),
+        });
+      }
     }
   }
   return times;

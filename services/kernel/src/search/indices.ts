@@ -499,6 +499,7 @@ export async function readSubjectSortFormat(
 
 type SubjectMappingObservation = {
   metadata: Record<string, unknown>;
+  bookCharacterIndex: boolean;
   sortFormat: number | null;
   calendarFormat: NonNullable<ReturnType<typeof readCalendarIndexFormat>>;
   creditFormat: 1;
@@ -575,8 +576,16 @@ function decodeSubjectMapping(mappings: unknown, mode: 'current' | 'historical')
   const properties = mappings.properties as Record<string, unknown>;
   const compatible = (value: unknown, type: string) =>
     record(value) && value.type === type && value.coerce === false && value.doc_values !== false;
+  const coverage = properties.relation_facet_overflow;
   return {
     metadata,
+    bookCharacterIndex:
+      metadata.book_character_format === 1 &&
+      record(coverage) &&
+      coverage.type === 'keyword' &&
+      coverage.index !== false &&
+      coverage.normalizer === undefined &&
+      coverage.ignore_above === undefined,
     sortFormat,
     calendarFormat,
     creditFormat: 1,
@@ -665,7 +674,10 @@ export async function subjectRebuildFormatCurrent(
 ): Promise<boolean> {
   const mapping = await readSubjectMapping(search, prefix, generation, 'historical');
   return (
-    mapping.calendarFormat === CALENDAR_INDEX_FORMAT && mapping.sortFormat === SUBJECT_SORT_FORMAT && mapping.matchAtoms
+    mapping.calendarFormat === CALENDAR_INDEX_FORMAT &&
+    mapping.sortFormat === SUBJECT_SORT_FORMAT &&
+    mapping.matchAtoms &&
+    mapping.bookCharacterIndex
   );
 }
 

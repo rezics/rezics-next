@@ -32,7 +32,7 @@ function WindowPreview({
 }) {
   const record = useRecord();
   const [active, activate] = useState<number>();
-  const session = desk && !busy && !panel;
+  const session = desk && !panel;
   useEffect(() => {
     restore?.();
     const close = windowFixture(retryFirstOpen, record, selection, access, desk, {
@@ -163,6 +163,14 @@ export const FirstReadingPage: Story = {
 };
 export const HundredTabs: Story = {
   args: { desk: true, busy: true },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Show all 100 tabs. Filter for Bridge count and open tab 95. Return to the workspace and find the same tab under Recent. The two pages differ only by a private query omitted from the list.',
+      },
+    },
+  },
 };
 export const PersonalWindow: Story = {};
 export const ReturnToPasswords: Story = {

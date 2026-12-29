@@ -87,10 +87,12 @@ other indexed kinds. Exclude Accounts, Collections, Reviews, Realms and template
 other resource kinds. Omit the control on previews, pending replacements, recovery and pages
 with fewer than two catalogue entries.
 
-Count a Subject once by identity. Use the disclosed type, first displayed date and ordinary
-row facts. Keep the date property with each year. A year without a month still counts, as
-does year zero. Keep entries with no displayed year separate. Hide the year comparison when
-several date properties lack distinct names. Group missing type labels as unknown.
+Count a Subject once by identity. Use the disclosed type, first admitted date and ordinary
+row facts. A Book can leave the publication date out of its compact row and still contribute
+to a year group. Keep the date property with each year. A year without a month still counts,
+as does year zero. Separate entries with no usable date in the result. Hide the year comparison
+when several date properties lack distinct names. Group missing type labels as unknown.
+Expand a group to see the recorded precision and distinguish same-title printings.
 
 A shared link requires two distinct results with the same property and target identity.
 Count each result once per group. A book can share both its author and its genre. A shared

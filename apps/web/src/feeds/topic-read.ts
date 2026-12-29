@@ -41,6 +41,7 @@ export function zoneTopicPage(
   zone: TopicZone,
   terms: TopicQuery['terms'] | undefined,
   locale: string,
+  bands?: TopicQuery['characterBands'],
 ): TopicPage {
   const unavailable = { state: 'unavailable' } as const;
   const sourceList = zoneLists(page).get(zone.node);
@@ -62,9 +63,8 @@ export function zoneTopicPage(
   const read = plan.reads[key];
   if (read?.kind !== 'search') return unavailable;
   if (terms) {
-    if (!terms.length) return unavailable;
-    const selected = parseListSelection(topicSelection(zone, terms)).filters;
-    if (!selected || !appliesBookFilters(read.body.filter, selected)) return unavailable;
+    const selected = parseListSelection(topicSelection(zone, terms, bands));
+    if (!appliesBookFilters(read.body.filter, selected.filters ?? [], bands)) return unavailable;
   }
   if (slot?.status === 401 || slot?.status === 403 || slot?.status === 404 || slot?.status === 204)
     return { state: 'denied' };
@@ -112,8 +112,9 @@ export async function readTopic(
   const { client, locale, authorization, signal } = reader;
   const { zone } = query;
   const terms = 'terms' in query ? query.terms : undefined;
+  const bands = 'terms' in query ? query.characterBands : undefined;
   if (zone) {
-    const selection = terms ? topicSelection(zone, terms) : zoneListSelection(zone);
+    const selection = terms ? topicSelection(zone, terms, bands) : zoneListSelection(zone);
     const outcome = await readZonePage(
       client,
       zone.id,
@@ -134,10 +135,10 @@ export async function readTopic(
       return { state: 'preparing', ...(outcome.cursor ? { cursor: outcome.cursor } : {}) };
     if (outcome.kind !== 'page') return { state: outcome.kind === 'missing' ? 'denied' : 'unavailable' };
     if (revision && outcome.page.zone.revision !== revision) return { state: 'unavailable' };
-    return zoneTopicPage(outcome.page, zone, terms, locale);
+    return zoneTopicPage(outcome.page, zone, terms, locale, bands);
   }
 
-  if (!authorization || !terms?.length) return { state: 'denied' };
+  if (!authorization || !terms?.length || bands) return { state: 'denied' };
   return readFilteredBooks(reader, bookSearch(terms, locale, cursor));
 }
 

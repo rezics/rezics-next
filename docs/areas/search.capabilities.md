@@ -19,8 +19,10 @@ the site. Use a guest, an owner with one saved item and a different account.
    edition. Multiple matches require comparing actual publication details. A failed or incomplete
    lookup cannot justify creating another record. Check the complete no-match handoff with the
    selected Work and the ISBN retained. A short numeric title such as *1984* stays text.
-3. Read the row before opening it. Check the admitted name, actual language, Type, year, key
-   facts and reason for the match. Identical titles retain distinct links. A linked contributor
+3. Read the row before opening it. Check the admitted name, actual language, Type, key
+   facts and reason for the match. Compare Books by author and available length. Verify dates
+   for namesakes, a publication range and Editions. Distinguish two same-year printings in
+   the list, shelf prompt and page analysis. Identical titles retain distinct links. A linked contributor
    opens the right identity without activating the title. Descriptions stay text, including
    markup-like content. A withdrawn alias, hidden fact or private label cannot explain a match.
 4. Open the Subject, inspect its edition or credit and go Back. Restore the submitted query,
@@ -47,7 +49,7 @@ control and, where admitted, an Account, Collection, Review, Realm and template.
 | --- | --- |
 | Open **Analyze this page** on a settled standalone search | Three distinct Subjects are the denominator. The repeated A and the other resource kinds add nothing. A preview, pending replacement, recovery view or single result offers no comparison. |
 | Expand the shared writer and genre | The writer group contains A and C, the genre contains A and B. Each shows two of three. A can be inspected in both groups. A namesake, a director role with the same target or an unnamed field creates no additional shared author. |
-| Compare dates | Use one published year zero, a creation year zero and a missing displayed year. Keep the two date fields distinct, including dates without a month. Without distinct names for several fields, omit the ambiguous comparison. Keep the gap visible in an interpretable comparison. |
+| Compare dates | Use a publication year zero omitted from a Book row, a creation year zero and an entry without a date. Count both years under their respective properties. Keep the gap separate. Omit an ambiguous comparison when several properties lack distinct names. |
 | Expand a larger sample | Shared links descend by number of Subjects, years run newest first, entries keep result order. Check more than five groups, an unknown Type label and the same relation outside the displayed facts. |
 | Open A in either group | The link keeps A’s ordinary destination. After inspecting its [citations](semantic.capabilities.md#check-what-the-citations-support), Back targets A in the ranked list. Preserve the executed selection through the visit. |
 | Turn the page or withdraw a result | The next admitted page supplies the entire new sample. No withdrawn link or prior group can contribute. Do not infer catalogue totals, missing dates elsewhere or independent sources from these numbers. |
@@ -90,6 +92,23 @@ Use the [current Search request](../../services/kernel/src/search/http/search-re
 [Web behavior](../../apps/web/src/search/README.md#route-query-recovery-and-navigation).
 Compare server rendering, initial hydration and the same interaction without client JavaScript
 where native GET is supported.
+
+### Choose two lengths
+
+As a guest, start in the [catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list).
+Choose 100K–200K and 500K–1M. Dismiss the panel and reopen it. The list still shows the
+old search until Apply. Compare the result with the
+[reopened selection](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+Expect 168,000, 500,000 and 710,400 characters, including the title from a later page. Remove
+one choice and keep the other. Confirm 200,000 only under 200K–500K. Keep an inclusive manual
+maximum of 200,000 distinct. Check an empty match and a missing amount separately.
+
+Compare the [public predicate](../capabilities/search/conditions.md#book-character-bands)
+from Web, agent and native requests. Check the [current reader and next page](../../services/kernel/test/search/book-character-pages.test.ts)
+and the [late ranked match](../../services/kernel/test/search/subject-literal-pages.test.ts).
+A completed sample shows only its fixture behavior. A missing permission or unfinished read must
+keep its cause and query. A [Zone selection](https://storybook.rezics.com/?path=/story/zones-examples-light-novels--character-bands)
+retains its own sources, fixed terms and sibling lists.
 
 ### From draft to a result
 
@@ -473,46 +492,17 @@ canonical Subject.
 
 ## Native Search and page checks
 
-Use the [real-worker harness](../../services/kernel/test/search/README.md). Each wrapper must
-run every current declaration in its linked specification with zero skips, todos or failures.
-The specification owns the exact titles. The checks below identify their observable outcomes.
-Record a demonstrated failure, registration, exposed implementation, native result at a named
-revision and promotion separately. The [verification rules](../development/verification.md)
-and [runtime checks](search/runtime.md) apply alongside the served visits.
+For the registered cases, commands and required evidence, use the
+[live verification guide](search/runtime.md#native-search-and-page-checks).
 
 ### Search
 
-[Search outcomes](../../specs/search-outcomes.test.ts) ·
-[Wrapper](../../services/kernel/test/search/outcomes.test.ts) ·
-[Driver](../../services/kernel/test/search/outcome-driver.ts)
-
-`bun run --cwd services/kernel check test/search/outcomes.test.ts`
-
-Check Chinese, Kana and Latin normalization, alias and description boundaries, editor and
-guest parity, suspension, new-Subject freshness, adopted Global filters, paused reductions,
-name ties and confidential cursors, rebuild, prefix suggestions, text and filter admission,
-and outage recovery. Public responses omit totals.
+[Check text, freshness, identity and outages](search/runtime.md#search).
 
 ### Relation facets
 
-[Relation outcomes](../../specs/search-relation-facets.test.ts) ·
-[Wrapper](../../services/kernel/test/search/relation-facet-outcomes.test.ts) ·
-[Driver](../../services/kernel/test/search/outcome-driver.ts)
-
-`bun run --cwd services/kernel check test/search/relation-facet-outcomes.test.ts`
-
-Check positive and negative membership beyond the preview, disclosed overflow identities
-and labels, source loss while paused, updates, hidden targets and a refused qualified
-control that preserves unqualified author matching.
+[Check membership and withheld targets](search/runtime.md#relation-facets).
 
 ### Public pages
 
-[Page outcomes](../../specs/pages-outcomes.test.ts) ·
-[Wrapper](../../services/kernel/test/presentation/outcomes.test.ts) ·
-[Driver](../../services/kernel/test/presentation/outcome-driver.ts)
-
-`bun run --cwd services/kernel check test/presentation/outcomes.test.ts`
-
-Check one aggregate public read, identical concealment for missing, hidden and taken-down
-Subjects, publication grant, activation, executable-input rejection and route fallback.
-A dispatch helper or recorded upstream renderer alone cannot establish the native page.
+[Check publication, disclosure and fallback](search/runtime.md#public-pages).

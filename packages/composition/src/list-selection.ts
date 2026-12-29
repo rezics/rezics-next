@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { assetSelection, isAssetList, type AssetSelection } from './asset-discovery.ts';
-import { FilterError, type FilterDocument } from '@rezics/filter';
+import {
+  BOOK_CHARACTER_BANDS,
+  bookCharacterFilter,
+  isBookCharacterBand,
+  FilterError,
+  type BookCharacterBand,
+  type FilterDocument,
+} from '@rezics/filter';
 import type { BookFeedProps } from './book-feed-component.ts';
 import { parseConfiguredPageFilter, typeListFilter } from './filter.ts';
 import type { TypeListSearchOptions } from './geo-type-list.ts';
@@ -37,10 +44,15 @@ export type BookFilter = {
   concept: string;
 };
 
-export type ListSelection = { tabs?: Record<string, string>; filters?: BookFilter[]; asset?: AssetSelection };
+export type ListSelection = {
+  tabs?: Record<string, string>;
+  filters?: BookFilter[];
+  characterBands?: Record<string, BookCharacterBand[]>;
+  asset?: AssetSelection;
+};
 
 export class ListSelectionError extends TypeError {
-  constructor(readonly field: 'selection' | 'tabs' | 'filters') {
+  constructor(readonly field: 'selection' | 'tabs' | 'filters' | 'characterBands') {
     super(`Invalid list selection (${field})`);
   }
 }
@@ -75,7 +87,10 @@ export function isBookList(node: unknown): node is BookTypeList {
 
 /** Close the request wire before resolving IDs against the current route. */
 export function parseListSelection(value: unknown): ListSelection {
-  if (!record(value) || Object.keys(value).some((key) => key !== 'tabs' && key !== 'filters' && key !== 'asset'))
+  if (
+    !record(value) ||
+    Object.keys(value).some((key) => key !== 'tabs' && key !== 'filters' && key !== 'characterBands' && key !== 'asset')
+  )
     throw new ListSelectionError('selection');
 
   const result: ListSelection = {};
@@ -94,6 +109,27 @@ export function parseListSelection(value: unknown): ListSelection {
       tabs.set(group, node);
     }
     result.tabs = Object.fromEntries(tabs);
+  }
+
+  if (Object.hasOwn(value, 'characterBands')) {
+    if (!record(value.characterBands)) throw new ListSelectionError('characterBands');
+    const entries = Object.entries(value.characterBands);
+    if (!entries.length || entries.length > MAX_LIST_GROUPS) throw new ListSelectionError('characterBands');
+    const bands = new Map<string, BookCharacterBand[]>();
+    for (const [node, choices] of entries) {
+      if (
+        !NODE_ID.test(node) ||
+        !Array.isArray(choices) ||
+        !choices.length ||
+        choices.length > BOOK_CHARACTER_BANDS.length ||
+        !choices.every(isBookCharacterBand)
+      )
+        throw new ListSelectionError('characterBands');
+      const selected = BOOK_CHARACTER_BANDS.filter((band) => choices.includes(band));
+      if (selected.length !== choices.length) throw new ListSelectionError('characterBands');
+      bands.set(node, selected);
+    }
+    result.characterBands = Object.fromEntries([...bands.keys()].sort().map((node) => [node, bands.get(node)!]));
   }
 
   if (Object.hasOwn(value, 'filters')) {
@@ -123,27 +159,39 @@ export function parseListSelection(value: unknown): ListSelection {
   return result;
 }
 
-function refine(node: BookTypeList, filters: BookFilter[]): void {
+export function bookRefinements(
+  filters: readonly BookFilter[],
+  bands: readonly BookCharacterBand[] = [],
+): FilterDocument[] {
+  const clauses: FilterDocument[] = filters.map(({ property, concept, scheme }) => ({
+    statement: { property, in: [concept], concept: { scheme } },
+  }));
+  const characters = bookCharacterFilter(bands);
+  if (characters) clauses.push(characters);
+  return clauses;
+}
+
+function refine(node: BookTypeList, filters: BookFilter[], bands?: BookCharacterBand[]): void {
   const { types, filter } = node.props;
   try {
     const fixed = filter === undefined ? undefined : parseConfiguredPageFilter(filter);
     const and: FilterDocument[] = fixed ? ('and' in fixed ? [...fixed.and] : [fixed]) : [];
-    for (const { property, concept, scheme } of filters)
-      and.push({ statement: { property, in: [concept], concept: { scheme } } });
+    and.push(...bookRefinements(filters, bands));
     // Include the mandatory type leaf in aggregate grammar and depth limits.
     typeListFilter(types, { and });
     node.props.filter = { and };
   } catch (error) {
-    if (error instanceof FilterError) throw new ListSelectionError('filters');
+    if (error instanceof FilterError) throw new ListSelectionError(bands?.length ? 'characterBands' : 'filters');
     throw error;
   }
 }
 
 /** Resolve a request against a validated page. Keep the declarations for rendering and release admission. */
 export function selectListPage(document: CompositionDocument, selection: unknown = {}): CompositionDocument {
-  const { tabs, filters, asset } = parseListSelection(selection);
+  const { tabs, filters, characterBands, asset } = parseListSelection(selection);
   let resolvedAsset = !asset;
   const groups = new Map(Object.entries(tabs ?? {}));
+  const bands = new Map(Object.entries(characterBands ?? {}));
   const refinements = new Map<string, BookFilter[]>();
   for (const filter of filters ?? []) {
     const list = refinements.get(filter.node) ?? [];
@@ -173,14 +221,16 @@ export function selectListPage(document: CompositionDocument, selection: unknown
       resolvedAsset = true;
     }
     const operands = refinements.get(id);
-    if (operands) {
-      if (!isBookList(node)) throw new ListSelectionError('filters');
-      refine(node, operands);
+    if (operands || bands.has(id)) {
+      if (!isBookList(node)) throw new ListSelectionError(operands ? 'filters' : 'characterBands');
+      refine(node, operands ?? [], bands.get(id));
+      bands.delete(id);
       refinements.delete(id);
     }
   }
   if (!resolvedAsset) throw new ListSelectionError('selection');
   if (groups.size) throw new ListSelectionError('tabs');
+  if (bands.size) throw new ListSelectionError('characterBands');
   if (refinements.size) throw new ListSelectionError('filters');
   return selected;
 }

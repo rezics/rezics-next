@@ -10,6 +10,7 @@ import { websiteSignInHref } from '../session/return-target';
 import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
 import { ShellPathLink } from '../shell/path-link';
 import { directoryCopy } from './copy';
+import { startAddress } from './find';
 import type { ImportChoice } from './import-choices';
 
 export function ImportLinks({
@@ -89,8 +90,7 @@ export function ImportLinks({
       </p>
       <ul className="grid gap-x-8 @min-[42rem]:grid-cols-2">
         {results.map(({ id, name, format, path, search, next, privateAction }) => {
-          const href = search ? path + '?' + new URLSearchParams(search) : path;
-          const destination = localizeHref(href, { locale });
+          const destination = localizeHref(startAddress(path, search), { locale });
           const needsSignIn = guest && (privateAction || (id !== 'dialogue' && isSignedInPath(path)));
           return (
             <li key={id} className="min-w-0 border-t">

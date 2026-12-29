@@ -24,9 +24,13 @@ After approval or acceptance, membership can take a moment to appear. Check your
 before sending another request. **Getting started** suggests a discussion or offers to start
 one when you can participate. Open a thread to see whether you can reply.
 
-Find your memberships under **Your Realms**. Joining can also add a [follow](follows.md).
-After leaving, check **Library** under **Following** if you also want to stop updates.
-Your follow can remain active. Following alone gives no access to members-only discussions.
+In **Your Realms**, choose the group name to open it. Expand **Membership** to check when you
+joined. If you choose **Leave**, check the group name before selecting **Confirm leave**.
+**Cancel** keeps your membership.
+
+Joining can also add a [follow](follows.md). After leaving, check **Library** under **Following**
+if you also want to stop updates. Your follow can remain active. Following alone gives no access
+to members-only discussions.
 
 ### If a shared link opens Page not found
 
@@ -77,6 +81,9 @@ On the Realm home page, select **Recent discussions** to open **All discussions*
 Use **Search opening posts** or choose **Questions only** in the filters. To search across
 responses, [search replies in this list](#find-a-phrase-and-return-to-a-list). The general **Discussions** page outside the
 Realm lists threads published in Global.
+
+In [Readers Across Languages](https://storybook.rezics.com/?path=/story/realms-readers-across-languages-managed--unanswered-questions),
+look for a question that still needs an answer. Open a reply and return to the filtered list.
 
 ### Find a book by catalogue type
 
@@ -134,8 +141,8 @@ Follow a linked label under a result to change just that field. An approval besi
 label means a manager confirmed the link on this version of the opening.
 
 Order the results by newest or oldest opening, or by recent activity to see an older
-report with a new reply. For a conversation you have already started reading, follow
-**Resume reading** where available. The list can flag unread activity without marking it read.
+report with a new reply. Choose **Latest reply** to read it or **Check unread** to
+[continue from your private marker](posts.md#catch-up-on-a-discussion).
 
 ### Work through questions
 

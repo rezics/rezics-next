@@ -99,11 +99,12 @@ export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
           <Button
             type="submit"
             variant="outline"
-            className="ui-control"
+            className="ui-control max-[26rem]:px-3"
+            title={m.search_submit()}
             disabled={!draft.phrase.trim() && !draft.author}
           >
             <Search aria-hidden />
-            {m.search_submit()}
+            <span className="max-[26rem]:sr-only">{m.search_submit()}</span>
           </Button>
         </div>
         {draft.author && (

@@ -350,7 +350,14 @@ test.each([
     const body: ZonePageRequest = {
       target: { route },
       languages: ['en'],
-      ...(books ? { selection: { ...(reviews ? {} : { tabs: { shelf: 'works' } }), filters: [filter] } } : {}),
+      ...(books
+        ? {
+            selection: {
+              ...(reviews ? {} : { tabs: { shelf: 'works' }, characterBands: { works: ['500k-1m', '100k-200k'] } }),
+              filters: [filter],
+            },
+          }
+        : {}),
     };
 
     function pageRequest(body: ZonePageRequest, cursor?: string | null) {
@@ -545,6 +552,22 @@ test.each([
             { type: { in: ['schema:Book'] } },
             { saved: 'book/all' },
             { statement: { property: filter.property, in: [filter.concept], concept: { scheme: first } } },
+            {
+              or: [
+                {
+                  statement: {
+                    property: 'rezics:characterCount',
+                    range: { type: 'quantity', unit: '1', gte: '100000', lte: '199999' },
+                  },
+                },
+                {
+                  statement: {
+                    property: 'rezics:characterCount',
+                    range: { type: 'quantity', unit: '1', gte: '500000', lte: '999999' },
+                  },
+                },
+              ],
+            },
           ],
         },
       });
@@ -557,6 +580,7 @@ test.each([
         { target: { route: 'other' } },
         { languages: ['fr'] },
         { selection: { tabs: { shelf: 'collections' } } },
+        { selection: { ...body.selection, characterBands: { works: ['100k-200k'] } } },
         { selection: { tabs: { shelf: 'works' }, filters: [{ ...filter, concept: third }] } },
       ]) {
         const response = await mounted.handle(pageRequest({ ...body, ...change }, result.next));
