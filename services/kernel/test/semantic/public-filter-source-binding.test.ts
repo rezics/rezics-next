@@ -184,6 +184,49 @@ test('native public-filter decoding preserves ordered children and the last valu
   }
 });
 
+test('native home enrollment retains the first compiler key until the last page seals the receipt', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const input = {
+    partition: 4083,
+    bootstrap: crypto.randomUUID(),
+    registration: { partition: 0, id: 'paged-enrollment-fixture' },
+    readDefinition: crypto.randomUUID(),
+    keys: ['["type"]', '["domain","accounts"]'],
+    accounts: true,
+    keyLimit: 1,
+  };
+  const identity = [input.partition, input.bootstrap];
+  const keys = async () =>
+    (
+      await pool.query(
+        `SELECT input_key, enrollment_generation::text AS generation FROM semantic.public_filter_key_enrollment
+       WHERE (partition_no,bootstrap)=($1,$2) ORDER BY input_key`,
+        identity,
+      )
+    ).rows;
+  try {
+    const first = await enrollAccountDiscoveryHome(pool, input, readContext());
+    expect(first).toMatchObject({ complete: false, receipt: null });
+    const initial = await keys();
+    expect(initial).toEqual([{ input_key: input.keys[1], generation: expect.any(String) }]);
+    // Individual pages cannot claim a compact generation or a final creation cursor.
+    for (const change of ['key_generation=1', 'creation_position=0,complete=true']) {
+      await expect(
+        pool.query(
+          `UPDATE semantic.public_filter_home_enrollment SET ${change} WHERE (partition_no,bootstrap)=($1,$2)`,
+          identity,
+        ),
+      ).rejects.toMatchObject({ code: '23514', constraint: 'public_filter_home_enrollment_check1' });
+    }
+    const last = await enrollAccountDiscoveryHome(pool, input, readContext());
+    expect(last).toMatchObject({ complete: true, keyDigest: first.keyDigest, receipt: expect.any(String) });
+    expect(await keys()).toEqual([...initial, { input_key: input.keys[0], generation: expect.any(String) }]);
+    expect(await enrollAccountDiscoveryHome(pool, input, readContext())).toEqual(last);
+  } finally {
+    await pool.end();
+  }
+});
+
 test.each([true, false])(
   'native enrollment groups new homes with accounts=%s and preserves each pinned receipt',
   async (accounts) => {
