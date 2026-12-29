@@ -400852,7 +400852,7 @@
     },
     "/v1/subjects:search": {
       "post": {
-        "description": "Exact Book, Book Series and Edition searches are public. Other requests use Search grants.",
+        "description": "Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants.",
         "operationId": "subject.search",
         "parameters": [
           {

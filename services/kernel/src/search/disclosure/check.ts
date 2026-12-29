@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   FilterError,
   parseFilter,
+  readBookCharacterSearch,
   type FilterDocument,
   type FilterQualifier,
   type SpoilerThreshold,
@@ -255,6 +256,7 @@ export async function checkHits<NativeHit extends Hit>(
     currentTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
     /** The caller's text and presentation use only the catalogue term projection. */
     candidateTermsDeadline?: number;
+    bookCharacterDeadline?: number;
     bookSourcePositions?: BookSourcePositions;
     retainBookKeywordClose?: true;
     /** The page will close all original candidates on its native ranked snapshot, or before ordinary consumption. */
@@ -377,6 +379,15 @@ export async function checkHits<NativeHit extends Hit>(
   // together and separately prove the current relation for every eligible Book.
   const prefixTerms =
     prefixReader && keywordValues?.length === 1 && termIds.length ? await prefixReader(termIds, bookDeadline) : null;
+  const characterTerms =
+    options?.bookCharacterDeadline !== undefined &&
+    source.readBookCharacterCandidates &&
+    termIds.length > 0 &&
+    termIds.length <= REQUEST_SOURCE_KEYS &&
+    !options.conceptFilter &&
+    readBookCharacterSearch(options.filter)
+      ? await source.readBookCharacterCandidates(termIds, options.bookCharacterDeadline)
+      : null;
   let termSnapshots =
     options?.candidateTermsDeadline !== undefined &&
     source.readCandidateTerms &&
@@ -385,7 +396,7 @@ export async function checkHits<NativeHit extends Hit>(
     !options.conceptFilter &&
     [...(plan?.leaves ?? clauses.values())].every((clause) => clause.facet === 'type')
       ? await source.readCandidateTerms(termIds, options.candidateTermsDeadline)
-      : prefixTerms;
+      : (characterTerms ?? prefixTerms);
   if (termSnapshots) {
     if (termSnapshots.size !== groups.size) throw new Error('Incomplete catalogue candidate page');
     for (const [partition, { ids }] of groups)
@@ -405,7 +416,7 @@ export async function checkHits<NativeHit extends Hit>(
   type Point = { probe: RelationFacetProbe; inverse?: true; result?: RelationFacetMatch };
   const pagePoints: Point[] = [];
   const bookSubjects = new Set<string>();
-  let recheckBookAnchors = false;
+  let recheckBookAnchors = options?.bookCharacterDeadline !== undefined;
   let bookCandidateAnchorsRetained = false;
   const bookMatches = new Map<string, RelationFacetMatch>();
   const relationAnchors = new Map<
@@ -847,7 +858,11 @@ export async function checkHits<NativeHit extends Hit>(
   ) {
     if (hasInverse) anchorPositions = undefined;
     else if (!anchorPositions && openings.size === groups.size) anchorPositions = openings;
-    const current = await source.readAnchors(termIds, options?.candidateTermsDeadline, anchorPositions);
+    const current = await source.readAnchors(
+      termIds,
+      options?.bookCharacterDeadline ?? options?.candidateTermsDeadline,
+      anchorPositions,
+    );
     if (current.size !== groups.size) throw new Error('Incomplete relation candidate anchors');
     for (const [partition, group] of groups) {
       const snapshot = current.get(partition);

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readBookCharacterSearch, type BookCharacterBand } from '@rezics/filter';
+import { scoredBookCharacterMatch } from './book-character-index.ts';
 import { withQueryAccounting } from '../database/pool.ts';
 import { treeByteLength } from './public-filter-codec.ts';
 import type { PublicFilterCost, PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/index.ts';
@@ -19,8 +21,12 @@ import {
   type SubjectLiteralStep,
 } from './subject-literal-step.ts';
 
+type SubjectScoreOperand =
+  | { kind: 'type'; literal: string }
+  | { kind: 'book-characters'; literal: string; bands: readonly BookCharacterBand[] };
+
 /** A term in the admitted tree can still produce several tokens. Only the held reader can qualify it. */
-export function subjectLiteralOperand(plan: PublicCanonicalCaptureInput): string | undefined {
+export function subjectScoreOperand(plan: PublicCanonicalCaptureInput): SubjectScoreOperand | undefined {
   if ('purpose' in plan || 'representation' in plan) return;
   const { filterDocument: filter, text } = plan;
   if (
@@ -34,21 +40,29 @@ export function subjectLiteralOperand(plan: PublicCanonicalCaptureInput): string
     plan.after ||
     plan.rating ||
     plan.ratingPhase ||
-    plan.overflowProperties?.length ||
     plan.facetPopulation !== undefined ||
     plan.typeFacet ||
     plan.catalogueCoverage ||
     plan.catalogueProperties ||
     plan.catalogueNameSort ||
     plan.bookTypeList ||
-    !filter ||
+    !filter
+  )
+    return;
+  if (plan.bookCharacterIndex) {
+    if (plan.overflowProperties?.length !== 1 || plan.overflowProperties[0] !== 'rezics:characterCount') return;
+    const bands = readBookCharacterSearch(filter);
+    return bands ? { kind: 'book-characters', literal: text.value, bands } : undefined;
+  }
+  if (
+    plan.overflowProperties?.length ||
     !('type' in filter) ||
     !hasPublicBookSearchShape({ filter }) ||
     filter.type.in.length !== 1 ||
     filter.type.in[0] !== 'schema:Book'
   )
     return;
-  return text.value;
+  return { kind: 'type', literal: text.value };
 }
 
 type Meter = {
@@ -95,7 +109,7 @@ export async function prepareSubjectLiteral(input: {
   build: string;
   workBytes: number;
   publication: string;
-  literal: string;
+  operand: SubjectScoreOperand;
   frontier: CustodyPreparationFrontier;
   expires: number;
   context: PublicFilterConsumerContext;
@@ -109,12 +123,13 @@ export async function prepareSubjectLiteral(input: {
     queried: { consumer, snapshot },
     build,
     publication,
-    literal,
+    operand,
     context,
     frontier,
     meter,
     meaning,
   } = input;
+  const { literal } = operand;
   const { cost } = meter;
   const first = frontier.state === 'missing';
   const [next, version] = frontier.after ?? [-1, 0];
@@ -150,6 +165,7 @@ export async function prepareSubjectLiteral(input: {
         consumer.readDefinition,
         meaning.digest,
         literal,
+        ...(operand.kind === 'book-characters' ? ['book-characters-v1', operand.bands] : []),
       ]),
     )
     .digest('hex');
@@ -267,6 +283,14 @@ export async function prepareSubjectLiteral(input: {
         row.securityRevision !== String(hit.securityRevision)
       )
         throw unavailable();
+      // Advance every scored posting. Keep only matching rows after reconciliation and
+      // before assigning retained ordinals. Serving still checks the current count.
+      if (operand.kind === 'book-characters') {
+        const evidence = scoredBookCharacterMatch(hit.matched);
+        if (!evidence) throw unavailable();
+        if (!evidence.eligible) continue;
+        hit.matched = evidence.matched;
+      }
       const ordinal = frontier.rawCount + entries.length;
       entries.push({
         rawOrdinal: ordinal,
