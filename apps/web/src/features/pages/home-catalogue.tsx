@@ -1,40 +1,23 @@
 import { useContext } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { PageData } from './data';
 import { OverviewContext, type Section } from './overview-context';
 import { nativePageMessage, nativePageState, PageReadRetry } from './page-read-state';
 import { pageText } from './shared';
-import { TypeList } from './type-list';
 import { typeListHref } from './type-list-model';
-import { SubjectLink, subjectPageMessages } from './route-support';
-import { CatalogueSection, type CatalogueContentProps, type CatalogueListProps } from './catalogue-section';
+import { CatalogueListPage, CatalogueListRows, catalogueTarget } from './catalogue-list-page';
+import { CatalogueSection, type CatalogueContentProps } from './catalogue-section';
 import type { RoutePageLoad } from './route';
-
-const home = { route: '/' };
 
 /** Keep the native Home plan and Search-owned TypeList admission, pagination and canonical destinations. */
 export function HomeCatalogue({ result, locale }: { result?: RoutePageLoad | undefined; locale: string }) {
-  return <CatalogueLists result={result} locale={locale} hostHref={`/${locale}`} />;
-}
-
-export function CatalogueLists(props: CatalogueListProps) {
-  return <CatalogueSection {...props} Content={CatalogueContent} />;
+  return <CatalogueSection result={result} locale={locale} hostHref={`/${locale}`} Content={CatalogueContent} />;
 }
 
 export function CatalogueContent({ page, lists, locale, directory }: CatalogueContentProps) {
   return (
-    <PageData
-      locale={locale}
-      subject={page.subject ?? null}
-      document={page.document}
-      reads={page.reads}
-      messages={subjectPageMessages(locale)}
-      link={SubjectLink}
-      listTarget={home}
-      pageTarget={home}
-    >
-      <CatalogueRows lists={lists} directory={directory} locale={locale} />
-    </PageData>
+    <CatalogueListPage page={page} locale={locale}>
+      <HomeRows lists={lists} directory={directory} locale={locale} />
+    </CatalogueListPage>
   );
 }
 
@@ -54,10 +37,10 @@ function sharedFailures(lists: CatalogueContentProps['lists'], sections: Readonl
   return failed.length > 1 ? failed : undefined;
 }
 
-function CatalogueRows({ lists, directory, locale }: Omit<CatalogueContentProps, 'page'>) {
+function HomeRows({ lists, directory, locale }: Omit<CatalogueContentProps, 'page'>) {
   const overview = useContext(OverviewContext);
   const failed = !directory && overview && sharedFailures(lists, overview.sections, locale);
-  if (!failed) return lists.map((props) => <TypeList key={props.id} {...props} directory={directory} />);
+  if (!failed) return <CatalogueListRows lists={lists} directory={directory} />;
   const first = failed[0]!.failure;
   const state = nativePageState(first);
   const o = { locale: locale as never };
@@ -71,7 +54,7 @@ function CatalogueRows({ lists, directory, locale }: Omit<CatalogueContentProps,
           <PageReadRetry
             key={JSON.stringify([id, failure])}
             failure={failure}
-            href={typeListHref(locale, home, id)}
+            href={typeListHref(locale, catalogueTarget, id)}
             label={m.home_catalogue_retry({ name }, o)}
           />
         ))}
