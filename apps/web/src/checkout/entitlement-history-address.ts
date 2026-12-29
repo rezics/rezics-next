@@ -1,6 +1,12 @@
-import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
+import { purchaseHistoryHref, purchaseHistorySearch, type PurchaseHistoryPosition } from './purchase-return';
 
 export type EntitlementHistoryAddress = { kind: 'list'; cursor?: string } | { kind: 'malformed' };
+
+/** Router merges the result over the query. An omitted position would leave a malformed raw value in place. */
+export function entitlementReturnSearch(search: Record<string, unknown>): PurchaseHistoryPosition {
+  const { ordersCursor, entitlementsCursor } = purchaseHistorySearch(search);
+  return { ordersCursor, entitlementsCursor };
+}
 
 export function entitlementHistoryAddress(search: Record<string, unknown>): EntitlementHistoryAddress {
   const cursor = search.cursor;

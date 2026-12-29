@@ -5,6 +5,19 @@ import { purchaseHistoryHref, purchaseHistorySearch, type PurchaseHistoryPositio
 
 export type OrderHistorySearch = PurchaseHistoryPosition & { cursor?: unknown };
 
+/** Router merges the result over the query. Explicitly clear malformed positions and checkout hints. */
+export function orderReturnSearch(search: Record<string, unknown>): PurchaseHistoryPosition & {
+  checkout?: 'canceled' | 'success' | undefined;
+} {
+  const { ordersCursor, entitlementsCursor } = purchaseHistorySearch(search);
+  const { checkout } = search;
+  return {
+    ordersCursor,
+    entitlementsCursor,
+    checkout: checkout === 'canceled' || checkout === 'success' ? checkout : undefined,
+  };
+}
+
 /** Keep malformed read positions available for served recovery, never as first-page input. */
 export function orderHistorySearch(search: Record<string, unknown>): OrderHistorySearch {
   return {
