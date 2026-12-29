@@ -9,7 +9,7 @@ import {
 import { createOperationCatalogue } from '@rezics/operations';
 import { Value } from 'typebox/value';
 import { checkPlan } from '../../src/content/video/rules.ts';
-import { videoRequests, videoResponses } from '../../src/content/video/schemas.ts';
+import { videoSchemas } from '../../src/content/video/schemas.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { mountedOperations } from '../../src/http/operation-adapter.ts';
@@ -57,6 +57,7 @@ test('guests can discover resolution while private reads and each type of playba
 });
 
 test('a timed gallery selection cannot drop its cut or switch to standalone authority', () => {
+  const { videoRequests } = videoSchemas();
   const passage = { subjectId, timelineId, startMs: 42_000, endMs: 49_000 };
   const gallery = { reference: passage, context, occurrence: { subjectId: id, statementId: timelineId }, use: 'embed' };
   expect(Value.Check(videoRequests.resolve, gallery)).toBe(true);
@@ -77,6 +78,7 @@ test('a timed gallery selection cannot drop its cut or switch to standalone auth
 });
 
 test('moderation of a work and replacement of a release cannot rely on the submission revision alone', () => {
+  const { videoRequests } = videoSchemas();
   const change = { id, revision: 2 };
   const hold = { subjectId, context, suspended: true, reason: 'Rights dispute' };
   expect(Value.Check(videoRequests.restrict, { ...hold, workRevision: 0 })).toBe(true);
@@ -91,6 +93,7 @@ test('moderation of a work and replacement of a release cannot rely on the submi
 });
 
 test('the transport accepts a bounded part without accepting a storage key or a caller-created playlist', () => {
+  const { videoRequests } = videoSchemas();
   const part = { trackId: 1, index: 0, byteCount: VIDEO_MAX_PART_BYTES, sha256: digest };
   const parts = Array.from({ length: 32 }, (_, index) => ({ ...part, index }));
   expect(Value.Check(videoRequests.reserve, { id, parts })).toBe(true);
@@ -125,6 +128,7 @@ test('a transfer must contain exactly the private source copy the uploader selec
 });
 
 test('erasure acknowledges the exact change without returning private submission fields', () => {
+  const { videoResponses } = videoSchemas();
   const draft = {
     id,
     revision: 6,
@@ -155,6 +159,7 @@ test('erasure acknowledges the exact change without returning private submission
 });
 
 test('a withheld target discloses no continuation and playback cannot expose retained media', () => {
+  const { videoResponses } = videoSchemas();
   const cut = { subjectId, timelineId, packageRevisionId: id, durationMs: 50_000, tracks: [{ id: 1, kind: 'video' }] };
   const source = { ...cut, publicationId: id, revision: 1, featured: true, label: 'Trailer' };
   const page = { sources: [source], watch: [], nextCursor: null, blocked: false };

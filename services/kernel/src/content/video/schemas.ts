@@ -3,46 +3,60 @@ import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { Type as t, type TSchema } from 'typebox';
 import { problemSchema } from '../../http/problem-schema.ts';
 import { memoizedValue } from '../../memoized.ts';
-import { appearances, deliveryRequests, master, playback, resolution, summaries } from './delivery-schema.ts';
-import { capabilities, erasure, policy, submission, submissionPage, submissionRequests } from './submission-schema.ts';
-import { transportRequests, transportResponses } from './transport-schema.ts';
+import { buildDeliverySchemas } from './delivery-schema.ts';
+import { buildMediaSchemas } from './media-schema.ts';
+import { buildSubmissionSchemas } from './submission-schema.ts';
+import { buildTransportSchemas } from './transport-schema.ts';
 
-export const videoRequests = {
-  ...submissionRequests,
-  ...transportRequests,
-  ...deliveryRequests,
-} satisfies Record<keyof VideoOperationRequest, TSchema>;
+export function videoSchemas() {
+  return memoizedValue(videoSchemas, buildVideoSchemas);
+}
 
-export const videoResponses = {
-  capabilities,
-  list: submissionPage,
-  read: submission,
-  create: submission,
-  edit: submission,
-  start: submission,
-  seal: submission,
-  cancel: submission,
-  review: submission,
-  publish: submission,
-  withdraw: submission,
-  appeal: submission,
-  erase: erasure,
-  policy,
-  restrict: policy,
-  moderate: submission,
-  ...transportResponses,
-  master,
-  preview: playback,
-  appearances,
-  summaries,
-  resolve: resolution,
-  begin: playback,
-} satisfies Record<keyof VideoOperationResponse, TSchema>;
+function buildVideoSchemas() {
+  const media = buildMediaSchemas();
+  const { appearances, deliveryRequests, master, playback, resolution, summaries } = buildDeliverySchemas(media);
+  const { capabilities, erasure, policy, submission, submissionPage, submissionRequests } =
+    buildSubmissionSchemas(media);
+  const { transportRequests, transportResponses } = buildTransportSchemas(media);
 
-export const commandHeaders = t.Object(
-  { [IDEMPOTENCY_HEADER]: t.String({ description: 'Quoted structured field string of 1 to 255 characters.' }) },
-  { additionalProperties: true },
-);
+  const videoRequests = {
+    ...submissionRequests,
+    ...transportRequests,
+    ...deliveryRequests,
+  } satisfies Record<keyof VideoOperationRequest, TSchema>;
+
+  const videoResponses = {
+    capabilities,
+    list: submissionPage,
+    read: submission,
+    create: submission,
+    edit: submission,
+    start: submission,
+    seal: submission,
+    cancel: submission,
+    review: submission,
+    publish: submission,
+    withdraw: submission,
+    appeal: submission,
+    erase: erasure,
+    policy,
+    restrict: policy,
+    moderate: submission,
+    ...transportResponses,
+    master,
+    preview: playback,
+    appearances,
+    summaries,
+    resolve: resolution,
+    begin: playback,
+  } satisfies Record<keyof VideoOperationResponse, TSchema>;
+
+  const commandHeaders = t.Object(
+    { [IDEMPOTENCY_HEADER]: t.String({ description: 'Quoted structured field string of 1 to 255 characters.' }) },
+    { additionalProperties: true },
+  );
+  return { videoRequests, videoResponses, commandHeaders };
+}
 
 export function videoFailures() {
   return memoizedValue(videoFailures, () => {
