@@ -835,8 +835,11 @@
       "id": "kernel-commerce-contract",
       "kind": "contract",
       "owner": "commerce",
-      "paths": ["services/kernel/src/commerce/asset-shop-contract.ts"],
-      "publicEntries": ["services/kernel/src/commerce/asset-shop-contract.ts"],
+      "paths": ["services/kernel/src/commerce/asset-shop-contract.ts", "services/kernel/src/commerce/events.ts"],
+      "publicEntries": [
+        "services/kernel/src/commerce/asset-shop-contract.ts",
+        "services/kernel/src/commerce/events.ts"
+      ],
       "allowedDependencies": ["kernel-economy-contract", "kernel-memoized"],
       "capabilities": []
     },
@@ -884,7 +887,7 @@
         "services/kernel/src/commerce/payout-routes.ts",
         "services/kernel/src/commerce/routes.ts"
       ],
-      "excludes": ["services/kernel/src/commerce/asset-shop-contract.ts"]
+      "excludes": ["services/kernel/src/commerce/asset-shop-contract.ts", "services/kernel/src/commerce/events.ts"]
     },
     {
       "id": "kernel-benchmark-reports",
@@ -1238,7 +1241,11 @@
       "id": "kernel-library-contract",
       "kind": "contract",
       "owner": "commerce",
-      "paths": ["services/kernel/src/library/contract/**", "services/kernel/src/library/geo-subscription-events.ts"],
+      "paths": [
+        "services/kernel/src/library/contract/**",
+        "services/kernel/src/library/events.ts",
+        "services/kernel/src/library/geo-subscription-events.ts"
+      ],
       "publicEntries": [
         "services/kernel/src/library/contract/native-public-output.ts",
         "services/kernel/src/library/contract/work-dimensions.ts",
@@ -1251,9 +1258,10 @@
         "services/kernel/src/library/geo-subscription-events.ts",
         "services/kernel/src/library/contract/identity-admitted-directory-bounds.ts",
         "services/kernel/src/library/contract/collection-page-limits.ts",
-        "services/kernel/src/library/contract/presentation.ts"
+        "services/kernel/src/library/contract/presentation.ts",
+        "services/kernel/src/library/events.ts"
       ],
-      "allowedDependencies": ["definitions", "operations-resource", "progress-contract"],
+      "allowedDependencies": ["definitions", "kernel-memoized", "operations-resource", "progress-contract"],
       "capabilities": []
     },
     {
@@ -1287,7 +1295,8 @@
         "services/kernel/src/library/contract/**",
         "services/kernel/src/library/core/**",
         "services/kernel/src/library/application/**",
-        "services/kernel/src/library/geo-subscription-events.ts"
+        "services/kernel/src/library/geo-subscription-events.ts",
+        "services/kernel/src/library/events.ts"
       ],
       "publicEntries": [
         "services/kernel/src/library/follows.ts",
@@ -2209,7 +2218,8 @@
         "kernel-footprint-contract",
         "kernel-geo-gazetteer-contract",
         "kernel-search-contract",
-        "kernel-problem"
+        "kernel-problem",
+        "kernel-commerce-contract"
       ],
       "capabilities": ["kernel-runtime"],
       "postgresPaths": [
@@ -3964,7 +3974,8 @@
         "apps/web/src/features/catalogue/book-count-estimate.ts",
         "apps/web/src/features/catalogue/type-frame.ts",
         "apps/web/src/features/catalogue/character-work-visit/chapter-link.ts",
-        "apps/web/src/zones/page-choice.ts"
+        "apps/web/src/zones/page-choice.ts",
+        "apps/web/src/features/catalogue/catalogue-file-sources.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4551,7 +4562,9 @@
         "apps/web/src/features/achievement-live/profile-badges.tsx",
         "apps/web/src/features/engagement/progression-settings.tsx",
         "apps/web/src/features/feed/browsing-choice.ts",
-        "apps/web/src/kernel/direct-fetch.ts"
+        "apps/web/src/kernel/direct-fetch.ts",
+        "apps/web/src/books/book-id-label.ts",
+        "apps/web/src/economy/subject-shop-entry.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

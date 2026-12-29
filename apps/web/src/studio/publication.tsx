@@ -1,5 +1,5 @@
 import { ResourceIdentifier } from '../resource-identifier';
-import { titleCopy } from './manuscript-title-copy';
+import { bookIdLabel } from '../books/book-id-label';
 import { RevisionReference } from './version-reference';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
@@ -93,8 +93,8 @@ export function WithdrawalBook({
         <>
           <p role="status">{bookReleaseCopy[locale].withdrawalTitleUnavailable}</p>
           <p className="studio-action-row">
-            {titleCopy[locale].bookId}
-            <ResourceIdentifier value={catalogueId} label={titleCopy[locale].bookId} locale={locale} />
+            {bookIdLabel[locale]}
+            <ResourceIdentifier value={catalogueId} label={bookIdLabel[locale]} locale={locale} />
           </p>
         </>
       )}

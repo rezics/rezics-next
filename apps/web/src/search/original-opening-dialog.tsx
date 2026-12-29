@@ -4,13 +4,13 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { BookOpenTextIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { openingDiscoveryCopy } from '../books/opening-discovery-copy';
+import { bookIdLabel } from '../books/book-id-label';
 import { hostedOpeningHref } from '../books/reader/address';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
-import { titleCopy } from '../studio/manuscript-title-copy';
+import { openingDiscoveryCopy } from './original-opening-copy';
 import type { OpeningMatches, OpeningPreview } from './original-openings';
 
 type Match = OpeningMatches['items'][number];
@@ -165,7 +165,7 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
                       <ResourceIdentifier
                         value={catalogueId}
                         peers={peers}
-                        label={titleCopy[locale].bookId}
+                        label={bookIdLabel[locale]}
                         locale={locale}
                       />
                     </div>
