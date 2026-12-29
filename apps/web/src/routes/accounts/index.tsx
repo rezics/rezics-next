@@ -3,21 +3,14 @@ import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { m } from '../../paraglide/messages.js';
-import { readManagedAccounts } from '../../accounts/management/actions';
-import { readManagementWindow } from '../../accounts/management/window-route';
-import { readCursors } from '../../accounts/management/data';
+import { directoryRouteOptions } from '../../accounts/management/route-options';
+import { loadManagedAccounts } from '../../accounts/management/route-loaders';
 import { ManagedAccountsDirectory } from '../../accounts/management/directory-route';
 
 export const Route = createFileRoute('/accounts/')({
-  staticData: { publicCache: false, readingWindowSearch: /^(organizationsCursor|operatorsCursor)$/ },
+  ...directoryRouteOptions,
   beforeLoad: requireSignedIn,
-  validateSearch: readCursors,
-  loaderDeps: ({ search }) => search,
-  gcTime: 0,
-  loader: ({ deps, abortController, context }) =>
-    readManagementWindow(context.queryClient, 'inventory', abortController.signal, (signal) =>
-      readManagedAccounts({ data: deps, signal }),
-    ),
+  loader: loadManagedAccounts,
   head: ({ match }) =>
     pageHead({ title: m.managed_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: AccountsRoute,

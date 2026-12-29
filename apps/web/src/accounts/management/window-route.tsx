@@ -47,6 +47,25 @@ export type WindowNavigation = {
   move: (event: MouseEvent<HTMLAnchorElement>, field: Feed, cursor: string | undefined, movement: Movement) => void;
 };
 
+export function useRoutedManagementWindow<T extends Inventory | Detail>(
+  read: WindowRead<T>,
+  cursors: Cursors,
+  target: string,
+) {
+  const router = useRouter();
+  return useManagementWindow({
+    read,
+    cursors,
+    target,
+    navigate: (search) => {
+      void router.navigate({ to: '.', search, resetScroll: false });
+    },
+    retry: () => {
+      void router.invalidate();
+    },
+  });
+}
+
 /** Search navigation retains this owner, unlike the former full-document Next anchors. */
 export function useManagementWindow<T extends Inventory | Detail>({
   read,
