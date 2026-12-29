@@ -176,6 +176,7 @@ const restoreDomGlobals = installDomGlobals({
   Element: window.Element,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
+  MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
