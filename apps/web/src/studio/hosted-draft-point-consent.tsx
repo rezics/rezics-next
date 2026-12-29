@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { fullDateTime } from '@rezics/ui/relative-time';
 import { previewStudioExtension } from './draft-preview';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
@@ -113,7 +114,7 @@ export function HostedDraftPointConsent({
         <p role="alert">{m.studio_book_chapter_unavailable({}, options)}</p>
       ) : (
         <>
-          <time dateTime={read.version.savedAt}>{read.version.savedAt}</time>
+          <time dateTime={read.version.savedAt}>{fullDateTime(read.version.savedAt, locale)}</time>
           <DocumentBody
             renderExtension={previewStudioExtension}
             document={read.version.body}

@@ -32,6 +32,7 @@ function useDecisionFocus() {
 /** Optional labels supplied for this exact review. IDs remain the command operands. */
 export type ArticlePublicationPresentation = Readonly<{
   destinationLabel?: string;
+  distinction?: string;
   selectedRealm?: RealmChoice;
   licenceLabel?: string;
   subjectLabels?: Readonly<Record<string, string>>;
@@ -176,6 +177,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
         <h3 className="sr-only">{m.studio_release_review_heading({}, options)}</h3>
         <h4 ref={heading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-2xl leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
           <bdi>{title}</bdi>
+          {presentation?.distinction && <bdi className="ms-2 text-sm font-normal text-muted-foreground">{presentation.distinction}</bdi>}
         </h4>
         <p className="studio-help">{m.studio_workspace_preview_saved({}, options)}</p>
       </header>

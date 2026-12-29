@@ -3,6 +3,7 @@ import { checkDocument, hasDocumentContent, serializeDocument } from '@rezics/do
 import { editionDocumentDigest } from '../content-editions/edition-model';
 import { m } from '../paraglide/messages.js';
 import { getLocale, isLocale, type Locale } from '../paraglide/runtime.js';
+import { draftDestination, draftTitle } from '../threads/own-drafts/choices';
 import {
   isStudioDraft,
   readSelectedOwnDraft,
@@ -64,10 +65,12 @@ function writeFailure(reason: string, locale: string): StudioResult<never> {
   return failure('withdrawn', m.studio_draft_withdrawn({}, options));
 }
 
-function summary(entry: OwnDraftEntry, accountId: string, locale: string): StudioDocument {
+export function accountDraftDocument(entry: OwnDraftEntry, accountId: string, locale: string): StudioDocument {
+  const language = accountOptions(locale).locale;
   return {
     postId: entry.id,
-    title: entry.title ?? m.own_drafts_no_title({}, accountOptions(locale)),
+    title: draftTitle(entry, language),
+    destination: { boardId: entry.board.id, label: draftDestination(entry, language) },
     revisionId: entry.revisionId,
     updatedAt: entry.savedAt,
     state: 'draft',
@@ -515,7 +518,7 @@ export function createStudioAccountPort(
       for (const entry of page.drafts) visibleEntries.set(entry.id, entry);
       return {
         ok: true,
-        value: { items: page.drafts.map((entry) => summary(entry, accountId, locale)), nextCursor: page.next },
+        value: { items: page.drafts.map((entry) => accountDraftDocument(entry, accountId, locale)), nextCursor: page.next },
       };
     },
     open: (request, signal) =>
