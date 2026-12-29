@@ -24,7 +24,7 @@ The 30-day idle and 90-day absolute limits are product policy. The Library CLI u
 ## Registration and exchange
 
 Use trusted `registerClient` with display name **REZICS Library**, the first-party flag and the exact
-[`LAUNCHER_DEVICE_SCOPES` ceiling](../../packages/auth-contract/src/device.ts). Discovery advertises the device
+[`LIBRARY_DEVICE_SCOPES` ceiling](../../packages/auth-contract/src/device.ts). Discovery advertises the device
 endpoint, grants, public authentication and supported scopes when the registered client is ready and Access is
 composed. The reserved client can establish sessions only by redeeming approvals. A separate direct Global
 `gate:device_authorization` for the human is required. No product permission follows from registration or that gate.
@@ -42,7 +42,7 @@ the existing account information permission. Neither resource permission implies
 desktop renderer receives only admitted organization IDs, display names, handles, ownership flags
 and the next organizations cursor. A direct team ID uses the resource permissions alone.
 
-Device forms include `client_id=rezics-launcher` and the exact API `resource`. Use issuer HTTPS, no redirects,
+Device forms include `client_id=rezics-library` and the exact API `resource`. Use issuer HTTPS, no redirects,
 no cookies, no Authorization header, no browser Origin and no query parameters. Keep credentials, codes, reviews
 and protocol bodies out of logs and URLs. The browser uses only same-origin Auth JSON with its human session.
 
@@ -57,7 +57,7 @@ The indexed protocol expiry sweep reclaims expired digests.
 
 Kernel requests require `Authorization: DPoP <access_token>` and a new proof with `ath` equal to the
 base64url SHA-256 hash of the access token. The signed access token's `cnf.jkt` must match this key.
-Preserve the public Host and path at the TLS proxy. Kernel uses the configured HTTPS origin. Launcher tokens are
+Preserve the public Host and path at the TLS proxy. Kernel uses the configured HTTPS origin. Library device tokens are
 ineligible for bearer authentication.
 
 | Endpoint | Contract |
@@ -67,7 +67,7 @@ ineligible for bearer authentication.
 | `POST /device/verify/inspect`, `POST /device/verify/decide` | Browser JSON. Inspection returns registered application, account label, untrusted device name or null, exact sorted scopes and sealed review. Decision takes this review and explicit `approve` or `deny`. |
 | `POST /token` | Use `grant_type=urn:ietf:params:oauth:grant-type:device_code` and the private `device_code`. Wait for the interval, continue on `authorization_pending` and add five seconds on each `slow_down`. |
 | `POST /token` | Use `grant_type=refresh_token` and the current `refresh_token`. Omit `scope` to accept the current grant, including browser reductions. A supplied subset permanently narrows the grant. |
-| `POST /revoke` | Send a refresh credential or live signed Launcher access token as `token` with optional `token_type_hint`. Ends that session. Unknown and already revoked values also receive HTTP 200 per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html#section-2.2). |
+| `POST /revoke` | Send a refresh credential or live signed Library device access token as `token` with optional `token_type_hint`. Ends that session. Unknown and already revoked values also receive HTTP 200 per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html#section-2.2). |
 | `POST /device/reduce` | Browser JSON with `reviewed_session_id` of the viewer, target `session_id`, exact `reviewed_scopes` and a strict nonempty `scopes` subset. Returns `{ "status": "reduced" }`. Stale or foreign targets cannot be changed. Use `/sessions/revoke` to end the session. |
 
 Names are trimmed, printable labels up to 64 UTF-16 units under `isDeviceName`. Never populate one from a path,
@@ -91,7 +91,7 @@ rotation counter and deadlines. The issuer authenticates a counter with a purpos
 issuer, resource, client, key thumbprint and family. It stores no refresh credential or token history. The current counter
 advances under the session row lock. A valid earlier counter deletes that family, including a racing winner.
 A forged value cannot trigger revocation. Session removal, eviction and account erasure remove the grant.
-The empty Launcher consent marker keeps the owner in the client reduction and erasure traversal. It grants
+The empty Library consent marker keeps the owner in the client reduction and erasure traversal. It grants
 no scopes and is omitted from the account consent list. The device session alone carries the approved subset.
 
 Kernel verifies the signed access token, then checks the device on **every** request, including signature cache

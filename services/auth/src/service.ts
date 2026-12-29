@@ -5,7 +5,7 @@ import { installBootstrap, type Bootstrap } from './bootstrap-passkey.ts';
 import { accountMail } from './recovery-kit.ts';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
-  LAUNCHER_DEVICE_SCOPES,
+  LIBRARY_DEVICE_SCOPES,
   isRecoveryResponseProjection,
   isInteractiveAuthenticationMethods,
   isSignInAuthenticationMethods,
@@ -752,7 +752,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         [DEVICE_AUTHORIZATION_CLIENT_ID],
       )
     ).rows[0];
-    if (!client || !sameScopeSet(client.scopes, LAUNCHER_DEVICE_SCOPES)) return null;
+    if (!client || !sameScopeSet(client.scopes, LIBRARY_DEVICE_SCOPES)) return null;
     return {
       displayName: securityDisplay(client.display_name, securityResponseLimits.displayName) ?? 'REZICS Library',
     };
@@ -1101,10 +1101,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     const epoch = source.proof.authn_epoch;
     const authTime = source.proof.auth_time;
     const methods = source.proof.amr.join(' ');
-    // The empty Launcher consent marker enrolls this owner in the shared client reduction barrier.
+    // The empty Library consent marker enrolls this owner in the shared client reduction barrier.
     await withIssuance(clientId, async () => {
       if (!(await readDeviceClient())) throw new Denied();
-      await materialize(accountId, clientId, [...LAUNCHER_DEVICE_SCOPES], true);
+      await materialize(accountId, clientId, [...LIBRARY_DEVICE_SCOPES], true);
     });
     await recheckPlatform();
     return withIssuance(clientId, () =>

@@ -122,6 +122,6 @@ Services and a licensed Java account to verify sign-in, world entry and a second
 follow their own approval and distribution rules.
 
 A connected release also needs an admitted Auth issuer and Kernel. Follow the
-[device flow](../capabilities/accounts/clients.md#launcher-device-authorization), the [two-computer journey](../capabilities/launcher/cloud-sync.md#acceptance)
+[device flow](../capabilities/accounts/clients.md#library-device-authorization), the [two-computer journey](../capabilities/launcher/cloud-sync.md#acceptance)
 and [extension discovery](../capabilities/launcher/marketplace.md) against the installed application. Public service exposure
 and release qualification retain their own decisions.

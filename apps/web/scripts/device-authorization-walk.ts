@@ -12,7 +12,7 @@ import { ordinaryOwnerGrantBody } from '../../../services/importer/src/dev-fixtu
 import { fillPasswordSignIn, kernel, origins, parseEnv, signup } from './accounts-journey-walk.ts';
 
 const root = resolve(import.meta.dir, '../../..');
-const client = 'rezics-launcher';
+const client = 'rezics-library';
 const gate = 'gate:device_authorization';
 const libraryPath = '/v1/libraryEntries';
 type Stack = ReturnType<typeof origins>;
@@ -138,8 +138,8 @@ async function readWithCommand(stack: Stack, page: Page, person: Person, signal:
   }
 }
 
-function launchLauncher(stack: Stack, revoke: boolean, signal: AbortSignal) {
-  // Keep the original signing capability in the Launcher client. Forwarding through a different
+function startLibraryClient(stack: Stack, revoke: boolean, signal: AbortSignal) {
+  // Keep the original signing capability in the Library client. Forwarding through a different
   // origin or repeating the first request would invalidate the proof before the live grant check.
   const code = Promise.withResolvers<string>();
   const stop = new AbortController();
@@ -212,7 +212,7 @@ async function run() {
       walkAcceptanceId(process.env, 'native') &&
       walkAcceptanceId(process.env, 'browser') &&
       walkStackAdmitted(process.env, root),
-    'use an admitted native and browser walk with Launcher registration enabled',
+    'use an admitted native and browser walk with Library device registration enabled',
   );
   const stack = origins();
   const lifetime = new StackFixtureLifetime(600_000);
@@ -273,11 +273,11 @@ async function run() {
     await Promise.all([browserSignIn(alicePage, stack, alice), browserSignIn(bobPage, stack, bob)]);
 
     phase = 'start both Library clients';
-    const aliceLauncher = launchLauncher(stack, true, lifetime.signal);
-    cleanup.push(() => aliceLauncher.close());
-    const bobLauncher = launchLauncher(stack, false, lifetime.signal);
-    cleanup.push(() => bobLauncher.close());
-    const [aliceCode, bobCode] = await Promise.all([aliceLauncher.code(), bobLauncher.code()]);
+    const aliceLibrary = startLibraryClient(stack, true, lifetime.signal);
+    cleanup.push(() => aliceLibrary.close());
+    const bobLibrary = startLibraryClient(stack, false, lifetime.signal);
+    cleanup.push(() => bobLibrary.close());
+    const [aliceCode, bobCode] = await Promise.all([aliceLibrary.code(), bobLibrary.code()]);
     requireStep(aliceCode !== bobCode, 'Library requests shared a user code');
 
     phase = 'require an explicit platform grant';
@@ -307,7 +307,7 @@ async function run() {
 
     phase = 'browser approval and proof-bound access';
     await approve(bobPage);
-    const bobRead = await bobLauncher.completed(bob);
+    const bobRead = await bobLibrary.completed(bob);
     const security = await bobPage.request.get(new URL('/sessions', stack.issuer).href);
     requireStep(security.status() === 200, 'browser could not inspect current Auth sessions');
     const { sessions } = await security.json();
@@ -317,17 +317,17 @@ async function run() {
       'Library session was absent from native Auth inventory',
     );
     await approve(alicePage);
-    const aliceRead = await aliceLauncher.completed(alice);
+    const aliceRead = await aliceLibrary.completed(alice);
 
-    phase = 'read through real Kernel after Launcher revocation';
+    phase = 'read through real Kernel after Library device revocation';
     const [aliceAfter, bobAfter] = await Promise.all([readLibrary(stack, aliceRead), readLibrary(stack, bobRead)]);
     requireStep(
       aliceAfter.status === 401 &&
         aliceAfter.headers.get('www-authenticate') === 'DPoP error="invalid_token"' &&
         (await aliceAfter.json()).code === 'invalid_credentials',
-      'revoked original Launcher credential did not receive the Kernel invalid-token response',
+      'revoked original Library credential did not receive the Kernel invalid-token response',
     );
-    requireStep(bobAfter.status === 200, 'the other account lost its original Launcher credential');
+    requireStep(bobAfter.status === 200, 'the other account lost its original Library credential');
     await bobAfter.body?.cancel();
 
     phase = 'complete a separate approval in the headless command';
@@ -352,7 +352,7 @@ async function run() {
       ungrantedBrowser: 403,
       crossAccountReview: 409,
       originalKernelReads: [200, 200],
-      launcherSessionVisible: true,
+      librarySessionVisible: true,
       kernelReadsAfterAliceRevocation: [401, 200],
     }),
   );

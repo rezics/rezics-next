@@ -5650,7 +5650,7 @@ CREATE TABLE public.session (
     CONSTRAINT launcher_dpop_binding CHECK (((device_grant_id IS NULL) = (dpop_jkt IS NULL))),
     CONSTRAINT session_authentication CHECK ((("authnEpoch" >= 0) AND ("authTime" >= 0) AND (("authMethods" = ANY (ARRAY['pwd'::text, 'pop'::text, 'private_key_jwt'::text, 'operator'::text, 'pwd otp mfa'::text, 'pop otp mfa'::text])) OR (("authMethods" = ANY (ARRAY['federated'::text, 'federated otp mfa'::text])) AND ("clientId" = 'login'::text) AND ("grantedScope" = ''::text))))),
     CONSTRAINT session_device_generation_check CHECK ((device_generation >= 0)),
-    CONSTRAINT session_device_grant CHECK ((((device_grant_id IS NULL) OR ("clientId" = 'rezics-launcher'::text)) AND ((device_name IS NULL) OR (device_grant_id IS NOT NULL)) AND ((device_generation = 0) OR (device_name IS NOT NULL)))),
+    CONSTRAINT session_device_grant CHECK ((((device_grant_id IS NULL) OR ("clientId" = 'rezics-library'::text)) AND ((device_name IS NULL) OR (device_grant_id IS NOT NULL)) AND ((device_generation = 0) OR (device_name IS NOT NULL)))),
     CONSTRAINT session_device_grant_id_check CHECK ((device_grant_id ~ '^[A-Za-z0-9_-]{43}$'::text)),
     CONSTRAINT session_device_name_check CHECK (((char_length(device_name) >= 1) AND (char_length(device_name) <= 64))),
     CONSTRAINT session_dpop_jkt_check CHECK ((dpop_jkt ~ '^[A-Za-z0-9_-]{43}$'::text)),

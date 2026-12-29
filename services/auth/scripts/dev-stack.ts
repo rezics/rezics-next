@@ -8,7 +8,7 @@ import { exportJWK, generateKeyPair, type JWK } from 'jose';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
   DEVICE_STATUS_PATH,
-  LAUNCHER_DEVICE_SCOPES,
+  LIBRARY_DEVICE_SCOPES,
   securityScopeLimit,
 } from '@rezics/auth-contract';
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
@@ -953,12 +953,12 @@ export async function assemble(options?: {
           postLogoutRedirectUris: [`${origins.web}/`],
           scopes: website.scopes,
         });
-        if (deviceAuthorizationWalk() || process.env.REZICS_DEV_LAUNCHER === '1') {
+        if (deviceAuthorizationWalk() || process.env.REZICS_DEV_LIBRARY === '1') {
           await service.internal.registerClient({
             clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
             displayName: 'REZICS Library',
             firstParty: true,
-            scopes: [...LAUNCHER_DEVICE_SCOPES],
+            scopes: [...LIBRARY_DEVICE_SCOPES],
             mode: 'create-or-match',
           });
           if (deviceAuthorizationWalk()) await service.internal.registerClient(deviceWalkGrantorRegistration());

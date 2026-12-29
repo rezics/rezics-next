@@ -1,4 +1,4 @@
-import { isDeviceName, isLauncherScopeSet, LAUNCHER_DEVICE_SCOPES } from '@rezics/auth-contract';
+import { isDeviceName, isLibraryDeviceScopeSet, LIBRARY_DEVICE_SCOPES } from '@rezics/auth-contract';
 import type { LauncherOptions } from '@rezics/launcher-core';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,7 +41,7 @@ function requestInput(input: unknown): DeviceRequest {
     !request ||
     !deviceName(request.name) ||
     typeof request.remember !== 'boolean' ||
-    !isLauncherScopeSet(request.scopes) ||
+    !isLibraryDeviceScopeSet(request.scopes) ||
     Object.keys(request).some((key) => !['name', 'remember', 'scopes'].includes(key))
   )
     throw new Error('Choose permissions and a short device name without paths or contact details.');
@@ -110,7 +110,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
           saved.catalog !== catalog ||
           saved.profile !== dataDir ||
           !deviceName(saved.name) ||
-          !validGrant(saved.grant, LAUNCHER_DEVICE_SCOPES)
+          !validGrant(saved.grant, LIBRARY_DEVICE_SCOPES)
         )
           throw new Error();
         if (saved.grant.refreshUntil <= Date.now()) {

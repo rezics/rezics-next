@@ -6,7 +6,7 @@ credential can still be used.
 
 - [Account outcomes and owners](accounts.md) · [Policy](../capabilities/accounts/README.md) · [Public scope](../products/scope.md)
 - [Credentials and sign-in](#authentication) · [Connecting an app](#account-centre-and-developer-connections)
-  · [Library devices](#launcher-device-authorization)
+  · [Library devices](#library-device-authorization)
 - [Permission and exposure](accounts/authority.md) · [Agent identity and profile](accounts/authority.md#agent-identity)
   · [Membership and bans](accounts/authority.md#membership-and-ban-protection)
 - [Preferences and erasure](accounts/lifecycle.md) · [Account journeys and API capture](accounts/walk-evidence.md)
@@ -76,7 +76,7 @@ authorization and token issuance. It covers the exact grant from an ordinary sig
 enrollment, two distinct cookies, token revocation, single-use codes, TOTP and challenge replay, a shared account
 attempt budget, factor replacement, backup rotation and platform revocation.
 If the final platform check refuses a step-up, the previous session, challenge and backup code survive for a later
-authorized retry. The Launcher case refuses device approval before factor completion and verifies the completed
+authorized retry. The Library device case refuses device approval before factor completion and verifies the completed
 browser's AMR and freshness in the redeemed token through native Access. Record the native result independently.
 
 The installed sign-in and Security stories are
@@ -153,9 +153,9 @@ independent clients.
   link and download all three categories. Check paging, cursor expiry, cross-account refusal, the unchanged
   security alert and the absence of secrets and continuation state from every file.
 
-## Launcher device authorization
+## Library device authorization
 
-The [Accounts contract](../capabilities/accounts/clients.md#launcher-device-authorization) and
+The [Accounts contract](../capabilities/accounts/clients.md#library-device-authorization) and
 [issuer endpoints](../../services/auth/device-authorization.md#device-authorization) own behavior. The entry remains gated.
 
 - The mounted Auth page tests cover code entry, signed-in review and account switch, an explicit Allow or Deny,
@@ -172,7 +172,7 @@ The [Accounts contract](../capabilities/accounts/clients.md#launcher-device-auth
   to check authentication evidence and live token refusal after reduction or revocation. The existing CLI
   and browser remain usable on the same account.
 - [Native Access cases](../../services/kernel/test/access/gates/granting.test.ts) exercise ordinary Global
-  grant and revoke. [Launcher authentication](../../services/kernel/test/access/authentication-work.test.ts)
+  grant and revoke. [Library device authentication](../../services/kernel/test/access/authentication-work.test.ts)
   rejects bearer presentation, a mismatched DPoP method, URL, access-token hash or key, and requires a fresh
   issuer answer on cached signatures. An issuer outage fails closed.
 - The [composed device walk](../../apps/web/scripts/device-authorization-walk.ts) uses the real Library host command,

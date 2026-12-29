@@ -1,4 +1,4 @@
-import { DEVICE_AUTHORIZATION_SCOPES, isDeviceName, isLauncherScopeSet } from '@rezics/auth-contract';
+import { DEVICE_AUTHORIZATION_SCOPES, isDeviceName, isLibraryDeviceScopeSet } from '@rezics/auth-contract';
 import { authPostBounded } from './api';
 import { loadSignInPage } from './signin-page';
 
@@ -56,7 +56,7 @@ function parseReview(value: unknown): DeviceReview | null {
     !nonEmptyString(review, 4096) ||
     !nonEmptyString(clientName, 100) ||
     !nonEmptyString(accountLabel, 300) ||
-    !isLauncherScopeSet(scopes) ||
+    !isLibraryDeviceScopeSet(scopes) ||
     (deviceName === null
       ? scopes.length !== DEVICE_AUTHORIZATION_SCOPES.length ||
         !DEVICE_AUTHORIZATION_SCOPES.every((scope) => scopes.includes(scope))

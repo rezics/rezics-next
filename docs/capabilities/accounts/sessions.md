@@ -16,7 +16,7 @@ no management command or approval.
 Delegation never impersonates another account. `requested_by` identifies a verified assignment.
 The `act` claim is reserved for RFC 8693 exchange. [Auth][auth-service] and the [Kernel verifier][authenticate]
 reject it. CIBA and token exchange remain unsupported. Signing in with an account-owned key yields a
-short-lived token. The first-party [REZICS Library client](clients.md#launcher-device-authorization) uses
+short-lived token. The first-party [REZICS Library client](clients.md#library-device-authorization) uses
 cross-device approval. See the [public HTTP contract][auth-http].
 
 Access tokens are ES256 JWTs with `typ: at+jwt` and a `kid`, issued for exactly five minutes. Claims are `iss`,

@@ -3,7 +3,7 @@ import type { DeviceAccess } from '@rezics/launcher-core';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID as clientId,
   DEVICE_AUTHORIZATION_SCOPES as scopes,
-  isLauncherScopeSet,
+  isLibraryDeviceScopeSet,
 } from '@rezics/auth-contract';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -313,7 +313,7 @@ export function validGrant(grant: DeviceGrant, allowed: readonly string[]) {
     typeof grant.refresh === 'string' &&
     /^[a-z0-9._-]{32,256}$/iu.test(grant.refresh) &&
     Number.isSafeInteger(grant.refreshUntil) &&
-    isLauncherScopeSet(grant.scopes) &&
+    isLibraryDeviceScopeSet(grant.scopes) &&
     grant.scopes.every((scope) => allowed.includes(scope))
   );
 }

@@ -1,6 +1,6 @@
-import type { LAUNCHER_DEVICE_SCOPES } from '@rezics/auth-contract';
+import type { LIBRARY_DEVICE_SCOPES } from '@rezics/auth-contract';
 
-type DevicePermission = { label: string; scopes: readonly (typeof LAUNCHER_DEVICE_SCOPES)[number][] };
+type DevicePermission = { label: string; scopes: readonly (typeof LIBRARY_DEVICE_SCOPES)[number][] };
 
 export const libraryPermissions = [
   { label: 'Read Library shelves and progress', scopes: ['library_entry:list', 'progress_session:list'] },

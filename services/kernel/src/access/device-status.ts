@@ -3,7 +3,7 @@ import {
   DEVICE_STATUS_PATH,
   deviceStatusBinding,
   isInteractiveAuthenticationMethods,
-  isLauncherScopeSet,
+  isLibraryDeviceScopeSet,
 } from '@rezics/auth-contract';
 import { createHash } from 'node:crypto';
 import type { JWTPayload } from 'jose';
@@ -15,7 +15,7 @@ import { deviceStatusWork } from './authentication-work.ts';
 
 const digest = /^[A-Za-z0-9_-]{43}$/;
 
-/** Only for an already verified public Launcher JWT. A cached signature never caches a live decision. */
+/** Only for an already verified public Library device JWT. A cached signature never caches a live decision. */
 export async function activeDevice(
   config: AuthenticationConfig,
   payload: JWTPayload,
@@ -48,7 +48,7 @@ export async function activeDevice(
     !sid ||
     sid.length > 1024 ||
     typeof scope !== 'string' ||
-    !isLauncherScopeSet(scope.split(' ')) ||
+    !isLibraryDeviceScopeSet(scope.split(' ')) ||
     !isInteractiveAuthenticationMethods(amr) ||
     Object.hasOwn(payload, 'requested_by')
   )

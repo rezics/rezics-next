@@ -20,7 +20,7 @@ checks current authority. All responses use private, no-store caching. Error res
 
 | Namespace | Path | Exact client | Read | Write |
 | --- | --- | --- | --- | --- |
-| `launcher` | `/launcher` | `rezics-launcher` | `app_data:read` | `app_data:write` |
+| `launcher` | `/launcher` | `rezics-library` | `app_data:read` | `app_data:write` |
 | `atlas` | `/atlas/exploration` | `rezics-website` | `app_data:read` | `app_data:write` |
 | `sync_*` | `/sync/{area}` | `rezics-website` | `app_data:read` | `app_data:write` |
 | `game_saves` | `/game-saves/{gameKey}` | `rezics-website` | `game_save:read` | `game_save:write` |

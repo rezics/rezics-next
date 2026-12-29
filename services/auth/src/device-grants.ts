@@ -1,10 +1,10 @@
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID as clientId,
-  LAUNCHER_DEVICE_SCOPES,
+  LIBRARY_DEVICE_SCOPES,
   deviceStatusBinding,
   isDeviceName,
   isInteractiveAuthenticationMethods,
-  isLauncherScopeSet,
+  isLibraryDeviceScopeSet,
   type SessionProof,
   type TrustedAccessPorts,
 } from '@rezics/auth-contract';
@@ -52,7 +52,7 @@ const columns = `s.id,s."userId",s."grantedScope",s."authTime",s."authMethods",s
                  s.dpop_jkt,s.device_grant_id,s.device_generation,s.device_name`;
 const refreshPattern = /^rd1\.([A-Za-z0-9_-]{43})\.(0|[1-9][0-9]{0,9})\.([A-Za-z0-9_-]{43})$/;
 const digestPattern = /^[A-Za-z0-9_-]{43}$/;
-const ceiling = [...LAUNCHER_DEVICE_SCOPES].sort();
+const ceiling = [...LIBRARY_DEVICE_SCOPES].sort();
 export const deviceIdleSeconds = 30 * 24 * 60 * 60;
 
 /** A family is one bounded native session. Rotation needs only a counter.
@@ -118,7 +118,7 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
   async function tokens(g: Grant): Promise<DeviceTokens> {
     const scope = g.grantedScope.split(' ');
     const amr = g.authMethods.split(' ');
-    if (!isLauncherScopeSet(scope) || !isInteractiveAuthenticationMethods(amr)) deny(400, 'invalid_grant');
+    if (!isLibraryDeviceScopeSet(scope) || !isInteractiveAuthenticationMethods(amr)) deny(400, 'invalid_grant');
     const proof: SessionProof = {
       account_id: g.userId,
       client_id: clientId,
@@ -217,7 +217,8 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
           }
           const prior = row.grantedScope.split(' ');
           const next = requested === null ? prior : requested.split(' ');
-          if (!isLauncherScopeSet(next) || next.some((scope) => !prior.includes(scope))) deny(400, 'invalid_scope');
+          if (!isLibraryDeviceScopeSet(next) || next.some((scope) => !prior.includes(scope)))
+            deny(400, 'invalid_scope');
           const updated = await connection.query<Grant>(
             `UPDATE session s SET device_generation=device_generation+1,"grantedScope"=$2,
                "updatedAt"=clock_timestamp(),
@@ -277,8 +278,8 @@ export function deviceGrants(input: DeviceGrantOptions, deny: (status: number, e
         !id ||
         id.length > 1024 ||
         viewer !== browser.id ||
-        !isLauncherScopeSet(reviewed) ||
-        !isLauncherScopeSet(scopes) ||
+        !isLibraryDeviceScopeSet(reviewed) ||
+        !isLibraryDeviceScopeSet(scopes) ||
         scopes.length >= reviewed.length ||
         scopes.some((scope) => !reviewed.includes(scope))
       )

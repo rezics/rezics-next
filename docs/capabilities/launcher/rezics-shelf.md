@@ -35,7 +35,7 @@ Opening a team's resources still requires the resource read permission.
 **Cancel sign-in** stops polling and discards the offer. Library cannot close the browser tab or undo
 approval in the browser. Discard cancelled codes. If a code expires or the account lacks permission,
 request another code when ready. A rate limit requires waiting. Device authorization requires the
-[issuer gate and account grants](../accounts/clients.md#launcher-device-authorization). Each service also
+[issuer gate and account grants](../accounts/clients.md#library-device-authorization). Each service also
 checks the requested operation.
 
 ## Change or end access

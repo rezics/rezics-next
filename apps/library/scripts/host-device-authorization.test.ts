@@ -87,12 +87,12 @@ test('reads a shelf through the Library host and revokes on explicit request', a
     expect(calls).toEqual([
       {
         path: '/device_authorization',
-        form: { client_id: 'rezics-launcher', resource: 'https://api.rezics.test', scope: scopes },
+        form: { client_id: 'rezics-library', resource: 'https://api.rezics.test', scope: scopes },
       },
       {
         path: '/token',
         form: {
-          client_id: 'rezics-launcher',
+          client_id: 'rezics-library',
           resource: 'https://api.rezics.test',
           grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
           device_code: privateCode,
@@ -102,7 +102,7 @@ test('reads a shelf through the Library host and revokes on explicit request', a
       {
         path: '/revoke',
         form: {
-          client_id: 'rezics-launcher',
+          client_id: 'rezics-library',
           resource: 'https://api.rezics.test',
           token,
           token_type_hint: 'access_token',

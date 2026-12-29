@@ -67,13 +67,13 @@ test('shows the short code, backs off, and revokes only when asked', async () =>
     ['/token', 40_000],
   ]);
   expect(requests[0]?.form).toEqual({
-    client_id: 'rezics-launcher',
+    client_id: 'rezics-library',
     resource: 'https://api.rezics.test',
     scope: scopes,
   });
   for (const { form } of requests.slice(1)) {
     expect(form).toEqual({
-      client_id: 'rezics-launcher',
+      client_id: 'rezics-library',
       resource: 'https://api.rezics.test',
       grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
       device_code: deviceCode,
@@ -83,7 +83,7 @@ test('shows the short code, backs off, and revokes only when asked', async () =>
   expect(requests.at(-1)).toMatchObject({
     path: '/revoke',
     form: {
-      client_id: 'rezics-launcher',
+      client_id: 'rezics-library',
       resource: 'https://api.rezics.test',
       token,
       token_type_hint: 'access_token',

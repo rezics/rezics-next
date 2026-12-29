@@ -62,9 +62,9 @@ ordinary Global access controls. The bounded native probe uses one read-only che
 keys, one active account and floor check and one exact temporal grant. Revoking the gate closes admission even
 for previously signed tokens. Product gates, scopes and resource grants remain independent.
 
-Provision `rezics-launcher` through trusted Auth `registerClient` using `create-or-match`,
+Provision `rezics-library` through trusted Auth `registerClient` using `create-or-match`,
 the display name **REZICS Library**, the first-party flag
-and `LAUNCHER_DEVICE_SCOPES` from `@rezics/auth-contract`. Each verified Launcher JWT requires one bounded
+and `LIBRARY_DEVICE_SCOPES` from `@rezics/auth-contract`. Each verified Library device JWT requires one bounded
 [issuer status check](../../../../auth/device-authorization.md#grant-lifetime-and-enforcement) even on a signature cache hit.
 No live decision is cached. Removing or narrowing one device leaves the account floor and other devices intact.
 

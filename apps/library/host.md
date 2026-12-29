@@ -82,7 +82,7 @@ requires a linked installation from that source. Both filters run locally. Kerne
 Library and Reading Progress for the caller.
 `read-library-device` displays an issuer URL and a short code on standard error. Open that address in a browser,
 sign in, enter the code and verify the displayed account and permissions before deciding whether to approve.
-The account needs a platform grant for Launcher device authorization. The command keeps its short-lived access token
+The account needs a platform grant for Library device authorization. The command keeps its short-lived access token
 and per-approval DPoP signing key in memory for the read and handles cancellation with Ctrl+C. When you need to revoke the session through Auth,
 append `--revoke` after the query file. This revokes the session for that read. Other devices retain their access.
 For the development stack, set `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` to the issuer and Kernel loopback HTTP origins.
@@ -98,7 +98,7 @@ could not be read.
 When Kernel reports `semantic_not_ready` for the full shelf view, the command retries that page in the basic
 view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
 Both commands keep credentials in their own process memory.
-[REZICS account clients and consent](../../docs/capabilities/accounts/clients.md#launcher-device-authorization)
+[REZICS account clients and consent](../../docs/capabilities/accounts/clients.md#library-device-authorization)
 
 ## Native preference sync
 

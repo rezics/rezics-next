@@ -1,7 +1,7 @@
 # Launcher cloud sync
 
 A player can play, back up and restore games on an offline computer. To move selected data to a second
-computer, connect a [device](../accounts/clients.md#launcher-device-authorization) and open **REZICS online**.
+computer, connect a [device](../accounts/clients.md#library-device-authorization) and open **REZICS online**.
 Use **Profile and sync** in a game's details to start from that installation. Check the account on each
 computer. The external browser can be using a different account.
 

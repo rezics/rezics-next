@@ -6,7 +6,7 @@ import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
-  LAUNCHER_DEVICE_SCOPES,
+  LIBRARY_DEVICE_SCOPES,
   managementOperationProfile,
 } from '@rezics/auth-contract';
 import type { Access } from '../../kernel/src/request/access.ts';
@@ -743,7 +743,7 @@ test('device authorization requires a completed MFA browser and preserves its au
     clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
     firstParty: true,
     displayName: 'REZICS Library',
-    scopes: [...LAUNCHER_DEVICE_SCOPES],
+    scopes: [...LIBRARY_DEVICE_SCOPES],
   });
   const { secret } = await enable(subject, sessionCookie(await signin(subject)));
 

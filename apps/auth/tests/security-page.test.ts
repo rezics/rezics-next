@@ -251,7 +251,7 @@ test('a named Library session reviews a single removal and binds it to this view
     ...page.sessions.rows[0]!,
     id: 'named',
     current: false,
-    client_id: 'rezics-launcher',
+    client_id: 'rezics-library',
     client_display_name: 'REZICS Library',
     device: { name, scopes },
   });

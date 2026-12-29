@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID as client,
   DEVICE_AUTHORIZATION_SCOPES,
-  LAUNCHER_DEVICE_SCOPES,
+  LIBRARY_DEVICE_SCOPES,
   deviceStatusBinding,
 } from '@rezics/auth-contract';
 import { calculateJwkThumbprint, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify } from 'jose';
@@ -112,7 +112,7 @@ beforeAll(async () => {
     clientId: client,
     firstParty: true,
     displayName: 'REZICS Library',
-    scopes: [...LAUNCHER_DEVICE_SCOPES],
+    scopes: [...LIBRARY_DEVICE_SCOPES],
   });
 }, 60000);
 afterAll(async () => {
@@ -510,7 +510,7 @@ test('a named approval covers the exact label and scopes shown before the decisi
 
 test('redeemed grants survive browser sign-out, and their credentials stay out of session storage and reviews', async () => {
   const owner = await person();
-  const device = await named(owner, 'Portable', [...LAUNCHER_DEVICE_SCOPES]);
+  const device = await named(owner, 'Portable', [...LIBRARY_DEVICE_SCOPES]);
   const record = await database.query('SELECT * FROM session WHERE device_grant_id=$1', [device.grant_id]);
   expect(record.rowCount).toBe(1);
   for (const secret of [device.refresh_token, device.access_token])

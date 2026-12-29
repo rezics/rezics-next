@@ -94,10 +94,10 @@ This selection grants no member, publishing or automation rights. It sends no Re
 reading history or account identity to the app. Removing a shortcut leaves individual connections
 unchanged. Each person controls their own sign-in and sharing.
 
-## Launcher device authorization
+## Library device authorization
 
-REZICS Library and its headless CLI share the public first-party client `rezics-launcher`. A trusted operator
-registers the [Launcher ceiling](../../../packages/auth-contract/src/device.ts) and separately grants the human account
+REZICS Library and its headless CLI share the public first-party client `rezics-library`. A trusted operator
+registers the [Library device permissions](../../../packages/auth-contract/src/device.ts) and separately grants the human account
 `gate:device_authorization` directly on Global. The gate starts closed. Auth checks the gate at review, approval,
 redemption, renewal and API use. Normal API scopes, feature gates, grants and resource visibility still apply.
 
@@ -108,7 +108,7 @@ human browser session. Switching accounts or sessions requires another review. A
 sessions cannot approve. The verification URL contains no code.
 
 Each approval binds a new [DPoP key](https://www.rfc-editor.org/rfc/rfc9449.html) before Auth issues the code.
-Launcher proves possession for every poll, renewal, revocation and API call. An access or refresh token alone
+Library proves possession for every poll, renewal, revocation and API call. An access or refresh token alone
 cannot authorize a request. Remembering a device protects its private signing key alongside the refresh token.
 
 - The Library CLI requests only `library_entry:list` and `progress_session:list`. It holds its credential in memory for the
@@ -160,7 +160,7 @@ and pending reductions keep their restrictions. Browser leases fence only browse
 preparation and command admission remain authoritative.
 
 [Sign-in and app acceptance](../../areas/accounts.capabilities.md#account-centre-and-developer-connections) ·
-[Launcher acceptance](../../areas/accounts.capabilities.md#launcher-device-authorization) ·
+[Library device acceptance](../../areas/accounts.capabilities.md#library-device-authorization) ·
 [Grant and scope evaluation](access.md#effective-permission)
 
 [importer-credentials]: ../../../services/importer/src/api/credentials.ts
