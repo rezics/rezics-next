@@ -2,7 +2,7 @@ import { validCursor, validMutation } from '@rezics/account-sync/core';
 import { companionOrigins, companionPath } from '@rezics/account-sync/identity';
 import { companionAreas, syncLimits, type SyncMutation } from '@rezics/operations/account-sync';
 import { kernelClient } from '../kernel/client';
-import { boundedBytes, rawJson } from '../security/bounded-body';
+import { readBoundedJson } from '../security/bounded-body';
 import { configured, type SessionEnv } from '../session/client';
 import { cookie, SESSION_COOKIE, sessionStoreName, validId } from '../session/cookies';
 import { isAllowedSiteOrigin } from '../session/csrf';
@@ -41,7 +41,7 @@ export async function companionRequest(request: Request, env: Partial<SessionEnv
   if (!validId(id)) return refuse(401);
   let data: Input;
   try {
-    data = rawJson(await boundedBytes(request, 2 * syncLimits.bytes + 8192)) as Input;
+    data = (await readBoundedJson(request, 2 * syncLimits.bytes + 8192)) as Input;
     if (!data || !['session', 'read', 'write'].includes(data.action)) return refuse(400);
   } catch (error) {
     return refuse(error instanceof RangeError ? 413 : 400);
