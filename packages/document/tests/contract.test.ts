@@ -51,7 +51,8 @@ test('a timed video keeps an exact cut and caption without importing delivery or
   const subjectId = '0193b000-0000-7000-8000-000000000102';
   const timelineId = '0193b000-0000-7000-8000-000000000103';
   const packageRevisionId = '0193b000-0000-7000-8000-000000000104';
-  const reference = { subjectId, timelineId, packageRevisionId, startMs: 0, endMs: 3600001 };
+  const sourceId = '0193b000-0000-7000-8000-000000000105';
+  const reference = { subjectId, timelineId, packageRevisionId, sourceId, startMs: 0, endMs: 3600001 };
   const block = (value: JsonValue): DocumentNode => ({
     type: 'video',
     attrs: { id: 'clip', reference: value, caption: 'The reveal', conceal: true },
@@ -62,10 +63,13 @@ test('a timed video keeps an exact cut and caption without importing delivery or
   expect(documentText(restored)).toBe('The reveal');
   expect(documentTextWithoutSpoilers(restored)).toBe('');
   expect(checkDocument(snapshot([block({ subjectId })]))).toBe(true);
+  expect(checkDocument(snapshot([block({ subjectId, sourceId })]))).toBe(true);
   expect(checkDocument(snapshot([block(reference)], 'text'))).toBe(false);
   for (const value of [
     { subjectId: 'https://example.org/watch' },
     { subjectId, packageRevisionId },
+    { subjectId, sourceId, startMs: 0 },
+    { subjectId, sourceId: 'https://example.org/private' },
     { subjectId, startMs: 0 },
     { subjectId, timelineId, endMs: 1 },
     { ...reference, startMs: 3, endMs: 3 },

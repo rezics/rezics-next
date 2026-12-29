@@ -10,6 +10,8 @@ const instant = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 export const videoReferenceSchema = t.Object(
   {
     subjectId: uuid,
+    // A watch statement or publication can be cited even before the cut is known.
+    sourceId: t.Optional(uuid),
     timelineId: t.Optional(uuid),
     packageRevisionId: t.Optional(uuid),
     startMs: t.Optional(instant),
