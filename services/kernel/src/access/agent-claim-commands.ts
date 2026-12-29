@@ -32,7 +32,7 @@ import change from './agent-claim-visibility.sql';
 
 type Config = { pool: Pool; access: Access; clock(): Date };
 export type ClaimChange =
-  | { kind: 'visibility'; visibility: ClaimVisibility; expectedVisibility: ClaimVisibility }
+  | { kind: 'visibility'; visibility: ClaimVisibility; expectedRevision: string }
   | { kind: 'release' }
   | { kind: 'revoke'; reason: string };
 
@@ -122,9 +122,7 @@ export async function changeAgentClaim(
     throw new ProblemError('invalid_request');
   if (
     edit.kind === 'visibility' &&
-    (edit.visibility === edit.expectedVisibility ||
-      !['private', 'public'].includes(edit.visibility) ||
-      !['private', 'public'].includes(edit.expectedVisibility))
+    (!['private', 'public'].includes(edit.visibility) || !/^[1-9][0-9]{0,18}$/.test(edit.expectedRevision))
   )
     throw new ProblemError('invalid_request');
   const partition = partitionOf(route);
@@ -166,7 +164,7 @@ export async function changeAgentClaim(
         edit.kind === 'visibility'
           ? await change.run(tx, {
               ...fields,
-              expected_visibility: edit.expectedVisibility,
+              expected_revision: edit.expectedRevision,
               visibility: edit.visibility,
             })
           : await close.run(tx, {

@@ -9,6 +9,7 @@ export type AgentClaim = {
   relationship: 'pen_name' | 'representative';
   origin: 'created' | 'reviewed';
   visibility: 'private' | 'public';
+  visibilityRevision: string;
   usable: boolean;
   createdAt: string;
   viewerActions: { action: string; operations: string[] }[];
@@ -32,6 +33,8 @@ function checkClaim(claim: AgentClaim, account: string): AgentClaim {
     !['pen_name', 'representative'].includes(claim.relationship) ||
     !['created', 'reviewed'].includes(claim.origin) ||
     !['public', 'private'].includes(claim.visibility) ||
+    typeof claim.visibilityRevision !== 'string' ||
+    !/^[1-9][0-9]{0,18}$/.test(claim.visibilityRevision) ||
     !Array.isArray(claim.viewerActions)
   )
     throw new ClaimFailure(0);

@@ -131,7 +131,7 @@ export const readClaimInventory = createServerFn({ method: 'GET' })
 
 export type ClaimChange =
   | { action: 'create'; name: string }
-  | { action: 'visibility'; claimId: string; expectedVisibility: 'private' | 'public' }
+  | { action: 'visibility'; claimId: string; expectedRevision: string; visibility: 'private' | 'public' }
   | { action: 'release'; claimId: string }
   | { action: 'revoke'; claimId: string; reason: string };
 type Command = { viewerId: string; accountId: string; key: string; change: ClaimChange };
@@ -151,8 +151,21 @@ function validChange(input: Command): Command {
     return { ...base, change: { action: 'create', name: change.name.trim() } };
   if (change.action !== 'create') {
     const claimId = accountId(change.claimId);
-    if (change.action === 'visibility' && ['public', 'private'].includes(change.expectedVisibility))
-      return { ...base, change: { action: 'visibility', claimId, expectedVisibility: change.expectedVisibility } };
+    if (
+      change.action === 'visibility' &&
+      ['public', 'private'].includes(change.visibility) &&
+      typeof change.expectedRevision === 'string' &&
+      /^[1-9][0-9]{0,18}$/.test(change.expectedRevision)
+    )
+      return {
+        ...base,
+        change: {
+          action: 'visibility',
+          claimId,
+          expectedRevision: change.expectedRevision,
+          visibility: change.visibility,
+        },
+      };
     if (change.action === 'release') return { ...base, change: { action: 'release', claimId } };
     if (
       change.action === 'revoke' &&
@@ -185,10 +198,7 @@ export const changeClaim = createServerFn({ method: 'POST' })
             : change.action === 'revoke'
               ? target.$revoke.post({ reason: change.reason }, options)
               : target.$setVisibility.post(
-                  {
-                    expectedVisibility: change.expectedVisibility,
-                    visibility: change.expectedVisibility === 'private' ? 'public' : 'private',
-                  },
+                  { expectedRevision: change.expectedRevision, visibility: change.visibility },
                   options,
                 );
         }, request.signal);

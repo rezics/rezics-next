@@ -2080,6 +2080,7 @@ CREATE TABLE access.agent_claim (
     relationship text NOT NULL CHECK (relationship IN ('pen_name', 'representative')),
     origin text NOT NULL CHECK (origin IN ('created', 'reviewed')),
     visibility text NOT NULL CHECK (visibility IN ('private', 'public')),
+    visibility_revision bigint NOT NULL DEFAULT 1 CHECK (visibility_revision > 0),
     created_at timestamptz NOT NULL DEFAULT statement_timestamp() CHECK (isfinite(created_at)),
     ended_at timestamptz CHECK (isfinite(ended_at)),
     end_kind text CHECK (end_kind IN ('released', 'revoked')),

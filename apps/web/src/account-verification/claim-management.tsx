@@ -145,7 +145,12 @@ export function ClaimManagement({
       choice.action === 'create'
         ? { action: 'create', name: text.trim() }
         : choice.action === 'visibility'
-          ? { action: 'visibility', claimId: choice.row.id, expectedVisibility: choice.row.visibility }
+          ? {
+              action: 'visibility',
+              claimId: choice.row.id,
+              expectedRevision: choice.row.visibilityRevision,
+              visibility: choice.row.visibility === 'private' ? 'public' : 'private',
+            }
           : choice.action === 'revoke'
             ? { action: 'revoke', claimId: choice.row.id, reason: text.trim() }
             : { action: 'release', claimId: choice.row.id };

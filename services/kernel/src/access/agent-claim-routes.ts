@@ -29,6 +29,7 @@ const id = t.String({ format: 'uuid' });
 const secondary = t.Union([t.Literal('pen_name'), t.Literal('representative')]);
 export const relationship = t.Union([t.Literal('self'), t.Literal('pen_name'), t.Literal('representative')]);
 export const visibility = t.Union([t.Literal('private'), t.Literal('public')]);
+const visibilityRevision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const shared = {
   accountId: id,
   subjectId: id,
@@ -42,6 +43,7 @@ const claim = t.Object(
     id,
     label: t.Union([label, t.Null()]),
     visibility,
+    visibilityRevision,
     usable: t.Boolean(),
     createdAt: t.String(),
     viewerActions: t.Array(
@@ -222,7 +224,7 @@ export function agentClaimRoutes(app: ReturnType<typeof createApp>, config: Conf
       {
         params,
         headers,
-        body: strict(t.Object({ visibility, expectedVisibility: visibility }, closed)),
+        body: strict(t.Object({ visibility, expectedRevision: visibilityRevision }, closed)),
         response,
         detail: detail('account.set_agent_claim_visibility', 'update'),
       },

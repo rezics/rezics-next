@@ -543,7 +543,7 @@ test('a new pen is independent of its namesake, disclosures are exact and the pu
   const reverse = `/v1/public-agent-claims?subjectId=${claim.subjectId}`;
   expect((await get(scoped)).body.claims).toEqual([]);
   const target = account + '/agent-claims/' + claim.id;
-  const reveal = { expectedVisibility: 'private', visibility: 'public' };
+  const reveal = { expectedRevision: claim.visibilityRevision, visibility: 'public' };
   expect((await post(target + ':setVisibility', token, reveal)).response.status).toBe(200);
   expect((await post(target + ':setVisibility', token, reveal)).response.status).toBe(409);
   for (const path of [scoped, reverse]) {
@@ -560,6 +560,13 @@ test('a new pen is independent of its namesake, disclosures are exact and the pu
       next: null,
     });
   }
+  const published = (await get(target, token)).body.claim;
+  const hide = { expectedRevision: published.visibilityRevision, visibility: 'private' };
+  expect((await post(target + ':setVisibility', token, hide)).response.status).toBe(200);
+  // A confirmation that was already open when the link was first published
+  // must not disclose it again after the owner made it private in another tab.
+  expect((await post(target + ':setVisibility', token, reveal)).response.status).toBe(409);
+  expect((await get(reverse)).body.claims).toEqual([]);
   expect((await post(target + ':release', token, {})).response.status).toBe(200);
   expect((await get(reverse)).body.claims).toEqual([]);
   expect((await get(target, token)).response.status).toBe(404);

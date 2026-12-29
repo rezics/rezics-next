@@ -6,4 +6,4 @@ INSERT INTO access.agent_claim (
 )
 ON CONFLICT DO NOTHING
 RETURNING claim_id::text AS id, account_id::text AS "accountId", subject_id::text AS "subjectId",
-          relationship, origin, visibility, created_at::text AS "createdAt";
+          relationship, origin, visibility, visibility_revision::text AS "visibilityRevision", created_at::text AS "createdAt";

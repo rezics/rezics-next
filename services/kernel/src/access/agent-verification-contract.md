@@ -83,9 +83,12 @@ account holder or a manager of the named organization. Staff have a separate gat
 - `GET /v1/accounts/{accountId}/agent-claims` lists current relationships. Append
   `/{claimId}` for one exact grant or select `use=byline` on the collection to see usable names.
   `GET /v1/verification-requests/agent-claims?accountId=…` is the dedicated staff review.
-- Append `:setVisibility` with `{ expectedVisibility, visibility }`, `:release` with `{}`,
+- Append `:setVisibility` with `{ expectedRevision, visibility }`, `:release` with `{}`,
   or `:revoke` with `{ reason }` to the exact grant address. The first two actions require
-  current management authority and revocation requires governance. A release or revocation
+  current management authority and revocation requires governance. Use the private claim's
+  `visibilityRevision` as `expectedRevision`. Each change advances it. An older tab cannot
+  publish a link again after the owner has hidden it, even when the old and current visibility
+  match. On conflict, reload and ask for a new decision. A release or revocation
   ends this grant permanently. A new application produces a new ID.
 - `GET /v1/public-agent-claims` takes exactly one of `accountId` and `subjectId`. It selects
   published relationships before paging and rechecks both endpoints. Only the public IDs, label,

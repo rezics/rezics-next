@@ -20,6 +20,7 @@ export type StoredClaim = {
   relationship: ClaimRelationship;
   origin: 'created' | 'reviewed';
   visibility: ClaimVisibility;
+  visibilityRevision: string;
   createdAt: string;
 };
 
@@ -78,7 +79,7 @@ export async function findClaim(client: AccessClient, accountId: string, claimId
 
 export async function insertClaim(
   tx: CommandTransaction,
-  input: Omit<StoredClaim, 'createdAt'>,
+  input: Omit<StoredClaim, 'createdAt' | 'visibilityRevision'>,
   transactionId: string,
 ): Promise<StoredClaim> {
   const result = await insert.run(tx, {

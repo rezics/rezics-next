@@ -142,6 +142,7 @@ function exampleClaim(accountId: string, name: string, index: number): AgentClai
     relationship: 'pen_name',
     origin: 'created',
     visibility: 'private',
+    visibilityRevision: '1',
     usable: true,
     createdAt: '2026-10-30T08:00:00.000Z',
     viewerActions: [
@@ -214,8 +215,10 @@ routes.push(
       if (!row) return { status: 404, code: 'not_found' };
       if (match![3] === 'setVisibility') {
         const input = await body(request);
-        if (input.expectedVisibility !== row.visibility) return { status: 409, code: 'conflict' };
+        if (input.expectedRevision !== row.visibilityRevision || input.visibility === row.visibility)
+          return { status: 409, code: 'conflict' };
         row.visibility = input.visibility === 'public' ? 'public' : 'private';
+        row.visibilityRevision = String(BigInt(row.visibilityRevision) + 1n);
       } else rows.splice(rows.indexOf(row), 1);
       return { status: 200, claimId: row.id };
     },
