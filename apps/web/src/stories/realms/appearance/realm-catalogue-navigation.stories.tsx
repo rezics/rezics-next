@@ -161,7 +161,20 @@ export const LongLocalizedName: Story = {
   globals: { locale: 'de' },
   play: async (context) => {
     await inspectEntry(context);
-    await expect(within(context.canvasElement).getByRole('heading', { level: 1 })).toHaveTextContent(longName);
+    const canvas = within(context.canvasElement);
+    const heading = () => canvas.getByRole('heading', { level: 1, name: longName });
+    await userEvent.click(within(heading()).getByRole('link', { name: longName }));
+    const home = await canvas.findByRole('heading', { level: 1, name: longName, current: 'page' });
+    const expand = await canvas.findByRole('button', { name: m.disclosure_show_more(), expanded: false });
+    await expect(expand).toHaveAttribute('aria-controls', home.id);
+    const preview = home.clientHeight;
+    await userEvent.click(expand);
+    const full = home.clientHeight;
+    await expect(full).toBeGreaterThan(preview);
+    const reading = canvas.getByRole('navigation', { name: m.rw_realm_public_reading() });
+    await userEvent.click(within(reading).getByRole('link', { name: m.realm_view_catalogue() }));
+    await catalogue(context.canvasElement);
+    await expect(heading().clientHeight).toBeLessThan(full);
   },
 };
 
