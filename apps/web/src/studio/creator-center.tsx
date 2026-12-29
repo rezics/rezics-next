@@ -5,6 +5,7 @@ import {
   BookOpen,
   ChartNoAxesColumn,
   FilePenLine,
+  Film,
   History,
   LayoutDashboard,
   MapPinned,
@@ -26,6 +27,7 @@ import { productName } from '../shell/product-navigation';
 import type { OwnDraftPageData } from '../threads';
 import { resumableDrafts } from './creator-drafts';
 import { creatorEntryCopy } from './creator-entry-copy';
+import { videos } from './video/title';
 import './creator-center.css';
 
 export type StudioSection = 'overview' | 'works' | 'drafts' | 'history';
@@ -77,7 +79,7 @@ export function CreatorCenter({
   creatingBook = false,
   children,
 }: {
-  section: StudioSection;
+  section: StudioSection | 'video';
   creatingBook?: boolean;
   children: ReactNode;
 }) {
@@ -106,6 +108,18 @@ export function CreatorCenter({
               </Link>
             </SidebarMenuItem>
           ))}
+          <SidebarMenuItem>
+            <Link
+              preload={false}
+              to="/studio/video"
+              search={{}}
+              aria-current={section === 'video' ? 'page' : undefined}
+              className={shellNavigationLinkClass}
+            >
+              <Film aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{videos[getLocale()]}</span>
+            </Link>
+          </SidebarMenuItem>
           <StudioAtlasLinks />
           <SidebarMenuItem className="mt-3 border-t border-sidebar-border pt-3">
             <Link preload={false} to="/insights/studio" className={shellNavigationLinkClass}>

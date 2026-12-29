@@ -1,0 +1,215 @@
+import type {
+  VideoCallOptions,
+  VideoClient,
+  VideoPlayback,
+  VideoQueue,
+  VideoResponse,
+  VideoSubmission,
+} from '@rezics/definitions/video';
+import { Button } from '@rezics/ui/shadcn/button';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import type { RealmChoice, RealmPickerSource } from '../../community/realm-picker';
+import type { searchSubjectChoices } from '../../subject/choice-search';
+import type { Locale } from '../../paraglide/runtime.js';
+import type { VideoCopy } from './copy';
+
+export type VideoAddress = { queue?: VideoQueue; subjectId?: string; submissionId?: string; create?: '1' };
+export type Studio = {
+  client: VideoClient;
+  searchWorks: typeof searchSubjectChoices;
+  realms?: RealmPickerSource;
+  releaseRealm: (
+    realmId: string,
+    accountId: string,
+    signal: AbortSignal,
+  ) => Promise<RealmChoice & { contextId: string | null; visibility: 'protected' | 'public' }>;
+  accountId: string;
+  locale: Locale;
+  copy: VideoCopy;
+  current: () => boolean;
+  dirty: RefObject<boolean>;
+  go: (address: VideoAddress, replace?: boolean) => void;
+  producer: () => Promise<typeof import('../../video/producer')>;
+  preview: (playback: VideoPlayback, title: string) => ReactNode;
+};
+
+export type VideoServices = Pick<Studio, 'client' | 'searchWorks' | 'realms' | 'releaseRealm'>;
+export const VideoServicesContext = createContext<VideoServices | null>(null);
+
+export const Session = createContext<Studio | null>(null);
+export function useStudio() {
+  const studio = useContext(Session);
+  if (!studio) throw new Error('Video Studio requires a signed-in visit');
+  return studio;
+}
+
+export function failureStatus(error: unknown) {
+  return error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 0;
+}
+
+function message(copy: VideoCopy, error: unknown, writing: boolean) {
+  const status = failureStatus(error);
+  if (status === 401 || status === 403) return copy.noAccess;
+  if (status === 404) return copy.missing;
+  if (status === 409 || status === 412) return copy.stale;
+  if (status >= 400 && status < 500 && status !== 408 && status !== 429) return copy.invalid;
+  return writing ? copy.uncertain : copy.missing;
+}
+
+/** One visible result only. A retired read cannot replace a different cursor, draft or digest. */
+export function useRead<T>(key: string | undefined, read: (signal: AbortSignal) => Promise<T>) {
+  const { current } = useStudio();
+  const [version, retry] = useState(0);
+  const [result, set] = useState<{ key: string; version: number; value?: T; error?: unknown }>();
+  useLayoutEffect(() => {
+    if (!key) {
+      set(undefined);
+      return;
+    }
+    if (!current()) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void read(signal).then(
+      (value) => {
+        if (!signal.aborted && current()) set({ key, version, value });
+      },
+      (error) => {
+        if (!signal.aborted && current()) set({ key, version, error });
+      },
+    );
+    return () => controller.abort();
+  }, [key, version]);
+  const active = result?.key === key && result?.version === version ? result : undefined;
+  return {
+    value: active?.value,
+    error: active?.error,
+    loading: !!key && !active,
+    refresh: () => retry((n) => n + 1),
+    replace(value: T) {
+      if (key) set({ key, version, value });
+    },
+  };
+}
+
+export function Reading({ read }: { read: Pick<ReturnType<typeof useRead>, 'loading' | 'error' | 'refresh'> }) {
+  const { copy } = useStudio();
+  if (read.loading) return <p role="status">{copy.wait}</p>;
+  if (!read.error) return null;
+  return (
+    <div role="alert" className="video-row">
+      <p>{message(copy, read.error, false)}</p>
+      <Button type="button" variant="outline" onClick={read.refresh}>
+        {copy.retry}
+      </Button>
+    </div>
+  );
+}
+
+type Receipt = VideoSubmission | VideoResponse['erase'];
+type Intent = {
+  write: (options: VideoCallOptions) => Promise<Receipt>;
+  applied?: (record: VideoSubmission) => void;
+  idempotencyKey: string;
+};
+
+export function useCommand(apply: (record: VideoSubmission) => void, reload: () => void) {
+  const { current, copy, dirty, go } = useStudio();
+  const active = useRef<AbortController | null>(null);
+  const [pending, busy] = useState(false);
+  const [problem, fail] = useState<{ error: unknown; retry?: Intent }>();
+  const [receipt, saved] = useState(false);
+  const alert = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () => () => {
+      active.current?.abort();
+      dirty.current = false;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (problem || receipt) alert.current?.focus();
+  }, [problem, receipt]);
+
+  async function execute(intent: Intent) {
+    if (!current() || active.current) return;
+    const request = new AbortController();
+    active.current = request;
+    busy(true);
+    saved(false);
+    fail(undefined);
+    dirty.current = true;
+    let updated: Receipt;
+    try {
+      updated = await intent.write({ signal: request.signal, idempotencyKey: intent.idempotencyKey });
+    } catch (error) {
+      if (request.signal.aborted || !current()) return;
+      const status = failureStatus(error);
+      const uncertain = !status || status >= 500 || status === 408 || status === 429;
+      fail({ error, ...(uncertain ? { retry: intent } : {}) });
+      return;
+    } finally {
+      if (!request.signal.aborted) {
+        active.current = null;
+        busy(false);
+      }
+    }
+    if (request.signal.aborted || !current()) return;
+    dirty.current = false;
+    saved(true);
+    if (!('packageRevisionId' in updated)) go({}, true);
+    else (intent.applied ?? apply)(updated);
+  }
+  const notice = (
+    <div ref={alert} tabIndex={-1} className="video-notice" role={problem ? 'alert' : 'status'}>
+      {problem ? (
+        <>
+          <p>{message(copy, problem.error, true)}</p>
+          {problem.retry ? (
+            <Button type="button" onClick={() => problem.retry && void execute(problem.retry)}>
+              {copy.retryWrite}
+            </Button>
+          ) : [401, 403, 404, 409, 412].includes(failureStatus(problem.error)) ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                dirty.current = false;
+                fail(undefined);
+                reload();
+              }}
+            >
+              {copy.refresh}
+            </Button>
+          ) : null}
+        </>
+      ) : pending ? (
+        copy.wait
+      ) : receipt ? (
+        copy.success
+      ) : null}
+    </div>
+  );
+  return {
+    notice,
+    locked: pending || !!problem?.retry,
+    clear() {
+      fail(undefined);
+      saved(false);
+    },
+    run(write: Intent['write'], applied?: Intent['applied']) {
+      if (pending || problem?.retry) return;
+      void execute({ write, ...(applied ? { applied } : {}), idempotencyKey: crypto.randomUUID() });
+    },
+  };
+}
+
+export type Command = ReturnType<typeof useCommand>;
