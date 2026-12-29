@@ -196,6 +196,12 @@ test('a copied checkout cannot inherit a binding or replace the original during 
     const review = await service.plan([{ action: 'bind', ref, location: original }]);
     const other = folder(join(files, 'elsewhere'));
     review.edits.splice(0, 1, { action: 'bind', ref, location: other });
+    await expect(
+      service.apply(review.planId, () => {
+        throw new Error('Approval withdrawn.');
+      }),
+    ).rejects.toThrow();
+    expect(await service.resolve({ ref })).toEqual({ status: 'unbound' });
     const [saved] = await service.apply(review.planId);
     const id = saved!.id!;
     await rename(original.path, other.path);

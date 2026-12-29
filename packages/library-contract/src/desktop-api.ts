@@ -1,5 +1,5 @@
 import type { LibraryReader } from './types.ts';
-import type { BindingLocation, BindingPage, BindingSelection, BindingService } from './bindings.ts';
+import type { BindingLocation, BindingOutcome, BindingPage, BindingSelection, BindingService } from './bindings.ts';
 
 export type LibraryChoice = { location: BindingLocation; name: string; detail?: string };
 export type LibraryTeam = { id: string; displayName: string | null; handle: string | null; owner: boolean };
@@ -17,7 +17,8 @@ export type LibraryOpen =
   | { status: 'changed' | 'unavailable' | 'cancelled' };
 
 export type LibraryDesktopApi = LibraryReader &
-  Omit<BindingService, 'close'> & {
+  Omit<BindingService, 'close' | 'apply'> & {
+    apply(planId: string): Promise<BindingOutcome[]>;
     teams(cursor?: string): Promise<LibraryTeams>;
     pick(kind: 'file' | 'folder'): Promise<BindingLocation | null>;
     choices(query: LibraryChoiceQuery): Promise<BindingPage<LibraryChoice>>;

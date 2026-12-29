@@ -123,7 +123,7 @@ export class Reviews {
     }
   }
 
-  async apply(id: string): Promise<BindingOutcome[]> {
+  async apply(id: string, beforeCommit?: () => void): Promise<BindingOutcome[]> {
     this.context.check();
     const plan = this.plans.get(id);
     if (plan.busy) throw new Unusable('unavailable');
@@ -147,6 +147,7 @@ export class Reviews {
           results[index] = failure(error);
         }
       }
+      beforeCommit?.();
       plan.outcomes = this.context.store.commit(plan.items, plan.versions, results);
       return structuredClone(plan.outcomes);
     } finally {

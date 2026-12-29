@@ -155,7 +155,7 @@ export function resourceRpc(resources: ResourceLibrary, pick: PickOpenPath) {
         case 'apply':
           if (count !== 1 || !isLibraryId(a)) break;
           if ((plans.get(a) ?? 0) <= Date.now()) throw new Error('Review the proposed Library change again.');
-          return bindings.apply(a);
+          return bindings.apply(a, check);
       }
       throw new Error('Invalid Library request.');
     }

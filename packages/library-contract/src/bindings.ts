@@ -44,7 +44,8 @@ export type BindingService = {
   identify(scope: LibraryScope, location: BindingLocation, cursor?: string): Promise<BindingPage<LibraryRef>>;
   discover(ref: LibraryRef, root: string, cursor?: string): Promise<BindingPage<BindingCandidate>>;
   plan(edits: BindingEdit[]): Promise<BindingPlan>;
-  apply(planId: string): Promise<BindingOutcome[]>;
+  /** The host may withdraw an offer during the final asynchronous authority checks. */
+  apply(planId: string, beforeCommit?: () => void): Promise<BindingOutcome[]>;
   resolve(selection: BindingSelection): Promise<LibraryResolution>;
   close(): void;
 };

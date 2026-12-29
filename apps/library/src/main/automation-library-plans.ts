@@ -132,7 +132,7 @@ export class LibraryPlans {
 
     // The binding owner retains original identities and never repeats saved, removed or stale edits.
     try {
-      const rows = await session.bindings.apply(plan.planId);
+      const rows = await session.bindings.apply(plan.planId, check);
       review.outcomes = rows;
       review.state = rows.every(({ status }) => status === 'saved' || status === 'removed') ? 'done' : 'partial';
     } catch {
