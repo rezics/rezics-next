@@ -1,6 +1,6 @@
 # Run a REZICS Telegram bot
 
-One deployment serves multiple Telegram groups and private chats. Its operator owns a Telegram bot and a REZICS automated Actor. Each writer grants that Actor limited permission to publish under their own REZICS account. Reading public Posts works without a member grant.
+One deployment serves multiple Telegram groups and private chats. Its operator owns a Telegram bot and a REZICS automated Actor. Publishing as a writer requires a limited grant. Groups can also enable explicit public posts as the bot, including contributions the sender can claim later. Reading public Posts works without a member grant.
 
 The command menu, consent prompts and cards use Simplified Chinese for Chinese Telegram clients and English otherwise. Links open the matching supported Web locale, including Traditional Chinese. An explicit /watch saves the requesting member’s language for that subscription. Sharing the same discussion later leaves its language and schedule unchanged.
 
@@ -73,6 +73,41 @@ Use links from this deployment’s website. A Thread UUID, `thread:UUID` and `po
 
 Only current Telegram admins can use group subscription and settings commands. Members can trigger automatic follows where an admin enabled them. A group may follow public sources independently of its publishing place. `/settings follow off` prevents new automatic follows from shares and publications. Existing subscriptions continue. `/settings merge off` keeps short messages separate. Use `on` to reverse either setting. `/settings off` removes group settings, subscriptions, local mappings, consent and pending work before changing place.
 
+## Allow claims across groups
+
+Follow the [writer’s steps](../../docs/products/community/posts.md#claim-a-telegram-post) to try the flow.
+The same REZICS deployment can collect a writer’s explicit contributions from multiple groups.
+The existing `/relay` command always omits sender attribution, including for old posts.
+
+1. Register [Telegram Login](https://core.telegram.org/bots/telegram-login) for the site. Use
+   the HTTPS Web origin and one exact redirect such as `https://example.org/en/external-identities`.
+   Configure Kernel with `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_CLIENT_SECRET`,
+   `TELEGRAM_LOGIN_REDIRECT_URI`, the bot's REZICS UUID in `TELEGRAM_PUBLISHER_ACCOUNT`
+   and its operator's UUID in `TELEGRAM_PUBLISHER_OPERATOR`. Supply `EXTERNAL_IDENTITY_KEY`
+   as 32 random bytes in lowercase hexadecimal. Keep both secrets in Kernel's private configuration.
+   Preserve the key through restores. Replacing it breaks matching for pending posts and future links.
+   Keep callback queries, cookies, authorization headers and request bodies out of logs.
+2. Kernel needs HTTPS access to `oauth.telegram.org` for the code exchange and signing keys.
+   Telegram Login uses PKCE and the `openid profile` scopes. Kernel checks the signed issuer,
+   audience, lifetime and numeric Telegram user ID. The bot token cannot authorize a link.
+   Missing configuration disables enrollment and new links. Existing links can still be removed.
+3. Obtain each group’s negative ID with `/settings id`. Set `BOT_CONTRIBUTION_CHATS`
+   to those comma-separated IDs in the bot environment. Restart the deployment. A group admin
+   enables a publishing place, then sends `/settings contributions on`.
+4. Only `/contribute public` enrolls a post. The bot submits the numeric sender ID privately
+   to Kernel, which stores a keyed reference. The public post omits Telegram and group details.
+   No account pairing, model review or message merging applies. `/claim` in a group links
+   to a private chat. In private, it opens the ordinary sign-in or registration journey on Web.
+5. An admin can use `/settings contributions off` or the operator can remove the group from
+   the list and restart. This cancels queued contributions. Existing public posts and their
+   claim rights remain. Publishing under a writer's account still requires `/connect`.
+
+The pre-release SQLite jobs table now permits explicit contributions. For installations using
+the previous constraint, keep contributions disabled and drain pending work with the previous
+version before switching. Preserve the complete private store and replay state. Never reset
+an installed database or discard consent, pending jobs or offsets to enable this option.
+Enable contributions only on a compatible store.
+
 ## Publish as a group
 
 For a group that wants to let members post as its own automated Actor without a personal grant, use a dedicated bot and review the moderation responsibility with its operator. Relay is off by default. The operator can designate **one** group for this Actor.
@@ -113,14 +148,14 @@ go to the local model, before publication. The model can veto a merge by returni
 [structured decision](https://docs.ollama.com/capabilities/structured-outputs). The bot never uses
 model-generated prose. If the request takes longer than 1.5 seconds, the deployment exceeds 20 model
 calls per minute, or the response is invalid, those messages stay separate. Changing the configured
-model clears smart consent. Relay posts, unpaired traffic and ordinary private messages never enter
+model clears smart consent. Relay posts, claimable contributions, unpaired traffic and ordinary private messages never enter
 this flow. With no model configured there are no inference requests.
 
 ## Delivery and recovery
 
 - One SQLite writer owns `BOT_DATABASE`. The file is bound to the Telegram bot identity, automated Actor, Web origin and Kernel origin. Stop the service before copying its private state directory, including any SQLite side files. Protect it like a credential. It contains private chat and account mappings, short-lived pairing challenges, queued publication text, settings and subscription checkpoints. Removing the database loses consent and replay protection.
 - The bot commits each Telegram offset with the local change. Consecutive replies of at most 280 characters may combine for eight seconds, up to six messages and 1,400 characters. The author, grant, chat, topic, intent and exact parent must match. Newlines preserve the original order. `/cancel` drops your pending, unattempted messages here. Telegram edits and deletions do not modify REZICS.
-- Publication retries reuse the exact saved Document and idempotency key. The bot rechecks the applicable personal grant or group relay approval and the guest-readable destination on every attempt. Losing a grant never substitutes the bot’s identity. After a prolonged failure, check REZICS before manually resending.
+- Publication retries reuse the exact saved Document and idempotency key. The bot rechecks the applicable personal grant or group approval and the guest-readable destination on every attempt. Losing a grant never substitutes the bot’s identity. After a prolonged failure, check REZICS before manually resending.
 - Live polling targets 45 seconds per source. Digests collect candidate IDs about every 15 minutes. The bot pages through busy discussions and rechecks anonymous visibility before sending any excerpt. One digest message contains up to five items. Under load, later batches wait for Telegram’s [delivery limits](https://core.telegram.org/bots/faq#how-do-i-avoid-hitting-limits). A room can follow 12 sources, a chat up to 64.
 - Every successful Telegram card records its exact Post. Message mappings and duplicate suppression expire after 90 days. An expired mapping can be restored with `/share LINK`. Posted Telegram copies may survive later website withdrawal. Telegram’s [sendMessage](https://core.telegram.org/bots/api#sendmessage) has no client idempotency key. A lost delivery acknowledgement may repeat a notification.
 - Startup failures report a provider and status without message contents or tokens. For Telegram 409, check the webhook and other consumers. For a grant refusal, compare the configured Actor, place and action with the writer’s private `/settings`. For missing plain messages, check privacy mode, public topic status and that writer’s local consent.

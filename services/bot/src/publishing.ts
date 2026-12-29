@@ -34,7 +34,13 @@ export async function preparePublication(
   let accountId: string;
   let grantId: string | null;
   let placeId: string;
-  if (mode === 'relay') {
+  if (mode === 'contribute') {
+    if (chat >= 0 || !group || !deployment.contributionChats?.has(chat) || !state.contributions(chat))
+      return () => words.contributionOff;
+    accountId = deployment.account;
+    grantId = null;
+    placeId = group.placeId;
+  } else if (mode === 'relay') {
     if (chat >= 0 || !group?.relay || deployment.relayChat !== chat) return () => words.groupRelayOff;
     accountId = deployment.account;
     grantId = null;
@@ -62,7 +68,12 @@ export async function preparePublication(
   }
   const destination = JSON.stringify(draft.destination);
   const merge =
-    mode !== 'relay' && !opening && group?.merge !== 0 && text.length <= 280 && !state.opted(draft, user, 'separate');
+    mode !== 'relay' &&
+    mode !== 'contribute' &&
+    !opening &&
+    group?.merge !== 0 &&
+    text.length <= 280 &&
+    !state.opted(draft, user, 'separate');
   // A gap in Telegram message IDs can hide another speaker in privacy mode.
   // This loop is the store's only writer. No database transaction spans inference.
   const candidate = merge
@@ -158,18 +169,24 @@ export class Publisher {
     const settings = state.settings(job.chat);
     const publishingAs: PublishingAs | null = job.grantId ? { accountId: job.accountId, grantId: job.grantId } : null;
     const allowed =
-      job.mode === 'relay'
+      job.mode === 'contribute'
         ? job.grantId === null &&
           job.chat < 0 &&
-          job.chat === this.deployment.relayChat &&
           job.accountId === this.deployment.account &&
-          settings?.relay === 1
-        : publishingAs &&
-          binding &&
-          binding.grantId === job.grantId &&
-          binding.accountId === job.accountId &&
-          binding.expires > now &&
-          (job.mode === 'command' || state.opted(job, job.user, job.mode));
+          this.deployment.contributionChats?.has(job.chat) &&
+          state.contributions(job.chat)
+        : job.mode === 'relay'
+          ? job.grantId === null &&
+            job.chat < 0 &&
+            job.chat === this.deployment.relayChat &&
+            job.accountId === this.deployment.account &&
+            settings?.relay === 1
+          : publishingAs &&
+            binding &&
+            binding.grantId === job.grantId &&
+            binding.accountId === job.accountId &&
+            binding.expires > now &&
+            (job.mode === 'command' || state.opted(job, job.user, job.mode));
     try {
       if (now - job.created > 30 * 60_000 || !allowed || (job.chat < 0 && settings?.placeId !== job.placeId)) {
         this.fail(job, words.expired);
@@ -220,7 +237,14 @@ export class Publisher {
         body,
         placeId: job.placeId,
         destination,
-        ...(publishingAs ? { publishingAs } : { relayAccountId: this.deployment.account }),
+        ...(publishingAs
+          ? { publishingAs }
+          : {
+              relayAccountId: this.deployment.account,
+              ...(job.mode === 'contribute'
+                ? { externalContribution: { provider: 'telegram' as const, userId: String(job.user) } }
+                : {}),
+            }),
       });
       state.atomic(() => {
         for (let message = job.first; message <= job.last; message++)
@@ -230,9 +254,12 @@ export class Publisher {
           (job.chat > 0 || settings?.follow) &&
           follow(state, job, { kind: 'thread', id: target.threadId }, job.created);
         const count = job.last - job.first + 1;
-        const label = words.zh
-          ? `${publishingAs ? '已公开发布' : words.relayPublished}${count > 1 ? ` · 已合并 ${count} 条消息` : ''}${watching ? ' · 已订阅后续回复' : ''}`
-          : `${publishingAs ? 'Published' : words.relayPublished}${count > 1 ? ` · ${count} messages combined` : ''}${watching ? ' · following replies' : ''}`;
+        const label =
+          job.mode === 'contribute'
+            ? words.contributed
+            : words.zh
+              ? `${publishingAs ? '已公开发布' : words.relayPublished}${count > 1 ? ` · 已合并 ${count} 条消息` : ''}${watching ? ' · 已订阅后续回复' : ''}`
+              : `${publishingAs ? 'Published' : words.relayPublished}${count > 1 ? ` · ${count} messages combined` : ''}${watching ? ' · following replies' : ''}`;
         state.enqueue(job, job.first, { kind: 'card', target, label }, now);
       });
     } catch (error) {

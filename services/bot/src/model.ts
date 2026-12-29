@@ -32,7 +32,10 @@ export type Publication = {
   placeId: string;
   destination: Destination;
   body: DocumentSnapshot;
-} & ({ publishingAs: PublishingAs; relayAccountId?: never } | { relayAccountId: string; publishingAs?: never });
+} & (
+  | { publishingAs: PublishingAs; relayAccountId?: never; externalContribution?: never }
+  | { relayAccountId: string; publishingAs?: never; externalContribution?: { provider: 'telegram'; userId: string } }
+);
 
 export type Kernel = {
   claim(as: PublishingAs, pairing: string, key: string): Promise<PublishingGrant>;
@@ -88,6 +91,7 @@ export type Deployment = {
   web: string;
   profile: Profile;
   relayChat?: number;
+  contributionChats?: ReadonlySet<number>;
   mergeModel?: MergeModel;
 };
 

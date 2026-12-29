@@ -64,11 +64,20 @@ async function main() {
   const relay = process.env.BOT_RELAY_CHAT?.trim();
   if (relay && (!/^-[1-9]\d*$/.test(relay) || !Number.isSafeInteger(Number(relay))))
     throw new ConfigurationError('BOT_RELAY_CHAT must be the numeric ID of one Telegram group.');
+  const contributionChats = new Set<number>();
+  for (const chat of process.env.BOT_CONTRIBUTION_CHATS?.trim()
+    .split(/[,\s]+/)
+    .filter(Boolean) ?? []) {
+    if (!/^-[1-9]\d*$/.test(chat) || !Number.isSafeInteger(Number(chat)))
+      throw new ConfigurationError('BOT_CONTRIBUTION_CHATS must contain numeric Telegram group IDs.');
+    contributionChats.add(Number(chat));
+  }
   const model = process.env.BOT_MERGE_MODEL?.trim();
   const deployment = {
     account,
     web,
     profile,
+    contributionChats,
     ...(relay ? { relayChat: Number(relay) } : {}),
     ...(model ? { mergeModel: localMergeModel(model) } : {}),
   };
@@ -82,7 +91,7 @@ async function main() {
     running = false;
   });
   try {
-    await tg.installMenu(!!relay);
+    await tg.installMenu(!!relay, contributionChats.size > 0);
     const commands = new Commands(state, api, tg, deployment);
     const publisher = new Publisher(state, api, tg, deployment);
     const delivery = new Delivery(state, api, tg, deployment);

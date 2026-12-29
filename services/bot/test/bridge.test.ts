@@ -28,7 +28,12 @@ const target = { chat: group.id, topic: 0 };
 const code = `/connect ${as.accountId}.${as.grantId}`;
 
 function fixture(file = ':memory:', relay = false, mergeModel?: MergeModel) {
-  const deployment = { ...bot, ...(relay ? { relayChat: group.id } : {}), ...(mergeModel ? { mergeModel } : {}) };
+  const deployment = {
+    ...bot,
+    contributionChats: new Set([group.id, group.id - 1]),
+    ...(relay ? { relayChat: group.id } : {}),
+    ...(mergeModel ? { mergeModel } : {}),
+  };
   const now = Date.now();
   let clock = now;
   let offset = 0;
@@ -533,6 +538,60 @@ test('a guest-readable poll can be shared but never becomes a public auto-reply 
     await f.send('/reply Also ineligible', {}, card.message);
     await f.publish();
     expect(f.writes).toHaveLength(0);
+  } finally {
+    f.close();
+  }
+});
+
+test('only explicit public contributions enroll the same writer across groups and preserve exact reply targets', async () => {
+  const f = fixture();
+  try {
+    const other = { ...group, id: group.id - 1 };
+    f.policy.admin = true;
+    for (const chat of [group, other]) {
+      await f.send('/settings on global', { chat });
+      await f.send('/settings contributions on', { chat });
+    }
+    f.policy.admin = false;
+    await f.send('/contribute Title | No consent');
+    await f.send('/contribute public Spoiler | Hidden', { has_protected_content: true });
+    await f.send('/contribute public Forward | Not mine', { forward_origin: {} });
+    expect(await f.publish()).toBe(false);
+    await f.send('/contribute public Reading | First');
+    await f.publish();
+    f.state.remember({ chat: other.id, topic: 0 }, 1987, shared, 'marked', Date.now());
+    await f.send('/contribute public Another thought', { chat: other }, 1987);
+    await f.publish();
+    expect(f.writes).toHaveLength(2);
+    for (const write of f.writes) {
+      const wire = JSON.parse(write.body);
+      expect(wire.externalContribution).toEqual({ provider: 'telegram', userId: String(member.id) });
+      expect(wire.publishingAs).toBeUndefined();
+      expect(write.body).not.toContain(String(group.id));
+      expect(documentText(wire.body)).not.toContain(String(member.id));
+    }
+    expect(JSON.parse(f.writes[1]!.body).parentId).toBe(shared.postId);
+    await f.send('/contribute public Withdraw | Pending');
+    f.policy.admin = true;
+    await f.send('/settings contributions off');
+    expect(await f.publish()).toBe(false);
+    expect(f.state.binding(member.id)).toBeNull();
+  } finally {
+    f.close();
+  }
+});
+
+test('claim starts privately and never conveys provider or login credentials', async () => {
+  const f = fixture();
+  try {
+    await f.send('/claim');
+    await f.deliver();
+    expect(f.sent.at(-1)?.text).toContain('https://t.me/reading_bot?start=claim');
+    await f.send('/start claim', { chat: dm });
+    await f.deliver();
+    expect(f.sent.at(-1)?.text).toContain(bot.web + '/en/external-identities');
+    expect(f.sent.at(-1)?.text).not.toContain(String(member.id));
+    expect(f.auth).toHaveLength(0);
   } finally {
     f.close();
   }
