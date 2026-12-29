@@ -2041,22 +2041,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/zones/zone-shell.tsx",
-          "edge": "type import \"../features/pages/subject-reactions\" #1 => apps/web/src/features/pages/subject-reactions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-shell.tsx",
           "edge": "value import \"../features/pages/subject-frame\" #1 => apps/web/src/features/pages/subject-frame.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-shell.tsx",
-          "edge": "value import \"../features/pages/subject-reaction-reader\" #1 => apps/web/src/features/pages/subject-reaction-reader.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-shell.tsx",
-          "edge": "value import \"../features/pages/subject-reactions-view\" #1 => apps/web/src/features/pages/subject-reactions-view.tsx"
         },
         {
           "rule": "rule 2",
