@@ -1,5 +1,6 @@
 import { accountDeletionRuntime, registerAccountDeletionRuntime } from '../../support/account-deletion.ts';
 import { WEBSITE_CLIENT_ID } from '@rezics/auth';
+import { allowedWebsiteScope } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import type { Access, AccountActor, ActionCatalogue } from '../../../src/request/access.ts';
 import type { Kernel } from '../../../src/http/kernel.ts';
@@ -130,13 +131,14 @@ export async function createContentSystemWithOrdinaryScopes(
       return refreshWebsite(refreshToken);
     };
 
+    const websiteActions = [...native.actions.keys()].filter(allowedWebsiteScope);
     const worker = await issueWebsite({
       accountId: native.actors.author.actor.accountId,
-      scopes: [...native.actions.keys()],
+      scopes: websiteActions,
     });
     const otherWorker = await issueWebsite({
       accountId: native.actors.other.actor.accountId,
-      scopes: [...native.actions.keys()],
+      scopes: websiteActions,
     });
 
     const system: ContentSystem = {
