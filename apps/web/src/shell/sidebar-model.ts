@@ -17,6 +17,13 @@ export function subscription(id: string): Subscription | undefined {
   return Object.hasOwn(subscriptions, id) ? subscriptions[id as keyof typeof subscriptions] : undefined;
 }
 
+export function sidebarSubscriptions(settings: SidebarSettings, collections: boolean) {
+  return settings.sections.flatMap((section) => {
+    const kind = subscription(section.id);
+    return section.visible && kind && (kind !== 'collection' || collections) ? [kind] : [];
+  });
+}
+
 export function sectionTitle(section: SidebarSection) {
   switch (section.id) {
     case 'zones':

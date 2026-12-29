@@ -75,6 +75,7 @@ export async function loadShellCommunities(
   authorization: string,
   types: readonly ShellFollowType[] = ['realm', 'zone'],
   locale = 'en',
+  signal?: AbortSignal,
 ): Promise<Omit<ShellCommunities, 'subject' | 'locale'>> {
   const pages = await Promise.allSettled(
     types.map(async (kind) => {
@@ -82,6 +83,7 @@ export async function loadShellCommunities(
         client,
         authorization,
         followListQuery(undefined, SHELL_COMMUNITY_LIMIT, kind),
+        signal,
       );
       if (result.error || !result.data) throw new Error('Community navigation unavailable');
       return {
