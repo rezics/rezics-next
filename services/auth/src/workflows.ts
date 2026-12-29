@@ -577,11 +577,34 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       }
     });
     const pending = step('pending-account', async (claim: Reservation, id: string, request?: AccountOperation) => {
-      const result = await access.createPending({ ...claim, key: await authorizedKey(request, 'pending-account') });
-      await database.query(
-        'UPDATE auth_registration_stage SET reservation_id=$2, expires_at=$3 WHERE registration_id=$1 AND (reservation_id IS NULL OR reservation_id=$2)',
-        [id, claim.reservationId, claim.expiresAt],
-      );
+      const key = await authorizedKey(request, 'pending-account');
+      if (request?.kind === 'automated') {
+        // Access can commit before its reply or pending reference reaches Auth.
+        // Save the reserved locator first. Only Access can prove the account exists.
+        const bound = await database.query(
+          `UPDATE auth_registration_stage SET reservation_id=$2,expires_at=$3
+           WHERE registration_id=$1 AND account_id=$4 AND handle=$5 AND consumer_workflow_id=$6
+             AND erasure_operator_id=$7 AND operator_reservation_id IS NOT NULL
+             AND completed_at IS NULL AND expired_at IS NULL
+             AND (reservation_id IS NULL OR reservation_id=$2) AND (expires_at IS NULL OR expires_at=$3)`,
+          [
+            id,
+            claim.reservationId,
+            claim.expiresAt,
+            claim.accountId,
+            claim.handle,
+            required(DBOS.workflowID),
+            request.operatorAccountId,
+          ],
+        );
+        if (bound.rowCount !== 1) throw new Error('Native pending binding conflict');
+      }
+      const result = await access.createPending({ ...claim, key });
+      if (request?.kind !== 'automated')
+        await database.query(
+          'UPDATE auth_registration_stage SET reservation_id=$2, expires_at=$3 WHERE registration_id=$1 AND (reservation_id IS NULL OR reservation_id=$2)',
+          [id, claim.reservationId, claim.expiresAt],
+        );
       return result.value;
     });
     const isExpired = step('registration-expired', async (id: string) => {
@@ -967,11 +990,22 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
             key: await authorizedKey(request, 'reserve-operator'),
           })
         ).value;
-        if (request.kind === 'automated')
-          await database.query(
-            'UPDATE auth_registration_stage SET operator_reservation_id=$2 WHERE registration_id=$1 AND (operator_reservation_id IS NULL OR operator_reservation_id=$2)',
-            [request.registrationId, held.reservationId],
+        if (request.kind === 'automated') {
+          const bound = await database.query(
+            `UPDATE auth_registration_stage SET operator_reservation_id=$2
+             WHERE registration_id=$1 AND account_id=$3 AND erasure_operator_id=$4 AND consumer_workflow_id=$5
+               AND completed_at IS NULL AND expired_at IS NULL
+               AND (operator_reservation_id IS NULL OR operator_reservation_id=$2)`,
+            [
+              request.registrationId,
+              held.reservationId,
+              held.subjectAccountId,
+              held.operatorAccountId,
+              required(DBOS.workflowID),
+            ],
           );
+          if (bound.rowCount !== 1) throw new Error('Native operator reservation binding conflict');
+        }
         return held;
       },
     );
