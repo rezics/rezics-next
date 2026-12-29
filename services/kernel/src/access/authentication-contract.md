@@ -203,8 +203,8 @@ the session's complete scope ceiling; it does not narrow it to the operation's a
 `createWorkerAuthorization` composes `createKernel` with the worker's actual pool, enqueue client, domain clock,
 validated membership route/reference/Auth configuration and dedicated receipt keys. It captures Access through
 `onAccessReady` only after canonical routes, native container actions and resource-role validation finish. The
-kernel resolver supplies current Realm roles and native edition buyer facts; action names and anonymous metadata
-come from mounted declarations. `onAccessReady` returns the same Realm-aware wrap parent Content uses, and wrapping
+kernel resolver supplies current Realm roles and binds both [native Content purchase readers](publishing-contract.md#authenticated-content-benefits).
+Action names and anonymous metadata come from mounted declarations. `onAccessReady` returns the same Realm-aware wrap parent Content uses, and wrapping
 the wrap is a no-op, so worker sale restoration and parent Kernel Content share one mounted Access identity.
 This constructs no listener, request, extra pool/client or DBOS launch. The getter
 and configuration confer no authority. Accounts uses this same Access and reader for its existing membership

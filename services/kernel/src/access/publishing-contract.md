@@ -112,26 +112,31 @@ same [contract](../../../../packages/client/README.md#publish-for-a-shared-accou
 ## Authenticated Content benefits
 
 The [benefit contract](content-benefit.ts) defines the closed `ContentPostBenefit | ContentEditionBenefit`
-selector union and the types for reading opaque buyer facts. [Access](authenticated-benefit.ts) issues and verifies
-each fact. Content supplies `Resource.authenticatedBenefit` only for the exact selected Post and `post:read`, or for
-one exact edition, revision, SHA256 and `edition:read`. The Post selector has no revision
-field: Content chooses and checks each requested revision. Neither selector carries
-evidence. Page preparation, other actions and other targets reject them. No HTTP field,
-anonymous eligibility, Library entry, stored grant or general benefits registry is introduced.
+selector union. Content supplies `Resource.authenticatedBenefit` only for the selected Post and `post:read`,
+or for one exact edition, revision, SHA256 and `edition:read`. Content chooses and checks each requested
+Post revision independently. Neither selector carries evidence. Page preparation, other actions and
+other targets reject them. No HTTP field, anonymous eligibility, Library entry or stored grant is introduced.
 
-Content's native composition supplies Commerce's separate current-native edition and Post
-buyer fact readers to `createAccess` (including the public factory). Each Commerce reader
-calls its matching internal issuer only after validating the exact immutable entitlement,
-target/action and current positive safe-integer `Entitlement.revision`. Entitlement and
-buyer keys are complete native routed UUIDs on the buyer's home route; the edition/revision
-or Post key is complete and routed. The Post fact binds only that Post/action, buyer,
-entitlement revision, authoritative time and deadline, so later eligible revisions reuse
-one current fact. The issuer copies and freezes its bindings in a private WeakMap.
-Only its opaque frozen object is evidence: structural, spread, cloned and serialized
-objects have no authority. The reader must release its Commerce checkout before
-returning and must not call Content or Access recursively. `null` proves no matching
-current entitlement. Missing configuration and failed sources throw typed
-`AccessUnavailableError`; they are never converted to missing entitlement.
+The [kernel resolver](../http/kernel-access.ts) selects both Commerce factories.
+The [Access adapter](adapters/content-purchases.ts) checks their exact identities with
+[Commerce](../commerce/native-content-purchase.ts) before constructing either reader on the kernel pool.
+A [single construction](content-purchases.ts) carries the pair across synchronous factory copies.
+The opening expires on consumption, return or failure. A saved configuration cannot mount another reader.
+The authenticating factory checks the original pool before supplying its deadline client.
+A standalone permission factory checks the original pool directly.
+
+Commerce validates the exact immutable entitlement, target, action and current positive safe-integer
+`Entitlement.revision`. Entitlement and buyer keys are complete native routed UUIDs on the buyer's
+home route. The edition and revision or Post key is complete and routed. After releasing its checkout,
+Commerce delivers one observation directly to Access. Only an explicit `null` proves absence.
+Missing configuration or failed observation raises `AccessUnavailableError`.
+
+[Access](authenticated-benefit.ts) privately issues each fact and copies and freezes the exact bindings
+in a private WeakMap. A Post fact binds only that Post, action, buyer, entitlement identity and revision,
+authoritative time and deadline. A fixed edition also binds the exact revision and digest.
+Cloned, serialized and structural copies carry no authority. Only [permission preparation](permission.ts)
+can use the observation after successful owner accounting. The work producer receives the read input
+and a void result. Content receives the ordinary Access check.
 
 ## Bind a benefit to the selected read
 
@@ -144,9 +149,9 @@ reject a conflicting supplied time. Actor/principal assignment, membership and t
 formula use that same T. Every retry prepares fresh evidence with its own live T
 and the original fixed request deadline.
 
-After native actor/current principal and assignment resolution, preparation invokes
-the reader sequentially for each distinct actual actor/principal identity: at most
-two calls, with the unchanged request deadline, before resource checkout. A fact
+After native actor, current principal and assignment resolution, preparation invokes
+the reader sequentially for each distinct identity. At most two calls use the unchanged
+request deadline before resource checkout. A fact
 for the actor does not satisfy a different principal. Every final check rechecks
 opaque identity, native revision and exact benefit/buyer/time/deadline bindings,
 including after its SQL statement. Neither a mutated selector nor an expired or

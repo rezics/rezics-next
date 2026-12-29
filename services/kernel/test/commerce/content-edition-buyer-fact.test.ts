@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
-import { matchesContentEditionBuyerFact } from '../../src/access/authenticated-benefit.ts';
-import type { ContentEditionBenefit } from '../../src/access/content-benefit.ts';
+import { capturedEdition, insertEditionEntitlement, removeEditionEntitlements } from './support/edition-entitlement.ts';
+import type { ContentEditionBenefit, ContentPurchaseObservation } from '../../src/access/content-benefit.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { mintReadTime, releaseOperationalTime, type AuthoritativeTime } from '../../src/command/command.ts';
 import { createContentEditionBuyerFactReader } from '../../src/commerce/content-edition-buyer-fact.ts';
@@ -12,7 +12,7 @@ import { newId } from '../../src/route/route.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
 
-test('Only an exact current native buyer entitlement yields the authenticated edition fact at the supplied live T and deadline while revoked unknown foreign unavailable facts cannot grant', async () => {
+test('Commerce delivers the exact current edition observation once after release at the supplied time and deadline', async () => {
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   const route = 0x6e20;
   const sourceRoute = 0x6e40;
@@ -29,42 +29,36 @@ test('Only an exact current native buyer entitlement yields the authenticated ed
     resource: { route: sourceRoute, id: newId(sourceRoute) },
     version: { revisionId: newId(sourceRoute), sha256: 'a'.repeat(64) },
   };
-  const capture: CapturedContentEdition = {
-    benefit,
-    creatorAccountId: newId(sourceRoute),
-    targetSubjectId: subjectId,
-    source: { threadId: newId(sourceRoute), postId: newId(sourceRoute), licence: 'CC-BY-4.0' },
-    saleTermsReference: 'native-fixed-edition-terms',
-    delivery: 'fixed-content-edition',
-    acquisition: 'one-time-account-bound',
-    quantity: 1,
-  };
-  const read = createContentEditionBuyerFactReader({
+  const capture = capturedEdition(benefit, subjectId);
+  const options = {
     pool,
     clock: () => {
       throw new Error('The reader must use the supplied live T');
     },
+  };
+  const source = createContentEditionBuyerFactReader(options);
+  options.pool = new Proxy(pool, {
+    get() {
+      throw new Error('The reader must retain its original pool');
+    },
   });
+  async function read(input: Parameters<typeof source>[0]) {
+    const completions: (ContentPurchaseObservation<ContentEditionBenefit> | null)[] = [];
+    const result = await source(input, (observation) => {
+      expect(pool.idleCount).toBe(1);
+      completions.push(observation);
+    });
+    expect(result).toBeUndefined();
+    expect(completions).toHaveLength(1);
+    return completions[0]!;
+  }
   async function liveTime() {
     const time = await withConnection(pool, (client) => mintReadTime(client));
     times.push(time);
     return time;
   }
   async function insert(id: string, captured: CapturedContentEdition | null, accountId = buyerAccountId) {
-    await pool.query(
-      `INSERT INTO commerce.entitlement
-        (route,entitlement_id,account_id,order_id,offer_id,target_subject_id,granted_at,revision,transaction_id,content_edition)
-       VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp(),7,$2,$7::jsonb)`,
-      [
-        route,
-        id,
-        accountId,
-        newId(route),
-        newId(sourceRoute),
-        subjectId,
-        captured === null ? null : JSON.stringify(captured),
-      ],
-    );
+    await insertEditionEntitlement(pool, id, accountId, sourceRoute, subjectId, captured);
   }
   try {
     for (const [r, id] of [
@@ -80,17 +74,11 @@ test('Only an exact current native buyer entitlement yields the authenticated ed
     const time = await liveTime();
     const deadline = Date.now() + 30_000;
     const input = { benefit, buyerAccountId, time, deadline };
-    const fact = await read(input);
-    expect(fact).not.toBeNull();
-    expect(Object.isFrozen(fact)).toBe(true);
-    expect(Object.keys(fact!)).toEqual([]);
-    expect(matchesContentEditionBuyerFact(fact, input)).toBe(true);
-    // A second live object and an extended deadline cannot reuse this observation.
-    const otherTime = await liveTime();
-    expect(matchesContentEditionBuyerFact(fact, { ...input, time: otherTime })).toBe(false);
-    expect(matchesContentEditionBuyerFact(fact, { ...input, deadline: deadline + 1 })).toBe(false);
-    expect(matchesContentEditionBuyerFact({ ...fact }, input)).toBe(false);
-    expect(matchesContentEditionBuyerFact(JSON.parse(JSON.stringify(fact)), input)).toBe(false);
+    const observation = await read(input);
+    expect(observation).toEqual({ ...input, entitlementId, entitlementRevision: 7 });
+    expect(observation?.time).toBe(time);
+    expect(observation?.benefit).not.toBe(benefit);
+    expect(Object.isFrozen(observation?.benefit.version)).toBe(true);
     expect(pool.totalCount).toBe(1);
     expect(pool.idleCount).toBe(1);
 
@@ -122,7 +110,7 @@ test('Only an exact current native buyer entitlement yields the authenticated ed
     const matchingId = newId(route);
     await insert(matchingId, capture);
     const current = { ...input, time: await liveTime() };
-    expect(matchesContentEditionBuyerFact(await read(current), current)).toBe(true);
+    expect(await read(current)).toEqual({ ...current, entitlementId: matchingId, entitlementRevision: 7 });
     const duplicateId = newId(route);
     await insert(duplicateId, capture);
     await expect(read({ ...current, time: await liveTime() })).rejects.toMatchObject({
@@ -152,7 +140,6 @@ test('Only an exact current native buyer entitlement yields the authenticated ed
       read({ ...current, benefit: { ...benefit, version: { ...benefit.version, sha256: 'A'.repeat(64) } } }),
     ).rejects.toBeInstanceOf(TypeError);
     releaseOperationalTime(current.time);
-    expect(matchesContentEditionBuyerFact(fact, { ...input, time: current.time })).toBe(false);
     await expect(read(current)).rejects.toBeInstanceOf(TypeError);
     expect(pool.idleCount).toBe(1);
 
@@ -162,7 +149,7 @@ test('Only an exact current native buyer entitlement yields the authenticated ed
     await expect(read({ ...input, time: await liveTime() })).rejects.toMatchObject({ code: 'dependency_unavailable' });
   } finally {
     for (const time of times) releaseOperationalTime(time);
-    await pool.query('DELETE FROM commerce.entitlement WHERE route=$1 AND account_id=$2', [route, buyerAccountId]);
+    await removeEditionEntitlements(pool, buyerAccountId);
     await pool.end();
   }
 });

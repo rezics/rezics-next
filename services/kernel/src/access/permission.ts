@@ -20,7 +20,10 @@ import {
   type AccessWorkAccounting,
   type AccessWorkProducer,
 } from './work.ts';
+import { foreignPurchasePool, takeContentPurchases } from './content-purchases.ts';
 import {
+  createContentEditionBuyerFact,
+  createContentPostBuyerFact,
   matchesContentEditionBuyerFact,
   matchesContentPostBuyerFact,
   type ContentBuyerFact,
@@ -29,10 +32,9 @@ import {
   authenticatedContentBenefitBinding,
   copyAuthenticatedContentBenefit,
   type AuthenticatedContentBenefit,
-  type ContentEditionBuyerFact,
-  type ContentEditionBuyerFactReader,
-  type ContentPostBuyerFact,
-  type ContentPostBuyerFactReader,
+  type ContentBuyerRead,
+  type ContentBuyerSource,
+  type ContentPurchaseObservation,
 } from './content-benefit.ts';
 import { installDirectViewerReader, ordinaryViewerActions } from './direct-viewer-policy.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -67,6 +69,7 @@ import {
   AuthenticationError,
   type Access,
   type AccessClient,
+  type AccessConfig,
   type AccessDecision,
   type AccessContext,
   type AccessCheck,
@@ -274,7 +277,7 @@ export function anonymousSubjectFormulaBound(values: readonly unknown[]) {
  */
 export type PermissionContext = AccessContext & { account?: Account | null };
 
-export type PermissionConfig = {
+export type PermissionConfig = Pick<AccessConfig, 'contentPostBuyerFactWork' | 'contentEditionBuyerFactWork'> & {
   /** Private installed-authenticator association for Kind originals only. */
   kindOriginal?: KindOriginalProducer;
   actions: ActionCatalogue;
@@ -291,16 +294,6 @@ export type PermissionConfig = {
    * Following is not membership. Missing verifier or required proof denies.
    */
   realmRoleReader?: RealmRoleReader;
-  contentEditionBuyerFactReader?: ContentEditionBuyerFactReader;
-  contentEditionBuyerFactWork?: AccessWorkProducer<
-    Parameters<ContentEditionBuyerFactReader>[0],
-    Awaited<ReturnType<ContentEditionBuyerFactReader>>
-  >;
-  contentPostBuyerFactReader?: ContentPostBuyerFactReader;
-  contentPostBuyerFactWork?: AccessWorkProducer<
-    Parameters<ContentPostBuyerFactReader>[0],
-    Awaited<ReturnType<ContentPostBuyerFactReader>>
-  >;
   /** Outside a command, bind this instant. Absent uses PostgreSQL clock_timestamp(). */
   clock?: () => Date;
 };
@@ -322,6 +315,42 @@ type BuyerEvidence = Readonly<{
   deadline: number;
   buyers: ReadonlyMap<string, ContentBuyerFact>;
 }>;
+
+/** Hold the observation locally until the owner receipt settles. Neither
+ * the work producer nor the caller receives a fact or a success indicator.
+ */
+async function readBuyerFact<B extends AuthenticatedContentBenefit>(
+  work: AccessWorkAccounting | undefined,
+  operation: string,
+  producer: AccessWorkProducer<ContentBuyerRead<B>, void> | undefined,
+  input: ContentBuyerRead<B>,
+  read: ContentBuyerSource<B>,
+  issue: (purchase: ContentPurchaseObservation<B>) => ContentBuyerFact,
+): Promise<ContentBuyerFact | null> {
+  let result: ContentBuyerFact | null | undefined;
+  let open = true;
+  let finished = false;
+  try {
+    await within(input.deadline, () =>
+      accessOwnerWork(work, operation, producer, input, async () => {
+        if (!open) throw new AccessUnavailableError('overloaded');
+        open = false;
+        await read(input, (purchase) => {
+          if (result !== undefined) throw new AccessUnavailableError('overloaded');
+          result = purchase === null ? null : issue(purchase);
+        });
+        finished = true;
+      }),
+    );
+    if (!finished || result === undefined) throw new AccessUnavailableError('overloaded');
+    return result;
+  } catch (error) {
+    throwAccessUnavailable(error, input.deadline);
+    throw new AccessUnavailableError('overloaded');
+  } finally {
+    open = false;
+  }
+}
 
 function validBuyerEvidence(proof: BuyerEvidence, time: AuthoritativeTime | undefined): boolean {
   if (proof.time !== time) return false;
@@ -1015,6 +1044,7 @@ type NativePermissionAccess = Access & {
 };
 
 export function createAccess(config: PermissionConfig): NativePermissionAccess {
+  const purchases = takeContentPurchases(config);
   // Copy metadata so later mutation of the caller's map cannot expand a mounted catalogue.
   const actions = new Map([...config.actions].map(([action, metadata]) => [action, { ...metadata }]));
   const catalogue = resolveResourceRoles(actions, config.resourceRoles);
@@ -1031,7 +1061,8 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
     point = false,
   ) {
     const evidence = Object.freeze({});
-    const shared = globalReadPreparation(context.pool);
+    const pool = context.pool;
+    const shared = globalReadPreparation(pool);
     let deadline = shared?.deadline ?? accessEvidenceDeadline(context.deadline, ACCESS_EVIDENCE_TTL_MS);
     try {
       requireAccessDeadline(deadline);
@@ -1086,7 +1117,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         deadline = Math.min(deadline, admission.recorded.observedAt + ACCESS_EVIDENCE_TTL_MS);
         requireAccessDeadline(deadline);
       }
-      const source = permissionReadClient(context.pool, deadline);
+      const source = permissionReadClient(pool, deadline);
       const ownAccount = metadata.authority === 'own-account';
       const binding = bind(actor, action, resource, page);
       let account: PermissionAccount | null | undefined;
@@ -1113,7 +1144,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         (actor.kind === 'anonymous' || (actor.requestedBy === null && account?.operatorAccountId === null));
       const verifyFloor = await prepareAnonymousEligibility(
         { actor, action, resource: target, deadline, point: singlePoint },
-        { ...context, ...(time ? { time } : {}) },
+        { ...context, pool, ...(time ? { time } : {}) },
       );
       // Every source query has its own bounded checkout before resource checkout.
       // None holds a connection while another partition is consulted.
@@ -1223,52 +1254,34 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       let buyerEvidence: BuyerEvidence | undefined;
       if (benefit && time) {
         const buyers = new Map<string, ContentBuyerFact>();
-        if (benefit.kind === 'content-post') {
-          const reader = config.contentPostBuyerFactReader;
-          if (!reader) throw new AccessUnavailableError('overloaded');
-          for (const { accountId: buyerAccountId } of members) {
+        if (!purchases || (purchases.wrapped ? foreignPurchasePool in context : purchases.pool !== pool))
+          throw new AccessUnavailableError('overloaded');
+        for (const { accountId: buyerAccountId } of members) {
+          if (benefit.kind === 'content-post') {
             const input = Object.freeze({ benefit, buyerAccountId, time, deadline: context.deadline });
-            let fact: ContentPostBuyerFact | null;
-            try {
-              fact = await within(context.deadline, () =>
-                accessOwnerWork(
-                  context.work,
-                  'Commerce ContentPostBuyerFactReader',
-                  config.contentPostBuyerFactWork,
-                  input,
-                  () => reader(input),
-                ),
-              );
-            } catch (error) {
-              throwAccessUnavailable(error, context.deadline);
-              throw new AccessUnavailableError('overloaded');
-            }
+            const fact = await readBuyerFact(
+              context.work,
+              'Commerce ContentPostBuyerFactReader',
+              config.contentPostBuyerFactWork,
+              input,
+              purchases.post,
+              createContentPostBuyerFact,
+            );
             requireAccessDeadline(deadline);
             if (fact !== null) {
               if (!matchesContentPostBuyerFact(fact, input)) return evidence;
               buyers.set(buyerAccountId, fact);
             }
-          }
-        } else {
-          const reader = config.contentEditionBuyerFactReader;
-          if (!reader) throw new AccessUnavailableError('overloaded');
-          for (const { accountId: buyerAccountId } of members) {
+          } else {
             const input = Object.freeze({ benefit, buyerAccountId, time, deadline: context.deadline });
-            let fact: ContentEditionBuyerFact | null;
-            try {
-              fact = await within(context.deadline, () =>
-                accessOwnerWork(
-                  context.work,
-                  'Commerce ContentEditionBuyerFactReader',
-                  config.contentEditionBuyerFactWork,
-                  input,
-                  () => reader(input),
-                ),
-              );
-            } catch (error) {
-              throwAccessUnavailable(error, context.deadline);
-              throw new AccessUnavailableError('overloaded');
-            }
+            const fact = await readBuyerFact(
+              context.work,
+              'Commerce ContentEditionBuyerFactReader',
+              config.contentEditionBuyerFactWork,
+              input,
+              purchases.edition,
+              createContentEditionBuyerFact,
+            );
             requireAccessDeadline(deadline);
             if (fact !== null) {
               if (!matchesContentEditionBuyerFact(fact, input)) return evidence;
@@ -1291,7 +1304,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
             continue;
           const inverseInput = { route: routeOf(member.accountId), account_id: member.accountId };
           const rows = await accessCheckout(context.work, () =>
-            withPermissionReadConnection(context.pool, deadline, (client) =>
+            withPermissionReadConnection(pool, deadline, (client) =>
               accessNativeWork(context.work, 'inverse', inverseInput, { members: 1, groups: MEMBERSHIP_LIMIT }, () =>
                 readInverse(client, inverseInput),
               ),
@@ -1393,7 +1406,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
             matched.slice(start, start + 4).map(async (entries) => {
               const group = entries[0]!;
               const proofs = await accessCheckout(context.work, () =>
-                withPermissionReadConnection(context.pool, deadline, async (client) => {
+                withPermissionReadConnection(pool, deadline, async (client) => {
                   if (group.group_kind === 'realm')
                     return accessEvidence(
                       () => {

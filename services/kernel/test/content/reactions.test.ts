@@ -10,7 +10,7 @@ import { createAccess, INTERNAL_ACTIONS } from '../../src/access/index.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { CONTENT_EVENTS } from '../../src/content/events.ts';
 import { setupContent } from '../../src/content/setup.ts';
-import { createContentPostBuyerFactReader } from '../../src/commerce/content-post-buyer-fact.ts';
+import { nativePurchaseAccess } from '../support/content-purchases.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { Actor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -83,17 +83,20 @@ export async function reactionFixture() {
     }),
   });
   await auth.internal.registerClient({ clientId: 'web', firstParty: true, scopes: actions });
-  const access = createAccess({
-    contentPostBuyerFactReader: createContentPostBuyerFactReader({ pool: db.pool, clock: () => new Date() }),
+  const access = nativePurchaseAccess(db.pool, (config) =>
+    createAccess({
+      ...config,
+      auth: {
+        issuer,
+        audience: 'https://api.rezics.test',
+        jwksUrl: `${issuer}/.well-known/jwks.json`,
+        fetch: (url, init) => auth.handler(new Request(url, init)),
+      },
+    }),
+  )({
     actions: new Map(
       actions.map((action) => [action, INTERNAL_ACTIONS.get(action) ?? { anonymous: action.endsWith(':read') }]),
     ),
-    auth: {
-      issuer,
-      audience: 'https://api.rezics.test',
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: (url, init) => auth.handler(new Request(url, init)),
-    },
   });
   const tokens = new Map<string, string>();
   async function renew(id: string) {

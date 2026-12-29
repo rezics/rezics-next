@@ -5,8 +5,12 @@ import {
   matchesContentEditionBuyerFact,
   type ContentEditionBuyerFactInput,
 } from '../../src/access/authenticated-benefit.ts';
-import type { ContentEditionBenefit, ContentEditionBuyerFactReader } from '../../src/access/content-benefit.ts';
+import type { ContentEditionBenefit } from '../../src/access/content-benefit.ts';
 import { createAccess, type PermissionConfig, type PermissionContext } from '../../src/access/permission.ts';
+import { contentPurchaseAccess } from '../../src/access/adapters/content-purchases.ts';
+import { AccessWorkAccounting } from '../../src/access/work.ts';
+import { createContentPostBuyerFactReader } from '../../src/commerce/content-post-buyer-fact.ts';
+import { createContentEditionBuyerFactReader } from '../../src/commerce/content-edition-buyer-fact.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { createResourcePublicEligibility } from '../../src/access/eligibility.ts';
 import { readAccount } from '../../src/access/account-data.ts';
@@ -17,10 +21,16 @@ import {
   releaseOperationalTime,
   type AuthoritativeTime,
 } from '../../src/command/command.ts';
-import { withConnection } from '../../src/database/pool.ts';
+import { withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import type { AccountActor, Actor, Resource } from '../../src/request/access.ts';
+import type { AccessConfig, AccountActor, Actor, Resource } from '../../src/request/access.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
+import { nativePurchaseAccess } from '../support/content-purchases.ts';
+import {
+  capturedEdition,
+  insertEditionEntitlement,
+  removeEditionEntitlements,
+} from '../commerce/support/edition-entitlement.ts';
 import { setFixtureAccountState } from '../support/native-suspension-driver.ts';
 
 const url = process.env.DATABASE_URL;
@@ -58,21 +68,16 @@ const actor = (delegated = false): AccountActor => ({
   authnEpoch: 1,
   requestedBy: delegated ? `urn:rezics:request:${principal}:${requestId}` : null,
 });
-const config = (reader?: ContentEditionBuyerFactReader): PermissionConfig => ({
+const config: PermissionConfig = {
   actions,
   accountEvidence: (_actor, context) => context.account,
-  ...(reader ? { contentEditionBuyerFactReader: reader } : {}),
-});
-const nativeReader: ContentEditionBuyerFactReader = async (input) => {
-  // Commerce's current entitlement reader is an independent producer. This
-  // fixture exercises the exact Access issuer/consumer boundary, not Commerce.
-  await withConnection(pool, (client) => client.query('SELECT 1'));
-  return createContentEditionBuyerFact({
-    ...input,
-    entitlementId: newId(routeOf(input.buyerAccountId)!),
-    entitlementRevision: 1,
-  });
 };
+const permissions = nativePurchaseAccess(pool, (bound) => createAccess({ ...config, ...bound }));
+const capture = capturedEdition(benefit, newId(target.route));
+async function purchase(id: string) {
+  await insertEditionEntitlement(pool, newId(routeOf(id)!), id, target.route, capture.targetSubjectId, capture);
+}
+
 async function atRead(run: (time: AuthoritativeTime) => Promise<void>) {
   const time = await withConnection(pool, (client) => mintReadTime(client));
   try {
@@ -108,6 +113,8 @@ async function removeDenials() {
 }
 
 beforeEach(async () => {
+  await removeEditionEntitlements(pool, buyer);
+  await removeEditionEntitlements(pool, principal);
   await pool.query('TRUNCATE access.membership_inverse');
   await pool.query(`CREATE TABLE IF NOT EXISTS permission_public_fixture
     (route integer, id uuid, published boolean, valid tstzrange, PRIMARY KEY (route,id))`);
@@ -127,12 +134,17 @@ beforeEach(async () => {
     [routeOf(principal), principal, requestId, buyer, transactionId],
   );
 });
-afterAll(() => pool.end());
+afterAll(async () => {
+  await removeEditionEntitlements(pool, buyer);
+  await removeEditionEntitlements(pool, principal);
+  await pool.end();
+});
 
 test('exact native authenticated edition entitlement augments only the matching buyer grant operand while scopes principal denials time deadline and current target authority remain mandatory', async () => {
+  await purchase(buyer);
   await atRead(async (time) => {
     const who = actor();
-    const access = createAccess(config(nativeReader));
+    const access = permissions({ actions });
     const ctx = await context(who, time);
     const proof = await access.prepare!(who, action, resource, ctx);
     expect(await access.authorize(pool, who, action, resource, proof, time)).toBe(true);
@@ -156,25 +168,31 @@ test('exact native authenticated edition entitlement augments only the matching 
 });
 
 test('the resolved different principal needs its own exact fact or ordinary grant and current assignment', async () => {
+  await purchase(buyer);
   await atRead(async (time) => {
     const who = actor(true);
-    const calls: string[] = [];
-    let running = false;
-    const reader: ContentEditionBuyerFactReader = async (input) => {
-      expect(running).toBe(false);
-      running = true;
-      calls.push(input.buyerAccountId);
-      expect(input.time).toBe(time);
-      expect(input.deadline).toBe(ctx.deadline);
-      try {
-        return input.buyerAccountId === buyer ? await nativeReader(input) : null;
-      } finally {
-        running = false;
-      }
-    };
-    const access = createAccess(config(reader));
+    const calls: unknown[] = [];
+    const access = permissions({ actions });
     const ctx = await context(who, time);
-    const proof = await access.prepare!(who, action, resource, ctx);
+    let inFlight = false;
+    const proof = await withQueryAccounting(
+      {
+        connection: async (dispatch) => {
+          expect(inFlight).toBe(false);
+          inFlight = true;
+          try {
+            return await dispatch();
+          } finally {
+            inFlight = false;
+          }
+        },
+        query(text, values, dispatch) {
+          if (text.includes("content_edition->'benefit'")) calls.push(values[1]);
+          return dispatch();
+        },
+      },
+      () => access.prepare!(who, action, resource, ctx),
+    );
     expect(calls).toEqual([buyer, principal]);
     expect(await access.authorize(pool, who, action, resource, proof, time)).toBe(false);
     await grant(principal);
@@ -182,8 +200,12 @@ test('the resolved different principal needs its own exact fact or ordinary gran
     await deny(principal);
     expect(await access.authorize(pool, who, action, resource, proof, time)).toBe(false);
     await removeDenials();
-    const both = createAccess(config(nativeReader));
-    const bothProof = await both.prepare!(who, action, resource, ctx);
+  });
+  await purchase(principal);
+  await atRead(async (time) => {
+    const who = actor(true);
+    const both = permissions({ actions });
+    const bothProof = await both.prepare!(who, action, resource, await context(who, time));
     await pool.query('DELETE FROM access.resource_grant');
     expect(await both.authorize(pool, who, action, resource, bothProof, time)).toBe(true);
     await pool.query('DELETE FROM access.principal_assignment');
@@ -192,9 +214,10 @@ test('the resolved different principal needs its own exact fact or ordinary gran
 });
 
 test('account standing, membership coverage and group bans remain mandatory', async () => {
+  await purchase(buyer);
   await atRead(async (time) => {
     let who = actor();
-    const access = createAccess(config(nativeReader));
+    const access = permissions({ actions });
     async function allowed() {
       const proof = await access.prepare!(who, action, resource, await context(who, time));
       return access.authorize(pool, who, action, resource, proof, time);
@@ -299,9 +322,10 @@ test('opaque copied bindings reject forged facts, invalid native keys/revisions,
 });
 
 test('selector changes, later read objects, stale attempts and repurposed pages cannot reuse prepared authority', async () => {
+  await purchase(buyer);
   await atRead(async (time) => {
     const who = actor();
-    const access = createAccess(config(nativeReader));
+    const access = permissions({ actions });
     const selected: Resource = { ...target, authenticatedBenefit: structuredClone(benefit) };
     const ctx = await context(who, time);
     const proof = await access.prepare!(who, action, selected, ctx);
@@ -364,42 +388,41 @@ test('null is proven absence; missing or unavailable readers are typed unavailab
   await atRead(async (time) => {
     const who = actor();
     const ctx = await context(who, time);
-    const absent = createAccess(config(async () => null));
+    const absent = permissions({ actions });
     const proof = await absent.prepare!(who, action, resource, ctx);
     expect(await absent.authorize(pool, who, action, resource, proof, time)).toBe(false);
     await grant(buyer);
     expect(await absent.authorize(pool, who, action, resource, proof, time)).toBe(true);
-    await expect(createAccess(config()).prepare!(who, action, resource, ctx)).rejects.toBeInstanceOf(
+    await expect(createAccess(config).prepare!(who, action, resource, ctx)).rejects.toBeInstanceOf(
       AccessUnavailableError,
     );
+    // Even a current ordinary grant cannot turn failed Commerce IO into proven absence.
     await expect(
-      createAccess(
-        config(async () => {
-          throw new Error('source unavailable');
-        }),
-      ).prepare!(who, action, resource, ctx),
-    ).rejects.toBeInstanceOf(AccessUnavailableError);
-    const foreign = createAccess(
-      config(async (input) =>
-        createContentEditionBuyerFact({
-          ...input,
-          buyerAccountId: principal,
-          entitlementId: newId(routeOf(principal)!),
-          entitlementRevision: 1,
-        }),
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(text, _values, dispatch) {
+            if (text.includes("content_edition->'benefit'")) throw new Error('source unavailable');
+            return dispatch();
+          },
+        },
+        () => absent.prepare!(who, action, resource, ctx),
       ),
+    ).rejects.toBeInstanceOf(AccessUnavailableError);
+    const injection = { ...config, contentEditionBuyerFactReader: async () => null };
+    await expect(createAccess(injection).prepare!(who, action, resource, ctx)).rejects.toBeInstanceOf(
+      AccessUnavailableError,
     );
-    const invalid = await foreign.prepare!(who, action, resource, ctx);
-    expect(await foreign.authorize(pool, who, action, resource, invalid, time)).toBe(false);
     const expired = { ...ctx, deadline: Date.now() - 1 };
     await expect(absent.prepare!(who, action, resource, expired)).rejects.toBeInstanceOf(AccessUnavailableError);
   });
 });
 
 test('current target and container authority independently deny disclosure after buyer permission was prepared', async () => {
+  await purchase(buyer);
   await atRead(async (time) => {
     const who = actor();
-    const access = createAccess(config(nativeReader));
+    const access = permissions({ actions });
     // An owning-module guard is deliberately independent of the buyer operand.
     // The existing permission fixture represents the target owner's current
     // readiness. Content's real edition/container producer owns its full guards.
@@ -421,13 +444,8 @@ test('current target and container authority independently deny disclosure after
 
 test('ordinary public floors and explicit or Global authority do not receive buyer evidence', async () => {
   await atRead(async (time) => {
-    let calls = 0;
-    const access = createAccess(
-      config(async (input) => {
-        calls++;
-        return nativeReader(input);
-      }),
-    );
+    // These operations succeed even when no purchase source is mounted.
+    const access = createAccess(config);
     const anonymous: Actor = { kind: 'anonymous' };
     const free: Resource = {
       ...target,
@@ -452,27 +470,144 @@ test('ordinary public floors and explicit or Global authority do not receive buy
     const governor = { ...who, scopes: ['access:grant'] };
     const governance = await access.prepare!(governor, 'access:grant', target, await context(governor, time));
     expect(await access.authorize(pool, governor, 'access:grant', target, governance, time)).toBe(true);
-    expect(calls).toBe(0);
   });
 });
 
-test('the public native factory threads the trusted reader and caller-owned read time into the same formula', async () => {
+test('only a synchronous native composition can bind either buyer source through shallow factory wrappers', async () => {
+  await purchase(buyer);
   await atRead(async (time) => {
     const ctx = { pool, time, deadline: Date.now() + 5000 };
-    let calls = 0;
-    const access = admittedAccess({
-      actions,
-      contentEditionBuyerFactReader: async (input) => {
-        calls++;
-        expect(input.time).toBe(time);
-        expect(Object.isFrozen(input.benefit.resource)).toBe(true);
-        expect(Object.isFrozen(input.benefit.version)).toBe(true);
-        return nativeReader(input);
-      },
-    });
+    let captured: AccessConfig | undefined;
+    const access = nativePurchaseAccess(pool, (bound) => {
+      captured = { ...bound };
+      return admittedAccess({ ...bound });
+    })({ actions });
     const who = await authenticateAccount(access, ctx, actor());
     const proof = await access.prepare!(who, action, resource, ctx);
     expect(await access.authorize(pool, who, action, resource, proof, time)).toBe(true);
-    expect(calls).toBe(1);
+    expect(captured).toBeDefined();
+    const forged = {
+      actions,
+      contentEditionBuyerFactReader: async () =>
+        createContentEditionBuyerFact({
+          benefit,
+          buyerAccountId: buyer,
+          entitlementId: newId(routeOf(buyer)!),
+          entitlementRevision: 1,
+          time,
+          deadline: ctx.deadline,
+        }),
+    };
+    for (const copy of [captured!, forged]) {
+      const unbound = admittedAccess(copy);
+      const other = await authenticateAccount(unbound, ctx, actor());
+      await expect(unbound.prepare!(other, action, resource, ctx)).rejects.toBeInstanceOf(AccessUnavailableError);
+    }
+  });
+});
+
+test('the kernel rejects wrapped and cross-arm factories before either source is opened', () => {
+  let opened = false;
+  const substitute: typeof createContentPostBuyerFactReader = (options) => {
+    opened = true;
+    return createContentPostBuyerFactReader(options);
+  };
+  expect(() => contentPurchaseAccess(admittedAccess, pool, substitute, createContentEditionBuyerFactReader)).toThrow(
+    TypeError,
+  );
+  expect(() =>
+    contentPurchaseAccess(
+      admittedAccess,
+      pool,
+      createContentPostBuyerFactReader,
+      new Proxy(createContentEditionBuyerFactReader, {}),
+    ),
+  ).toThrow(TypeError);
+  expect(() =>
+    contentPurchaseAccess(
+      admittedAccess,
+      pool,
+      createContentPostBuyerFactReader,
+      createContentPostBuyerFactReader as unknown as typeof createContentEditionBuyerFactReader,
+    ),
+  ).toThrow(TypeError);
+  expect(opened).toBe(false);
+});
+
+test('abandoned openings expire and native observations cannot cross pools or concurrent edition bindings', async () => {
+  await purchase(buyer);
+  await atRead(async (time) => {
+    const who = actor();
+    const ctx = await context(who, time);
+    let abandoned: AccessConfig | undefined;
+    const failed = nativePurchaseAccess(pool, (bound) => {
+      abandoned = { ...bound };
+      throw new Error('incomplete composition');
+    });
+    expect(() => failed({ actions })).toThrow('incomplete composition');
+    const late = createAccess({ ...config, ...abandoned });
+    await expect(late.prepare!(who, action, resource, ctx)).rejects.toBeInstanceOf(AccessUnavailableError);
+    const access = permissions({ actions });
+    const alternative = {
+      ...resource,
+      authenticatedBenefit: {
+        ...benefit,
+        version: { ...benefit.version, sha256: 'b'.repeat(64) },
+      },
+    };
+    const [purchased, other] = await Promise.all(
+      [resource, alternative].map(async (selected) => {
+        const proof = await access.prepare!(who, action, selected, ctx);
+        return access.authorize(pool, who, action, selected, proof, time);
+      }),
+    );
+    expect([purchased, other]).toEqual([true, false]);
+
+    // Even an otherwise equivalent pool cannot donate an actor or a checkout to this composition.
+    const otherPool = new Pool({ connectionString: url!, max: 1 });
+    try {
+      const foreign = { ...ctx, pool: otherPool };
+      await expect(access.prepare!(who, action, resource, foreign)).rejects.toBeInstanceOf(AccessUnavailableError);
+      const authenticated = nativePurchaseAccess(pool, admittedAccess)({ actions });
+      const identity = await authenticateAccount(authenticated, foreign, who);
+      await expect(authenticated.prepare!(identity, action, resource, foreign)).rejects.toBeInstanceOf(
+        AccessUnavailableError,
+      );
+    } finally {
+      await otherPool.end();
+    }
+  });
+});
+
+test('a positive lookup cannot satisfy its own receipt or expose a fact to the work producer', async () => {
+  await purchase(buyer);
+  await atRead(async (time) => {
+    const who = actor();
+    const ctx = await context(who, time);
+    const work = new AccessWorkAccounting({ reserve: () => ({ settle() {} }) }, ctx.deadline);
+    const results: unknown[] = [];
+    const access = permissions({
+      actions,
+      contentEditionBuyerFactWork: {
+        bound(input) {
+          expect(input.time).toBe(time);
+          expect(input.deadline).toBe(ctx.deadline);
+          expect(Object.isFrozen(input)).toBe(true);
+          expect(Object.isFrozen(input.benefit.resource)).toBe(true);
+          expect(Object.isFrozen(input.benefit.version)).toBe(true);
+          return { keys: 16, points: 16, witnesses: 16, rows: 16, bytes: 65536, emptySeeks: 16 };
+        },
+        actual(_input, result) {
+          results.push(result);
+          return undefined;
+        },
+      },
+    });
+    const outcome = await work.capture(() => access.prepare!(who, action, resource, { ...ctx, work }));
+    expect(results).toEqual([undefined]);
+    expect(outcome).toMatchObject({
+      state: 'unavailable',
+      dependency: 'Commerce ContentEditionBuyerFactReader: actual receipt',
+    });
   });
 });

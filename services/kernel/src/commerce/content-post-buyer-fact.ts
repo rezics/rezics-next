@@ -1,13 +1,12 @@
 import type { Pool } from 'pg';
-import { createContentPostBuyerFact } from '../access/authenticated-benefit.ts';
 import {
   contentPostBenefitBinding,
   copyContentPostBenefit,
-  type ContentPostBuyerFactReader,
+  type ContentBuyerSource,
+  type ContentPostBenefit,
 } from '../access/content-benefit.ts';
 import { usesPostListingBuyerPlan } from '../access/post-listing-plan.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
-import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
@@ -18,11 +17,8 @@ import { decodeCapturedContentPost } from './benefit.ts';
 import lookup from './content-post-buyer-fact.sql';
 
 /** Native current buyer-home reader for one stable Post; it never asks Content to authorize bytes. */
-export function createContentPostBuyerFactReader(config: {
-  pool: Pool;
-  clock?: KernelClock;
-}): ContentPostBuyerFactReader {
-  return async (input) => {
+export function createContentPostBuyerFactReader({ pool }: { pool: Pool }): ContentBuyerSource<ContentPostBenefit> {
+  return async (input, complete) => {
     const { buyerAccountId, time, deadline } = input;
     const at = authoritativeTimeValue(time);
     if (!Number.isFinite(deadline)) throw new TypeError('Invalid buyer fact deadline');
@@ -33,9 +29,9 @@ export function createContentPostBuyerFactReader(config: {
     try {
       // Each exact Post still has its own buyer-home transaction and release.
       // Metered owners admit each setup statement separately.
-      const batchSetup = !hasQueryAccounting(config.pool);
+      const batchSetup = !hasQueryAccounting(pool);
       const entitlement = await withBoundedReadLifetime(
-        (work) => withConnection(config.pool, work),
+        (work) => withConnection(pool, work),
         retireConnection,
         deadline,
         async (bounded) => {
@@ -102,8 +98,11 @@ export function createContentPostBuyerFactReader(config: {
       );
       authoritativeTimeValue(time);
       requireAccessDeadline(deadline);
-      if (!entitlement) return null;
-      return createContentPostBuyerFact({
+      if (!entitlement) {
+        complete(null);
+        return;
+      }
+      complete({
         benefit,
         buyerAccountId,
         entitlementId: entitlement.id,

@@ -7,40 +7,20 @@ import {
   copyContentPostBenefit,
   type AuthenticatedContentBenefit,
   type ContentEditionBenefit,
-  type ContentEditionBuyerFact,
-  type ContentEditionBuyerFactReader,
+  type ContentBuyerRead,
+  type ContentPurchaseObservation,
   type ContentPostBenefit,
-  type ContentPostBuyerFact,
-  type ContentPostBuyerFactReader,
 } from './content-benefit.ts';
 
+declare const editionBuyerFact: unique symbol;
+declare const postBuyerFact: unique symbol;
+type ContentEditionBuyerFact = { readonly [editionBuyerFact]: true };
+type ContentPostBuyerFact = { readonly [postBuyerFact]: true };
 export type ContentBuyerFact = ContentEditionBuyerFact | ContentPostBuyerFact;
 
-export type ContentEditionBuyerFactInput = Readonly<{
-  benefit: ContentEditionBenefit;
-  buyerAccountId: string;
-  entitlementId: string;
-  entitlementRevision: number;
-  time: AuthoritativeTime;
-  deadline: number;
-}>;
-export type ContentPostBuyerFactInput = Readonly<{
-  benefit: ContentPostBenefit;
-  buyerAccountId: string;
-  entitlementId: string;
-  entitlementRevision: number;
-  time: AuthoritativeTime;
-  deadline: number;
-}>;
-
-type FactData = Readonly<{
-  benefit: AuthenticatedContentBenefit;
-  buyerAccountId: string;
-  entitlementId: string;
-  entitlementRevision: number;
-  time: AuthoritativeTime;
-  deadline: number;
-}>;
+export type ContentEditionBuyerFactInput = ContentPurchaseObservation<ContentEditionBenefit>;
+type ContentPostBuyerFactInput = ContentPurchaseObservation<ContentPostBenefit>;
+type FactData = ContentPurchaseObservation<AuthenticatedContentBenefit>;
 
 const facts = new WeakMap<object, FactData>();
 
@@ -127,7 +107,7 @@ function matchesFact(
 /** Final exact-edition identity check. Structural, cloned and expired facts never match. */
 export function matchesContentEditionBuyerFact(
   fact: unknown,
-  input: Parameters<ContentEditionBuyerFactReader>[0],
+  input: ContentBuyerRead<ContentEditionBenefit>,
 ): fact is ContentEditionBuyerFact {
   return input.benefit.kind === 'content-edition' && matchesFact(fact, input);
 }
@@ -135,7 +115,7 @@ export function matchesContentEditionBuyerFact(
 /** Final stable-Post identity check. A revision change cannot widen this selector to another Post. */
 export function matchesContentPostBuyerFact(
   fact: unknown,
-  input: Parameters<ContentPostBuyerFactReader>[0],
+  input: ContentBuyerRead<ContentPostBenefit>,
 ): fact is ContentPostBuyerFact {
   return input.benefit.kind === 'content-post' && matchesFact(fact, input);
 }

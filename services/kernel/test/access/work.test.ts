@@ -14,8 +14,8 @@ import {
 import { createAccess } from '../../src/access/permission.ts';
 import { createResourcePublicEligibility } from '../../src/access/eligibility.ts';
 import { readAccount } from '../../src/access/account-data.ts';
-import { createPool } from '../../src/database/pool.ts';
-import { withConnection } from '../../src/database/pool.ts';
+import { nativePurchaseAccess } from '../support/content-purchases.ts';
+import { createPool, withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import type { AccountActor, Actor, Resource } from '../../src/request/access.ts';
 
@@ -502,15 +502,9 @@ describe.skipIf(!process.env.DATABASE_URL)('existing native formula with Access 
       expect(realmCalls).toBe(0);
       expect(result.usage).toEqual(sum(refused.settled));
       expect(result.usage.rows).toBeGreaterThan(0);
-      let buyerCalls = 0;
-      const benefitAccess = createAccess({
-        actions: new Map([['edition:read', { anonymous: false }]]),
-        accountEvidence: () => account,
-        contentEditionBuyerFactReader: async () => {
-          buyerCalls++;
-          return null;
-        },
-      });
+      const benefitAccess = nativePurchaseAccess(pool, (bound) =>
+        createAccess({ ...bound, accountEvidence: () => account }),
+      )({ actions: new Map([['edition:read', { anonymous: false }]]) });
       const buyerActor = { ...actor, scopes: ['edition:read'] };
       const benefitTarget: Resource = {
         ...target,
@@ -523,18 +517,29 @@ describe.skipIf(!process.env.DATABASE_URL)('existing native formula with Access 
         },
       };
       const commerce = accounting();
-      const buyerResult = await commerce.work.capture(() =>
-        benefitAccess.prepare!(buyerActor, 'edition:read', benefitTarget, {
-          pool,
-          work: commerce.work,
-          time,
-          deadline: commerce.work.deadline,
-        }),
+      const statements: string[] = [];
+      const buyerResult = await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(text, _values, dispatch) {
+            statements.push(text);
+            return dispatch();
+          },
+        },
+        () =>
+          commerce.work.capture(() =>
+            benefitAccess.prepare!(buyerActor, 'edition:read', benefitTarget, {
+              pool,
+              work: commerce.work,
+              time,
+              deadline: commerce.work.deadline,
+            }),
+          ),
       );
       expect(buyerResult.state).toBe('unavailable');
       if (buyerResult.state === 'unavailable')
         expect(buyerResult.dependency).toBe('Commerce ContentEditionBuyerFactReader');
-      expect(buyerCalls).toBe(0);
+      expect(statements.some((text) => text.includes('commerce.entitlement'))).toBe(false);
       expect(buyerResult.usage).toEqual(sum(commerce.settled));
       expect(commerce.admitted.map((entry) => entry.operation)).toEqual(['access.time', 'access.assignment']);
     } finally {

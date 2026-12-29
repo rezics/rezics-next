@@ -1,13 +1,12 @@
 import type { Pool } from 'pg';
-import { createContentEditionBuyerFact } from '../access/authenticated-benefit.ts';
 import {
   contentEditionBenefitBinding,
   copyContentEditionBenefit,
-  type ContentEditionBuyerFactReader,
+  type ContentBuyerSource,
+  type ContentEditionBenefit,
 } from '../access/content-benefit.ts';
 import { readAccount } from '../access/account-data.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
-import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem.ts';
@@ -17,13 +16,12 @@ import { decodeCapturedContentEdition } from './benefit.ts';
 import lookup from './content-edition-buyer-fact.sql';
 
 /** Native current buyer-home reader; no Content callback or retained permission evidence. */
-export function createContentEditionBuyerFactReader(config: {
+export function createContentEditionBuyerFactReader({
+  pool,
+}: {
   pool: Pool;
-  clock?: KernelClock;
-}): ContentEditionBuyerFactReader {
-  // The supplied live T is the sole domain time. In particular, the configured
-  // kernel clock must never replace it or extend its caller's request budget.
-  return async (input) => {
+}): ContentBuyerSource<ContentEditionBenefit> {
+  return async (input, complete) => {
     const { buyerAccountId, time, deadline } = input;
     const at = authoritativeTimeValue(time);
     if (!Number.isFinite(deadline)) throw new TypeError('Invalid buyer fact deadline');
@@ -35,7 +33,7 @@ export function createContentEditionBuyerFactReader(config: {
       throw new TypeError('Invalid Content edition revision route');
     try {
       const entitlement = await withBoundedReadOnlyTransaction(
-        config.pool,
+        pool,
         deadline,
         async (bounded) => {
           await bounded.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
@@ -104,12 +102,15 @@ export function createContentEditionBuyerFactReader(config: {
           isUncertainSettledQueryError: () => true,
         },
       );
-      // Issue only after COMMIT and release: no native checkout spans the
+      // Deliver only after COMMIT and release: no native checkout spans the
       // Accounts issuer, permission evaluation or Content's independent guards.
       authoritativeTimeValue(time);
       requireAccessDeadline(deadline);
-      if (!entitlement) return null;
-      return createContentEditionBuyerFact({
+      if (!entitlement) {
+        complete(null);
+        return;
+      }
+      complete({
         benefit,
         buyerAccountId,
         entitlementId: entitlement.id,
