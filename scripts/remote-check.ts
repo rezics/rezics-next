@@ -2782,6 +2782,7 @@ def serialize_preparation_io(install):
         deadline = float(os.environ['REMOTE_CHECK_PREPARATION_DEADLINE'])
         preparation_progress(root, 'preparation-io-lock')
         with (cache / '.preparation-io.lock').open('a') as owner:
+            contended = False
             while True:
                 try:
                     fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -2789,6 +2790,11 @@ def serialize_preparation_io(install):
                 except BlockingIOError:
                     if time.monotonic() >= deadline:
                         raise RuntimeError('absolute preparation deadline exceeded waiting for cache I/O')
+                    if not contended:
+                        contended = True
+                        # Mark the first refusal once. Keep the entire interval in the existing lock total.
+                        with contextlib.suppress(OSError):
+                            preparation_progress(root, 'preparation-io-lock', marker='preparation-io-wait')
                     time.sleep(0.05)
             PREPARATION_IO_ROOT, PREPARATION_IO_NEXT = root, 0
             try:
@@ -4445,7 +4451,7 @@ def active_packages(root):
     return list(packages.values())
 
 
-def preparation_progress(root, phase):
+def preparation_progress(root, phase, *, marker=None):
     global PREPARATION_IO_PHASE, PREPARATION_PHASE_AT
     now = time.monotonic()
     if PREPARATION_IO_PHASE is not None and PREPARATION_PHASE_AT is not None:
@@ -4455,7 +4461,7 @@ def preparation_progress(root, phase):
     path = root / '.temp/check-host/preparation-progress.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     pending = path.with_name(path.name + '.pending')
-    pending.write_text(json.dumps({'phase': phase, 'at': now}))
+    pending.write_text(json.dumps({'phase': marker or phase, 'at': now}))
     pending.replace(path)
 
 
@@ -5109,6 +5115,7 @@ def lifetime():
                                       **(diagnostics or preparation_diagnostics(root))}
         result_code = 124 if reason in ['run-lifetime', 'host-pressure'] else 128 + interrupted[0] if interrupted else 70
         if reason == 'install/preparation':
+            receipt['limitMs'] = int(preparation_ms)
             receipt.update({'reason': 'absolute preparation deadline exceeded', 'activePackages': packages,
                             'lastObservedPackages': observed,
                             'packageClassification': 'active' if packages else 'unknown',

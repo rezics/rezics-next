@@ -14,6 +14,12 @@ elapsed time and observed active package names and versions from owned
 working directories and package metadata. Separate previously observed
 packages from active ones. A missing observation stays unknown.
 
+For an `install/preparation` deadline, the lifetime monitor reports the preparation
+budget in `limitMs`. The `preparation-io-lock` marker precedes opening the lock file.
+Only a refused acquisition sets `preparation-io-wait`. Its `phaseElapsedMs` measures
+time since the first observed refusal. It cannot identify the holder or prove
+continuous contention. Successful timing keeps both intervals in `preparation-io-lock`.
+
 No command or successful install marker is produced after failed preparation.
 A signal or transport failure leaves systemd in charge of stopping and reaping
 owned installers, including detached grandchildren, before releasing capacity.
