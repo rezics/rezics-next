@@ -346,11 +346,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/library/collection-routes.ts",
-          "edge": "value import \"../search/http/routes.ts\" #1 => services/kernel/src/search/http/routes.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/library/collection-source-native.ts",
           "edge": "value import \"../access/gates/opening-read.sql\" #1 => services/kernel/src/access/gates/opening-read.sql"
         },
@@ -393,16 +388,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/owner-filter.ts",
           "edge": "value import \"../search/current-leaf.ts\" #1 => services/kernel/src/search/current-leaf.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/personal-routes.ts",
-          "edge": "value import \"../search/http/routes.ts\" #1 => services/kernel/src/search/http/routes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/shelf-schemas.ts",
-          "edge": "value import \"../search/http/routes.ts\" #1 => services/kernel/src/search/http/routes.ts"
         },
         {
           "rule": "rule 3",
@@ -599,11 +584,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/presentation/reads.ts",
-          "edge": "value import \"../content/document.ts\" #1 => services/kernel/src/content/document.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/account-discovery.ts",
           "edge": "value import \"../access/account-discovery-work.ts\" #1 => services/kernel/src/access/account-discovery-work.ts"
         },
@@ -611,26 +591,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/search/discovery-service.ts",
           "edge": "type import \"../content/feed-subject-scope.ts\" #1 => services/kernel/src/content/feed-subject-scope.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/document-text-native.ts",
-          "edge": "value import \"../content/document-read.ts\" #1 => services/kernel/src/content/document-read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/document-text-native.ts",
-          "edge": "value import \"../content/document.ts\" #1 => services/kernel/src/content/document.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/document-text.ts",
-          "edge": "type import \"../content/document-read.ts\" #1 => services/kernel/src/content/document-read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/document-text.ts",
-          "edge": "value import \"../content/document.ts\" #1 => services/kernel/src/content/document.ts"
         },
         {
           "rule": "rule 2",
@@ -1068,11 +1028,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/shell/share-card.ts",
-          "edge": "value import \"../media/public-card\" #1 => apps/web/src/media/public-card.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/subject/definitions.ts",
           "edge": "value import \"../features/catalogue/definition-guide\" #1 => apps/web/src/features/catalogue/definition-guide.ts"
         },
@@ -1300,11 +1255,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/entitlements/$id.tsx",
-          "edge": "value import \"../../checkout/purchase-return\" #1 => apps/web/src/checkout/purchase-return.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/entitlements/index.tsx",
           "edge": "value import \"../../checkout/entitlements-page\" #1 => apps/web/src/checkout/entitlements-page.tsx"
         },
@@ -1312,11 +1262,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/entitlements/index.tsx",
           "edge": "value import \"../../checkout/entitlements\" #1 => apps/web/src/checkout/entitlements.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/entitlements/index.tsx",
-          "edge": "value import \"../../checkout/purchase-return\" #1 => apps/web/src/checkout/purchase-return.ts"
         },
         {
           "rule": "rule 2",
@@ -1467,11 +1412,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/operations/$id.tsx",
           "edge": "value import \"../../threads/author-erasure-server\" #1 => apps/web/src/threads/author-erasure-server.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/orders/$id.tsx",
-          "edge": "value import \"../../checkout/purchase-return\" #1 => apps/web/src/checkout/purchase-return.ts"
         },
         {
           "rule": "rule 2",
@@ -1785,11 +1725,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/agent-page.ts",
-          "edge": "value import \"../../media/public-card\" #1 => apps/web/src/media/public-card.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/agent-page.ts",
           "edge": "value import \"../../shell/share-card\" #1 => apps/web/src/shell/share-card.ts"
         },
         {
@@ -1811,11 +1746,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/graph-browser/actions.ts",
           "edge": "value import \"../../catalogue/definition-guide\" #1 => apps/web/src/features/catalogue/definition-guide.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/jsonld.ts",
-          "edge": "value import \"../../media/public-card\" #1 => apps/web/src/media/public-card.ts"
         },
         {
           "rule": "rule 2",
@@ -1941,11 +1871,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-frame.tsx",
           "edge": "value import \"../catalogue/story-arc-profile-entry\" #1 => apps/web/src/features/catalogue/story-arc-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-head.ts",
-          "edge": "value import \"../../media/public-card\" #1 => apps/web/src/media/public-card.ts"
         },
         {
           "rule": "rule 2",
