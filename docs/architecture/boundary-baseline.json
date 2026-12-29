@@ -2281,11 +2281,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/contexts/api.ts",
-          "edge": "value import \"../../community/setup-context-native\" #1 => apps/web/src/community/setup-context-native.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/zones/editor/composition.tsx",
           "edge": "value import \"../../pages/editor-config\" #1 => apps/web/src/features/pages/editor-config.ts"
         },
