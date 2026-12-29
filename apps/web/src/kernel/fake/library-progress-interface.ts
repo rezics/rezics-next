@@ -1,4 +1,4 @@
-import { recordedProgressPresentation } from './library-progress-labels';
+import { progressListSession, recordedProgressPresentation } from './library-progress-labels';
 import { emptyProgressJournal } from './empty-progress-journal';
 import type { NativeProgressPresentation, NativeProgressSession } from '../../library/activity/progress/progress-reads';
 import type { FakeRoute } from '../fake-modules';
@@ -258,13 +258,17 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/progressSessions',
     story: ({ request }) => {
-      if (!state || new URL(request.url).searchParams.get('subjectId') !== state.session.subjectId) return;
-      const cursor = new URL(request.url).searchParams.get('cursor');
+      if (!state) return;
+      const query = new URL(request.url).searchParams;
+      if (query.get('subjectId') !== state.session.subjectId) return;
+      const cursor = query.get('cursor');
+      const session = localized(
+        cursor === progressInterfaceCursor ? earlierSession(state.session) : state.session,
+        request,
+      );
       return {
         status: 200,
-        progressSessions: [
-          localized(cursor === progressInterfaceCursor ? earlierSession(state.session) : state.session, request),
-        ],
+        progressSessions: [query.get('presentation') === 'FULL' ? progressListSession(session) : session],
         next: cursor === progressInterfaceCursor ? null : progressInterfaceCursor,
       };
     },
