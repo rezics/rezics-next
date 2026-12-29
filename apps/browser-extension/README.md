@@ -75,24 +75,21 @@ Keep the selection bar above rows and sets accessible. **Clear** focuses the hea
 
 ## Finding saved work
 
-**Web clipper → Subjects → Search this device** searches saved conversation titles and sources,
-clips and private notes. Temporary imports stay in their original view. **Look up** sends the term to REZICS.
+**Web clipper → Subjects → Search this device** finds saved conversations by title or source,
+clips and private notes. Temporary imports stay separate. **Look up** sends the query to REZICS.
 
-**Conversations** and **Clips and notes** retain independent pages. In
-[Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey),
-search “Coast survey” and open the June 21 and June 20 tide logs together. Close one to keep the other
-in view. Each clip loads on demand. On the next page inspect the June 1 clip, then open Old ferry steps
-on conversation page two.
-The workspace opens that record. Return to Conversations for the selection inventory.
+In [Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey),
+search “Coast survey”. Open **Conversations** page two, then **Clips and notes**. Open the
+June 20 and 21 tide logs together and close one. Each loads on demand. Find June 1 on the next
+page. Return to **Conversations** page two, open **Old ferry steps** and return to manage selections.
 
-[Related](src/capture/related.tsx) uses the clip cursor. It walks the [conversation index](src/library-store.ts)
-by descending save time and ID, yielding every 64 summaries at most. Stop at the first match beyond 20.
-Editing cancels the search. Rerun to include fresh saves.
+[Related](src/capture/related.tsx) pages clips by cursor. It scans the [conversation index](src/library-store.ts)
+by descending save time and ID, yielding every 64 summaries and stopping at match 21.
+Editing cancels the search. Rerun for new saves.
 
-[Message search](src/message-choice.tsx) covers branch selection, comparison and context. Browse eight
-at a time or find a number (`#10`), speaker or full-text phrase. Preview searches use the reviewed copy
-and its displayed numbers. Follow the ninth answer in
-[Late branch](http://127.0.0.1:6011/?path=/story/connect-conversations--late-branch) back to its question.
+[Message search](src/message-choice.tsx) shows eight per page by number (`#10`), speaker or phrase.
+Branch, comparison and context previews use the reviewed numbering. Trace answer nine in
+[Late branch](http://127.0.0.1:6011/?path=/story/connect-conversations--late-branch) to its question.
 
 ## Ownership
 
