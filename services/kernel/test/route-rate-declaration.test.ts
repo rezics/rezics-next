@@ -18,7 +18,7 @@ test('trusted route metadata snapshots and freezes a serializable family and cos
   expect(JSON.parse(JSON.stringify(declaration))).toEqual({ family: 'write', units: 1 });
   expect(rateLimitUnits(JSON.parse(JSON.stringify(declaration)), undefined)).toBe(1);
 
-  const families: RateLimitFamily[] = ['write', 'upload', 'report', 'correspondence', 'search', 'provider', 'address'];
+  const families: RateLimitFamily[] = ['write', 'upload', 'video_part', 'report', 'correspondence', 'search', 'provider', 'address'];
   for (const family of families) {
     for (const units of [1, 'commands'] as const) {
       const metadata = defineRateLimit({ family, units });

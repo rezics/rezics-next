@@ -102,7 +102,7 @@ export function authoredDocumentErrors(document: unknown): Violation['code'][] {
     const pending = [document.doc];
     while (pending.length) {
       const node = pending.pop()!;
-      if (node.type === 'image' || node.type === 'media') {
+      if (node.type === 'image' || node.type === 'media' || node.type === 'video') {
         errors.push('unsupported');
         break;
       }

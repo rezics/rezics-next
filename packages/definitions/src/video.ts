@@ -189,6 +189,7 @@ export type VideoRequest = {
   begin: VideoTarget & { publicationId: string; revision: number };
 };
 export type VideoResponse = {
+  erase: VideoChange & { state: 'erased' };
   capabilities: VideoCapabilities;
   list: { items: VideoSubmission[]; nextCursor: string | null };
   read: VideoSubmission;
@@ -199,7 +200,7 @@ export type VideoResponse = {
   resolve: VideoResolution;
   begin: VideoPlayback;
 } & Record<
-  'create' | 'edit' | 'start' | 'seal' | 'cancel' | 'review' | 'publish' | 'withdraw' | 'appeal' | 'erase' | 'moderate',
+  'create' | 'edit' | 'start' | 'seal' | 'cancel' | 'review' | 'publish' | 'withdraw' | 'appeal' | 'moderate',
   VideoSubmission
 >;
 export type VideoCallOptions = { signal?: AbortSignal; idempotencyKey?: string };
