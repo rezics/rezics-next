@@ -31,7 +31,7 @@ export type ZoneLifecycleResult =
     };
 
 function headers(authorization: string, key: string, revision: string): Headers {
-  return { authorization, 'idempotency-key': key, 'if-match': `"${revision}"` };
+  return { authorization, 'idempotency-key': JSON.stringify(key), 'if-match': `"${revision}"` };
 }
 
 function failure(status: number): ZoneLifecycleFailure {
