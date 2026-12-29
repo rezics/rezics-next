@@ -72,7 +72,7 @@ export const Version: Story = {
 
 export const SavedVersion: Story = {
   ...Version,
-  name: 'Restore the exact lantern version after removal',
+  name: 'Find the restored lantern version in the full Library',
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(await screen.findByRole('button', { name: m.library_wishlist() }));
@@ -90,5 +90,10 @@ export const SavedVersion: Story = {
     await userEvent.click(undo);
     const saved = await screen.findByRole('link', { name: m.library_wishlist_saved() });
     await expect(saved.getAttribute('href')).toContain('/library?label=');
+    await waitFor(() => expect(screen.getByRole('button', { name: m.library_wishlist_remove() })).toBeEnabled());
+    await userEvent.click(screen.getByRole('link', { name: m.library_asset_library() }));
+    const asset = await screen.findByRole('link', { name: /Harbor lantern.*GLB/ });
+    await expect(asset.getAttribute('href')).toContain('/subjects/' + lantern.id + '/');
+    await expect(screen.queryByRole('link', { name: /Harbor lantern.*FBX/ })).toBeNull();
   },
 };
