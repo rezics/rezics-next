@@ -315,6 +315,9 @@ test('one Post purchase covers eligible history and future revisions while fixed
     },
   });
   await grantAccess(buyer.actor.accountId, { route: routeOf(fixedOffer.id)!, id: fixedOffer.id }, ['order:create']);
+  expect(await json(await readPost(buyer.bearer, authored.postId, authored.revisionId), 200)).toMatchObject({
+    post: { id: authored.postId, revisionId: authored.revisionId, body: authored.body },
+  });
   expect(
     (await requestAs(buyer.bearer)('GET', `/v1/contentEditions/${authored.contentEditionId}/revision`)).status,
   ).toBe(404);
@@ -322,7 +325,6 @@ test('one Post purchase covers eligible history and future revisions while fixed
   fake.pay(fixedOrder.checkoutSessionId!);
   await refreshCheckout(commands, fixedOrder, stripe, randomUUID());
 
-  expect((await readPost(buyer.bearer, authored.postId, authored.revisionId)).status).toBe(200);
   expect((await readPost(foreign.bearer, authored.postId, authored.revisionId)).status).toBe(404);
   const orderRead = await json<{
     order: { settlement: string; contentPost: typeof postOffer.contentPost; contentEdition: null };
