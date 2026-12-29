@@ -68,12 +68,77 @@ async function fillEditor(scope: Page | Locator, value: string): Promise<void> {
   await editor.fill(value);
 }
 
-async function submitWithKeyboard(page: Page, name = 'Send'): Promise<void> {
-  const button = page.getByRole('button', { name, exact: true }).last();
+async function submitWithKeyboard(
+  page: Page,
+  button = page.getByRole('button', { name: 'Send', exact: true }).last(),
+): Promise<void> {
   await button.waitFor({ state: 'visible' });
   await browserExpect(button).toBeEnabled();
   await button.focus();
   await page.keyboard.press('Enter');
+}
+
+async function guestReplyLink(scope: Page | Locator, name: string, returnTo: string) {
+  const trigger = scope.getByRole('button', { name, exact: true });
+  const page = trigger.page();
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog', { name, exact: true });
+  const login = dialog.getByRole('link', { name: 'Sign in', exact: true });
+  const url = new URL((await login.getAttribute('href'))!, page.url());
+  expect(url.origin).toBe(new URL(page.url()).origin);
+  expect(url.pathname).toBe('/auth/sign-in');
+  expect(url.searchParams.getAll('return_to')).toEqual([returnTo]);
+  await page.keyboard.press('Escape');
+  await browserExpect(trigger).toBeFocused();
+  await browserExpect(page.getByRole('textbox', { name: 'Reply', exact: true })).toHaveCount(0);
+  return url.href;
+}
+
+async function selectPassage(frame: Locator, text: string) {
+  const paragraph = frame.locator('[data-slot="document-body"] p').filter({ hasText: text });
+  await paragraph.click();
+  // Select only the passage, with both ends in the rendered text node.
+  await paragraph.evaluate((element, text) => {
+    const node = element.firstChild;
+    if (!(node instanceof Text)) throw new Error('Expected plain text in the opening paragraph');
+    const start = node.data.indexOf(text);
+    if (start < 0) throw new Error('Opening passage missing');
+    element.ownerDocument.getSelection()!.setBaseAndExtent(node, start, node, start + text.length);
+  }, text);
+  await browserExpect(
+    frame.getByRole('button', { name: 'Copy selection with revision link', exact: true }),
+  ).toBeVisible();
+  return frame.getByRole('button', { name: 'Quote in reply', exact: true });
+}
+
+async function sendPublicReply(composer: Locator, threadId: string, offset: number) {
+  const page = composer.page();
+  const writes = async () =>
+    (await requestsNow())
+      .slice(offset)
+      .filter(
+        ({ fixtureRequest, method, url }) =>
+          !fixtureRequest && method === 'POST' && /^\/v1\/threads\/[^/]+\/posts$/.test(url),
+      )
+      .map(({ url, responseStatus, authorization }) => ({
+        url,
+        status: responseStatus,
+        authenticated: !!authorization,
+      }));
+  expect(await writes()).toEqual([]);
+  await submitWithKeyboard(page, composer.getByRole('button', { name: 'Send', exact: true }));
+  const receipt = page.getByRole('link', { name: 'View the reply you just posted', exact: true });
+  await receipt.waitFor({ state: 'visible' });
+  const target = new URL((await receipt.getAttribute('href'))!, page.url());
+  const postId = target.searchParams.get('post')!;
+  expect(postId).toMatch(/^[0-9a-f-]{36}$/i);
+  const thread = new URL(page.url());
+  expect(target.origin).toBe(thread.origin);
+  expect(target.pathname).toBe(thread.pathname);
+  expect(target.searchParams.get('placeReturn')).toBe(thread.searchParams.get('placeReturn'));
+  expect(target.hash).toBe(`#post-${postId}`);
+  expect(await writes()).toEqual([{ url: `/v1/threads/${threadId}/posts`, status: 201, authenticated: true }]);
+  return postId;
 }
 
 async function waitFor<T>(
@@ -201,17 +266,11 @@ nativeTest(
       else process.env.PRIVACY_CONTACT_URL = priorPrivacyContact;
     }
     const fixture = await createNativeDiscussionFixture(stack);
-    const alice = await auth.signIn('alice');
     const bob = await auth.signIn('bob');
-    expect((await alice.response()).status()).toBe(200);
     expect((await bob.response()).status()).toBe(200);
-    expect((await alice.requestHeaders()).every((headers) => !headers.has('authorization'))).toBe(true);
     expect((await bob.requestHeaders()).every((headers) => !headers.has('authorization'))).toBe(true);
-    const aliceCookies = await alice.context.cookies(stack.web);
     const bobCookies = await bob.context.cookies(stack.web);
-    expect(aliceCookies.some(({ name }) => name === '__Host-rezics_session')).toBe(true);
     expect(bobCookies.some(({ name }) => name === '__Host-rezics_session')).toBe(true);
-    const alicePage = alice.context.pages().at(-1)!;
     const bobPage = bob.context.pages().at(-1)!;
     const anonymousContext = await auth.context('suspended');
     const anonymousPage = await anonymousContext.newPage();
@@ -257,8 +316,16 @@ nativeTest(
     await browserExpect(startBoundary).toBeFocused();
 
     pageRequests = (await requestsNow()).length;
-    await anonymousPage.getByRole('link', { name: 'Next page', exact: true }).click();
-    await anonymousPage.waitForURL((url) => url.searchParams.has('cursor'));
+    const next = anonymousPage
+      .getByRole('navigation', { name: 'Discussion pages after the list', exact: true })
+      .getByRole('link', { name: 'Next page', exact: true });
+    const nextPage = new URL((await next.getAttribute('href'))!, stack.web);
+    expect(nextPage.origin).toBe(new URL(stack.web).origin);
+    expect(nextPage.pathname).toBe(`/en/realms/${fixture.publicRealmId}/discussions`);
+    expect(nextPage.searchParams.get('cursor')).toBeTruthy();
+    await next.click();
+    await anonymousPage.waitForURL(nextPage.href);
+    const placeReturn = nextPage.pathname + nextPage.search;
     await anonymousPage.getByRole('link', { name: fixture.publicThreads[0]!.title, exact: true }).waitFor();
     expect(await threadIdsOnPage(anonymousPage)).toEqual(nativeThreadIds.slice(20));
     expect(accountReadCount((await requestsNow()).slice(pageRequests))).toBe(1);
@@ -268,25 +335,23 @@ nativeTest(
     const publicThread = fixture.publicThreads[0]!;
     const publicThreadStart = (await requestsNow()).length;
     await anonymousPage.getByRole('link', { name: publicThread.title, exact: true }).click();
-    await anonymousPage.waitForURL((url) => url.pathname === threadLocation('en', publicThread));
+    const threadPath = threadLocation('en', publicThread);
+    await anonymousPage.waitForURL(
+      (url) => url.pathname === threadPath && url.searchParams.get('placeReturn') === placeReturn,
+    );
     await hydrate(anonymousPage);
-    await anonymousPage.getByText('Opening post 01', { exact: true }).waitFor();
-    await anonymousPage.getByText('Attributed reply by Bob', { exact: true }).waitFor();
+    const openingFrame = anonymousPage.locator(`#post-${publicThread.firstPost.id}`);
+    await openingFrame.getByText('Opening post 01', { exact: true }).waitFor();
+    await anonymousPage
+      .locator('[data-slot="post-reading-body"]')
+      .getByText('Attributed reply by Bob', { exact: true })
+      .waitFor();
     expectReadingPage((await requestsNow()).slice(publicThreadStart), publicThread.id, false);
-    const replyBoundary = anonymousPage.getByRole('button', { name: 'Write a reply', exact: true });
-    await replyBoundary.press('Enter');
-    const replyDialog = anonymousPage.getByRole('dialog', { name: 'Write a reply', exact: true });
-    const login = replyDialog.getByRole('link', { name: 'Sign in', exact: true });
-    const loginUrl = new URL((await login.getAttribute('href'))!, stack.web);
-    expect(loginUrl.pathname).toBe('/auth/sign-in');
-    const replyReturn = new URL(loginUrl.searchParams.get('return_to')!, stack.web);
-    expect(replyReturn.pathname).toBe(threadLocation('en', publicThread));
-    expect(replyReturn.hash).toBe('#reply');
-    await anonymousPage.keyboard.press('Escape');
-    await browserExpect(replyBoundary).toBeFocused();
+    const returnQuery = `placeReturn=${encodeURIComponent(placeReturn)}`;
+    await guestReplyLink(anonymousPage, 'Write a reply', `${threadPath}?${returnQuery}#reply`);
     const publicPosts = await waitFor(
       async () =>
-        responseJson<{ posts: { id: string; authorId: string; body: unknown }[] }>(
+        responseJson<{ posts: { id: string; authorId: string; revisionId: string; body: unknown }[] }>(
           await stack!.kernel(`/v1/threads/${publicThread.id}/posts?limit=20`),
         ),
       ({ posts }) => posts.some((post) => documentText(post.body) === 'Attributed reply by Bob'),
@@ -304,10 +369,77 @@ nativeTest(
       [publicThread.firstPost.id, fixture.aliceId],
       [attributedReply!.id, fixture.bobId],
     ]) {
-      const slotText = await anonymousPage.locator(`#post-${postId}`).innerText();
+      const slotText = await anonymousPage.locator(`#post-${postId} [data-slot="post-reading-identity"]`).innerText();
       const account = bylineIdentities.get(accountId)!;
       expect(slotText).toContain(account.displayName || `@${account.handle}`);
     }
+
+    // The quote source and the intended parent are different posts.
+    const passage = 'Opening post';
+    await browserExpect(await selectPassage(openingFrame, passage)).toHaveCount(0);
+    const parentId = attributedReply!.id;
+    const replyReturn = `${threadPath}?post=${parentId}&${returnQuery}#reply`;
+    const login = await guestReplyLink(anonymousPage.locator(`#post-${parentId}`), 'Reply to this post', replyReturn);
+    const signInStart = (await requestsNow()).length;
+    const alice = await auth.signIn('alice', {
+      openSignIn: async (page) => {
+        await page.goto(login, { waitUntil: 'domcontentloaded' });
+      },
+    });
+    expect((await alice.response()).status()).toBe(200);
+    expect((await alice.requestHeaders()).every((headers) => !headers.has('authorization'))).toBe(true);
+    const aliceCookies = await alice.context.cookies(stack.web);
+    expect(aliceCookies.some(({ name }) => name === '__Host-rezics_session')).toBe(true);
+    const alicePage = alice.context.pages().at(-1)!;
+    const resumed = new URL(alicePage.url());
+    expect(resumed.pathname).toBe(threadPath);
+    expect(resumed.searchParams.get('post')).toBe(parentId);
+    expect(resumed.searchParams.get('placeReturn')).toBe(placeReturn);
+    const composer = alicePage.getByRole('region', { name: 'Reply', exact: true });
+    const parent = composer.locator(`a[href="#post-${parentId}"]`);
+    const editor = composer.getByRole('textbox', { name: 'Reply', exact: true });
+    await browserExpect(parent).toBeVisible();
+    await browserExpect(editor).toBeFocused();
+    await browserExpect(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+    expectReadingPage((await requestsNow()).slice(signInStart), publicThread.id, true);
+    const opening = publicPosts.posts.find((post) => post.id === publicThread.firstPost.id)!;
+    expect(opening.revisionId).toMatch(/^[0-9a-f-]{36}$/i);
+    const citation = new URL(`/en/posts/${opening.id}/revisions/${opening.revisionId}`, stack.web).href;
+    const draft = 'Alice quoting the opening for Bob';
+    await editor.fill(draft);
+    await browserExpect(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+    const quote = await selectPassage(alicePage.locator(`#post-${opening.id}`), passage);
+    await quote.click();
+    await browserExpect(editor.locator('blockquote')).toHaveText(passage);
+    await browserExpect(editor.getByText(draft, { exact: true })).toBeVisible();
+    await browserExpect(parent).toBeVisible();
+    const sentId = await sendPublicReply(composer, publicThread.id, signInStart);
+    const sentBody = alicePage.locator(`#post-${sentId} [data-slot="document-body"]`);
+    await browserExpect(sentBody.getByText(draft, { exact: true })).toBeVisible();
+    await browserExpect(sentBody.locator('blockquote')).toHaveText(passage);
+    await browserExpect(sentBody.getByRole('link', { name: citation, exact: true })).toHaveAttribute('href', citation);
+    const { post } = await responseJson<{ post: unknown }>(await stack.kernel(`/v1/posts/${sentId}`));
+    expect(post).toMatchObject({
+      id: sentId,
+      threadId: publicThread.id,
+      authorId: fixture.aliceId,
+      parentId,
+      availability: 'available',
+      visibility: 'published',
+      body: {
+        doc: {
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: draft }] },
+            { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: passage }] }] },
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: citation, marks: [{ type: 'link', attrs: { href: citation } }] }],
+            },
+            { type: 'paragraph' },
+          ],
+        },
+      },
+    });
 
     // The discussion list loads after hydration. Both concealed and missing places have the same refusal.
     const unknownRealm = newId(routeOf(fixture.banRealmId)!);
@@ -353,8 +485,8 @@ nativeTest(
     await alicePage.waitForURL((url) => url.pathname === `/en/discussions/new/${fixture.publicRealmId}`);
     await hydrate(alicePage);
     await alicePage.getByLabel('Title', { exact: true }).fill('Alice native thread');
-    await fillEditor(alicePage, 'Alice opening body');
-    await submitWithKeyboard(alicePage);
+    await alicePage.getByRole('textbox', { name: 'Thread body', exact: true }).fill('Alice opening body');
+    await submitWithKeyboard(alicePage, alicePage.getByRole('button', { name: 'Publish', exact: true }));
     await alicePage.waitForURL((url) => /\/en\/threads\/[0-9a-f-]{36}/i.test(url.pathname));
     const createdThreadId = new URL(alicePage.url()).pathname.match(/\/threads\/([0-9a-f-]{36})/i)?.[1];
     expect(createdThreadId).toBeTruthy();
@@ -373,39 +505,45 @@ nativeTest(
     });
     expect(createdThread.thread.firstPost.authorId).toBe(fixture.aliceId);
     expect(documentText(createdThread.thread.firstPost.body)).toBe('Alice opening body');
+    const standaloneStart = (await requestsNow()).length;
     await alicePage.getByRole('button', { name: 'Write a reply', exact: true }).click();
-    await fillEditor(alicePage, 'Alice native reply');
-    await submitWithKeyboard(alicePage);
-    await alicePage.getByText('Alice native reply', { exact: true }).waitFor();
+    await editor.fill('Alice native reply');
+    const standaloneId = await sendPublicReply(composer, createdThreadId!, standaloneStart);
     const postPage = await responseJson<{
-      posts: { id: string; authorId: string; revisionId: string; body: unknown }[];
+      posts: { id: string; authorId: string; parentId: string | null; revisionId: string; body: unknown }[];
     }>(await stack.kernel(`/v1/threads/${createdThreadId}/posts?limit=100`));
     const aliceReply = postPage.posts.find((post) => documentText(post.body) === 'Alice native reply');
-    expect(aliceReply).toMatchObject({ authorId: fixture.aliceId });
+    expect(aliceReply).toMatchObject({ id: standaloneId, authorId: fixture.aliceId, parentId: null });
     const originalRevision = aliceReply!.revisionId;
+    expect(originalRevision).toMatch(/^[0-9a-f-]{36}$/i);
     const aliceReplySlot = alicePage.locator(`#post-${aliceReply!.id}`);
+    const aliceReplyBody = aliceReplySlot.locator('[data-slot="post-reading-body"]');
+    await aliceReplyBody.getByText('Alice native reply', { exact: true }).waitFor();
+    await browserExpect(composer).toHaveAttribute('aria-busy', 'false');
     await aliceReplySlot.getByRole('button', { name: 'More actions' }).click();
     await alicePage.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-    await fillEditor(aliceReplySlot, 'Alice revised native reply');
+    await aliceReplySlot.getByRole('textbox', { name: 'Reply body', exact: true }).fill('Alice revised native reply');
     await aliceReplySlot.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await aliceReplySlot.getByText('Alice revised native reply', { exact: true }).waitFor();
+    await aliceReplyBody.getByText('Alice revised native reply', { exact: true }).waitFor();
     const revisedPage = await responseJson<{
       posts: { id: string; authorId: string; revisionId: string; body: unknown }[];
     }>(await stack.kernel(`/v1/threads/${createdThreadId}/posts?limit=100`));
     const revisedReply = revisedPage.posts.find((post) => post.id === aliceReply!.id)!;
     expect(revisedReply.authorId).toBe(fixture.aliceId);
+    expect(revisedReply.revisionId).toMatch(/^[0-9a-f-]{36}$/i);
     expect(revisedReply.revisionId).not.toBe(originalRevision);
     expect(documentText(revisedReply.body)).toBe('Alice revised native reply');
     const aliceReloadStart = (await requestsNow()).length;
     await alicePage.reload({ waitUntil: 'domcontentloaded' });
     await hydrate(alicePage);
-    await alicePage.getByText('Alice revised native reply', { exact: true }).waitFor();
+    await aliceReplyBody.getByText('Alice revised native reply', { exact: true }).waitFor();
     // The anonymous rendering can show the revision before Alice's personal reading has arrived.
     await alicePage.locator('[data-slot="thread-reply-entry"][aria-controls="reply"]').waitFor({ state: 'visible' });
-    const reloadedPostSlot = alicePage.locator(`#post-${aliceReply!.id}`);
-    await browserExpect(reloadedPostSlot.getByRole('button', { name: 'More actions' })).toBeVisible();
+    await browserExpect(aliceReplySlot.getByRole('button', { name: 'More actions' })).toBeVisible();
     const aliceAccount = bylineIdentities.get(fixture.aliceId)!;
-    expect(await reloadedPostSlot.innerText()).toContain(aliceAccount.displayName || `@${aliceAccount.handle}`);
+    await browserExpect(aliceReplySlot.locator('[data-slot="post-reading-identity"]')).toContainText(
+      aliceAccount.displayName || `@${aliceAccount.handle}`,
+    );
     const aliceReloadRequests = (await requestsNow()).slice(aliceReloadStart);
     expectReadingPage(aliceReloadRequests, createdThreadId!, true);
     const revisedAfterReload = await responseJson<{
