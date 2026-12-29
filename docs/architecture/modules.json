@@ -1432,6 +1432,7 @@
         "services/kernel/src/library/passage-notebook-routes.ts",
         "services/kernel/src/library/personal-routes.ts",
         "services/kernel/src/library/pin-routes.ts",
+        "services/kernel/src/library/progress-record-receipt.ts",
         "services/kernel/src/library/progress-routes.ts",
         "services/kernel/src/library/reading-day-routes.ts",
         "services/kernel/src/library/reading-report-routes.ts",
@@ -3271,6 +3272,15 @@
       "capabilities": ["account-identity-lookup", "resource-access-read"]
     },
     {
+      "id": "web-agent-claims",
+      "kind": "UI/transport library",
+      "owner": "accounts",
+      "paths": ["apps/web/src/account-verification/claims.ts", "apps/web/src/account-verification/links.ts"],
+      "publicEntries": ["apps/web/src/account-verification/claims.ts", "apps/web/src/account-verification/links.ts"],
+      "allowedDependencies": ["client", "web-account-reads", "web-localization"],
+      "capabilities": ["agent-claim-client"]
+    },
+    {
       "id": "web-accounts",
       "kind": "UI/transport library",
       "owner": "accounts",
@@ -3295,7 +3305,6 @@
         "apps/web/src/accounts/public-profile/realm-windows/route.tsx",
         "apps/web/src/accounts/profile-editor/request.ts",
         "apps/web/src/account-verification/deadline.ts",
-        "apps/web/src/account-verification/links.ts",
         "apps/web/src/accounts/account-choice.ts",
         "apps/web/src/accounts/lifecycle-controls/status.ts",
         "apps/web/src/accounts/publishing/browser.ts",
@@ -3306,7 +3315,8 @@
         "apps/web/src/accounts/preview/profile-card.tsx",
         "apps/web/src/accounts/preview/read.ts",
         "apps/web/src/accounts/public-profile/contribution-windows/author-navigation.tsx",
-        "apps/web/src/accounts/public-profile/state.tsx"
+        "apps/web/src/accounts/public-profile/state.tsx",
+        "apps/web/src/account-verification/public-claims.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3324,6 +3334,7 @@
         "web-account-confirmation",
         "web-performance-verification-contract",
         "web-account-reads",
+        "web-agent-claims",
         "web-localization",
         "web-search-presentation",
         "web-settings-session",
@@ -3331,6 +3342,8 @@
       ],
       "capabilities": ["account-pages"],
       "excludes": [
+        "apps/web/src/account-verification/claims.ts",
+        "apps/web/src/account-verification/links.ts",
         "apps/web/src/accounts/reference.ts",
         "apps/web/src/accounts/public-profile/handle.ts",
         "apps/web/src/accounts/publishing/contract.ts",
@@ -3345,6 +3358,8 @@
         "apps/web/src/accounts/picker-contract.ts"
       ],
       "compositionEntries": [
+        "apps/web/src/account-verification/journeys.tsx",
+        "apps/web/src/accounts/external-identities/page.tsx",
         "apps/web/src/accounts/intervention-return.tsx",
         "apps/web/src/accounts/management/detail-route.tsx",
         "apps/web/src/accounts/management/directory-route.tsx",
@@ -3458,6 +3473,7 @@
         "apps/web/src/settings/actions.ts",
         "apps/web/src/settings/reading-preferences.ts",
         "apps/web/src/settings/managed-read-deadline.ts",
+        "apps/web/src/settings/verification.tsx",
         "apps/web/src/settings/verification-evidence.tsx",
         "apps/web/src/settings/ports/navigation-draft.ts",
         "apps/web/src/inbox/achievement-return.ts",
@@ -4417,6 +4433,7 @@
         "apps/web/src/session/recent-search-binding.ts",
         "apps/web/src/session/client.ts",
         "apps/web/src/session/request.ts",
+        "apps/web/src/session/telegram-callback.server.ts",
         "apps/web/src/session/unavailable.ts",
         "apps/web/src/subject/reader.ts",
         "apps/web/src/subject/reader-settings.ts",
@@ -4787,6 +4804,7 @@
         "web-account-reference",
         "web-publishing-references",
         "web-account-reads",
+        "web-agent-claims",
         "web-opening-scenario",
         "web-localization",
         "web-asset-labels",

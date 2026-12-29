@@ -4,6 +4,7 @@ const commands = {
   start: 'See how this bot works',
   help: 'Show publishing, subscription and consent commands',
   settings: 'Check this group or change it as an admin',
+  claim: 'Review earlier contributions in private',
   connect: 'Pair a publishing grant in private',
   disconnect: 'Remove your pairing and stop queued posts',
   share: 'Share a REZICS link and follow replies where enabled',
@@ -28,6 +29,7 @@ const chinese: typeof commands = {
   start: '了解如何在 Telegram 使用 REZICS',
   help: '查看发帖、订阅和消息同步命令',
   settings: '查看设置，管理员可设置群发布和订阅',
+  claim: '私聊认领以前发布的帖子',
   connect: '私聊绑定 REZICS 发布授权',
   disconnect: '解除本地绑定并清除待发帖',
   share: '分享 REZICS 讨论或帖子链接',
@@ -86,7 +88,7 @@ export class TelegramApi implements Telegram {
     return profile;
   }
 
-  async installMenu(relay: boolean) {
+  async installMenu(relay: boolean, contributions = false) {
     for (const [language, entries] of [
       ['', commands],
       ['zh', chinese],
@@ -98,6 +100,16 @@ export class TelegramApi implements Telegram {
         ...(language ? { language_code: language } : {}),
         commands: [
           ...Object.entries(entries).map(([command, description]) => ({ command, description })),
+          ...(contributions
+            ? [
+                {
+                  command: 'contribute',
+                  description: language
+                    ? '查看如何公开发布以后可认领的帖子'
+                    : 'Review how to publish publicly and claim your post later',
+                },
+              ]
+            : []),
           ...(relay ? [{ command: 'relay', description }] : []),
         ],
       });

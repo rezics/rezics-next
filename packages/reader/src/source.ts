@@ -72,6 +72,7 @@ export type BookChapterPage = PageBase &
   Readonly<{
     kind: 'chapter';
     address: BookChapterAddress;
+    byline?: Readonly<{ subjectId?: string; label: string }>;
     title: string;
     language: string | null;
     currentLocationUnavailable?: true;
@@ -210,6 +211,18 @@ export function bookPageMatches(request: BookReadRequest, page: BookPage): boole
     ancestors.add(ancestor.occurrenceId);
   }
   if (page.kind === 'chapter') {
+    const byline = page.byline;
+    if (
+      byline !== undefined &&
+      (!('documentId' in page.address.selection.body) ||
+        !byline ||
+        typeof byline.label !== 'string' ||
+        !byline.label.trim() ||
+        byline.label.length > 1024 ||
+        (byline.subjectId !== undefined &&
+          (typeof byline.subjectId !== 'string' || !byline.subjectId || byline.subjectId.length > 1024)))
+    )
+      return false;
     const manuscript = page.manuscript;
     if (
       manuscript !== undefined &&

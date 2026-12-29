@@ -8,6 +8,15 @@ import { sameBookBody } from './source';
 
 /** Validate the third-party wire boundary against Content's installed response contract. */
 export const hostedId = routedIdSchema();
+export const hostedByline = v.strictObject({
+  subjectId: v.exactOptional(hostedId),
+  label: v.pipe(
+    v.string(),
+    v.minLength(1),
+    v.maxLength(1024),
+    v.check((s) => !!s.trim() && [...s].length <= 512),
+  ),
+});
 const digest = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
 const language = v.pipe(
   v.string(),
@@ -125,6 +134,7 @@ const resolutionSchema = v.strictObject({
       canonicalBytes: v.pipe(v.string(), v.maxLength(Math.ceil(2097152 / 3) * 4)),
       sha256: digest,
       authorId: hostedId,
+      byline: v.exactOptional(hostedByline),
       licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
       subjectIds: v.exactOptional(
         v.pipe(

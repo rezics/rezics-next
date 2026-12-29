@@ -10,6 +10,8 @@ import { editorCommandIds, type EditorPreferences, type EditorPreferencePatch } 
 import type { Pool } from 'pg';
 import type { Static, TSchema } from 'typebox';
 import { strict } from './route-validation.ts';
+import { externalIdentityRoutes } from './external-identity-routes.ts';
+import { agentClaimRoutes, relationship, visibility } from './agent-claim-routes.ts';
 import { publishingRoutes } from './publishing-routes.ts';
 import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -186,6 +188,8 @@ const agentVerificationRequest = t.Unsafe<AgentVerificationRequest>(
       accountKind: t.Union([t.Literal('actor'), t.Literal('organization')]),
       requestedBy: t.Union([id, t.Null()]),
       catalogueSubjectId: id,
+      relationship,
+      visibility,
       statement: t.String({ minLength: 1, maxLength: 2000 }),
       links: t.Array(agentVerificationLink, { maxItems: 5 }),
       state: t.Union([
@@ -731,6 +735,7 @@ export function accessRoutes(
   app: ReturnType<typeof createApp>,
   dependencies: {
     pool: Pool;
+    routeKey: Uint8Array;
     access: () => Access;
     clock: () => Date;
     tokens: KeyRing;
@@ -788,7 +793,9 @@ export function accessRoutes(
       access: dependencies.access(),
       clock: dependencies.clock,
     }));
-  return publishingRoutes(app, dependencies)
+  const linked = externalIdentityRoutes(app, dependencies);
+  const managed = agentClaimRoutes(app, dependencies);
+  const mounted = publishingRoutes(app, dependencies)
     .get(
       '/v1/grants',
       {
@@ -898,6 +905,8 @@ export function accessRoutes(
           t.Object(
             {
               subject: id,
+              relationship: t.Optional(relationship),
+              visibility: t.Optional(visibility),
               statement: t.String({ minLength: 1, maxLength: 2000 }),
               links: t.Array(agentVerificationLink, { maxItems: 5 }),
             },
@@ -972,7 +981,7 @@ export function accessRoutes(
       {
         headers: headers(),
         params: strict(t.Object({ accountId: id }, closed)),
-        body: strict(t.Object({}, closed)),
+        body: strict(t.Object({ requestId: id }, closed)),
         response: {
           200: withHeaders(t.Object({ verificationRequest: agentVerificationRequest }, closed), {
             [SESSION_HEADER]: t.String(),
@@ -988,13 +997,17 @@ export function accessRoutes(
           'x-exposure': 'gate:agent_verification',
         },
       },
-      async ({ params, headers, actor, admission, job, session }) => {
+      async ({ params, body, headers, actor, admission, job, session }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         try {
           const result = await admission.run('normal', job, () =>
             agentVerificationCommands().withdraw(
               { pool: dependencies.pool, actor, deadline: job.deadline },
-              { accountId: params.accountId, key: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]) },
+              {
+                accountId: params.accountId,
+                requestId: body.requestId,
+                key: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]),
+              },
             ),
           );
           session.record(result);
@@ -1948,4 +1961,5 @@ export function accessRoutes(
         }
       },
     );
+  return mounted as typeof mounted & typeof linked & typeof managed;
 }

@@ -94,7 +94,7 @@ export async function chapterPrintResponse(
           <ChapterPrint
             title={occurrence.title}
             publicationTitle={offer.publicationTitle}
-            byline={offer.byline}
+            byline={document.byline?.subjectId ? document.byline.label : offer.byline}
             licence={licence}
             chapterHref={new URL(offer.href, requestUrl).href}
             locale={locale}

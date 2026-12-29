@@ -13,7 +13,7 @@ const english = {
     '/watch link daily follows replies. Use /subscriptions, /digest and /unwatch number to manage delivery. See /settings for group controls.',
   plainOnly: 'Send unprotected plain text without spoilers or hidden links.',
   disconnected:
-    'Disconnected. Pending publications and opt-ins removed. Revoke the bot’s grant in REZICS Settings to withdraw its authority.',
+    'Disconnected. Pending personal posts and opt-ins removed. Revoke the bot’s grant and manage your Telegram link separately in REZICS Settings.',
   cancelled: 'Pending messages canceled.',
   alreadySent: 'No unsent messages. A publication already attempted may appear on REZICS.',
   left: 'Automatic publishing is off for you here.',
@@ -42,7 +42,8 @@ const english = {
   relayDisabled: 'Group relay disabled. Its pending publications were canceled.',
   pickPlace: 'Choose /settings on global or /settings on PLACE_ID.',
   changePlace: 'Use /settings off to clear existing subscriptions and local consent before changing place.',
-  enabled: 'Publishing enabled. Each member must pair privately. /settings shows the place and group controls.',
+  enabled:
+    'Publishing enabled. Pair privately to publish under your own account. /settings shows the place and group controls.',
   needTopic: 'An admin must enable /settings and choose a dedicated public forum topic.',
   topicOff: 'Topic sync, subscriptions and pending posts cleared here.',
   topicReplace: 'Use /topic off first to remove existing subscriptions and consent here.',
@@ -59,6 +60,12 @@ const english = {
   joined:
     'Your plain messages and replies to marked cards here now publish publicly under your REZICS account. /leave stops both.',
   cardOn: 'Your plain replies to marked cards here now publish publicly. /replies off stops them.',
+  contributionHint:
+    'Publish publicly as the bot with /contribute public Title | Text, or reply to a marked card with /contribute public Text. REZICS privately records a reference to your Telegram account so you can claim that post later with /claim. No group or sender details are published.',
+  contributionOff: 'Claimable posts are off here. An approved group admin can use /settings contributions on.',
+  contributed: 'Published as the bot · Use /claim in private to claim this post',
+  claim:
+    '/claim · Sign in or create a REZICS account, verify this Telegram account and choose posts from your groups. /relay posts cannot be claimed. Future publishing requires separate /connect permission.',
   relayOff: 'Public posting as the group bot is off. Use /settings to review available options.',
   relayReply: 'Reply to a marked REZICS card with /relay Text to publish as the bot.',
   postHint: 'Use /post Text in a linked topic. Use /reply Text for a specific Post.',
@@ -128,7 +135,8 @@ const chinese: typeof english = {
   helpWatch:
     '用 /watch 链接 daily 订阅每日回复摘要。用 /subscriptions 查看订阅，/digest 立即获取摘要，/unwatch 编号 退订。群设置请看 /settings。',
   plainOnly: '请用未受保护的纯文本，不要包含剧透标记或隐藏链接。',
-  disconnected: '已解除绑定并清除待发内容和自动发布设置。如要收回机器人的发布权限，请在 REZICS 设置中撤销授权。',
+  disconnected:
+    '已解除代发绑定并清除个人待发内容和自动发布设置。请在 REZICS 设置中单独撤销代发授权、管理 Telegram 关联。',
   cancelled: '已取消待发消息。',
   alreadySent: '没有待发消息。已尝试发布的内容仍可能出现在 REZICS 上。',
   left: '已关闭你在此处的自动发布。',
@@ -156,7 +164,7 @@ const chinese: typeof english = {
   relayDisabled: '已关闭机器人署名发布，并取消其待发内容。',
   pickPlace: '请发送 /settings on global 或 /settings on 发布位置ID。',
   changePlace: '更换发布位置前，请用 /settings off 清除原有订阅和本地授权选择。',
-  enabled: '已开启本群发布。请各自私聊机器人绑定账号。发送 /settings 查看发布位置和群设置。',
+  enabled: '已开启本群发布。如需以个人账号公开发布，请私聊机器人绑定账号。发送 /settings 查看发布位置和群设置。',
   needTopic: '请管理员先用 /settings 开启发布，并选择专用的公开论坛话题。',
   topicOff: '已清除此话题的同步设置、订阅和待发内容。',
   topicReplace: '请先用 /topic off 清除当前话题的订阅和授权选择。',
@@ -170,6 +178,12 @@ const chinese: typeof english = {
   cardConsent: '/replies on 会公开发布你对带有发布提示的 REZICS 卡片的普通回复。用 /replies off 关闭。',
   joined: '你在本话题内的普通文本和对指定卡片的回复将以你的 REZICS 账号公开发布。用 /leave 停止。',
   cardOn: '你对此处带有发布提示的卡片的普通回复会公开发布。用 /replies off 停止。',
+  contributionHint:
+    '用 /contribute public 标题 | 正文 以机器人名义公开发帖，或回复标记的卡片发送 /contribute public 正文。REZICS 会私下保存你的 Telegram 账号标识，用于日后通过 /claim 认领。不会公开群组或发送者资料。',
+  contributionOff: '本群尚未开启可认领发帖。已获许可的群组管理员可用 /settings contributions on 开启。',
+  contributed: '已由机器人公开发布 · 私聊发送 /claim 可认领此帖',
+  claim:
+    '/claim · 登录或注册 REZICS，验证此 Telegram 账号后，可选择认领你在不同群组中发布的帖子。/relay 帖子无法认领。以后如需代发请另用 /connect 授权。',
   relayOff: '本群未开启机器人署名发帖。请用 /settings 查看可用选项。',
   relayReply: '回复带有发布提示的 REZICS 卡片并发送 /relay 正文，即可用机器人署名公开发布。',
   postHint: '请在已关联话题中发送 /post 正文。回复指定帖子时用 /reply 正文。',

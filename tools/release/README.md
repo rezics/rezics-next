@@ -247,6 +247,20 @@ in the retained environment. Verify the
 [search indexes](../../services/kernel/docs/search.md#rebuilding-the-search-index) and confirm a reader
 can find a known book, open an available chapter and return to it from their Library.
 
+### Optional Telegram contributions
+
+Follow the [provider and bot setup](../../services/bot/README.md#allow-claims-across-groups).
+Put the six provider settings only in `main-api.env` on every API replica. Preserve the private
+reference key with the database recovery inputs. Keep `main-worker.env` and `main-web.json`
+free of Telegram credentials. The Worker handles the exact localized callback on the registered
+Web origin. Verify the Website has account read and update scopes. Use that Web origin for the
+bot. Check that edge and proxy logs omit callback queries, headers, cookies and request bodies.
+
+Deploy the matching API, projection worker and Web before enabling contributions in any group.
+Keep the bot's own credentials, approved group list and persistent SQLite state with its operator.
+For rollback, stop new contributions in each group and drain outstanding jobs before reverting
+a compatible application build. Preserve links, author transfers and queue state.
+
 ### Optional Zone homes
 
 By default, `main-web.json` leaves [the Zone shortcuts](../../docs/capabilities/zones/README.md#public-directory) on their

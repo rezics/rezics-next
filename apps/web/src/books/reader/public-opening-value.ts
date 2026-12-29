@@ -1,6 +1,6 @@
 import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import * as v from 'valibot';
-import { hostedId } from './native-api';
+import { hostedByline, hostedId } from './native-api';
 
 export const openingTitle = v.pipe(
   v.string(),
@@ -14,6 +14,7 @@ const openingSchema = v.strictObject({
   revisionId: hostedId,
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
   title: openingTitle,
+  byline: v.exactOptional(hostedByline),
   body: v.custom<DocumentSnapshot>(checkDocument),
   licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
   subjectIds: v.pipe(

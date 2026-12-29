@@ -79,7 +79,7 @@ for (const body of [false, true]) {
                 ? 'publication'
                 : 'identity';
         if (current === phase) return stalled(body);
-        if (current === 'latest') return Response.json({ verificationRequest: request });
+        if (current === 'latest') return Response.json({ verificationRequest: request, viewerActions: [] });
         if (current === 'discovery')
           return Response.json({ paths: { '/account': { post: { operationId: 'account.revoke_verification' } } } });
         if (current === 'authority') return Response.json({ verificationRequests: [], next: null });

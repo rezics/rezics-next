@@ -1,3 +1,4 @@
+import { projectExternalContribution } from './external-contribution-index.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -180,6 +181,7 @@ export async function eraseAccountAuthoredPage(
       break;
     }
     if (value?.post_id) {
+      await projectExternalContribution(deps.pool, value.post_id, key + item.item_id);
       const more = await purgeDiscussionLinkPage(deps.pool, value.post_id, Date.now() + 120_000, {
         accountId,
         locator: item.item_kind,

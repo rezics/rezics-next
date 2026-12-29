@@ -101,6 +101,8 @@ test('an author without forum scopes can save privately and withdraw without los
   expect(initial.headers.get('etag')).toBe(JSON.stringify(book.revisionId));
   expect(initial.value).toEqual({
     ...book.body,
+    accountLabel: '@author',
+    byline: null,
     catalogueId,
     documentId: catalogueId,
     revisionId: book.revisionId,
@@ -174,6 +176,8 @@ test('an author without forum scopes can save privately and withdraw without los
   expect((await request<ManuscriptView>(opening, 200)).value).toEqual({
     ...edit.body,
     ...pending,
+    accountLabel: '@author',
+    byline: null,
     authorId,
     visibility: 'published',
     headRevisionId: pending.revisionId,
@@ -195,6 +199,8 @@ test('an author without forum scopes can save privately and withdraw without los
   expect((await request<ManuscriptView>(opening, 200)).value).toEqual({
     ...edit.body,
     ...withdrawn,
+    accountLabel: '@author',
+    byline: null,
     authorId,
     visibility: 'draft',
     headRevisionId: withdrawn.revisionId,

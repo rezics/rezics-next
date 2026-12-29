@@ -187,7 +187,7 @@ export class VerificationRecovery {
     this.update({
       attempt: frozen({
         kind: 'withdraw' as const,
-        input: { idempotencyKey: this.ambient.id() },
+        input: { idempotencyKey: this.ambient.id(), requestId: this.state.current.verificationRequest.id },
         requestId: this.state.current!.verificationRequest!.id,
         receipt: null,
       }),
@@ -540,8 +540,8 @@ export function createVerificationApplication(
     request(accountId: string, input: VerificationInput, signal?: AbortSignal) {
       return operations.request(accountId, input, signal);
     },
-    withdraw(accountId: string, idempotencyKey: string, signal?: AbortSignal) {
-      return operations.withdraw(accountId, idempotencyKey, signal);
+    withdraw(accountId: string, idempotencyKey: string, requestId: string, signal?: AbortSignal) {
+      return operations.withdraw(accountId, idempotencyKey, requestId, signal);
     },
   };
 }

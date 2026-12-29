@@ -1,3 +1,4 @@
+import type { ManuscriptByline } from './manuscript-model.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import copyOpening from './manuscript-copy-opening.sql';
@@ -14,6 +15,7 @@ export type ManuscriptWrite = Readonly<{
   revisionId: string;
   expectedRevisionId: string | null;
   visibility: 'draft' | 'published' | null;
+  byline?: ManuscriptByline | null;
   titleFromRevisionId?: string;
   replaceErasedTitle?: true;
 }>;
@@ -88,8 +90,8 @@ export async function saveManuscript(
   await tx.query(
     `INSERT INTO content.manuscript_revision
        (route,catalogue_id,document_id,revision_id,title,body,body_sha256,licence,subject_ids,media_ids,
-        recorded_transaction_id,recorded_at,character_count_v1,word_count_v1)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        recorded_transaction_id,recorded_at,character_count_v1,word_count_v1,byline_claim_id,byline_subject_id,byline_label)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
     [
       route,
       catalogueId,
@@ -105,6 +107,9 @@ export async function saveManuscript(
       recording.recordedAt,
       snapshot.characterCount,
       snapshot.wordCount,
+      write.byline?.claimId ?? null,
+      write.byline?.subjectId ?? null,
+      write.byline?.label ?? null,
     ],
   );
   if (expectedRevisionId !== null) await advanceHead(tx, write, recording.recordedAt);
@@ -132,6 +137,10 @@ async function saveOpening(
     copyOpening.sql,
     nativeQueryValues(copyOpening, {
       ...title,
+      replace_byline: change.kind === 'revise' && write.byline !== undefined,
+      claim: write.byline?.claimId ?? null,
+      subject: write.byline?.subjectId ?? null,
+      label: write.byline?.label ?? null,
       route: write.route,
       catalogue_id: write.catalogueId,
       expected: write.expectedRevisionId!,

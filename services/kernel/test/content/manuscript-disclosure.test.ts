@@ -170,6 +170,7 @@ test('an original opens without a forum and an old exact release survives a priv
       canonicalBytes: Buffer.from(serializeDocument(source.body)).toString('base64'),
       sha256: target.sha256,
       authorId: system.actors.author.actor.accountId,
+      byline: { label: '@author' },
       licence: 'MIT',
       subjectIds: source.subjectIds,
     });

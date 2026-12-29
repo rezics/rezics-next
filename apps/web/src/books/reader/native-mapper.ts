@@ -166,6 +166,8 @@ export async function verifiedHostedBookBytes(
   if (
     !body ||
     ('selectedLanguage' in resolution && resolution.selectedLanguage !== (selection.bodyLanguage ?? null)) ||
+    (body.byline !== undefined && !('documentId' in selection.body)) ||
+    (body.byline?.subjectId !== undefined && body.authorId !== body.byline.subjectId) ||
     body.encoding !== 'base64' ||
     body.sha256 !== selection.body.sha256 ||
     !sameSelection(bookSelectionFromNative(resolution.occurrence, resolution.catalogueId), selection) ||
@@ -454,6 +456,7 @@ export async function readHostedBook(
           currentStructureRevisionId: now.sourceRevisionId!,
           currentReleaseRevisionId: now.revisionId,
           title: exact.occurrence.title,
+          ...(exact.document?.byline ? { byline: exact.document.byline } : {}),
           ...order,
           ancestors: path,
           language: selection.bodyLanguage ?? null,

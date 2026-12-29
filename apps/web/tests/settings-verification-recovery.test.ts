@@ -52,6 +52,8 @@ const requestRecord = (id: string, createdAt: string, statement: string): AgentV
   accountId: 'alice',
   accountKind: 'actor',
   requestedBy: 'alice',
+  relationship: 'self' as const,
+  visibility: 'public' as const,
   catalogueSubjectId: 'subject-1',
   statement,
   links: [],

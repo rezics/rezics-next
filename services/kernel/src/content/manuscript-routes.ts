@@ -107,6 +107,7 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
     OpeningLookupQuerySchema,
     OpeningLookupPageSchema,
     ManuscriptDocumentParams,
+    ManuscriptBookSchema,
     ManuscriptInputSchema,
     ManuscriptPageQuerySchema,
     ManuscriptPageSchema,
@@ -503,7 +504,7 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
       {
         headers,
         query: noQuery,
-        body: document,
+        body: strictContentSchema(ManuscriptBookSchema),
         response: { 201: receipt, ...writeFailures },
         detail: {
           ...documentWrite,

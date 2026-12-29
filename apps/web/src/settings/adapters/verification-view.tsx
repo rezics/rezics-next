@@ -235,7 +235,7 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
               </ComboboxList>
             </ComboboxContent>
           </Combobox>
-          <FieldDescription className="sr-only" id={`${id}-help`}>
+          <FieldDescription className={subjects.length === 8 ? undefined : 'sr-only'} id={`${id}-help`}>
             {m.settings_verification_search_help()}
           </FieldDescription>
           <p className="empty:sr-only" id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true">
@@ -288,8 +288,8 @@ function nativeOperations(): VerificationOperations {
     },
     request: (accountId, input, signal) =>
       requestVerificationAction({ data: { ...input, accountId }, ...(signal ? { signal } : {}) }),
-    withdraw: (accountId, idempotencyKey, signal) =>
-      withdrawVerificationAction({ data: { idempotencyKey, accountId }, ...(signal ? { signal } : {}) }),
+    withdraw: (accountId, idempotencyKey, requestId, signal) =>
+      withdrawVerificationAction({ data: { idempotencyKey, accountId, requestId }, ...(signal ? { signal } : {}) }),
     eligibility: async () => {
       throw new Error('Eligibility is bound only on the native search action');
     },

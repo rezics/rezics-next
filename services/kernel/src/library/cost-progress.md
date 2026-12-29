@@ -176,6 +176,10 @@ nested triggers. The [plan](core/progress-operations.ts) also charges four guard
 512 bytes, and serialization of the full session result and one ID-only event. Archive recovery and list
 imports pay the same costs for each record command, including an interrupted command's replay.
 
+After deletion, History pays separately for the [selected receipt](retention-inventory.md#progress-record-receipts).
+One indexed receipt and write basis supply at most one original response (1,024 stored bytes and 2,048 UTF-8
+JSON bytes) and one digest comparison. No session, profile or change-history read is needed.
+
 ## Independent scalar measures
 
 `POST /v1/progressSessions` retains its existing `mode`, `unit` and optional `total` primary fields and accepts up to
@@ -385,6 +389,14 @@ Private export uses the check-in seek. Account [erasure](erasure-owned-reading-d
 for date semantics, corrections, archive review and agent usage.
 
 ## Session page
+
+For `presentation=FULL`, the same snapshot also reads the owner discovery generation and retains the
+already selected pins for shown sessions. After release, each successive batch of up to 50 sessions
+loads its distinct release digests once and prices presentation for the session and up to eight measures.
+The default page needs at most one release query. The maximum needs at most two. The independent
+`view=FULL` still caps the page at 99 to bound Subject and version disclosure. After assembly, one
+authenticated snapshot checks the generation and partition epoch again under the original deadline.
+The growth result below covers the ordinary page without this additional work.
 
 - Touches: A snapshot, an admit, a partition-epoch read, and one live keyset on `progress_session_live_page` `(route, account_id, subject_id, started_at, session_id)`. Mutually exclusive first/timestamp/tie `LIMIT` branches fetch at most twice `min(100, s + 1)` candidate rows before the bounded merge. When `s` is 100 and the page is non-empty, a second limit-1 probe runs, because the first fetch is capped at 100. The cursor binds the operation, the account and the subject.
 - Bound: `R` `O(s+1)`, or `O(s+2)` when the extra probe runs. `B` `O(L(N)+s)`. `S` is 1 or 2, plus the admit and the partition read.

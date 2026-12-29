@@ -48,9 +48,9 @@ async function insertDecidedRequests(database: GrowthDatabase, count: number): P
   const accountIds = Array.from({ length: count }, () => newId(0x5236));
   await database.admin.query(
     `INSERT INTO access.agent_verification_request
-      (route, request_id, account_id, account_kind, requested_by, catalogue_subject_id, statement,
+      (route, request_id, account_id, account_kind, relationship, visibility, requested_by, catalogue_subject_id, statement,
        links, state, reason, decision_receipt_id, decided_by, transaction_id)
-     SELECT 0, request_id, account_id, 'actor', $3, $4, 'Previously decided request', '[]'::jsonb,
+     SELECT 0, request_id, account_id, 'actor', 'self', 'public', $3, $4, 'Previously decided request', '[]'::jsonb,
             'rejected', 'Not approved', request_id, $3, request_id
      FROM unnest($1::uuid[], $2::uuid[]) seed(request_id, account_id)`,
     [requestIds, accountIds, governanceContext.actor.accountId, catalogueSubject],
@@ -160,8 +160,8 @@ test('pending agent verification page stays bounded as decided requests grow', a
   pendingRequestId = newId(0);
   await db.admin.query(
     `INSERT INTO access.agent_verification_request
-      (route, request_id, account_id, account_kind, requested_by, catalogue_subject_id, statement, links, state, transaction_id, created_at)
-     VALUES (0, $1, $2, 'actor', $3, $4, 'Pending request', '[]'::jsonb, 'pending', $1, '2000-01-01T00:00:00Z')`,
+      (route, request_id, account_id, account_kind, relationship, visibility, requested_by, catalogue_subject_id, statement, links, state, transaction_id, created_at)
+     VALUES (0, $1, $2, 'actor', 'self', 'public', $3, $4, 'Pending request', '[]'::jsonb, 'pending', $1, '2000-01-01T00:00:00Z')`,
     [pendingRequestId, requestContexts[0]!.actor.accountId, governanceContext.actor.accountId, catalogueSubject],
   );
   const report = await checkGrowth(db, {
@@ -244,17 +244,12 @@ async function seedDecisionFixtures(
   if (requests.length) {
     await database.admin.query(
       `INSERT INTO access.agent_verification_request
-        (route, request_id, account_id, account_kind, requested_by, catalogue_subject_id,
+        (route, request_id, account_id, account_kind, relationship, visibility, requested_by, catalogue_subject_id,
          statement, links, state, transaction_id)
-       SELECT 0, request_id, account_id, 'actor', $3, $4,
+       SELECT 0, request_id, account_id, 'actor', 'self', 'public', account_id, endpoint,
               'Pending growth fixture', '[]'::jsonb, 'pending', request_id
-       FROM unnest($1::uuid[], $2::uuid[]) seed(request_id, account_id)`,
-      [
-        requests,
-        accountIds,
-        operation === 'withdraw' ? accountIds[0] : governanceContext.actor.accountId,
-        catalogueSubject,
-      ],
+       FROM unnest($1::uuid[], $2::uuid[], $3::uuid[]) seed(request_id, account_id, endpoint)`,
+      [requests, accountIds, accountIds.map(() => newId(0x6544))],
     );
   }
 
@@ -289,9 +284,9 @@ async function seedDecisionHistory(database: GrowthDatabase, count: number, owne
   const subjects = Array.from({ length: count }, () => newId(0x6545));
   await database.admin.query(
     `INSERT INTO access.agent_verification_request
-      (route, request_id, account_id, account_kind, requested_by, catalogue_subject_id,
+      (route, request_id, account_id, account_kind, relationship, visibility, requested_by, catalogue_subject_id,
        statement, links, state, reason, decision_receipt_id, decided_by, transaction_id)
-     SELECT 0, request_id, account_id, 'actor', $3, $4, 'Previously decided request', '[]'::jsonb,
+     SELECT 0, request_id, account_id, 'actor', 'self', 'public', $3, $4, 'Previously decided request', '[]'::jsonb,
             'rejected', 'Not approved', request_id, $3, request_id
      FROM unnest($1::uuid[], $2::uuid[]) seed(request_id, account_id)`,
     [
@@ -377,7 +372,11 @@ async function runDecisionGrowth(operation: DecisionOperation): Promise<void> {
       const result = await commands.approve(fixture.context, { requestId: fixture.requestId!, key: randomUUID() });
       expect(result.value.state).toBe('approving');
     } else if (operation === 'withdraw') {
-      const result = await commands.withdraw(fixture.context, { accountId: fixture.accountId, key: randomUUID() });
+      const result = await commands.withdraw(fixture.context, {
+        accountId: fixture.accountId,
+        requestId: fixture.requestId!,
+        key: randomUUID(),
+      });
       expect(result.value.state).toBe('withdrawn');
     } else if (operation === 'revoke') {
       const result = await commands.revoke(fixture.context, { accountId: fixture.accountId, key: randomUUID() });

@@ -66,7 +66,10 @@ export async function readStaffAudit(deps: AuditDependencies, actor: Actor, quer
       };
       await requireAudit();
       const reasons =
-        (!query.action || query.action.startsWith('access.agent-verification.')) && (await canSeeReasons());
+        (!query.action ||
+          query.action.startsWith('access.agent-verification.') ||
+          query.action === 'access.agent-claim.revoke') &&
+        (await canSeeReasons());
       const { items, next, generation } = await withManagementReadSnapshot(pool, deadline, async (client) => {
         const generation = await readNativePartitionCoverage(client);
         if (!generation) throw new ProblemError('partition_unavailable');

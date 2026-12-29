@@ -322,6 +322,8 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
     accountId: 'alice',
     accountKind: 'actor',
     requestedBy: 'alice',
+    relationship: 'self' as const,
+    visibility: 'public' as const,
     catalogueSubjectId: draft.subject,
     statement: draft.statement,
     links: draft.links,

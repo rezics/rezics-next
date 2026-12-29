@@ -14,6 +14,8 @@ of the Book. Selecting a draft, a prior revision, a chapter or a Post is impossi
 
 The response includes `catalogueId`, the same ID as `documentId`, `revisionId`, `sha256`, `title`,
 `body`, `licence` and the author's `subjectIds`. These references confer no access to a Subject.
+An optional public `byline` supplies the current account label or the published pen name's
+`label` and `subjectId`. Never include the private claim ID or managing account in a pen credit.
 The reader verifies the canonical document bytes and closes the original access observation after
 reading them. A withdrawal, restriction, account closure or replaced publication withholds the response.
 A private opening edit leaves the public selection and existing chapter addresses intact.
@@ -147,18 +149,31 @@ Send JSON with these four required fields for both creates and a revision.
 - `licence` is an SPDX identifier or local LicenseRef of at most 128 characters.
 - `subjectIds` contains up to 128 distinct routed IDs. Send an empty array for an unclassified draft.
 
+For an opening, omit `byline` to use the account on creation or retain the saved choice
+on revision. Send `byline: null` to switch to the account. For a pen name send an object
+with `claimId`, `subjectId` and `label` from the owner's `agent-claims?use=byline` page.
+Use the exact approved or created name, up to 256 characters. A representative claim
+cannot authorize this selection. Chapter inputs reject the field. An opening read by
+the owner returns the saved selection or null and, when available, `accountLabel`.
+
+The writer checks the selected claim at save and publication. Each new chapter release
+checks the published opening's claim too. If the name changes or its claim ends, select
+an active name or explicitly switch back to the account before publishing again.
+The existing public credit stays in place. Withdrawal remains available. A title-only
+editor preserves the author's selection.
+
 Each write needs a fresh structured string `Idempotency-Key`. Both PUT operations also require one
 strong `If-Match` containing the quoted current document revision ID. Use the opening's validator for
 visibility. The outline's structure revision belongs to a separate editing operation.
 
 An opening save updates the working draft. The visibility body contains only `visibility`. Setting it to
-`published` selects the observed draft for readers, including its title, text, licence and Subject references.
+`published` selects the observed draft for readers, including its title, byline, text, licence and Subject references.
 Setting it to `draft` withdraws the opening and closes public access to the Book while keeping the working
 draft. Each decision produces a fresh opening revision and validator. Neither operation changes chapter
 placements or releases.
 
 When copying an opening title from history, also send its exact `titleFromRevisionId`. To discard a
-pending correction, use the `publishedRevisionId` as this source and save the four fields from that
+pending correction, use the `publishedRevisionId` as this source and save the four fields and exact byline from that
 revision against the current working validator. The new revision keeps the title's origin and leaves
 the public selection in place. If a contributor's private title has been erased, the author's view
 shows an empty title and still contains the author's text. Save a fresh title with `replaceErasedTitle`
@@ -209,7 +224,9 @@ can move ahead of the cursor. Restart inventory to refresh the newest entries.
 ## Cost
 
 These bounds include the private HTTP selection. The [manuscript store](manuscript-store.md) owns the native
-command transaction, authorization, media claims and receipt checks.
+command transaction, authorization, media claims and receipt checks. A selected pen name
+adds one keyed lookup of an active claim and its Subject. Showing the account label needs
+one public identity lookup. Neither operation enumerates an account's other names.
 
 ### Create a Book
 

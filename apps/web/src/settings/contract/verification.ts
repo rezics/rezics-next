@@ -10,7 +10,12 @@ export const VERIFICATION_REQUEST_OPERATION = 'account.request_verification';
 export const VERIFICATION_WITHDRAW_OPERATION = 'account.withdraw_verification';
 export const VERIFICATION_PLATFORM_CLOSED_MESSAGE = 'rezics-platform-closed';
 
+export type Relationship = 'self' | 'pen_name' | 'representative';
+export type ClaimVisibility = 'private' | 'public';
+
 export type VerificationInput = {
+  relationship?: Relationship;
+  visibility?: ClaimVisibility;
   subject: string;
   statement: string;
   links: { label: string; url: string }[];
@@ -18,6 +23,8 @@ export type VerificationInput = {
 };
 
 export type VerificationDraftFields = {
+  relationship?: Relationship;
+  visibility?: ClaimVisibility;
   subject: string;
   statement: string;
   links: { label: string; url: string }[];
@@ -45,6 +52,8 @@ export type AgentVerificationRequest = {
   accountKind: 'actor' | 'organization';
   requestedBy: string | null;
   catalogueSubjectId: string;
+  relationship: Relationship;
+  visibility: ClaimVisibility;
   statement: string;
   links: { label: string; url: string }[];
   state: 'pending' | 'approving' | 'approved' | 'rejected' | 'withdrawn' | 'failed';
@@ -105,7 +114,10 @@ export type VerificationAttempt = Readonly<
   {
     requestId: string | null;
     receipt: AgentVerificationRequest | null;
-  } & ({ kind: 'request'; input: VerificationInput } | { kind: 'withdraw'; input: { idempotencyKey: string } })
+  } & (
+    | { kind: 'request'; input: VerificationInput }
+    | { kind: 'withdraw'; input: { idempotencyKey: string; requestId: string } }
+  )
 >;
 
 export type VerificationRecoveryState = {
@@ -124,7 +136,7 @@ export type VerificationRecoveryIO = {
   request: (accountId: string, input: VerificationInput, signal?: AbortSignal) => Promise<VerificationCommandResult>;
   withdraw: (
     accountId: string,
-    input: { idempotencyKey: string },
+    input: { idempotencyKey: string; requestId: string },
     signal?: AbortSignal,
   ) => Promise<VerificationCommandResult>;
 };
@@ -155,7 +167,12 @@ export type VerificationSearchCopy = {
 export type VerificationOperations = {
   status: (accountId: string, signal?: AbortSignal) => Promise<VerificationStatus>;
   request: (accountId: string, input: VerificationInput, signal?: AbortSignal) => Promise<VerificationCommandResult>;
-  withdraw: (accountId: string, idempotencyKey: string, signal?: AbortSignal) => Promise<VerificationCommandResult>;
+  withdraw: (
+    accountId: string,
+    idempotencyKey: string,
+    requestId: string,
+    signal?: AbortSignal,
+  ) => Promise<VerificationCommandResult>;
   eligibility: (signal?: AbortSignal) => Promise<VerificationRelease>;
   title: (subjectId: string, languages: string[], signal?: AbortSignal) => Promise<string | null>;
   suggest: (query: string, languages: string[], signal?: AbortSignal) => Promise<VerificationSuggestionHit[]>;

@@ -1100,11 +1100,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/accounts/$accountId.verification.tsx",
-          "edge": "value import \"../../account-verification/journeys\" #1 => apps/web/src/account-verification/journeys.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/catalogue/definitions.tsx",
           "edge": "value import \"../../features/catalogue/definition-guide-actions\" #1 => apps/web/src/features/catalogue/definition-guide-actions.ts"
         },
@@ -1337,11 +1332,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/realms/$id_.questions.tsx",
           "edge": "value import \"../../ratings/question-management/actions\" #1 => apps/web/src/ratings/question-management/actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/review/account-verifications.tsx",
-          "edge": "value import \"../../account-verification/journeys\" #1 => apps/web/src/account-verification/journeys.tsx"
         },
         {
           "rule": "rule 2",

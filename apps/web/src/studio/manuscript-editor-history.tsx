@@ -1,3 +1,4 @@
+import { bylineCopy } from './manuscript-byline-copy';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { HistoryScene, type HistorySceneHost } from './history-scene-view';
 import { HistoryFind } from './history-find';
@@ -107,6 +108,15 @@ export function ManuscriptReadOnly({
   return (
     <article className="studio-stack wrap-anywhere">
       <h3 className="text-2xl leading-tight sm:text-3xl">{view.title}</h3>
+      {view.catalogueId === view.documentId && (
+        <p className="studio-action-row">
+          {bylineCopy[binding.locale].byline} ·{' '}
+          <bdi>{view.byline?.label ?? view.accountLabel ?? bylineCopy[binding.locale].account}</bdi>
+          {view.byline && (
+            <ResourceIdentifier label={view.byline.label} value={view.byline.subjectId} locale={binding.locale} />
+          )}
+        </p>
+      )}
       <DocumentBody
         renderExtension={previewStudioExtension}
         document={view.body}
