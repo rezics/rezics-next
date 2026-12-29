@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { assetShelfTypes } from '@rezics/client/distribution';
+import { assetShelfTypes } from '../library/asset-shelf';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { discoverySearchHref } from '../search/search-params';

@@ -4833,7 +4833,9 @@
         "auth-request-proofs",
         "client",
         "composition",
+        "distribution",
         "distribution-artifacts",
+        "distribution-local",
         "launcher-contract",
         "launcher-core",
         "ui"
