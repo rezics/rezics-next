@@ -9,8 +9,7 @@ import { ListMetadata, listFilterField } from './list-filter-field';
 import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
 import { BookReleases } from './book-releases';
 import { editorConfiguration, PresentationSelect } from '../../pages/editor';
-import { zoneBlockData } from './block-data';
-import { toComposition, type PageEditorData } from '../../pages/editor-config';
+import { fromComposition, toComposition, type PageEditorData } from '../../pages/editor-config';
 
 const OriginalLanguage = createContext<((language: string) => void) | null>(null);
 const originalText: CustomField<string | Record<string, string>> = {
@@ -160,7 +159,7 @@ export default function CompositionEditor({
   onChange(document: CompositionDocument): void;
   block: { id: string } | null;
 }) {
-  const [data] = useState(() => zoneBlockData(document));
+  const [data] = useState(() => fromComposition(document, platformRegistry, 'zone'));
   const current = useRef(document);
   const config = useMemo(() => {
     const editor = editorConfiguration(platformRegistry, locale, () => current.current, 'zone');

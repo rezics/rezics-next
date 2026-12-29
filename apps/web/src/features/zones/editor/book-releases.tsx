@@ -7,21 +7,17 @@ import {
   type BookFeedRead,
   type CompositionDocument,
   type CompositionNode,
-  type ZoneLanguage,
 } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useMemo, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { bookSources, toComposition, type PageEditorData } from '../../pages/editor-config';
+import { bookSourceIds, bookSources, toComposition, type PageEditorData } from '../../pages/editor-config';
 import { bookOrderLabels } from '../../pages/book-order-labels';
 
 const useEditor = createUsePuck();
 const orders = ['latestChapters', 'updated', 'newSerials'] as const satisfies readonly BookFeedRead['order'][];
-function localized(label: (locale: ZoneLanguage) => string) {
-  return Object.fromEntries(UI_LOCALES.map((locale) => [locale, label(locale)]));
-}
 
 function existingReleaseGroup(document: CompositionDocument, source: string) {
   for (const { type, props } of walkStructuralContent(platformRegistry, document.content)) {
@@ -40,15 +36,15 @@ function existingReleaseGroup(document: CompositionDocument, source: string) {
 
 /** Reuse the exact Work list. Only the new blocks get IDs and translated starting titles. */
 export function planReleaseTabs(document: CompositionDocument, source: string) {
-  if (!bookSources(platformRegistry, document, 'en').some(({ value }) => value === source))
-    return { kind: 'missing' } as const;
+  if (!bookSourceIds(platformRegistry, document).includes(source)) return { kind: 'missing' } as const;
   const existing = existingReleaseGroup(document, source);
   if (existing) return { kind: 'existing', id: existing } as const;
+  const titles = UI_LOCALES.map((locale) => ({ locale, labels: bookOrderLabels(locale) }));
   const children = orders.map((order) => ({
     type: 'BookFeed',
     props: {
       id: crypto.randomUUID(),
-      title: localized((locale) => bookOrderLabels(locale)[order]),
+      title: Object.fromEntries(titles.map(({ locale, labels }) => [locale, labels[order]])),
       source,
       order,
       limit: 6,
@@ -58,7 +54,7 @@ export function planReleaseTabs(document: CompositionDocument, source: string) {
     type: 'ListTabs',
     props: {
       id: crypto.randomUUID(),
-      title: localized((locale) => m.bd_quick_title({}, { locale })),
+      title: Object.fromEntries(titles.map(({ locale }) => [locale, m.bd_quick_title({}, { locale })])),
       active: children[0]!.props.id,
       children,
     },
@@ -80,11 +76,11 @@ export function BookReleases({ language, select }: { language: string; select: (
   const [notice, setNotice] = useState<{ message: string; page: typeof data } | null>(null);
   const selected = sources.some((item) => item.value === source);
   const existing = selected && existingReleaseGroup(document, source);
-  const labels = bookOrderLabels(locale);
   const allowed = useEditor(
     (state) => state.getPermissions({ type: 'ListTabs' }).insert && state.getPermissions({ type: 'BookFeed' }).insert,
   );
   if (!allowed || (!sources.length && !source)) return null;
+  const labels = bookOrderLabels(locale);
 
   function apply() {
     const editor = getPuck();
