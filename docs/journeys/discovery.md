@@ -50,6 +50,40 @@ approval. The example spends no money.
 [Choose a provider](../capabilities/knowledge/ai.md#choose-a-provider) ·
 [Reconcile a receipt](../capabilities/economy/inference.md#read-and-reconcile)
 
+<a id="try-choose-book-lengths"></a>
+
+## Choose two book lengths
+
+<!-- terms: 10–20万 | 10-20万 | 50–100万 | 字数多选 | 字數多選 | 字数区间 | 字數區間 | 按字数找书 | 长短篇 | 非连续区间 | character ranges | quick filters | short novel | book length -->
+
+**Guest** · Look for a short novel or a long one. Skip books in the middle without entering exact numbers.
+
+1. [Choose 100K–200K and 500K–1M](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
+2. [Start with both ranges applied](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands)
+
+Three books match. Open The House of Small Repairs and go back. Remove only the shorter range.
+Two books remain. Choose Any to bring back the four classics with no recorded length.
+
+[Choose a length](../products/knowledge/search.md#choose-a-length) ·
+[Check a separated selection](../areas/search.capabilities.md#choose-two-lengths)
+
+<a id="try-compare-translations"></a>
+
+## Choose a translation
+
+<!-- terms: editions | printing | publisher | translator | 译者 | 譯者 | 按出版社 | 找法语版 | 法文版 | 区分版本 | 區分版本 -->
+
+**Guest with advanced filters enabled** · Compare printings of The Mapmaker’s Winter. Find the French edition from Slate Press.
+
+1. [Compare the two printings from 2017 on page two](https://storybook.rezics.com/?path=/story/discover-search-book-results--winter-catalogue)
+2. [Choose French and Slate Press in Filters](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters)
+
+Open the large-print edition. Go back and remove the publisher alone. Both French translations
+should now be visible.
+
+[Find a translation](../products/knowledge/search.md#find-a-translation) ·
+[Check the right edition](../areas/search.capabilities.md#find-the-right-book)
+
 <a id="try-find-books-by-tags"></a>
 
 ## Find books by tags

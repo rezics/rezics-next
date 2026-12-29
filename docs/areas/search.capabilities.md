@@ -93,6 +93,23 @@ Use the [current Search request](../../services/kernel/src/search/http/search-re
 Compare server rendering, initial hydration and the same interaction without client JavaScript
 where native GET is supported.
 
+### Choose two lengths
+
+As a guest, start in the [catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list).
+Choose 100K–200K and 500K–1M. Dismiss the panel and reopen it. The list still shows the
+old search until Apply. Compare the result with the
+[reopened selection](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+Expect 168,000, 500,000 and 710,400 characters, including the title from a later page. Remove
+one choice and keep the other. Confirm 200,000 only under 200K–500K. Keep an inclusive manual
+maximum of 200,000 distinct. Check an empty match and a missing amount separately.
+
+Compare the [public predicate](../capabilities/search/conditions.md#book-character-bands)
+from Web, agent and native requests. Check the [current reader and next page](../../services/kernel/test/search/book-character-pages.test.ts)
+and the [late ranked match](../../services/kernel/test/search/subject-literal-pages.test.ts).
+A completed sample shows only its fixture behavior. A missing permission or unfinished read must
+keep its cause and query. A [Zone selection](https://storybook.rezics.com/?path=/story/zones-examples-light-novels--character-bands)
+retains its own sources, fixed terms and sibling lists.
+
 ### From draft to a result
 
 - Keep committed choices while editing. Composition events for an input method cannot submit,
@@ -475,46 +492,17 @@ canonical Subject.
 
 ## Native Search and page checks
 
-Use the [real-worker harness](../../services/kernel/test/search/README.md). Each wrapper must
-run every current declaration in its linked specification with zero skips, todos or failures.
-The specification owns the exact titles. The checks below identify their observable outcomes.
-Record a demonstrated failure, registration, exposed implementation, native result at a named
-revision and promotion separately. The [verification rules](../development/verification.md)
-and [runtime checks](search/runtime.md) apply alongside the served visits.
+For the registered cases, commands and required evidence, use the
+[live verification guide](search/runtime.md#native-search-and-page-checks).
 
 ### Search
 
-[Search outcomes](../../specs/search-outcomes.test.ts) ·
-[Wrapper](../../services/kernel/test/search/outcomes.test.ts) ·
-[Driver](../../services/kernel/test/search/outcome-driver.ts)
-
-`bun run --cwd services/kernel check test/search/outcomes.test.ts`
-
-Check Chinese, Kana and Latin normalization, alias and description boundaries, editor and
-guest parity, suspension, new-Subject freshness, adopted Global filters, paused reductions,
-name ties and confidential cursors, rebuild, prefix suggestions, text and filter admission,
-and outage recovery. Public responses omit totals.
+[Check text, freshness, identity and outages](search/runtime.md#search).
 
 ### Relation facets
 
-[Relation outcomes](../../specs/search-relation-facets.test.ts) ·
-[Wrapper](../../services/kernel/test/search/relation-facet-outcomes.test.ts) ·
-[Driver](../../services/kernel/test/search/outcome-driver.ts)
-
-`bun run --cwd services/kernel check test/search/relation-facet-outcomes.test.ts`
-
-Check positive and negative membership beyond the preview, disclosed overflow identities
-and labels, source loss while paused, updates, hidden targets and a refused qualified
-control that preserves unqualified author matching.
+[Check membership and withheld targets](search/runtime.md#relation-facets).
 
 ### Public pages
 
-[Page outcomes](../../specs/pages-outcomes.test.ts) ·
-[Wrapper](../../services/kernel/test/presentation/outcomes.test.ts) ·
-[Driver](../../services/kernel/test/presentation/outcome-driver.ts)
-
-`bun run --cwd services/kernel check test/presentation/outcomes.test.ts`
-
-Check one aggregate public read, identical concealment for missing, hidden and taken-down
-Subjects, publication grant, activation, executable-input rejection and route fallback.
-A dispatch helper or recorded upstream renderer alone cannot establish the native page.
+[Check publication, disclosure and fallback](search/runtime.md#public-pages).
