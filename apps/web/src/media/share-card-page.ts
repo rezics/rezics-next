@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { concealedPublicSubjectStatus, publicSubjectReading } from '../features/pages/public-subject-reading';
-import { publicPublicationStatements } from '../features/pages/subject-metadata';
+import { publicPublicationStatements } from '../features/pages/publication-statements';
 import { loadSubjectPage, PageReadError, type SubjectPageLoad } from '../features/pages/subject-page-load';
 import { subjectDisplayLabel } from '../features/pages/subject-page-summary';
 import { pageText } from '../features/pages/shared';
