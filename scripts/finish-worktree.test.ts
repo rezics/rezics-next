@@ -387,8 +387,9 @@ test('a published Kernel provider loses its literal exemption for unchanged dire
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.root, 'merge', '--ff-only', base);
   f.commit(f.work, leaf, 'export const cap = Number("4");');
-  const helper = 'services/kernel/registration.test.ts';
-  f.commit(f.work, helper, "import { count, previous as start } from './src/prior.ts';");
+  const helper = 'apps/web/.storybook/registration.stories.tsx';
+  mkdirSync(join(f.work, 'apps/web/.storybook'), { recursive: true });
+  f.commit(f.work, helper, "import { count, previous as start } from '../../../services/kernel/src/prior.ts';");
   const missing = helper + ':1 — ' + dir + '/prior.ts does not export previous';
   expect(sourceImportReview(f.work, loadManifest(f.work), helper)?.missingExports).toEqual([missing]);
   const result = f.finish(branch, f.work);
