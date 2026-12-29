@@ -1,4 +1,4 @@
-import type { CreatorStatement, CreatorStatementLine } from '../../checkout/creator-statements';
+import type { CreatorStatement, CreatorStatementLine } from '../../checkout/creator-statement-admission';
 import type { FakeRoute } from '../fake-modules';
 
 // Contract-shaped story responses only; these do not establish native authorization or payment evidence.

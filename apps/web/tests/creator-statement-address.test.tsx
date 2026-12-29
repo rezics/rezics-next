@@ -1,13 +1,17 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import * as start from '../.storybook/react-start';
+import {
+  hasStatementAddressIssue,
+  statementDetailSearch,
+  statementSearch,
+} from '../src/checkout/creator-statement-search';
 import { CreatorStatementAddressRecovery } from '../src/checkout/creator-statement-address';
 import type {
   CreatorStatementData,
   CreatorStatementsAddress,
   CreatorStatementsData,
-} from '../src/checkout/creator-statements';
+} from '../src/checkout/creator-statement-admission';
 import {
   CreatorStatementWindows,
   CREATOR_STATEMENT_PREDECESSOR_LIMIT,
@@ -17,13 +21,6 @@ import {
   creatorStatementFixture,
   paidCreatorStatementFixture,
 } from '../src/kernel/fake/creator-statements';
-
-mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('@tanstack/react-start', () => start);
-mock.module('@tanstack/react-start/server', () => start);
-const { hasStatementAddressIssue, statementDetailSearch, statementSearch } =
-  await import('../src/checkout/creator-statements');
-afterAll(() => mock.restore());
 
 const statementId = '5b399d68-1747-4e88-bc9a-b642945d2850';
 

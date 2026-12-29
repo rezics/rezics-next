@@ -6,7 +6,7 @@ import type {
   BuyerEntitlementCurrentRead,
   BuyerEntitlementsCurrentRead,
   EntitlementsAddress,
-} from '../src/checkout/entitlements';
+} from '../src/checkout/entitlement-read';
 import { fixedEditionTerms, mappedEntitlement } from '../src/kernel/fake/entitlements';
 import type { SessionEnv } from '../src/session/client';
 

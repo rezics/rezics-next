@@ -9,7 +9,7 @@ import { Link } from '@tanstack/react-router';
 import type { MouseEvent, ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
-import type { CreatorStatementData } from './creator-statements';
+import type { CreatorStatementData } from './creator-statement-admission';
 import type { StatementWindowControls } from './creator-statement-windows';
 import { StatementAccountingSummaryFrame, StatementLineHistoryFrame } from './creator-statement-workspace';
 import { recordedMoneyUnit } from './money-schema';

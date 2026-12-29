@@ -5,16 +5,14 @@ import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState, type ComponentType, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';
-import {
-  readBuyerEntitlementCurrent,
-  readBuyerEntitlementsCurrent,
-  sameEntitlementsAddress,
-  type BuyerEntitlementCurrentRead,
-  type BuyerEntitlementPage,
-  type BuyerEntitlementsCurrentRead,
-  type BuyerEntitlementsPage,
-  type EntitlementsAddress,
-} from './entitlements';
+import { readBuyerEntitlementCurrent, readBuyerEntitlementsCurrent } from './entitlements';
+import type {
+  BuyerEntitlementCurrentRead,
+  BuyerEntitlementPage,
+  BuyerEntitlementsCurrentRead,
+  BuyerEntitlementsPage,
+  EntitlementsAddress,
+} from './entitlement-read';
 import { EntitlementPage } from './entitlement-page';
 import { EntitlementsPage } from './entitlements-page';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
@@ -37,6 +35,15 @@ type CurrentProps<T extends Page> = {
   Presentation: ComponentType<PageProps<T>>;
 };
 type Outcome<T> = { kind: 'accepted'; value: BuyerEntitlementsCurrentRead<T> } | { kind: 'failed' };
+
+function sameEntitlementsAddress(a: EntitlementsAddress, b: EntitlementsAddress): boolean {
+  return (
+    a.locale === b.locale &&
+    (a.kind === 'list' && b.kind === 'list'
+      ? a.cursor === b.cursor
+      : a.kind === 'detail' && b.kind === 'detail' && a.id === b.id)
+  );
+}
 
 function matches<T>(value: BuyerEntitlementsCurrentRead<T>, subject: string, address: EntitlementsAddress) {
   return value.sessionSubject === subject && sameEntitlementsAddress(value.requested, address);

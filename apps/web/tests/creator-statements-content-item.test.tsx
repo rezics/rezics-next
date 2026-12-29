@@ -1,7 +1,7 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
-import type { CreatorStatement } from '../src/checkout/creator-statements';
+import type { CreatorStatement } from '../src/checkout/creator-statement-admission';
 import {
   creatorStatementFixture,
   historicalCreatorStatementFixture,

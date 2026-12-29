@@ -3,7 +3,7 @@ import { ResourceDetails } from '../resource-details';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { m } from '../paraglide/messages.js';
-import type { BuyerEntitlement, BuyerEntitlementPage } from './entitlements';
+import type { BuyerEntitlement, BuyerEntitlementPage } from './entitlement-read';
 import { EntitlementStatus, EntitlementTime, EntitlementsState, hasActiveAccess } from './entitlements-page';
 import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover, subjectCover } from './subject-cover';
