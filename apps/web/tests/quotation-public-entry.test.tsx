@@ -72,23 +72,29 @@ test('SubjectFrame carries its observed Context through the installed quotation 
   setLocale('en', { reload: false });
   nativeReads.length = 0;
   const origin = `/en/subjects/${work}/the-harbor/relations?context=${contextB}`;
-  const acceptedOrigin = `${origin}#connections`;
+  const direct = `/en/subjects/${work}/the-harbor/relations?node=adaptations#adaptations`;
   const rootRoute = createRootRoute({ component: Outlet });
+  const subject = (view: 'overview' | 'relations', frameContext: string, context?: string, returnTo?: string) => (
+    <SubjectFrame
+      frame={{ id: work, type: 'schema:Book', context: frameContext, title: { text: 'The Harbor' }, summary: null }}
+      context={context}
+      returnTo={returnTo}
+      locale="en"
+      unlabelled="Unlabelled subject"
+      tabs={[]}
+      tabLabels={viewTabLabels()}
+      view={view}
+    />
+  );
   const sourceRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/en/subjects/$id/$slug',
-    component: () => (
-      <SubjectFrame
-        frame={{ id: work, type: 'schema:Book', context: contextA, title: { text: 'The Harbor' }, summary: null }}
-        context={contextB}
-        returnTo={origin}
-        locale="en"
-        unlabelled="Unlabelled subject"
-        tabs={[]}
-        tabLabels={viewTabLabels()}
-        view="overview"
-      />
-    ),
+    component: () => subject('overview', contextA, contextB, origin),
+  });
+  const relationsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/en/subjects/$id/$slug/relations',
+    component: () => subject('relations', candidateContext),
   });
   QuotationsRoute.update({
     id: '/subjects/$id_/$slug_/quotations',
@@ -96,7 +102,7 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     getParentRoute: () => rootRoute,
   } as never);
   const router = createRouter({
-    routeTree: rootRoute.addChildren([sourceRoute, QuotationsRoute]),
+    routeTree: rootRoute.addChildren([sourceRoute, relationsRoute, QuotationsRoute]),
     history: createMemoryHistory({ initialEntries: [`/en/subjects/${work}/the-harbor`] }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -118,13 +124,15 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     const entryAddress = new URL(entry!.href);
     expect(entryAddress.pathname).toBe(`/en/subjects/${work}/the-harbor/quotations`);
     expect(entryAddress.searchParams.get('context')).toBe(contextB);
-    expect(entryAddress.searchParams.get('returnTo')).toBe(acceptedOrigin);
+    expect(entryAddress.searchParams.get('returnTo')).toBe(origin);
     expect(entryAddress.searchParams.has('quote')).toBe(false);
     await act(async () => {
       await router.navigate({ href: entry!.getAttribute('href')! } as never);
     });
     await act(async () => {});
     expect(nativeReads.at(-1)?.data.context).toBe(contextB);
+    expect(link(host, m.quotation_return())?.getAttribute('href')).toBe(origin);
+
     await act(async () => {
       await router.navigate({ href: `${entryAddress.pathname}?context=${candidateContext}` } as never);
     });
@@ -135,6 +143,20 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     });
     await act(async () => {});
     expect(nativeReads.at(-1)?.data.context).toBe(candidateContext);
+
+    await act(async () => {
+      await router.navigate({ href: direct } as never);
+    });
+    const beforeEntry = nativeReads.length;
+    const relations = link(host, m.quotation_title())!;
+    expect(new URL(relations.href).searchParams.get('returnTo')).toBe(direct);
+    await act(async () => {
+      await router.navigate({ href: relations.getAttribute('href')! } as never);
+    });
+    await act(async () => {});
+    expect(nativeReads.length).toBeGreaterThan(beforeEntry);
+    expect(nativeReads.at(-1)?.data).toMatchObject({ context: candidateContext, expectedReader: null });
+    expect(link(host, m.quotation_return())?.getAttribute('href')).toBe(direct);
 
     const global = new URL(
       link(slot({ context: candidateContext }), m.quotation_title())!.href,
@@ -157,7 +179,7 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     const validOrigin = slot({ context: contextB, returnTo: origin });
     expect(
       new URL(link(validOrigin, m.quotation_title())!.href, window.location.origin).searchParams.get('returnTo'),
-    ).toBe(acceptedOrigin);
+    ).toBe(origin);
     const conflictingOrigin = slot({ context: contextB, returnTo: `${origin.split('?')[0]}?context=${contextA}` });
     expect(conflictingOrigin.querySelector('[role="status"]')?.textContent).toBe(
       m.quotation_entry_origin_unsupported(),
