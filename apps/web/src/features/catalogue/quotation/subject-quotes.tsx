@@ -7,7 +7,7 @@ import { catalogueEntries } from '../catalogue-entry';
 import { readPublicQuoteTitles } from './actions';
 import { AddQuote } from './add-quote';
 import { QuoteAction, type QuoteTransport } from './quote-action';
-import { quotationOrigin, quotationUnsupportedText } from './entry';
+import { subjectQuotationEntry } from './entry';
 
 type SubjectQuoteProps = {
   id: string;
@@ -85,8 +85,7 @@ export function SubjectQuotes({
   const [revision, setRevision] = useState(0);
   const onPublished = () => setRevision((value) => value + 1);
   const o = { locale: locale as never };
-  const origin = returnTo === undefined ? undefined : quotationOrigin(returnTo, id, locale, context);
-  const entry = catalogueEntries.quotations({ id, label: title, locale, context, realm, returnTo: origin });
+  const entry = subjectQuotationEntry({ id, label: title, locale, context, realm, returnTo });
   const global = 'href' in entry && (!context || context === candidateContext);
   return (
     <section data-slot="subject-quotes" aria-label={entry.label} className="min-w-0 space-y-2">
@@ -122,7 +121,7 @@ export function SubjectQuotes({
       ) : (
         <div className="space-y-1 text-sm">
           <p role="status" className="text-muted-foreground">
-            {quotationUnsupportedText(entry.unsupported, locale)}
+            {entry.message}
           </p>
           {entry.generalHref && (
             <a className="underline underline-offset-4" href={entry.generalHref}>
@@ -137,7 +136,7 @@ export function SubjectQuotes({
           key={id + revision}
           id={id}
           locale={locale}
-          returnTo={origin ?? subjectHref({ id, label: title }, locale).href}
+          returnTo={entry.origin ?? subjectHref({ id, label: title }, locale).href}
         />
       )}
     </section>

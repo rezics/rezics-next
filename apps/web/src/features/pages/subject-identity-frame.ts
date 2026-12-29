@@ -8,6 +8,8 @@ const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dat
 
 export type SubjectFrameData = {
   allowLike?: boolean;
+  /** This released type is a quotation target. The quotation reader still checks admission. */
+  quotationSource?: true;
   id: string;
   type: string;
   /** Exact current Context from the same native subject/page read. */

@@ -2,6 +2,9 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import type { SubjectFrameData } from '../src/features/pages/subject-frame';
+import recording from '../src/kernel/recorded/subject-page.json';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 
@@ -38,7 +41,7 @@ const { m } = await import('../src/paraglide/messages.js');
 const { candidateContext } = await import('../src/subject/candidates');
 const { sessionQuery } = await import('../src/session/query');
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
-const { SubjectFrame } = await import('../src/features/pages/subject-frame');
+const { SubjectFrame, subjectFrame } = await import('../src/features/pages/subject-frame');
 const { SubjectExploreSlot } = await import('../src/features/pages/subject-slots');
 const { viewTabLabels } = await import('../src/features/pages/route-support');
 const { catalogueEntries } = await import('../src/features/catalogue/catalogue-entry');
@@ -86,9 +89,15 @@ test('SubjectFrame carries its observed Context through the installed quotation 
       </PageVisitBinding>
     ),
   });
-  const subject = (view: 'overview' | 'relations', frameContext: string, context?: string, returnTo?: string) => (
+  const book = { id: work, type: 'schema:Book', title: { text: 'The Harbor' }, summary: null };
+  const subject = (
+    view: 'overview' | 'relations' | 'details',
+    frame: SubjectFrameData,
+    context?: string,
+    returnTo?: string,
+  ) => (
     <SubjectFrame
-      frame={{ id: work, type: 'schema:Book', context: frameContext, title: { text: 'The Harbor' }, summary: null }}
+      frame={frame}
       context={context}
       returnTo={returnTo}
       locale="en"
@@ -101,12 +110,37 @@ test('SubjectFrame carries its observed Context through the installed quotation 
   const sourceRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/en/subjects/$id/$slug',
-    component: () => subject('overview', contextA, contextB, origin),
+    component: () => subject('overview', { ...book, context: contextA }, contextB, origin),
   });
   const relationsRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/en/subjects/$id/$slug/relations',
-    component: () => subject('relations', candidateContext),
+    component: () => subject('relations', { ...book, context: candidateContext }),
+  });
+  const release = '00000000-0000-4000-8000-000000000935';
+  const detailsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/en/subjects/$id/$slug/details',
+    component: () => {
+      const { id } = detailsRoute.useParams();
+      const type = 'rezics:AIModelRelease';
+      const digest = id === release ? bundledDigest : `sha256:${'0'.repeat(64)}`;
+      const model = {
+        id, type, context: candidateContext, release: bundledDigest, labels: { en: 'Drift' }, statements: {},
+      };
+      const frame = subjectFrame(
+        {
+          subject: id,
+          profile: recording.profile,
+          template: { scope: 'generic', key: null },
+          document: recording.document,
+          catalogue: { state: 'released', type, digest, definitions: bundledRelease },
+          reads: { r0: { status: 200, body: { subject: model, related: {} } } },
+        },
+        'en',
+      );
+      return subject('details', frame!);
+    },
   });
   QuotationsRoute.update({
     id: '/subjects/$id_/$slug_/quotations',
@@ -114,7 +148,7 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     getParentRoute: () => rootRoute,
   } as never);
   const router = createRouter({
-    routeTree: rootRoute.addChildren([sourceRoute, relationsRoute, QuotationsRoute]),
+    routeTree: rootRoute.addChildren([sourceRoute, relationsRoute, detailsRoute, QuotationsRoute]),
     history: createMemoryHistory({ initialEntries: [`/en/subjects/${work}/the-harbor`] }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -170,6 +204,20 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     expect(nativeReads.length).toBeGreaterThan(beforeEntry);
     expect(nativeReads.at(-1)?.data).toMatchObject({ context: candidateContext, expectedReader: null });
     expect(link(host, m.quotation_return())?.getAttribute('href')).toBe(direct);
+
+    // The released schema:about targets include works outside the CreativeWork hierarchy.
+    const beforeDetails = nativeReads.length;
+    for (const id of [release, other]) {
+      const href = `/en/subjects/${id}/drift/details`;
+      await act(async () => {
+        await router.navigate({ href } as never);
+      });
+      expect(link(host, 'Drift')?.pathname).toBe(`/en/subjects/${id}/drift`);
+      const model = link(host, m.quotation_title());
+      if (id === release) expect(new URL(model!.href).searchParams.get('returnTo')).toBe(href);
+      else expect(model).toBeUndefined();
+    }
+    expect(nativeReads).toHaveLength(beforeDetails);
 
     const global = new URL(
       link(slot({ context: candidateContext }), m.quotation_title())!.href,
