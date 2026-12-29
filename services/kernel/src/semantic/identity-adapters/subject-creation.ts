@@ -35,10 +35,11 @@ export function createIdentitySubjectInitializer(
       throw new TypeError('Exact self requires native subject:create authorization');
     const {
       rows: [birth],
-    } = await tx.query<{ status: string; source_transaction: string | null }>(
-      'SELECT status,source_transaction FROM semantic.initialize_identity_birth($1::integer,$2::uuid)',
-      [originalRoute, original],
-    );
+    } = await tx.query<{ status: string; source_transaction: string | null }>({
+      name: 'semantic_initialize_identity_birth_v1',
+      text: 'SELECT status,source_transaction FROM semantic.initialize_identity_birth($1::integer,$2::uuid)',
+      values: [originalRoute, original],
+    });
     if (birth?.status === 'missing')
       throw new TypeError('initializeSubject requires the same native creation transaction');
     if (birth?.status === 'conflict')

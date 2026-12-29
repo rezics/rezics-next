@@ -1,6 +1,7 @@
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
 import { hasQueryAccounting } from '../database/pool.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import {
   principalCommandIdentity,
   authoritativeTimeValue,
@@ -35,7 +36,10 @@ export const globalContextAnchor: ContextParentAnchor = Object.freeze({
   resource: Object.freeze({ route: 0, id: CONTEXT_GLOBAL_ID }),
   async validate(client, time) {
     authoritativeTimeValue(time);
-    const found = await readGlobalContext.run(client, { route: 0, context_id: CONTEXT_GLOBAL_ID });
+    const found = await readGlobalContext.run(
+      preparedStatementClient(client, readGlobalContext['~standard'].query.text, 'semantic_global_context_anchor_v1'),
+      { route: 0, context_id: CONTEXT_GLOBAL_ID },
+    );
     return found !== null;
   },
 });

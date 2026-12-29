@@ -19,10 +19,13 @@ export async function guardHistoryAccounts(
   for (const account of [...accounts].sort(
     (a, b) => a.accountRoute - b.accountRoute || a.accountId.localeCompare(b.accountId),
   )) {
-    const args = [partition, account.accountRoute, account.accountId];
     const {
       rows: [held],
-    } = await tx.query(openSealSql, args);
+    } = await tx.query({
+      name: 'history_open_account_seal_v1',
+      text: openSealSql,
+      values: [partition, account.accountRoute, account.accountId],
+    });
     if (held?.phase !== 'open') throw new HistorySealedError();
   }
 }
