@@ -5,11 +5,9 @@ export function isMentionHandle(handle: unknown): handle is string {
 
 /** Match the current active handle. A redirect alone cannot select an account. */
 export function matchesActiveHandle(handle: string) {
+  const expected = handle.toLowerCase();
   return (account: { state: string; handle?: string | null }) =>
-    'handle' in account &&
-    account.state === 'active' &&
-    account.handle !== null &&
-    account.handle.toLowerCase() === handle.toLowerCase();
+    account.state === 'active' && typeof account.handle === 'string' && account.handle.toLowerCase() === expected;
 }
 
 /** Index before filtering so a later duplicate cannot replace a concealed or unavailable identity. */
