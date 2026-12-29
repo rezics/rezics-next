@@ -47,17 +47,22 @@ def update_host_pressure(directory, ordinary=False):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return True, False, None
+            return 'state-lock', False, None
         def full(resource):
             for line in Path('/proc/pressure/' + resource).read_text().splitlines():
                 if line.startswith('full '):
-                    return float(dict(item.split('=') for item in line.split()[1:])['avg10'])
-            return 0
+                    sample = float(dict(item.split('=') for item in line.split()[1:])['avg10'])
+                    if 0 <= sample <= 100:
+                        return sample
+                    break
+            raise ValueError('missing or invalid full pressure')
         try:
             boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+            if not boot:
+                raise ValueError('missing boot identity')
             memory_full, io_full = full('memory'), full('io')
         except (OSError, ValueError, KeyError):
-            return False, False, None
+            return 'unavailable', False, None
         path = root / '.host-pressure.json'
         try:
             previous = json.loads(path.read_text())
@@ -70,6 +75,7 @@ def update_host_pressure(directory, ordinary=False):
             pending = root / '.host-pressure.json.pending'
             pending.write_text(json.dumps(state, sort_keys=True))
             os.replace(pending, path)
-        return state.get('paused', False), shed, {'memoryFull': memory_full, 'ioFull': io_full,
+        admission = 'paused' if state['paused'] else 'clear'
+        return admission, shed, {'memoryFull': memory_full, 'ioFull': io_full,
             'sustainedMs': max(0, round((now - state.get('severeSince', now)) * 1000))}
 `;

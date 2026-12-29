@@ -4,6 +4,34 @@ import { checkHostPressureProgram } from './check-host-pressure.ts';
 import { parseRemotePhysicalRunReceipt, parseRunLifetimeFailure, RUN_PRESSURE_FAILURE_MARKER } from './remote-check.ts';
 import { remoteLifetimeInfrastructureCause } from './worker-check.ts';
 
+test('pressure admission distinguishes lock contention, unavailable samples and a measured pause', () => {
+  const result = spawnSync(
+    'python3',
+    [
+      '-c',
+      checkHostPressureProgram +
+        `
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+with TemporaryDirectory() as root, patch.object(Path, 'read_text') as read:
+    with (Path(root) / '.host-pressure.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert update_host_pressure(root, True) == ('state-lock', False, None)
+        read.assert_not_called()
+    for missing in [OSError(), 'some avg10=0', 'full avg10=nan']:
+        read.side_effect = ['boot', 'full avg10=0', missing]
+        assert update_host_pressure(root, True) == ('unavailable', False, None)
+    assert not (Path(root) / '.host-pressure.json').exists()
+    read.side_effect = ['boot', 'full avg10=0', 'full avg10=10', FileNotFoundError()]
+    admission, shed, evidence = update_host_pressure(root, True)
+    assert admission == 'paused' and not shed and evidence['ioFull'] == 10
+`,
+    ],
+    { encoding: 'utf8' },
+  );
+  expect(result.status, result.stderr).toBe(0);
+});
+
 test('shared pressure state applies recovery hysteresis and permits one ordinary self-shed per cooldown', () => {
   const result = spawnSync(
     'python3',
