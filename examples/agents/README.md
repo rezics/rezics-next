@@ -14,7 +14,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
 | [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, [sync Kobo through calibre](../../docs/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |
 | [Reading](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) | Choose books with a personal model, including confirmed copies and unfamiliar editions. |
-| [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
+| [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Filter by native tags and relationships, read About, inspect files and plans or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Openings](../../apps/web/public/agents/skills/rezics-openings/SKILL.md) | [Review an opening](#review-an-opening) and a private reply to a date poll. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
@@ -350,7 +350,9 @@ const instructions = await host.call('rezics_guide', { topic: 'knowledge' });
 The SDK accepts host-owned guide readers so it can run without a filesystem. Omitting `guides` leaves
 the workflow tools available and removes the guide reader. For services beyond these workflows, use
 `rezics_operations` with a query, then `rezics_operation` with an exact ID. Both tools only read the
-viewer's installed contract. For a new integration use the [typed client](../../packages/client/README.md).
+viewer's installed contract. Subject workflows declare their operation IDs alongside the tool.
+The catalogue links these operations to enabled tools. Read the schema of a linked tool using
+`rezics_capabilities`. A link covers that workflow's inputs and effects. For a new integration use the [typed client](../../packages/client/README.md).
 The [Launcher](../../docs/launcher/agent-sdk.md) and [asset workflows](../assets/README.md) own their
 separate local runtimes and grants.
 

@@ -222,6 +222,8 @@ function settings() {
     host: {
       issuer,
       audience,
+      // Provision and serve replace one another on the same Account replica.
+      executorId: process.env.AUTH_EXECUTOR_ID ?? 'account-origin',
       secret,
       stagingKey,
       signing,
@@ -231,6 +233,20 @@ function settings() {
       ...(privateConsent && { privateConsent }),
     },
   };
+}
+
+/** Load the same native modules for serving and the offline image check. No settings, pools or listeners. */
+export async function loadAccountModules() {
+  await import('reylo/register');
+  const [auth, { createAccess }, { createNativeAccountBindings }, { installAccountRuntime }, { remoteConnectLibrary }] =
+    await Promise.all([
+      import('../src/index.ts'),
+      import('../../kernel/src/access/factory.ts'),
+      import('../../kernel/src/access/native-account-bindings.ts'),
+      import('../../kernel/src/composition/account-runtime.ts'),
+      import('../../kernel/src/access/connect-reading.ts'),
+    ]);
+  return { auth, createAccess, createNativeAccountBindings, installAccountRuntime, remoteConnectLibrary };
 }
 
 async function run() {
@@ -275,15 +291,8 @@ async function run() {
   const production = { ...settings(), urls: databases() };
   if (production.libraryOrigin && AUTH_READING_PREVIEW_SCOPES.some((name) => !catalogue.has(name)))
     throw new ConfigurationError('Library action declarations');
-  await import('reylo/register');
-  const [auth, { createAccess }, { createNativeAccountBindings }, { installAccountRuntime }, { remoteConnectLibrary }] =
-    await Promise.all([
-      import('../src/index.ts'),
-      import('../../kernel/src/access/factory.ts'),
-      import('../../kernel/src/access/native-account-bindings.ts'),
-      import('../../kernel/src/composition/account-runtime.ts'),
-      import('../../kernel/src/access/connect-reading.ts'),
-    ]);
+  const { auth, createAccess, createNativeAccountBindings, installAccountRuntime, remoteConnectLibrary } =
+    await loadAccountModules();
   let service: AuthService;
   const jwksUrl = production.host.issuer + '/.well-known/jwks.json';
   const verifier = {

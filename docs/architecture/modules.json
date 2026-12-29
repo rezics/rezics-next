@@ -664,7 +664,8 @@
         "services/kernel/src/access/gates/contribution-admission.ts",
         "services/kernel/src/access/adapters/pin-statement-work.ts",
         "services/kernel/src/access/gates/open-groups-bounds.ts",
-        "services/kernel/src/access/moderation-access-candidates.ts"
+        "services/kernel/src/access/moderation-access-candidates.ts",
+        "services/kernel/src/access/command-attribution.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -978,7 +979,6 @@
         "services/kernel/src/content/realm-community.ts",
         "services/kernel/src/content/source-fences.ts",
         "services/kernel/src/content/author-contribution-text.ts",
-        "services/kernel/src/content/author-item-candidates.ts",
         "services/kernel/src/content/chapter-discovery.ts",
         "services/kernel/src/content/hosted-chapter-purchase-evidence.ts",
         "services/kernel/src/content/protected-work-reading.ts",
@@ -1219,7 +1219,8 @@
         "services/kernel/src/rating/personal-score.ts",
         "services/kernel/src/rating/provider-votes.ts",
         "services/kernel/src/rating/question-view.ts",
-        "services/kernel/src/rating/review-citation.ts"
+        "services/kernel/src/rating/review-citation.ts",
+        "services/kernel/src/rating/search-index-figures.ts"
       ],
       "allowedDependencies": [
         "definitions",
@@ -1671,7 +1672,11 @@
         "services/kernel/src/semantic/search-public-book-inputs.ts",
         "services/kernel/src/semantic/canonical-generation-receiver.ts",
         "services/kernel/src/semantic/identity-epoch-published-move.ts",
-        "services/kernel/src/semantic/book-projection-delivery.ts"
+        "services/kernel/src/semantic/book-projection-delivery.ts",
+        "services/kernel/src/semantic/account-erasure-source-progress.ts",
+        "services/kernel/src/semantic/book-term-opening.ts",
+        "services/kernel/src/semantic/definition-activation-read.ts",
+        "services/kernel/src/semantic/imported-source-fence.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -3095,7 +3100,11 @@
         "apps/web/src/features/pages/subject-relation-window.ts",
         "apps/web/src/search/realm-picker-choices.ts",
         "apps/web/src/features/pages/catalogue-directory.tsx",
-        "apps/web/src/features/pages/draft-book-sources.ts"
+        "apps/web/src/features/pages/draft-book-sources.ts",
+        "apps/web/src/features/pages/subject-candidate-actions.ts",
+        "apps/web/src/features/pages/public-subject-admission.ts",
+        "apps/web/src/features/pages/subject-return-path.ts",
+        "apps/web/src/features/pages/work-publication-line.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -4610,7 +4619,8 @@
         "apps/web/src/books/book-card.tsx",
         "apps/web/src/security/bounded-body.ts",
         "apps/web/src/content-editions/edition-format.ts",
-        "apps/web/src/kernel/anonymous-preview-fetch.ts"
+        "apps/web/src/kernel/anonymous-preview-fetch.ts",
+        "apps/web/src/subject/load-reader.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4961,14 +4971,12 @@
         "@rezics/distribution/fab",
         "@rezics/distribution/github",
         "@rezics/distribution/intake",
-        "@rezics/distribution/kernel",
         "@rezics/distribution/library",
         "@rezics/distribution/manifest",
         "@rezics/distribution/private",
         "@rezics/distribution/project"
       ],
       "allowedDependencies": [
-        "client",
         "distribution-artifacts",
         "distribution-published-artifact",
         "distribution-solver",
@@ -5557,6 +5565,7 @@
         "@rezics/client/account-key",
         "@rezics/client/automation",
         "@rezics/client/chapter-discovery",
+        "@rezics/client/distribution",
         "@rezics/client/collection-designation",
         "@rezics/client/book-transfer",
         "@rezics/client/read-next",
@@ -5588,6 +5597,8 @@
         "source-rating-contract",
         "definitions-compiler",
         "definitions-compiler-adapter",
+        "distribution",
+        "distribution-solver",
         "document",
         "editor-preferences",
         "filter",

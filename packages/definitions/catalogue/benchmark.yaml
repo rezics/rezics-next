@@ -73,6 +73,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:benchmarkVersions
       relation_order: date
       acyclic: true
@@ -85,6 +86,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position
       relation_group: membership
+      relation_facet: true
       inverse: rezics:inBenchmarkSuite
       relation_order: position
       acyclic: true

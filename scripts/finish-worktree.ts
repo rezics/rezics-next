@@ -14,6 +14,7 @@ import { BASELINE_PATH as BOUNDARY_BASELINE_PATH, reviewPublishedImports } from 
 import { publishedAcceptanceAdvice } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 import {
+  accountInstallationEntry,
   authWorkflowStartupInputs,
   serviceInstallerSelection,
 } from '../services/kernel/scripts/installation-inputs.ts';
@@ -95,6 +96,7 @@ function git(cwd: string, ...args: string[]): string {
 /** SQL versions omit the SDK's schema and the triggers Auth installs after launch. */
 export function publishedInstallerChanges(root: string, base: string, tip: string, files: Set<string>): string[] {
   const review = new Set<string>();
+  if (files.has(accountInstallationEntry)) review.add('Account installation entry');
   if (files.has('services/kernel/scripts/migration-versions.ts')) review.add('Platform shared selection');
   const common =
     files.has('package.json') || [...files].some((file) => file.startsWith('patches/') && file.endsWith('.patch'));

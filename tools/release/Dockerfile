@@ -18,6 +18,15 @@ export BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 test -s "$REYLO_CONFIG"
 bun --no-install tools/release/native-installation.ts
 bun --no-install services/auth/scripts/production.ts bindings >/dev/null
+# Account registers Reylo from its own entry before loading Kernel dependencies.
+bun --no-install -e '
+  const { loadAccountModules } = await import("./services/auth/scripts/production.ts");
+  const { auth, ...bindings } = await loadAccountModules();
+  if (![auth.createAuthHost, ...Object.values(bindings)].every(value => typeof value === "function"))
+    throw Error("Missing Account runtime factory");
+  const time = await import("./services/kernel/src/access/permission-time.sql");
+  if (typeof time.default.run !== "function") throw Error("Expected the Account Reylo SQL loader");
+'
 cd services/kernel
 bun --no-install node_modules/.bin/dbmate --version
 bun --no-install node_modules/.bin/dbos --version
@@ -34,6 +43,8 @@ bun --no-install -e '
   await import("./src/server.ts");
   await import("./src/http/kernel.ts");
   await import("./src/worker.ts");
+  // Main loads these bindings after filling its pools, even without OpenSearch.
+  (await import("./src/composition/search-native.ts")).composeSearchNativePorts();
 '
 SH
 

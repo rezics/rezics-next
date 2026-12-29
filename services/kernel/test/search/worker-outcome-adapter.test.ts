@@ -196,6 +196,7 @@ test('only search pauses: real semantic witnesses and source events converge, th
     const release = structuredClone(bundledRelease);
     release.catalogue = { id: 'https://example.test/outcome-adapter', version: '1' };
     release.types['schema:Book']!.facets = ['schema:author'];
+    delete release.types['schema:Book']!.cardFacetCount;
     release.filters = {};
     await bootstrapRelease(pool, release);
     const kernel = createKernel({

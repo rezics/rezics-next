@@ -58,6 +58,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:workInForm
       relation_order: name
   inScheme:
@@ -68,6 +69,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:schemeConcept
       relation_order: name
   broader:
@@ -78,6 +80,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: skos:narrower
       relation_order: name
       acyclic: true
@@ -88,6 +91,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:focusOf
       relation_order: name
   genre:
@@ -101,6 +105,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel sourceTagWeight sourceTagWeightMetric
       relation_group: classification
+      relation_facet: true
       inverse: rezics:workInGenre
       relation_order: name
   keywords:
@@ -112,6 +117,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel sourceTagWeight sourceTagWeightMetric
       relation_group: classification
+      relation_facet: true
       inverse: rezics:taggedSubject
       relation_order: name
   sourceTagWeight:
@@ -156,6 +162,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       qualifiers: startDate
       inverse: rezics:creativeWorkWithStatus
       relation_order: name
@@ -167,5 +174,6 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:closeMatchedBy
       relation_order: name

@@ -1,4 +1,5 @@
 import { candidateContext } from '../../catalogue/candidate-context';
+import { subjectReturnPathAllowed } from '../subject-return-path';
 
 /** Public route intent only; it never describes native advice, evidence or permission. */
 export type GraphPublicOrigin = {
@@ -26,23 +27,6 @@ const subjectUuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export const subjectDestination = new RegExp(
   `^/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)/subjects/${subjectUuid}/[^/?#]+(?:/([^/?#]+))?$`,
 );
-
-/** Path checks shared by public graph intent and the broader Subject return parser. */
-export function subjectReturnPathAllowed(value: string): boolean {
-  const rawPath = value.split(/[?#]/u, 1)[0] ?? '';
-  if (/%(?:2f|5c)/iu.test(rawPath)) return false;
-  try {
-    const decodedPath = decodeURIComponent(rawPath);
-    return !(
-      decodedPath.includes('\\') ||
-      /[\u0000-\u001f\u007f]/u.test(decodedPath) ||
-      decodedPath.split('/').some((segment) => segment === '.' || segment === '..') ||
-      /%(?:25|2e|2f|5c|0[0-9a-f]|1[0-9a-f]|7f)/iu.test(decodedPath)
-    );
-  } catch {
-    return false;
-  }
-}
 
 function validContext(value: string): boolean {
   return value === candidateContext || uuid.test(value);

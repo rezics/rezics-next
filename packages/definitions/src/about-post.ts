@@ -1,4 +1,5 @@
 import { canonicalLanguageKey } from './language.ts';
+import type { Release } from './portable.ts';
 
 export const ABOUT_POST = 'rezics:aboutPost';
 
@@ -58,4 +59,32 @@ export function aboutTranslations(rows: Iterable<{ candidate: string | null; sta
     translations.set(target.language, { ...target, candidate });
   }
   return translations;
+}
+
+/** Check the property in the release pinned to this Subject, including historical reads. */
+export function supportsSubjectAbout(type: string, release?: Partial<Pick<Release, 'types' | 'properties'>>) {
+  const fields = release?.types?.[type]?.properties;
+  const property = release?.properties?.[ABOUT_POST];
+  return (
+    Array.isArray(fields) &&
+    fields.includes(ABOUT_POST) &&
+    property?.datatype === 'monolingualtext' &&
+    property.multivalued === true
+  );
+}
+
+/** An unresolved choice, an invalid statement or an ambiguous language cannot supply an introduction. */
+export function subjectAboutTranslations(subject: {
+  resolution?: Record<string, unknown>;
+  statements: Record<string, readonly { id: string; property: { id: string; data_type: string } }[]>;
+}) {
+  if (subject.resolution?.[ABOUT_POST]) return;
+  const rows = subject.statements[ABOUT_POST];
+  if (!Array.isArray(rows) || !rows.length) return;
+  return aboutTranslations(
+    rows.map((row) => ({
+      candidate: row?.property?.id === ABOUT_POST && row.property.data_type === 'monolingualtext' ? row.id : null,
+      statement: row,
+    })),
+  );
 }

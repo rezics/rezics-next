@@ -35,7 +35,7 @@
     {
       "topic": "subjects",
       "name": "rezics-subjects",
-      "description": "Resolve a Subject by evidence, create a missing identity or propose a sourced Wiki statement.",
+      "description": "Search by tag and relation, read About articles, review files and packages or propose sourced facts.",
       "href": "/agents/skills/rezics-subjects/SKILL.md"
     },
     {

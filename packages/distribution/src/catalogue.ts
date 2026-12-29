@@ -1,5 +1,10 @@
 import { readNativeSpoilerLevel } from '@rezics/filter';
-import { catalogueFileLimits, catalogueFileSources, type CatalogueFileStatement } from './catalogue-files.ts';
+import {
+  catalogueFileIdentity,
+  catalogueFileLimits,
+  catalogueFileSources,
+  type CatalogueFileStatement,
+} from './catalogue-files.ts';
 import {
   solvePackages,
   type ExternalRequirement,
@@ -24,7 +29,7 @@ export type CatalogueRecord = {
 export type IncomingProperty = 'releaseOfPackage' | 'provides' | 'replacesPackage' | 'versionOfAsset';
 export type CatalogueSource = {
   /** A solve needs constraints. A manifest reopens selected records for their contents and listings. */
-  get: (id: string, purpose?: 'solve' | 'manifest') => Promise<CatalogueRecord | undefined>;
+  get: (id: string, purpose?: 'solve' | 'manifest' | 'files') => Promise<CatalogueRecord | undefined>;
   incoming: (id: string, property: IncomingProperty) => Promise<{ ids: string[]; partial: boolean }>;
 };
 export type CatalogueRequest = {
@@ -83,20 +88,23 @@ export function factValues(record: CatalogueRecord, property: string) {
 }
 
 const fileProperties = ['schema:contentUrl', 'schema:encodingFormat', 'wdt:P4092', 'wdt:P3575'];
+function fileFacts(record: CatalogueRecord) {
+  return fileProperties.flatMap((p) => selectedFacts(record, p));
+}
 export function locationsOf(record: CatalogueRecord) {
-  return catalogueFileSources(
-    record.type,
-    fileProperties.flatMap((p) => selectedFacts(record, p)),
-  );
+  return catalogueFileSources(record.type, fileFacts(record));
 }
 
 export function fileEvidence(record: CatalogueRecord) {
-  const locations = locationsOf(record);
+  const facts = fileFacts(record);
+  const locations = catalogueFileSources(record.type, facts);
+  const identity = locations.length ? undefined : catalogueFileIdentity(record.type, facts);
   return {
     id: record.id,
     type: record.type,
     label: record.label,
     revision: record.revision,
+    ...(identity && { identity }),
     locations: locations.slice(0, catalogueLimits.locations),
     partial:
       locations.length > catalogueLimits.locations || fileProperties.some((key) => record.incomplete?.includes(key)),
@@ -109,7 +117,7 @@ export async function readCatalogueFiles(source: CatalogueSource, record: Catalo
   const ids = [...new Set(factValues(record, 'rezics:hasFile'))];
   let partial = !!record.incomplete?.includes('rezics:hasFile') || ids.length > catalogueLimits.files;
   for (const id of ids.slice(0, catalogueLimits.files)) {
-    const file = await source.get(id);
+    const file = await source.get(id, 'files');
     if (
       !file ||
       file.id !== id ||

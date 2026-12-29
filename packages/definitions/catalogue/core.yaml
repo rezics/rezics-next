@@ -315,6 +315,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:operates
   clientOf:
     slot_uri: rezics:clientOf
@@ -324,6 +325,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:hasClient
   distributedOn:
     slot_uri: rezics:distributedOn
@@ -334,6 +336,7 @@ slots:
       datatype: wikibase-item
       qualifiers: market platformItemId purchaseUrl inLanguage
       relation_group: association
+      relation_facet: true
       inverse: rezics:distributes
       relation_slot_key: rezics:market
       relation_filter: rezics:market
@@ -367,6 +370,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position quantity note listSection creditedAs sameAs
       relation_group: derivation
+      relation_facet: true
       relation_order: position
       inverse: rezics:usedIn
   quantity:
@@ -384,6 +388,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: schema:containsPlace
       relation_order: name
   location:
@@ -394,6 +399,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: none
       relation_order: name
   startDate:
@@ -471,6 +477,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:groupFiles
       relation_order: name
   note:
@@ -492,6 +499,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position firstPart lastPart
       relation_group: membership
+      relation_facet: true
       inverse: rezics:storyArcOf
       relation_order: position
       acyclic: true
@@ -547,6 +555,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: derivation
+      relation_facet: true
       relation_order: name
   summaryOf:
     slot_uri: rezics:summaryOf
@@ -557,6 +566,7 @@ slots:
       datatype: wikibase-item
       inverse: rezics:summaryVersion
       relation_group: derivation
+      relation_facet: true
       relation_order: name
       acyclic: true
   sideStoryOf:
@@ -568,6 +578,7 @@ slots:
       datatype: wikibase-item
       inverse: rezics:sideStory
       relation_group: order
+      relation_facet: true
       relation_order: name
       acyclic: true
   sameCharacters:
@@ -579,6 +590,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: world
+      relation_facet: true
       relation_order: name
   sameSetting:
     slot_uri: rezics:sameSetting
@@ -589,6 +601,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: world
+      relation_facet: true
       relation_order: name
   alternativeSetting:
     slot_uri: rezics:alternativeSetting
@@ -599,6 +612,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: world
+      relation_facet: true
       relation_order: name
   alternativeVersion:
     slot_uri: rezics:alternativeVersion
@@ -609,6 +623,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: world
+      relation_facet: true
       relation_order: name
   collaborationWith:
     slot_uri: rezics:collaborationWith
@@ -621,6 +636,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: world
+      relation_facet: true
       relation_order: name
   stylisticallyComparableTo:
     slot_uri: rezics:stylisticallyComparableTo
@@ -637,6 +653,7 @@ slots:
       datatype: wikibase-item
       inverse: rezics:comparedWork
       relation_group: association
+      relation_facet: true
       relation_order: name
   bangumiRelatedTo:
     slot_uri: rezics:bangumiRelatedTo
@@ -650,6 +667,7 @@ slots:
       datatype: wikibase-item
       inverse: rezics:bangumiRelatedFrom
       relation_group: association
+      relation_facet: true
       relation_order: name
   artbookCounterpart:
     slot_uri: rezics:artbookCounterpart
@@ -662,6 +680,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: association
+      relation_facet: true
       relation_order: name
   editionCounterpart:
     slot_uri: rezics:editionCounterpart
@@ -672,6 +691,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: derivation
+      relation_facet: true
       relation_order: name
   bangumiLegacyVersion:
     slot_uri: rezics:bangumiLegacyVersion
@@ -685,6 +705,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: derivation
+      relation_facet: true
       relation_order: name
   expansionCounterpart:
     slot_uri: rezics:expansionCounterpart
@@ -698,6 +719,7 @@ slots:
       datatype: wikibase-item
       symmetric: true
       relation_group: derivation
+      relation_facet: true
       relation_order: name
   alternateName:
     slot_uri: schema:alternateName
@@ -741,6 +763,7 @@ slots:
       datatype: wikibase-item
       qualifiers: pagination chapterLocator timecode spoilerLevel
       relation_group: association
+      relation_facet: true
       inverse: rezics:citedBy
       relation_order: name
   pagination:
@@ -783,6 +806,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: association
+      relation_facet: true
       inverse: none
       relation_order: name
   furtherReadingUrl:
@@ -858,6 +882,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole openLibraryId bangumiPersonId vndbId sameAs appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:authorOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -926,6 +951,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: world
+      relation_facet: true
       inverse: rezics:settingOf
       relation_order: name
   awardReceived:
@@ -939,6 +965,7 @@ slots:
       datatype: wikibase-item
       qualifiers: pointInTime
       relation_group: association
+      relation_facet: true
       inverse: rezics:awardedTo
       relation_order: name
   pointInTime:
@@ -1037,6 +1064,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:illustratorOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1053,6 +1081,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:directorOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1069,6 +1098,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:musicByOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1085,6 +1115,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:animatorOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1101,6 +1132,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:editorOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1117,6 +1149,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:lyricistOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1133,6 +1166,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:producerOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1149,6 +1183,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:productionCompanyOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1165,6 +1200,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:screenwriterOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1181,6 +1217,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:developerOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1195,6 +1232,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:maintainerOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1209,6 +1247,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole characterRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:castMemberOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1235,6 +1274,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole characterRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:voiceActorOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1252,6 +1292,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:contributorOf
       relation_slot_key: wdt:P3831
       relation_order: position
@@ -1290,6 +1331,7 @@ slots:
       datatype: wikibase-item
       qualifiers: detailedRole creditedAs spoilerLevel appliesToPart appearanceAge position
       relation_group: appearance
+      relation_facet: true
       inverse: rezics:appearsIn
       relation_order: name
       relation_filter: [wdt:P3831, wdt:P518]
@@ -1324,6 +1366,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position
       relation_group: membership
+      relation_facet: true
       inverse: rezics:seriesMember
       relation_order: position
       acyclic: true
@@ -1339,6 +1382,7 @@ slots:
       datatype: wikibase-item
       qualifiers: inLanguage
       relation_group: derivation
+      relation_facet: true
       inverse: none
       relation_order: name
 
@@ -1353,6 +1397,7 @@ slots:
       datatype: wikibase-item
       qualifiers: startDate endDate
       relation_group: classification
+      relation_facet: true
       inverse: none
       relation_order: name
   knowsLanguage:
@@ -1363,6 +1408,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: none
       relation_order: name
   parentOrganization:
@@ -1376,6 +1422,7 @@ slots:
       datatype: wikibase-item
       qualifiers: startDate endDate
       relation_group: association
+      relation_facet: true
       inverse: rezics:hasSubsidiary
       relation_order: name
       acyclic: true
@@ -1390,6 +1437,7 @@ slots:
       datatype: wikibase-item
       qualifiers: startDate endDate
       relation_group: order
+      relation_facet: true
       inverse: rezics:replacedBy
       relation_order: name
       acyclic: true
@@ -1404,6 +1452,7 @@ slots:
       datatype: wikibase-item
       qualifiers: startDate endDate
       relation_group: order
+      relation_facet: true
       inverse: rezics:replaces
       relation_order: name
       acyclic: true

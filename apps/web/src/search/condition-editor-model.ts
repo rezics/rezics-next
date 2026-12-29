@@ -42,6 +42,9 @@ export function conditionMetadata(
           labels: definition.labels ?? {},
           bases: definition.bases ?? [],
           facets: definition.facets ?? [],
+          ...(definition.properties && definition.bases?.some((base) => release.types[base]?.facets?.length)
+            ? { properties: definition.properties }
+            : {}),
         },
       ]),
     ),

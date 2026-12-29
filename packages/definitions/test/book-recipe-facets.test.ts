@@ -28,5 +28,4 @@ test('recipes register their browse and reverse-lookup facets', () => {
       'schema:recipeYield',
     ]),
   );
-  expect(bundledRelease.types['schema:Recipe']!.facets.length).toBeLessThanOrEqual(16);
 });

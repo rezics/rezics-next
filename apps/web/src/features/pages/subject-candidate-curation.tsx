@@ -4,7 +4,7 @@ import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { csrfHeaders } from '../../session/browser-state';
-import { confirmSubjectCandidate, readSubjectCandidates } from './curate-actions';
+import { confirmSubjectCandidate, readSubjectCandidates } from './subject-candidate-actions';
 import { ownContribution } from '../catalogue/own-contribution';
 import { CandidateReview, CandidateReviewEntry, CandidateReviewPanel } from '../../subject/candidate-review';
 import { sessionQuery, useSession } from '../../session/query';

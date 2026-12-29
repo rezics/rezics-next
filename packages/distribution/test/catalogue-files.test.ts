@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { catalogueFileSources, type CatalogueFileStatement } from '../src/catalogue-files.ts';
+import { catalogueFileIdentity, catalogueFileSources, type CatalogueFileStatement } from '../src/catalogue-files.ts';
 
 const hash = 'a'.repeat(64);
 const github = 'https://github.com/example/harbour/releases/download/v1.0/lantern.glb';
@@ -55,4 +55,12 @@ test('conflicting or imprecise evidence never forms a verified mirror set', () =
       location('https://github.com/example/harbour'),
     ]),
   ).toEqual([]);
+});
+
+test('an embedded file can prove byte identity without acquiring a download URL from its package', () => {
+  const claims = [checksum, size('+31')];
+  expect(catalogueFileSources('schema:MediaObject', claims)).toEqual([]);
+  expect(catalogueFileIdentity('schema:MediaObject', claims)).toEqual({ status: 'complete', sha256: hash, size: 31 });
+  expect(catalogueFileIdentity('schema:MediaObject', [...claims, size('+32')])).toEqual({ status: 'ambiguous' });
+  expect(catalogueFileIdentity('rezics:Package', claims)).toBeUndefined();
 });

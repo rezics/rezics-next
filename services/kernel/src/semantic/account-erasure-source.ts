@@ -26,7 +26,8 @@ import {
 } from './identity-core/index.ts';
 import type { IdentityMapping } from './identity-adapters/identity-epoch-contract.ts';
 import { identitySourceSupportJob } from './identity-source-support-scope.ts';
-import { refreshSemanticErasureSourceRecord, SEMANTIC_ERASURE_PROGRESS } from './account-erasure.ts';
+import { refreshSemanticErasureSourceRecord, semanticErasureProgressEvents } from './account-erasure.ts';
+import { subjectErasureSourceAdvanced } from './account-erasure-source-progress.ts';
 import { readSemanticSourceDisposition, recordSemanticSourceCommit } from './erasure-producer.ts';
 import type {
   PublicFilterCost,
@@ -124,7 +125,6 @@ const platform = {
   basis: { clientId: 'internal-semantic-erasure-source', requestedBy: null },
 } as const;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const events = (accountId: string) => [{ type: SEMANTIC_ERASURE_PROGRESS, subject: accountId, data: { accountId } }];
 const zeroCost = () => ({
   inputKeys: 0,
   candidates: 0,
@@ -996,7 +996,10 @@ function sourceFactory(
               }
               // The held record is an exact native disposition, not permission to read a terminal's body.
               hold(tx, next.source_partition, output);
-              return { value: { ready: true as const, record: output }, events: events(barrier.accountId) };
+              return {
+                value: { ready: true as const, record: output },
+                events: semanticErasureProgressEvents(barrier.accountId),
+              };
             });
             if (!held.value.ready) {
               if ('stale' in held.value) await refresh();
@@ -1014,7 +1017,10 @@ function sourceFactory(
                 const output = await observeOriginal(tx, originalHome);
                 if (!output) return noEffect({ ready: false as const, record: null });
                 hold(tx, originalHome, output);
-                return { value: { ready: true as const, record: output }, events: events(barrier.accountId) };
+                return {
+                  value: { ready: true as const, record: output },
+                  events: semanticErasureProgressEvents(barrier.accountId),
+                };
               });
               if (!sourceHeld.value.ready) return pendingPage(budget);
             }
@@ -1069,7 +1075,7 @@ function sourceFactory(
                   [sourceHome, id, barrier.accountId, barrier.version, barrier.at, transactionId],
                 );
               });
-              return { value: true, events: events(barrier.accountId) };
+              return subjectErasureSourceAdvanced(barrier.accountId);
             });
             if (!held.value) return pendingPage(budget);
             custody = roleCustody = { epoch: held.epoch, position: held.position, transactionId: held.transactionId };
@@ -1182,7 +1188,7 @@ function sourceFactory(
                 [barrier.accountRoute, barrier.accountId, transactionId, id],
               );
             });
-            return { value: true, events: events(barrier.accountId) };
+            return subjectErasureSourceAdvanced(barrier.accountId);
           });
           if (!accepted.value) return pendingPage(budget);
           const records = record ? [record] : [];

@@ -1,4 +1,4 @@
-import { commandAssignment } from './assignment.ts';
+import { writeBasisRequestedBy } from '../access/command-attribution.ts';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { hasSubjectOpening, subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
 export { bindSubjectOpening } from './subject-opening.ts';
@@ -1304,7 +1304,7 @@ async function executeCommand<T>(
                 ? {
                     principal: options.principal,
                     clientId: basis.clientId,
-                    requestedBy: commandAssignment(attempt!) ?? basis.requestedBy,
+                    requestedBy: writeBasisRequestedBy(attempt!),
                   }
                 : null,
               receipt: jsonParameter(receipt),

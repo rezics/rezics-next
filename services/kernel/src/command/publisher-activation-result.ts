@@ -11,6 +11,14 @@ import type { CatalogueMechanicalInput, CatalogueMechanicalResult } from '../sem
 type ActivationInput = Extract<CatalogueMechanicalInput, { phase: 'activation-step' }>;
 type ActivationResult = Extract<CatalogueMechanicalResult, { phase: 'activation-step' }>;
 
+/** Coordination needs only the result bound and identity of an activation input. */
+export type PublisherActivationSelection = Readonly<{
+  CATALOGUE_MECHANICAL_REPRESENTATION: Pick<typeof CATALOGUE_MECHANICAL_REPRESENTATION, 'resultBytes'>;
+  catalogueMechanicalSelection: (
+    input: ActivationInput,
+  ) => Pick<ReturnType<typeof catalogueMechanicalSelection>, 'originalKey' | 'inputDigest'>;
+}>;
+
 function refuse(): never {
   throw new TypeError('Invalid publisher activation coordination result');
 }

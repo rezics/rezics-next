@@ -50,7 +50,15 @@ export type ConditionMetadataFilter =
 
 export type ConditionMetadata = {
   digest?: string;
-  types: Record<string, { labels?: Record<string, string>; bases?: readonly string[]; facets?: readonly string[] }>;
+  types: Record<
+    string,
+    {
+      labels?: Record<string, string>;
+      bases?: readonly string[];
+      properties?: readonly string[];
+      facets?: readonly string[];
+    }
+  >;
   properties: Record<
     string,
     {

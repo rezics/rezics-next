@@ -1,4 +1,4 @@
-import { subjectIdPattern } from '@rezics/distribution/kernel';
+import { subjectIdPattern } from '@rezics/client/distribution';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient } from '../../kernel/client';

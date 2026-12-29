@@ -20,9 +20,10 @@ worker; recovery identifies the original observation by bootstrap and snapshot k
 
 Catalogue publication enrolls the physical `name_sort` field. The experimental worker setting
 `KERNEL_SEARCH_CATALOGUE_PROPERTIES` is absent by default. It accepts one to eight distinct comma-separated
-property IDs. The [Subject publisher](../../search/public-runtime.ts) sorts this set and admits only quantities and
-relation facets supported by the current release. The resulting list belongs to the immutable publication
-definition. The compiler and Source binding both reject an unsupported, duplicate or unordered list, or an
+property IDs. The [Subject publisher](../../search/public-runtime.ts) sorts this set. The current release admits
+quantities, relation facets and patterned string codes declared as Type facets. This includes file formats
+and checksums when declared. Qualifier-only codes and URLs stay out. The resulting list belongs to the
+immutable publication definition. The compiler and Source binding both reject an unsupported, duplicate or unordered list, or an
 attempt to add it to a filtered capture. A change to the setting does not alter an active publication.
 
 Readers still have their own predicate, snapshot, order and disclosure checks. Only a matching release, generation

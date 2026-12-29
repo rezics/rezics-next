@@ -116,7 +116,8 @@ export interface AgentOptions {
 export interface AgentContext {
   kernel(): KernelClient;
   account(): string;
-  describe(name: string): AgentTool['spec'] & { access: Access };
+  describe(name: string): AgentTool['spec'] & { access: Access; operations?: readonly string[] };
+  toolsFor(operationId: string): readonly string[];
 }
 
 export function tool<T extends TSchema>(
@@ -124,9 +125,10 @@ export function tool<T extends TSchema>(
   description: string,
   inputSchema: T,
   invoke: (input: Static<T>) => unknown,
-  access: Access = 'read',
+  policy: Access | { access: Access; operations: readonly string[] } = 'read',
   effect?: 'read' | 'replace',
 ) {
+  const { access, operations } = typeof policy === 'string' ? { access: policy, operations: [] } : policy;
   const spec = {
     name,
     description,
@@ -140,6 +142,7 @@ export function tool<T extends TSchema>(
   return {
     spec,
     access,
+    operations,
     async call(input: unknown) {
       if (!Value.Check(inputSchema, input)) {
         // Point to the contract, never reflect a supplied value, property name or source text.
@@ -217,6 +220,7 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     throw new AgentError('Choose read, draft or publish access.');
   const client = origin ? connect(origin, options) : undefined;
   const allowed = new Map<string, AgentTool>();
+  const byOperation = new Map<string, string[]>();
   function lookup(name: string) {
     const entry = allowed.get(name);
     if (!entry) throw new AgentError('Unknown or disabled tool.', { code: 'tool_unavailable', next: 'list_tools' });
@@ -232,8 +236,11 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
       return accountId;
     },
     describe(name) {
-      const { spec, access } = lookup(name);
-      return { ...spec, access };
+      const { spec, access, operations } = lookup(name);
+      return { ...spec, access, ...(operations.length && { operations: [...operations] }) };
+    },
+    toolsFor(operationId) {
+      return byOperation.get(operationId) ?? [];
     },
   };
   function enabled(level: Access) {
@@ -249,6 +256,11 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     if (!enabled(entry.access)) continue;
     if (allowed.has(entry.spec.name)) throw new AgentError('Duplicate tool name.');
     allowed.set(entry.spec.name, entry);
+    for (const operation of entry.operations) {
+      const names = byOperation.get(operation) ?? [];
+      names.push(entry.spec.name);
+      byOperation.set(operation, names);
+    }
   }
   return {
     tools: [...allowed.values()].map((entry) => entry.spec),

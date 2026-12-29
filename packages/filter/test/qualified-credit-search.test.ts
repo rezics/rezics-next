@@ -106,3 +106,17 @@ test('inverse relations select released source facets independently of candidate
   retired.types['schema:Movie']!.facets = [];
   expect(() => admitFilter(filter, retired, { inverse: true })).toThrow();
 });
+
+test('a membership declaring spoilers honors the same threshold as a classification', () => {
+  const property = 'rezics:softwarePart';
+  const holder = 'schema:SoftwareApplication';
+  const current = {
+    types: { [holder]: { facets: [property] } },
+    properties: {
+      ...release.properties,
+      [property]: { datatype: 'wikibase-item', qualifiers: [spoiler], relation: { group: 'membership' } },
+    },
+  };
+  const filter = parseFilter({ statement: { property, in: [id] } });
+  expect(admitFilter(filter, current, { spoilerThreshold: 0 })).toEqual(leaf(property, ['0']));
+});

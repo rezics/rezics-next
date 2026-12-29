@@ -1,11 +1,11 @@
 import type { VerificationConfig } from '../report/contract/contribution-actions';
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { subjectAboutTranslations } from '@rezics/definitions/about-post';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
 import { readDocumentMentions } from '../kernel/mentions';
 import { isPlatformClosedError } from '../kernel/platform-closed';
-import { subjectAboutTranslations } from '../subject/about-selection';
 import { compareReply, currentReplyId, type AnswerChange } from './answer-change';
 import { threadTitle } from './thread-href';
 import { isPublicationScopeId } from './publication-scope';

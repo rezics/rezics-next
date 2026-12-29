@@ -83,6 +83,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:modelsInFamily
       relation_order: date
       acyclic: true
@@ -93,6 +94,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:aiModelReleases
       relation_order: date
       acyclic: true

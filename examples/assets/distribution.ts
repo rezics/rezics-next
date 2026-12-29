@@ -9,7 +9,7 @@ import {
   readCatalogueFiles,
   type CatalogueRequest,
 } from '../../packages/distribution/src/catalogue.ts';
-import { kernelCatalogue, subjectIdPattern } from '../../packages/distribution/src/kernel.ts';
+import { kernelCatalogue, subjectIdPattern } from '@rezics/client/distribution';
 import { distributionManifest } from '../../packages/distribution/src/manifest.ts';
 import { solvePackages, type PackageLock } from '../../packages/distribution/src/solver.ts';
 import { downloadVerifiedBytes, groupArtifacts } from '../../packages/distribution/src/artifacts.ts';
@@ -86,7 +86,7 @@ async function plan() {
   if (args.files) {
     if (ids.length !== 1 || args.present || args.locked || args.replacements || args.optional || args.manifest)
       throw new Error('Choose one file, asset or package Subject without solver options.');
-    const item = await reader.get(ids[0]!);
+    const item = await reader.get(ids[0]!, 'files');
     if (!item) throw new Error('Subject unavailable.');
     const evidence = await readCatalogueFiles(reader, item);
     if (!args.output && !args.sha256 && !args.source) return evidence;

@@ -61,6 +61,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:publicationContains
       relation_order: name
       acyclic: true

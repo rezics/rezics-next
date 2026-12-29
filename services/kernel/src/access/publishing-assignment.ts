@@ -1,4 +1,4 @@
-import type { CommandAttempt } from './command.ts';
+import type { CommandAttempt } from '../command/command.ts';
 
 /** Written only by a successful scoped authorization. This is provenance for
  * the commit fence, never an authentication input or a change of receipt owner. */

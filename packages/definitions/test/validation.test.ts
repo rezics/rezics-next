@@ -1,7 +1,15 @@
 import { expect, test } from 'bun:test';
 import { Compile } from 'typebox/schema';
 import schema from '../schema/release.json';
-import { DATA_TYPES, RELEASE_FORMAT, validateRelease, valueSchema, type DataType, type Release } from '../src/index.ts';
+import {
+  DATA_TYPES,
+  RELEASE_FORMAT,
+  RELEASE_LIMITS,
+  validateRelease,
+  valueSchema,
+  type DataType,
+  type Release,
+} from '../src/index.ts';
 
 function fixture(datatype: DataType = 'string'): Release {
   return {
@@ -51,7 +59,7 @@ test('collections and canonical UTF-8 size are bounded before validation', () =>
   for (let i = 0; i < 4097; i++) properties.properties[`ex:p${i}`] = properties.properties['ex:p']!;
   expect(validateRelease(properties)).toEqual([{ pointer: '/properties', code: 'limit' }]);
   const type = fixture();
-  type.types['ex:T']!.properties = Array.from({ length: 97 }, (_, i) => `ex:p${i}`);
+  type.types['ex:T']!.properties = Array.from({ length: RELEASE_LIMITS.propertiesPerType + 1 }, (_, i) => `ex:p${i}`);
   expect(validateRelease(type)).toEqual([{ pointer: '/types/ex:T/properties', code: 'limit' }]);
   const size = fixture();
   size.generator.name = '界'.repeat(1_400_000);
@@ -111,19 +119,19 @@ test('bases are CURIEs and facets are registered facetable properties', () => {
   duplicate.types['ex:T']!.facets = ['ex:p', 'ex:p'];
   expect(validateRelease(duplicate)).toEqual([{ pointer: '/types/ex:T/facets', code: 'invalid' }]);
 
+  const card = fixture('quantity');
+  card.types['ex:T']!.cardFacetCount = 1;
+  expect(validateRelease(card)).toEqual([{ pointer: '/types/ex:T/cardFacetCount', code: 'invalid' }]);
+
   const crowded = fixture('quantity');
-  for (let index = 0; index < 17; index++) {
-    const name = `p${String(index).padStart(2, '0')}`;
+  for (let index = 0; index <= RELEASE_LIMITS.facetsPerType; index++) {
+    if (index === RELEASE_LIMITS.facetsPerType) expect(validateRelease(crowded)).toEqual([]);
+    const name = `p${String(index).padStart(3, '0')}`;
     const key = `ex:${name}`;
     crowded.properties[key] = { ...crowded.properties['ex:p']!, iri: `https://example.org/${name}` };
     crowded.types['ex:T']!.properties.push(key);
     crowded.types['ex:T']!.facets.push(key);
   }
-  expect(validateRelease(crowded)).toEqual([]);
-  const last = 'ex:p17';
-  crowded.properties[last] = { ...crowded.properties['ex:p']!, iri: 'https://example.org/p17' };
-  crowded.types['ex:T']!.properties.push(last);
-  crowded.types['ex:T']!.facets.push(last);
   expect(validateRelease(crowded)).toEqual([{ pointer: '/types/ex:T/facets', code: 'limit' }]);
 
   const missing = fixture() as Release & { types: Record<string, Record<string, unknown>> };

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createKernelClient, type SubjectLinksResponse } from '@rezics/client';
 import { readPackagePlan } from '@rezics/distribution/catalogue';
-import { kernelCatalogue } from '@rezics/distribution/kernel';
+import { kernelCatalogue } from '@rezics/client/distribution';
 import { distributionManifest } from '@rezics/distribution/manifest';
 import { planReads, platformRegistry, type CompositionDocument, type View } from '@rezics/composition';
 import {

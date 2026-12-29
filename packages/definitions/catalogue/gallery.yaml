@@ -26,6 +26,7 @@ slots:
       datatype: wikibase-item
       qualifiers: galleryVideoPurpose galleryCaption galleryCredit position listingPart spoilerLevel
       relation_group: membership
+      relation_facet: true
       inverse: rezics:videoInGallery
       relation_order: position
       relation_slot_key: wdt:P642
