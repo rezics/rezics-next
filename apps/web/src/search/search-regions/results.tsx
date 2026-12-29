@@ -19,7 +19,8 @@ import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
 import { OriginalOpeningDialog } from '../original-opening-dialog';
 import {
-  BookFamilyAction,
+  BookRecoveryAction,
+  bookWithoutCharactersHref,
   originalOpeningTitle,
   bookClosedSearchHref,
   bookIsbnLookupHref,
@@ -85,6 +86,7 @@ export type SearchResultsRegionProps = {
   criteriaToolbar?:
     | {
         filters: ReactNode;
+        quick?: ReactNode;
         edit: (dismiss?: (then: () => void) => void) => ReactNode;
         feed: ReactNode;
         bookTagNames?: Labels | undefined;
@@ -224,9 +226,13 @@ export function SearchResultsRegion({
       {m.books_catalogue_isbn({}, options)}
     </a>
   );
+  const withoutCharacters =
+    standalone && !fixedSearch && missed && executedState && !pendingWindow
+      ? bookWithoutCharactersHref(executedState, hrefFor)
+      : undefined;
   const bookRecoveryHref =
     missed && executedState
-      ? bookZeroResultsHref(executedState, hrefFor)
+      ? (withoutCharacters ?? bookZeroResultsHref(executedState, hrefFor))
       : standalone && !subjectRestricted && !invalid && executedState && data?.recovery?.status === 'closed'
         ? bookClosedSearchHref(executedState, hrefFor)
         : undefined;
@@ -259,7 +265,12 @@ export function SearchResultsRegion({
               {m.search_recover_spelling({}, options)}
             </Button>
           )}
-          <BookFamilyAction href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
+          <BookRecoveryAction
+            href={bookRecoveryHref}
+            locale={locale}
+            onNavigate={onNavigate}
+            removeCharacters={!!withoutCharacters}
+          />
         </div>
       </div>
     ) : undefined);
@@ -406,6 +417,7 @@ export function SearchResultsRegion({
           }
         />
       )}
+      {criteriaToolbar?.quick}
       {!fixedSearch && !unavailableOrder && retryState?.ratingPopulation && data?.ratingReadiness && (
         <RatingReadinessMessage
           readiness={data.ratingReadiness}

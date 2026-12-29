@@ -1,4 +1,6 @@
 import { isBookCount } from '../../subject/book-count-properties';
+import { bookCharacterBandLabel } from '../../subject/book-character-choices';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { ClientOnly } from '@tanstack/react-router';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronDown } from 'lucide-react';
@@ -227,8 +229,21 @@ export function SearchCriteria({
 }: CriteriaProps & { confirmation?: boolean }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const book = bookTagNames && !searchRequiresCurrentReader(state) && bookCriteriaType(state);
-  const tags = bookConditions(book === 'schema:Book' ? state.condition : undefined).tags;
+  const { tags, bands, bandClause } = bookConditions(book === 'schema:Book' ? state.condition : undefined, {
+    lengths: true,
+  });
   const tagLabel = bookTagNames && tagLabels(tags, bookTagNames, options);
+  const clauseLabels = new Map<DiscoveryFilterDocument, string>();
+  if (tagLabel) for (const tag of tags) clauseLabels.set(tag.clause, tagLabel(tag));
+  if (bands && bandClause) {
+    const choices = new Intl.ListFormat(options.locale, { type: 'disjunction' });
+    clauseLabels.set(
+      bandClause,
+      m.search_book_characters({}, options) +
+        ' ' +
+        choices.format(bands.map((band) => bookCharacterBandLabel(band, options.locale))),
+    );
+  }
   const unitMessages = {
     missing: () => m.search_quantity_unit_missing({}, options),
     unitless: () => m.search_quantity_unitless_count({}, options),
@@ -273,7 +288,7 @@ export function SearchCriteria({
     );
   };
   const presentation: PredicatePresentation = {
-    ...(tagLabel && { clauseLabels: new Map(tags.map((tag) => [tag.clause, tagLabel(tag)])) }),
+    clauseLabels,
     property: propertyName,
     catalogueType,
     discoveryType,

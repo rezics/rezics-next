@@ -1,5 +1,13 @@
-import { bookCountProperties, isBookCount } from '../subject/book-count-properties';
-import { createFilterConstruction, type FilterDocument, type FilterRange } from '@rezics/filter';
+import { bookCharacters, bookCountProperties, isBookCount } from '../subject/book-count-properties';
+import {
+  bookCharacterFilter,
+  createFilterConstruction,
+  readBookCharacterBands,
+  walkDiscoveryFilter,
+  type BookCharacterBand,
+  type FilterDocument,
+  type FilterRange,
+} from '@rezics/filter';
 import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import type { ConditionMetadata } from './contracts/condition-metadata';
 import type { CatalogueSearchPage } from './discovery';
@@ -89,9 +97,9 @@ export function plainBookSearch(state: SearchLoaderDeps): SearchLoaderDeps | und
     return;
   const counts = Object.entries(ranges ?? {});
   if (counts.some(([key, range]) => !isBookCount(key) || !isBookCountRange(range))) return;
-  const selection = bookConditions(condition);
-  if (condition && (!selection.tags.length || selection.other)) return;
-  if (counts.length || selection.tags.length) return plain;
+  const selection = bookConditions(condition, { lengths: true });
+  if (condition && ((!selection.tags.length && !selection.bands) || selection.other)) return;
+  if (counts.length || selection.tags.length || selection.bands) return plain;
 }
 
 export type BookTag = {
@@ -128,8 +136,18 @@ function conjunction(clauses: readonly FilterDocument[]): FilterDocument | undef
 }
 
 /** A direct child of AND can be removed independently. Never distribute across OR, NOT or a saved reference. */
-export function bookConditions(condition: FilterDocument | undefined) {
+export function bookConditions(condition: FilterDocument | undefined, options?: { lengths: boolean }) {
   const clauses = condition ? ('and' in condition ? condition.and : [condition]) : [];
+  const lengths = options?.lengths
+    ? clauses.filter((clause) =>
+        Array.from(walkDiscoveryFilter(clause)).some(
+          (node) => 'statement' in node && node.statement.property === bookCharacters,
+        ),
+      )
+    : [];
+  // More than one independent range or a nested expression stays in the condition editor.
+  const bands = lengths.length === 1 ? readBookCharacterBands(lengths[0]) : undefined;
+  const bandIndex = bands ? clauses.indexOf(lengths[0]!) : -1;
   const tags = clauses.flatMap((clause, index) => {
     const tag = bookTag(clause);
     return tag ? [{ ...tag, index, clause }] : [];
@@ -142,14 +160,23 @@ export function bookConditions(condition: FilterDocument | undefined) {
     const entries = matches(tag);
     return entries.every((entry) => entry.excluded === entries[0]?.excluded) ? entries[0] : undefined;
   };
+  const isChoice = (clause: FilterDocument, index: number) => index === bandIndex || !!bookTag(clause);
   return {
     tags,
     matching,
-    other: conjunction(clauses.filter((clause) => !bookTag(clause))),
+    bands,
+    bandClause: bands ? lengths[0] : undefined,
+    advancedLength: lengths.length > 0 && !bands,
+    other: conjunction(clauses.filter((clause, index) => !isChoice(clause, index))),
+    onlyChoices: conjunction(clauses.filter(isChoice)),
+    withBands(next: readonly BookCharacterBand[]) {
+      const group = bookCharacterFilter(next);
+      if (bandIndex < 0) return group ? conjunction([...clauses, group]) : condition;
+      return conjunction(clauses.flatMap((clause, index) => (index === bandIndex ? (group ? [group] : []) : [clause])));
+    },
     without(index: number) {
       return conjunction(clauses.filter((_, at) => at !== index));
     },
-    onlyTags: conjunction(tags.map(({ clause }) => clause)),
     add(tag: BookTag): FilterDocument {
       const leaf = {
         statement: {

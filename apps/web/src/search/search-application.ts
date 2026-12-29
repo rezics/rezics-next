@@ -352,7 +352,7 @@ async function assemblePage(
   const selectedSemanticKinds =
     release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
   // A multi-Type refinement should carry the same bounded card facts as the single-Type entrance.
-  const selectedTypes = bookRequest?.filter.type.in ?? data.facetValues.type;
+  const selectedTypes = bookRequest ? (bookRequest.filter.type?.in ?? ['schema:Book']) : data.facetValues.type;
   const refinedTypes =
     release && selectedTypes?.length
       ? selectedTypes.filter((kind) => allowedType(release, kind))
@@ -444,7 +444,9 @@ async function assemblePage(
   const discovery = outcome && 'discovery' in outcome ? outcome.discovery : undefined;
   // A successful exact catalogue read is Subject-only. Expose its released fields for on-demand
   // refinement without an extra read on entry or inferring coverage for mixed discovery.
-  const bookCatalogue = Boolean(bookRequest && result && refinedTypes?.length === bookRequest.filter.type.in.length);
+  const bookCatalogue = Boolean(
+    bookRequest && result && selectedTypes?.length && refinedTypes?.length === selectedTypes.length,
+  );
   const executedFilter = bookRequest?.filter ?? body?.filter;
   const applicability =
     discovery?.status === 'ready'

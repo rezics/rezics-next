@@ -211,6 +211,7 @@ export const NinthTag: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
     await userEvent.click(filters);
+    await userEvent.click(await page.findByText(m.search_book_precision(), { selector: 'summary' }));
     const minimum = await page.findByRole('textbox', { name: m.search_book_words() + ' · ' + m.search_book_min() });
     await userEvent.type(minimum, '250');
     const book = within(minimum.closest<HTMLElement>('[data-book-criteria]')!);

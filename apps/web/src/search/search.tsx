@@ -1,4 +1,5 @@
-import { isBookCount } from '../subject/book-count-properties';
+import { bookCharacters, isBookCount } from '../subject/book-count-properties';
+import { BookCharacterChoices, bookCharacterBandLabel } from '../subject/book-character-choices';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Menu } from '@rezics/ui/menu';
 import { useSearchLibraryActionHost } from './library-action-port';
@@ -79,6 +80,7 @@ import { BookCatalogueNavigation } from './book-catalogue-navigation';
 
 import {
   bookCatalogueSelection,
+  catalogueCharacterBands,
   discoveryRequest,
   isBookCatalogueSearch,
   realmSearchRequest,
@@ -152,7 +154,13 @@ import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
 import { presetText, releasedPresetName } from './condition-preset-model';
 import { appliedFilterExpression } from './search-context/predicate';
-import { FILTER_LIMITS, type DiscoveryFilterDocument } from '@rezics/filter';
+import {
+  FILTER_LIMITS,
+  bookCharacterFilter,
+  readBookCharacterBands,
+  type BookCharacterBand,
+  type DiscoveryFilterDocument,
+} from '@rezics/filter';
 import { conditionConceptSuggestionFilter } from './condition-targets';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
@@ -386,6 +394,24 @@ function readPageRefinement(
 function catalogueControls(page: SearchPageData | undefined): SearchPageData | undefined {
   const state = page?.queryState;
   if (!page || !state || (!state.condition && !state.filter)) return page;
+  // A shared Subject search carries its type and lengths together. Restore editable choices
+  // only when the whole predicate is represented. Leave partial matches in the full editor.
+  const bands = catalogueCharacterBands(state);
+  if (bands && (!bookCriteriaType(state) || state.filter)) {
+    const type = 'schema:Book';
+    const condition = state.ranges?.[bookCharacters] ? undefined : bookCharacterFilter(bands);
+    return {
+      ...page,
+      type,
+      condition,
+      typeLabels:
+        page.conditionMetadata?.types[type]?.labels ??
+        page.typeChoices.find((choice) => choice.id === type)?.labels ??
+        {},
+      queryState: { ...state, type, filter: undefined, condition, facets: {} },
+      selectedFacets: {},
+    };
+  }
   const types = bookCatalogueSelection(state);
   if (!types) return page;
   const { condition: _condition, ...rest } = page;
@@ -723,7 +749,9 @@ export function SearchPage({
   const bookType = publicCatalogue ? bookCriteriaType(committedState) : undefined;
   const plainBook =
     standalone && bookType && data?.recovery?.status === 'closed' ? plainBookSearch(committedState) : undefined;
-  const appliedBookTags = bookConditions(bookType === 'schema:Book' ? committedState.condition : undefined);
+  const appliedBook = bookConditions(bookType === 'schema:Book' ? committedState.condition : undefined, {
+    lengths: true,
+  });
   const fields =
     publicCatalogue &&
     statementRefinementAvailable &&
@@ -825,6 +853,40 @@ export function SearchPage({
   }
   // A prior removal in More filters must not erase one of the four newly chosen bounds.
   if (draft.grid && dimensions) Object.assign(draftRanges, dimensions.ranges);
+  const draftBook = bookConditions(draft.condition, { lengths: true });
+  const characterRange = draftRanges[bookCharacters];
+  const exactBand =
+    characterRange &&
+    readBookCharacterBands({
+      statement: { property: bookCharacters, range: characterRange },
+    });
+  const characterInput = rangeDraftState.properties[bookCharacters];
+  const customLength = (!!characterRange && !exactBand) || invalidRanges.includes(bookCharacters);
+  const canChooseLength =
+    draftBookType === 'schema:Book' &&
+    counts.includes(bookCharacters) &&
+    !committedState.filter &&
+    !draftBook.advancedLength &&
+    !(draftBook.bands && (characterRange || customLength)) &&
+    !editingResource &&
+    !conditionEditorHasRawEdits(conditionDraftState.current) &&
+    conditionTreeCanSubmit(draft.condition);
+  function chooseLengths(next: BookCharacterBand[]) {
+    setDraft((previous) => ({ ...previous, condition: draftBook.withBands(next) }));
+    if (characterInput || committedState.ranges?.[bookCharacters]) {
+      setRangeDraftState((previous) => {
+        if (previous.key !== stateKey) return previous;
+        const properties = { ...previous.properties };
+        if (committedState.ranges?.[bookCharacters])
+          properties[bookCharacters] = { lower: '', upper: '', unit: '1', removed: true, invalid: false };
+        else delete properties[bookCharacters];
+        return { ...previous, properties };
+      });
+    }
+  }
+  const lengths = canChooseLength
+    ? { selected: draftBook.bands ?? exactBand ?? [], custom: customLength, onChange: chooseLengths }
+    : undefined;
   const editedState: SearchLoaderDeps = {
     ...conditionSearchState(committedState, draft.condition, draft.languages),
     type: draft.type,
@@ -870,7 +932,7 @@ export function SearchPage({
           : {}),
   };
   const tagNames = useBookTagLabels(
-    appliedBookTags.tags,
+    appliedBook.tags,
     conceptLookup.enabled && data?.recovery?.status === 'ready' && statementRefinementAvailable,
   );
   const number = new Intl.NumberFormat(locale);
@@ -1095,18 +1157,27 @@ export function SearchPage({
       { ...committedState, condition: undefined },
       committedState.condition,
     );
-  } else if (appliedBookTags.tags.length) {
-    const tagLabel = tagLabels(appliedBookTags.tags, tagNames, options);
-    for (const tag of appliedBookTags.tags) {
+  } else if (appliedBook.tags.length || appliedBook.bands) {
+    const tagLabel = tagLabels(appliedBook.tags, tagNames, options);
+    for (const band of appliedBook.bands ?? []) {
+      const remaining = appliedBook.bands!.filter((key) => key !== band);
+      add(
+        'book-length:' + band,
+        m.search_book_characters({}, options) + ' ' + bookCharacterBandLabel(band, options.locale),
+        { ...committedState, condition: appliedBook.withBands(remaining) },
+        bookCharacterFilter([band]),
+      );
+    }
+    for (const tag of appliedBook.tags) {
       add(
         `book-tag:${tag.index}`,
         tagLabel(tag),
-        { ...committedState, condition: appliedBookTags.without(tag.index) },
+        { ...committedState, condition: appliedBook.without(tag.index) },
         tag.clause,
       );
     }
-    if (appliedBookTags.other) {
-      addExpression('condition', appliedBookTags.other, { ...committedState, condition: appliedBookTags.onlyTags });
+    if (appliedBook.other) {
+      addExpression('condition', appliedBook.other, { ...committedState, condition: appliedBook.onlyChoices });
     }
   } else if (simpleConditions.length) {
     simpleConditions.forEach(({ property, value }, index) => {
@@ -1416,7 +1487,8 @@ export function SearchPage({
       <SaveQuery id="catalogue-search" selection={savedQuery} />
     ));
   const feedState = fixedResourceScope ? committedState : (incoming?.queryState ?? committedState);
-  const showBookCriteria = bookType && (appliedBookTags.tags.length > 0 || ranges.some(([key]) => isBookCount(key)));
+  const showBookCriteria =
+    bookType && (appliedBook.tags.length > 0 || !!appliedBook.bands || ranges.some(([key]) => isBookCount(key)));
   const feedTitle = [query.trim(), ...constraints.slice(0, 2).map((item, index) => chipLabel(item.text, index))]
     .filter(Boolean)
     .join(' · ');
@@ -1614,7 +1686,9 @@ export function SearchPage({
     !textError &&
     (result || discovery || data?.recovery),
   );
-  const visibleFilterCount = bookType
+  const [expandedCriteria, setExpandedCriteria] = useState<string>();
+  const compactList = bookType && constraints.length > 3 && constraints.length <= 6;
+  const visibleFilterCount = compactList
     ? constraints.length
     : assetTypes
       ? 6
@@ -1622,7 +1696,13 @@ export function SearchPage({
         ? 3
         : 2;
   const filterChips = constraints.map(({ key, text, chip, state, lang, description, descriptionLang }, index) => (
-    <li key={key} className="min-w-0 max-w-full">
+    <li
+      key={key}
+      className={cn(
+        'min-w-0 max-w-full',
+        compactList && index >= 3 && expandedCriteria !== stateKey && 'max-sm:hidden',
+      )}
+    >
       <a
         className={cn(
           buttonVariants({ variant: 'outline', size: 'sm' }),
@@ -1784,6 +1864,22 @@ export function SearchPage({
               className={criteriaToolbar ? 'contents' : 'flex min-w-0 flex-wrap gap-1.5'}
             >
               {filterChips.slice(0, visibleFilterCount)}
+              {compactList && (
+                <li className="sm:hidden">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="ui-touch-target min-h-9 px-1"
+                    aria-expanded={expandedCriteria === stateKey}
+                    onClick={() => setExpandedCriteria(expandedCriteria === stateKey ? undefined : stateKey)}
+                  >
+                    {expandedCriteria === stateKey ? '−' : '+'}
+                    {number.format(filterChips.length - 3)}
+                    <span className="sr-only"> · {filterCopy.current}</span>
+                  </Button>
+                </li>
+              )}
               {filterChips.length > visibleFilterCount && (
                 <li className="min-w-0 max-w-full">
                   <Menu
@@ -1861,6 +1957,34 @@ export function SearchPage({
     </div>
   );
 
+  const quickLengths =
+    router &&
+    !editor &&
+    !filterSurface &&
+    !query.trim() &&
+    !cursor &&
+    lengths &&
+    !lengths.custom &&
+    !tagDraft.pending &&
+    isBookCatalogueSearch(committedState) &&
+    isBookCatalogueSearch(editedState) &&
+    !invalidRanges.length &&
+    !localIssues.length ? (
+      <form onSubmit={submit} className="hidden min-w-0 lg:block" data-book-browse>
+        <BookCharacterChoices locale={options.locale} {...lengths}>
+          {editing && (
+            <>
+              <Button type="submit" size="sm" className="ui-control-sm">
+                {filterCopy.apply}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="ui-control-sm" onClick={revertDraft}>
+                {m.search_filter_revert_action({}, options)}
+              </Button>
+            </>
+          )}
+        </BookCharacterChoices>
+      </form>
+    ) : null;
   const results = (
     <SearchResultsRegion
       ratingViewer={advancedSearch && standalone && session ? searchSessionSubject(session) : undefined}
@@ -1875,6 +1999,7 @@ export function SearchPage({
         criteriaToolbar
           ? {
               filters: filterEntrance,
+              quick: quickLengths,
               edit: editAction,
               feed: feedAction,
               bookTagNames: bookType ? tagNames : undefined,
@@ -2459,6 +2584,7 @@ export function SearchPage({
         <BookCriteria
           key={bookDraftOwner}
           counts={counts}
+          lengths={lengths}
           tags={showBookTags}
           tagOnly={editingBookTag}
           tagDraft={tagDraft}
@@ -2472,9 +2598,11 @@ export function SearchPage({
           options={options}
           accessHint={isBookCatalogueSearch(committedState)}
           preventImplicitSubmit={composition.preventImplicitSubmit}
-          onRange={(property, value) =>
-            setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, value))
-          }
+          onRange={(property, value) => {
+            if (property === bookCharacters && lengths && draftBook.bands)
+              setDraft((previous) => ({ ...previous, condition: draftBook.withBands([]) }));
+            setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, value));
+          }}
           onCondition={(condition, names) =>
             setDraft((previous) => ({
               ...previous,

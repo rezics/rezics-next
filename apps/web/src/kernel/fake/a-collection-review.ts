@@ -17,6 +17,7 @@ import {
   calendarRangeMatches,
   compareDecimals,
   parseDiscoveryFilter,
+  readBookCharacterSearch,
   type DiscoveryFilterDocument,
 } from '@rezics/filter';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -830,7 +831,12 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       as_of: reviewDate,
     };
   }
-  const exactType = input.filter && 'type' in input.filter ? input.filter.type.in[0] : undefined;
+  const exactType =
+    input.filter && 'type' in input.filter
+      ? input.filter.type.in[0]
+      : readBookCharacterSearch(input.filter)
+        ? 'schema:Book'
+        : undefined;
   if (
     !discovery &&
     (input.representation !== undefined ||

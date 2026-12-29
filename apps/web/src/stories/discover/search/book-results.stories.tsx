@@ -6,7 +6,13 @@ import { fantasyBookCondition } from '../../../kernel/fake/search-link';
 import { prepareTideArchive } from '../../../kernel/fake/book-catalogue-stress';
 import { prepareBookVisit } from '../../support/book-showcase-story';
 import { bookEditions, bookSeries, editionSpecs, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
-import { reviewBooks, reviewGenres, reviewId, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
+import {
+  classicCatalogueBooks,
+  reviewBooks,
+  reviewGenres,
+  reviewId,
+  reviewLiterary,
+} from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
@@ -41,9 +47,22 @@ type Story = StoryObj<typeof meta>;
 
 const bookSearchPath = '/search?type=schema%3ABook';
 
+// Keep the classics unmeasured. Invented titles give each band a match, including one beyond the first page.
+const browseBooks = {
+  catalogue: [
+    ...classicCatalogueBooks,
+    { ...reviewBooks[0]!, characters: 710400 },
+    { ...reviewBooks[1]!, characters: 168000 },
+    { ...reviewBooks[2]!, characters: 200000 },
+    { ...reviewBooks[3]!, characters: 500000 },
+    { ...reviewBooks[5]!, characters: 99999 },
+    { ...reviewBooks[6]!, characters: 1000000 },
+  ],
+};
+
 export const CompleteBookList: Story = {
   name: 'Book Results',
-  render: () => <BookListVisit key={getLocale()} path={bookSearchPath} />,
+  render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario={browseBooks} />,
 };
 export const MemberCriteria: Story = {
   name: 'Review a book search with a selected genre',
@@ -380,6 +399,7 @@ export const GlassAlmanacReturn: Story = {
       await userEvent.click(
         await canvas.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) }),
       );
+      await userEvent.click(await page.findByText(m.search_book_precision(), { selector: 'summary' }));
       const minimum = (label: string) => page.findByRole('textbox', { name: label + ' · ' + m.search_book_min() });
       await userEvent.type(await minimum(m.search_book_characters()), '1000000');
       await userEvent.type(await minimum(m.search_book_chapters()), '100');
