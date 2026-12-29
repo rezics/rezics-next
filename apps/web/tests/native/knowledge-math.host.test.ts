@@ -27,11 +27,21 @@ afterAll(async () => {
 }, 240_000);
 nativeAfterAll(lifecycle, 240_000);
 
-async function keyboardOpen(reference: Locator) {
-  const link = reference.getByRole('link', { name: reader.open, exact: true });
+async function keyboardOpen(reference: Locator, passage: string) {
+  const link = reference.getByRole('link', { name: m.catalogue_context_new_tab() });
   await link.focus();
   await expect(link).toBeFocused();
-  await link.press('Enter');
+  const [target] = await Promise.all([link.page().context().waitForEvent('page'), link.press('Enter')]);
+  await fixture.hydrate(target);
+  await expect(target.getByRole('main').getByText(passage)).toBeVisible();
+  return target;
+}
+
+async function expectUnavailable(reference: Locator) {
+  await expect(reference.getByText(m.knowledge_history_reference_unavailable(), { exact: true })).toBeVisible();
+  await expect(reference.getByRole('link')).toHaveCount(0);
+  await expect(reference.getByRole('button', { name: reader.inspect })).toHaveCount(0);
+  await expect(reference.getByRole('button', { name: m.knowledge_retry() })).toBeVisible();
 }
 
 nativeTest(
@@ -167,7 +177,7 @@ nativeTest(
     await fixture.stack.refreshKernelRequests();
     const openStart = publicReadPaths().length;
     await fixture.open(page, firstHref);
-    await expect(main.getByText(firstStep, { exact: true })).toBeInViewport();
+    await expect(main.getByText(firstStep)).toBeInViewport();
     await expect(main).not.toContainText(noteTitle);
     await fixture.stack.refreshKernelRequests();
     const firstReads = publicReadPaths().slice(openStart);
@@ -186,22 +196,20 @@ nativeTest(
       `/v1/knowledge/documents/${theorem.documentId}?revisionId=${theorem.revisionId}`,
     ]);
     await main.getByRole('button', { name: reader.close, exact: true }).press('Enter');
-    await keyboardOpen(firstReference);
-    await expect(main.getByText(originalAssumption, { exact: true })).toBeVisible();
-    await fixture.hydrate(page);
-    await keyboardOpen(theoremReference);
-    await expect(main.getByText(definitionText, { exact: true })).toBeVisible();
-    await page.goBack({ waitUntil: 'domcontentloaded' });
-    await expect(main.getByText(originalAssumption, { exact: true })).toBeVisible();
-    await page.goBack({ waitUntil: 'domcontentloaded' });
+    const proof = await keyboardOpen(firstReference, originalAssumption);
+    const cited = await keyboardOpen(proof.locator('[data-reference-id="theorem-uses-definition"]'), definitionText);
+    await cited.close();
+    await expect(proof.getByRole('main').getByText(originalAssumption)).toBeVisible();
+    await proof.close();
     await expect(page).toHaveURL(new URL(firstHref, fixture.stack.web).href);
-    await expect(main.getByText(firstStep, { exact: true })).toBeInViewport();
+    await firstReference.getByRole('button', { name: m.knowledge_reference_return_passage() }).press('Enter');
+    await expect(main.getByText(firstStep)).toBeInViewport();
     const secondHref = knowledgeExactHref('en', second.documentId, second.revisionId, exact(secondV1, 'maximum-step'));
     await fixture.open(page, secondHref);
-    await expect(main.getByText(secondStep, { exact: true })).toBeVisible();
+    await expect(main.getByText(secondStep)).toBeVisible();
     await expect(firstReference).toHaveCount(0);
-    await keyboardOpen(main.locator('[data-reference-id="maximum-uses-definition"]'));
-    await expect(main.getByText(definitionText, { exact: true })).toBeVisible();
+    const other = await keyboardOpen(main.locator('[data-reference-id="maximum-uses-definition"]'), definitionText);
+    await other.close();
 
     // Reuse the same theorem revision from a separate account's Workbench, then read back the saved manifest.
     await fixture.open(page, fixture.privateHref(bobNotebook.notebookId, note.documentId));
@@ -215,10 +223,10 @@ nativeTest(
     }
     await expect(entry.getByRole('combobox', { name: reader.kind })).toContainText(reader.exact);
     await choose(reader.role, reader.roles.uses);
-    await choose(reader.sourceBlock, '1. Why can the tail use the same bound?');
-    await entry.getByLabel(reader.paste, { exact: true }).fill(
-      knowledgeExactHref('en', theorem.documentId, theorem.revisionId, theoremCitation),
-    );
+    await choose(m.knowledge_reference_attachHere(), '1. Why can the tail use the same bound?');
+    await entry
+      .getByLabel(reader.paste, { exact: true })
+      .fill(knowledgeExactHref('en', theorem.documentId, theorem.revisionId, theoremCitation));
     await entry.getByRole('button', { name: reader.pasteFill }).click();
     await expect(entry.getByText(reader.pasteReview)).toBeVisible();
     await entry.getByLabel(reader.label, { exact: true }).fill('Use the original tail assumption');
@@ -266,11 +274,10 @@ nativeTest(
     expect(documentText(snapshot(theoremV1))).toContain(originalAssumption);
 
     await fixture.open(page, firstHref);
-    await keyboardOpen(firstReference);
-    await expect(main.getByText(originalAssumption, { exact: true })).toBeVisible();
-    await expect(main).not.toContainText(changedAssumption);
-    await main.getByRole('link', { name: m.knowledge_current_open(), exact: true }).press('Enter');
-    await expect(main.getByText(changedAssumption, { exact: true })).toBeVisible();
+    const pinned = await keyboardOpen(firstReference, originalAssumption);
+    await expect(pinned.getByRole('main')).not.toContainText(changedAssumption);
+    await pinned.getByRole('link', { name: m.knowledge_current_open(), exact: true }).press('Enter');
+    await expect(pinned.getByRole('main').getByText(changedAssumption)).toBeVisible();
 
     // Follow an actual two-document live cycle. Each full visit still displays only one selected source.
     const definitionLive = await api.revise(
@@ -283,12 +290,18 @@ nativeTest(
       ),
     );
     await api.select(definitionLive, definitionPublication);
-    await keyboardOpen(main.locator('[data-reference-id="current-theorem-uses-definition"]'));
-    await expect(main.getByText(definitionText, { exact: true })).toBeVisible();
-    await expect(main).not.toContainText(changedAssumption);
-    await fixture.hydrate(page);
-    await keyboardOpen(main.locator('[data-reference-id="definition-uses-current-theorem"]'));
-    await expect(main.getByText(changedAssumption, { exact: true })).toBeVisible();
+    const live = await keyboardOpen(
+      pinned.locator('[data-reference-id="current-theorem-uses-definition"]'),
+      definitionText,
+    );
+    await expect(live.getByRole('main')).not.toContainText(changedAssumption);
+    const cycle = await keyboardOpen(
+      live.locator('[data-reference-id="definition-uses-current-theorem"]'),
+      changedAssumption,
+    );
+    await cycle.close();
+    await live.close();
+    await pinned.close();
 
     // Native source withdrawal takes effect on direct reads, exports and managed targets independently of discovery.
     expect(await api.select(theoremLive, currentPublication, null)).toBeNull();
@@ -316,10 +329,8 @@ nativeTest(
       }
     }
     await fixture.open(page, firstHref);
-    await expect(firstReference.getByText(reader.unavailable, { exact: true })).toBeVisible();
-    await expect(firstReference.getByRole('link')).toHaveCount(0);
-    await expect(firstReference.getByRole('button')).toHaveCount(0);
-    await expect(main.getByText(firstStep, { exact: true })).toBeVisible();
+    await expectUnavailable(firstReference);
+    await expect(main.getByText(firstStep)).toBeVisible();
     expect((await api.publicRead('bob', second.documentId, second.revisionId)).references).toEqual([secondUses]);
     expect((await api.privateRead('bob', bob.accountId, bobNotebook, note)).value.document.references).toEqual([
       noteUses,
