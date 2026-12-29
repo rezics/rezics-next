@@ -3049,7 +3049,8 @@
         "apps/web/src/features/pages/book-order-labels.ts",
         "apps/web/src/features/pages/review-score.tsx",
         "apps/web/src/features/pages/subject-publication-entry.ts",
-        "apps/web/src/features/pages/public-subject-reading.ts"
+        "apps/web/src/features/pages/public-subject-reading.ts",
+        "apps/web/src/features/pages/route.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -4027,6 +4028,7 @@
         "apps/web/src/zones/previews/sample-route.tsx",
         "apps/web/src/zones/route-title.ts",
         "apps/web/src/zones/selection-recovery.tsx",
+        "apps/web/src/zones/zone-page-surface.tsx",
         "apps/web/src/zones/zone-subject-route-data.ts"
       ],
       "allowedDependencies": [
