@@ -26,12 +26,10 @@ import { withSubjectVisitReturn } from '../features/pages/subject-visit-navigati
 import { RoutePage, type RoutePageData } from '../features/pages/route';
 import type { PageLink } from '../features/pages/shared';
 import { subjectHref } from '../subject/subject-href';
-import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subject-reactions-view';
-import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
+import { useZoneSubjectActions } from '../features/pages/zone-subject-actions';
 import { loadSubjectReactions } from '../features/pages/subject-reactions';
 import { SubjectLibrarySlot, subjectSlotName } from '../library/subject-slot-view';
 import { loadSubjectLibrarySlot } from '../library/subject-slot-read';
-import type { SubjectReactions } from '../features/pages/subject-reactions';
 import type { SubjectLibrarySlotData } from '../library/subject-slot-contract';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../session/reader';
@@ -973,7 +971,7 @@ export const loadZoneSubjectPersonal = createServerFn({ method: 'GET', strict: f
         : Promise.resolve<SubjectLibrarySlotData | undefined>(undefined),
       data.overview && !literaryReaderType(data.subjectType ?? '')
         ? loadSubjectReactions(client, request, sessionEnv, data.id, data.expectedReader)
-        : Promise.resolve<SubjectReactions | undefined>(undefined),
+        : Promise.resolve(undefined),
     ]);
     const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
     return {
@@ -1045,12 +1043,13 @@ function ZoneSubjectPage({
     active: boolean;
   } | null>(null);
   const subjectType = common?.overview ? subjectPageType(common.overview) : undefined;
-  const reactionReader = useSubjectReactionReader({
+  const renderSubjectActions = useZoneSubjectActions({
     subjectId: subjectId ?? '',
     locale,
     view,
     session: browserSession,
-    enabled: Boolean(subjectId && view === 'overview' && !literaryReaderType(subjectType ?? '')),
+    subjectType,
+    counts: personal?.reactions?.counts,
   });
   const location = useLocation();
   const publicHref = location.publicHref.split(/[?#]/, 1)[0] ?? '';
@@ -1119,44 +1118,21 @@ function ZoneSubjectPage({
   const relations = common.relations ?? {};
   const tabLabels = viewTabLabels();
   const base = `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(zone.id)}/subjects/${encodeURIComponent(subjectId)}`;
-  const privateReactionReady = Boolean(
-    view === 'overview' &&
-    reactionReader.reader &&
-    reactionReader.ready &&
-    reactionReader.ownReaction?.reader === reactionReader.reader,
-  );
-  const reactions = personal?.reactions
-    ? {
-        counts: personal.reactions.counts,
-        value: privateReactionReady ? reactionReader.ownReaction!.value : null,
-        ...(privateReactionReady && reactionReader.ownReaction ? { reader: reactionReader.ownReaction.reader } : {}),
-      }
-    : null;
   const actions = (subject: SubjectActionsInput) => {
     const canonicalHref = subjectHref(
       { id: subject.id, label: subjectPageTitle(page, subject.locale) },
       subject.locale,
     ).href;
     if (!personal?.library)
-      return <SubjectMoreActions id={subject.id} canonicalHref={canonicalHref} verification={personal?.verification} />;
-    return (
-      <SubjectHeaderActions
-        panelTarget={subjectPageTitle(page, subject.locale)}
-        id={subject.id}
-        canonicalHref={canonicalHref}
-        locale={subject.locale}
-        reactions={reactions}
-        signedIn={session === 'signed-in'}
-        personalReady={session !== 'signed-in' || privateReactionReady}
-        reactionOrigin={reactionReader.origin}
-        reactionRecovery={{
-          failed: reactionReader.recoveryFailed,
-          pending: reactionReader.recoveryPending,
-          retry: reactionReader.retryOwnReaction,
-        }}
-        returnTo={returnTo}
-        verification={personal.verification}
-      >
+      return renderSubjectActions({ id: subject.id, canonicalHref, verification: personal?.verification });
+    return renderSubjectActions({
+      panelTarget: subjectPageTitle(page, subject.locale),
+      id: subject.id,
+      canonicalHref,
+      locale: subject.locale,
+      returnTo,
+      verification: personal.verification,
+      library: (
         <SubjectLibrarySlot
           allowLike={subject.allowLike}
           presentation={subject.type === 'schema:Book' || subject.type === 'schema:BookSeries' ? 'book' : 'detail'}
@@ -1168,8 +1144,8 @@ function ZoneSubjectPage({
           locale={subject.locale}
           data={personal.library}
         />
-      </SubjectHeaderActions>
-    );
+      ),
+    });
   };
 
   const siteName = zoneLabel(zone, locale)?.text ?? m.zone_home();
