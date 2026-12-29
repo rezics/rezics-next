@@ -47,11 +47,12 @@ outside the wait.
 
 ## Read one remote attempt
 
-Stderr reports host and elapsed seconds. Read each label against its own boundary.
+Stderr reports elapsed seconds. Read each label against its own boundary.
 
 | Label | What to count |
 | --- | --- |
-| `Git snapshot staging` | Local publication when using the [explicit Git path](transport.md#recover-an-explicit-git-publication). |
+| `upload target selection` | Probes and polling until a viable upload target is found, once per successful selection before transfer. The later slot wait is separate. |
+| `Git snapshot staging` | Local Git pack preparation or reuse, or publication on the [explicit Git path](transport.md#recover-an-explicit-git-publication). |
 | `GitHub fetch` | Total host snapshot preparation on that path. Nested `shared-store lock/fetch` includes lock wait, fetch and ref verification. Nested `checkout` starts after the lock releases. |
 | `rsync` | Workspace transfer. Retain the mode, bytes sent, file count and time. Separate overlay runs from ordinary transfers. |
 | `slot wait` | Admission after upload. |
