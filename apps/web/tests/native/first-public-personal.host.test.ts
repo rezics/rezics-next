@@ -7,6 +7,7 @@ import en from '../../messages/en.json';
 import { LIBRARY_PAGE_LIMIT } from '../../src/library/read-query.ts';
 import { openAccountMenu } from '../support/account-menu.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { exactShelfRow, subjectPathPrefix } from './book-catalogue-browser.ts';
 import { prepareEverythingSource, prepareLibraryDirectory } from './library-directory-readiness.ts';
 import { createLibraryEntry, prepareLibraryEntryCreator } from './library-navigation-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
@@ -401,12 +402,22 @@ nativeTest(
     const page = await accountPage('alice', index);
     const detail = `${library}/progress/${sessionId}`;
     const row = page.getByRole('main').locator(`a[href="${detail}"]`);
+    const hydrated = () => page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    await hydrated();
     await row.click();
     await browserExpect(page).toHaveURL((url) => url.pathname === detail);
     await page.getByRole('button', { name: 'Update progress', exact: true }).click();
-    await page.getByRole('spinbutton', { name: 'Amount', exact: true }).fill('125');
-    await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await browserExpect(page.getByText(/125\s*\/\s*300\s+Page/).first()).toBeVisible();
+    const editor = page.getByRole('dialog', { name: en.library_progress_update, exact: true });
+    await editor.getByRole('textbox', { name: 'Amount', exact: true }).fill('125');
+    await editor.getByRole('button', { name: 'Record', exact: true }).click();
+    const review = editor.getByRole('region', { name: en.library_progress_review, exact: true });
+    await browserExpect(review.getByText('After saving: 125', { exact: true })).toBeVisible();
+    await review.getByRole('button', { name: en.library_progress_confirm_correction, exact: true }).click();
+    await browserExpect(editor).toBeHidden();
+    const amount = '125 / 300 pages';
+    await browserExpect(
+      page.getByRole('main').locator('[data-slot="progress-row"]').getByText(amount, { exact: true }),
+    ).toBeVisible();
     const path = `/v1/progressSessions/${sessionId}?view=FULL`;
     const { progressSession: saved } = await read(path, 'alice');
     expect(saved.id).toBe(sessionId);
@@ -416,9 +427,71 @@ nativeTest(
     expect(saved.amount).toBe('125');
     expect(saved.total).toBe('300');
     expect((await stack.kernel(path, {}, 'bob')).status).toBe(404);
+
+    const expectIndex = async () => {
+      await browserExpect(page).toHaveURL(new URL(index, stack.web).href);
+      await hydrated();
+      await browserExpect(row).toBeVisible();
+      const session = page.locator(`[data-progress-session-id="${sessionId}"]`);
+      await browserExpect(session.getByText(amount, { exact: true })).toBeVisible();
+    };
     await page.getByRole('link', { name: 'Return to progress', exact: true }).click();
-    await browserExpect(page).toHaveURL(new URL(index, stack.web).href);
-    await browserExpect(row).toBeVisible();
+    await expectIndex();
+
+    const book = { id: subject.id, label: 'Native library member' };
+    const workUrl = new URL(`${subjectPathPrefix(book.id)}native-library-member`, stack.web);
+    const shelfUrl = new URL(`${library}?type=schema%3ABook`, stack.web);
+    const expectWork = async () => {
+      await browserExpect(page).toHaveURL(workUrl.href);
+      await browserExpect(page.getByRole('heading', { level: 1, name: book.label, exact: true })).toBeVisible();
+      await hydrated();
+    };
+    const expectShelf = async () => {
+      await browserExpect(page).toHaveURL(shelfUrl.href);
+      await hydrated();
+      await browserExpect(exactShelfRow(page, book).getByText(amount, { exact: true })).toBeVisible();
+    };
+    await page.getByRole('link', { name: en.library_progress_return_to_subject, exact: true }).click();
+    await expectWork();
+    const views = page.getByRole('main').locator('[data-slot="subject-other-views"]');
+    await views.locator(':scope > summary').click();
+    const workDocument = await page.evaluateHandle(() => document);
+    try {
+      await views.getByRole('link', { name: en.books_catalogue_shelf, exact: true }).click();
+      await expectShelf();
+      expect(await page.evaluate((source) => source === document, workDocument)).toBe(true);
+    } finally {
+      await workDocument.dispose();
+    }
+
+    // Reload before traversing history so the original router cannot supply the only copy of the saved amount.
+    const { accountId } = await stack.authPersona('alice');
+    await stack.syncKernelRequests();
+    const beforeReload = stack.kernelRequests().length;
+    const navigation = { waitUntil: 'domcontentloaded' } as const;
+    expect((await page.reload(navigation))?.status()).toBe(200);
+    await expectShelf();
+    await stack.syncKernelRequests();
+    const shelfReads = [];
+    for (const request of stack.kernelRequests().slice(beforeReload)) {
+      if (request.fixtureRequest || request.method !== 'GET') continue;
+      const { pathname, searchParams } = new URL(request.url, stack.kernelOrigin);
+      if (pathname !== '/v1/libraryEntries' || searchParams.get('type') !== 'schema:Book') continue;
+      if (searchParams.get('view') !== 'FULL') continue;
+      const { access } = request;
+      expect(access?.authenticated && access.actorId === accountId, 'Alice owns the shelf read').toBe(true);
+      shelfReads.push(request.responseStatus);
+    }
+    expect(shelfReads, 'Reload reads the native Book shelf').toContain(200);
+
+    await page.goBack(navigation);
+    await expectWork();
+    await page.goBack(navigation);
+    await expectIndex();
+    await page.goForward(navigation);
+    await expectWork();
+    await page.goForward(navigation);
+    await expectShelf();
   },
   lifecycle,
 );
