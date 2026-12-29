@@ -3048,7 +3048,8 @@
         "apps/web/src/features/pages/work-question-domain.ts",
         "apps/web/src/features/pages/book-order-labels.ts",
         "apps/web/src/features/pages/review-score.tsx",
-        "apps/web/src/features/pages/subject-publication-entry.ts"
+        "apps/web/src/features/pages/subject-publication-entry.ts",
+        "apps/web/src/features/pages/public-subject-reading.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3628,7 +3629,8 @@
         "apps/web/src/ratings/own-votes/departure.tsx",
         "apps/web/src/ratings/release-question-options.server.ts",
         "apps/web/src/ratings/work-question-vote.server.ts",
-        "apps/web/src/community/navigation.ts"
+        "apps/web/src/community/navigation.ts",
+        "apps/web/src/media/book-share-dialog.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
