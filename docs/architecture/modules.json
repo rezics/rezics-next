@@ -1639,7 +1639,8 @@
         "services/kernel/src/semantic/public-filter-terminal-population.ts",
         "services/kernel/src/semantic/account-erasure-source-contract.ts",
         "services/kernel/src/semantic/identity-pending-library-work.ts",
-        "services/kernel/src/semantic/identity-subject-directory.ts"
+        "services/kernel/src/semantic/identity-subject-directory.ts",
+        "services/kernel/src/semantic/public-page-reader.ts"
       ],
       "allowedDependencies": [
         "bounds",
