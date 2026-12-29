@@ -7,7 +7,7 @@ import {
 import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
 import { pickLanguage, subjectOriginalLanguage } from '@rezics/composition';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
-import { readNativeCalendarDate } from '@rezics/filter';
+import { bookCardFactOrder, readNativeCalendarDate, searchFactKind } from '@rezics/filter';
 import { BOOK_TOPIC_PROPERTIES } from './book-topics.ts';
 import { isPointQuantity } from './search-quantity.ts';
 import type {
@@ -77,8 +77,22 @@ type ListPlan = { properties: string[]; work?: WorkPlan; bookFacts?: string[] };
 
 const counts = ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'];
 
+function bookConcept(release: Release, type: string, id: string) {
+  const definition = release.types[type]!;
+  const field = release.properties[id];
+  return (
+    definition.properties.includes(id) &&
+    definition.facets.includes(id) &&
+    field?.datatype === 'wikibase-item' &&
+    field.relation?.group === 'classification' &&
+    field.targets?.length === 1 &&
+    field.targets[0] === 'skos:Concept' &&
+    !field.disclosure
+  );
+}
+
 /** Keep identity and date first. Only this holder's released scalar slots can supply a count. */
-function bookSearchFacts(release: Release, type: string, ranges: readonly string[]) {
+function bookSearchFacts(release: Release, type: string, ranges: readonly string[], choices = false) {
   if (type !== 'schema:Book' && type !== 'bf:Instance') return;
   const definition = release.types[type];
   const keys = definition?.listPresentation?.keyFacts;
@@ -96,13 +110,24 @@ function bookSearchFacts(release: Release, type: string, ranges: readonly string
       property.units[0] === '1'
     );
   });
-  const identity = keys.filter((id) => !counts.includes(id) && id !== 'schema:numberOfPages');
-  return [
-    ...identity,
-    ...available.filter((id) => ranges.includes(id)),
-    ...available.filter((id) => !ranges.includes(id)),
-    ...keys.filter((id) => id === 'schema:numberOfPages'),
-  ];
+  const cue = type === 'schema:Book' ? 'schema:genre' : 'schema:inLanguage';
+  const field = release.properties[cue];
+  const released =
+    choices &&
+    (cue === 'schema:genre'
+      ? bookConcept(release, type, cue)
+      : field &&
+        !field.disclosure &&
+        !field.relation &&
+        definition.properties.includes(cue) &&
+        definition.facets.includes(cue) &&
+        searchFactKind(field) === 'code');
+  return bookCardFactOrder(
+    keys.filter((id) => !counts.includes(id) || available.includes(id)),
+    available,
+    ranges,
+    released ? cue : undefined,
+  );
 }
 
 export function bookCountFact(property: string) {
@@ -123,18 +148,7 @@ export function createListWorkPlanner(
     const definition = release.types[type]!;
     if (options.bookTopics) {
       if (type !== 'schema:Book') return { properties: [], bookFacts: [] };
-      const properties = BOOK_TOPIC_PROPERTIES.filter((id) => {
-        const property = release.properties[id];
-        return (
-          definition.properties.includes(id) &&
-          definition.facets.includes(id) &&
-          property?.datatype === 'wikibase-item' &&
-          property.relation?.group === 'classification' &&
-          property.targets?.length === 1 &&
-          property.targets[0] === 'skos:Concept' &&
-          !property.disclosure
-        );
-      });
+      const properties = BOOK_TOPIC_PROPERTIES.filter((id) => bookConcept(release, type, id));
       return { properties, bookFacts: properties };
     }
     if (recommendation === 'introductions') {
@@ -151,7 +165,7 @@ export function createListWorkPlanner(
       const creators = work.creators.filter((id) => id === 'schema:author');
       return { properties: creators, work: { kind: work.kind, creators, relations: [], dates: [] } };
     }
-    const bookFacts = bookCounts && bookSearchFacts(release, type, bookCounts);
+    const bookFacts = bookCounts && bookSearchFacts(release, type, bookCounts, options.bookChoices);
     const properties = bookFacts ?? [...(definition.listPresentation?.keyFacts ?? [])];
     return {
       properties: work ? [...new Set([...properties, ...work.creators, ...work.relations, ...work.dates])] : properties,
@@ -163,7 +177,7 @@ export function createListWorkPlanner(
     if (!plans.has(type)) plans.set(type, plan(type));
     return plans.get(type)!;
   }
-  return Object.assign(lookup, { bookTopics: Boolean(options.bookTopics) });
+  return Object.assign(lookup, { bookTopics: Boolean(options.bookTopics), bookChoices: Boolean(options.bookChoices) });
 }
 
 /** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */

@@ -2,6 +2,17 @@
 
 [Kernel Search](../README.md)
 
+## Live Book and Edition choices
+
+In an ordinary typed visit with descriptions, the [List reader](../../semantic/docs/lists.md)
+can add one addressed property per returned holder, on opening and close. The native catalogue
+allows 100 holders. For a Book, the existing relation batch reads a prefix of at most four
+locators. Only its first genre locator can reach selection and target disclosure. For an Edition
+the scalar batch addresses its language slot. Charge up to one extra target per Book, without refill,
+and keep the four-property card limit. Do not add a network read per row. The public preview,
+prepared cards and explicit property lists keep their own budgets. Check the
+[full card and active count cases](../../../test/semantic/list-presentation-privacy.test.ts).
+
 ## Current Book cards in a shared title order
 
 For an authorized [title window](../collection-title-page.ts) of Books with at most a type condition,
