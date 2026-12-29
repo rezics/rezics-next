@@ -164,6 +164,10 @@ const operations = {
     selection,
     ['ref'],
   ),
+  page: operation(
+    'Request desktop review of the linked Catalogue Subject or repository page. No local checkout is required.',
+    { ref, source: { enum: ['catalogue', 'repository'] } },
+  ),
 };
 
 export type LibraryOperation = keyof typeof operations;
@@ -199,6 +203,7 @@ const directDescriptions = {
   apply: 'Apply one reviewed planId. Replays return its recorded outcomes.',
   retry: 'Retry unfinished changes by planId against the originally reviewed identities.',
   open: 'Request desktop review of ref and optional bindingId, branch and commit. Games and tools return inspect.',
+  page: 'Open the reviewed catalogue or repository page for ref. Specify source as catalogue or repository.',
 } satisfies Record<Direct, string>;
 
 export const libraryTools = keys.map((key) => {
@@ -225,6 +230,7 @@ function entry(key: LibraryOperation, agent: boolean): RegisteredAutomationHandl
       'inspect',
       'retry',
       'open',
+      'page',
       'choices',
       'teams',
     ].includes(key);

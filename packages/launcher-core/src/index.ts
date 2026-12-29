@@ -134,6 +134,7 @@ type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFai
 export type Launcher = LauncherApi & {
   installationIdentity(id: string, minecraft: boolean, world?: string): Promise<string | false>;
   openCatalogueSubject(id: string): Promise<void>;
+  catalogueSubjectUrl(id: string): string;
   library: GameLibraryStore;
   gameServers: ReturnType<typeof createBuiltinPlugins>['game-servers'];
   creativeTools: CreativeTools;
@@ -313,6 +314,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   if (!['http:', 'https:'].includes(web.protocol) || web.username || web.password) {
     throw new Error('Invalid REZICS website origin.');
   }
+  const catalogueSubjectUrl = (id: string) => new URL('/subjects/' + parseSubjectId(id), web).href;
   const manualMods = new ManualModAcquisition(root);
   const instances = new Instances(root, options.linuxRenameDirectory);
   const atlases = gameAtlases(instances, web, options.locale);
@@ -2067,7 +2069,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
       if (session?.sessionId !== sessionId) throw new Error('This game session has ended.');
       await options.openExternal(openUrl(web, instance, destination));
     },
-    openCatalogueSubject: (id) => options.openExternal(new URL('/subjects/' + parseSubjectId(id), web).href),
+    catalogueSubjectUrl,
+    openCatalogueSubject: (id) => options.openExternal(catalogueSubjectUrl(id)),
     openRezicsLibrary: () => options.openExternal(new URL('/library', web).href),
     readRezicsLibraryPage: createRezicsLibraryReader(
       options.catalogUrl,

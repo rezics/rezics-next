@@ -9,6 +9,7 @@ import {
   type LibraryRef,
   type LibraryResolution,
   type LibraryScope,
+  type LibrarySourcePage,
 } from '@rezics/library-contract';
 import { createBindings, createLocalLibrary } from '@rezics/library-core';
 import { randomUUID } from 'node:crypto';
@@ -32,6 +33,7 @@ type ResourceSession = {
   epoch: string;
   reader: LibraryReader;
   teams: LibraryDesktopApi['teams'];
+  page(ref: LibraryRef, source: LibrarySourcePage, assertCurrent?: () => void): Promise<LibraryOpen>;
   bindings: BindingService;
   choices: ReturnType<typeof resourceChoices>;
   open(selection: BindingSelection, assertCurrent?: () => void): Promise<LibraryOpen>;
@@ -53,6 +55,75 @@ function sameDestination(previous: Ready, current: Ready) {
     previous.binding.commit === current.binding.commit &&
     previous.binding.branch === current.binding.branch
   );
+}
+
+async function reviewAndOpen(
+  ports: ResourcePorts,
+  request: OpenReview,
+  check: () => void,
+  unchanged: () => Promise<boolean>,
+): Promise<LibraryOpen> {
+  check();
+  const deadline = Date.now() + 120_000;
+  if (!(await ports.review(request))) return { status: 'cancelled' };
+  check();
+  const valid = await unchanged();
+  check();
+  if (!valid || Date.now() >= deadline) return { status: 'changed' };
+  await ports.dispatch(request.destination);
+  return { status: 'opened' };
+}
+
+/** An explicit source action works even if the checkout or installation is missing. */
+function sourcePage(
+  ports: ResourcePorts | undefined,
+  reader: LibraryReader,
+  core: InstalledResources,
+  check: () => void,
+): ResourceSession['page'] {
+  return async (ref, source, assertCurrent) => {
+    if (!ports) return { status: 'unavailable' };
+    const { scope, resourceId, revision, targetId } = ref;
+    async function read() {
+      const resource = await reader.get(scope, resourceId);
+      if (!resource || (revision && resource.revision !== revision)) return null;
+      const target = targetId
+        ? resource.targets.find((item) => item.id === targetId)
+        : resource.targets.find((item) => item.kind === 'repository');
+      if (targetId && !target) return null;
+      const url =
+        source === 'catalogue' && resource.subjectId
+          ? core.catalogueSubjectUrl(resource.subjectId)
+          : source === 'repository' && target?.kind === 'repository'
+            ? target.url
+            : undefined;
+      if (!isLibraryUrl(url)) return null;
+      return {
+        ref: { ...ref, revision: resource.revision },
+        name: resource.name,
+        target: source === 'catalogue' ? 'Catalogue' : target!.name,
+        destination: { kind: 'url' as const, url },
+      };
+    }
+    try {
+      const request = await read();
+      if (!request) return { status: 'changed' };
+      return await reviewAndOpen(
+        ports,
+        request,
+        () => {
+          check();
+          assertCurrent?.();
+        },
+        async () => {
+          const next = await read();
+          return next?.ref.revision === request.ref.revision && next?.destination.url === request.destination.url;
+        },
+      );
+    } catch {
+      return { status: 'unavailable' };
+    }
+  };
 }
 
 /** Launcher inspection never executes a tool, file or game. Only the desktop may dispatch an external action. */
@@ -89,18 +160,18 @@ function desktopOpen(
           !isLibraryUrl(destination.url, target.kind === 'roblox'))
       )
         return { status: 'changed' };
-      const deadline = Date.now() + 120_000;
-      if (!(await ports.review({ ref, name: resource.name, target: target.name, destination })))
-        return { status: 'cancelled' };
-      check();
-      assertCurrent?.();
-      const current = await bindings.resolve(pinned);
-      check();
-      if (Date.now() >= deadline || current.status !== 'ready' || !sameDestination(ready, current))
-        return { status: 'changed' };
-      assertCurrent?.();
-      await ports.dispatch(destination);
-      return { status: 'opened' };
+      return await reviewAndOpen(
+        ports,
+        { ref, name: resource.name, target: target.name, destination },
+        () => {
+          check();
+          assertCurrent?.();
+        },
+        async () => {
+          const current = await bindings.resolve(pinned);
+          return current.status === 'ready' && sameDestination(ready, current);
+        },
+      );
     } catch {
       return { status: 'unavailable' };
     }
@@ -185,6 +256,7 @@ export function createResourceLibrary(dataDir: string, core: InstalledResources,
         return page;
       },
       choices: resourceChoices(core, check),
+      page: sourcePage(availability, reader, core, check),
       open: desktopOpen(availability, reader, bindings, check),
     };
     current = { session, cancel, ...(account && { signal: account.signal }) };

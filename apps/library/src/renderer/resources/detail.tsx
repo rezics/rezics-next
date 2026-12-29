@@ -1,8 +1,10 @@
 import {
   libraryLink,
   type BindingLocation,
+  type LibraryDesktopApi,
   type LibraryRef,
   type LibraryResource,
+  type LibrarySourcePage,
   type LibraryTarget,
 } from '@rezics/library-contract';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -15,9 +17,21 @@ import {
   DropdownMenuTrigger,
 } from '@rezics/ui/shadcn/dropdown-menu';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowLeft, ChevronRight, Copy, CopyPlus, Ellipsis, Link2, List, Pencil, RotateCw, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Copy,
+  CopyPlus,
+  Ellipsis,
+  ExternalLink,
+  Link2,
+  List,
+  Pencil,
+  RotateCw,
+  Trash2,
+} from 'lucide-react';
 import { useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Failure, Pending, useCatalogueRead } from '../actions';
+import { Failure, Pending, useAction, useCatalogueRead } from '../actions';
 import { Identifier } from '../identifier';
 import { DeviceTarget } from './device';
 import type { EditRequest } from './editor';
@@ -295,7 +309,9 @@ function ResourceContent({
               </Button>
             </div>
           )}
-          {target.kind === 'repository' && target.url && <Identifier label="Repository URL" value={target.url} full />}
+          {target.kind === 'repository' && target.url && (
+            <SourcePage api={api} source="repository" destination={destination} address={target.url} />
+          )}
           <DeviceTarget
             key={target.id}
             api={api}
@@ -349,9 +365,7 @@ function ResourceContent({
         </ul>
       )}
       {resource.subjectId && (
-        <div className="actions muted">
-          Catalogue Subject <Identifier value={resource.subjectId} />
-        </div>
+        <SourcePage api={api} source="catalogue" destination={destination} address={resource.subjectId} />
       )}
       {link && (
         <CopyLink
@@ -362,6 +376,39 @@ function ResourceContent({
         />
       )}
     </>
+  );
+}
+
+function SourcePage({
+  api,
+  source,
+  destination,
+  address,
+}: {
+  api: LibraryDesktopApi;
+  source: LibrarySourcePage;
+  destination: LibraryRef;
+  address: string;
+}) {
+  const action = useAction();
+  const catalogue = source === 'catalogue';
+  function open() {
+    void action.run(async () => {
+      const result = await api.page(destination, source);
+      if (result.status === 'changed') throw new Error('The destination changed. Refresh the resource first.');
+      if (result.status === 'unavailable') throw new Error('Check access and try again.');
+    });
+  }
+  return (
+    <div>
+      <div className="actions muted">
+        <Button size="sm" variant="outline" onClick={open} disabled={action.pending}>
+          <ExternalLink /> {catalogue ? 'View in Catalogue' : 'View repository online'}
+        </Button>
+        <Identifier label={catalogue ? 'Catalogue Subject' : 'Repository URL'} value={address} full={!catalogue} />
+      </div>
+      <Failure error={action.error} />
+    </div>
   );
 }
 

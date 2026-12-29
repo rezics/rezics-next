@@ -132,6 +132,7 @@ omit `offerId`. Use an absolute path for `root`, and for `location` use a direct
 | `library_bindings` | Supply `ref` and follow `next`. Pass a picked `location` to distinguish checkouts by `matchesLocation`. Each row supplies a binding `id`, `revision`, `preferred` and `status`. Edit at the row's own `ref`. A derived repository row can affect several projects. A restricted offer may omit that source ref. |
 | `library_resolve`  | Supply `ref` and optional `bindingId`, `branch` and `commit`. Use the selected binding ID for the same target. Stop on changed, unavailable or ambiguous results. Never substitute the parent for a missing component.                                                                                          |
 | `library_open`     | Pass the same pinned selection. Desktop review and revalidation precede opening. `opened` on a Roblox page means the page opened. `inspect` leaves game, world and tool decisions in Launcher.                                                                                                                  |
+| `library_page`     | Supply `ref` and a `source` of `catalogue` or `repository` for desktop review of the linked public Subject or repository address. This works without a local installation or checkout.                                                                                                                          |
 
 ## Review a binding change
 

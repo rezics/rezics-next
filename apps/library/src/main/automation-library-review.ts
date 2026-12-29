@@ -25,7 +25,7 @@ export function desktopLibraryReview(window: () => BrowserWindow | null): Librar
       if (!owner) return null;
       const result = await dialog.showOpenDialog(owner, {
         title: kind === 'folder' ? 'Choose a folder for the assistant' : 'Choose a file for the assistant',
-        properties: [kind === 'folder' ? 'openDirectory' : 'openFile'],
+        properties: [kind === 'folder' ? 'openDirectory' : 'openFile', 'noResolveAliases'],
         buttonLabel: 'Choose',
       });
       return result.canceled || current() !== owner ? null : (result.filePaths[0] ?? null);

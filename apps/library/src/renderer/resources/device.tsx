@@ -136,7 +136,9 @@ export function DeviceTarget({
             ? 'Opened the Roblox page. Join from Roblox.'
             : web
               ? 'Opened the page in your browser.'
-              : 'Opened on this device.',
+              : localKind === 'file'
+                ? 'Revealed the file in its folder.'
+                : 'Opened on this device.',
         );
         return;
       }
@@ -172,7 +174,13 @@ export function DeviceTarget({
               </div>
               <Button disabled={action.pending} onClick={open}>
                 <ExternalLink />
-                {inspect ? 'View in Launcher' : web ? 'Open page' : 'Open ' + localKind}
+                {inspect
+                  ? 'View in Launcher'
+                  : web
+                    ? 'Open page'
+                    : localKind === 'file'
+                      ? 'Show in folder'
+                      : 'Open folder'}
               </Button>
             </div>
             <p className="resource-location" dir="auto">

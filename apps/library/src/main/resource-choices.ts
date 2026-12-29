@@ -2,7 +2,10 @@ import type { Launcher } from '@rezics/launcher-core';
 import type { BindingLocation, BindingPage, LibraryChoice, LibraryChoiceQuery } from '@rezics/library-contract';
 import { randomUUID } from 'node:crypto';
 
-export type InstalledResources = Pick<Launcher, 'listInstances' | 'installationIdentity' | 'listMinecraftWorlds'> & {
+export type InstalledResources = Pick<
+  Launcher,
+  'listInstances' | 'installationIdentity' | 'listMinecraftWorlds' | 'catalogueSubjectUrl'
+> & {
   creativeTools: Pick<Launcher['creativeTools'], 'list'>;
 };
 

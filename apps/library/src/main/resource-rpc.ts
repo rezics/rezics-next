@@ -93,6 +93,9 @@ export function resourceRpc(resources: ResourceLibrary, pick: PickOpenPath) {
         case 'teams':
           if (count <= 1 && continuation(a)) return session.teams(a);
           break;
+        case 'page':
+          if (count === 2 && isLibraryRef(a) && (b === 'repository' || b === 'catalogue')) return session.page(a, b);
+          break;
         case 'get':
           if (count === 2 && isLibraryScope(a) && isLibraryId(b)) return reader.get(a, b);
           break;
@@ -118,7 +121,7 @@ export function resourceRpc(resources: ResourceLibrary, pick: PickOpenPath) {
           if (count !== 1 || (a !== 'folder' && a !== 'file')) break;
           const path = await pick({
             title: a === 'folder' ? 'Choose a Library folder' : 'Choose a Library file',
-            properties: [a === 'folder' ? 'openDirectory' : 'openFile'],
+            properties: [a === 'folder' ? 'openDirectory' : 'openFile', 'noResolveAliases'],
           });
           check();
           if (!path) return null;

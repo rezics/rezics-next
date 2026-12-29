@@ -209,6 +209,15 @@ async function execute(
         },
       };
     }
+    case 'page': {
+      const { source } = args;
+      if (source !== 'catalogue' && source !== 'repository') throw invalid;
+      const ref = access.ref(args.ref);
+      const item = await current(call, ref);
+      const pinned = { ...ref, revision: item.revision };
+      const result = await session.page(pinned, source, check);
+      return { value: { status: result.status, ref: pinned, source }, partial: result.status !== 'opened' };
+    }
     case 'resolve':
     case 'open': {
       const { selection, expected } = access.selection(args);

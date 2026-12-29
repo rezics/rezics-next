@@ -42,6 +42,10 @@ Edits and deletions use the revision that opened the editor. Removing a link lea
 
 ## Review this device
 
+**View in Catalogue** opens a linked public Subject. **View repository online** opens the
+source address on a checkout target. Both work without a local copy. Review the displayed
+address before opening it. **Show in folder** reveals a file without running it.
+
 **Search folder** looks inside a folder you pick. Review each candidate before linking.
 When several copies match, select the intended worktree. **Manage copies** lets you replace,
 prefer or unlink a direct association. A missing or replaced copy needs review. Retrying the same

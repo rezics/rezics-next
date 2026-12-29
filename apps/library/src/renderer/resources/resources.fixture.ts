@@ -62,6 +62,7 @@ const local: LibraryResource[] = [
     revision: 3,
     kind: 'game',
     name: 'River valley',
+    subjectId: id(950),
     description: 'Minecraft Java with the valley building pack.',
     targets: [
       { id: id(31), kind: 'minecraft', name: 'Building pack' },
@@ -326,6 +327,17 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
       return binding.status === 'ready'
         ? { status: 'ready', location: binding.location, binding }
         : { status: binding.status };
+    },
+    async page(ref, source) {
+      const item = await this.get(ref.scope, ref.resourceId);
+      if (!item || item.revision !== ref.revision) return { status: 'changed' };
+      return source === 'catalogue'
+        ? item.subjectId
+          ? { status: 'opened' }
+          : { status: 'unavailable' }
+        : item.targets.some((t) => t.kind === 'repository' && t.id === ref.targetId && t.url)
+          ? { status: 'opened' }
+          : { status: 'unavailable' };
     },
     async open(selection) {
       const result = await this.resolve(selection);
