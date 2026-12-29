@@ -1,4 +1,4 @@
-# Creative assets from Zones to a Library project
+# Creative assets across Zones and Library
 
 A level designer finds a lantern in a collection of props. The artist also lists it in a personal
 store. The designer wants to save it once, choose the glTF version and later use that exact file
@@ -14,29 +14,39 @@ in a project. A colleague needs to reproduce the selection after an update.
 | Check delivery | Inspect the [buyer’s licence](../../capabilities/economy/asset-shop.md#find-a-buyers-licence) or [team seat](../../capabilities/library/asset-library.md#team-roles-and-seat-limits). | The test shop and private workspaces need development access. [Commerce](../scope.md#public-systems) stays outside first public scope. |
 | Use a file | Inspect the [local index](../../../packages/distribution/LOCAL.md), [dependencies](../creation/distribution.md) and [project snapshot](../../../packages/distribution/PROJECT.md). | A project can pin files and terms. [Editor examples](../../../examples/assets/README.md) cover selected transfers. |
 
-## Where the path stops
+## Browse and keep an exact version
 
-The [online Launcher shelf](../../capabilities/launcher/rezics-shelf.md#read-a-library-shelf) offers
-video games and visual novels. Neither the [typed sources](../../../apps/library/src/shared/library-cloud.ts)
-nor the [shelf picker](../../../apps/library/src/renderer/rezics-shelf.tsx) offers a creative asset shelf.
-The file tools above do not establish a continuous path from a Zone to a [REZICS Library project](../applications/library.md).
+Open **Browse by type → Creative assets** or visit `/{locale}/assets`. The
+[site setting](../../capabilities/zones/README.md#public-directory) can point to a public Zone.
+Without a setting, the link opens Search across the four catalogue types. If a configured
+site becomes unavailable, retry that address. A failed site never widens the search.
 
-## Proposed Assets Zone and Library template
+1. In the [Assets starter](../../../packages/definitions/presentation/asset/zone.json), browse by
+   asset type. Open **Asset versions** to narrow by recorded format. A pack can include multiple
+   works. Open its release to inspect that exact selection.
+2. Open the lantern's GLB version and add it to your wish list. The artist's Zone and the
+   props Zone can both lead to that Subject. The FBX version keeps its own facts.
+3. Choose **My assets** in the Zone to see personal entries that belong to its current readable
+   catalogue. The personal [asset library](../../capabilities/library/copies.md#personal-asset-library)
+   spans Zones. Removing the lantern from a Zone leaves the personal record in place.
+4. In [REZICS Library](../../capabilities/launcher/library-sources.md#my-assets), connect the same account, allow
+   collection and Subject reads and open **REZICS online → Assets**. Choose the saved version or package release.
+   Obtain the file from its provider under the applicable terms. Select the local file, check
+   the evidence and add it to a project. Keep the source record with the project snapshot.
 
-**Open proposal.** Use Assets as a curated Zone and Library as a reusable template for a model,
-sound or font collection. A Zone would choose its navigation, sources and filters. “My assets”
-would show the current personal Library intersected with the Zone’s permitted selection.
-[Zone source reads](../../capabilities/zones/README.md#public-exposure-boundary) require separate
-admission. The first public scope covers configured static pages.
+A [Library project](../applications/library.md) can point to the snapshot folder. Keep the files and
+source evidence with the project. Binding the folder on another device requires a copy there.
 
-Before adopting this proposal, follow the same selection through three cases.
+A wish alone supplies no download access. A catalogue match tells you which file you selected.
+Check the current licence or team seat separately. An existing local copy can outlive a seat.
 
-1. Save the lantern in one Zone, then visit the artist’s Zone. Check the same saved record even if
-   the result falls beyond the first page in both sets. Removing a Zone should leave the personal record.
-2. Choose between two formats for one version. A desktop handoff must preserve the version,
-   format and actual file. A matching title alone cannot select the download.
-3. Lose the team seat before downloading. Recheck current access. A local file and a past project
-   snapshot each answer separate questions about what was used.
+## Set up a site
+
+In **My Zones → Create Zone**, choose **Assets**, name the site and review the pages before
+publishing. Edit the [sidebar and pages](../../capabilities/zones/configuration.md#give-a-catalogue-its-own-sidebar)
+as for any Zone. Narrow the saved scopes to restrict the site. A filter on one list changes that
+list alone. The first public scope covers static pages. [Source reads](../../capabilities/zones/README.md#public-exposure-boundary)
+and private Library operations require independent admission.
 
 [Library ownership](../../areas/library.md) · [Commerce ownership](../../areas/commerce.md) ·
 [Launcher ownership](../../areas/launcher.md) · [Back to the product map](../README.md)

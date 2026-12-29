@@ -57,7 +57,10 @@ checks the requested operation.
 
 ## Read a Library shelf
 
-Choose **Video games** or **Visual novels** and **Read shelf**. The connected account needs
+For [creative assets](library-sources.md#my-assets), choose **Assets** on a connected device.
+Use Collection and Subject permissions to open saved versions and copy a local file into a project.
+
+For games, choose **Video games** or **Visual novels** and **Read shelf**. The connected account needs
 `library_entry:list` and `progress_session:list`. Results show up to 24 entries, most recent activity
 first. **Installed only** filters the current page locally. Choose **Any source** for all linked
 installations or select an installation source such as Steam. An empty page can still have a continuation.

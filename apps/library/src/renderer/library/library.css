@@ -22,7 +22,7 @@
 .launcher-top {
   grid-column: 1/-1;
   display: grid;
-  grid-template-columns: var(--rail) 1fr auto;
+  grid-template-columns: minmax(0, var(--rail)) 1fr auto;
   align-items: stretch;
   border-bottom: 1px solid var(--line);
   background: var(--card);

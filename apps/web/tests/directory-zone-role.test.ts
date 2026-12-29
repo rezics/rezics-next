@@ -59,6 +59,7 @@ test('only absent settings select a built-in and ambiguous IDs remain unavailabl
     ['zones', 'ZONES_DIRECTORY_ZONE_ID'],
     ['realms', 'REALMS_DIRECTORY_ZONE_ID'],
     ['books', 'BOOKS_ZONE_ID'],
+    ['assets', 'ASSETS_ZONE_ID'],
     ['catalogue', 'CATALOGUE_ZONE_ID'],
   ] as const) {
     expect(unbound.targets.get(key)).toEqual({ kind: 'builtin' });
@@ -68,10 +69,11 @@ test('only absent settings select a built-in and ambiguous IDs remain unavailabl
   const ambiguous = siteZoneBindings({
     ZONES_DIRECTORY_ZONE_ID: id,
     BOOKS_ZONE_ID: id.toUpperCase(),
+    ASSETS_ZONE_ID: id,
     CATALOGUE_ZONE_ID: id,
     GUEST_SIDEBAR_ZONE_IDS: id,
   });
-  for (const key of ['zones', 'books', 'catalogue'] as const)
+  for (const key of ['zones', 'books', 'assets', 'catalogue'] as const)
     expect(ambiguous.targets.get(key)).toEqual({ kind: 'unavailable' });
   expect(ambiguous.guest).not.toContain(id);
   expect(ambiguous.home(id)).toBeUndefined();

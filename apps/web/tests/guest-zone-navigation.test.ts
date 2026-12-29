@@ -125,7 +125,7 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
   requested.length = 0;
   const authored = await siteZoneShortcuts(
     client,
-    { BOOKS_ZONE_ID: catalogue, GUEST_SIDEBAR_ZONE_IDS: [catalogue, realms, noHome].join(',') },
+    { BOOKS_ZONE_ID: catalogue, ASSETS_ZONE_ID: realms, GUEST_SIDEBAR_ZONE_IDS: [catalogue, realms, noHome].join(',') },
     'ja',
   );
   expect(authored.map((row) => row.path)).toEqual([

@@ -21,6 +21,7 @@ export function duplicateLayout(row: ZoneHead, naming: ZoneDuplicateInput): Zone
     primaryLanguage: naming.primaryLanguage,
     pages: configuration.pages,
     scope: [],
+    ...(configuration.sidebar && !pointerIsCovered(row, '/sidebar') ? { sidebar: true } : {}),
     ...(configuration.headerMode && !pointerIsCovered(row, '/headerMode')
       ? { headerMode: configuration.headerMode }
       : {}),

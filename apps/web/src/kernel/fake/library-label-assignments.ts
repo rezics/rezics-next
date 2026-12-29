@@ -1,3 +1,4 @@
+import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import { unprofiledSubjectRead } from './library-unprofiled-subject';
 import prince from '../recorded/subject.json';
@@ -37,6 +38,17 @@ const createdLabels = new Map<string, { id: string; name: string; revision: numb
 type Assignment = { id: string; labelId: string; subjectId: string; revision: number };
 const addedAssignments = new Map<string, Assignment>();
 const removedAssignments = new Set<string>();
+let assetSubjects: readonly NonNullable<SubjectRead['summary']>[] | undefined;
+
+export function assetLabelVisits(subjects: readonly NonNullable<SubjectRead['summary']>[]) {
+  assetSubjects = subjects;
+  return () => {
+    if (assetSubjects === subjects) assetSubjects = undefined;
+  };
+}
+export function hasSavedAssetLabel(id: string) {
+  return !!assetSubjects && subjectAssignments(id).length > 0;
+}
 
 export function resetLabelAssignmentStory(): void {
   shelfStoryMode = nextShelfStoryMode;
@@ -100,7 +112,7 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 
 function subjectAssignments(targetSubjectId: string) {
   const initial = Array.from(
-    { length: shelfStoryMode === 'editions' && targetSubjectId.endsWith('6002') ? 0 : subjectCount },
+    { length: assetSubjects || (shelfStoryMode === 'editions' && targetSubjectId.endsWith('6002')) ? 0 : subjectCount },
     (_, index) => ({
       id: `0192f3a0-6c1e-7b2a-9d4e-${String(1000 + index).padStart(12, '0')}`,
       labelId: labelIds[index]!,
@@ -126,6 +138,14 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
   const label = labels().find((item) => item.id === labelIdValue);
   const empty = labelIds[31] === labelIdValue;
   if (!label && !empty) return { status: 404, code: 'not_found' };
+  if (label && assetSubjects) {
+    const assignments = assetSubjects.flatMap((subject) =>
+      subjectAssignments(subject.id)
+        .filter((assignment) => assignment.labelId === label.id)
+        .map((assignment) => ({ ...assignment, subject, libraryEntry: null })),
+    );
+    return { status: 200, assignments, label, next: null };
+  }
   const mode = shelfStoryMode;
   // A visit that starts on a Subject has one real work. Its shelf reads the same assignments as the picker.
   if (label && (mode === 'subject' || mode === 'unprofiled')) {

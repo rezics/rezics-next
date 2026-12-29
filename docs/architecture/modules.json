@@ -5362,6 +5362,7 @@
         "@rezics/definitions/schema/catalogue-node.json",
         "@rezics/definitions/schema/kind.json",
         "@rezics/definitions/presentation/anime/zone.json",
+        "@rezics/definitions/presentation/asset/zone.json",
         "@rezics/definitions/presentation/book/zone.json",
         "@rezics/definitions/presentation/game/zone.json",
         "@rezics/definitions/presentation/manga/zone.json",

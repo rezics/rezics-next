@@ -8,6 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { LibrarySubject } from './subject-summary';
 import { displayLibraryTitle, libraryTitleValue, LibraryTitle } from './title';
+import { assetVersionDetail } from './asset-version';
 import { pageText } from '../features/pages/shared';
 
 /** What `Cover` needs of an embedded subject; a subject nobody can read still gets its frame, titled as unavailable. */
@@ -75,6 +76,7 @@ export function SubjectIdentity({
 }) {
   const locale = getLocale();
   const title = subject ? pageText(libraryTitleValue(subject.label), locale) : null;
+  const version = subject && title ? assetVersionDetail(subject, title, locale) : undefined;
   const href = subject ? subjectHref({ id: subject.id, label: title!.text }, locale) : null;
 
   return (
@@ -91,6 +93,12 @@ export function SubjectIdentity({
               className="text-primary underline-offset-4 hover:underline"
             >
               <LibraryTitle label={subject.label} locale={locale} />
+              {version && (
+                <>
+                  {' '}
+                  · <bdi>{version}</bdi>
+                </>
+              )}
             </Link>
           ) : (
             <span>{m.library_subject_unavailable()}</span>

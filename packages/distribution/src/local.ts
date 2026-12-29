@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, opendir, realpath, rename, link, unlink, type FileHandle } from 'node:fs/promises';
-import { dirname, join, parse, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path';
 import {
   describeLibraryFile,
   emptyLibrary,
@@ -106,6 +106,27 @@ async function readBytes(
   } finally {
     await handle.close();
   }
+}
+
+/** A picker grants one file. Do not enumerate siblings to build a source for staging. */
+export async function inspectLibraryFile(path: string, signal: AbortSignal) {
+  const { root, anchor } = await directory(dirname(path));
+  const item = libraryPath(basename(path));
+  const file = join(root, item);
+  const stat = await lstat(file, { bigint: true });
+  if (
+    !stat.isFile() ||
+    stat.nlink !== 1n ||
+    stat.size < 1n ||
+    stat.size > BigInt(libraryLimits.file) ||
+    !libraryKind(item)
+  )
+    throw new Error('Choose a supported, nonempty asset file up to 2 GiB without links.');
+  const size = Number(stat.size);
+  const stamp = fileStamp(stat);
+  const { bytes, sha256 } = await readBytes(file, stamp, size, { buffer: size <= libraryLimits.inspect, signal });
+  const pin: LibraryFile = { path: item, stamp, size, sha256, ...describeLibraryFile(item, bytes) };
+  return { name: 'selection', anchor, files: [pin] } satisfies LibrarySource;
 }
 
 export type ScanOptions = {
@@ -259,6 +280,7 @@ export async function stageLibraryFile(
   path: string,
   sha256: string,
   output: string,
+  signal?: AbortSignal,
 ) {
   const root = await originalFolder(source, folder);
   const file = selected(source, [path])[0]!;
@@ -269,9 +291,13 @@ export async function stageLibraryFile(
   const staging = target + '.' + randomUUID() + '.part';
   const handle = await open(staging, 'wx', 0o600);
   try {
-    const result = await readBytes(join(root, path), file.stamp, file.size, { target: handle });
+    const result = await readBytes(join(root, path), file.stamp, file.size, {
+      target: handle,
+      ...(signal && { signal }),
+    });
     if (result.sha256 !== sha256 || (await handle.stat()).size !== file.size) throw new LibraryScanInterrupted();
     await handle.sync();
+    signal?.throwIfAborted();
     await link(staging, target);
     return { sha256, size: file.size };
   } finally {

@@ -121,6 +121,7 @@ export function zonesFixture(scenario: Scenario = 'list', createdId = fixtureZon
         labels: input.configuration.labels,
         navigation: input.configuration.pages.map(({ route }) => ({ route })),
         primaryLanguage: input.configuration.primaryLanguage,
+        ...(input.configuration.sidebar ? { sidebar: true } : {}),
         visibility: input.visibility,
         revision: '1',
       };

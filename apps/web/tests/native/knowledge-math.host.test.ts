@@ -412,7 +412,7 @@ nativeTest(
       const projects = page.getByRole('dialog', { name: shelf });
       await projects.getByRole('button').filter({ hasText: project }).filter({ hasText: labels.open }).click();
       const source = page.locator('[data-source="1"]');
-      await expect(source.getByLabel(m.research_comment(), { exact: true })).toHaveValue(comment);
+      await expect(source.getByRole('textbox', { name: m.research_comment(), exact: true })).toHaveValue(comment);
       return { page, source };
     }
 

@@ -78,7 +78,7 @@ what qualifies an item for each tab. The four familiar tab labels alone supply n
 | Discover Zones | [Public directory](README.md#public-directory) uses primary language and ID order with eligible section links. | [Directory reader](../../../apps/web/src/zones/directory/server.ts) and a separate [editorial example](../../../apps/web/src/zones/previews/directories.tsx) | [Directory](../../../services/kernel/test/zones/directory.test.ts) and [story](../../../apps/web/src/stories/zones/discovery/zones.stories.tsx) | Category groups and four authored chart arrays need explicit selections or independent owner measures. Withdrawing a Zone must remove its directory and editorial links. |
 | Discover Realms | [Community discovery](../../../services/kernel/src/community/discovery.ts) has Popular and Trending orders for public discussion activity over 30 and 1 complete UTC days. | The [public discovery home](README.md#public-directory) leads to All Realms and native ranked windows. | [Window and cursor](../../../services/kernel/test/community/discovery.test.ts) and [story](../../../apps/web/src/stories/zones/discovery/realms.stories.tsx) | Preserve those orders and sparse continuation. Define separate evidence for categories, New and Updated before offering them. Retract a discussion and recheck the affected window. |
 
-The ten `packages/definitions/presentation/*/zone.json` starters are a separate inventory.
+The eleven `packages/definitions/presentation/*/zone.json` starters are a separate inventory.
 Anime, Books, Character, City, Games, Manga, Recipe, Series and Visual Novel use name order
 on their home TypeList. [Music](../../../packages/definitions/presentation/music/zone.json) uses
 geographic distance. The [Anime](../../../packages/definitions/presentation/anime/zone.json) releases page and the
@@ -86,6 +86,16 @@ geographic distance. The [Anime](../../../packages/definitions/presentation/anim
 name-ordered TypeLists. None of these declarations supplies ranked tags.
 Keep geography, game compatibility and software release relationships as typed facts. Do not
 turn them into keywords to fill a shared control. No expansion of public scope follows from this inventory.
+
+The [Assets starter](../../../packages/definitions/presentation/asset/zone.json) combines the released
+`catalogue/assets` and `catalogue/packages` scopes. Its sidebar leads to name-ordered lists of assets,
+versions, packages and releases. Only the chosen tab runs. Kind and format predicates test the listed
+Subject's own statements. For example, GLB groups two explicit encodings while glTF has its own tab.
+The all-items tab includes entries without a recorded kind or format. A card can show a short current
+description and disambiguate matching titles in its window. Never infer a format from artwork or a parent.
+**My assets** intersects the reader's Everything collection with the four types and the readable Zone.
+[Mounted examples](../../../apps/web/src/stories/zones/examples/assets.stories.tsx) exercise those
+choices under the same [source boundary](README.md#public-exposure-boundary).
 
 ## What determines the title
 

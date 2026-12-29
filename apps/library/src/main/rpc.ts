@@ -169,6 +169,15 @@ export function createDesktopRpc(
   const local = localGameDesktop(core, chosen, () => selected.clear(), publishInstalled);
   const cloud = cloudRpc({
     prepareAgentRepair: local.prepareAgentRepair,
+    pickAssetPath: (kind) =>
+      pick(
+        kind === 'file'
+          ? { title: 'Choose a local copy of this version', properties: ['openFile', 'noResolveAliases'] }
+          : {
+              title: 'Choose a project folder for a new asset copy and record',
+              properties: ['openDirectory', 'noResolveAliases'],
+            },
+      ),
     core,
     overlay,
     tasks,

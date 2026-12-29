@@ -1321,6 +1321,28 @@ export function ZoneConfigurationEditor({
                         ))}
                       </fieldset>
                     )}
+                    <Field data-invalid={invalid('zone-sidebar')}>
+                      <Field orientation="horizontal">
+                        <Checkbox
+                          id="zone-sidebar"
+                          disabled={editDisabled}
+                          checked={draft.configuration.sidebar ?? false}
+                          aria-invalid={invalid('zone-sidebar')}
+                          aria-describedby={['zone-sidebar-hint', descriptions['zone-sidebar']]
+                            .filter(Boolean)
+                            .join(' ')}
+                          onCheckedChange={(value) => {
+                            if (!canEdit()) return;
+                            const configuration = { ...draft.configuration };
+                            if (value === true) configuration.sidebar = true;
+                            else delete configuration.sidebar;
+                            session.edit({ ...draft, configuration });
+                          }}
+                        />
+                        <FieldLabel htmlFor="zone-sidebar">{m.zone_editor_sidebar()}</FieldLabel>
+                      </Field>
+                      <FieldDescription id="zone-sidebar-hint">{m.zone_editor_sidebar_hint()}</FieldDescription>
+                    </Field>
                     <Field data-invalid={invalid('zone-header-mode')}>
                       <FieldLabel htmlFor="zone-header-mode">{m.zone_editor_header_mode()}</FieldLabel>
                       <ChoiceField

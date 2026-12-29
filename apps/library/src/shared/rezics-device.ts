@@ -10,7 +10,7 @@ export const libraryPermissions = [
 ] as const satisfies readonly DevicePermission[];
 
 export const additionalPermissions = [
-  { label: 'Read game Subjects for collections and activity', scopes: ['subject:read'] },
+  { label: 'Read Subjects for collections and activity', scopes: ['subject:read'] },
   { label: 'List private Library copies and their details', scopes: ['copy:list'] },
   { label: 'Read online collections', scopes: ['collection:read'] },
   { label: 'Read Launcher settings, profiles and journals', scopes: ['app_data:read'] },

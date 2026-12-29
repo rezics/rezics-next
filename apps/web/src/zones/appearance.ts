@@ -21,6 +21,7 @@ export type ZonePublic = {
   visibility: 'private' | 'unlisted' | 'public';
   appearance: ZoneAppearance;
   headerMode?: ZoneHeaderMode;
+  sidebar?: boolean;
   avatar?: ZoneImage;
   headerArtwork?: ZoneImage;
   navigation: { route: string }[];

@@ -86,6 +86,9 @@ import { isBriefIntroduction, isZoneProse, isZoneLead, ZoneProse, ZoneLead } fro
 import { guidePage } from './guide-page';
 import { ZonePageNavigation } from './zone-page-navigation';
 import { zoneNavigationDestinations } from './navigation';
+import { useShellWorkspaceNavigation } from '../shell/contextual-navigation';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
+import { ZoneSidebar } from './zone-sidebar';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
@@ -159,6 +162,8 @@ export function ZoneShell({
       },
     [menu, root, routes, locale, currentRoute, headline?.text, headline?.lang],
   );
+  const workspace = useShellWorkspaceNavigation();
+  const sidebar = !!zone.sidebar && !!(currentMenu.home.href || currentMenu.destinations.length);
   const avatar = identity.avatar;
   const searchAction = searchPreset?.action;
   const searchParams = searchPreset?.params;
@@ -201,13 +206,18 @@ export function ZoneShell({
         sitePage?.prose && 'mx-auto w-full max-w-prose md:pt-3',
       )}
     >
+      {sidebar && <ZoneSidebar zoneId={zone.id} menu={currentMenu} locale={locale} />}
       <SecondaryNavigation
         trail={authoredTrail ?? trail}
         showBreadcrumbs={!authoredTrail && !subjectTitle && trail.length > 2}
         branding={identity}
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
-        menu={sitePage?.navigationAfterContent ? { ...currentMenu, destinations: [] } : currentMenu}
+        menu={
+          (sidebar && workspace) || sitePage?.navigationAfterContent
+            ? { ...currentMenu, destinations: [] }
+            : currentMenu
+        }
         actions={
           !subjectTitle && home ? (
             <>
@@ -239,6 +249,13 @@ export function ZoneShell({
           ) : null
         }
       >
+        {sidebar && (
+          <WorkspaceSectionButton
+            label={currentMenu.label}
+            current={secondarySearchLinks(currentMenu).find((item) => item.current)?.label ?? name}
+            compact
+          />
+        )}
         {returnTo ? (
           <p className="mb-4">
             <a
@@ -771,6 +788,7 @@ export function ZoneComposedPage({
                   root={lead ? ZoneLead : prose ? ZoneProse : undefined}
                   messages={subjectPageMessages(visit.locale)}
                   link={link ?? memberLink}
+                  {...(page.personalReader ? { cacheReader: page.personalReader } : {})}
                   currentHref={slots.currentHref}
                   {...(components ? { components } : {})}
                   {...(listHref ? { listHref } : {})}
@@ -796,12 +814,14 @@ export function ZoneComposedPage({
                     {m.rw_zones_empty_page()}
                   </p>
                 )}
+                {/* A catalogue window owns its continuation. Site page turns remain on reading guides. */}
                 {routed && !embedded && (
                   <ZonePageNavigation
                     zone={page.zone}
                     locale={visit.locale}
                     route={route}
                     compact={navigationAfterContent}
+                    pageTurns={!(page.zone.sidebar && !guide && (grouped || slots.readableLists.size > 0))}
                   />
                 )}
               </>

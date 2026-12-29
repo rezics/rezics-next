@@ -233,42 +233,25 @@ lifecycle acceptance, all-locale/theme visual quality, main promotion or release
 
 ## Publication scenarios
 
-The wrapper registered all 28 scenarios. Twenty-six currently fail during fixture setup: `settle()` cannot find three
-fixture titles in `/v1/subjects:search` before the outcome suite's 180 second hook deadline. The remaining two stop
-earlier when fixture writes receive HTTP 503 `deadline_exceeded`. These are waiting on Search API indexing and kernel
-write availability, respectively. `vite.config.ts` now runs localization generation in a Bun subprocess so the native
-Vite Worker can start. A test that needs a driver control not yet present is also marked as waiting for its driver task.
+Use the [first-public-scope command](../../../../docs/areas/web.capabilities.md#first-public-scope-walk).
+The [host entry](./web-publication-outcomes.host.test.ts) binds the native driver and imports the
+[served outcomes](../../../../specs/web-publication-outcomes.test.ts). Each case provisions the
+[fixture](../../../../specs/fixtures/web-publication.json) in its own stack, waits for `settle()`
+and closes the driver after the case.
 
-| Scenario                                                                                                                            | Status  | First failure line                                                                | Waits for                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| subject-traversal: editions are reachable once in declared order across full pages                                                  | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| subject-traversal: contents are reachable once in declared order across full pages                                                  | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| subject-traversal: cast is reachable once in declared order across full pages                                                       | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| subject-traversal: crew is reachable once in declared order across full pages                                                       | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| subject-traversal: inverse credits are reachable once in declared order across full pages                                           | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| subject-traversal: relations are reachable once in declared order across full pages                                                 | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| subject-traversal: credit character credited name position and spoiler retain their meaning                                         | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| subject-traversal: Details reaches competing sourced date and editorial history                                                     | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API indexing; driver task for `proposeCompetingDate`     |
-| published-vertical-metadata: Book publishes author word count light-novel form and harem tag                                        | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: Recipe publishes instructions diet and PT25M cook time                                                 | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: game metadata agrees with the rendered work                                                            | Failing | `Could not create fixture subject cast-074: API status 503 deadline_exceeded`     | Kernel API: accept fixture writes within their request deadline |
-| published-vertical-metadata: release metadata preserves release identity and facts                                                  | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: person metadata agrees with the rendered person                                                        | Failing | `Could not create fixture subject editions-046: API status 503 deadline_exceeded` | Kernel API: accept fixture writes within their request deadline |
-| published-vertical-metadata: organization metadata agrees with the rendered organization                                            | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: automated account metadata agrees with the rendered agent                                              | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: withheld facts are absent from HTML and JSON-LD                                                        | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: stale slug redirects to the canonical localized slug                                                   | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: verified agent subject redirects to its handle page                                                    | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| published-vertical-metadata: configured alternate public origin is canonical                                                        | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| public-discovery-and-cache: robots and every sitemap shard publish exactly eligible native feed URLs                                | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| public-discovery-and-cache: Alice warming a public page cannot leak personal facts to anonymous or Bob                              | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| public-discovery-and-cache: private hydration requires Alice current authority                                                      | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API indexing; driver task for `revokeAlice`              |
-| page-states: preparing subject view is useful retryable and does not cache an error                                                 | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API indexing; driver task for `interrupt`                |
-| page-states: unavailable owner read serves an unavailable page with Retry-After                                                     | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API indexing; driver task for `interrupt`                |
-| page-states: private Collection is indistinguishable from missing to anonymous                                                      | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| page-states: empty public list explicitly says it is empty                                                                          | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| page-states: native suspended persona personal read is 401 invalid_credentials with invalid_token challenge and no personal content | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
-| search-page: anonymous zh-Hans Book search renders native order localized unique facets and no engine totals                        | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API indexing; driver task for `nativeSearch`             |
+The [driver controls](./web-publication-driver.host.test.ts) check native fixture data, denial under
+a Realm ban, origin changes and repeated close. The
+[interruption controls](./web-publication-interrupt.host.test.ts) check outage, delayed projection
+and recovery. The [Subject fixture](./web-publication-subjects.ts) verifies the accepted competing
+date and the unchanged public selection before the served case checks disclosure.
+
+The [driver contract](../../../../specs/web-publication-driver.ts) requires independent Kernel search
+results and facets for the served query. Alice must be able to read her private data before withdrawal.
+After withdrawal, the same valid session must be denied access. The Realm ban tests a separate grant.
+
+[Record the revision and first failure](../../../../docs/development/checks/evidence.md#evidence-and-repair).
+If provisioning or `settle()` fails, record the shared setup failure once and mark the dependent
+served assertions as unreached. A missing driver operation also leaves its dependent assertions unreached.
 
 ## Hosted Book member resume
 
