@@ -70,7 +70,7 @@ async function concealed(stack: NativeWebStack, reader: Page, url: string, path:
 }
 
 nativeTest(
-  'An owner selects one namesake from Members and only that reader can reopen the protected discussion until removal',
+  'Private Realm access follows direct membership, a named invitation and an approved request across ordinary links',
   1_800_000,
   async () => {
     const lifecycle = currentNativeLifecycle()!;
@@ -96,7 +96,8 @@ nativeTest(
     await creator
       .getByRole('textbox', { name: 'Summary', exact: true })
       .fill('Coastal stories and their translations.');
-    await creator.getByRole('radio', { name: 'Protected', exact: true }).check();
+    await creator.getByRole('combobox', { name: 'Realm access', exact: true }).click();
+    await creator.getByRole('option', { name: 'Hidden · Invitation only', exact: true }).click();
     await activate(button('Create Realm'));
     const home = await creator.getByRole('link', { name: title, exact: true }).getAttribute('href');
     if (!home) throw new Error('Missing created Realm link');
@@ -189,5 +190,59 @@ nativeTest(
     await concealed(stack, reader, threadUrl, '/v1/threads/' + threadId + '/reading-page', body);
     const inventory = await fixture(stack, 'bob', '/v1/me/realms');
     expect((inventory.items as { realmId: string }[]).map((item) => item.realmId)).not.toContain(id);
+
+    // The same ordinary UUID opens a hidden invitation only for its intended recipient.
+    await open(creator, homeUrl + '/members');
+    await lookup.fill('@' + target.handle);
+    await lookup.press('Enter');
+    await activate(button('Invite to join'));
+    await activate(button('Confirm invitation'));
+    await button('Copy link').waitFor();
+    expect((await requestNativeCommunity(stack, 'outsider', 'GET', realm + '/admissions/me')).status).toBe(404);
+    await open(reader, homeUrl);
+    const accept = reader.getByRole('button', { name: 'Accept invitation', exact: true });
+    await accept.waitFor();
+    expect(await reader.locator('main').innerText()).not.toContain(discussion);
+    await accept.tap();
+    await waitForRealmMembership(stack, id, 'bob', 'member');
+    await open(reader, homeUrl);
+    await reader.getByRole('link', { name: discussion, exact: true }).first().waitFor();
+
+    // Opening an introduction never copies earlier discussions or the internal summary.
+    const introduction = 'Readers comparing island literature are welcome.';
+    await open(creator, stack.web + '/en/realms/new?realmId=' + id);
+    await creator.getByRole('combobox', { name: 'Realm access', exact: true }).click();
+    await creator.getByRole('option', { name: 'Private · Approval required', exact: true }).click();
+    const description = creator.getByRole('textbox', { name: 'Public introduction (optional)' });
+    expect(await description.inputValue()).toBe('');
+    await description.fill(introduction);
+    const save = button('Save Realm settings');
+    expect(await save.isDisabled()).toBe(true);
+    await creator.getByRole('checkbox', { name: /share the title, address and introduction/ }).check();
+    await activate(save);
+    await creator.getByText('Your changes are saved.', { exact: true }).waitFor();
+    const applicant = (await auth.signIn('outsider', { returnTo: '/en/realms' })).continueOnPage();
+    await open(applicant, homeUrl);
+    await applicant.getByText(introduction, { exact: true }).waitFor();
+    const guestPage = await applicant.locator('main').innerText();
+    expect(guestPage).not.toContain(discussion);
+    expect(guestPage).not.toContain('Coastal stories and their translations.');
+    const message = 'I read the French edition.';
+    await applicant.getByRole('textbox', { name: 'Message to managers (optional)' }).fill(message);
+    await activate(applicant.getByRole('button', { name: 'Request to join', exact: true }));
+    await applicant.getByRole('button', { name: 'Withdraw request' }).waitFor();
+    expect((await requestNativeCommunity(stack, 'outsider', 'GET', realm)).status).toBe(404);
+    await open(creator, homeUrl + '/members');
+    await creator.getByText('Requests and invitations', { exact: true }).click();
+    await creator.getByText(message, { exact: true }).waitFor();
+    await activate(button('Approve'));
+    const decision = creator.getByRole('group', { name: 'Approve', exact: true });
+    expect(await decision.innerText()).toContain('@' + other.handle);
+    await activate(decision.getByRole('button', { name: 'Confirm', exact: true }));
+    await creator.getByText(/Request approved/).waitFor();
+    await waitForRealmMembership(stack, id, 'outsider', 'member');
+    await activate(applicant.getByRole('button', { name: 'Check membership', exact: true }));
+    await activate(applicant.getByRole('button', { name: 'Open Realm', exact: true }));
+    await applicant.getByRole('link', { name: discussion, exact: true }).first().waitFor();
   },
 );

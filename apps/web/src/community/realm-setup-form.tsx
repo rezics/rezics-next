@@ -13,6 +13,16 @@ import {
   type AuthoringLocation,
 } from '../threads/authoring-departure';
 import { IdentifierDetail } from '../resource-identifier';
+import { ConsentToExposure, RealmPolicyFields, realmPolicySummary } from './realm-policy-fields';
+import {
+  hasPublicIntroduction,
+  realmPolicyOf,
+  realmPresets,
+  sameRealmPolicy,
+  validRealmPolicy,
+  widensAudience,
+  type RealmPolicy,
+} from './realm-policy';
 import { RealmMembersLink } from './members/entry';
 import { ManagementReferences } from './members/management-ui';
 import { isRealmContextId } from './realm-context';
@@ -127,7 +137,12 @@ function RealmSetupFormVisit({
   const [title, setTitle] = useState(realm?.title ?? '');
   const [summary, setSummary] = useState(realm?.summary ?? '');
   const [address, setAddress] = useState(realm?.address ?? '');
-  const [visibility, setVisibility] = useState<'public' | 'protected'>(realm?.visibility ?? 'public');
+  const [policy, setPolicy] = useState<RealmPolicy>(() => (realm ? realmPolicyOf(realm) : realmPresets.public));
+  const [introduction, setIntroduction] = useState(realm?.publicDescription ?? '');
+  const publicDescription = hasPublicIntroduction(policy) ? introduction : (realm?.publicDescription ?? '');
+  const exposure = realm && widensAudience(realm, policy);
+  const [consent, setConsent] = useState<string | null>(null);
+  const audienceDraft = JSON.stringify([realm?.head, policy, title, summary, publicDescription]);
   const source = useMemo(
     () => transport.contexts ?? unavailableContextChoiceSource((id) => transport.choice('context', id)),
     [transport],
@@ -143,7 +158,7 @@ function RealmSetupFormVisit({
   }, [showSettings, catalogueOpen, picker, realm]);
   const contextId = context.selected?.phase === 'ready' ? context.selected.id : undefined;
   const incomplete = context.edited && !contextId;
-  const metadata = setupMetadataChanges(realm, { title, summary, visibility });
+  const metadata = setupMetadataChanges(realm, { title, summary, ...policy, publicDescription });
   const settingsChanged = Object.keys(metadata).length > 0 || context.edited;
   const addressChanged = address !== (realm?.address ?? '');
   const changed = settingsChanged || addressChanged;
@@ -157,11 +172,18 @@ function RealmSetupFormVisit({
     (created || permitted.settings || permitted.address);
   const from = canReturn && realm && !needsRefresh && !pending ? settingsOrigin?.(realm) : undefined;
   const locked = busy || pending !== null || needsRefresh || !active || !commandReady;
-  const settingsDisabled = locked || !title.trim() || incomplete || (realm !== null && !settingsChanged);
+  const settingsDisabled =
+    locked ||
+    !title.trim() ||
+    incomplete ||
+    (realm !== null && !settingsChanged) ||
+    !validRealmPolicy(policy) ||
+    [...publicDescription].length > 1024 ||
+    (!!exposure && consent !== audienceDraft);
   const departure = useAuthoringDeparture(
     active && loaded && (changed || pending !== null),
     pending !== null,
-    JSON.stringify([title, summary, address, visibility, selectionVersion, contextId, pending?.key, revision]),
+    JSON.stringify([audienceDraft, address, selectionVersion, contextId, pending?.key, revision]),
   );
   useCallerLayoutEffect(() => {
     const unsubscribe = caller.subscribe(() => {
@@ -201,7 +223,10 @@ function RealmSetupFormVisit({
       }
       setTitle(metadata.title ?? current.realm?.title ?? '');
       setSummary(metadata.summary ?? current.realm?.summary ?? '');
-      setVisibility(metadata.visibility ?? current.realm?.visibility ?? 'public');
+      if (metadata.visibility === undefined)
+        setPolicy(current.realm ? realmPolicyOf(current.realm) : realmPresets.public);
+      setIntroduction(metadata.publicDescription ?? current.realm?.publicDescription ?? '');
+      setConsent(null);
       if (!addressChanged) setAddress(current.realm?.address ?? '');
       if (!picker.getSnapshot().edited) picker.reset(current.realm?.contextId ?? null);
       if (!current.permitted.settings && current.realm) setCatalogueOpen(false);
@@ -246,7 +271,9 @@ function RealmSetupFormVisit({
       else {
         setTitle(result.realm.title);
         setSummary(result.realm.summary);
-        setVisibility(result.realm.visibility);
+        setPolicy(realmPolicyOf(result.realm));
+        setIntroduction(result.realm.publicDescription);
+        setConsent(null);
         picker.reset(result.realm.contextId);
       }
       if (command.step === 'realm') setCreated(true);
@@ -289,13 +316,10 @@ function RealmSetupFormVisit({
             </Link>
           </h2>
           {created && realm.summary && <p className="line-clamp-3 whitespace-pre-line">{realm.summary}</p>}
-          <p className="text-sm text-muted-foreground">
-            {m.realm_setup_visibility()} ·{' '}
-            {realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
-          </p>
+          <p className="text-sm text-muted-foreground">{realmPolicySummary(realm)}</p>
           {created && canReturn && (
             <p className="text-sm leading-6">
-              {realm.visibility === 'protected' ? m.realm_setup_created_protected() : m.realm_setup_created_public()}
+              {realm.joinPolicy === 'open' ? m.realm_setup_created_public() : m.realm_setup_created_protected()}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -360,7 +384,7 @@ function RealmSetupFormVisit({
             void submit(
               realm
                 ? { step: 'settings', realmId: realm.id, head: realm.head, ...metadata, ...choice }
-                : { step: 'realm', title, summary, visibility, ...choice },
+                : { step: 'realm', title, summary, ...policy, publicDescription, ...choice },
             );
           }}
         >
@@ -386,36 +410,21 @@ function RealmSetupFormVisit({
               disabled={locked}
             />
           </Field>
-          <fieldset disabled={locked}>
-            <legend className="mb-2 font-medium">{m.realm_setup_visibility()}</legend>
-            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              {(['public', 'protected'] as const).map((value) => (
-                <label key={value} className="flex min-h-11 cursor-pointer items-start gap-2">
-                  <input
-                    type="radio"
-                    className="mt-1 size-4 shrink-0 accent-primary"
-                    name={`${controlsId}-visibility`}
-                    aria-labelledby={`${controlsId}-${value}`}
-                    aria-describedby={`${controlsId}-${value}-hint`}
-                    checked={visibility === value}
-                    onChange={() => setVisibility(value)}
-                  />
-                  <span>
-                    <span id={`${controlsId}-${value}`}>
-                      {value === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
-                    </span>
-                    <span id={`${controlsId}-${value}-hint`} className="block text-sm text-muted-foreground">
-                      {value === 'public'
-                        ? m.realm_setup_public_hint()
-                        : realm
-                          ? m.realm_setup_protected_hint()
-                          : m.realm_setup_protected_create_hint()}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <RealmPolicyFields
+            policy={policy}
+            change={(value) => {
+              setConsent(null);
+              setPolicy(value);
+            }}
+            publicDescription={publicDescription}
+            describe={setIntroduction}
+            disabled={locked}
+          />
+          {realm && !sameRealmPolicy(realm, policy) && (
+            <p role="status" className="text-sm font-medium">
+              {m.realm_policy_expire()}
+            </p>
+          )}
           <div className="min-w-0 space-y-2 border-y">
             <NativeDisclosure
               ref={catalogue}
@@ -473,7 +482,7 @@ function RealmSetupFormVisit({
           {!realm && (
             <div className="flex items-center gap-2 text-sm">
               <p>
-                {visibility === 'protected'
+                {policy.joinPolicy !== 'open'
                   ? m.realm_setup_protected_membership_hint()
                   : m.realm_setup_membership_hint()}
               </p>
@@ -483,6 +492,14 @@ function RealmSetupFormVisit({
                 </ManagementReferences>
               )}
             </div>
+          )}
+          {exposure && (
+            <ConsentToExposure
+              reason={exposure}
+              disabled={locked}
+              checked={consent === audienceDraft}
+              onChange={(checked) => setConsent(checked ? audienceDraft : null)}
+            />
           )}
           <Button className="ui-control scroll-mb-24" type="submit" disabled={settingsDisabled}>
             {realm ? m.realm_setup_save_settings() : m.realm_setup_create_realm()}

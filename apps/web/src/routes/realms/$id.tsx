@@ -1,4 +1,6 @@
-import { readCommunityRoute } from '../../community/protected-route';
+import { readRealmLink } from '../../community/admissions/route-read';
+import { RealmEntry } from '../../community/admissions/entry';
+import type { CommunityRoutePage } from '../../community/current-route-page';
 import { RealmLinkNotFound } from '../../community/realm-link-recovery';
 import { realmReadingSearch } from '../../community/realm-reading-return';
 import { realmCataloguePageSearch } from '../../community/realm-catalogue-entry';
@@ -20,23 +22,30 @@ export const Route = createFileRoute('/realms/$id')({
   validateSearch: realmCataloguePageSearch,
   loaderDeps: ({ search }) => realmReadingSearch(search),
   loader: ({ params, context, abortController, location }) =>
-    readCommunityRoute(context.queryClient, context.credentialMode, (credentialMode) =>
-      readRealmById(
-        { client: context.queryClient, credentialMode, signal: abortController.signal },
-        params.id,
-        (address) => {
-          const fragment = new URL(location.publicHref, 'https://rezics.invalid').hash;
-          throw redirect({
-            href: `/${getLocale()}/realms/by-address/${encodeURIComponent(address)}${location.searchStr}${fragment}`,
-            statusCode: 307,
-            ...(credentialMode === 'session' ? { headers: { 'Cache-Control': 'private, no-store' } } : {}),
-          });
-        },
-      ),
+    readRealmLink(
+      context.queryClient,
+      context.credentialMode,
+      { kind: 'realm', id: params.id },
+      abortController.signal,
+      (credentialMode) =>
+        readRealmById(
+          { client: context.queryClient, credentialMode, signal: abortController.signal },
+          params.id,
+          (address) => {
+            const fragment = new URL(location.publicHref, 'https://rezics.invalid').hash;
+            throw redirect({
+              href: `/${getLocale()}/realms/by-address/${encodeURIComponent(address)}${location.searchStr}${fragment}`,
+              statusCode: 307,
+              ...(credentialMode === 'session' ? { headers: { 'Cache-Control': 'private, no-store' } } : {}),
+            });
+          },
+        ),
     ),
   head: ({ loaderData, params }) =>
     realmPageHead(
-      loaderData?.admission.credentialMode === 'anonymous' ? loaderData.page : undefined,
+      loaderData && 'page' in loaderData && loaderData.admission.credentialMode === 'anonymous'
+        ? loaderData.page
+        : undefined,
       getLocale(),
       `/realms/${encodeURIComponent(params.id)}`,
     ),
@@ -46,11 +55,15 @@ export const Route = createFileRoute('/realms/$id')({
 });
 
 function RealmRoute() {
+  const initial = Route.useLoaderData();
+  return 'page' in initial ? <Home initial={initial} /> : <RealmEntry initial={initial} />;
+}
+
+function Home({ initial }: { initial: CommunityRoutePage }) {
   const { id } = Route.useParams();
   const router = useRouter();
   const locale = getLocale();
   const { state } = useSession();
-  const initial = Route.useLoaderData();
   const { credentialMode } = initial.admission;
   const request = useMemo(
     () => ({ target: { kind: 'realm' as const, id }, locale, credentialMode }),

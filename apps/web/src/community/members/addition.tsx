@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { InviteOption, InvitationLink } from '../admissions/invite';
 import { Button } from '@rezics/ui/shadcn/button';
 import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
@@ -14,7 +15,7 @@ import type {
 
 type Selected = Extract<MemberSelectionRead, { kind: 'ready' }>;
 type State =
-  | { kind: 'idle' | 'rejected' }
+  | { kind: 'idle' | 'rejected' | 'invited' }
   | { kind: 'review'; intent: MemberAdditionIntent }
   | { kind: 'submitting' | 'uncertain'; intent: MemberAdditionIntent };
 
@@ -26,6 +27,7 @@ export function MemberAddition({
   current,
   confirmAddition,
   addMember,
+  admissions,
   acceptAddition,
 }: {
   realmLabel: string;
@@ -34,9 +36,11 @@ export function MemberAddition({
   current: () => boolean;
   confirmAddition: (intent: MemberAdditionIntent) => Promise<boolean>;
   addMember: NonNullable<RealmMembersSource['addMember']>;
+  admissions?: RealmMembersSource['admissions'];
   acceptAddition: (intent: MemberAdditionIntent) => void;
 }) {
   const id = useId();
+  const [invite, setInvite] = useState(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
   useMemberRefreshBlock('intent' in state);
   const stateNow = useRef<State>(state);
@@ -46,6 +50,9 @@ export function MemberAddition({
   const working = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
+  const inviteTrigger = useRef<HTMLButtonElement>(null);
+  const invitation = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => invitation.current?.abort(), [admissions]);
   const status = useRef<HTMLParagraphElement>(null);
 
   useLayoutEffect(() => {
@@ -69,6 +76,7 @@ export function MemberAddition({
     undefined,
     () => {
       sequence.current++;
+      invitation.current?.abort();
       working.current = false;
       intentNow.current = null;
     },
@@ -76,8 +84,9 @@ export function MemberAddition({
     memberDepartureMessages(),
   );
 
-  function startReview() {
+  function startReview(invitation: boolean) {
     if (!current() || selected.membership !== 'none' || selected.advice.add !== 'available') return;
+    setInvite(invitation);
     const intent = Object.freeze({
       realmId: address.realmId,
       accountId: selected.identity.accountId,
@@ -99,6 +108,32 @@ export function MemberAddition({
     if (state.kind === 'review' && (!(await confirmAddition(intent)) || !active())) return;
     let result: MemberAdditionResult;
     try {
+      if (invite) {
+        if (!admissions || admissions.reader === intent.accountId) {
+          working.current = false;
+          setState({ kind: 'rejected' });
+          return;
+        }
+        invitation.current = new AbortController();
+        const answer = await admissions.submit(
+          {
+            realmId: intent.realmId,
+            key: intent.idempotencyKey,
+            body: { action: 'invite', accountId: intent.accountId },
+          },
+          invitation.current.signal,
+        );
+        if (!active()) return;
+        working.current = false;
+        setState(
+          answer.kind === 'saved'
+            ? { kind: 'invited' }
+            : answer.kind === 'uncertain'
+              ? { kind: 'uncertain', intent }
+              : { kind: 'rejected' },
+        );
+        return;
+      }
       result = await addMember(intent);
     } catch {
       result = { kind: 'unknown' };
@@ -117,16 +152,23 @@ export function MemberAddition({
     intentNow.current = null;
     setState({ kind: 'idle' });
     queueMicrotask(() => {
-      if (current() && trigger.current?.isConnected) trigger.current.focus();
+      const button = invite ? inviteTrigger.current : trigger.current;
+      if (current() && button?.isConnected) button.focus();
     });
   }
 
   if (selected.membership !== 'none' || selected.advice.add !== 'available') return null;
 
   const intent = 'intent' in state ? state.intent : null;
+  const title =
+    state.kind === 'idle' && admissions
+      ? m.realm_membership_label()
+      : invite
+        ? m.realm_entry_invite()
+        : m.realm_members_add_member();
   return (
     <ManagementReview
-      title={m.realm_members_add_member()}
+      title={title}
       aria-labelledby={`${id}-add`}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && state.kind === 'review') {
@@ -146,7 +188,7 @@ export function MemberAddition({
                 disabled={!current()}
                 onClick={() => void submit(intent)}
               >
-                {m.realm_members_add_confirm()}
+                {invite ? m.realm_entry_send() : m.realm_members_add_confirm()}
               </Button>
               <Button
                 type="button"
@@ -159,6 +201,16 @@ export function MemberAddition({
               </Button>
             </>
           ) : null}
+          {admissions && (state.kind === 'idle' || state.kind === 'review') && (
+            <div className={state.kind === 'idle' ? 'contents' : 'hidden'}>
+              <InviteOption
+                owner={{ realmId: address.realmId, source: admissions, current }}
+                accountId={selected.identity.accountId}
+                review={() => startReview(true)}
+                trigger={inviteTrigger}
+              />
+            </div>
+          )}
           {state.kind === 'idle' ? (
             <Button
               ref={trigger}
@@ -166,7 +218,7 @@ export function MemberAddition({
               variant="outline"
               className="ui-control text-start"
               disabled={!current()}
-              onClick={startReview}
+              onClick={() => startReview(false)}
             >
               {m.realm_members_add_member()}
             </Button>
@@ -186,11 +238,12 @@ export function MemberAddition({
       }
     >
       <h3 id={`${id}-add`} className={state.kind === 'idle' ? 'sr-only' : 'text-base font-semibold leading-6'}>
-        {m.realm_members_add_member()}
+        {title}
       </h3>
       {state.kind === 'review' && intent ? (
         <>
-          <p>{m.realm_members_add_review()}</p>
+          <p>{invite ? m.realm_entry_invite_hint() : m.realm_members_add_review()}</p>
+          {!invite && admissions && <p>{m.realm_entry_direct_review()}</p>}
           <MemberReviewTarget account={selected.identity} realmId={intent.realmId} realmLabel={realmLabel} />
         </>
       ) : null}
@@ -204,9 +257,17 @@ export function MemberAddition({
           {m.realm_members_unknown_command()}
         </p>
       ) : null}
+      {state.kind === 'invited' && (
+        <>
+          <p ref={status} tabIndex={-1} role="status">
+            {m.realm_entry_sent()}
+          </p>
+          <InvitationLink realmId={address.realmId} />
+        </>
+      )}
       {state.kind === 'rejected' ? (
         <p ref={status} role="alert" tabIndex={-1} className="font-medium">
-          {m.realm_members_add_rejected()}
+          {invite ? m.realm_entry_changed() : m.realm_members_add_rejected()}
         </p>
       ) : null}
     </ManagementReview>

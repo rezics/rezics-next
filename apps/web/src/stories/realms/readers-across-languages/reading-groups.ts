@@ -23,7 +23,7 @@ export const groups = [
   // Identical initial and final UUID fragments, different middle digits.
   { realmId: '01a1a800-0000-7000-8200-000000000082', address: null },
   { realmId: '01a1a800-0000-7000-8300-000000000082', address: null },
-].map((group) => ({ ...group, name: groupName, description, avatar: null }));
+].map((group) => ({ ...group, name: groupName, description, visibility: 'public', joinPolicy: 'open', avatar: null } as const));
 
 type Thread = ReadingPageResponse['thread'];
 const emptyComments = {

@@ -38,6 +38,9 @@ test('one authenticated Realm creation returns the identity used for a later add
           title: realm.title,
           summary: realm.summary,
           visibility: 'public',
+          discoverability: 'listed',
+          joinPolicy: 'open',
+          publicDescription: '',
           contextId: realm.contextId,
         });
         expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
@@ -78,6 +81,9 @@ test('one authenticated Realm creation returns the identity used for a later add
       summary: realm.summary,
       contextId: realm.contextId,
       visibility: 'public',
+      discoverability: 'listed',
+      joinPolicy: 'open',
+      publicDescription: '',
     }),
   );
   expect(created.realm?.id).toBe(realm.realmId);
@@ -150,7 +156,14 @@ test('address-only setup does not admit visibility or Context edits', async () =
   expect(paths).toEqual([`/v1/realms/${realm.realmId}`, '/v1/viewerActions']);
 });
 
-const workshop = { title: 'Poetry workshop', visibility: 'protected', summary: '' } as const;
+const workshop = {
+  title: 'Poetry workshop',
+  visibility: 'protected',
+  discoverability: 'hidden',
+  joinPolicy: 'invite_only',
+  publicDescription: '',
+  summary: '',
+} as const;
 const create = { step: 'realm', key, ...workshop } as const;
 const edit = {
   step: 'settings',
@@ -282,6 +295,9 @@ test('after another manager protects a Realm, a catalogue-only PATCH and replay 
     title: 'Open workshop',
     summary: 'First season',
     visibility: 'public' as const,
+    discoverability: 'listed' as const,
+    joinPolicy: 'open' as const,
+    publicDescription: '',
     address: null,
     contextId: null,
     governanceReadOnly: false,
@@ -292,6 +308,9 @@ test('after another manager protects a Realm, a catalogue-only PATCH and replay 
     title: 'Private workshop',
     summary: 'Second season',
     visibility: 'protected' as const,
+    discoverability: 'hidden' as const,
+    joinPolicy: 'invite_only' as const,
+    publicDescription: '',
   };
   const draft = { step: 'settings', realmId: baseline.id, head: baseline.head } as const;
   expect(v.safeParse(setupCommandSchema, { ...draft, key }).success).toBe(false);
@@ -336,7 +355,11 @@ test('after another manager protects a Realm, a catalogue-only PATCH and replay 
   const edited = setupMetadataChanges({ ...baseline, contextId: globalContext }, local);
   expect(edited).toEqual({ title: local.title, summary: '' });
   const rebased = { ...latest, contextId: globalContext, ...edited };
-  expect(setupMetadataChanges(rebased, { ...rebased, visibility: 'public' })).toEqual({ visibility: 'public' });
+  expect(setupMetadataChanges(rebased, { ...rebased, visibility: 'public', discoverability: 'listed' })).toEqual({
+    visibility: 'public',
+    discoverability: 'listed',
+    joinPolicy: 'invite_only',
+  });
   expect(setupMetadataChanges(latest, rebased)).toEqual(edited);
 });
 

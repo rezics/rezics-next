@@ -88,6 +88,9 @@ let joinAdvice: RealmJoinAdvice = { state: 'current', allowed: true };
 const joinAdviceReads: string[] = [];
 let membershipAction: () => Promise<unknown> = async () => ({ outcome: 'accepted', workflowId: 'membership-visit' });
 const membershipActionCalls: string[] = [];
+mock.module('../src/community/admissions/transport', () => ({
+  readOwnAdmission: async () => ({ kind: 'denied' }),
+}));
 mock.module('../src/community/realm-membership-actions', () => ({
   readRealmMembership: ({ data }: { data: { realmId: string } }) =>
     realmMembershipTestReaders.readMembership(data.realmId),
@@ -199,6 +202,9 @@ function fixture(
     contextId: id(3),
     address: 'realm',
     visibility: options.visibility ?? 'public',
+    discoverability: options.visibility === 'protected' ? 'hidden' : 'listed',
+    joinPolicy: options.visibility === 'protected' ? 'invite_only' : 'open',
+    publicDescription: '',
     title: 'Native Realm',
     summary: '',
     ownershipState: orphaned ? 'orphaned' : 'owned',
@@ -965,7 +971,9 @@ test('a social Realm keeps the feed and management without mounting catalogue or
         '#realm-published-heading, #realm-catalogue-works, #realm-characters-heading, #realm-works-heading, #realm-concepts-heading',
       ),
     ).toBeNull();
-    expect(host.querySelector('a[href*="node=characters"], a[href*="node=works"], a[href*="node=concepts"]')).toBeNull();
+    expect(
+      host.querySelector('a[href*="node=characters"], a[href*="node=works"], a[href*="node=concepts"]'),
+    ).toBeNull();
   }
   expect(calls).toEqual([]);
   expect(new Set(followTargets)).toEqual(new Set([id(1)]));
@@ -1178,6 +1186,14 @@ test('member actions use current native advice while denied participation and or
   expect(host.textContent).toContain(m.realm_native_access_denied());
   expect(controls()).not.toContain(m.realm_join());
   expect(controls()).not.toContain(m.realm_leave());
+
+  const directReads = joinAdviceReads.length;
+  native = fixture(0, 'none', { manage: true });
+  native.realm.joinPolicy = 'approval_required';
+  await paint(await readNativeRealmHome(operations, input));
+  expect(host.textContent).toContain(m.rw_realm_manage());
+  expect(joinAdviceReads.length).toBe(directReads);
+  expect(controls()).not.toContain(m.realm_join());
 
   native = fixture(0, 'none', { visibility: 'protected' });
   await paint(await readNativeRealmHome(operations, input));

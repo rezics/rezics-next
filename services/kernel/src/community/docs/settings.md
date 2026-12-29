@@ -13,6 +13,34 @@ address and presentation writes. Each step uses the returned Realm UUID and the 
 When a command definitively conflicts, Web refreshes the current head and asks the user to review the retained
 input before retrying with a new key.
 
+## Discovery, reading and joining
+
+Use the same [policy](../realm-policy.ts) on create and patch. The full Realm, Home and manager settings
+return the effective choices. A private reading policy has the API name `protected`.
+
+| Field | Choices and effect |
+| --- | --- |
+| `visibility` | `public` supplies the public read floor. `protected` requires current read authority, including the ordinary member grant. Private bans still take precedence. |
+| `discoverability` | `listed` permits directory and Search cards. `unlisted` permits a direct introduction. `hidden` has no public preview. A public Realm must be listed or unlisted. |
+| `joinPolicy` | `open` permits immediate public self-join. `approval_required` permits applications and named invitations. `invite_only` permits named invitations. `closed` disables all three paths. |
+| `publicDescription` | Up to 1,024 characters of introduction, empty by default. Private cards never substitute `summary`, media, rules or activity. |
+
+For a searchable private club, send `visibility: "protected"`, `discoverability: "listed"` and
+`joinPolicy: "approval_required"`. To accept applications only from a shared link, use `unlisted`.
+Hidden Realms require protected reading and either invitations or closed membership.
+Direct manager admission, departure, participation and ordinary Access grants are independent.
+
+On creation or a change of `visibility`, omitted discovery and joining choices default to listed and open
+for public reading, hidden and invitation only for private reading. Otherwise an omitted field keeps
+its current value. Changing the address preserves all four fields. A move to public reading includes
+existing discussions subject to their own disclosure rules. Review that effect before submitting a change.
+
+The head binds discovery and joining choices to the exact revision alongside readership and Context.
+Policy, lifecycle and ownership-state transitions advance a per-Realm admission epoch, even if a later
+edit restores the old choices. [Pending decisions](admissions.md) from earlier epochs cannot publish
+membership. Changes to a title or introduction keep pending decisions. See [public previews](discovery.md)
+for the deliberately limited current-head projection.
+
 ## Realm commands and reads
 
 `POST /v1/realms` creates a community with a title, visibility and optional summary and votes. It always
@@ -45,7 +73,7 @@ in the transaction that installs the new head. Each ID uses the Realm's route, t
 retain the identities and their followers. A configured Realm cannot clear its choice. Configuration
 alone grants no publication authority and adopts no Subject.
 
-PostgreSQL binds the routed Realm, revision, visibility and choice in one deferred foreign key. Its generated
+PostgreSQL binds the routed Realm, revision, access policy and Context in one deferred foreign key. Its generated
 array keys compare even when both choices are null. Realm identity and creation provenance are immutable.
 Revisions are append-only. Titles accept 1–1024 Unicode characters and summaries at most 4096. Address and
 metadata changes share a revision head. A retry with the same actor, key and operands reuses the receipt

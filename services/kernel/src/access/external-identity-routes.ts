@@ -17,8 +17,6 @@ import { strict } from './route-validation.ts';
 const collection = '/v1/accounts/:accountId/external-identities';
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
-const account = strict(t.Object({ accountId: id }, closed));
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
 
 function detail(verb: 'list' | 'link' | 'unlink') {
   return {
@@ -46,6 +44,8 @@ export function externalIdentityRoutes(
   app: ReturnType<typeof createApp>,
   config: Parameters<typeof listExternalIdentities>[0],
 ) {
+  const account = strict(t.Object({ accountId: id }, closed));
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
   const failures = {
     400: problemSchema('invalid_request'),
     401: problemSchema('authentication_required', 'invalid_credentials'),

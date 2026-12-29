@@ -40,6 +40,7 @@ import { RealmAppsEditor } from './apps-editor';
 import { DiscussionFieldsEditor } from './discussion-fields/editor';
 import { realmViewHref } from '../realm-community/views';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
+import { realmPolicySummary } from '../realm-policy-fields';
 import type { RealmPageData } from '../realm-page-model';
 import { RealmAppearancePanel } from '../realm-presentation-panel';
 import { RealmSetupEntry, useRealmSetupRead } from '../realm-setup-page';
@@ -218,7 +219,7 @@ export function RealmManagement({
   );
   const today = new Date().toISOString().slice(0, 10);
   const next = schedule?.filter((event) => event.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const visibility = realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected();
+  const visibility = realm.visibility === 'public' ? m.realm_setup_public() : m.realm_policy_private();
   const hasSchedule = allowed.includes('schedule');
   const groups: Section[][] = [
     ['overview', 'community', 'bans', 'moderation'],
@@ -532,8 +533,12 @@ export function RealmManagement({
       {selected === 'settings' && (
         <div className="space-y-4">
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">{m.realm_setup_visibility()}</dt>
-            <dd>{visibility}</dd>
+            <dt className="text-muted-foreground">{m.realm_policy_mode()}</dt>
+            <dd>
+              {realm.nativeSource
+                ? realmPolicySummary({ visibility: realm.visibility, ...realm.nativeSource.realm })
+                : visibility}
+            </dd>
             {realm.address && (
               <>
                 <dt className="text-muted-foreground">{m.realm_setup_address()}</dt>

@@ -395,23 +395,33 @@ type RealmViewerResource = import('../access/viewer-actions.ts').ViewerActionRes
 
 type RealmActionAvailability = Record<string, { 'realm:publish': boolean; 'realm:manage': boolean }>;
 
-function realmViewerRead(accounts: readonly string[], actions?: RealmActionAvailability): RealmViewerResource['read'] {
+function realmViewerRead(
+  accounts: readonly string[],
+  actions?: RealmActionAvailability,
+  joinable?: Set<string>,
+): RealmViewerResource['read'] {
   return async (client, ids, at, _time, work) => {
     const dispatch = async () => {
       // A false public floor still admits independent grants. A protected ban
       // must remove the key itself, at the same instant as the exact head.
-      const result = await client.query<{ id: string; public: boolean; configured: boolean; writable: boolean }>(
+      const result = await client.query<{
+        id: string;
+        public: boolean;
+        configured: boolean;
+        writable: boolean;
+        joinable: boolean;
+      }>(
         `SELECT row.* FROM unnest($1::integer[], $2::uuid[]) AS wanted(route,id)
        CROSS JOIN LATERAL (
          WITH identity AS MATERIALIZED (
-           SELECT h.route, h.realm_id, h.head_revision_id, h.visibility, h.context_id,
+           SELECT h.route, h.realm_id, h.head_revision_id, h.visibility, h.context_id, h.join_policy,
                   h.ownership_state, h.state, h.created_at
            FROM community.realm h
            WHERE h.route = wanted.route AND h.realm_id = wanted.id
            ORDER BY h.route, h.realm_id LIMIT 1
          )
          SELECT h.realm_id AS id, h.visibility = 'public' AS public,
-                h.context_id IS NOT NULL AS configured, h.ownership_state = 'owned' AS writable
+                h.join_policy = 'open' AS joinable, h.context_id IS NOT NULL AS configured, h.ownership_state = 'owned' AS writable
          FROM identity h
          CROSS JOIN LATERAL (
            SELECT r.created_at FROM community.realm_revision r
@@ -434,6 +444,7 @@ function realmViewerRead(accounts: readonly string[], actions?: RealmActionAvail
       );
       if (actions) {
         for (const row of result.rows) {
+          if (row.public && row.joinable) joinable?.add(row.id);
           actions[row.id] = {
             'realm:manage': row.writable === true,
             'realm:publish': row.writable === true && row.configured === true,
@@ -460,9 +471,12 @@ export const realmViewerActionResource: RealmViewerResource = {
   read: realmViewerRead([]),
   async prepare({ actor }) {
     const actions: RealmActionAvailability = {};
+    const joinable = new Set<string>();
     return {
       readAction: 'realm:read',
-      read: realmViewerEligibility(actor, actions),
+      read: realmViewerRead(realmReadBanAccounts(actor), actions, joinable),
+      // Leave, requests and invitation decisions also use realm:join.
+      operationAvailable: (id, operation) => operation !== 'realm.join' || joinable.has(id),
       async actionAvailability() {
         return actions;
       },

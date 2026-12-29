@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { CloudflareCommandError, publishStaticWorker } from '../../../scripts/publish-static-worker.ts';
 import { fetchLiveBuild, runDeployment } from '../scripts/storybook-deploy.ts';
 
 test('waits for Cloudflare propagation after activating a version', async () => {
@@ -76,4 +77,39 @@ test('a matching commit cannot hide a stale child preview, missing runtime or un
   await expect(observe()).rejects.toThrow('Invalid preview stylesheet at /account/assets/iframe-theme.css');
   stage = 'ready';
   expect(await observe()).toEqual({ commit });
+});
+
+test('retries an interrupted static upload once and activates only the acknowledged version', async () => {
+  const commit = 'b'.repeat(40);
+  const version = 'a3105764-f90a-49d2-ae80-40ce98bfed45';
+  const failed = '├  Upload\n{"error":{"kind":"command","message":"fetch failed"}}\n';
+  const calls: string[][] = [];
+  const upload = await publishStaticWorker('storybook', false, commit, async (args) => {
+    calls.push(args);
+    if (calls.length === 1) throw new CloudflareCommandError(args, 1, failed);
+    return args[1] === 'versions' ? `Worker Version ID: ${version}` : 'deployed';
+  });
+  expect(upload).toBe(version);
+  expect(calls).toHaveLength(3);
+  expect(calls[0]).toEqual(['workers', 'versions', 'create', '../storybook-static', '--message', commit]);
+  expect(calls[1]).toEqual(calls[0]!);
+  expect(calls[2]!.slice(0, 3)).toEqual(['workers', 'deployments', 'create']);
+  expect(JSON.parse(calls[2]!.at(-1)!)).toEqual([{ version_id: version, percentage: 100 }]);
+
+  for (const [stage, diagnostic, attempts] of [
+    ['versions', failed, 2],
+    ['versions', `Worker Version ID: ${version}\n${failed}`, 1],
+    ['versions', '{"error":{"kind":"command","message":"permission denied"}}', 1],
+    ['deployments', failed, 1],
+  ] as const) {
+    let failures = 0;
+    await expect(
+      publishStaticWorker('storybook', false, commit, async (args) => {
+        if (args[1] !== stage) return `Worker Version ID: ${version}`;
+        failures++;
+        throw new CloudflareCommandError(args, 1, diagnostic);
+      }),
+    ).rejects.toThrow(`cf workers ${stage} create failed`);
+    expect(failures).toBe(attempts);
+  }
 });

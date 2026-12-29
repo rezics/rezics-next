@@ -277,6 +277,8 @@ export async function claimRealmAddress(
         revision: revisionId,
         expected: input.expectedHead,
         visibility: previous.visibility,
+        discoverability: previous.discoverability,
+        join_policy: previous.joinPolicy,
         context: previous.contextId,
       });
       if (!affected(moved)) throw new RealmConflictError();

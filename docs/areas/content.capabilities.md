@@ -156,42 +156,41 @@ not cover packaged Library and Overlay links.
 
 ## Realms and Spaces
 
-Use two book clubs discussing the same Work. One is public and the other protected.
-Include a creator, manager, moderator, member, former member, banned reader with independent
-grants, protected non-member and guest.
+Use a public and a protected club for one Work. Include the creator, a manager, moderator,
+member, former member, banned reader with independent grants, protected outsider and guest.
 
-1. Create a Realm with the Global creation grant and no Context. Open by ID, then claim and
-   change an address with the current revision. A stale revision fails with 412. Follow,
-   Join, publish, check in and report using the same Realm identity. Creating a Realm and
-   joining it are independent.
-2. Check the directory card, address, ID route, Home and sitemap before and after protection
-   or removal. A protected outsider receives the same 404 as for a missing Realm. A manager
-   can review a profile from the creation receipt, cancel a namesake and add the intended reader.
-   Check the original link, discussion and Your Realms with the reader's own session. Remove them
-   and repeat without another read grant. Follow alone supplies no read permission. Leave and rejoin while a
-   previous operation is retrying. Apply only the follow change owned by that episode.
-   Preserve an explicit follow and a newer membership.
-3. Exercise all six membership steps, including finalization, cancellation, replay and
-   compensation. Ban a member while removal is pending. Deny protected reads, join,
-   participation and replay immediately despite direct, organization or delegated grants.
-   Verify those grants still exist and can be used again after the ban is lifted. Public
-   reading stays public. A moderator’s authority in this Realm cannot act in the other.
-4. Verify discussion and moderation without a catalogue. Before choosing a Context there
-   are no catalogue category identities. Reject an unreadable choice. Select a readable Context both at
-   creation and later. Characters, Works and Concepts each receive a distinct stable identity
-   on first configuration, even when empty. Replay and change the Context. The same three
-   rows and IDs survive.
-5. Open a category member, read its local discussion, start one and follow the Subject.
-   Check the category’s current curated or configured population. A subscription receives
-   matching new discussions. A referenced Subject outside the selection does not join the
-   category automatically. Local withdrawal, rejection and republication use one publication
-   slot. A local decision leaves the Global identity and rights unchanged.
-6. Compare each Board shelf with at most three newest eligible ordinary threads. Check exact,
-   lower-bound and unavailable reply counts separately, including empty and unready shelves.
-   After membership or publication, require acknowledgement, current refresh and committed
-   rendering before focus returns to the supplying shelf. Preserve its cursor. A replaced
-   visitor, deleted target or pending command cannot complete another session’s visit.
+1. Use Global creation authority without a Context. Check the ID, claim and change an address
+   with the current revision and reject a stale one with 412. Follow, join, publish, check in
+   and report against the same identity. Creation grants no membership.
+2. Check the directory, address, ID, Home and sitemap across protection and removal.
+   A private listing reveals only the introduction. Check old results, links and a fresh visit
+   after unlisting and hiding. Full reads conceal protected content with the usual 404.
+   From the receipt, review a namesake, cancel and add the intended reader. In their session,
+   retry the link, discussion and Your Realms before and after removal without another grant.
+   A follow grants no read. Leave and rejoin during a retry. Only the matching episode's
+   automatic follow can change. Preserve explicit follows and newer memberships.
+3. Exercise all six membership steps with finalization, cancellation, replay and compensation.
+   A ban during removal immediately denies protected reads, joining, participation and replay
+   despite direct, organization or delegated grants. Unban restores use of surviving grants.
+   Verify public reading and the boundary between moderators of different Realms.
+4. Discuss and moderate before selecting a Context. There are no category IDs yet.
+   Deny unreadable choices. Select a readable Context at creation and later. Characters,
+   Works and Concepts get distinct identities even when empty. Preserve all three rows and
+   IDs through replay and Context changes.
+5. Open a category member, read and start local discussions and follow the Subject.
+   Check curated or configured membership and subscription delivery. Mentions confer no
+   category membership. Withdrawal, rejection and republication reuse one local publication
+   slot and leave Global identity and rights unchanged.
+6. Compare each Board shelf with up to three newest eligible ordinary threads. Check exact,
+   lower-bound and unavailable reply counts, empty and unready shelves. Require acknowledgement,
+   refresh and committed rendering after joining or publishing before returning focus to the
+   same shelf and cursor. Reject visitor changes, deleted targets and pending commands.
+7. Withdraw a request and deny stale approval. Reject, reapply, page to entry 21 and distinguish
+   approval from membership. Compare two accounts opening one hidden invitation. Deny reuse
+   after revocation, decline, a policy round trip or ban and unban. Keep public reads and
+   self-leave available when joining requires approval.
 
+[Requests and invitations](../../services/kernel/src/community/docs/admissions.md) ·
 [Realm commands](../../services/kernel/src/community/docs/settings.md#realm-commands-and-reads) ·
 [Participation](../../services/kernel/src/community/docs/my-realms.md#realm-participation-and-following) ·
 [Protected ban](../../services/kernel/test/community/ban-protected-http.test.ts) ·

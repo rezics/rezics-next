@@ -25,7 +25,14 @@ export type DiscoveryCardProps = Readonly<{
   actions?: ReactNode;
 }> &
   (
-    | Readonly<{ layout: 'row'; href: string; reference?: string; visual?: ReactNode; className?: string }>
+    | Readonly<{
+        layout: 'row';
+        href: string;
+        reference?: string;
+        metadata?: ReactNode;
+        visual?: ReactNode;
+        className?: string;
+      }>
     | Readonly<{
         layout: 'tile';
         titleLink: ReactElement;
@@ -123,6 +130,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
               )}
             </ContentItemTitleLink>
           </ContentItemHeading>
+          {props.metadata && <div className="mt-1 flex min-w-0">{props.metadata}</div>}
           {summary && (
             <div data-content-item-slot="preview" className="mt-2">
               {summary}

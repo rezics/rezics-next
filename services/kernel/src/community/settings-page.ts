@@ -18,6 +18,7 @@ import { readPartition } from '../partition/partition.ts';
 import type { AccountActor, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import bindingRead from './container-lifecycle-binding.sql';
+import { RealmPolicyFields, RealmVisibilitySchema } from './realm-policy.ts';
 import { RealmPresentationSchema } from './presentation.ts';
 import { readRealm, readRealmSettingsHead, realmReadEligibility } from './realm-read.ts';
 import { type RealmDependencies } from './realm.ts';
@@ -65,7 +66,8 @@ export function RealmSettingsPageSchema() {
             title: t.String(),
             summary: t.String(),
             contextId: nullable(id),
-            visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
+            visibility: RealmVisibilitySchema,
+            ...RealmPolicyFields,
             state: t.Literal('active'),
             ownershipState: t.Union([t.Literal('owned'), t.Literal('orphaned')]),
             governanceReadOnly: t.Boolean(),
@@ -256,7 +258,10 @@ export async function readRealmSettingsPage(
         title: realm.title,
         summary: realm.summary,
         contextId: realm.contextId,
-        visibility: realm.visibility as 'public' | 'protected',
+        visibility: realm.visibility,
+        discoverability: realm.discoverability,
+        joinPolicy: realm.joinPolicy,
+        publicDescription: realm.publicDescription,
         state: 'active',
         ownershipState: realm.ownershipState,
         governanceReadOnly: realm.governanceReadOnly,
@@ -269,14 +274,16 @@ export async function readRealmSettingsPage(
       },
       operations: {
         update: command('PATCH', `/v1/realms/${realmId}`, true, [
-          'Current realm:manage; command reauthorizes before receipt replay',
+          'Current realm:manage. The command checks again before receipt replay.',
+          'Changing visibility selects the new default discovery and joining choices unless you supply them. Public reading can expose older discussions.',
+          'Changing visibility, discoverability or joinPolicy invalidates pending requests and invitations.',
           'Omitting contextId keeps the current choice. A supplied Context requires current context:read, including Global.',
           'Omitted presentation preserves it; supplied presentation is the complete strict object',
           'Selected images must pass the existing exact same-Realm purpose and claim checks',
           'Rules must pass exact published native Text revision preparation in this Realm (65536 canonical UTF-8 bytes, SPDX, SHA256)',
         ]),
         changeAddress: command('PUT', `/v1/realms/${realmId}/address`, true, [
-          'Current realm:manage; command reauthorizes before receipt replay',
+          'Current realm:manage. The command checks again before receipt replay.',
         ]),
         reserveMedia: command('POST', `/v1/realms/${realmId}/media`, false, [
           'Current realm:manage',

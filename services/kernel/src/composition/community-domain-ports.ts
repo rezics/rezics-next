@@ -50,8 +50,8 @@ import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 export function composeCommunityDomainPorts(): void {
   bindCommunityDomainPorts({
     deriveAccess,
-    declareRealmClaimWithdrawalHistory(tx, kind, claimant) {
-      const accounts = [{ ...claimant, roles: ACCOUNT_ROLE_BITS.subject }];
+    declareRealmSubjectHistory(tx, kind, subject) {
+      const accounts = [{ ...subject, roles: ACCOUNT_ROLE_BITS.subject }];
       return declareCommandHistory(tx, kind, {
         response: { artifactType: 'command-receipt/v1', accounts },
         events: [{ artifactType: 'outbox-event/v1', accounts }],

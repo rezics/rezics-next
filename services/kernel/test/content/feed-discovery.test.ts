@@ -171,7 +171,12 @@ test('Search enrichment stays outside the closed Home response', () => {
         kind: 'realm',
         value: {
           ...realm.summary.value,
-          presentation: { identity: { kind: 'realm', id: realmId, name: 'Quiet room' }, avatar: { state: 'none' } },
+          presentation: {
+            identity: { kind: 'realm', id: realmId, name: 'Quiet room' },
+            visibility: 'public',
+            joinPolicy: 'open',
+            avatar: { state: 'none' },
+          },
         },
       },
     },

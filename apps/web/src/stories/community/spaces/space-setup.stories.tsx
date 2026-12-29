@@ -24,14 +24,13 @@ export const NewCommunity: Story = {
     const view = within(main);
     await view.findByRole('heading', { level: 1, name: m.realm_setup_create_realm() });
     await expect(await view.findByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
-    await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toHaveAccessibleDescription(
-      m.realm_setup_protected_create_hint(),
+    await expect(view.getByRole('combobox', { name: m.realm_policy_mode() })).toHaveTextContent(
+      m.realm_policy_preset_public(),
     );
     await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms`,
     );
-    await expect(view.getByRole('radio', { name: m.realm_setup_public() })).toBeChecked();
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   },
 };
@@ -63,6 +62,9 @@ const creation = v.strictObject({
   title: v.literal(title),
   summary: v.literal(summary),
   visibility: v.literal('protected'),
+  discoverability: v.literal('hidden'),
+  joinPolicy: v.literal('invite_only'),
+  publicDescription: v.literal(''),
   contextId: v.exactOptional(v.literal(classification.id)),
 }) satisfies v.GenericSchema<Omit<Extract<SetupCommand, { step: 'realm' }>, 'step' | 'key'>>;
 
@@ -72,9 +74,11 @@ const translation = {
   id: '01a1a000-0000-7000-8000-000000000017',
   labels: { en: 'Travel writing in translation' },
 };
-function prepareSetup(withCatalogue = true, orphaned = false, settings = false) {
+function prepareSetup(withCatalogue = true, orphaned = false, settings = false, hidden = false) {
   let lookups = 0;
-  let saved = recording.realm;
+  let saved = hidden
+    ? { ...recording.realm, visibility: 'protected', discoverability: 'hidden', joinPolicy: 'invite_only' }
+    : recording.realm;
   const previous = globalThis.fetch;
   async function fetcher(input: RequestInfo | URL, init?: RequestInit) {
     const url = new URL(typeof input === 'object' && 'url' in input ? input.url : String(input), window.location.href);
@@ -146,7 +150,7 @@ function prepareSetup(withCatalogue = true, orphaned = false, settings = false) 
 }
 
 export const DiscussionOnly: Story = {
-  name: 'Create a protected discussion group without a catalogue',
+  name: 'Create a private discussion group without a catalogue',
   tags: ['interaction'],
   render: () => (
     <PageStory
@@ -162,7 +166,18 @@ export const DiscussionOnly: Story = {
     const view = within(main);
     await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_title() }), title);
     await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_summary() }), summary);
-    await userEvent.click(view.getByRole('radio', { name: m.realm_setup_protected() }));
+    await userEvent.click(view.getByRole('combobox', { name: m.realm_policy_mode() }));
+    await userEvent.click(
+      await within(main.ownerDocument.body).findByRole('option', { name: m.realm_policy_preset_private() }),
+    );
+    await userEvent.type(
+      view.getByRole('textbox', { name: m.realm_policy_description() }),
+      'Do not submit this discarded introduction.',
+    );
+    await userEvent.click(view.getByRole('combobox', { name: m.realm_policy_mode() }));
+    await userEvent.click(
+      await within(main.ownerDocument.body).findByRole('option', { name: m.realm_policy_preset_hidden() }),
+    );
     await expect(view.getByText(m.realm_setup_protected_membership_hint())).toBeVisible();
     await expect(view.getByText(m.setup_context_optional())).toBeVisible();
     await expect(view.queryByRole('searchbox')).toBeNull();
@@ -194,7 +209,10 @@ export const ProtectedCommunity: Story = {
     const name = await view.findByRole('textbox', { name: m.realm_setup_title() });
     await userEvent.type(name, title);
     await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_summary() }), summary);
-    await userEvent.click(view.getByRole('radio', { name: m.realm_setup_protected() }));
+    await userEvent.click(view.getByRole('combobox', { name: m.realm_policy_mode() }));
+    await userEvent.click(
+      await within(main.ownerDocument.body).findByRole('option', { name: m.realm_policy_preset_hidden() }),
+    );
     const directory = view.getByRole('link', { name: m.realm_directory_heading() });
     await userEvent.click(directory);
     const body = within(main.ownerDocument.body);
@@ -202,7 +220,9 @@ export const ProtectedCommunity: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_stay() }));
     await waitFor(() => expect(body.queryByRole('alertdialog')).toBeNull());
     await expect(name).toHaveValue(title);
-    await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toBeChecked();
+    await expect(view.getByRole('combobox', { name: m.realm_policy_mode() })).toHaveTextContent(
+      m.realm_policy_preset_hidden(),
+    );
     const create = view.getByRole('button', { name: m.realm_setup_create_realm() });
     await expect(create).toBeEnabled();
     await userEvent.click(view.getByText(m.setup_context_optional()));
@@ -253,11 +273,10 @@ export const AddressOnly: Story = {
       recording.realm.address,
     );
     await expect(view.getByRole('button', { name: m.realm_setup_save_address() })).toBeDisabled();
-    await expect(view.queryByRole('radio')).toBeNull();
+    await expect(view.queryByRole('combobox', { name: m.realm_policy_mode() })).toBeNull();
     await expect(view.queryByRole('searchbox')).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_setup_save_settings() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_setup_create_realm() })).toBeNull();
-    await expect(view.queryByText(m.realm_setup_protected_hint())).toBeNull();
   },
 };
 
@@ -307,5 +326,57 @@ export const ChangeCatalogue: Story = {
     await expect(await view.findByText(translation.labels.en)).toBeVisible();
     await expect(await view.findByText(classification.labels.en)).toBeVisible();
     await expect(view.getByRole('button', { name: m.realm_setup_save_settings() })).toBeEnabled();
+  },
+};
+
+export const ListedPrivate: Story = {
+  name: 'Private Realm with a searchable introduction',
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/realms/new" />,
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_title() }), title);
+    await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_summary() }), summary);
+    await userEvent.click(view.getByRole('combobox', { name: m.realm_policy_mode() }));
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('option', {
+        name: m.realm_policy_preset_private(),
+      }),
+    );
+    const description = view.getByRole('textbox', { name: m.realm_policy_description() });
+    await expect(description).toHaveValue('');
+    await userEvent.type(description, 'Translators and readers welcome.');
+    await expect(view.getByRole('button', { name: m.realm_setup_create_realm() })).toBeEnabled();
+  },
+};
+
+export const PublishingHistory: Story = {
+  name: 'Opening private discussions to everyone',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/realms/new?realmId=${recording.realm.realmId}`}
+      prepareFixture={() => prepareSetup(true, false, true, true)}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByRole('combobox', { name: m.realm_policy_mode() }));
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('option', {
+        name: m.realm_policy_preset_reviewed(),
+      }),
+    );
+    await expect(view.getByText(m.realm_policy_expire())).toBeVisible();
+    const checkbox = view.getByRole('checkbox', { name: m.realm_policy_confirm_history() });
+    const save = view.getByRole('button', { name: m.realm_setup_save_settings() });
+    await expect(save).toBeDisabled();
+    await userEvent.click(checkbox);
+    await expect(save).toBeEnabled();
+    await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_title() }), '!');
+    await expect(checkbox).not.toBeChecked();
+    await expect(save).toBeDisabled();
   },
 };

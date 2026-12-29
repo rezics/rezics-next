@@ -75,7 +75,9 @@ backlog, raw event time or relay detail. Existing request deadlines and result f
 The mixed aggregate includes Community's current Realm `presentation` and a private `realmEntries` envelope
 bound to the actual reader. Each row retains the Realm ID and its current destination, entry advice, join advice
 and follow observation. A changed Realm, address or source binding restarts disclosure. Optional action, media
-and follow failures have explicit unavailable states. Anonymous readers receive sign-in advice.
+and follow failures have explicit unavailable states. Anonymous readers receive sign-in advice on public
+Realm results. A listed protected Realm supplies a [preview entry](../realm-discovery.md) with an identity,
+a native link, no avatar and unavailable follow and join advice regardless of the reader.
 
 Search asks Library for exact Realm follow edges with the hash of each native Realm observation and rechecks the
 answer at final disclosure. Each observation submits up to 100 Realm keys. Community supplies at most one

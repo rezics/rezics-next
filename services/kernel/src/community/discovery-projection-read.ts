@@ -1,14 +1,10 @@
 import type { Pool } from 'pg';
-import { AccessUnavailableError } from '../access/unavailable.ts';
 import { mintReadTime } from '../command/command.ts';
 import { exactRealmPresentationImage, readRealmPresentationImages } from './domain-ports.ts';
-import type { Access, ReadDecisions } from '../request/access.ts';
+import type { ReadDecisions } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { realmViewerActionResource } from './realm-read.ts';
-import { realmPresentation } from './presentation.ts';
-import { readActiveRealmAddressClaims } from './realm-address.ts';
+import { readRealmPreviews } from './realm-preview.ts';
 import { readRealmDiscoveryGate } from './discovery-source.ts';
-import { discoveryDescription } from './contract/index.ts';
 import type { DiscoveryDependencies, DiscoveryRealm } from './discovery.ts';
 import {
   DISCOVERY_PARTITION,
@@ -19,40 +15,13 @@ import {
 } from './discovery-projection-store.ts';
 
 export type DiscoveryCandidate = DiscoveryState & { count: string };
-type Head = {
-  realm_id: string;
-  visibility: string;
-  state: string;
-  head_revision_id: string;
-  lifecycle_version: string;
-  context_id: string | null;
-  created_at: string;
-};
-type Revision = {
-  realm_id: string;
-  revision_id: string;
-  title: string;
-  summary: string;
-  presentation: unknown;
-  address: string | null;
-  created_at: string;
-};
 export type DiscoveryCard = {
   value: DiscoveryRealm;
   avatarMediaId: string | null;
   binding: string;
 };
 
-export async function prepareDiscoveryAccess(pool: Pool, access: Access, deadline: number): Promise<ReadDecisions> {
-  if (!access.prepareReadDecisions) throw new AccessUnavailableError('overloaded');
-  return access.prepareReadDecisions({
-    actor: { kind: 'anonymous' },
-    actions: new Set(['realm:read']),
-    context: { pool, deadline },
-  });
-}
-
-/** Current anonymous Realm eligibility, with activity gates for ranked pages. */
+/** Only explicitly listed, publicly readable Realms can publish activity to ranking. */
 export async function readPublicRealmCards(
   pool: Pool,
   decisions: ReadDecisions,
@@ -75,43 +44,15 @@ export async function readPublicRealmCards(
   for (const [partition, ids] of groups) {
     const visible = await discoverySnapshot(pool, partition, budget, async (client, epoch) => {
       const time = await mintReadTime(client, () => new Date(at));
-      const routes = ids.map((id) => routeOf(id)!);
-      const heads = (
-        await client.query<Head>(
-          `SELECT realm_id,visibility,state,head_revision_id,lifecycle_version::text,context_id,created_at::text
-        FROM community.realm WHERE (route,realm_id) IN (SELECT * FROM unnest($1::integer[],$2::uuid[]))`,
-          [routes, ids],
-        )
-      ).rows;
-      const realms = await decisions.decide(
+      const previews = await readRealmPreviews(
         client,
-        {
-          action: 'realm:read',
-          resourceType: 'community.realm',
-          ids,
-          eligibility: async (connection, keys, instant) => ({
-            ...Object.fromEntries(keys.map((id) => [id, false])),
-            ...(await realmViewerActionResource.read(connection, keys, instant)),
-          }),
-        },
+        decisions,
+        ids.map((id) => ({ id, route: routeOf(id)! })),
         time,
+        rank ? 'rank' : 'directory',
       );
-      const revisions = (
-        await client.query<Revision>(
-          `SELECT realm_id,revision_id,title,summary,presentation,address,created_at::text
-        FROM community.realm_revision WHERE (route,realm_id,revision_id) IN
-        (SELECT * FROM unnest($1::integer[],$2::uuid[],$3::uuid[]))`,
-          [heads.map((h) => routeOf(h.realm_id)!), heads.map((h) => h.realm_id), heads.map((h) => h.head_revision_id)],
-        )
-      ).rows;
-      const addressed = revisions.flatMap((revision) =>
-        revision.address && realms[revision.realm_id]?.allowed
-          ? [{ realmId: revision.realm_id, address: revision.address }]
-          : [],
-      );
-      const claims = await readActiveRealmAddressClaims(client, addressed);
       const result: DiscoveryCard[] = [];
-      for (const id of ids) {
+      for (const [id, card] of previews) {
         if (rank) {
           const candidate = ranked?.get(id);
           const gate = await readRealmDiscoveryGate(client, id);
@@ -124,37 +65,25 @@ export async function readPublicRealmCards(
           )
             continue;
         }
-        const head = heads.find((h) => h.realm_id === id);
-        const revision = revisions.find((r) => r.realm_id === id && r.revision_id === head?.head_revision_id);
-        if (
-          !head ||
-          head.state !== 'active' ||
-          head.visibility !== 'public' ||
-          !realms[head.realm_id]?.allowed ||
-          !revision ||
-          Date.parse(head.created_at) > Date.parse(at) ||
-          Date.parse(revision.created_at) > Date.parse(at)
-        )
-          continue;
-        const presentation = realmPresentation(revision.presentation);
-        const address =
-          revision.address && claims.has(JSON.stringify([id, revision.address])) ? revision.address : null;
+        const { title, address, visibility, joinPolicy } = card.preview;
         result.push({
           value: {
-            realmId: head.realm_id,
+            realmId: id,
             address,
-            name: revision.title,
-            description: discoveryDescription(revision.summary),
+            name: title,
+            description: card.description,
+            visibility,
+            joinPolicy,
             avatar: null,
           },
-          avatarMediaId: presentation.avatarMediaId,
+          avatarMediaId: card.avatarMediaId,
           binding: JSON.stringify([
             epoch,
-            head.head_revision_id,
-            head.lifecycle_version,
-            head.context_id,
+            card.revision,
+            card.lifecycleVersion,
+            card.contextId,
             address,
-            presentation,
+            card.avatarMediaId,
           ]),
         });
       }
