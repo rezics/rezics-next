@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
-import readRelated from '../../src/semantic/read-related.sql';
+import readLabelChoices from '../../src/semantic/read-label-choices.sql';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
@@ -112,9 +112,13 @@ test('an empty Global first page proves the same range on the later Subject cut 
     expect(session).toContainEqual({ ...current, position: BigInt(current.position) });
     expect(ranges).toHaveLength(2);
     expect(ranges[1]!.parameters).toEqual(ranges[0]!.parameters);
+    const choices = records.filter((r) => r.statement === readLabelChoices.sql);
+    expect(choices).toHaveLength(2);
+    expect(choices[1]!.parameters).toEqual(choices[0]!.parameters);
+    expect(records.indexOf(choices[0]!)).toBeLessThan(records.indexOf(ranges[0]!));
     const connection = records.filter((r) => r.connectionId === ranges[1]!.connectionId);
     const second = connection.indexOf(ranges[1]!);
-    expect(connection[second - 1]?.statement).toBe(readRelated.sql);
+    expect(connection[second - 1]).toBe(choices[1]!);
     expect(connection[second + 1]?.statement).toBe('COMMIT');
 
     const signed = await during(path, rebuild, world.author.bearer);
@@ -235,11 +239,14 @@ test('native Subject lists preserve readable Realm identity and withhold changed
     const vary = listed.response.headers.get('vary')?.toLowerCase().split(/,\s*/);
     expect(vary).toContain('accept-language');
     expect(vary).toContain('authorization');
-    const slow = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context);
+    const languages = ['de-AT'];
+    const slow = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context, languages);
+    expect(slow.initial.subject.label).toEqual(listed.value?.context.subject.label);
+    languages[0] = 'ko';
     await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 25);
     expect(await slow.finish()).toEqual(slow.initial);
 
-    const selected = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context);
+    const selected = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context, languages);
     const current = await world.call('GET', `/v1/realms/${realmId}`);
     await world.command(
       'PATCH',
@@ -271,7 +278,8 @@ test('native Subject lists preserve readable Realm identity and withhold changed
       visibility: 'protected',
     });
 
-    const beforeHide = await prepareSubjectThreadContext(deps, subject.id, realmId, 'review', context);
+    const beforeHide = await prepareSubjectThreadContext(deps, subject.id, realmId, 'review', context, []);
+    expect(beforeHide.initial.subject.label).toEqual(retry.value?.context.subject.label);
     await pool.query(
       "UPDATE semantic.subject SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
       [routeOf(subject.id), subject.id],

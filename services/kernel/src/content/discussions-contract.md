@@ -268,8 +268,12 @@ admitted before enumeration and revalidated during the ordinary page finalizer. 
 window remain unchanged, and requests that omit the operand perform no count work.
 
 The response includes `threads`, `next` and `context: {subject, place, kind}`. The [context reader](subject-threads-context.ts)
-uses Semantic's `readSubjectReference` and `loadRelated` on the same authorized snapshot.
-Only current labels qualify. A readable Subject without one carries `label: null`. The Subject's
+uses Semantic's `readSubjectReference` and `loadRelatedLabelChoice` on the same authorized snapshot.
+Thread lists and community thread entries apply the [Semantic label rule](../semantic/docs/relations.md#inverse-reads)
+to the request's `Accept-Language` ranges and the Subject's current Global `schema:inLanguage`.
+Only current labels qualify. A readable Subject without one carries `label: null`.
+Both GETs vary by Authorization and Accept-Language. Language changes the displayed label only,
+so readers can change locale between pages on the same cursor. The Subject's
 `source: {partition, epoch, position}` is the actual Semantic reference component, with its position serialized
 as a decimal string. The ordinary `readRealm` observation supplies the exact Realm id, current title,
 head revision and `public` or `protected` visibility. The Subject thread context, current posting
@@ -279,10 +283,9 @@ observations and mixed feed use the same place shape. Only the exact Global Cont
 Retain requested Subject/place keys, conceal redirected Subject identities, and fail the page when
 a required current context observation changes; context conveys no creation or command authority.
 
-`prepareSubjectThreadContext(dependencies: ContentReadDependencies, subjectId: string, placeId: string,
-kind: 'discussion' | 'review', context: ReadContext)` returns `{initial, finish()}`. `initial` is the exact
-Subject/place observation captured before foreign-home work; `finish()` repeats and compares that observation once
-all page or action work is complete.
+The context reader captures the display ranges once, including an empty list for an absent header.
+`initial` records the Subject and place before foreign-home work. `finish()` repeats and compares that
+observation with the same ranges once all page or action work is complete.
 Preparation releases the Subject home before opening the Realm home. After bounded native candidate disclosure,
 `finish` repeats ordinary Realm/Subject reads and compares the actual observations, including the Semantic source
 component and Realm head. A current denial returns 404. A changed observation normally returns the ordinary 503
@@ -359,6 +362,12 @@ observations return `dependency_unavailable` and preserve the input cursor for r
 review citation is withheld by the existing exact citation projector; it cannot be replaced with a current score.
 
 ### Cost listSubjectThreads context
+
+For displayed labels, each of the two Subject snapshots uses one [label statement](../semantic/read-label-choices.sql)
+on its authorized connection. Alongside the current terms and latest redirect, it seeks one original-language
+slot with at most 32 compact facts and an expansion marker. Expanded slots also read the current Global
+adoption and at most 32 selected candidates. Live statements retain their disclosure checks.
+Review summary checks, reply search and quotation-only pages use `loadRelated` without that slot read.
 
 For a Global destination the authorized Board read already selects the exact
 `publication_policy` row and its partition in the same repeatable-read snapshot.
