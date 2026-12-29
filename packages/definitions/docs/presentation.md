@@ -85,6 +85,7 @@ The bundled list hints keep the following order.
 | MusicRecording | Duration, publication date |
 | MusicComposition | Composer, publication date |
 | Chapter | Author, language |
+| GameServer | Game, server region, game version, server address |
 
 ### List presentation cost
 
@@ -184,6 +185,7 @@ The instrument Type `wd:Q34379` has no explicit class.
 | `skos:ConceptScheme` | `https://schema.org/DefinedTermSet` |
 | `schema:Episode` | `https://schema.org/Episode` |
 | `schema:Event` | `https://schema.org/Event` |
+| `schema:GameServer` | `https://schema.org/GameServer` |
 | `schema:MediaObject` | `https://schema.org/MediaObject` |
 | `schema:Movie` | `https://schema.org/Movie` |
 | `schema:MusicAlbum` | `https://schema.org/MusicAlbum` |
@@ -243,6 +245,7 @@ terms. The technical SKOS labels refer to classification resources.
 | `skos:ConceptScheme` | 概念体系 | 概念體系 | 概念体系 |
 | `schema:Organization` | 组织 | 組織 | 組織 |
 | `schema:Person` | 人物 | 人物 | 人物 |
+| `schema:GameServer` | 游戏服务器 | 遊戲伺服器 | ゲームサーバー |
 | `schema:VideoGame` | 电子游戏 | 電子遊戲 | コンピュータゲーム |
 | `wd:Q209163` | 追加内容 | 追加內容 | 追加コンテンツ |
 | `wd:Q20631656` | 版本 | 版本 | リリース |

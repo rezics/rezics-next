@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:cfeb7c7c16bfb983ac3cd612c08ebea61d99393b68190dab4686bce4cb8b7274",
+  "digest": "sha256:a49030908c69cc78c3c044870ee84903f806d820e04c072a0440f7d2ff14ae6a",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -5058,6 +5058,51 @@
           "zh-Hans": "手动编排或按条件选出的列表，可以包含作品、帖子等不同内容。",
           "zh-Hant": "手動編排或依條件選出的清單，可包含作品、貼文等不同內容。"
         }
+      },
+      "schema:GameServer": {
+        "iri": "http://schema.org/GameServer",
+        "labels": {
+          "de": "Spielserver",
+          "en": "game server",
+          "es": "servidor de juego",
+          "fr": "serveur de jeu",
+          "ja": "ゲームサーバー",
+          "ko": "게임 서버",
+          "zh-Hans": "游戏服务器",
+          "zh-Hant": "遊戲伺服器"
+        },
+        "mappings": [],
+        "bases": ["schema:Thing"],
+        "properties": [
+          "rezics:aboutPost",
+          "rezics:editorialNote",
+          "rezics:serverAddress",
+          "rezics:serverRegion",
+          "rezics:serverVersion",
+          "schema:alternateName",
+          "schema:game",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url"
+        ],
+        "facets": ["schema:game", "rezics:serverRegion", "rezics:serverVersion", "rezics:serverAddress"],
+        "coverRatio": "5:7",
+        "listPresentation": {
+          "imageAspect": "portrait",
+          "keyFacts": ["schema:game", "rezics:serverRegion", "rezics:serverVersion", "rezics:serverAddress"]
+        },
+        "schemaOrgType": "https://schema.org/GameServer",
+        "descriptions": {
+          "de": "Ein Mehrspielerserver, der bei einem Wechsel der Adresse oder der Spielversion denselben Eintrag behält.",
+          "en": "A multiplayer server that players can return to even when its address or game version changes.",
+          "es": "Servidor multijugador que conserva su ficha aunque cambie la dirección o la versión del juego.",
+          "fr": "Serveur multijoueur qui conserve sa fiche même si son adresse ou la version du jeu change.",
+          "ja": "アドレスやゲームのバージョンが変わっても同じサーバーとして扱う、マルチプレイ用のサーバー。",
+          "ko": "주소나 게임 버전이 바뀌어도 같은 서버로 식별할 수 있는 멀티플레이어 게임 서버입니다.",
+          "zh-Hans": "玩家可以反复访问的多人游戏服务器。地址或游戏版本变化后仍沿用同一条目。",
+          "zh-Hant": "玩家可重複造訪的多人遊戲伺服器。位址或遊戲版本變更後仍沿用同一筆紀錄。"
+        }
       }
     },
     "format": "https://rezics.com/definitions/release/1",
@@ -5661,6 +5706,19 @@
           "zh-Hant": "章節"
         },
         "filter": { "type": { "in": ["schema:Chapter"] } }
+      },
+      "game/servers": {
+        "labels": {
+          "de": "Spielserver",
+          "en": "Game servers",
+          "es": "Servidores de juego",
+          "fr": "Serveurs de jeu",
+          "ja": "ゲームサーバー",
+          "ko": "게임 서버",
+          "zh-Hans": "游戏服务器",
+          "zh-Hant": "遊戲伺服器"
+        },
+        "filter": { "type": { "in": ["schema:GameServer"] } }
       }
     },
     "contexts": {
@@ -17623,6 +17681,149 @@
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": { "group": "association", "order": "name", "inverse": "none" },
         "targets": ["schema:Country"]
+      },
+      "rezics:serverAddress": {
+        "iri": "https://rezics.com/vocab/serverAddress",
+        "labels": {
+          "de": "Serveradresse",
+          "en": "server address",
+          "es": "dirección del servidor",
+          "fr": "adresse du serveur",
+          "ja": "サーバーアドレス",
+          "ko": "서버 주소",
+          "zh-Hans": "服务器地址",
+          "zh-Hant": "伺服器位址"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[A-Fa-f0-9]*:[A-Fa-f0-9:.]+\\])(?::[1-9][0-9]{0,4})?$"
+        },
+        "descriptions": {
+          "de": "Öffentlicher Hostname oder IP-Adresse mit optionalem Port. IPv6-Adressen in eckige Klammern setzen. Keine privaten Adressen, Einladungen oder Zugangsdaten eintragen.",
+          "en": "Public host or bracketed IPv6 address with an optional port. Omit private addresses, invitations and credentials.",
+          "es": "Nombre de host público o dirección IP con puerto opcional. Encierra las direcciones IPv6 entre corchetes. Omite direcciones privadas, invitaciones y credenciales.",
+          "fr": "Nom d’hôte public ou adresse IP, avec port facultatif. Placer les adresses IPv6 entre crochets. Exclure les adresses privées, les invitations et les identifiants de connexion.",
+          "ja": "公開ホスト名またはアドレス。ポート番号は任意です。IPv6 は角括弧で囲みます。プライベートアドレス、招待リンク、認証情報は入力しないでください。",
+          "ko": "공개 호스트 이름이나 주소에 포트 번호를 추가할 수 있습니다. IPv6 주소는 대괄호로 묶으세요. 사설 주소, 초대 링크, 로그인 정보는 입력하지 마세요.",
+          "zh-Hans": "公开的主机名或地址，端口可选。IPv6 地址请用方括号括起。请勿填写内网地址、邀请链接或登录凭据。",
+          "zh-Hant": "公開的主機名稱或位址，可附上連接埠。IPv6 位址請以方括號括住。請勿填寫內網位址、邀請連結或登入憑證。"
+        }
+      },
+      "schema:game": {
+        "iri": "http://schema.org/game",
+        "labels": {
+          "de": "Spiel",
+          "en": "game",
+          "es": "juego",
+          "fr": "jeu",
+          "ja": "対象ゲーム",
+          "ko": "지원 게임",
+          "zh-Hans": "运行的游戏",
+          "zh-Hant": "運行的遊戲"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "association",
+          "order": "name",
+          "inverse": "schema:gameServer",
+          "inverseLabels": {
+            "de": "Server für dieses Spiel",
+            "en": "Servers for this game",
+            "es": "Servidores de este juego",
+            "fr": "Serveurs de ce jeu",
+            "ja": "このゲームのサーバー",
+            "ko": "이 게임의 서버",
+            "zh-Hans": "该游戏的服务器",
+            "zh-Hant": "這款遊戲的伺服器"
+          }
+        },
+        "targets": ["schema:VideoGame"],
+        "descriptions": {
+          "de": "Das Spiel, das auf diesem Server gespielt wird.",
+          "en": "The game played on this server.",
+          "es": "Juego al que se juega en este servidor.",
+          "fr": "Jeu auquel on joue sur ce serveur.",
+          "ja": "このサーバーでプレイするゲーム。",
+          "ko": "이 서버에서 플레이하는 게임입니다.",
+          "zh-Hans": "玩家在这台服务器上游玩的游戏。",
+          "zh-Hant": "玩家在這台伺服器上遊玩的遊戲。"
+        }
+      },
+      "rezics:serverRegion": {
+        "iri": "https://rezics.com/vocab/serverRegion",
+        "labels": {
+          "de": "Serverregion",
+          "en": "server region",
+          "es": "región del servidor",
+          "fr": "région du serveur",
+          "ja": "サーバーの地域",
+          "ko": "서버 지역",
+          "zh-Hans": "服务器地区",
+          "zh-Hant": "伺服器地區"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        },
+        "descriptions": {
+          "de": "Vom Betreiber angegebene Serverregion.",
+          "en": "Region advertised by the server operator.",
+          "es": "Región del servidor indicada por el operador.",
+          "fr": "Région du serveur annoncée par son exploitant.",
+          "ja": "運営者が公表しているサーバーの地域。",
+          "ko": "운영자가 공개한 서버 지역입니다.",
+          "zh-Hans": "运营方公布的服务器所在地区。",
+          "zh-Hant": "營運方公布的伺服器所在地區。"
+        }
+      },
+      "rezics:serverVersion": {
+        "iri": "https://rezics.com/vocab/serverVersion",
+        "labels": {
+          "de": "Spielversion",
+          "en": "game version",
+          "es": "versión del juego",
+          "fr": "version du jeu",
+          "ja": "ゲームのバージョン",
+          "ko": "게임 버전",
+          "zh-Hans": "游戏版本",
+          "zh-Hant": "遊戲版本"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        },
+        "descriptions": {
+          "de": "Vom Betreiber angegebene Spielversion oder Spanne unterstützter Versionen.",
+          "en": "Game version or range advertised by the server operator.",
+          "es": "Versión del juego o intervalo de versiones indicado por el operador.",
+          "fr": "Version du jeu ou plage de versions annoncée par l’exploitant.",
+          "ja": "運営者が公表しているゲームのバージョンまたは対応範囲。",
+          "ko": "운영자가 공개한 게임 버전 또는 지원 버전 범위입니다.",
+          "zh-Hans": "运营方公布的游戏版本或支持的版本范围。",
+          "zh-Hant": "營運方公布的遊戲版本或支援的版本範圍。"
+        }
       }
     },
     "libraryProfiles": {

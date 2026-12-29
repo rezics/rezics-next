@@ -1,8 +1,13 @@
 types:
+  schema:GameServer: "servidor de juego"
   schema:VideoGame: videojuego
   wd:Q20631656: 'versión'
   wd:Q209163: 'complemento'
 properties:
+  schema:game: "juego"
+  rezics:serverAddress: "dirección del servidor"
+  rezics:serverRegion: "región del servidor"
+  rezics:serverVersion: "versión del juego"
   rezics:gamePlayUrl: 'URL para jugar en el navegador'
   schema:downloadUrl: 'URL de descarga'
   rezics:gameStoreUrl: 'URL de la tienda'
@@ -26,6 +31,7 @@ properties:
   schema:minValue: valor mínimo
   wdt:P8646: expansión de
 inverseProperties:
+  schema:game: "Servidores de este juego"
   schema:gamePlatform: 'Juegos en esta plataforma'
   wdt:P31: 'Lanzamientos de este tipo'
   wdt:P437: 'Lanzamientos en este formato'
@@ -34,6 +40,7 @@ inverseProperties:
   wdt:P408: 'Juegos que usan este motor'
   wdt:P8646: 'Expansiones'
 typeDescriptions:
+  schema:GameServer: "Servidor multijugador que conserva su ficha aunque cambie la dirección o la versión del juego."
   schema:VideoGame: 'Un videojuego como obra con información conjunta de plataformas; distinto de un lanzamiento de software o una copia personal.'
   wd:Q20631656: 'Un lanzamiento de software identificado de forma independiente que representa una o varias obras; las listas de plataformas e idiomas no crean lanzamientos por sí solas.'
   wd:Q209163: 'Una obra complementaria de videojuego con identidad propia, incluidas expansiones y DLC; un parche, archivo descargado o recurso incluido no basta.'
@@ -111,6 +118,10 @@ libraryProfiles:
       digital:
         owned: 'En propiedad'
 propertyDescriptions:
+  schema:game: "Juego al que se juega en este servidor."
+  rezics:serverAddress: "Nombre de host público o dirección IP con puerto opcional. Encierra las direcciones IPv6 entre corchetes. Omite direcciones privadas, invitaciones y credenciales."
+  rezics:serverRegion: "Región del servidor indicada por el operador."
+  rezics:serverVersion: "Versión del juego o intervalo de versiones indicado por el operador."
   rezics:gamePlayUrl: 'Página HTTPS para jugar en el navegador.'
   schema:downloadUrl: 'Enlace HTTPS para obtener este juego o esta edición concreta.'
   rezics:gameStoreUrl: 'Página HTTPS de la tienda para este juego o esta edición concreta.'
