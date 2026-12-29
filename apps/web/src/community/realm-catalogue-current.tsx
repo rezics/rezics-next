@@ -2,14 +2,18 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } f
 import { useLocation } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
+import { useAdvancedSearch } from '../search/advanced-admission';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import type { HeaderSearchPreset } from '../search/header-search/types';
 import { useSession } from '../session/query';
+import { useLocalProductPath } from '../shell/path-link';
 import { communityAvatarVariant } from './community-presentation-parts';
 import type { RealmPageData } from './realm-page-model';
 import { useRealmPageLifetime } from './realm-page-lifetime';
 import { realmCatalogueEntry } from './realm-catalogue-entry';
 import { RealmCatalogueNavigation } from './realm-catalogue-navigation';
+import { realmViewHref } from './realm-community/views';
+import { realmHomePath } from './realm-destination';
 import { RealmCatalogueSearch } from '../search/search';
 
 const subscribeStandalone = () => () => {};
@@ -49,6 +53,16 @@ export function RealmCatalogueCurrent({
   const serial = useRef(0);
   const realm = page.realm;
   const entry = useMemo(() => realmCatalogueEntry(realm?.id, locale), [realm?.id, locale]);
+  const localSearch = useLocalProductPath('/search');
+  const searchAdmitted = useAdvancedSearch();
+  const target = lifetime?.admission.target;
+  const address = target?.kind === 'address' ? target.address : null;
+  // A fresh catalogue visit resets both continuations. Only the current Realm can supply its membership.
+  const searchAction = localSearch
+    ? entry?.searchAction
+    : entry && readerCurrent && searchAdmitted
+      ? realmViewHref(`/${locale}${realmHomePath(entry.realmId, address)}`, 'catalogue')
+      : undefined;
   const admitted = Boolean(
     available &&
     realm &&
@@ -65,6 +79,7 @@ export function RealmCatalogueCurrent({
       realm,
       sourceRevision,
       admitted,
+      searchAction,
       locale,
       location.pathname,
       lifetime,
@@ -104,13 +119,13 @@ export function RealmCatalogueCurrent({
         kind: 'Realm',
         id: entry.realmId,
         name: community?.name ?? realm.title,
-        searchAction: entry.searchAction,
+        ...(searchAction ? { searchAction } : {}),
         ...(avatar && variant ? { image: coverSrc(avatar.id, variant.format, variant.width) } : {}),
       },
       ...(searchDefaults ? { params: searchDefaults } : {}),
       isCurrent,
     };
-  }, [admitted, community, entry, isCurrent, realm, searchDefaults]);
+  }, [admitted, community, entry, isCurrent, realm, searchAction, searchDefaults]);
   useRegisterHeaderSearchPreset(preset);
   if (!visible) return null;
   return (
@@ -118,7 +133,9 @@ export function RealmCatalogueCurrent({
       <RealmCatalogueNavigation
         key={`navigation-${source.serial}`}
         headingId={headingId}
-        entry={admitted ? entry : null}
+        browseHref={
+          admitted && searchAction ? (localSearch ? searchAction : `${searchAction}#realm-catalogue-works`) : null
+        }
         locale={locale}
         isCurrent={isCurrent}
       />

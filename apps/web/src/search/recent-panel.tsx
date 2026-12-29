@@ -8,6 +8,7 @@ import { CurrentTrendingSearches } from './trending-section';
 import { ChevronRight, Clock, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { useLocalProductPath } from '../shell/path-link';
 import type { RecentEntry, RecentHistory } from './recent-history';
 import { SearchRealmDiscoverySection, type SearchRealmDiscoveryLoader } from './realm-discovery-section';
 import { useHistoryRemovalFocus } from './history-removal-focus';
@@ -40,6 +41,7 @@ export function RecentPanel({
   onQuery?: ((query: string) => void) | undefined;
 }) {
   const [shown, setShown] = useState(expanded);
+  const localSearch = useLocalProductPath('/search');
   const entries = history?.entries ?? [];
   const visibleEntries = entries.slice(0, 5);
   const focusCandidates = entries.slice(0, 6);
@@ -102,14 +104,17 @@ export function RecentPanel({
             <ul ref={focus.listRef}>
               {visibleEntries.map((entry, index) => {
                 const name = entry.query || entry.scope?.name || m.search_history_unavailable({}, options);
+                // A resource-only visit can still open its page. A scoped query needs Search on this site.
+                const queryScope = entry.query ? entry.scope : undefined;
                 const context = [
-                  entry.query && entry.scope && (entry.scope.name || m.search_history_unavailable({}, options)),
+                  queryScope && (!localSearch || !queryScope.name) && m.search_history_unavailable({}, options),
+                  queryScope?.name,
                   entry.languages?.map((tag) => languageDisplayName(tag, language)).join(' → '),
                   entry.syntax && m.search_text_operators({}, options),
                 ]
                   .filter(Boolean)
                   .join(' · ');
-                const destination = recentHistoryDestination(entry, locales);
+                const destination = queryScope && !localSearch ? undefined : recentHistoryDestination(entry, locales);
                 const scoped = Boolean(entry.scope);
                 const Tag = scoped && destination ? 'a' : 'button';
                 const href = scoped && destination ? recentBrowserHref(language, destination) : undefined;

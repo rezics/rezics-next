@@ -5,25 +5,23 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import type { RealmCatalogueEntry } from './realm-catalogue-entry';
 
 const actionClass = 'ui-control sm:justify-start';
 
 /** Entry only: Search owns results, supported populations, preparation, facets and ranking. */
 export function RealmCatalogueNavigation({
-  entry,
+  browseHref,
   headingId,
   locale,
   isCurrent,
 }: {
-  entry: RealmCatalogueEntry | null;
+  browseHref: string | null;
   headingId?: string;
   locale: Locale;
   isCurrent: () => boolean;
 }) {
   const id = useId();
   const navigate = useNavigate();
-  const browseHref = entry?.searchAction;
   const options = { locale };
   const heading = headingId ?? `${id}-heading`;
   const guard = (event: SyntheticEvent) => {

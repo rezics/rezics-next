@@ -9,6 +9,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Search } from 'lucide-react';
 import { PageHeading } from '../shell/page-heading';
+import { UnavailableProductLink, useLocalProductPath } from '../shell/path-link';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -21,12 +22,15 @@ import { readRealmAuthor } from './realm-author-server';
 
 export function RealmAuthorSearchEntry({ locale, realmId }: { locale: string; realmId?: string }) {
   const activeLocale = locales.find((value) => value === locale) ?? 'en';
+  const localAuthorSearch = useLocalProductPath('/search/realm-author');
+  const title = m.search_realm_author_title({}, { locale: activeLocale });
+  if (realmId && !localAuthorSearch) return <UnavailableProductLink>{title}</UnavailableProductLink>;
   return (
     <a
       className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2"
       href={realmAuthorHref(locale, realmId ? { realm: realmId } : {})}
     >
-      {m.search_realm_author_title({}, { locale: activeLocale })}
+      {title}
       <ArrowRight className="size-4" aria-hidden="true" />
     </a>
   );

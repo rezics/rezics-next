@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
 import { useAdvancedSearch } from '../search/advanced-admission';
+import { useLocalProductPath } from '../shell/path-link';
 import { atlasListHref } from '../atlas/address';
 import { useTemplateMode } from '../templates/api';
 import { websiteSignInHref } from '../session/return-target';
@@ -79,10 +80,23 @@ export function RealmHomeActions({
   const templateMode = useTemplateMode();
   const reference = useContext(RealmHomeReference);
   const searchAdmitted = useAdvancedSearch();
+  const localAuthorSearch = useLocalProductPath('/search/realm-author');
+  const localTemplates = useLocalProductPath('/templates');
+  const localSearch = useLocalProductPath('/search');
+  const localAtlases = useLocalProductPath('/atlases');
   const memberHome =
     session === 'signed-in' &&
     atlasHome?.viewer.state === 'member' &&
     (atlasHome.viewer.membership === 'member' || atlasHome.actions.manage === 'admitted');
+  const contributions =
+    session === 'signed-in' && discussion?.current() && discussion.observation.viewer.state === 'member';
+  const rating = memberHome && searchAdmitted;
+  const unavailable = [
+    contributions && !localAuthorSearch && m.my_realms_contributions(),
+    templateMode !== 'off' && !localTemplates && m.tpl_gallery_title(),
+    rating && !localSearch && m.search_realm_top_rated(),
+    memberHome && !localAtlases && m.atlas_gallery_title(),
+  ].filter(Boolean);
   const more = useRef<HTMLDivElement>(null);
 
   function guardDiscussion(event: MouseEvent) {
@@ -185,7 +199,7 @@ export function RealmHomeActions({
           className="@container-normal items-start gap-2 @3xl/realm:justify-end"
         >
           {startDiscussion()}
-          {session === 'signed-in' && discussion?.current() && discussion.observation.viewer.state === 'member' && (
+          {contributions && localAuthorSearch && (
             <Link
               to="/search/realm-author"
               search={{ realm: targetId, scope: 'self' }}
@@ -198,7 +212,7 @@ export function RealmHomeActions({
               {m.my_realms_contributions()}
             </Link>
           )}
-          {templateMode !== 'off' ? (
+          {templateMode !== 'off' && localTemplates ? (
             <Link
               to="/templates"
               search={{ scope: 'realm', realmId: targetId }}
@@ -208,7 +222,7 @@ export function RealmHomeActions({
               {m.tpl_gallery_title()}
             </Link>
           ) : null}
-          {memberHome && searchAdmitted && (
+          {rating && localSearch && (
             <a
               href={`/${locale}/search?${new URLSearchParams({ sort: 'rating', ratingPopulation: targetId })}`}
               className={directoryLinkClass}
@@ -216,7 +230,7 @@ export function RealmHomeActions({
               {m.search_realm_top_rated()}
             </a>
           )}
-          {memberHome && (
+          {memberHome && localAtlases && (
             <a href={atlasListHref({ scope: 'realm', realmId: targetId })} className={directoryLinkClass}>
               {m.atlas_gallery_title()}
             </a>
@@ -234,6 +248,11 @@ export function RealmHomeActions({
             )
           )}
           {membership}
+          {unavailable.length > 0 && (
+            <p className="min-w-0 basis-full text-sm wrap-anywhere text-muted-foreground @3xl/realm:text-end">
+              {m.library_subject_unavailable()} · {unavailable.join(' · ')}
+            </p>
+          )}
         </ActionBar>
       </div>
       {session === 'unavailable' ? (

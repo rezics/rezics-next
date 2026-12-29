@@ -6,6 +6,7 @@ import { formatMyRealmsCurrent } from '../src/community/my-realms-native';
 import { MyRealmsPageView } from '../src/community/my-realms-page';
 import { m } from '../src/paraglide/messages.js';
 import { deLocalizeUrl, getLocale, localizeUrl, overwriteGetLocale } from '../src/paraglide/runtime.js';
+import { productLink, type ProductSite } from '../src/product-entry-navigation';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import {
@@ -150,6 +151,7 @@ async function render(
   next: string | null,
   locale: (typeof locales)[number],
   currentController?: MyRealmsCurrentController,
+  site?: ProductSite,
 ) {
   const response = { items, next };
   const client = createKernelClient('https://kernel.example', { fetch: async () => Response.json(response) });
@@ -167,7 +169,7 @@ async function render(
     history: createMemoryHistory({ initialEntries: [`/${locale}/realms`] }),
     rewrite: {
       input: ({ url }) => deLocalizeUrl(url).href,
-      output: ({ url }) => localizeUrl(url, { locale }).href,
+      output: ({ url }) => productLink(localizeUrl(url, { locale }), site),
     },
   });
   await router.load();
@@ -216,6 +218,20 @@ test('rendered current rows expose only admitted destinations and retain supplie
       expect(markup).not.toContain(m.realms_empty({}, { locale }));
     }
   }
+});
+
+test('the Realms site keeps entry and management links without opening an unscoped author search', async () => {
+  const item = itemAt(0);
+  const { markup } = await render([item], null, 'en', undefined, {
+    entry: { origin: 'https://realms.example.test', mode: 'site', product: 'realms' },
+    website: 'https://www.example.test',
+  });
+  expect(markup).toContain(`href="/en/realms/${item.realmId}"`);
+  expect(markup).toContain(`href="/en/realms/${item.realmId}/members"`);
+  expect(markup).not.toContain('/search/realm-author');
+  expect(markup).toContain('role="link" aria-disabled="true"');
+  expect(markup).toContain(m.my_realms_contributions());
+  expect(markup).toContain(m.library_subject_unavailable());
 });
 
 test('one leave review follows the selected row’s Leave control and independent advice stays on each row', async () => {
