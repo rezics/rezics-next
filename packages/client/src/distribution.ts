@@ -8,6 +8,19 @@ import {
   type CatalogueStatement,
 } from '@rezics/distribution/catalogue';
 
+// Both Web and Launcher query the owner's Everything Collection with this native Type filter.
+export const assetShelfTypes = [
+  'rezics:CreativeAsset',
+  'rezics:AssetVersion',
+  'rezics:Package',
+  'rezics:PackageRelease',
+] as const;
+export type AssetShelfType = (typeof assetShelfTypes)[number];
+
+export function isAssetShelf(type: string | undefined): type is AssetShelfType {
+  return assetShelfTypes.some((key) => type === key);
+}
+
 export const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const relevant = new Set([
   'schema:contentUrl',

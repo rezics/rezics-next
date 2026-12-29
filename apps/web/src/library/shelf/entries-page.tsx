@@ -23,7 +23,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { ContinueSection, useContinueRefresh } from '../continue/continue';
 import { LibraryNavigation } from '../workspace/library-nav';
-import { assetShelfHref, visibleAssetSubjects } from '../asset-shelf-links';
+import { assetShelfHref, visibleAssetSubjects } from '../asset-shelf';
 import { AssetOffers } from '../../economy/library-offers';
 import { WishList } from '../wish-list';
 import { matchesPinsOrigin, readLibraryNavigationPage, type LibraryNavigationRead } from '../workspace/pins-read';

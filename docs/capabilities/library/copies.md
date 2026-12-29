@@ -328,6 +328,15 @@ Each page retains native disclosure, cursor and preparation boundaries. A sparse
 continuation. The view links to the exact Subject and its Copies. This includes a label-only wish or a Copy
 without requiring a tracking state. The separate digital Copies link spans all Types.
 
+With all four Types selected, **Browse** opens `/{locale}/assets`. With one Type selected it opens Search for that Type.
+A Zone can show **My assets** with an ordinary paged Members node. Use the self source
+`{"kind":"everything"}` and the same four-Type filter as the
+[asset shelf](../../../packages/client/src/distribution.ts). The Kernel reads the current owner's
+[Everything membership](collections.md) inside the Zone's configured population on each page. There is
+no list of owners in the Zone definition. The reader can return from a Subject to the issuing page
+and cursor, or open **Asset library** for the full personal view across Zones. A guest can sign in
+from this page. A denied or unavailable read keeps its access result and offers a route retry.
+
 The [wish list](labels.md#private-wish-list) works across Subject Types. On a private label page the
 owner can inspect test-shop offers for the disclosed assets on that page. Only an exact product or target
 Subject ID matches. The asset library also offers a separate view of current Wallet licenses, including those

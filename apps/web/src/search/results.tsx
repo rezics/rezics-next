@@ -562,6 +562,7 @@ export function ResultRow({
             {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
             {work && librarySignedIn !== undefined ? (
               <WorkLibraryAction
+                subjectType={hit.type}
                 title={choice ?? title}
                 href={librarySignedIn ? subjectLink : subjectHref({ id: work, label: title }, locale).href}
                 locale={locale}

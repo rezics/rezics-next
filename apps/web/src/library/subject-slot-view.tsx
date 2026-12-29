@@ -113,6 +113,8 @@ import { useSubjectLibraryObservation, type SlotLifetime } from './subject-libra
 import { ReadingStatusTransfer } from './reading-status-transfer';
 import { EntryStateHistory } from './entry-state-history/view';
 import { WishList } from './wish-list';
+import { assetVersionDetail } from './asset-version';
+import { assetShelfHref, isAssetShelf } from './asset-shelf';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import {
   BookOpen,
@@ -122,6 +124,7 @@ import {
   Folders,
   History,
   LockKeyhole,
+  ListTodo,
   Plus,
   Settings2,
   Trash2,
@@ -136,9 +139,20 @@ const BookPrivacy = lazy(() =>
 
 /** Carry the page's disclosed identity into the picker without changing links or personal records. */
 export function subjectSlotName(frame: SubjectFrameData | undefined, locale: string) {
+  const version =
+    frame &&
+    assetVersionDetail(
+      {
+        id: frame.id,
+        type: frame.type,
+        description: frame.summary?.id === frame.id ? frame.summary.description : undefined,
+      },
+      frame.title,
+      locale,
+    );
   return {
     label: frame?.title.text || m.subject_value_unlabelled({}, { locale: locale as never }),
-    detail: frame?.date ?? frame?.original?.text,
+    detail: version ?? frame?.date ?? frame?.original?.text,
   };
 }
 
@@ -396,6 +410,8 @@ function SubjectLibrarySlotView({
   const managing = presentation === 'manage';
   const quick = !managing && !saveOnly;
   const bookLayout = !!presentation || reading !== null;
+  const asset = quick && isAssetShelf(subject.type);
+  const collectionSubject = subject.detail ? { ...subject, label: `${subject.label} · ${subject.detail}` } : subject;
   const queryClient = useQueryClient();
   const action = subjectHref({ id: subject.id, label: subject.label }, locale).href;
   const currentHref = useLocation({ select: (location) => location.publicHref });
@@ -414,6 +430,7 @@ function SubjectLibrarySlotView({
   const memberFlight = useRef(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [assetPanelOpen, setAssetPanelOpen] = useState(false);
   const labelSection = useRef<HTMLDivElement>(null);
   const [wishHost, setWishHost] = useState<HTMLDivElement | null>(null);
   const [memberPending, setMemberPending] = useState(false);
@@ -555,7 +572,7 @@ function SubjectLibrarySlotView({
   const labelUnassignmentOrigin = JSON.stringify([
     subject.id,
     subject.type,
-    subject.label,
+    asset ? collectionSubject.label : subject.label,
     locale,
     data.provenance?.viewer ?? null,
     data.provenance?.csrfToken ?? null,
@@ -828,7 +845,7 @@ function SubjectLibrarySlotView({
   useEffect(() => {
     if (
       !hydrated ||
-      (bookLayout && !panelOpen) ||
+      (bookLayout && !panelOpen && !assetPanelOpen) ||
       !labelPickerOpen ||
       !labelAssignAdmitted ||
       !labelListAdmitted ||
@@ -888,6 +905,7 @@ function SubjectLibrarySlotView({
     hydrated,
     bookLayout,
     panelOpen,
+    assetPanelOpen,
     labelPickerOpen,
     labelQuery,
     searchSequence,
@@ -921,9 +939,9 @@ function SubjectLibrarySlotView({
         ? slot.querySelector<HTMLButtonElement>('[data-label-undo] button')
         : focus === 'retry'
           ? slot.querySelector<HTMLButtonElement>('[data-subject-label-retry]')
-          : slot.querySelectorAll<HTMLAnchorElement>('[data-subject-label-chip] a')[
-              labels.findIndex((row) => row.id === focus.assignmentId)
-            ];
+          : Array.from(slot.querySelectorAll<HTMLAnchorElement>('[data-subject-label-target]')).find(
+              (link) => link.dataset.subjectLabelTarget === focus.assignmentId,
+            );
     target?.focus();
   }, [labelPending, labelLifetime, labels, labelUndo, labelNotice]);
   const result = memberResult ?? actionResult ?? data.result;
@@ -1755,6 +1773,8 @@ function SubjectLibrarySlotView({
         const applied = response.label?.name ? response.label : operation.label;
         if (applied?.name) {
           const labelId = 'labelId' in applied && typeof applied.labelId === 'string' ? applied.labelId : applied.id;
+          // A fresh assignment can replace the one whose removal we could undo.
+          setLabelUndo((receipt) => (receipt?.labelId === labelId ? undefined : receipt));
           setLabels((current) => [
             ...current.filter((row) =>
               input.intent === 'restore' ? row.id !== response.assignment.id : row.labelId !== labelId,
@@ -1771,9 +1791,13 @@ function SubjectLibrarySlotView({
           setLabelChoices([]);
         }
       }
+      // Reloading a Zone remounts its personal slot and discards the exact Undo receipt.
+      // A subsequent visit reads Members afresh. Refresh the active private Library views here.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['subject-library', subject.id, locale] }),
-        router.invalidate(),
+        asset
+          ? queryClient.invalidateQueries({ queryKey: ['personal-assets', data.provenance?.viewer] })
+          : router.invalidate(),
       ]);
     } catch {
       appliedLabelReview.current = null;
@@ -1894,7 +1918,13 @@ function SubjectLibrarySlotView({
         assignment.id === label.id && assignment.labelId === label.labelId && assignment.revision === label.revision,
     );
     if (!received) return;
-    const review = captureSubjectLabelReview(subject, locale, received, labelUnassignmentOrigin, labelLifetime);
+    const review = captureSubjectLabelReview(
+      asset ? collectionSubject : subject,
+      locale,
+      received,
+      labelUnassignmentOrigin,
+      labelLifetime,
+    );
     if (
       !subjectLabelUnassignmentIsCurrent(review, {
         subject,
@@ -2007,7 +2037,10 @@ function SubjectLibrarySlotView({
       !!labelUndo ||
       !!labelOperation ||
       !!labelNotice);
-  const labelsInPanel = grouped && hydrated && labelAccess;
+  const offerWish =
+    hydrated && labelAccess && data.labels !== null && labelListAdmitted && !!data.csrfToken && !!data.provenance;
+  const assetWish = asset && offerWish;
+  const labelsInPanel = grouped && hydrated && labelAccess && !assetWish;
   const showPanel = quick && (showChooser || allowLike || labelsInPanel);
   const showingLabels = labelsInPanel && labelsOpen;
   // A guest can ask to sign in, never open a private chooser or submit a default.
@@ -2042,7 +2075,7 @@ function SubjectLibrarySlotView({
               )
             : personalLinkClass
         }
-        aria-description={subject.label}
+        aria-description={asset ? collectionSubject.label : subject.label}
         aria-label={compact ? progressLabel : undefined}
         title={compact ? progressLabel : undefined}
       >
@@ -2056,7 +2089,7 @@ function SubjectLibrarySlotView({
       search={{ subjectId: subject.id }}
       preload={false}
       className={personalLinkClass}
-      aria-description={subject.label}
+      aria-description={asset ? collectionSubject.label : subject.label}
     >
       {chapter ? m.library_subject_chapter_copies() : m.library_subject_your_copies()}
     </Link>
@@ -2131,8 +2164,6 @@ function SubjectLibrarySlotView({
     if (currentLabelUnassignmentReview) setLabelUnassignmentReview(null);
   }
 
-  const offerWish =
-    hydrated && labelAccess && data.labels !== null && labelListAdmitted && !!data.csrfToken && !!data.provenance;
   const labelTitle = (
     <>
       {m.library_labels_heading()}
@@ -2142,12 +2173,35 @@ function SubjectLibrarySlotView({
   // The shared Menu unmounts its content on dismissal. Keep Wish list setup and retry with this reader.
   const wishControl = offerWish && data.provenance && (
     <WishList
-      host={wishHost}
+      host={assetWish ? undefined : wishHost}
       locale={locale}
       viewer={data.provenance.viewer}
       choice={{
         subjectId: subject.id,
         assignments: labels,
+        panel: assetWish
+          ? {
+              onOpenChange: (open) => {
+                if (open) leaveLabels();
+                setAssetPanelOpen(open);
+              },
+              render: (wish, assignmentId) => (
+                <div className="max-h-[70dvh] min-w-0 space-y-2 overflow-y-auto p-1 text-sm wrap-anywhere sm:w-96">
+                  <p className="text-base font-semibold">{collectionSubject.label}</p>
+                  {renderLabelControls(wish, assignmentId)}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {manageLabels}
+                    <a
+                      className="ui-control-sm inline-flex items-center text-destination hover:underline"
+                      href={assetShelfHref(locale)}
+                    >
+                      {m.library_asset_library()}
+                    </a>
+                  </div>
+                </div>
+              ),
+            }
+          : undefined,
         blocked: !data.csrfToken || labelActionBlocked || labelPickerOpen || !!currentLabelUnassignmentReview,
         add: (label) => {
           if (labelLifetime.current('library_label.assignment_list', 'library_label.list', 'library_label.assign'))
@@ -2185,7 +2239,6 @@ function SubjectLibrarySlotView({
       : null;
   const outsideReceipt =
     !panelOpen && memberResult === 'added' && collectionLifetime.current('collection.list') ? chooserTarget : null;
-  const collectionSubject = subject.detail ? { ...subject, label: `${subject.label} · ${subject.detail}` } : subject;
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void) => (
     <Menu
       title={collectionsTitle}
@@ -2785,6 +2838,19 @@ function SubjectLibrarySlotView({
             </div>
           )}
           {feedback}
+          {assetWish && wishControl}
+          {asset && guest && assignmentsAdmitted && labelListAdmitted && (
+            <AccountActionDialog
+              returnTo={returnTo}
+              action={{ label: m.library_wishlist(), target: collectionSubject.label }}
+              trigger={
+                <Button type="button" variant="outline" className="h-auto min-h-11 min-w-0 w-full whitespace-normal">
+                  <ListTodo aria-hidden className="size-4" />
+                  {m.library_wishlist()}
+                </Button>
+              }
+            />
+          )}
           {quick && !canChooseState && shelfLinks}
           {quick && canChooseState && !showPanel && copiesLink}
           {showPanel ? (
@@ -2862,8 +2928,8 @@ function SubjectLibrarySlotView({
 
       {separatePrivacy}
       {quick && !showPanel && publicCollections}
-      {wishControl}
-      {quick && data.session === 'signed-in' && (!hydrated || (!grouped && labelAccess)) && (
+      {!assetWish && wishControl}
+      {quick && !assetWish && data.session === 'signed-in' && (!hydrated || (!grouped && labelAccess)) && (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <details
             data-subject-label-disclosure
@@ -2910,13 +2976,14 @@ function SubjectLibrarySlotView({
     </section>
   );
 
-  function renderLabelControls() {
+  function renderLabelControls(wish?: ReactNode, wishAssignment?: string) {
     if (data.labels === null)
       return (
         <p role="alert" className="text-sm text-muted-foreground">
           {m.library_subject_label_unavailable()}
         </p>
       );
+    const remaining = wishAssignment ? labels.filter(({ id }) => id !== wishAssignment) : labels;
     return (
       <div ref={labelSection} data-subject-labels className="min-w-0 max-w-full space-y-2 pb-1">
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -3021,7 +3088,7 @@ function SubjectLibrarySlotView({
           </form>
         ) : null}
         <div className="min-w-0 space-y-2">
-          {offerWish && <div ref={setWishHost} className="min-w-0 max-w-full empty:hidden" />}
+          {wish ?? (offerWish && <div ref={setWishHost} className="min-w-0 max-w-full empty:hidden" />)}
           {(!hydrated || labelAssignAdmitted) && (
             <Exposure
               operation="library_label.list"
@@ -3265,15 +3332,16 @@ function SubjectLibrarySlotView({
             </Exposure>
           )}
         </div>
-        {labels.length ? (
+        {remaining.length ? (
           <ul className="flex flex-wrap items-center gap-2">
-            {labels.map((label) => (
+            {remaining.map((label) => (
               <li
                 key={label.id}
                 data-subject-label-chip
                 className="inline-flex min-w-0 max-w-full items-center rounded-2xl border bg-muted/60 pe-1 text-sm"
               >
                 <a
+                  data-subject-label-target={label.id}
                   href={shelfHref(locale, { label: label.labelId })}
                   className="ui-control inline-flex min-w-0 items-center rounded-2xl ps-3 pe-2 text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >

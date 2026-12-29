@@ -3,7 +3,7 @@ import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
@@ -17,6 +17,12 @@ import type { WishCreation, WishRead } from './wish-actions';
 type Choice = {
   subjectId: string;
   assignments: SubjectLabel[];
+  panel?:
+    | {
+        render: (wish: ReactNode, assignmentId?: string) => ReactNode;
+        onOpenChange: (open: boolean) => void;
+      }
+    | undefined;
   blocked: boolean;
   add: (label: LibraryLabelSummary) => void;
   remove: (label: SubjectLabel, trigger: HTMLButtonElement) => void;
@@ -160,10 +166,11 @@ function useWishControl({
       }
     }
   }
-  // The private label point read runs only after the reader opens this control.
+  // A Subject trigger can show a saved wish. Match existing assignments by purpose, never by name.
+  const inspectAssignment = !!choice?.panel && !!choice.assignments.length;
   useEffect(() => {
-    if (open && !current) void load();
-  }, [open, current]);
+    if ((open || inspectAssignment) && !current) void load();
+  }, [open, inspectAssignment, current]);
   const target = current?.state === 'ready' ? current.label : null;
   const assignment = choice?.assignments.find((row) => row.labelId === target?.id);
   const link = buttonVariants({
@@ -188,7 +195,11 @@ function useWishControl({
           {m.library_wishlist_add()}
         </Button>
       )}
-      <a className={link} href={shelfHref(locale, { label: target.id })}>
+      <a
+        data-subject-label-target={choice?.panel ? assignment?.id : undefined}
+        className={link}
+        href={shelfHref(locale, { label: target.id })}
+      >
         {assignment ? <ListCheck aria-hidden="true" /> : <ListTodo aria-hidden="true" />}
         {assignment ? m.library_wishlist_saved() : m.library_wishlist()}
         {target.name !== m.library_wishlist() && <bdi> · {target.name}</bdi>}
@@ -209,17 +220,18 @@ function useWishControl({
       )}
     </div>
   ) : null;
+  const title = assignment ? m.library_wishlist_saved() : m.library_wishlist();
   const opener = (
     <Button
       type="button"
       size="sm"
       variant="outline"
-      className="ui-control-sm"
-      title={m.library_wishlist()}
+      className={choice?.panel ? 'h-auto min-h-11 min-w-0 w-full whitespace-normal wrap-anywhere' : 'ui-control-sm'}
+      title={title}
       onClick={host ? () => setOpen(true) : undefined}
     >
-      <ListTodo aria-hidden="true" />
-      <span className={compact ? 'max-md:sr-only' : undefined}>{m.library_wishlist()}</span>
+      {assignment ? <ListCheck aria-hidden="true" /> : <ListTodo aria-hidden="true" />}
+      <span className={compact ? 'max-md:sr-only' : undefined}>{title}</span>
     </Button>
   );
   const setup = (close?: () => void) => (
@@ -285,8 +297,14 @@ function useWishControl({
     <Menu
       title={m.library_wishlist()}
       trigger={opener}
-      content={(close) => resolved ?? setup(close)}
-      onOpenChange={setOpen}
+      content={(close) => {
+        const control = resolved ?? setup(close);
+        return choice?.panel ? choice.panel.render(control, assignment?.id) : control;
+      }}
+      onOpenChange={(visible) => {
+        choice?.panel?.onOpenChange(visible);
+        setOpen(visible);
+      }}
       closeOnNavigation
     />
   );

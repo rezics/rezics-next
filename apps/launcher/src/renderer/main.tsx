@@ -784,7 +784,14 @@ function Launcher({ account }: { account: ReactNode }) {
           </>
         ) : view.type === 'library' ? (
           <div className="stack">
-            <h1>REZICS online</h1>
+            <div className="section-heading">
+              <h1>REZICS online</h1>
+              {accountName && accountName !== accountId && (
+                <p className="muted wrap-anywhere">
+                  Signed in to Launcher as <bdi>{accountName}</bdi>
+                </p>
+              )}
+            </div>
             {accountId && (
               <CloudWorkspace
                 key={JSON.stringify([accountId, view.instanceId])}
@@ -802,11 +809,6 @@ function Launcher({ account }: { account: ReactNode }) {
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
                 Open-source games
               </Button>
-              {accountName && accountName !== accountId && (
-                <p className="wrap-anywhere">
-                  Signed in to Launcher as <bdi>{accountName}</bdi>
-                </p>
-              )}
               <p className="muted">Your browser can use a different account from Launcher.</p>
               <Button
                 className="self-start"

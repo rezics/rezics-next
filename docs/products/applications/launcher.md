@@ -60,6 +60,9 @@ and the running session are outside the total.
 Where online access is available, use **Device access** to review the account and
 permissions. A browser can be signed in to a different account.
 
+- **REZICS online → Assets** lists saved creative assets, versions, packages and releases.
+  [Copy a local file into a project](../../capabilities/launcher/library-sources.md#my-assets)
+  from a specific version or release. Review the file's licence separately.
 - **REZICS online → Library sources → Games I own** shows [Library](../personal/library.md)
   records by platform, including games missing from this computer. **Installed only**
   matches by Subject. Installing a game creates no asset in [Inventory](../economy/inventory.md).

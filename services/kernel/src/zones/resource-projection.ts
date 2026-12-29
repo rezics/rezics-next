@@ -70,6 +70,7 @@ export function zonePublic(row: ZoneHead): ZonePublic {
     primaryLanguage: zoneWithheld(row, '/primaryLanguage') ? null : configuration.primaryLanguage,
     visibility: row.visibility,
     appearance,
+    ...(configuration.sidebar && !zoneWithheld(row, '/sidebar') ? { sidebar: true } : {}),
     ...(configuration.headerMode && !zoneWithheld(row, '/headerMode') ? { headerMode: configuration.headerMode } : {}),
     navigation: configuration.pages
       .filter((_, index) => zonePageVisible(row, index))

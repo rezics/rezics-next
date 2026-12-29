@@ -8,13 +8,18 @@ import {
   zonePageIndex,
   type ZoneConfiguration,
 } from '@rezics/composition';
+import { copyStarter } from '../../features/zones/manage/starters';
+import { assetShelfTypes } from '@rezics/client/distribution';
+import { assetZoneId, exampleAssets } from '../fixtures/asset-examples';
 import type { ZonePageRequest, ZonePublic } from '../../zones/appearance';
 import { lightNovelZoneConfiguration } from '../fixtures/configured-zones/light-novels';
 import { catalogueIndexZoneConfiguration } from '../fixtures/configured-zones/catalogue-index';
 import { seriesSpecialZoneConfiguration } from '../fixtures/configured-zones/series-special';
 import { topicEncyclopediaConfiguration } from '../fixtures/configured-zones/topic-encyclopedia';
 import { series } from '../fixtures/configured-zones/rainfall-station';
-import { platformSearch } from './platform-search';
+import { examplePersonalAssets } from './example-personal-assets';
+import { catalogueResults, platformSearch } from './platform-search';
+import { isRecord, languageList } from './languages';
 import type { FakeRoute } from '../fake-modules';
 import {
   catalogue,
@@ -47,6 +52,7 @@ type Site = {
 };
 
 export const examples = new Map<string, Site>([
+  [assetZoneId, { configuration: { ...copyStarter('asset')!, primaryLanguage: 'en' }, artwork: 2004 }],
   [
     platformZoneId,
     {
@@ -113,12 +119,9 @@ function population({ configuration, mounted }: Site) {
   return catalogue.filter((entry) => mounted?.includes(entry) || filters.some((filter) => matches(entry, filter)));
 }
 
-export function readExample(id: string, input: ZonePageRequest) {
-  const site = examples.get(id);
-  if (!site) return { status: 404, code: 'not_found' };
+function exampleZone(id: string, site: Site): ZonePublic {
   const { configuration } = site;
-  const locale = input.languages?.[0] ?? 'en';
-  const zone: ZonePublic = {
+  return {
     id,
     labels: configuration.labels,
     primaryLanguage: configuration.primaryLanguage,
@@ -127,6 +130,7 @@ export function readExample(id: string, input: ZonePageRequest) {
     revision: '1',
     appearance: configuration.pages[0]!.document.root.props.appearance as ZonePublic['appearance'],
     ...(configuration.headerMode ? { headerMode: configuration.headerMode } : {}),
+    ...(configuration.sidebar ? { sidebar: true } : {}),
     headerArtwork: {
       id: '0193d000-0000-7000-8000-' + String(site.artwork).padStart(12, '0'),
       width: 960,
@@ -134,6 +138,15 @@ export function readExample(id: string, input: ZonePageRequest) {
       format: 'webp',
     },
   };
+}
+
+export function readExample(id: string, input: ZonePageRequest, request?: Request) {
+  const cursor = request ? new URL(request.url).searchParams.get('cursor') : null;
+  const site = examples.get(id);
+  if (!site) return { status: 404, code: 'not_found' };
+  const { configuration } = site;
+  const locale = input.languages?.[0] ?? 'en';
+  const zone = exampleZone(id, site);
   const members = population(site);
   const { target } = input;
   if ('subject' in target) {
@@ -163,17 +176,24 @@ export function readExample(id: string, input: ZonePageRequest) {
       reads[key] = { status: 200, body: { entries } };
       continue;
     }
+    if (read.kind === 'members' && id === assetZoneId) {
+      reads[key] = examplePersonalAssets(request, locale, cursor);
+      continue;
+    }
     if (read.kind !== 'search') continue;
     const { filter, limit, sort } = read.body;
-    const subjects = members
+    const entries = members
       .filter((entry) => matches(entry, filter))
       .sort((a, b) => {
         if (sort === 'collections') return (b.collections ?? 0) - (a.collections ?? 0);
         return pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale);
-      })
-      .slice(0, limit)
-      .map((entry) => searchHit(entry, locale));
-    reads[key] = { status: 200, body: { subjects, next: null } };
+      });
+    // The sample has one continued window. Filtering starts a fresh, independently ordered list.
+    const continued = id === assetZoneId && cursor === 'assets-page-two';
+    const offset = continued ? limit : 0;
+    const subjects = entries.slice(offset, offset + limit).map((entry) => searchHit(entry, locale));
+    const next = id === assetZoneId && entries.length > offset + limit ? 'assets-page-two' : null;
+    reads[key] = { status: 200, body: { subjects, next } };
   }
   const classifications =
     id === novelZoneId
@@ -212,10 +232,42 @@ export const platformDiscovery = searches.discover;
 
 export const routes: FakeRoute[] = [
   ...searches.routes,
+  {
+    method: 'POST',
+    path: '/v1/subjects:search',
+    story: async ({ request }) => {
+      const input = await request.json();
+      if (
+        !isRecord(input) ||
+        input.representation !== 'discovery-v1' ||
+        input.text ||
+        input.scope ||
+        input.cursor ||
+        input.geo ||
+        input.sort ||
+        typeof input.limit !== 'number' ||
+        input.limit < assetShelfTypes.length ||
+        JSON.stringify(input.filter) !== JSON.stringify({ and: [{ type: { in: assetShelfTypes } }] })
+      )
+        return;
+      // A small public index contains one example of each type. Other searches keep their own fixtures.
+      const locale = languageList(input.languages)[0] ?? 'en';
+      const results = assetShelfTypes.map((type) => {
+        const entry = exampleAssets.find((asset) => asset.type === type)!;
+        return { labels: entry.labels, descriptions: entry.descriptions, summary: searchHit(entry, locale).summary };
+      });
+      return { status: 200, ...catalogueResults(results) };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/zones/' + assetZoneId,
+    story: () => ({ status: 200, zone: exampleZone(assetZoneId, examples.get(assetZoneId)!) }),
+  },
   ...Array.from(examples.keys(), (id): FakeRoute => ({
     method: 'POST',
     path: '/v1/zones/' + id + ':readPage',
-    story: async ({ request }) => readExample(id, (await request.json()) as ZonePageRequest),
+    story: async ({ request }) => readExample(id, (await request.json()) as ZonePageRequest, request),
   })),
   {
     method: 'POST',
@@ -225,7 +277,7 @@ export const routes: FakeRoute[] = [
       if (!target || !('subject' in target) || (target.view && target.view !== 'overview')) return;
       const page = exampleSubjectPage(target.subject, languages?.[0] ?? 'en');
       if (!page) return;
-      if (page.template.key === 'rezics:Platform') {
+      if (page.template.key === 'rezics:Platform' || entryById.get(target.subject)?.values) {
         return {
           status: 200,
           ...page,

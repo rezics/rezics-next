@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { isAssetShelf } from '../../../library/asset-shelf';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { pillClass } from '../pill-class';
 import { LibraryIcon } from 'lucide-react';
@@ -15,6 +16,7 @@ export function WorkLibraryAction({
   href,
   locale,
   title,
+  subjectType,
   signedIn,
   entry,
   shelf,
@@ -22,12 +24,14 @@ export function WorkLibraryAction({
   href: string;
   locale: string;
   title: string;
+  subjectType?: string;
   signedIn: boolean;
   entry?: 'present' | 'absent' | 'unavailable' | undefined;
   shelf?: { options: string; target?: string | undefined } | undefined;
 }) {
   const options = { locale: locale as Locale };
-  const label = m.feed_action_library({}, options);
+  const asset = isAssetShelf(subjectType);
+  const label = asset ? m.library_subject_sign_in({}, options) : m.feed_action_library({}, options);
   const destination = href + (href.includes('?') ? '&' : '?') + 'slot=collections';
   if (!signedIn)
     return (
@@ -50,11 +54,13 @@ export function WorkLibraryAction({
       />
     );
   const saved = entry === 'present';
-  const status = saved
-    ? m.feed_action_in_library({}, options)
-    : entry === 'absent'
-      ? label
-      : (shelf?.options ?? m.library_heading({}, options));
+  const status = asset
+    ? m.library_asset_library({}, options)
+    : saved
+      ? m.feed_action_in_library({}, options)
+      : entry === 'absent'
+        ? label
+        : (shelf?.options ?? m.library_heading({}, options));
   const action = metaText([shelf?.target, status]);
   return (
     <a

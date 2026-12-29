@@ -14,6 +14,28 @@ type Result = {
 const as_of = '2026-12-01T00:00:00.000Z';
 const types: Record<string, { labels: Record<string, string> }> = release.release.types;
 
+export function catalogueResults(results: Result[]): DiscoveryPage {
+  return {
+    hits: results.map(({ summary: value, ...text }) => ({
+      key: { owner: 'semantic', kind: value.type, route: Number.parseInt(value.id.slice(24, 28), 16), id: value.id },
+      matchEvidence: { state: 'unavailable' },
+      summary: { kind: 'subject', value },
+      ...text,
+    })),
+    kinds: {
+      values: [...new Set(results.map(({ summary }) => summary.type))].map((id) => ({
+        id,
+        labels: types[id]!.labels,
+        icon: 'catalogue',
+      })),
+      next: null,
+    },
+    applicability: { type: 'all', statement: 'all' },
+    next: null,
+    as_of,
+  };
+}
+
 // The two links on a Platform page submit a single public facet. Keep every other search independent.
 export function platformSearch(
   stores: readonly Platform[],
@@ -53,25 +75,7 @@ export function platformSearch(
     if (!selection) return;
     const results = lookup(selection.property, selection.store.id, languageList(input.languages)[0] ?? 'en');
     if (typeof input.limit === 'number' && results.length > input.limit) return;
-    return {
-      hits: results.map(({ summary: value, ...text }) => ({
-        key: { owner: 'semantic', kind: value.type, route: Number.parseInt(value.id.slice(24, 28), 16), id: value.id },
-        matchEvidence: { state: 'unavailable' },
-        summary: { kind: 'subject', value },
-        ...text,
-      })),
-      kinds: {
-        values: [...new Set(results.map(({ summary }) => summary.type))].map((id) => ({
-          id,
-          labels: types[id]!.labels,
-          icon: 'catalogue',
-        })),
-        next: null,
-      },
-      applicability: { type: 'all', statement: 'all' },
-      next: null,
-      as_of,
-    };
+    return catalogueResults(results);
   }
 
   const routes: FakeRoute[] = [

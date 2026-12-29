@@ -33,7 +33,7 @@ export function DeviceDialog({
   const needs = [
     [
       'subject:read',
-      'Read game Subjects',
+      'Read Subjects',
       [
         'collection:read',
         'copy:list',

@@ -1,6 +1,6 @@
 import { occupationIds } from '../discovery/occupations';
 import type { KernelClient, ZoneDirectoryPage } from '@rezics/client';
-import { isView, type View, type ZoneLanguage } from '@rezics/composition';
+import { isView, platformRegistry, walkStructuralContent, type View, type ZoneLanguage } from '@rezics/composition';
 import { notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
@@ -8,6 +8,7 @@ import { env } from 'cloudflare:workers';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { readWithin } from '../kernel/read-deadline';
 import type { SessionEnv } from '../session/client';
+import { sessionSubject } from '../session/request';
 import { loadSubjectPage } from '../features/pages/subject-page-load';
 import type { SubjectPageData } from '../features/pages/page-model';
 import { capturePageRead, type PageReadFailure } from '../features/pages/page-read-failure';
@@ -204,6 +205,19 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
     ...(headers?.authorization === undefined ? {} : { authorization: headers.authorization }),
     ...(transport.kernelSession === undefined ? {} : { kernelSession: transport.kernelSession }),
   });
+  // Bind a self source to the same prepared viewer who supplied the Kernel credential.
+  // Public pages and ordinary catalogue lists carry no extra account information.
+  if (outcome.kind === 'page' && headers?.authorization && 'route' in input.target) {
+    const reader = sessionSubject(request);
+    if (reader) {
+      for (const node of walkStructuralContent(platformRegistry, outcome.page.document.content)) {
+        if (node.type !== 'Members' || !isRecord(node.props.source) || node.props.source.kind === 'collection')
+          continue;
+        outcome.page.personalReader = reader;
+        break;
+      }
+    }
+  }
   if (outcome.kind === 'page' && outcome.common) {
     const { page, overview, view } = outcome.common;
     const { pageRelationProperties, subjectPageType } = await import('../features/pages/subject-page-summary');

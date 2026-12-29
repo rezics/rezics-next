@@ -91,6 +91,20 @@ saved site intact. Never synthesize names, translations, source data or grants. 
 creation, open the new editor unless the owner has deliberately left the form. Check
 [admission](README.md#public-exposure-boundary) separately for each source-dependent page.
 
+### Give a catalogue its own sidebar
+
+Choose **Assets** to start a [creative asset catalogue](../../products/guides/creative-assets.md).
+The starter supplies ordinary pages, tabs and sources. An owner can change which pages are present
+or add the same blocks to an existing Zone. Choosing a starter never binds the site's public address.
+
+In the full editor, open **Images and navigation** and choose **Use the Zone sidebar**.
+Save to put the Zone's pages in the desktop sidebar and phone menu. This works on an existing guide,
+book catalogue or game site too. Clear the option to keep the site's pages in the header.
+
+The optional boolean `sidebar` travels with the [configuration](../../../packages/composition/src/zone.ts).
+A missing or withheld choice uses the header. Only disclosed routes supply sidebar links.
+[Web navigation](../../../apps/web/src/shell/README.md#zone-navigation) reuses those links for search.
+
 ### Extend a guide
 
 In **Write your page**, open **Add page** and enter a path such as `01-arrival`.
@@ -114,7 +128,7 @@ partition. It requires current Zone read authority, an active source owner accou
 role on the source. The source must be active and readable, with neither a write fence nor a pending purge.
 
 The copied layout keeps the Zone-local page IDs, paths and documents using Stack, Section, Columns, Heading,
-Text and Slot, plus a disclosed header mode if present. A withheld part of a page or any other component
+Text and Slot, plus disclosed header and sidebar settings. A withheld part of a page or any other component
 makes the layout ineligible. Copies start at revision 1 with a fresh ID, private visibility, empty scope
 and mounts, and ordinary creator grants. Names come from the submitted fields. Introductions, presentation
 media, source grants, history and other source state stay with the source. The new Zone uses the existing
@@ -155,7 +169,7 @@ actual distinction between session loss, denial, absence and temporary failure. 
 configuration cannot establish configure or publish permission.
 
 Show the saved name and visibility above the draft. In the full editor, provide direct keyboard jumps
-to the page selector, sources, save and visibility controls, and saved preview. Images and header
+to the page selector, sources, save and visibility controls, and saved preview. Images, sidebar and header
 settings open together under Pages. Keep deletion at the end. After deletion, replace all reader links
 and editing actions with the Trash state, including the audience after restoration, deadline and Restore.
 Read current configuration and authority again after restoration.

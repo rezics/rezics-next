@@ -122,6 +122,7 @@ export function catalogueIndexZoneConfiguration({
   return structuredClone<ZoneConfiguration>({
     labels,
     primaryLanguage,
+    sidebar: true,
     scope: [source.scope],
     pages: [
       page('91d45451-64a3-4d8f-b0c0-036ff6f9d633', '', 'name', false),

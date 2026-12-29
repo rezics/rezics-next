@@ -77,6 +77,11 @@ test('a saved Zone accepts released nested blocks but does not select the offici
   ).toEqual([{ pointer: '/pages/0/document/content/0/props/children/0/props/importPath', code: 'invalid' }]);
 });
 
+test('Zone starters can opt into the site sidebar only with a boolean', () => {
+  expect(check(starter({ sidebar: true }))).toEqual([]);
+  expect(check(starter({ sidebar: 'true' }))).toContainEqual({ pointer: '/sidebar', code: 'invalid' });
+});
+
 test('saved Zone configuration admits the two header modes', () => {
   const validate = (headerMode: string) =>
     validateZoneConfiguration(platformRegistry, starter({ primaryLanguage: 'en', headerMode }), { filters });

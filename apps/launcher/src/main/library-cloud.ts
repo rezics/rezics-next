@@ -3,6 +3,8 @@ import { rezicsSubjectIdPattern } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
 import {
   typedShelves,
+  type AssetEntry,
+  type AssetPage,
   type CloudApi,
   type OwnedPage,
   type PlatformChoice,
@@ -10,6 +12,7 @@ import {
   type SourceReview,
 } from '../shared/library-cloud';
 import type { CloudContext } from './cloud-context';
+import { type ProjectAsset, copyProjectAsset, reviewProjectAsset } from './asset-project';
 import { sourceReader } from './library-source-reader';
 
 const key = { kind: 'sources', id: 'default' } as const;
@@ -36,6 +39,9 @@ type Review = {
   handle: string;
   selected: SourceChoice[];
   base: (ApplicationDataRecord<'sources'> & { writable: boolean }) | undefined;
+  assets: AssetEntry[];
+  assetFile?: ProjectAsset | undefined;
+  assetNext?: Cursor | undefined;
   platforms: PlatformChoice[];
   ownedNext?: Cursor | undefined;
   directory: SourceChoice[];
@@ -108,6 +114,7 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         handle: randomUUID(),
         selected: [],
         directory: [],
+        assets: [],
         platforms: [],
         base: undefined,
         busy: true,
@@ -144,6 +151,73 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         review.platforms = page.matches;
         review.ownedNext = undefined;
         return page;
+      });
+    },
+
+    async readLibraryAssets(handle, continuation) {
+      return useReview<AssetPage>(handle, async (review) => {
+        const previous = continuation === undefined ? undefined : review.assetNext;
+        const after = resume(previous, previous?.source ?? '', continuation);
+        review.assets = [];
+        review.assetFile = undefined;
+        const result = await review.reader.assets(previous?.source, after);
+        check(review);
+        if (result.status !== 'ready') {
+          review.assetNext = previous;
+          return result;
+        }
+        if (!result.collectionId) throw expired();
+        review.assets = result.entries;
+        review.assetNext = cursor(result.collectionId, result.next);
+        return { status: 'ready', entries: result.entries, next: review.assetNext?.ticket ?? null };
+      });
+    },
+
+    async openLibraryAsset(handle, subjectId) {
+      return useReview(handle, async (review) => {
+        const asset = review.assets.find((row) => row.subjectId === subjectId);
+        if (!asset) throw expired();
+        await ctx.core.openCatalogueSubject(asset.subjectId);
+      });
+    },
+
+    async reviewLibraryAsset(handle, subjectId) {
+      return useReview(handle, async (review) => {
+        const asset = review.assets.find((row) => row.subjectId === subjectId);
+        if (!asset || (asset.type !== 'rezics:AssetVersion' && asset.type !== 'rezics:PackageRelease'))
+          throw new Error('Choose a saved version or release on this page.');
+        review.assetFile = undefined;
+        const file = await ctx.pickAssetPath('file');
+        check(review);
+        if (!file) return null;
+        const selected = await reviewProjectAsset(asset, file, review.reader, review.signal);
+        check(review);
+        review.assetFile = selected;
+        return selected.review;
+      });
+    },
+
+    async discardAssetReview(handle, ticket) {
+      if (current && current.handle === handle && current.assetFile?.review.ticket === ticket)
+        current.assetFile = undefined;
+    },
+
+    async addAssetToProject(handle, ticket) {
+      return useReview(handle, async (review) => {
+        const selected = review.assetFile;
+        if (!selected || selected.review.ticket !== ticket) throw new Error('Choose the local file again.');
+        const destination = await ctx.pickAssetPath('project');
+        check(review);
+        if (review.assetFile !== selected) throw expired();
+        if (!destination) return null;
+        review.assetFile = undefined;
+        try {
+          return await copyProjectAsset(selected, destination, review.signal);
+        } catch {
+          throw new Error(
+            'Could not copy the reviewed file. Check for changes and choose a writable project outside the source folder.',
+          );
+        }
       });
     },
 

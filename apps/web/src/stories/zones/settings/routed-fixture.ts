@@ -104,6 +104,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       scope: initialScope,
       primaryLanguage,
       ...(headerMode ? { headerMode } : {}),
+      ...(home.zone.sidebar ? { sidebar: true } : {}),
       ...(avatar ? { avatarMediaId: avatar.id } : {}),
       ...(headerArtwork ? { headerArtworkMediaId: headerArtwork.id } : {}),
     };
@@ -284,6 +285,8 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         state.zone = { ...state.zone, labels, primaryLanguage, navigation };
         if (headerMode) state.zone.headerMode = headerMode;
         else delete state.zone.headerMode;
+        if (configuration.sidebar) state.zone.sidebar = true;
+        else delete state.zone.sidebar;
         if (state.zone.avatar?.id !== configuration.avatarMediaId) delete state.zone.avatar;
         if (state.zone.headerArtwork?.id !== configuration.headerArtworkMediaId) delete state.zone.headerArtwork;
       } else {

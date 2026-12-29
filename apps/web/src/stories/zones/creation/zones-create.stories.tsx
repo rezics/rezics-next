@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { assetZoneId } from '../../../kernel/fixtures/asset-examples';
 import { BOOK_CANDIDATE_ZONE_IDS } from '../../../kernel/fake/zone-candidates/book';
 import { RoutedSettings } from '../settings/routed-settings';
 import type { RoutedZoneFixture } from '../settings/routed-fixture';
@@ -286,6 +287,7 @@ function StartSite({ id, path = '/my/zones/new' }: { id: string; path?: string }
           labels,
           primaryLanguage,
           navigation,
+          ...(site.sidebar ? { sidebar: true } : {}),
           revision,
           visibility,
           appearance: {},
@@ -368,6 +370,19 @@ export const GuestCannotOpen: Story = {
     expect(view.queryByRole('button', { name: m.zone_guide_copy_public() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_preview() }));
     await view.findByText(m.zone_editor_guest_missing(), { exact: false });
+  },
+};
+
+export const AssetCatalogue: Story = {
+  name: 'Create a private asset catalogue',
+  render: () => <StartSite id={assetZoneId} path="/my/zones/new?starter=asset" />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Name this site and open the saved configuration. The Assets starter has fictional catalogue data. Use Images and navigation to change the sidebar.',
+      },
+    },
   },
 };
 
