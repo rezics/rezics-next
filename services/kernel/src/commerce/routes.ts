@@ -9,7 +9,7 @@ import {
   type SaleDependencies,
 } from './benefit.ts';
 import { readSubjectSummaries, type SubjectSummary } from '../semantic/summaries.ts';
-import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
+import { SubjectSummarySchema } from '../semantic/adapters/public-summary-schema.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/grant-commands.ts';

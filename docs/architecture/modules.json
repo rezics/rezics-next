@@ -663,7 +663,8 @@
         "services/kernel/src/access/gates/achievement-admission.ts",
         "services/kernel/src/access/gates/contribution-admission.ts",
         "services/kernel/src/access/adapters/pin-statement-work.ts",
-        "services/kernel/src/access/gates/open-groups-bounds.ts"
+        "services/kernel/src/access/gates/open-groups-bounds.ts",
+        "services/kernel/src/access/moderation-access-candidates.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -879,6 +880,8 @@
         "services/kernel/src/commerce/asset-shop-stock.ts",
         "services/kernel/src/commerce/asset-shop.ts",
         "services/kernel/src/commerce/buyer-payment-method-routes.ts",
+        "services/kernel/src/commerce/content-edition-buyer-fact.ts",
+        "services/kernel/src/commerce/content-post-buyer-fact.ts",
         "services/kernel/src/commerce/giveaways/routes.ts",
         "services/kernel/src/commerce/giveaways/service.ts",
         "services/kernel/src/commerce/giveaways/stock.ts",
@@ -1127,7 +1130,8 @@
         "services/kernel/src/community/realm-category-identity.ts",
         "services/kernel/src/community/realm-governance.ts",
         "services/kernel/src/community/realm-read.ts",
-        "services/kernel/src/community/publication-reads.ts"
+        "services/kernel/src/community/publication-reads.ts",
+        "services/kernel/src/community/realm-visibility-epoch.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1486,7 +1490,8 @@
         "services/kernel/src/search/identity-receiving-page-work.ts",
         "services/kernel/src/search/identity-search-writer-checkpoint.ts",
         "services/kernel/src/search/identity-search-writer-page-work.ts",
-        "services/kernel/src/search/http/operation-problems.ts"
+        "services/kernel/src/search/http/operation-problems.ts",
+        "services/kernel/src/search/zone-catalogue-membership.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -2094,7 +2099,8 @@
         "services/kernel/src/http/subject-kernel.ts",
         "services/kernel/src/http/listener-worker.ts",
         "services/kernel/src/work/authorization.ts",
-        "services/kernel/src/http/problem-error.ts"
+        "services/kernel/src/http/problem-error.ts",
+        "services/kernel/src/http/kernel-access.ts"
       ],
       "publicEntries": [
         "services/kernel/src/economy/spot-routes.ts",
@@ -2257,7 +2263,6 @@
         "services/kernel/src/ai/routes.ts",
         "services/kernel/src/economy/routes.ts",
         "services/kernel/src/http/app.ts",
-        "services/kernel/src/http/kernel-access.ts",
         "services/kernel/src/http/messaging-delivery.ts",
         "services/kernel/src/http/messaging.ts",
         "services/kernel/src/http/moderation-directory-composition.ts",
@@ -2270,7 +2275,8 @@
         "services/kernel/src/resource/content-access.ts",
         "services/kernel/src/http/listeners.ts",
         "services/kernel/src/database/http-startup.ts",
-        "services/kernel/src/launcher/published-release.ts"
+        "services/kernel/src/launcher/published-release.ts",
+        "services/kernel/src/http/book-detail-admission.ts"
       ]
     },
     {
@@ -2291,7 +2297,8 @@
         "services/kernel/src/http/kernel-context.ts",
         "services/kernel/src/http/subject-kernel.ts",
         "services/kernel/src/http/listener-worker.ts",
-        "services/kernel/src/work/authorization.ts"
+        "services/kernel/src/work/authorization.ts",
+        "services/kernel/src/http/kernel-access.ts"
       ],
       "publicEntries": [],
       "allowedDependencies": [
@@ -3566,7 +3573,6 @@
         "apps/web/src/threads/post-reference-copy.ts",
         "apps/web/src/threads/post-transfer.ts",
         "apps/web/src/threads/template-intent.ts",
-        "apps/web/src/threads/template-application.ts",
         "apps/web/src/threads/subject-boards/editor.tsx",
         "apps/web/src/threads/subject-boards/map-reading.ts",
         "apps/web/src/threads/subject-boards/rank-export.ts",
@@ -3991,7 +3997,9 @@
         "apps/web/src/features/catalogue/catalogue-file-sources.tsx",
         "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts",
         "apps/web/src/features/catalogue/own-contribution.ts",
-        "apps/web/src/features/catalogue/quotation/entry.ts"
+        "apps/web/src/features/catalogue/quotation/entry.ts",
+        "apps/web/src/features/catalogue/statement-reference-groups.tsx",
+        "apps/web/src/features/catalogue/literary-return.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4580,7 +4588,10 @@
         "apps/web/src/features/feed/browsing-choice.ts",
         "apps/web/src/kernel/direct-fetch.ts",
         "apps/web/src/books/book-id-label.ts",
-        "apps/web/src/economy/subject-shop-entry.tsx"
+        "apps/web/src/economy/subject-shop-entry.tsx",
+        "apps/web/src/report/rule-ref.ts",
+        "apps/web/src/books/book-card.tsx",
+        "apps/web/src/security/bounded-body.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

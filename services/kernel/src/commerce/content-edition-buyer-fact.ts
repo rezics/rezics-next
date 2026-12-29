@@ -16,8 +16,6 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCapturedContentEdition } from './benefit.ts';
 import lookup from './content-edition-buyer-fact.sql';
 
-export type { ContentEditionBuyerFactReader };
-
 /** Native current buyer-home reader; no Content callback or retained permission evidence. */
 export function createContentEditionBuyerFactReader(config: {
   pool: Pool;

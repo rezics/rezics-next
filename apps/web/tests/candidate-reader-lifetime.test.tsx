@@ -1,4 +1,4 @@
-import { installReactGlobals } from './support/dom-globals.ts';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, createContext, useState, type ReactNode } from 'react';
@@ -175,16 +175,17 @@ const ExactCatalogue = candidateSession(function ExactCatalogue({
 async function mounted(path: string, initialSession?: Promise<ReturnType<typeof signedIn>>) {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title' });
-  const restoreDomGlobals = installReactGlobals(window, {
+  const restoreDomGlobals = installLayoutGlobals(window, {
     scrollTo: window.scrollTo.bind(window),
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    DocumentFragment: window.DocumentFragment,
-    ResizeObserver: window.ResizeObserver,
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
+    CSS: window.CSS,
+    KeyboardEvent: window.KeyboardEvent,
+    FocusEvent: window.FocusEvent,
+    MouseEvent: window.MouseEvent,
+    PointerEvent: window.PointerEvent,
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (initialSession) void client.fetchQuery({ ...sessionQuery, queryFn: () => initialSession });
@@ -255,6 +256,7 @@ async function mounted(path: string, initialSession?: Promise<ReturnType<typeof 
     window,
     host,
     client,
+    router,
     render,
     settle,
     until,
@@ -347,6 +349,79 @@ test('a late reader reveals only the targeted proposal opener and never claims a
     } finally {
       await ui.close();
     }
+  }
+});
+
+test('Global Details keeps an unresolved withdrawal across anchors only for its original review', async () => {
+  const { contributionFixture } = await import('../src/kernel/fake/contribution-lifecycle');
+  const fixture = contributionFixture('denied', 'en', { admitInitialWithdrawal: true });
+  nativeClient = fixture.client;
+  const details = `/en/subjects/${fixture.id}/the-little-prince/details?candidateField=${encodeURIComponent(fixture.property)}`;
+  const review = details + '#candidate-review';
+  const ui = await mounted(details);
+  const visit = async (href: string) => {
+    await act(async () => ui.router.history.push(href));
+    await ui.until(() => ui.router.state.location.publicHref === href);
+  };
+  const panel = () => ui.host.querySelector('#candidate-review');
+  const writes = () => fixture.calls.filter((call) => call.method === 'DELETE');
+  const submit = async () => {
+    await visit(review);
+    await ui.click(m.candidate_entry());
+    await ui.until(() => !!ui.buttons(m.candidate_review()).length);
+    await ui.click(m.candidate_review());
+    await ui.until(() => !!ui.buttons(m.contribution_withdraw()).length);
+    await ui.click(m.contribution_withdraw());
+    const confirm = () =>
+      [...ui.window.document.querySelectorAll('button')].find(
+        (node) => node.closest('[role="alertdialog"]') && node.textContent?.trim() === m.contribution_confirm(),
+      );
+    await ui.until(() => !!confirm());
+    const held = delay('confirm');
+    await act(async () => confirm()!.click());
+    await held.entered.promise;
+    return held;
+  };
+  try {
+    await ui.render(createElement(SubjectCandidateCuration, { id: fixture.id, locale: 'en' }));
+    expect(panel()).toBeNull();
+    expect(fixture.calls).toHaveLength(0);
+    const held = await submit();
+    const originalPanel = panel();
+    ui.outside.focus();
+    await visit(details + '#main-content');
+    expect(panel() === originalPanel).toBe(true);
+    held.delivery.resolve('failure');
+    await ui.until(() => !!ui.buttons(m.contribution_retry()).length);
+    const retry = ui.button(m.contribution_retry());
+    await visit(review);
+    await visit(details);
+    expect(ui.button(m.contribution_retry())).toBe(retry);
+    expect(ui.window.document.activeElement).toBe(ui.outside);
+    expect(writes()).toHaveLength(1);
+    expect(fixture.calls.filter((call) => call.path.endsWith('/lifecycle'))).toHaveLength(1);
+    retry.focus();
+    await act(async () => retry.click());
+    await ui.until(() => ui.window.document.activeElement?.textContent === m.contribution_denied());
+    expect(writes()).toHaveLength(2);
+    expect(writes()[1]).toEqual(writes()[0]);
+    await ui.click(m.candidate_close());
+    expect(panel()).toBeNull();
+
+    const next = await submit();
+    next.delivery.resolve('failure');
+    await ui.until(() => !!ui.buttons(m.contribution_retry()).length);
+    await visit(details);
+    expect(ui.buttons(m.contribution_retry())).toHaveLength(1);
+    await ui.update(signedIn(replacement));
+    await ui.update(signedIn());
+    expect(panel()).toBeNull();
+    await visit(review);
+    expect(ui.buttons(m.candidate_entry())).toHaveLength(1);
+    expect(ui.buttons(m.contribution_retry())).toHaveLength(0);
+    expect(writes()).toHaveLength(3);
+  } finally {
+    await ui.close();
   }
 });
 
