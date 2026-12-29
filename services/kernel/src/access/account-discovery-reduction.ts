@@ -282,6 +282,22 @@ async function commitLockedEnrollment(
       (original.native_revision !== null) !== input.accounts)
   )
     throw new CommandUnavailableError('contention', input.partition);
+  // A partial cursor names the last key of a nonempty proper prefix. Only a
+  // sealed original can end at the final key (or cover an empty closure).
+  const keyAfter = original?.key_after ?? null;
+  let low = 0;
+  if (keyAfter !== null) {
+    const cursor = Buffer.from(keyAfter);
+    let high = keys.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (Buffer.compare(Buffer.from(keys[middle]!), cursor) <= 0) low = middle + 1;
+      else high = middle;
+    }
+    if (keys[low - 1] !== keyAfter) throw new CommandUnavailableError('contention', input.partition);
+  }
+  if (original && (original.complete !== (low === keys.length) || (!original.complete && low === 0)))
+    throw new CommandUnavailableError('contention', input.partition);
   // Install the pin before admitting the original baseline, under the same
   // native writer locks. A legacy sealed row without this pin cannot be
   // repaired by installing one later: its earlier log may already be gone.
@@ -315,14 +331,6 @@ async function commitLockedEnrollment(
     throw new CommandUnavailableError('contention', input.partition);
   // Count the key edge and its enrollment FK for each admitted key. The
   // remaining turn budget covers the compiler closure and native controls.
-  const keyAfter = original?.key_after ?? null;
-  let low = 0,
-    high = keys.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (keyAfter !== null && Buffer.compare(Buffer.from(keys[middle]!), Buffer.from(keyAfter)) <= 0) low = middle + 1;
-    else high = middle;
-  }
   const admitted = keys.slice(low, low + input.keyLimit);
   const complete = low + admitted.length === keys.length;
   const receipt =

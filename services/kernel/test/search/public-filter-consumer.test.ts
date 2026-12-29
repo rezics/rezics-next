@@ -1437,6 +1437,26 @@ test('ordinary enrollment recovers lost commits and stops at retained pins and p
     await frontier(++home);
     expect(await homeState(home)).toEqual(before);
     expect(await homeState(home + 1)).toBeUndefined();
+    // Neither a key between compiler entries nor the end of an unsealed
+    // closure can justify issuing a receipt for the remaining slice.
+    expect(before).toMatchObject({ complete: false, receipt: null, key_after: cut.keys[0] });
+    const setCursor = (after: string) =>
+      pool.query(
+        'UPDATE semantic.public_filter_home_enrollment SET key_after=$3 WHERE (partition_no,bootstrap)=($1,$2) AND NOT complete',
+        [home, cut.id, after],
+      );
+    try {
+      for (const cursor of [cut.keys[0] + ' ', cut.keys.at(-1)!]) {
+        expect((await setCursor(cursor)).rowCount).toBe(1);
+        const refused = await advance();
+        expect(refused.status).toBe('unavailable');
+        expect(refused.cost).toMatchObject({ statements: 10, inputKeys: 158, resultWrites: 16 });
+        await frontier(home);
+        expect(await homeState(home)).toEqual({ ...before, key_after: cursor });
+      }
+    } finally {
+      await setCursor(cut.keys[0]!);
+    }
     for (const retained of ['partial', 'pin']) {
       if (retained === 'pin')
         await pool.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
