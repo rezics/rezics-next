@@ -147,7 +147,7 @@ test('an editor explicitly patches one language terms while preserving other lan
     path: `/v1/subjects/${termsSubjectId}/terms`,
     authorization: 'Bearer server-only',
     etag: '"7"',
-    key: command.key,
+    key: `"${command.key}"`,
     body: result.patch,
   });
   expect(fixture.calls.at(-1)).toMatchObject({
@@ -226,7 +226,7 @@ test('An editor patches actual generated native terms with stable keys strong ET
   expect(await calls[0]!.json()).toEqual(command.patch);
   expect(calls[0]!.headers.get('authorization')).toBe('Bearer server-only');
   expect(calls[0]!.headers.get('if-match')).toBe('"7"');
-  expect(calls[0]!.headers.get('idempotency-key')).toBe(command.key);
+  expect(calls[0]!.headers.get('idempotency-key')).toBe(`"${command.key}"`);
   expect(calls[0]!.headers.get('rezics-session-token')).toBe(command.session!);
   expect(calls[1]!.headers.get('rezics-session-token')).toBe('native-terms-write');
   expect(calls.every((call) => call.cache === 'no-store' && call.redirect === 'manual')).toBe(true);
@@ -393,8 +393,8 @@ test('a stale terms edit retains every language draft for explicit comparison, w
   const saved = await fixture.transport.submit(confirmed);
   expect(saved.ok).toBe(true);
   const patches = fixture.calls.filter((call) => call.method === 'PATCH');
-  expect(patches.at(-1)).toMatchObject({ key: confirmed.key, etag: confirmed.etag, body: confirmed.patch });
-  expect(patches.at(-2)).toMatchObject({ key: confirmed.key, etag: confirmed.etag, body: confirmed.patch });
+  expect(patches.at(-1)).toMatchObject({ key: `"${confirmed.key}"`, etag: confirmed.etag, body: confirmed.patch });
+  expect(patches.at(-2)).toMatchObject({ key: `"${confirmed.key}"`, etag: confirmed.etag, body: confirmed.patch });
   for (const [scenario, reason] of [
     ['denied', 'denied'],
     ['conflict', 'conflict'],

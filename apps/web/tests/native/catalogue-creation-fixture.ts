@@ -83,7 +83,7 @@ export async function loseCreationResponse(page: Page, label: string, submit: ()
 export function expectExactCreationRetry(attempts: NativeKernelRequest[]) {
   expect(attempts.map((attempt) => attempt.responseStatus)).toEqual([201, 201]);
   const [first, retry] = attempts;
-  expect(first!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(first!.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
   expect(retry!.idempotencyKey).toBe(first!.idempotencyKey);
   expect(first!.body).toBeTruthy();
   expect(retry!.body).toBe(first!.body);

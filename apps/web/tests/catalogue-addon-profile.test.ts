@@ -63,7 +63,7 @@ test('Add-on and expansion editor uses current admitted native fields and actual
   });
   expect(fixture.calls.find((call) => call.method === 'POST')).toMatchObject({
     path: '/v1/subjects',
-    key: command.key,
+    key: `"${command.key}"`,
     body: draft.item,
   });
   expect(fixture.calls.at(-1)?.path).toBe(`/v1/subjects/${addonCreatedId}`);
@@ -179,8 +179,8 @@ test('uncertain creation preserves exact keys and failed readback and entry navi
   expect(
     fixture.calls.filter((call) => call.method === 'POST').map((call) => ({ key: call.key, body: call.body })),
   ).toEqual([
-    { key: command.key, body: draft.item },
-    { key: command.key, body: draft.item },
+    { key: `"${command.key}"`, body: draft.item },
+    { key: `"${command.key}"`, body: draft.item },
   ]);
   for (const [scenario, state] of [
     ['reader-unavailable', 'unavailable'],

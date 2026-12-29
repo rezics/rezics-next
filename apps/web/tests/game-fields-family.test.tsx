@@ -400,7 +400,7 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
         method: 'POST',
         path: '/v1/subjects',
         body: gameCreations[0]!.item,
-        key: gameCreations[0]!.key,
+        key: `"${gameCreations[0]!.key}"`,
         authorization: 'Bearer fixture',
       },
     ]);
