@@ -16,15 +16,14 @@ flags. Semantic publication locators retain Realm and publication IDs so a withd
 or replacement cannot revive an old event. Following Collection events remain activity only; the adopted
 public Collection discovery variant uses Search's independently eligible public metadata source.
 
-`createFeedActivityStore({pool,clock?,tokens})` exports
-`pageTargetActivity(target,{cursor?,limit?},deadline)` returning `{activities,next}`, and
-`applyFollowingActivity({accountId,reasonTarget,activity},deadline)`. Limits are 1–128.
-The additive `tokens` dependency is the actual composition's native ring, not a new
-environment secret. Internal inventory/inbox cursors use native sealing; durable work
-positions have no HTTP-session expiry. Their current retention and source identity are
-still rechecked. The HTTP composite cursor supplies the viewer/session lifetime.
+Content keeps [inventory and inbox access](feed-activity.ts) inside the feed. Library and Content
+share the [four activity reasons, routed locators and page limit](feed-activity-target.ts).
+Inventory and recipient pages accept 1–128 entries. The composition's native token ring
+seals inventory and inbox positions. Durable work can resume after the HTTP session
+expires and rechecks retention and source identity each time. The HTTP composite cursor
+supplies the viewer and session lifetime.
 
-`createFollowActivitySource({pool,clock?,tokens,workClient,activityStore})` exports
+Library's [follow source](../library/follow-activity.ts) supplies
 `pageRecipients(target,{cursor?,limit?},deadline)` returning `{recipients:[{accountId}],next}`,
 and `checkCurrentFollowSupport(actor,{targets},deadline)` returning
 `[{target,status:'following'|'not_following'|'unavailable'}]`. A request containing only Realm
@@ -69,12 +68,14 @@ normal command retry policy. Both repeat the same page under the existing eight-
 exponential backoff. Exhaustion remains a visible failure. A missing target, a moved home or an invalid
 cursor cannot be reclassified as pending coverage. [Cold delivery, independent fanout completion and
 withdrawal](../../test/content/realm-follow-journey.test.ts) exercise the native worker.
-Library registers follow-change
-backfill beside its existing work. Before reading recent inventory it delivers the
+Library registers follow-change backfill beside its existing work. Before reading recent inventory it delivers the
 existing native follow-count replacement and confirms candidate coverage, closing the
-race between new-follow backfill and concurrent activity fanout. Backfill delivers at
-most 2000 references from the same 30-day inventory. It examines at most 2048 references
-in sixteen resumable pages of 128; the final page delivers only the remaining allowance.
+race between new-follow backfill and concurrent activity fanout. Content then
+[delivers one page](feed-delivery.ts) and returns only the next cursor and examined count
+when another page is due. Library retains the workflow identity and schedules the continuation.
+Backfill delivers at most 2000 references from the same 30-day inventory. It examines at most
+2048 references in sixteen resumable pages of 128. After fifteen full pages the last page can
+deliver at most 80 of its 128 candidates.
 The inventory key remains the followed native original reason, including after a redirect;
 the inverse destination is resolved independently and never substitutes that inventory key.
 
@@ -161,14 +162,13 @@ It preserves the catalogue's name order and its existing `6D+3` work ceiling. Co
 and exact kind to the owner's eligible-progress population. Its 39-key ceiling and examined-key cursor remain in force.
 Both cursors bind the selected Realm observation and kind.
 
-`openRealmSubjectPopulation` in `content/feed-subject-scope.ts` supplies adopted publication heads for the selected Realm.
+[`openRealmSubjectPopulation`](feed-subject-scope.ts) supplies adopted publication heads for the selected Realm.
 The native Subject keyset retains unconsumed lookahead. Every read binds the Realm head, partition and discovery epochs,
 and publication generation. Publication-head writes advance that generation in the same transaction. Prefix and terminal
 reads recheck the retained observation and current Realm authority. Unrelated Realm changes leave the observation current.
-Decision: retain structural membership separately from public catalogue and eligible-progress
-coverage. Discovery intersects its retained public catalogue and Continue intersects its eligible
-owner progress population with this scope before selecting a page. This input alone does not
-establish Subject disclosure, public Search freshness or owner progress readiness.
+Discovery intersects its retained public catalogue with this scope. [Continue](../library/continue-query.ts)
+checks membership of its own eligible progress candidates and closes the observation before returning a page.
+Structural membership alone does not establish Subject disclosure, public Search freshness or owner progress readiness.
 
 Home accepts exact `realmId` and `ratingQuestionId` request selections. Realm selection
 uses the existing Following order and examined positions, including sparse continuation;

@@ -3,7 +3,7 @@ import { Pool } from 'pg';
 import type { Actor } from '../../src/request/access.ts';
 import type { FeedItem } from '../../src/content/feed-contract.ts';
 import { prepareFeedReactionAdvice } from '../../src/content/feed-reaction-advice.ts';
-import { feedRoute } from '../../src/content/feed-activity.ts';
+import { feedRoute } from '../../src/content/feed-activity-target.ts';
 import { newId } from '../../src/route/route.ts';
 
 type FollowingPostItem = Extract<FeedItem, { source: 'following'; key: { owner: 'content'; kind: 'post' } }>;

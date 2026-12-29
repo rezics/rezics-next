@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
 import { readRealmCategoryIdentity } from '../../src/community/realm-category-identity.ts';
-import { createFeedActivityStore, type ActivityRef, type FeedActivityTarget } from '../../src/content/feed-activity.ts';
+import { createFeedActivityStore, type ActivityRef } from '../../src/content/feed-activity.ts';
+import type { FeedActivityTarget } from '../../src/content/feed-activity-target.ts';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
 import { bootstrapFollowCountTargets } from '../../src/library/adapters/follow-count-bootstrap.ts';
 import {

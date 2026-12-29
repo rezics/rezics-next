@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
-import { createFeedActivityStore, feedRoute } from '../../src/content/feed-activity.ts';
+import { createFeedActivityStore } from '../../src/content/feed-activity.ts';
+import { feedRoute } from '../../src/content/feed-activity-target.ts';
 import threads from '../../src/content/read-chain-batch.sql';
 import counts from '../../src/content/reaction-count-page.sql';
 import slots from '../../src/content/reaction-viewer.sql';

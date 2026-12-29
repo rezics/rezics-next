@@ -15,7 +15,6 @@ import { bindContentApplication, tryContentApplication } from '../../src/content
 import { AuthenticationError } from '../../src/access/contract/authentication.ts';
 import { createFeedReads } from '../../src/content/feed.ts';
 import { createFeedApplication } from '../../src/content/application/index.ts';
-import { createFeedActivityStore } from '../../src/content/feed-activity.ts';
 import { SubjectSummarySchema } from '../../src/semantic/contract/index.ts';
 import { readSubjectSummaries, readSubjectSummaryObservation } from '../../src/semantic/summaries.ts';
 import { readVisibleRatingQuestion, STANDARD_QUESTION_ID } from '../../src/rating/index.ts';
@@ -63,7 +62,7 @@ test('default composition installs and retains real suppliers once before IO', a
     expect(bound.enrichment.standardQuestionId).toBe(STANDARD_QUESTION_ID);
     expect(bound.prepareContentContext).toBeFunction();
     expect(bound.prepareViewerPersonalActions).toBeFunction();
-    const suppliers = bound.create(dependencies, createFeedActivityStore(dependencies));
+    const suppliers = bound.create(dependencies);
     expect(suppliers.publicSummary.read).toBeFunction();
     expect(suppliers.readCollection).toBeFunction();
     expect(suppliers.readPublication).toBeFunction();
