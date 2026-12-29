@@ -1,4 +1,4 @@
-import { isTemplateDefinition, type TemplateDefinition } from '@rezics/document/templates';
+import { instantiateTemplate, isTemplateDefinition, type TemplateDefinition } from '@rezics/document/templates';
 
 export function parseTemplateJson(input: string): unknown {
   // Accept a single fenced JSON response, never extra prose or executable expressions.
@@ -8,6 +8,18 @@ export function parseTemplateJson(input: string): unknown {
   if (!json) return null;
   try {
     return JSON.parse(match?.[1] ?? json);
+  } catch {
+    return null;
+  }
+}
+
+/** A pasted object must fill this exact definition successfully before it can replace local answers. */
+export function readTemplateAnswers(definition: TemplateDefinition, source: string): Record<string, unknown> | null {
+  const parsed = parseTemplateJson(source);
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') return null;
+  try {
+    instantiateTemplate(definition, parsed as Record<string, unknown>);
+    return parsed as Record<string, unknown>;
   } catch {
     return null;
   }

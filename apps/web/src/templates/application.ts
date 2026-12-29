@@ -6,22 +6,9 @@ import {
   type DocumentSnapshot,
   type SubjectBoard,
 } from '@rezics/document';
-import { instantiateTemplate, prepareTemplate, type TemplateDefinition } from '@rezics/document/templates';
+import { prepareTemplate, type TemplateDefinition } from '@rezics/document/templates';
 import type { TemplateSource } from '@rezics/document/template-library';
-import { detailHref } from '../templates/address';
-import { parseTemplateJson } from '../templates/portable';
-
-/** A pasted object must fill this exact definition successfully before it can replace local answers. */
-export function readTemplateAnswers(definition: TemplateDefinition, source: string): Record<string, unknown> | null {
-  const parsed = parseTemplateJson(source);
-  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') return null;
-  try {
-    instantiateTemplate(definition, parsed as Record<string, unknown>);
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
+import { detailHref } from './address';
 
 export function boardTemplate(board: SubjectBoard, fallback: string): TemplateDefinition {
   return prepareTemplate({
