@@ -120,7 +120,7 @@ const KINDS = new Set<ModuleKind>([
   'UI/transport library',
 ]);
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs']);
-const DATA_EXTENSIONS = new Set(['.json', '.webp']);
+const DATA_EXTENSIONS = new Set(['.json', '.webp', '.css']);
 const EMITTED_SOURCE_EXTENSIONS: Record<string, string[]> = {
   '.js': ['.ts', '.tsx', '.d.ts', '.js'],
   '.jsx': ['.tsx', '.ts', '.d.ts', '.jsx'],

@@ -189,8 +189,9 @@ navigation reuses the document's nonce. Eligible public HTML uses the cache's no
 and a fresh nonce on delivery; private pages remain uncacheable. Media downloads retain their
 separate `default-src 'none'; sandbox` policy.
 
-The rich-text editor disables Tiptap's runtime CSS injection. Its ProseMirror base rules ship in the UI
-package's static `prose.css`, imported by `styles.css`, so editors and their menus work under the same policy.
+The rich-text editor disables Tiptap's runtime CSS injection. Web loads the Editor package's
+[ProseMirror base rules](../../../packages/editor/src/prose.css) through `@rezics/editor/styles.css`
+so editors and their menus work under the same policy.
 
 The sole route-scoped exception is the `inlineStyleExceptionPaths` list in `src/security/headers.ts`, for
 `/<locale>/curate/presentation` and its descendants. Puck 0.23 injects styles for its drag overlay and preview

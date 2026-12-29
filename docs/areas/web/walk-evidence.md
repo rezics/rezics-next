@@ -27,6 +27,10 @@ bun services/auth/scripts/dev-stack.ts walk -- bun apps/web/scripts/first-public
 | W29 and W31  | Open a conversation, post or reply and inspect history. Exercise an admitted Realm membership or appearance change and read back the result              |
 | W34–W35      | Open a configured static Zone and return. Inspect page metadata, sharing, JSON-LD, robots and each eligible sitemap shard                                |
 
+The [native community host](../../development/native-journey-map.md) shares W29 and W31 with the
+seeded walk. A change to how W29 quotes the opening affects both callers. Compare the reply’s
+parent and cited revision in each before reusing evidence. Keep their setup and results separate.
+
 ## Independent host suites
 
 The seeded report records an independent path as `FAIL-unreached` with its exact command.
