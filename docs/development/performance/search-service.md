@@ -73,19 +73,58 @@ eligible reads to succeed. Keep delayed indexing separate from immediate conceal
 
 ## Incremental catalogue receiver
 
-The [withdrawal receiver](../../../services/kernel/src/semantic/docs/baseline-serving.md#incremental-catalogue-withdrawal-on-a-new-store)
-requires a fresh, explicitly enrolled fixture. Keep it opt-in. For the released comparison
-set the following before the first publication.
+Use a fresh, disposable, co-located store for each run at the same revision. The
+[released fixture](../../../services/kernel/test/support/released-discovery.ts) opts into
+[withdrawal tracking](../../../services/kernel/src/semantic/docs/baseline-serving.md#incremental-catalogue-withdrawal-on-a-new-store)
+before starting its worker. Keep the Subject ACK and subscription protocols at zero.
+From the repository root, export `KERNEL_CHECK_REMOTE` with the path to the approved
+[hosts file](../../../scripts/docs/transport.md#remote-run-lifecycle).
+Pass the settings **inside** the placed command. The ordinary [Kernel check](../../../services/kernel/scripts/check.ts)
+does not forward these caller variables when it places the run.
 
 ```sh
-export KERNEL_SEARCH_CATALOGUE_PROPERTIES=schema:keywords,schema:wordCount,wdt:P7937,schema:suitableForDiet,schema:cookTime
-export KERNEL_SEARCH_CATALOGUE_WITHDRAWALS=1
+bun scripts/remote-check.ts --bind-source --cwd services/kernel . -- env \
+  KERNEL_SEARCH_CATALOGUE_PROPERTIES=schema:keywords \
+  KERNEL_SEARCH_CATALOGUE_WITHDRAWALS=1 KERNEL_SEARCH_CATALOGUE_RESTART=0 \
+  bun scripts/check.ts --tests-only test/search/freshness-recovery-user-cases.test.ts -- \
+  -t '^privacy reduction has no ordinary freshness grace for positive negative ordered and continued native queries$'
 ```
 
-Repeat with `KERNEL_SEARCH_CATALOGUE_RESTART=1` on the fixture's owned child worker.
-Check one exact delete, an unchanged bootstrap, one matching receipt and one contiguous
-home acknowledgement. Compare the same [catalogue jobs](../../areas/search.capabilities.md#catalogue-jobs)
-before and after. A visible result can precede the acknowledgement. Verify both.
+Require the selected case to pass. Setup waits for an active, unfenced Subject
+publication with no lag. After the hide with indexing paused, the direct read must
+return 404 and anonymous and signed queries must refuse disclosure. Within 60 seconds
+of resume, check `Withdrawal recovery` for a terminal read with zero captures and
+`Catalogue receiver close` for both protocols at zero, the original job and bootstrap,
+a confirmed visible delete, one new receipt and one contiguous home acknowledgement.
+Neither held cursor may return another page. Repeat with `KERNEL_SEARCH_CATALOGUE_RESTART=1`.
+Require `Catalogue interruption` with `restartMs` from the paused child restart as well.
+Missing markers leave the run unverified.
+
+For the [six catalogue jobs](../../areas/search.capabilities.md#catalogue-jobs), use
+`KERNEL_SEARCH_CATALOGUE_PROPERTIES=schema:keywords,schema:wordCount,wdt:P7937,schema:suitableForDiet,schema:cookTime`
+and `-t '^(privacy reduction has no ordinary freshness grace .*|original catalogue baseline: .*)$'`.
+Require six `Catalogue visit` results on the recovered publication in each run.
+Check the actual property dependencies, initial `published-coverage` and ordered
+results through exhaustion. A visible result can precede its acknowledgement.
+
+Require the [late enrollment and incoming references case](../../../services/kernel/test/semantic/public-filter-projection.test.ts)
+to pass separately. The late setup must fail and the proposal must mark its target referenced.
+
+```sh
+bun scripts/remote-check.ts --bind-source --cwd services/kernel . -- \
+  bun scripts/check.ts --tests-only test/semantic/public-filter-projection.test.ts -- \
+  -t '^catalogue custody sees qualifiers, reference parts and unpublished proposals, including a late reference$'
+```
+
+Run the [independent W36 command](../../areas/web/walk-evidence.md#independent-host-suites)
+for the [signed ISBN return](../../../apps/web/tests/native/book-isbn-return.ts). The [Web stack](../../../apps/web/tests/native/stack.ts)
+uses a separate database and never requests this fixture's tracking. Check that ISBN
+matches fall from two Editions to one to none. From the first Book prefix, require
+both Work choices in under 30 seconds. Allow one manual retry only after a 503
+`index_not_ready` and its positive `Retry-After` delay. Verify the selected Work and
+ISBN in the draft. To attribute a clean opening to this receiver, require both exact
+receipts and home acknowledgements before the signed lookup opens its population
+on that same publication. The two independent runs cannot establish this link.
 
 Count membership work on **every** enrolled write, the extra cold preparation, per-step
 frontier writes, receiver retries and full repair after an ineligible change. Keep the
