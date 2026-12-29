@@ -108,8 +108,19 @@ async function buy(offerId: string, revision: number, buyerBearer: string, order
   );
 }
 
+// Post sales require publication. Withhold each revision from public reads so
+// only an independent permission such as the buyer's entitlement can admit it.
+async function restrictPublicRead(postId: string, revisionId: string) {
+  const response = await requestAs(governance.bearer)('POST', `/v1/posts/${postId}:restrictRevision`, {
+    revisionId,
+    mode: 'public',
+    reason: 'Withhold this revision from public access',
+  });
+  expect(response.status).toBe(200);
+}
+
 async function revise(postId: string, revisionId: string, body: string) {
-  return json<{ post: { revisionId: string } }>(
+  const revision = await json<{ post: { revisionId: string } }>(
     await requestAs(native.actors.author.bearer)(
       'POST',
       `/v1/posts/${postId}/revisions`,
@@ -118,6 +129,8 @@ async function revise(postId: string, revisionId: string, body: string) {
     ),
     200,
   );
+  await restrictPublicRead(postId, revision.post.revisionId);
+  return revision;
 }
 
 beforeAll(async () => {
@@ -183,10 +196,12 @@ test('one Post purchase covers eligible history and future revisions while fixed
   const buyer = native.actors.other;
   const foreign = native.actors.moderator;
   const authored = await fixture.publish({
+    visibility: 'published',
     title: 'Post-wide offer',
     subjectTitle: 'Post-wide source',
     body: 'First captured revision',
   });
+  await restrictPublicRead(authored.postId, authored.revisionId);
   await grantContainerReads(authored, [buyer.actor.accountId, foreign.actor.accountId]);
 
   const postOfferResult = await json<{

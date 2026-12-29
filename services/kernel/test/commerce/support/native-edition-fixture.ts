@@ -22,7 +22,12 @@ export type NativeContentEdition = {
 };
 
 export type NativeEditionFixture = {
-  publish(input: { title: string; subjectTitle?: string; body: string }): Promise<NativeContentEdition>;
+  publish(input: {
+    title: string;
+    subjectTitle?: string;
+    body: string;
+    visibility?: 'published' | 'protected';
+  }): Promise<NativeContentEdition>;
 };
 
 async function command<T>(
@@ -99,7 +104,7 @@ export async function createNativeEditionFixture(request: NativeEditionRequest):
           licence: 'CC0-1.0',
           subjectIds: [subject.subject.id],
           placeId: realm.realmId,
-          visibility: 'protected',
+          visibility: input.visibility ?? 'protected',
         },
         201,
       );
