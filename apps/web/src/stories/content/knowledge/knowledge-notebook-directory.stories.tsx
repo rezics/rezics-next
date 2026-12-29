@@ -15,14 +15,38 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function prepare() {
+function prepare(paged = false) {
   const releaseRequests = prepareStoryServerRequests();
-  const releaseDirectory = prepareNotebookDirectory();
+  const releaseDirectory = prepareNotebookDirectory({ paged });
   return () => {
     releaseDirectory();
     releaseRequests();
   };
 }
+
+const prepareShelf = () => prepare(true);
+
+export const LaterNotebooks: Story = {
+  name: 'Return to a journal on the next page',
+  parameters: {
+    admitted: ['knowledge_notebook.owned_list', 'knowledge_notebook.outline', 'knowledge_notebook.metadata'],
+    docs: {
+      description: {
+        story:
+          'Filter by The Little Prince or start from all notebooks. Choose More, compare the three Reading journals and open one. Your notebooks returns to the chosen journal on the same page.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path="/knowledge?view=notebooks"
+      prepareFixture={prepareShelf}
+    />
+  ),
+};
 
 export const OpenNotebookAndRetry: Story = {
   parameters: {

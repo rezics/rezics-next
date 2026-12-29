@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { journeyHome, readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
 import { catalogueSources, childCatalogues, staticCatalogueUrls } from '../.storybook/catalogues.ts';
 
 const artifactSchema = 1;
@@ -201,6 +202,10 @@ export async function readStorybookArtifactIdentity(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<string> {
   const files = new Map<string, Uint8Array>();
+  // Only the full build renders MDX. Include the effective headings, not unrelated owner prose.
+  if (mode === 'full') {
+    files.set(journeyHome, new TextEncoder().encode(JSON.stringify(readJourneyDirectory(root))));
+  }
   const childApps =
     mode === 'full'
       ? catalogueSources

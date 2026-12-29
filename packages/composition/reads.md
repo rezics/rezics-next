@@ -52,9 +52,20 @@ share one UTC calendar across the page. The server selects a daily candidate and
 `selectListPage(document, selection)` returns a copy. The optional `tabs` map binds group IDs to child IDs.
 The optional `filters` array admits up to 16 exact selections. Each names an active, non-geographic
 `schema:Book`-only list by `node`, a `property` of `schema:keywords` or `schema:genre`, and the `scheme`
-and `concept` UUIDs. The list retains its
-configured type, predicate and ordering. All refinements combine with AND. The caller must still enforce the
-current definition release and source access. See [Books discovery](../../docs/capabilities/catalogue/book-discovery-queries.md#a-bounded-native-page).
+and `concept` UUIDs.
+
+The optional `characterBands` map selects one to five distinct [character ranges](../filter/src/book-character-bands.ts)
+per list on up to 16 active Work lists. Omit a node for **Any**. An empty map or array is invalid.
+All five ranges together require a recorded count. A missing count can still appear under **Any**.
+
+```json
+{ "tabs": { "shelves": "all" }, "characterBands": { "all": ["100k-200k", "500k-1m"] } }
+```
+
+Keep the configured type, predicate and ordering. AND the exact terms and one group of ranges
+with the fixed predicate. The ranges within that group combine with OR in display order.
+Each range consumes one of the 32 leaves, including the mandatory type in the total.
+The caller must still enforce the current definition release and source access. See [Books discovery](../../docs/capabilities/catalogue/book-discovery-queries.md#a-bounded-native-page).
 
 ### Asset discovery
 

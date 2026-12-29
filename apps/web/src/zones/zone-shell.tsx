@@ -743,7 +743,7 @@ export function ZoneComposedPage({
 }) {
   const slots = projectZoneSlots(page, visit);
   const layout = useMemo(() => zoneReadingLayout(page.document), [page.document]);
-  const books = bookPageContext(page, visit, siteHome ? slots : undefined, layout);
+  const books = bookPageContext(page, visit, siteHome ? slots : undefined, layout, embedded);
   const Frame = embedded ? ZonePageLinks : ZoneShell;
   const returnTo = zoneReturnTo(visit);
   // Keep the shared link's accessible name and keyboard controls in the current Zone tab.

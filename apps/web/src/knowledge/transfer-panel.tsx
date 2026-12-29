@@ -1,7 +1,7 @@
 import { placementLabels } from './placement-labels';
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { notebookChoices } from './notebook-identity';
+import { NotebookClue, notebookChoices } from './notebook-identity';
 import { m } from '../paraglide/messages.js';
 import { KnowledgeDetails, KnowledgeIdentity } from './workspace';
 import type { KnowledgePublicReusePreview } from './public-read';
@@ -372,27 +372,18 @@ export function KnowledgeTransferEntry({
               <>
                 <ul className="min-w-0 divide-y divide-border">
                   {visiblePage.kind === 'owned'
-                    ? notebookChoices(visiblePage.notebooks, locale).map(({ row, date, repeated, reference }) => (
-                        <li key={row.notebookId} className="py-2">
+                    ? notebookChoices(visiblePage.notebooks, locale).map((choice) => (
+                        <li key={choice.row.notebookId} className="py-2">
                           <Button
                             type="button"
                             variant="ghost"
                             className={`${control} h-auto min-w-0 max-w-full flex-col items-start gap-1 whitespace-normal`}
-                            onClick={(event) => destinationAction(event, () => visit.chooseNotebook(row, reference))}
+                            onClick={(event) =>
+                              destinationAction(event, () => visit.chooseNotebook(choice.row, choice.reference))
+                            }
                           >
-                            {row.title}
-                            {repeated ? (
-                              <span className="text-xs font-normal text-muted-foreground">
-                                {m.knowledge_organization_notebook_created({}, options)} ·{' '}
-                                <time dateTime={row.createdAt}>{date}</time>
-                                {reference ? (
-                                  <>
-                                    {' '}
-                                    · <bdi>{reference}</bdi>
-                                  </>
-                                ) : null}
-                              </span>
-                            ) : null}
+                            <bdi>{choice.row.title}</bdi>
+                            <NotebookClue choice={choice} locale={locale} />
                           </Button>
                         </li>
                       ))

@@ -18,15 +18,16 @@ Later loss of the parent prevents the attached read from completing. The first a
 single preparation segment within the existing prepared-page allowance. An unfinished build uses the ordinary
 worker; recovery identifies the original observation by bootstrap and snapshot kind.
 
-Catalogue publication enrolls the physical `name_sort` field. The experimental worker setting
-`KERNEL_SEARCH_CATALOGUE_PROPERTIES` is absent by default. It accepts one to eight distinct comma-separated
-property IDs. The [Subject publisher](../../search/public-runtime.ts) sorts this set. The current release admits
+Catalogue publication enrolls the physical `name_sort` field. New publications also enroll
+`rezics:characterCount` by default for [Book bands](../../search/docs/cost-filters.md#book-character-bands).
+An explicit `KERNEL_SEARCH_CATALOGUE_PROPERTIES` replaces the default set. Include the count to
+keep it enrolled. The setting accepts one to eight distinct comma-separated property IDs. The [Subject publisher](../../search/public-runtime.ts) sorts this set. The current release admits
 quantities, relation facets and patterned string codes declared as Type facets. This includes file formats
 and checksums when declared. Qualifier-only codes and URLs stay out. The resulting list belongs to the
 immutable publication definition. The compiler and Source binding both reject an unsupported, duplicate or unordered list, or an
 attempt to add it to a filtered capture. A change to the setting does not alter an active publication.
 
-With no configuration, a full Subject publication can also prove up to eight additional property
+A full Subject publication can also prove up to eight additional property
 dependencies per request. [Source](../public-filter-source-binding.ts) reads every released facet during
 the original publication. A selected statement without an exact indexed representation records a gap for
 its property in the same transaction as the accepted repair page. Gaps are scoped to that bootstrap.

@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
-import { journeyPath, journeys, journeyTopics } from '../../../scripts/storybook/journeys.ts';
+import { journeyPath } from '../../../scripts/storybook/journeys.ts';
+import { readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
 import { catalogueSources } from '../.storybook/catalogues.ts';
 import en from '../messages/en.json';
 import { observeStorybook, settle } from '../scripts/screenshots.ts';
@@ -133,13 +134,12 @@ describe('Storybook catalogue', () => {
 
   test('resolves review shortcuts, including direct links to hidden outcomes', () => {
     expect(web['journeys--docs']?.title).toBe('Journeys/All journeys');
-    for (const { id, title } of journeyTopics) {
+    for (const { id, title } of readJourneyDirectory(root).journeyTopics) {
       const entry = web[journeyPath(id).slice('/docs/'.length)];
       expect(entry, id).toMatchObject({ type: 'docs', title: 'Journeys/' + title });
       expect(entry?.tags, id).toContain('dev');
     }
     for (const id of [
-      ...journeys.flatMap(({ steps }) => steps.map(({ story }) => story)),
       'pages-discovery-home--signed-in',
       'patterns-search-work-context--homonyms',
       'pages-library-reading-insights--five-panels',
@@ -394,10 +394,15 @@ describe('Storybook catalogue', () => {
       const search = docs.getByRole('searchbox', { name: 'Filter journeys' });
       const id = 'pages-work-tag-reading--time-loop-vote';
       await search.fill('https://storybook.rezics.com/?path=/story/' + id + '&globals=locale:zh-Hans');
-      const steps = docs.getByRole('navigation', { name: 'Reader tasks' }).getByRole('link');
+      const steps = docs.getByRole('navigation', { name: 'Reader tasks' }).getByRole('listitem');
       expect(await steps.count()).toBe(3);
       await docs.getByRole('link', { name: 'All journeys' }).press('Enter');
       await docs.getByRole('heading', { name: 'Reader journeys' }).waitFor();
+      await search.fill('Find a long book');
+      await docs.getByRole('link', { name: 'Check matching books' }).waitFor();
+      expect(await docs.getByRole('link', { name: 'Find a long book', exact: true }).getAttribute('href')).toBe(
+        'https://handbook.rezics.com/products/knowledge/search/#find-a-long-book',
+      );
       await search.fill('標籤投票');
       const vote = docs.getByRole('link', { name: 'Vote on Time loop' });
       await vote.press('Enter');

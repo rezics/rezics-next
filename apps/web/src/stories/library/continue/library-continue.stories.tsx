@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { narrataPlayLabel } from '../../../narrata/book';
+import { savesCopy } from '../../../narrata/save-copy';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { bookSeries, bookSummary, orchardEditions, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
@@ -26,13 +28,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function readingPage(work?: { id: string; label: string }) {
+function readingPage(work?: { id: string; label: string }, hash = '') {
   return (
     <PageStory
       visitor="Signed In"
       accountId={chapterReaderId}
       credentialMode="session"
-      path="/library/continue"
+      path={'/library/continue' + hash}
       prepareFixture={() => {
         const closeChapter = prepareReadingShelf(false, 'short');
         const closeSession = prepareIndependentSession('measures', work);
@@ -45,16 +47,36 @@ function readingPage(work?: { id: string; label: string }) {
   );
 }
 
+const parameters = { admitted: ['personal_library', 'reading_progress', 'collections'] };
+
 export const Reading: Story = {
   name: 'Saved chapter and independent progress',
-  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  parameters,
   render: () => readingPage(),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ });
+    await canvas.findByRole('link', { name: m.home_continue_label({ title: 'The Glass Observatory' }) });
+  },
+};
+
+export const InteractiveReadingLink: Story = {
+  ...Reading,
+  name: 'Direct visit to interactive reading with no story saves',
+  render: () => readingPage(undefined, '#interactive-reading'),
+  play: async ({ canvas }) => {
+    const section = await canvas.findByRole('region', { name: narrataPlayLabel(getLocale()) });
+    await waitFor(() => expect(section).toHaveTextContent(savesCopy(getLocale()).empty));
+    await waitFor(() => expect(section).toHaveFocus());
+  },
 };
 
 export const Reread: Story = {
   ...Reading,
   name: 'Reread a chapter while tracking another edition',
   render: () => readingPage(catalogueStressVolumeSubject(novelCatalogueStress, 1)),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ });
+  },
 };
 
 export const KeepSavedPassage: Story = {
@@ -158,7 +180,7 @@ function prepareBranches() {
 }
 
 export const BranchingSequels: Story = {
-  ...Reading,
+  parameters,
   name: 'Two sequels at the end of the digital edition',
   render: () => (
     <PageStory
@@ -247,7 +269,7 @@ function prepareMixedReading() {
 }
 
 export const MatchingChapters: Story = {
-  ...Reading,
+  parameters,
   name: 'Different books at chapter 2',
   render: () => (
     <PageStory
@@ -261,7 +283,7 @@ export const MatchingChapters: Story = {
 };
 
 export const MissingWorkTitles: Story = {
-  ...Reading,
+  parameters,
   name: 'Distinguish repeated chapter titles when work titles cannot be read',
   render: () => (
     <PageStory
@@ -295,7 +317,7 @@ export const SavedChapterReturn: Story = {
     const hidden = initial.getByText(m.book_reader_checkpoint_withheld()).closest('li')!;
     await expect(hidden.querySelector('a,time,bdi')).toBeNull();
     await userEvent.click(initial.getByRole('button', { name: m.library_next_page() }));
-    const options = { name: /The Meridian Register, Volume 21/ };
+    const options = { name: /^The Meridian Register, Volume 21/ };
     const last = await initial.findByRole('link', options);
     const href = last.getAttribute('href');
     last.focus();

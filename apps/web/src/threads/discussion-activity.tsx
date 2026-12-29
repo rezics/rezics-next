@@ -1,3 +1,4 @@
+import { ActivityTime, fullDateTime } from '@rezics/ui/relative-time';
 import { CircleCheck, MessageCircle } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -23,11 +24,13 @@ export function replyLabel(status: Activity['replyStatus'], answersEnabled = tru
 }
 
 const link =
-  'ui-touch-target inline-flex items-center gap-1 rounded-sm text-[13px] underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring';
+  'ui-touch-target inline-flex scroll-my-24 items-center gap-1 rounded-sm text-[13px] underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring';
 
 export function DiscussionActivity({
   thread,
   activity,
+  question,
+  activityNow,
   acceptedAnswer,
   answerInPreview = false,
   answersEnabled = true,
@@ -36,6 +39,8 @@ export function DiscussionActivity({
 }: {
   thread: { id: string; title?: string | null };
   activity?: Activity | undefined;
+  question: boolean;
+  activityNow: string | undefined;
   answerInPreview?: boolean;
   answersEnabled?: boolean;
   acceptedAnswer?: { postId: string; revisionId: string } | undefined;
@@ -46,6 +51,8 @@ export function DiscussionActivity({
   const locale = getLocale();
   const { replyStatus, latestReply } = activity;
   const title = thread.title ?? m.threads_untitled();
+  const replyTime = latestReply && !activityNow ? fullDateTime(latestReply.at, locale) : undefined;
+  const replyExplainsStatus = latestReply && replyStatus === 'unaccepted' && !(question && answersEnabled);
   const accepted = (
     <>
       <CircleCheck aria-hidden className="size-3.5 shrink-0" />
@@ -54,7 +61,38 @@ export function DiscussionActivity({
   );
   return (
     <>
-      {answerInPreview ? null : replyStatus === 'answered' ? (
+      {latestReply && (
+        <span className="inline-flex max-w-full items-center gap-1.5">
+          <a
+            className={link}
+            data-discussion-activity={thread.id}
+            title={replyTime}
+            data-history-return-key={'activity-' + thread.id}
+            href={threadLocation(
+              locale,
+              thread,
+              undefined,
+              latestReply.postId,
+              undefined,
+              placeReturn,
+              undefined,
+              subjectReturn,
+            )}
+          >
+            <MessageCircle className="size-3.5 shrink-0" aria-hidden />
+            {m.discussion_latest_reply()}
+            <span className="sr-only">
+              {' '}
+              · {title}
+              {replyTime && ' · ' + replyTime}
+            </span>
+          </a>
+          {activityNow && (
+            <ActivityTime value={latestReply.at} now={activityNow} locale={locale} inspect className="text-xs" />
+          )}
+        </span>
+      )}
+      {answerInPreview || replyExplainsStatus ? null : replyStatus === 'answered' ? (
         acceptedAnswer ? (
           <a
             className={link}
@@ -70,37 +108,6 @@ export function DiscussionActivity({
         )
       ) : (
         <span className="text-[13px]">{replyLabel(replyStatus, answersEnabled)}</span>
-      )}
-      {latestReply && (
-        <a
-          className={link}
-          data-discussion-activity={thread.id}
-          data-history-return-key={'activity-' + thread.id}
-          href={threadLocation(
-            locale,
-            thread,
-            undefined,
-            latestReply.postId,
-            undefined,
-            placeReturn,
-            undefined,
-            subjectReturn,
-          )}
-        >
-          <MessageCircle className="size-3.5 shrink-0" aria-hidden />
-          {m.discussion_latest_reply()}
-          <span className="sr-only"> · {title} · </span>
-          <time dateTime={latestReply.at} title={m.discussion_latest_reply()}>
-            {new Intl.DateTimeFormat(locale, {
-              month: 'short',
-              day: 'numeric',
-              hour: 'numeric',
-              minute: '2-digit',
-              timeZone: 'UTC',
-              timeZoneName: 'short',
-            }).format(new Date(latestReply.at))}
-          </time>
-        </a>
       )}
     </>
   );

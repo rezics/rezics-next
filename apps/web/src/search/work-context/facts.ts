@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
 import { bookLengthLabels } from '../book-length';
+import { languageDisplayName } from '../language-display-name';
 import type { Fact, ResultHit, ResultPresentation } from '../results';
 import { hitCalendarDate } from '../release-search-date';
 
@@ -23,10 +24,7 @@ export function resultFactLabel(property: string, definitions: ResultFactDefinit
 }
 
 /** Keep the selected property's identity alongside its recorded date and precision. */
-export function resultDateFact(
-  facts: Readonly<Record<string, readonly Fact[]>> | undefined,
-  properties: readonly string[],
-) {
+function resultDateFact(facts: Readonly<Record<string, readonly Fact[]>> | undefined, properties: readonly string[]) {
   for (const property of properties.slice(0, 4)) {
     const date = hitCalendarDate(facts, [property]);
     if (date) return { property, date };
@@ -49,8 +47,18 @@ export function resultPreview(
   const releasedPresentation =
     parseListPresentation(hit.listPresentation) ?? parseListPresentation(listPresentationFor?.(subject.types));
   const listPresentation = releasedPresentation ?? fallbackListPresentation(subject.types);
-  const factProperties = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
+  // A public catalogue page can arrive before its display definitions. Keep the date in
+  // the same place in both cases, independent of whether it belongs in the scanning view.
+  const dateProperties = literary && !yearProperties.length ? ['schema:datePublished'] : yearProperties;
+  const dateFact = resultDateFact(hit.facts, dateProperties);
+  const keys = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
+  const cue =
+    hit.type === 'schema:Book' ? 'schema:genre' : hit.type === 'bf:Instance' ? 'schema:inLanguage' : undefined;
+  const factProperties =
+    cue && hit.facts?.[cue] && keys && !keys.includes(cue)
+      ? [...keys.filter((key) => !isBookCount(key) && !dateProperties.includes(key)), cue]
+      : keys;
   const lengths = bookLengthLabels(hit.type, locale, (property) => {
     if (hit.summary && (hit.summary.id !== hit.id || hit.summary.type !== hit.type)) return;
     const values = hit.facts?.[property];
@@ -63,8 +71,10 @@ export function resultPreview(
     .filter((property) => !literary || !isBookCount(property))
     .flatMap((property) =>
       (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
-        listKeyFacts({ [property]: [value] }, [property], yearProperties, locale).map((formatted) => ({
+        listKeyFacts({ [property]: [value] }, [property], dateProperties, locale).map((formatted) => ({
           ...formatted,
+          ...(property === 'schema:inLanguage' &&
+            value.kind === 'code' && { text: languageDisplayName(value.value, locale) }),
           sameWorkTitle:
             property === 'schema:exampleOfWork' &&
             hit.facts?.[property]?.length === 1 &&
@@ -72,15 +82,17 @@ export function resultPreview(
             value.id !== hit.id &&
             formatted.text === title,
           propertyLabel:
-            property === 'rezics:licenseName' &&
-            (hit.type === 'rezics:CreativeAsset' || hit.type === 'rezics:AssetVersion')
-              ? { text: m.asset_search_licence({}, { locale: locale as never }), lang: locale }
-              : resultFactLabel(property, factDefinitions, locale),
+            property === 'schema:genre' && hit.type === 'schema:Book'
+              ? { text: m.search_book_facet_genre({}, { locale: locale as never }), lang: locale }
+              : property === 'rezics:licenseName' &&
+                  (hit.type === 'rezics:CreativeAsset' || hit.type === 'rezics:AssetVersion')
+                ? { text: m.asset_search_licence({}, { locale: locale as never }), lang: locale }
+                : resultFactLabel(property, factDefinitions, locale),
           ...(value.kind === 'item' ? { id: value.id } : {}),
           ...(value.kind === 'code' ? { code: value.value } : {}),
         })),
       ),
     )
     .slice(0, 4);
-  return { subject, listPresentation, facts, lengths };
+  return { subject, listPresentation, facts, lengths, dateFact };
 }

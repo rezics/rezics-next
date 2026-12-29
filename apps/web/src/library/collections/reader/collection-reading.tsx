@@ -466,6 +466,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           <CollectionMemberSummary
             member={member}
             showType={!homogeneous}
+            showPostTime={!member.note?.trim()}
             listPresentations={listPresentations}
             comparisonDefinitions={comparisonDefinitions}
             showNote={!exactOccurrence && !target}

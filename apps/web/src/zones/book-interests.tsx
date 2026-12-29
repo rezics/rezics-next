@@ -21,7 +21,7 @@ import {
 } from '../feeds/topic-selection';
 import { SidebarContext } from '../shell/sidebar-controls';
 import type { ReceivedZonePage } from './receive';
-import { appliesBookFilters, type ZoneVisit } from './visit';
+import { appliesBookFilters, listBookSelection, type ZoneVisit } from './visit';
 
 type Source = {
   visit: ZoneVisit;
@@ -40,7 +40,6 @@ function sourceFor({ visit, page, nodes }: Source, node: string, slot: Section |
     const label = interestLabel(term.label);
     return label ? [{ property, scheme, concept, label }] : [];
   });
-  if (!available.length) return;
   const source = zoneLists(page).get(node);
   if (!source || source.zone.route !== visit.target.route) return;
   // A preview list needs the same confirmed, paged destination that its See all link uses.
@@ -94,6 +93,7 @@ function preferredSource(
     const priority = id
       ? pins.indexOf(id)
       : pins.length + (first ? priorities.indexOf(interestKey(first)) : priorities.length);
+    if (!id && !candidate.available.length) continue;
     if (priority >= rank) continue;
     best = candidate;
     rank = priority;
@@ -107,27 +107,19 @@ export function ZoneBookInterests({ context, node }: { context: Source; node: st
   const { enabled, pending, failed, settings } = useContext(SidebarContext);
   const router = useRouter({ warn: false });
   const guest = useSession().state === 'signed-out';
-  if (
-    (!enabled && !guest) ||
-    pending ||
-    failed ||
-    !overview ||
-    !context.page.classifications?.length ||
-    context.visit.cursor
-  )
-    return null;
+  if ((!enabled && !guest) || pending || failed || !overview) return null;
   const { page, visit } = context;
-  const filters = visit.selection?.filters;
-  if (filters?.length) {
-    // Saving a hand-picked list never enrolls its terms in account-wide discovery.
-    const selected = filters.filter((term) => term.node === node);
+  const selection = listBookSelection(visit.selection, node);
+  if (selection) {
+    // A saved predicate starts on page one even when the reader is on a later window.
+    const selected = selection.filters ?? [];
+    const characterBands = selection.characterBands?.[node];
     const slot = overview.sections.get(node);
     if (
-      !selected.length ||
       selected.length > 2 ||
       !slot?.ok ||
       slot.read.kind !== 'search' ||
-      !appliesBookFilters(slot.read.body.filter, selected)
+      !appliesBookFilters(slot.read.body.filter, selected, characterBands)
     )
       return null;
     const host = sourceFor(context, node, slot);
@@ -137,13 +129,14 @@ export function ZoneBookInterests({ context, node }: { context: Source; node: st
     const source = [pickZoneName(page.zone, visit.locale).text, host.listTitle].filter(Boolean).join(' · ');
     return (
       <TopicAction
-        topic={{ zone: host.zone, terms }}
+        topic={{ zone: host.zone, terms, ...(characterBands ? { characterBands } : {}) }}
         source={source}
         listTitle={host.listTitle}
         signInHref={guest && router ? websiteSignInHref(router.state.location.publicHref) : undefined}
       />
     );
   }
+  if (visit.cursor) return null;
   const host = preferredSource(
     context,
     overview.sections,

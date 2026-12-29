@@ -57,8 +57,10 @@ export function homeFeedItemPresentation(
   const workId = admittedFeedWorkId(item);
   // Links shared from the overflow still identify the work. Only this personal action opens the reader.
   const read =
-    item.source === 'continue' && details && workId && 'type' in summary ? bookReadLink(details, summary) : undefined;
-  const href = read ?? details;
+    item.source === 'continue' && details && workId && 'type' in summary
+      ? bookReadLink(details, summary, options.locale)
+      : undefined;
+  const href = read?.href ?? details;
   const activity =
     item.key.owner === 'content' && 'conversationActivity' in summary && summary.conversationActivity !== undefined
       ? feedConversationActivity(summary)
@@ -109,7 +111,7 @@ export function homeFeedItemPresentation(
     ...(href === undefined ? {} : { href }),
     title,
     ...(read
-      ? { primaryLinkLabel: `${m.book_subject_read({}, options)} · ${title}` }
+      ? { primaryLinkLabel: `${read.label} · ${title}` }
       : byline
         ? { primaryLinkLabel: `${title} · ${byline}` }
         : {}),

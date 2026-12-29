@@ -2,6 +2,7 @@ import { ArrowRight, Feather } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
@@ -144,10 +145,7 @@ export function ManuscriptResume({
           {chapter && (
             <>
               {' '}
-              ·{' '}
-              <time dateTime={chapter.updatedAt}>
-                {new Date(chapter.updatedAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
-              </time>
+              · <ActivityTime value={chapter.updatedAt} locale={locale} inspect />
             </>
           )}
         </p>

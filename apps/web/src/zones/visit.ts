@@ -3,12 +3,14 @@ import {
   isZoneRoute,
   UI_LOCALES,
   parseListSelection,
+  bookRefinements,
   type AssetSelection,
   type PageFilter,
   type BookFilter,
   type ListSelection,
   type View,
 } from '@rezics/composition';
+import { bookCharacterFilter, parseFilter, readBookCharacterBands, type BookCharacterBand } from '@rezics/filter';
 import type { ZonePublic } from './appearance';
 
 const origin = 'https://rezics.invalid';
@@ -57,23 +59,35 @@ export function validZoneFocus(value: unknown): value is string {
 }
 
 /** selectListPage appends the canonical choices after the list's mandatory restrictions. */
-export function appliesBookFilters(filter: PageFilter, selected: BookFilter[]) {
-  if (!selected.length || !('and' in filter) || filter.and.length < selected.length) return false;
-  return filter.and.slice(-selected.length).every((clause, index) => {
-    if (!('statement' in clause)) return false;
-    const value = clause.statement;
-    const { property, concept, scheme } = selected[index]!;
-    return (
-      value.property === property &&
-      'in' in value &&
-      value.in.length === 1 &&
-      value.in[0] === concept &&
-      value.concept?.scheme === scheme &&
-      !value.concept.includeChildren &&
-      !value.inverse &&
-      !value.qualifiers?.length
-    );
-  });
+export function appliesBookFilters(
+  filter: PageFilter,
+  selected: BookFilter[],
+  bands: readonly BookCharacterBand[] = [],
+) {
+  const size = selected.length + Number(!!bands.length);
+  if (!size || !('and' in filter) || filter.and.length <= size) return false;
+  if (bands.length) {
+    const applied = readBookCharacterBands(filter.and.at(-1));
+    if (applied?.length !== bands.length || !applied.every((band) => bands.includes(band))) return false;
+  }
+  return filter.and
+    .slice(-size)
+    .slice(0, selected.length)
+    .every((clause, index) => {
+      if (!('statement' in clause)) return false;
+      const value = clause.statement;
+      const { property, concept, scheme } = selected[index]!;
+      return (
+        value.property === property &&
+        'in' in value &&
+        value.in.length === 1 &&
+        value.in[0] === concept &&
+        value.concept?.scheme === scheme &&
+        !value.concept.includeChildren &&
+        !value.inverse &&
+        !value.qualifiers?.length
+      );
+    });
 }
 
 export function readListSelection(value: unknown): ListSelection | undefined {
@@ -388,15 +402,34 @@ export function retainZoneCursor(visit: ZoneVisit, identity: string, revision?: 
   return zoneVisitIdentity(visit, revision) === identity ? visit.cursor : undefined;
 }
 
+/** Moving to a confirmed list on another route carries only that list's refinements. */
+export function listBookSelection(selection: ListSelection | undefined, node: string): ListSelection | undefined {
+  const filters = selection?.filters?.filter((term) => term.node === node);
+  const bands = selection?.characterBands;
+  const selected = bands && Object.hasOwn(bands, node) ? bands[node] : undefined;
+  if (!filters?.length && !selected) return;
+  return {
+    ...(filters?.length ? { filters } : {}),
+    ...(selected ? { characterBands: { [node]: selected } } : {}),
+  };
+}
+
+export function hasBookSelection(selection?: ListSelection) {
+  return !!selection?.filters?.length || !!selection?.characterBands;
+}
+
 function refinedVisit(
   visit: ZoneVisit,
   focus: string,
   tabs: ListSelection['tabs'],
   filters: readonly BookFilter[],
   departing?: string,
+  characterBands = { ...visit.selection?.characterBands },
 ) {
+  if (departing) delete characterBands[departing];
   const selection: ListSelection = {
     ...(tabs ? { tabs } : {}),
+    ...(Object.keys(characterBands).length ? { characterBands } : {}),
     ...(filters.length ? { filters: [...filters] } : {}),
     ...(visit.selection?.asset && visit.selection.asset.node !== departing ? { asset: visit.selection.asset } : {}),
   };
@@ -434,5 +467,41 @@ export function bookFilterHref(visit: ZoneVisit, node: string, term?: BookFilter
     const { property, scheme, concept } = term;
     filters.push({ node, property, scheme, concept });
   }
-  return refinedVisit(visit, focus, visit.selection?.tabs, filters);
+  return refinedVisit(visit, focus, visit.selection?.tabs, filters, term ? undefined : node);
+}
+
+export function canAddBookFilter(filter: PageFilter, term: BookFilter) {
+  try {
+    const clauses = 'and' in filter ? filter.and : [filter];
+    parseFilter({ and: [...clauses, ...bookRefinements([term])] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Replace just the reader's final band group. A curator's range remains part of the fixed prefix. */
+export function bookCharacterHref(visit: ZoneVisit, node: string, filter: PageFilter, next: BookCharacterBand[]) {
+  const characterBands = { ...visit.selection?.characterBands };
+  const clauses = 'and' in filter ? [...filter.and] : [filter];
+  if (Object.hasOwn(characterBands, node)) {
+    if (!appliesBookFilters(filter, [], characterBands[node])) return;
+    clauses.pop();
+    delete characterBands[node];
+  }
+
+  try {
+    const group = bookCharacterFilter(next);
+    if (group) parseFilter({ and: [...clauses, group] });
+    return refinedVisit(
+      visit,
+      node,
+      visit.selection?.tabs,
+      visit.selection?.filters ?? [],
+      undefined,
+      next.length ? { ...characterBands, [node]: next } : characterBands,
+    );
+  } catch {
+    return;
+  }
 }

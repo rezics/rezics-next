@@ -32,10 +32,14 @@ export function ChooseWriters(props: Props) {
         render={
           <Button
             variant={props.subscribed.length ? 'outline' : 'default'}
-            className="ui-control"
+            className="ui-control max-sm:px-3"
+            title={m.feeds_lettersdesk_choose()}
             disabled={props.busy}
           >
-            <Users aria-hidden /> {m.feeds_lettersdesk_choose()}
+            <Users aria-hidden />{' '}
+            <span className={props.subscribed.length ? 'max-sm:sr-only' : undefined}>
+              {m.feeds_lettersdesk_choose()}
+            </span>
           </Button>
         }
       />

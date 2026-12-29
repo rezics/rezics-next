@@ -36,12 +36,22 @@ saved the book.
 
 ## Review what an app receives
 
-Sign-in gives the app an identifier specific to that app. You can decline every
-optional request and still sign in. Approve profile details, email or one
-book's reading status separately. A status snapshot contains the book or edition
-ID, type and current state. It excludes notes, progress, history and later changes.
+Check which app is asking, who publishes it and which account you're using.
+Sign-in gives the app an identifier specific to that app. Choose profile
+details, email or one book's reading status separately.
+[Preview a single edition](https://storybook.rezics.com/account/?path=/story/pages-account-connect-authorization--single-edition-snapshot)
+and check the title and status. If you share it, the snapshot includes the
+book or edition ID, type and current state. It excludes the title, notes,
+progress, history and later changes.
 
-An app can retrieve approved details for up to five minutes. Use **Manage sharing**
-to stop sharing a category or **Security** to disconnect the app. Copies the service
-already received can remain there. Removing an app from the public directory
-leaves existing connections intact.
+Continuing replaces earlier optional access for this client with your selections.
+Choose **Sign in only** with all boxes unchecked to remove that access.
+Choose **Decline** to leave access unchanged.
+
+An app can retrieve approved details for up to five minutes. In **Manage sharing**,
+[compare apps with the same name](https://storybook.rezics.com/account/?path=/story/pages-account-sharing--same-name)
+by client identifier, check when access expires and choose what to stop sharing.
+If the approval changes, reload the list before deciding again. Stopping sharing
+keeps sign-in connected. Use **Security → Connected apps** to disconnect it.
+Copies the app already received can remain there. Removing an app from the
+public directory leaves existing connections intact.

@@ -14,9 +14,9 @@ export const reviewCreators = [
   { id: reviewId(205), label: 'Aki Morita' },
 ] as const;
 export const reviewGenres = [
-  { id: reviewId(301), label: 'Literary fantasy' },
-  { id: reviewId(302), label: 'Journeys and discovery' },
-  { id: reviewId(303), label: 'Life by the sea' },
+  { id: reviewId(301), label: 'Literary fantasy', labels: { 'zh-Hans': '奇幻文学', 'zh-Hant': '奇幻文學' } },
+  { id: reviewId(302), label: 'Journeys and discovery', labels: { 'zh-Hans': '旅行与探索', 'zh-Hant': '旅行與探索' } },
+  { id: reviewId(303), label: 'Life by the sea', labels: { 'zh-Hans': '海滨生活', 'zh-Hant': '海濱生活' } },
 ] as const;
 
 type ReviewType = 'schema:Book' | 'schema:VideoGame' | 'rezics:AnimeRelease' | 'schema:BookSeries' | 'bf:Instance';
@@ -28,6 +28,8 @@ export type ReviewItem = {
   labels: Record<string, string>;
   description: string;
   creator?: Reference;
+  translator?: Reference;
+  publisher?: Reference;
   creatorProperty?: 'schema:author' | 'schema:director';
   year?: number;
   words?: number;
@@ -311,7 +313,14 @@ export function reviewFacts(entry: ReviewItem): Facts {
   if (entry.exampleOfWork)
     facts['schema:exampleOfWork'] = [{ kind: 'item', id: entry.exampleOfWork.id, labels: entry.exampleOfWork.labels }];
   if (entry.language) facts['schema:inLanguage'] = [{ kind: 'code', value: entry.language }];
-  if (entry.genre) facts['schema:genre'] = [{ kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label } }];
+  for (const property of ['translator', 'publisher'] as const) {
+    const party = entry[property];
+    if (party) facts['schema:' + property] = [{ kind: 'item', id: party.id, labels: { en: party.label } }];
+  }
+  if (entry.genre)
+    facts['schema:genre'] = [
+      { kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label, ...entry.genre.labels } },
+    ];
   return facts;
 }
 
@@ -463,11 +472,16 @@ export function reviewSubjectRead(
   entry = reviewItemMap.get(id),
   catalogue: readonly ReviewItem[] = [],
 ): SubjectRead | undefined {
-  const creators = [...reviewCreators, ...catalogue.flatMap((item) => item.creator ?? [])];
+  const creators = [
+    ...reviewCreators,
+    ...catalogue.flatMap((item) => item.creator ?? []),
+    ...catalogue.flatMap((item) => item.translator ?? []),
+  ];
   const tags = catalogue.flatMap((item) => item.keywords ?? []);
   const tag = tags.find((row) => row.id === id);
   const references = [
     ...creators.map((row) => ({ ...row, type: 'schema:Person' })),
+    ...catalogue.flatMap((item) => (item.publisher ? [{ ...item.publisher, type: 'schema:Organization' }] : [])),
     ...[...reviewGenres, ...tags].map((row) => ({ ...row, type: 'skos:Concept' })),
     ...tags.map(({ scheme }) => ({ ...scheme, type: 'skos:ConceptScheme' })),
   ];
@@ -498,12 +512,15 @@ export function reviewSubjectRead(
   for (const keyword of entry?.keywords ?? []) rows.push(statement('schema:keywords', keyword.id, rows.length));
   if (entry?.exampleOfWork) rows.push(statement('schema:exampleOfWork', entry.exampleOfWork.id, rows.length));
   if (entry?.language) rows.push(statement('schema:inLanguage', entry.language, rows.length));
+  if (entry?.translator) rows.push(statement('schema:translator', entry.translator.id, rows.length));
+  if (entry?.publisher) rows.push(statement('schema:publisher', entry.publisher.id, rows.length));
   if (entry?.genre) rows.push(statement('schema:genre', entry.genre.id, rows.length));
   const credit = reviewItems.find((item) => item.creator?.id === id);
   const description =
     entry?.description ??
     (credit && `${credit.creatorProperty === 'schema:director' ? 'Director' : 'Author'} of ${credit.labels.en}`);
-  const labels = entry?.labels ?? { en: reference!.label };
+  const genre = reviewGenres.find((item) => item.id === id);
+  const labels: Record<string, string> = entry?.labels ?? { en: reference!.label, ...genre?.labels };
   const language = labels[locale] ? locale : 'en';
   return {
     subject: {

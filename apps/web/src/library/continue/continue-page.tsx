@@ -332,7 +332,7 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
         />
       )}
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
-      <InteractiveReading locale={locale} />
+      <InteractiveReading locale={locale} linked={location.hash.replace(/^#/, '') === 'interactive-reading'} />
       <div className="border-t pt-4">
         {progressAvailable ? (
           <ContentSectionTitleLink

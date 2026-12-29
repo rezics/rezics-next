@@ -44,6 +44,9 @@ load several pages. Enter selects a match in the messages now loaded, which may 
 different reply. **Return to the latest message** keeps your words and the sender if
 still available. Escape closes the finder and clears both.
 
+Try the [long reading group conversation](https://storybook.rezics.com/?path=/story/pages-account-messaging--long-reading-history).
+Find the welcome message, then [return to your draft](../../journeys/lists.md#try-find-an-old-message-without-losing-a-draft).
+
 If the selected sender becomes unavailable, choose again to resume. The finder never
 switches to everyone on its own.
 

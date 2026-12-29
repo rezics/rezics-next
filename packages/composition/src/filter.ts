@@ -27,10 +27,16 @@ const qualifiers = {
   maxItems: FILTER_LIMITS.qualifiers,
   items: closed({ property: curie, in: selection(text) }),
 };
-const range = {
+const numericRange = {
   ...closed({ gte: { type: 'number' }, lte: { type: 'number' }, unit: text }, []),
   anyOf: [{ required: ['gte'] }, { required: ['lte'] }],
 };
+const decimal = { type: 'string', maxLength: 127, pattern: '^[+-]?[0-9]+(?:[.][0-9]+)?$' };
+const quantityRange = {
+  ...closed({ type: { const: 'quantity' }, gte: decimal, lte: decimal, unit: text }, ['type', 'unit']),
+  anyOf: [{ required: ['gte'] }, { required: ['lte'] }],
+};
+const range = { anyOf: [numericRange, quantityRange] };
 const subject = { type: 'string', pattern: SUBJECT_ID_PATTERN };
 const leaves = [
   closed({ type: closed({ in: selection(curie) }) }),

@@ -55,6 +55,12 @@ Preserve text, syntax, ordered languages and the native cursor. Request 20 Subje
 selectors, scope, Geo, explicit kind, rating basis, range or sort disqualify that shortcut.
 An ordinary title remains literal even if the browser enables operators. Kernel evaluates expressions.
 
+The separate [public length request](../../../../docs/capabilities/search/conditions.md#book-character-bands)
+uses one Book type and one exact character group in default order. Require the complete predicate,
+including when an agent submits a portable filter. Keep preview, explicit order, collection scope,
+Series, Edition and authored ranges out of this path. A manual maximum of 200,000 includes that
+value. The 100K–200K choice ends at 199,999.
+
 After a successful Subject-only page, offer released fields if all requested types are available.
 Edit this Type group in a single released picker without fetching facet values. The header removes
 the group. Results can remove one alternative. Mixed results need their own applicability metadata
@@ -68,8 +74,19 @@ when both are available. Otherwise the button reads **Filters**. To edit text an
 together, choose **Edit search** in **Search options**. A title is ordinary search text.
 Keep the explicit ISBN lookup and Edition choice in Catalogue.
 
-[Book criteria](book-criteria.tsx) use the released facets of the selected Book or Edition.
-Keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
+[Book criteria](book-criteria.tsx) start with [lengths](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+Selecting two lengths means either range, even when a gap separates them. Keep one draft. A
+custom count stays editable until the reader replaces it. A disjoint selection needs explicit
+replacement before entering one range. Applying a selection starts at the first page. Removing
+the last band includes books missing the amount, subject to the remaining criteria.
+
+When available, show [type-specific options](book-criteria-model.ts) beside the draft. Books can
+offer genre. Series can offer genre and publisher. [Editions](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters)
+can offer the edition language, translator and publisher. Show at most six current examples per
+field and load the admitted options on request. Every selected row applies. Values within one row
+are alternatives. Keep display languages independent.
+
+Under **Enter exact counts**, keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
 words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A chapter may be
 unavailable for reading here. Each total can be an estimate. Never borrow a translation's
 count, sum Editions or convert between characters, words, chapters and pages.

@@ -228,12 +228,12 @@ export const Subjects: Story = {
     const credit = within(book).getByRole('link', { name: 'Nao Mizuno' });
     const explanation = book.querySelector('summary')!;
     await expect(result.querySelector('mark')).toHaveTextContent('Harbours');
-    // A role query alone cannot catch a stretched link covering the disclosure or missing the year.
+    // A role query cannot catch a stretched link covering the disclosure or missing the synopsis.
     function targetAt(element: Element) {
       const { left, top, width, height } = element.getBoundingClientRect();
       return element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2)?.closest('a, summary');
     }
-    await expect(targetAt(book.querySelector('[data-slot="year"]')!)).toBe(result);
+    await expect(targetAt(book.querySelector('[data-content-item-slot="preview"]')!)).toBe(result);
     await expect(targetAt(credit)).toBe(credit);
     await expect(targetAt(explanation)).toBe(explanation);
   },

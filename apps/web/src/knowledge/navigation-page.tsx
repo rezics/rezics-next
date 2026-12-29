@@ -38,7 +38,7 @@ import {
 } from './navigation-reading';
 import { KnowledgeNavigationReturn } from './navigation-return';
 import type { KnowledgeNavigationRestoration } from './navigation-return';
-import { knowledgeNavigationControl, knowledgeNavigationLink } from './navigation-return-link';
+import { knowledgeNavigationControl, knowledgeNavigationLink, routeReturnFocus } from './navigation-return-link';
 
 export type KnowledgeNavigationAccess = 'available' | 'preparing' | 'denied' | 'unavailable' | 'signed-out';
 export type KnowledgeNavigationOperations = Readonly<{
@@ -74,6 +74,8 @@ function NavigationFrame({
   locale,
   children,
   outline,
+  returning,
+  binding,
   notebookId,
   notebookTitle,
   role,
@@ -83,9 +85,12 @@ function NavigationFrame({
   locale: string;
   children: React.ReactNode;
   outline: boolean;
+  returning: KnowledgeNavigationReturn | undefined;
+  binding: string;
   notebookId?: string | undefined;
 }) {
   const options = { locale: locale as never };
+  const detail = notebookTitle && notebookId && returning?.notebookDetail(binding, notebookId);
   return (
     <div
       className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12 text-foreground [overflow-wrap:anywhere]"
@@ -99,17 +104,36 @@ function NavigationFrame({
             activeOptions={{ exact: true }}
             preload={false}
             className={`${knowledgeNavigationLink} min-h-10 text-sm`}
+            onClick={(event) => {
+              if (
+                !returning ||
+                !notebookId ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              const orientation = routeReturnFocus(event);
+              if (orientation) returning.orientDirectory(binding, notebookId, orientation);
+            }}
           >
             <ArrowLeft aria-hidden className="mr-2 size-4 shrink-0" />
             {m.rw_knowledge_notebooks({}, options)}
           </Link>
         )}
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <PageHeading className="flex-auto">
-            {outline
-              ? (notebookTitle ?? m.knowledge_navigation_outline({}, options))
-              : m.rw_knowledge_notebooks({}, options)}
-          </PageHeading>
+          <div className="min-w-0 flex-auto">
+            <PageHeading>
+              {outline
+                ? (notebookTitle ?? m.knowledge_navigation_outline({}, options))
+                : m.rw_knowledge_notebooks({}, options)}
+            </PageHeading>
+            {detail && (
+              <p className="mt-1 text-sm text-muted-foreground">{m.notes_export_created({ date: detail }, options)}</p>
+            )}
+          </div>
           {notebookId && <NotebookInformation key={notebookId} notebookId={notebookId} locale={locale} />}
           {primaryAction}
         </div>
@@ -215,6 +239,8 @@ export function KnowledgeNavigationEntry({
     <NavigationFrame
       locale={locale}
       outline={address.kind === 'outline'}
+      returning={returning}
+      binding={binding}
       notebookId={access === 'available' && address.kind === 'outline' ? address.notebookId : undefined}
       {...(access === 'available' ? presentation : { primaryAction: closed ? undefined : presentation.primaryAction })}
     >
@@ -252,7 +278,7 @@ function KnowledgeNavigationOwner({
       const restored =
         address.kind === 'outline'
           ? returning?.take(binding, address.notebookId)
-          : !address.subjectId && !embedded && operations.findAcross
+          : !address.subjectId && !embedded
             ? returning?.take(binding)
             : undefined;
       if (address.kind === 'owned' && !restored) returning?.clear();
@@ -330,8 +356,8 @@ function KnowledgeNavigationOwner({
       locale={locale}
       embedded={!!embedded}
       filterable={!embedded && address.kind === 'owned' && address.subjectId === undefined}
-      search={
-        operations.findAcross && returning && !embedded && address.kind === 'owned' && !address.subjectId
+      directory={
+        returning && !embedded && address.kind === 'owned' && !address.subjectId
           ? { operations, binding, returning, conceal, restored: initial.current ?? undefined }
           : undefined
       }

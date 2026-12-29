@@ -66,6 +66,8 @@ offers recovery without inferring a publication threshold from the distribution.
 On Reviews, keep the selected criterion visible even if no rows match. Text, the standard rating criterion
 and its star band can coexist. Selecting a different criterion replaces incompatible stars. Offer a return
 to the first page with the same filters on continuation. Keep the Global chart independent of matches.
+Keep the review's publication time by the reviewer. Open the compact age for the exact time.
+The review's own score and any cited source stay with the review text.
 On Back from a review in either Overview or Reviews, restore the matching row's title or untitled link.
 If it disappeared or became ambiguous, return to the section heading.
 

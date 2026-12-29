@@ -202,7 +202,9 @@ export const SavedBook: Story = {
     />
   ),
   play: async ({ canvas }) => {
-    const card = await canvas.findByRole('link', { name: (name) => name.startsWith(m.book_subject_read() + ' · ') });
+    const card = await canvas.findByRole('link', {
+      name: (name) => name.startsWith(m.literary_edition_check_selected() + ' · '),
+    });
     await expect(card).toHaveAttribute('href', expect.stringMatching(/\?open=read$/));
   },
 };
@@ -216,7 +218,7 @@ export const NoOnlineEdition: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     const title = '小王子';
-    const book = await canvas.findByRole('link', { name: `${m.book_subject_read()} · ${title}` });
+    const book = await canvas.findByRole('link', { name: `${m.literary_edition_check_selected()} · ${title}` });
     await userEvent.click(book);
     await expect(await canvas.findByRole('heading', { name: title, level: 1 })).toBeVisible();
   },

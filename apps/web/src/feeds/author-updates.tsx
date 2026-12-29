@@ -6,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { Bookmark, BookmarkCheck, RefreshCw, Search, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, RefreshCw, UserRoundSearch, X } from 'lucide-react';
 import { useContext, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { PageSort } from '../features/feed/page-sort';
@@ -295,9 +295,14 @@ export function AuthorUpdates() {
             title={m.access_find_account()}
             onOpenChange={() => setInvalid(false)}
             trigger={
-              <Button type="button" variant="outline" className="ui-control">
-                <Search aria-hidden />
-                {m.access_find_account()}
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control max-sm:px-3"
+                title={m.access_find_account()}
+              >
+                <UserRoundSearch aria-hidden />
+                <span className="max-sm:sr-only">{m.access_find_account()}</span>
               </Button>
             }
             content={lookup}

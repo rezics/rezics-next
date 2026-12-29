@@ -23,6 +23,7 @@ import {
   type CompositionDocument,
   type ZoneConfiguration,
 } from '@rezics/composition';
+import { BOOK_CHARACTER_BANDS, type BookCharacterBand } from '@rezics/filter';
 import { t } from 'elysia';
 import type { Static, TLiteral, TOptional, TSchema, TUnion } from 'typebox';
 import { geoScopedClusterRequestSchema } from '../geo/http-schema.ts';
@@ -215,6 +216,17 @@ function listSelection() {
       {
         asset: t.Optional(assetFilter()),
         tabs: t.Optional(t.Record(nodeKey, nodeKey, { ...closed, maxProperties: MAX_LIST_GROUPS })),
+        characterBands: t.Optional(
+          t.Record(
+            nodeKey,
+            t.Array(t.Unsafe<BookCharacterBand>(t.Union(BOOK_CHARACTER_BANDS.map((band) => t.Literal(band)))), {
+              minItems: 1,
+              maxItems: BOOK_CHARACTER_BANDS.length,
+              uniqueItems: true,
+            }),
+            { ...closed, minProperties: 1, maxProperties: MAX_LIST_GROUPS },
+          ),
+        ),
         filters: t.Optional(t.Array(t.Object(bookFilter, closed), { maxItems: MAX_BOOK_FILTERS, uniqueItems: true })),
       },
       closed,

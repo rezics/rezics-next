@@ -39,7 +39,7 @@ export function readBookCataloguePreview(
 ) {
   const request = bookCatalogueSearchRequest({ ...state, cursor }, [locale])!;
   return readSearchOutcome(
-    query.kind === 'all' ? { ...request, bookPreviewDay: query.bookPreviewDay } : request,
+    query.kind === 'all' && 'type' in request.filter ? { ...request, bookPreviewDay: query.bookPreviewDay } : request,
     send,
     signal,
   );

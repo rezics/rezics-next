@@ -76,8 +76,10 @@ Decision: during an eligible My ratings visit, retain up to eight admitted prede
 ## Answer presentation
 
 Lead each row with its supplied Subject identity and exact original question, show the question’s display score including
-zero, and keep saved visibility and time together. Show **Manage answer** for editable pairs and **View answer**
-for other records. Mark a retired answer or one whose target type no longer fits **Clear only** when both Clear and readback address its original pair.
+zero, and keep saved visibility and time together. Show a compact age in the list. Selecting
+**Manage answer** for an editable pair or **View answer** for another record reveals its date and time.
+Mark a retired answer or one whose target type no longer fits **Clear only** when both Clear and
+readback address its original pair.
 A release answer must be recognizable even when it is alone on a filtered or later page. Keep the
 original target and question references, grain and scale with the score. Use the admitted description
 only for an exact Subject match. The language of a description or title says nothing about the edition's

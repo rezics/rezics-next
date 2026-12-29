@@ -25,17 +25,38 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
 };
 
 /** Presentation priority only. Never turn a submitted bound into a displayed quantity. */
-export function bookRangeProperties({ descriptions, properties: requested, filter }: MixedDiscoveryRequest) {
+export function bookCardOptions(
+  { descriptions, properties: requested, filter, realmId, collectionDirectory }: MixedDiscoveryRequest,
+  context?: Pick<DiscoveryReadContext, 'feedWindow' | 'publishedHomeOrder' | 'feedIntroductions' | 'bookStockRank'>,
+) {
   if (!descriptions || requested !== undefined) return;
   const properties = new Set<string>();
-  function visit(node: DiscoveryFilterDocument) {
-    if ('and' in node) node.and.forEach(visit);
-    else if ('or' in node) node.or.forEach(visit);
-    else if ('not' in node) visit(node.not);
+  let directBook = false;
+  function visit(node: DiscoveryFilterDocument, direct = true) {
+    if ('and' in node) node.and.forEach((child) => visit(child, direct));
+    else if ('or' in node) node.or.forEach((child) => visit(child, false));
+    else if ('not' in node) visit(node.not, false);
+    else if (
+      direct &&
+      'type' in node &&
+      node.type.in.length === 1 &&
+      (node.type.in[0] === 'schema:Book' || node.type.in[0] === 'bf:Instance')
+    )
+      directBook = true;
     else if ('statement' in node && 'range' in node.statement) properties.add(node.statement.property);
   }
   if (filter !== undefined) visit(parseDiscoveryFilter(filter));
-  return [...properties];
+  // A stock opening has its own publication profile. Only ordinary, live, typed results opt in.
+  const choices =
+    directBook &&
+    context &&
+    !context.feedWindow &&
+    !context.publishedHomeOrder &&
+    !context.feedIntroductions &&
+    !context.bookStockRank &&
+    !realmId &&
+    !collectionDirectory;
+  return { bookCounts: [...properties], ...(choices && { bookChoices: true as const }) };
 }
 
 /** Scope lives on the admitted reader, outside the retained engine filter. */

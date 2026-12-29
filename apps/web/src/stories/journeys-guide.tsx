@@ -1,16 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import {
-  findJourneys,
-  journeyPath,
-  journeys,
-  journeyTopics,
-  type JourneyTopic,
-} from '../../../../scripts/storybook/journeys';
+import { journeyPath, managerId } from '../../../../scripts/storybook/journeys';
 import { catalogueQuery, restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
-import { CatalogueSearch } from './overview-filter';
+import { CatalogueSearch, findJourneys, journeys, journeyTopics } from './overview-filter';
 import './overview.css';
 
-export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
+export function JourneyGuide({ topic }: { topic?: string }) {
   const guide = useRef<HTMLElement>(null);
   const [query, setQuery] = useState(catalogueQuery);
   const current = journeyTopics.find(({ id }) => id === topic);
@@ -30,9 +24,9 @@ export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
       )}
       <h1>{current?.title ?? 'Reader journeys'}</h1>
       <div className="catalogue-intro">
-        {!current && `Search all ${journeys.length} tasks. `}
+        {!current && `Search ${journeys.length} tasks. `}
         {topic === 'capacity' && 'Start with a short preview. Try finding the first item it leaves out. '}
-        Each step uses fresh sample data. Use <strong>Back</strong> to return.
+        Each step opens a fresh sample. Use <strong>Back</strong> to return.
       </div>
       <CatalogueSearch
         label="Filter journeys"
@@ -40,8 +34,8 @@ export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
           topic === 'capacity'
             ? 'Try ratings, tags or a story link'
             : current
-              ? 'Filter by task, story ID or link'
-              : 'Try a task, topic, story ID or link'
+              ? 'Try a heading, story ID or link'
+              : 'Try a task, heading or story link'
         }
         query={query}
         count={terms.length ? results.length : undefined}
@@ -58,22 +52,33 @@ export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
         </nav>
       ) : (
         <nav data-catalogue-links="" className="catalogue-journeys" aria-label="Reader tasks">
-          {results.map(({ title, task, steps, capacity }, index) => (
-            <details key={title} data-journey={title} open={index === 0 || results.length <= 3}>
+          {results.map(({ id, title, task, steps, capacity, owner, url, expected, access }, index) => (
+            <details key={id} data-journey={title} open={index === 0 || results.length <= 3}>
               <summary>
                 <h2>{title}</h2>
               </summary>
+              <p>
+                <strong>{access}</strong> · {task}
+              </p>
               {topic === 'capacity' && <p>{capacity}</p>}
-              <p>{task}</p>
               <ol>
-                {steps.map(({ label, story }) => (
-                  <li key={story}>
-                    <a href={'/?path=/story/' + story} target="_parent">
+                {steps.map(({ label, story, catalogue }) => (
+                  <li key={managerId(catalogue, story)}>
+                    <a href={'/?path=/story/' + managerId(catalogue, story)} target="_parent">
                       {label}
                     </a>
                   </li>
                 ))}
               </ol>
+              <p>{expected}</p>
+              <div className="journey-reading">
+                <a href={owner.url} target="_blank" rel="noreferrer">
+                  {owner.label}
+                </a>
+                <a href={url} target="_blank" rel="noreferrer" aria-label={'Handbook walkthrough for ' + title}>
+                  Walkthrough
+                </a>
+              </div>
             </details>
           ))}
         </nav>

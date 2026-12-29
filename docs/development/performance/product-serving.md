@@ -91,11 +91,10 @@ The [single-A floor](../../areas/performance.md#acceptance) needs 750, 150 and 1
 
 ## Repeat the comparison
 
-Use a disposable, [approved check host](../verification.md#check-placement) with the
+From the repo root use a disposable [approved host](../verification.md#check-placement) and
 [pinned issuer](../../../scripts/performance/book-capacity.md#native-book-capacity-run).
-From the repository root this reproduces the live workload on A. Seed 3,500 Books four signed requests at a time.
-Keep one deployment for the opening and two repeats. For independent runs use a new
-label and deployment.
+On A, seed 3,500 Books four signed requests at a time. Give each independent set of three
+offers its own label and deployment.
 
 ```sh
 run="livea$(date +%s)"
@@ -112,17 +111,16 @@ bun scripts/remote-check.ts --allowed-hosts a --slots 2 --memory-gib 8 --bind-so
   python3 -B services/kernel/test/performance/support/place.py --reserve 0
 ```
 
-For the A pair use `--reserve 2`. The [launcher](../../../services/kernel/test/performance/support/place.py)
-keeps physical siblings together within the assignment. On B use host `b` and four slots.
-For the matching CPU set replace `--reserve` with `--primary 0-10,12-15 --publisher 0-10,12-15`
-(shared) or `--primary 0-10 --publisher 12-15` (split). Compare other sets separately.
-Keep the [actual run limit](../../../scripts/docs/hosts.md#compute-capacity) separate from
-the scheduler reservation. Record both. The
-[confirmation run](../../../scripts/performance/book-capacity.md#native-book-capacity-run) offers
-1,050/s for 60 seconds and retains its own pass conditions.
+For A pairs use `--reserve 2`. The [launcher](../../../services/kernel/test/performance/support/place.py)
+keeps physical siblings together. On `b` use four slots. To match CPUs replace `--reserve` with
+`--primary 0-10,12-15 --publisher 0-10,12-15` (shared) or `--primary 0-10 --publisher 12-15`
+(split). Compare other sets separately. Record both scheduler reservation and
+[actual limit](../../../scripts/docs/hosts.md#compute-capacity). The
+[confirmation run](../../../scripts/performance/book-capacity.md#native-book-capacity-run)
+has its own criteria at 1,050/s for 60 s.
 
-Use Python 3.10+ and private labels. For `--budget`, supply measured read cores, active
-writer slots and target creations/s. The numbers below illustrate an older control.
+Use Python 3.10+ and private labels. The older `--budget` example takes measured read
+cores, active writer slots and target creations/s.
 
 ```sh
 tools=docs/development/performance/models
@@ -132,27 +130,31 @@ python3 -B "$tools/capacity_service.py" --placement series="$result"
 python3 -B "$tools/capacity_service.py" --budget 4.494 6 100 series="$result"
 ```
 
-For new controls set `REZICS_CAPACITY_ARMS=read,mixed,read` and
-`REZICS_CAPACITY_RATE=909,1010,909`. Use `--read-controls 100` instead of `--budget 4.494 6 100`.
-Keep both estimates. Check unmatched inputs and missing reads under `unpriced`.
-`save_cpu_s_at_current` prices the required saving at the measured volume of
-timely originals, assuming the same read cost and proportional scaling through drain.
+For controls, set `REZICS_CAPACITY_ARMS=read,mixed,read`, `REZICS_CAPACITY_RATE=909,1010,909`
+and replace `--budget 4.494 6 100` with `--read-controls 100`. Keep both estimates.
+Check `unpriced` for mismatches. At fixed read cost and proportional scaling through
+drain, `save_cpu_s_at_current` gives the saving needed at measured timely volume.
 
-With a complete mixed offer and `steps.json`, `create_failed_before_close` counts
-failed Creates that finished before the window closed. `create_target_lost_by_ms`
-is the end of the first 100 ms interval when those failures alone ruled out the
-requested rate. Until close, count every other slot as a possible timely success.
-Zero means too few slots were offered. A value at close includes late results.
-A blank loss time with a measured failure count means the Create count reached
-the target. Two blanks mean no usable clock. Score publication and other gates separately.
+For complete mixed arms with `steps.json`, `create_failed_before_close` counts failures
+strictly before close. `create_target_lost_by_ms` marks the first 100 ms bin end when
+failures alone preclude the target. Count all other slots until close, then exclude late
+results. Zero means too few slots, blank means target met and two blanks mean no clock.
 
-Match finished arms to the plan by start time, counting from zero. `http_mix` counts timely
-completions, `delivered_mix` requires physical confirmation and `complete_offer` adds probes,
-replay, errors and drain. Growing queues or missing intervals leave capacity open.
+Hold issuer start times fixed. From each 100 ms edge to close,
+`create_suffix_required_commits` is the rounded-up target count less prior starts.
+`create_suffix_commit_upper` bounds scheduled 201 commits even for late replies.
+For positive demand take the least upper/required ratio r and earliest tied
+`create_suffix_start_ms`. If output in each suffix scales by at most `1/(1−f)`,
+`create_suffix_min_compression_pct` gives a lower bound on f of `100 × max(0, 1−r)%`.
+Missing common clocks or too few starts before close leave blanks. No CPU or score credit.
 
-Use `--pressure` for stalls and reclaim. Include drain and worker CPU.
-For [WAL comparisons](../../../scripts/performance/book-capacity.md#native-book-capacity-run)
-use `--wal`. Keep gaps separate from the cost through drain.
+Match finished arms by start, from zero. `http_mix` counts timely completions,
+`delivered_mix` requires physical confirmation and `complete_offer` adds probes,
+replay, errors and drain. Growing queues or gaps leave capacity open.
+
+Use `--pressure` for stalls and reclaim and
+`--wal` for [WAL comparisons](../../../scripts/performance/book-capacity.md#native-book-capacity-run).
+Include worker CPU through drain. Price gaps separately.
 
 ## Measure the serving thread
 

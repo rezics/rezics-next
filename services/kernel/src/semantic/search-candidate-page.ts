@@ -78,6 +78,7 @@ import statements from './search-candidate-statements.sql';
 
 const textProperties = ['schema:name', 'schema:alternateName', 'schema:inLanguage'];
 const bookFilterProperties = [...textProperties, 'schema:wordCount'];
+const bookCharacterProperties = [...textProperties, 'rezics:characterCount'];
 const termLimit = 257;
 const statementLimit = 65;
 
@@ -402,7 +403,7 @@ async function readCandidateContent(
   const withProvenance = routeKey !== undefined && (!!collection || headers.length * (statementLimit - 1) <= 256);
   const packet =
     card ??
-    (one || collection || properties === bookFilterProperties
+    (one || collection || properties === bookFilterProperties || properties === bookCharacterProperties
       ? await nativeSourceQuery(
           client,
           candidateContent,
@@ -876,6 +877,7 @@ export function searchCandidatePage(
 
       // Relational names require the complete relation reader and its fences.
       const runtime = routeKey && (await activeRelease(client));
+      if (properties === bookCharacterProperties && !runtime) return null;
       if (runtime && properties.some((property) => relationFacetProperty(runtime.release, property))) return null;
       if (
         properties === bookFilterProperties &&
@@ -1107,6 +1109,8 @@ export function searchCandidatePage(
     readBookAnchorsOnSnapshot,
     readCandidateTerms,
     readBookFilterCandidates,
+    readBookCharacterCandidates: (ids: readonly string[], deadline: number) =>
+      read(ids, bookCharacterProperties, deadline),
     readCollectionCandidates,
     readTitleCards,
   };

@@ -228,6 +228,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
       authority?: { access: Access; actor: Actor };
       bookPage?: object;
       bookIdentity?: boolean;
+      bookChoices?: boolean;
       /** Only the standalone native Books route can opt into this Summary observation. */
       shareBookOpening?: boolean;
       topicSample?: () => boolean;
@@ -279,7 +280,12 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
         options.bookIdentity && options.authority
           ? { pool, routeKey, ...options.authority, deadline: original, coLocatedHomes: true as const }
           : undefined;
-      const listOptions = { ...(languages.length ? { languages } : {}), bookCounts: [] as const };
+      const choices = options.bookChoices && !options.bookPage && !options.topicSample;
+      const listOptions = {
+        ...(languages.length ? { languages } : {}),
+        bookCounts: [] as const,
+        ...(choices && { bookChoices: true as const }),
+      };
       let opening: CopyWorkListOpening | undefined;
       let summaries: ReadonlyMap<string, SubjectSummary | null>;
       if (
@@ -375,7 +381,9 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
               ([property]) =>
                 property === 'schema:author' ||
                 property === 'schema:datePublished' ||
-                (subject.type === 'bf:Instance' && property === 'schema:exampleOfWork') ||
+                (choices && subject.type === 'schema:Book' && property === 'schema:genre') ||
+                (subject.type === 'bf:Instance' &&
+                  (property === 'schema:exampleOfWork' || (choices && property === 'schema:inLanguage'))) ||
                 property === 'rezics:characterCount' ||
                 property === 'rezics:chapterCount' ||
                 property === 'schema:wordCount',

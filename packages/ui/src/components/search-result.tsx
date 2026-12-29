@@ -14,6 +14,8 @@ export type SearchResultRowProps = {
   titleLabel?: string | undefined;
   visual?: ReactNode;
   titleContext?: ReactNode;
+  /** A single short action next to the title. Longer controls belong in trailing. */
+  titleAction?: ReactNode;
   matchEvidence?: ReactNode;
   metadata?: ReactNode;
   preview?: ReactNode;
@@ -68,6 +70,7 @@ export function SearchResultRow({
   titleLabel,
   visual,
   titleContext,
+  titleAction,
   matchEvidence,
   metadata,
   preview,
@@ -96,28 +99,41 @@ export function SearchResultRow({
       )}
       <div
         data-slot="item-content"
-        className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-4"
+        className={cn(
+          'min-w-0 flex-1',
+          trailing != null && 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-4',
+        )}
       >
         <div className="min-w-0 wrap-anywhere">
           {titleContext != null && <div className={independentControlsClassName}>{titleContext}</div>}
-          <ContentItemHeading
-            lang={titleLang}
-            dir="auto"
-            data-slot="member-list-row-title"
-            className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
-          >
-            <ContentItemTitleLink
-              {...selectableLink}
-              href={href}
-              linkPreview={linkPreview}
-              aria-label={titleLabel}
+          <div className={titleAction == null ? 'contents' : 'flex items-start justify-between gap-2'}>
+            <ContentItemHeading
               lang={titleLang}
-              data-slot="list-row-link"
-              className="block data-select-text:active:contents data-select-text:active:after:hidden after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+              dir="auto"
+              data-slot="member-list-row-title"
+              className="min-w-0 self-center text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
             >
-              <span className="block text-balance wrap-anywhere">{readableTitle}</span>
-            </ContentItemTitleLink>
-          </ContentItemHeading>
+              <ContentItemTitleLink
+                {...selectableLink}
+                href={href}
+                linkPreview={linkPreview}
+                aria-label={titleLabel}
+                lang={titleLang}
+                data-slot="list-row-link"
+                className="block data-select-text:active:contents data-select-text:active:after:hidden after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+              >
+                <span className="block text-balance wrap-anywhere">{readableTitle}</span>
+              </ContentItemTitleLink>
+            </ContentItemHeading>
+            {titleAction != null && (
+              <div
+                data-content-item-slot="title-action"
+                className={cn('max-w-[40%] shrink-0 max-md:-my-1', independentControlsClassName)}
+              >
+                {titleAction}
+              </div>
+            )}
+          </div>
           {metadata == null ? null : (
             <div
               data-content-item-slot="metadata"

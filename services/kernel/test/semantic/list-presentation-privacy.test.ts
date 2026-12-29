@@ -73,8 +73,10 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
     const author = await f.create('schema:Person', {}, { en: 'Public author' });
+    const fiction = await f.create('skos:Concept', {}, { en: 'Fiction' });
     const book = await f.create('schema:Book', {
       'schema:author': author,
+      'schema:genre': fiction,
       'schema:wordCount': quantity('+123'),
       'rezics:characterCount': quantity('+1400000'),
       'rezics:chapterCount': quantity('+120'),
@@ -107,6 +109,7 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     // when both active ranges fit, and never borrow the parent Book's amounts.
     const edition = await f.create('bf:Instance', {
       'schema:exampleOfWork': book,
+      'schema:inLanguage': 'fr',
       'schema:author': author,
       'schema:datePublished': date,
       'rezics:characterCount': quantity('+1250000'),
@@ -136,6 +139,21 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
       ...identity,
       'schema:exampleOfWork': [{ kind: 'item', id: book, labels: { en: 'Native list subject' } }],
       'rezics:chapterCount': [{ kind: 'quantity', amount: '0', unit: '1' }],
+    });
+    const choices = await readListPresentationFacts(await f.deps(), [book, edition], {
+      languages: ['en'],
+      bookChoices: true,
+      bookCounts: [],
+    });
+    expect(choices.get(book)?.facts).toEqual({
+      ...identity,
+      'rezics:characterCount': [{ kind: 'quantity', amount: '1400000', unit: '1' }],
+      'schema:genre': [{ kind: 'item', id: fiction, labels: { en: 'Fiction' } }],
+    });
+    expect(choices.get(edition)?.facts).toEqual({
+      ...identity,
+      'schema:exampleOfWork': [{ kind: 'item', id: book, labels: { en: 'Native list subject' } }],
+      'schema:inLanguage': [{ kind: 'code', value: 'fr' }],
     });
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
 

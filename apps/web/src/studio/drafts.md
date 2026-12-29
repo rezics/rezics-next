@@ -130,6 +130,13 @@ discussion opening, and uses the existing Studio editor,
 revision history and comparison. The inventory is account scoped; it does not imply project membership. Each page
 contains at most 20 rows, keeps its opaque continuation, and retries the exact failed cursor.
 
+The [draft choices](../threads/own-drafts/choices.tsx) use the admitted destination and save time to
+distinguish identical titles. The sidebar names the target again when a writer is deciding whether to
+save and switch, discard or keep editing. Automatic saving pauses during this decision. After exact resume
+the editor shows the matching board and any distinguishing label. Carry the label into publication
+review only for the same saved revision, digest and board. The exact operands and the reviewed body
+still come from the publication snapshot.
+
 The inventory and editor belong to one reader visit. Replacing the session closes both, even for the same
 account. A page restored from browser history starts a fresh visit, rereads the inventory and resumes the
 requested discussion from its saved revision. Focus and unrelated cache updates keep the current edit.

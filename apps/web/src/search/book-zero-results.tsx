@@ -4,6 +4,8 @@ import { cn } from '@rezics/ui/utils';
 import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
+import { bookCharacters } from '../subject/book-count-properties';
+import { bookConditions, bookCriteriaType, isBookCountRange } from './book-criteria-model';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
 import { usesQueryTextOperators } from './query-text-operators';
 import { hasResultSearchIntent } from './search-intent';
@@ -74,15 +76,34 @@ export function bookZeroResultsHref(state: SearchLoaderDeps, hrefForState: (stat
   return familyHref(selection ? { ...state, condition: undefined, filter: undefined } : state, hrefForState);
 }
 
-export function BookFamilyAction({
+/** Remove only the editable character group. A later empty window is not an empty search. */
+export function bookWithoutCharactersHref(state: SearchLoaderDeps, hrefForState: (state: SearchLoaderDeps) => string) {
+  if (!simpleFirstQuery(state) || state.filter || bookCriteriaType(state) !== 'schema:Book') return;
+  const choice = bookConditions(state.condition, { lengths: true });
+  const { [bookCharacters]: range, ...ranges } = state.ranges ?? {};
+  if (choice.advancedLength || (range && choice.bands)) return;
+  const next = choice.bands
+    ? { ...state, condition: choice.withBands([]) }
+    : range && isBookCountRange(range)
+      ? { ...state, ranges }
+      : undefined;
+  if (!next) return;
+  const href = hrefForState(next);
+  return href.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT ? href : undefined;
+}
+
+export function BookRecoveryAction({
   href,
   locale,
   onNavigate,
+  removeCharacters,
 }: {
   href: string;
   locale: string;
   onNavigate?: ((href: string) => void) | undefined;
+  removeCharacters: boolean;
 }) {
+  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   return (
     <a
       className={cn(
@@ -105,7 +126,7 @@ export function BookFamilyAction({
         onNavigate(href);
       }}
     >
-      {m.search_empty_book_family({}, { locale: locales.find((value) => value === locale) ?? 'en' })}
+      {removeCharacters ? m.search_book_remove_characters({}, options) : m.search_empty_book_family({}, options)}
     </a>
   );
 }

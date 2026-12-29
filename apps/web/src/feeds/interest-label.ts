@@ -1,3 +1,6 @@
+import { BOOK_CHARACTER_BANDS } from '@rezics/filter';
+import { bookCharacterBandLabel } from '../subject/book-character-choices';
+import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { plainLabel } from './plain-label';
 import { interestKey, type DiscoveryTerm } from './topic-selection';
@@ -17,8 +20,20 @@ export function termName(term: DiscoveryTerm, choices: DiscoveryTerm[]) {
   return label + ' · ' + (term.property === 'schema:genre' ? m.feeds_topic_genre() : m.feeds_topic_tag());
 }
 
-export function topicName({ terms }: Topic, choices: DiscoveryTerm[] = terms) {
-  return terms.map((term) => termName(term, choices)).join(' × ');
+export function topicName({ terms, characterBands }: Topic, choices: DiscoveryTerm[] = terms) {
+  const names = terms.map((term) => termName(term, choices));
+  if (characterBands?.length) {
+    const locale = getLocale();
+    const labels = BOOK_CHARACTER_BANDS.filter((band) => characterBands.includes(band)).map((band) =>
+      bookCharacterBandLabel(band, locale),
+    );
+    names.push(
+      m.search_book_characters({}, { locale }) +
+        ' ' +
+        new Intl.ListFormat(locale, { type: 'disjunction' }).format(labels),
+    );
+  }
+  return names.join(' × ');
 }
 
 /** Lead with the Zone list so the year or tab stays visible on a narrow Home tab. */
