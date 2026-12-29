@@ -401,11 +401,16 @@ test('one Post purchase covers eligible history and future revisions while fixed
       body: fromPlainText('Draft bytes remain private'),
       licence: 'CC0-1.0',
       subjectIds: [authored.targetSubjectId],
-      boardId: authored.boardId,
+      placeId: fixture.placeId,
       visibility: 'draft',
     }),
     201,
   );
+  expect(draft.thread).toMatchObject({
+    placeId: fixture.placeId,
+    visibility: 'draft',
+    firstPost: { visibility: 'draft' },
+  });
   await seedGovernanceAuthority(
     native.database.pool,
     routeOf(draft.thread.id)!,

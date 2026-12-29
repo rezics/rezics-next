@@ -22,6 +22,7 @@ export type NativeContentEdition = {
 };
 
 export type NativeEditionFixture = {
+  readonly placeId: string;
   publish(input: {
     title: string;
     subjectTitle?: string;
@@ -75,6 +76,7 @@ export async function createNativeEditionFixture(request: NativeEditionRequest):
   );
 
   return {
+    placeId: realm.realmId,
     async publish(input) {
       const subject = await command<{ subject: { id: string } }>(
         request,
