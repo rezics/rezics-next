@@ -186,6 +186,9 @@ and chapter authorizations. Only a later authorized body read may select canonic
 a terminal null parent and at most 33 Posts in total. Metered Realm and Subject reads keep their existing point
 dispatch and accounting.
 
+[Video placements](video/posts.md) use the current head and the retained native metadata check.
+The exact citation belongs to one document node. It leaves the Thread's Subject selection unchanged.
+
 ### Published discussion reply pages
 
 Batch 2–21 ordered discussion keys for available published Posts with unrestricted heads.

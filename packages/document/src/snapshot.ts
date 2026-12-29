@@ -230,7 +230,7 @@ export function parseDocument(value: unknown): DocumentSnapshot {
   return value;
 }
 
-function concealedForPreview(node: DocumentNode): boolean {
+export function concealedForPreview(node: DocumentNode): boolean {
   return node.attrs?.conceal === true || !!node.marks?.some((mark) => mark.type === 'spoiler');
 }
 
