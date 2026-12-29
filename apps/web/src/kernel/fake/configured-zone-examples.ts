@@ -127,6 +127,7 @@ export function readExample(id: string, input: ZonePageRequest) {
     revision: '1',
     appearance: configuration.pages[0]!.document.root.props.appearance as ZonePublic['appearance'],
     ...(configuration.headerMode ? { headerMode: configuration.headerMode } : {}),
+    ...(configuration.sidebar ? { sidebar: true } : {}),
     headerArtwork: {
       id: '0193d000-0000-7000-8000-' + String(site.artwork).padStart(12, '0'),
       width: 960,
