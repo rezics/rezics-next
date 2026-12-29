@@ -1,5 +1,5 @@
 -- Stop before the general receiving probes if there is a second account or independent identity custody.
-SELECT l.account_route,l.account_id,l.roles,l.minimizer_version
+SELECT l.account_route,l.account_id,l.roles,l.minimizer_version,l.state,l.proof_barrier
 FROM core.history_locator l
 WHERE l.partition_no=:partition_no::integer AND l.artifact_type=:artifact_type::text AND l.locator=:locator::bytea
   AND NOT EXISTS (

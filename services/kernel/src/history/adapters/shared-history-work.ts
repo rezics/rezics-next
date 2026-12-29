@@ -13,6 +13,7 @@ import {
 } from '../../access/shared-history-context.ts';
 import { registerZoneHistoryConsumers } from './zone-consumers.ts';
 import { registerLibraryBulkReceiptConsumer } from './composition.ts';
+import { registerProgressRecordOwner } from './library-progress-record.ts';
 import { registerLibraryResourceConsumers } from './library-resource-consumers.ts';
 import {
   registerFavoriteHistoryConsumers,
@@ -39,6 +40,7 @@ export const sharedHistoryWorkModule: WorkModule = {
     registerZoneHistoryConsumers({ history });
     registerLibraryBulkReceiptConsumer({ history });
     registerLibraryResourceConsumers(history);
+    registerProgressRecordOwner(history);
     registerWatchHistoryConsumers({ history });
     registerFavoriteHistoryConsumers(history);
     registerKnowledgeMemoHistoryConsumers(history);
