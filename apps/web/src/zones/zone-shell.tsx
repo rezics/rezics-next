@@ -23,7 +23,6 @@ import {
 } from '../features/pages/subject';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import { withSubjectVisitReturn } from '../features/pages/subject-visit-navigation';
-import { withZoneListReturn } from '../features/pages/view-tabs';
 import { RoutePage, type RoutePageData } from '../features/pages/route';
 import type { PageLink } from '../features/pages/shared';
 import { subjectHref } from '../subject/subject-href';
@@ -61,6 +60,7 @@ import {
   zoneVisitReturn,
   zoneVisitWithoutCursor,
   type ZoneVisit,
+  withZoneListReturn,
 } from './visit';
 import type { ReceivedZonePage } from './receive';
 import { useZoneWithdrawal } from './use-zone-withdrawal';

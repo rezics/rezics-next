@@ -10,7 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import type { ViewTab } from './views';
 import { formatCount } from '../count';
 import { subjectUrlForView } from '../../subject/subject-href';
-import { parseZoneVisit, zoneVisitHref } from '../../zones/visit';
+import { withZoneListReturn } from '../../zones/visit';
 import { contextHref } from './context-navigation';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 
@@ -25,17 +25,6 @@ export type ViewNavigation = {
   returnTo?: string | undefined;
   zoneListReturn?: string | undefined;
 };
-
-/** The Zone shell admits the list against its current navigation. Only its own Subject views can carry it. */
-export function withZoneListReturn(href: string, locale: string, listHref: string | undefined): string {
-  if (!listHref) return href;
-  const destination = parseZoneVisit(href, locale);
-  if (destination?.target.kind !== 'subject' || zoneVisitHref(destination) !== href) return href;
-  const list = parseZoneVisit(listHref, locale);
-  if (list?.target.kind !== 'route' || list.zoneId !== destination.zoneId || zoneVisitHref(list) !== listHref)
-    return href;
-  return href + '?' + new URLSearchParams({ via: listHref });
-}
 
 export function viewNavigationHref({ base, realm, returnTo, locale, zoneListReturn }: ViewNavigation, view: View) {
   const href = contextHref(subjectUrlForView({ href: base }, view), realm);
