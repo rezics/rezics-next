@@ -1315,6 +1315,58 @@
         "zh-Hant": "放棄"
       }
     },
+    "rezics:VideoWork": {
+      "planned": {
+        "en": "Want to watch",
+        "de": "Möchte ansehen",
+        "es": "Quiero ver",
+        "fr": "Envie de voir",
+        "ja": "観たい",
+        "ko": "보고 싶음",
+        "zh-Hans": "想看",
+        "zh-Hant": "想看"
+      },
+      "in_progress": {
+        "en": "Currently watching",
+        "de": "Sehe gerade",
+        "es": "Estoy viendo",
+        "fr": "Visionnage en cours",
+        "ja": "視聴中",
+        "ko": "보는 중",
+        "zh-Hans": "正在看",
+        "zh-Hant": "正在看"
+      },
+      "completed": {
+        "en": "Watched",
+        "de": "Gesehen",
+        "es": "Visto",
+        "fr": "Vu",
+        "ja": "視聴済み",
+        "ko": "봤음",
+        "zh-Hans": "看过",
+        "zh-Hant": "看過"
+      },
+      "paused": {
+        "en": "Paused",
+        "de": "Pausiert",
+        "es": "En pausa",
+        "fr": "En pause",
+        "ja": "中断",
+        "ko": "일시 중지",
+        "zh-Hans": "暂停",
+        "zh-Hant": "暫停"
+      },
+      "dropped": {
+        "en": "Dropped",
+        "de": "Abgebrochen",
+        "es": "Abandonado",
+        "fr": "Abandonné",
+        "ja": "断念",
+        "ko": "중단",
+        "zh-Hans": "放弃",
+        "zh-Hant": "放棄"
+      }
+    },
     "schema:Recipe": {
       "planned": {
         "en": "Want to make",

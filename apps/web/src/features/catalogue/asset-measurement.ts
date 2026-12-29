@@ -2,7 +2,13 @@ import type { PropertyDefinition } from '@rezics/definitions';
 import { valueSchema } from '@rezics/definitions/contract';
 import { sheetUnits } from './asset-grid';
 
-const measurements = new Map(Object.entries({ ...sheetUnits, 'rezics:triangleCount': '1' }));
+const measurements = new Map(
+  Object.entries({
+    ...sheetUnits,
+    'rezics:triangleCount': '1',
+    'schema:duration': 'http://www.wikidata.org/entity/Q11574',
+  }),
+);
 function amountPattern(schema: object) {
   return (schema as { properties?: { amount?: { pattern?: string } } }).properties?.amount?.pattern;
 }
@@ -17,7 +23,7 @@ export function assetMeasurementUnit(property: string, definition: PropertyDefin
     definition.multivalued ||
     definition.relation ||
     definition.disclosure ||
-    definition.minimum !== (property === 'rezics:triangleCount' ? 0 : 1) ||
+    definition.minimum !== (property === 'rezics:triangleCount' || property === 'schema:duration' ? 0 : 1) ||
     definition.minimumExclusive ||
     definition.units?.length !== 1 ||
     definition.units[0] !== unit

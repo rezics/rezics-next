@@ -1,5 +1,5 @@
 import { pickText } from '@rezics/composition';
-import { catalogueWebUrl } from '@rezics/definitions/contract';
+import { catalogueWatchUrl, catalogueWebUrl } from '@rezics/definitions/contract';
 import type { PropertyDefinition } from '@rezics/definitions';
 import { Button } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -54,7 +54,7 @@ function DraftPartValue({
     <span className="text-muted-foreground">{m.initial_field_hidden({}, { locale: locale as never })}</span>
   );
   if (field?.disclosure || field?.relation) return hidden;
-  if (property === LANGUAGE_PROPERTY && typeof value === 'string') {
+  if ((property === LANGUAGE_PROPERTY || property === 'schema:subtitleLanguage') && typeof value === 'string') {
     const name = languageName(value, locale);
     return name ? (
       <span>
@@ -64,6 +64,8 @@ function DraftPartValue({
       hidden
     );
   }
+  if (property === 'rezics:watchUrl')
+    return typeof value === 'string' && catalogueWatchUrl(value) ? <bdi>{value}</bdi> : hidden;
   if (field?.datatype === 'url' || property === 'schema:url')
     return typeof value === 'string' && catalogueWebUrl(value) ? <bdi>{value}</bdi> : hidden;
   if (!editableScalar(field)) return hidden;

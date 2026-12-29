@@ -255,8 +255,8 @@ Realm Sources keep their own scope. [Native report contract](../../../services/k
 
 ## Choose a supplied work synopsis
 
-The About section for Visual Novels (wd:Q689445), anime films/series (schema:Movie, schema:TVSeries) and
-books (schema:Book) shows only disclosed best-rank schema:abstract assertions. Document languages stay
+The About section for Visual Novels (wd:Q689445), anime films/series (schema:Movie, schema:TVSeries),
+video works (rezics:VideoWork) and books (schema:Book) shows only disclosed best-rank schema:abstract assertions. Document languages stay
 separate; fallback selects the initial choice without changing interface locale or implying source language,
 authorship, verification or translation. Person/Character readers stay unchanged.
 

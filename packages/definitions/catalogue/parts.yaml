@@ -11,6 +11,7 @@ imports:
   - linkml:types
   - core
   - works
+  - gallery
   - anime
   - asset
   - recipe
@@ -29,12 +30,49 @@ classes:
       - datePublished
       - character
       - voiceActor
+      - director
+      - producer
+      - productionCompany
+      - castMember
+      - editor
+      - musicBy
       - sceneEntry
       - watchUrl
       - associatedMedia
       - duration
     annotations:
       collection: { property: rezics:scene, direction: forward, capabilities: [] }
+      cover_ratio: 16:9
+      list_presentation:
+        imageAspect: landscape
+        keyFacts: [schema:author, schema:duration, schema:datePublished]
+      facets: author director producer productionCompany castMember contributor musicBy datePublished duration inLanguage genre keywords partOfSeries
+      library:
+        id: video.work
+        entryStateSet:
+          id: legacy-five
+          states:
+            - { id: planned, role: planned }
+            - { id: in_progress, role: active }
+            - { id: completed, role: completed }
+            - { id: paused, role: paused }
+            - { id: dropped, role: dropped }
+        progress:
+          allowed:
+            - mode: scalar_amount
+              units:
+                - id: minute
+                  minimum: '0'
+                  totalPolicy: optional
+                  identity: { kind: none }
+                  structure: { kind: none }
+        copies:
+          kinds:
+            - id: physical
+              statuses: [{ id: owned }, { id: disposed }]
+            - id: digital
+              statuses: [{ id: owned }]
+        importSources: []
       schema_org_type: https://schema.org/CreativeWork
   Scene:
     is_a: CreativeWork
@@ -126,6 +164,9 @@ classes:
       - citation
       - inLanguage
       - datePublished
+      - galleryImage
+      - galleryVideo
+      - galleryArtwork
       - editionOfGame
       - includedWork
     annotations:
@@ -141,6 +182,9 @@ classes:
       - citation
       - inLanguage
       - datePublished
+      - galleryImage
+      - galleryVideo
+      - galleryArtwork
       - bundleOfGame
       - includedWork
     annotations:
@@ -215,6 +259,26 @@ slots:
     multivalued: true
     annotations:
       datatype: url
+      qualifiers: inLanguage subtitleLanguage watchStatus version watchTimeline
+  subtitleLanguage:
+    slot_uri: schema:subtitleLanguage
+    description: A subtitle language identified on this viewing destination.
+    pattern: '^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$'
+    multivalued: true
+    annotations:
+      datatype: string
+  watchStatus:
+    slot_uri: rezics:watchStatus
+    description: Whether the cited upload comes from an official source. Omit when unknown.
+    pattern: '^(official|unofficial)$'
+    annotations:
+      datatype: string
+  watchTimeline:
+    slot_uri: rezics:watchTimeline
+    description: The public timeline UUID for an evidenced match to this cut. Does not authorize playback.
+    pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    annotations:
+      datatype: string
   musicUse:
     slot_uri: rezics:musicUse
     description: The role of the music in this particular placement.

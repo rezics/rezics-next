@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.44"
+    "version": "1.0.45"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -3973,6 +3973,9 @@
         "rezics:editorialNote",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:galleryArtwork",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:gameMinimumSystemRequirements",
         "rezics:gamePlayUrl",
         "rezics:gameRecommendedSystemRequirements",
@@ -4032,6 +4035,8 @@
         "rezics:gameMinimumSystemRequirements",
         "rezics:gameRecommendedSystemRequirements",
         "schema:creativeWorkStatus",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
         "rezics:furtherReading",
         "rezics:releaseSupersedes",
         "schema:producer",
@@ -4652,6 +4657,9 @@
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:featuresWork",
+        "rezics:galleryArtwork",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:includedWork",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -4680,6 +4688,8 @@
         "schema:genre",
         "schema:keywords",
         "rezics:bundleOfGame",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
         "rezics:includedWork",
         "rezics:storyArc",
         "wdt:P179",
@@ -4759,6 +4769,9 @@
         "rezics:editorialNote",
         "rezics:expansionCounterpart",
         "rezics:featuresWork",
+        "rezics:galleryArtwork",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:includedWork",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -4786,6 +4799,8 @@
       "facets": [
         "schema:genre",
         "schema:keywords",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
         "rezics:includedWork",
         "rezics:storyArc",
         "wdt:P179",
@@ -5740,25 +5755,41 @@
         "schema:citation",
         "schema:contributor",
         "schema:datePublished",
+        "schema:director",
         "schema:duration",
+        "schema:editor",
         "schema:genre",
         "schema:image",
         "schema:inLanguage",
         "schema:keywords",
+        "schema:musicBy",
         "schema:name",
+        "schema:producer",
+        "schema:productionCompany",
         "schema:sameAs",
         "schema:url",
         "wdt:P155",
+        "wdt:P161",
         "wdt:P179",
         "wdt:P361",
         "wdt:P725"
       ],
       "facets": [
+        "schema:author",
+        "schema:director",
+        "schema:producer",
+        "schema:productionCompany",
+        "wdt:P161",
+        "schema:contributor",
+        "schema:musicBy",
+        "schema:datePublished",
+        "schema:duration",
+        "schema:inLanguage",
         "schema:genre",
         "schema:keywords",
+        "wdt:P179",
         "rezics:scene",
         "rezics:storyArc",
-        "wdt:P179",
         "wdt:P361",
         "rezics:alternativeSetting",
         "rezics:alternativeVersion",
@@ -5777,25 +5808,31 @@
         "rezics:summaryOf",
         "rezics:usesMusic",
         "schema:associatedMedia",
-        "schema:author",
         "schema:character",
         "schema:citation",
-        "schema:contributor",
+        "schema:editor",
         "wdt:P155",
         "wdt:P725"
       ],
-      "coverRatio": "5:7",
+      "coverRatio": "16:9",
       "listPresentation": {
-        "imageAspect": "portrait",
-        "keyFacts": []
+        "imageAspect": "landscape",
+        "keyFacts": [
+          "schema:author",
+          "schema:duration",
+          "schema:datePublished"
+        ]
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "library": {
+        "profileId": "video.work"
+      },
       "collection": {
         "property": "rezics:scene",
         "direction": "forward",
         "capabilities": []
       },
-      "cardFacetCount": 0,
+      "cardFacetCount": 13,
       "descriptions": {
         "de": "Ein eigenständiges Video wie ein Trailer oder Musikvideo, auch ohne verfügbare Wiedergabe.",
         "en": "An identified video such as a trailer or music video, with optional access links.",
@@ -6257,6 +6294,9 @@
         "rezics:featuresWork",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
+        "rezics:galleryArtwork",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
         "rezics:hasFile",
         "rezics:history",
         "rezics:releaseNotes",
@@ -6286,6 +6326,8 @@
         "schema:contributor",
         "schema:translator",
         "rezics:documentation",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
         "rezics:releaseNotes",
         "rezics:softwarePart",
         "rezics:featuresWork",
@@ -18430,7 +18472,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 1500,
-        "pattern": "^(trailer|mv|opening|ending|promo|clip)$"
+        "pattern": "^(trailer|mv|opening|ending|promo|clip|teaser|gameplay|demo|tutorial|showcase|interview|behind_the_scenes|performance)$"
       },
       "descriptions": {
         "de": "Videoart (trailer, mv, opening, ending, promo, clip)",
@@ -20525,6 +20567,39 @@
         "en": "A module, extension or package included in this version."
       }
     },
+    "schema:subtitleLanguage": {
+      "iri": "http://schema.org/subtitleLanguage",
+      "labels": {
+        "de": "Untertitelsprache",
+        "en": "Subtitle language",
+        "es": "Idioma de los subtítulos",
+        "fr": "Langue des sous-titres",
+        "ja": "字幕の言語",
+        "ko": "자막 언어",
+        "zh-Hans": "字幕语言",
+        "zh-Hant": "字幕語言"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$"
+      },
+      "descriptions": {
+        "de": "Eine für diese Wiedergabe belegte Untertitelsprache.",
+        "en": "A subtitle language identified on this viewing destination.",
+        "es": "Un idioma de subtítulos documentado para este enlace.",
+        "fr": "Une langue de sous-titres attestée pour ce lien.",
+        "ja": "この視聴先で確認された字幕の言語。",
+        "ko": "이 시청 링크에서 확인한 자막 언어입니다.",
+        "zh-Hans": "在此观看地址确认可用的字幕语言。",
+        "zh-Hant": "在此觀看網址確認可用的字幕語言。"
+      }
+    },
     "rezics:usesMusic": {
       "iri": "https://rezics.com/vocab/usesMusic",
       "labels": {
@@ -20581,6 +20656,72 @@
         "en": "Music used in this work at the stated placement."
       }
     },
+    "rezics:watchStatus": {
+      "iri": "https://rezics.com/vocab/watchStatus",
+      "labels": {
+        "de": "Status des Uploads",
+        "en": "Upload status",
+        "es": "Carácter oficial de la publicación",
+        "fr": "Statut de la publication",
+        "ja": "公式配信かどうか",
+        "ko": "공식 게시 여부",
+        "zh-Hans": "是否官方发布",
+        "zh-Hant": "是否由官方發布"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(official|unofficial)$"
+      },
+      "descriptions": {
+        "de": "Gibt an, ob der Upload aus offizieller Quelle stammt. Bei Unklarheit weglassen.",
+        "en": "Whether the cited upload comes from an official source. Omit when unknown.",
+        "es": "Indica si el vídeo procede de una fuente oficial. Omite este dato si se desconoce.",
+        "fr": "Indique si la vidéo provient d’une source officielle. À omettre en cas de doute.",
+        "ja": "公式の配信元による動画かどうか。不明な場合は省略します。",
+        "ko": "공식 출처에서 게시한 영상인지 나타냅니다. 알 수 없으면 비워 두세요.",
+        "zh-Hans": "该视频是否由官方发布。未知时请留空。",
+        "zh-Hant": "此影片是否由官方發布。未知時請留空。"
+      }
+    },
+    "rezics:watchTimeline": {
+      "iri": "https://rezics.com/vocab/watchTimeline",
+      "labels": {
+        "de": "Passende Zeitleiste",
+        "en": "Matching timeline",
+        "es": "Línea de tiempo correspondiente",
+        "fr": "Chronologie correspondante",
+        "ja": "一致するタイムライン",
+        "ko": "일치하는 타임라인",
+        "zh-Hans": "匹配的时间轴",
+        "zh-Hant": "相符的時間軸"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "descriptions": {
+        "de": "Öffentliche UUID der Zeitleiste, die nachweislich dieser Schnittfassung entspricht. Erteilt keine Wiedergaberechte.",
+        "en": "The public timeline UUID for an evidenced match to this cut. Does not authorize playback.",
+        "es": "UUID público de la línea de tiempo que se ha comprobado que corresponde a este montaje. No autoriza la reproducción.",
+        "fr": "UUID public de la chronologie dont la correspondance avec ce montage est établie. Ne donne aucun droit de lecture.",
+        "ja": "この編集版との一致が確認された公開タイムラインの UUID。再生を許可するものではありません。",
+        "ko": "이 편집본과 일치한다고 확인된 공개 타임라인의 UUID입니다. 재생 권한을 부여하지 않습니다.",
+        "zh-Hans": "经证据确认与此剪辑版本匹配的公开时间轴 UUID。此信息不授予播放权限。",
+        "zh-Hant": "有證據顯示與此剪輯版本相符的公開時間軸 UUID。此資訊不授予播放權限。"
+      }
+    },
     "rezics:watchUrl": {
       "iri": "https://rezics.com/vocab/watchUrl",
       "labels": {
@@ -20596,7 +20737,13 @@
       "mappings": [],
       "datatype": "url",
       "multivalued": true,
-      "qualifiers": [],
+      "qualifiers": [
+        "rezics:watchStatus",
+        "rezics:watchTimeline",
+        "schema:inLanguage",
+        "schema:subtitleLanguage",
+        "schema:version"
+      ],
       "value": {
         "type": "string",
         "maxLength": 1500,
@@ -24893,6 +25040,220 @@
               "ko": "플레이함",
               "zh-Hans": "玩过",
               "zh-Hant": "玩過"
+            }
+          },
+          {
+            "id": "paused",
+            "role": "paused",
+            "labels": {
+              "en": "Paused",
+              "de": "Pausiert",
+              "es": "En pausa",
+              "fr": "En pause",
+              "ja": "中断",
+              "ko": "일시 중지",
+              "zh-Hans": "暂停",
+              "zh-Hant": "暫停"
+            }
+          },
+          {
+            "id": "dropped",
+            "role": "dropped",
+            "labels": {
+              "en": "Dropped",
+              "de": "Abgebrochen",
+              "es": "Abandonado",
+              "fr": "Abandonné",
+              "ja": "断念",
+              "ko": "중단",
+              "zh-Hans": "放弃",
+              "zh-Hant": "放棄"
+            }
+          }
+        ]
+      },
+      "progress": {
+        "allowed": [
+          {
+            "mode": "scalar_amount",
+            "units": [
+              {
+                "id": "minute",
+                "minimum": "0",
+                "totalPolicy": "optional",
+                "identity": {
+                  "kind": "none"
+                },
+                "structure": {
+                  "kind": "none"
+                },
+                "labels": {
+                  "en": "minute",
+                  "de": "Minute",
+                  "es": "minuto",
+                  "fr": "minute",
+                  "ja": "分",
+                  "ko": "분",
+                  "zh-Hans": "分钟",
+                  "zh-Hant": "分鐘"
+                },
+                "countForms": {
+                  "de": {
+                    "one": "Minute",
+                    "other": "Minuten"
+                  },
+                  "en": {
+                    "one": "minute",
+                    "other": "minutes"
+                  },
+                  "es": {
+                    "one": "minuto",
+                    "other": "minutos",
+                    "many": "minutos"
+                  },
+                  "fr": {
+                    "one": "minute",
+                    "other": "minutes",
+                    "many": "minutes"
+                  },
+                  "ja": {
+                    "other": "分"
+                  },
+                  "ko": {
+                    "other": "분"
+                  },
+                  "zh-Hans": {
+                    "other": "分钟"
+                  },
+                  "zh-Hant": {
+                    "other": "分鐘"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "copies": {
+        "kinds": [
+          {
+            "id": "physical",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              },
+              {
+                "id": "disposed",
+                "labels": {
+                  "en": "Disposed",
+                  "de": "Abgegeben",
+                  "es": "Desprendido",
+                  "fr": "Cédé",
+                  "ja": "手放した",
+                  "ko": "처분함",
+                  "zh-Hans": "已处置",
+                  "zh-Hant": "已處置"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Physical",
+              "de": "Physisch",
+              "es": "Físico",
+              "fr": "Physique",
+              "ja": "物理",
+              "ko": "실물",
+              "zh-Hans": "实体",
+              "zh-Hant": "實體"
+            }
+          },
+          {
+            "id": "digital",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Digital",
+              "de": "Digital",
+              "es": "Digital",
+              "fr": "Numérique",
+              "ja": "デジタル",
+              "ko": "디지털",
+              "zh-Hans": "数字",
+              "zh-Hant": "數位"
+            }
+          }
+        ]
+      }
+    },
+    "video.work": {
+      "id": "video.work",
+      "importSources": [],
+      "entryStateSet": {
+        "id": "legacy-five",
+        "states": [
+          {
+            "id": "planned",
+            "role": "planned",
+            "labels": {
+              "en": "Want to watch",
+              "de": "Möchte ansehen",
+              "es": "Quiero ver",
+              "fr": "Envie de voir",
+              "ja": "観たい",
+              "ko": "보고 싶음",
+              "zh-Hans": "想看",
+              "zh-Hant": "想看"
+            }
+          },
+          {
+            "id": "in_progress",
+            "role": "active",
+            "labels": {
+              "en": "Currently watching",
+              "de": "Sehe gerade",
+              "es": "Estoy viendo",
+              "fr": "Visionnage en cours",
+              "ja": "視聴中",
+              "ko": "보는 중",
+              "zh-Hans": "正在看",
+              "zh-Hant": "正在看"
+            }
+          },
+          {
+            "id": "completed",
+            "role": "completed",
+            "labels": {
+              "en": "Watched",
+              "de": "Gesehen",
+              "es": "Visto",
+              "fr": "Vu",
+              "ja": "視聴済み",
+              "ko": "봤음",
+              "zh-Hans": "看过",
+              "zh-Hant": "看過"
             }
           },
           {

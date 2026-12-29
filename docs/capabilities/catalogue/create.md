@@ -8,8 +8,8 @@ album, a pressing of that album and a performance on it can each have their own 
 ## Choosing a creation page
 
 At `/{locale}/catalogue/new`, a contributor can search all released Types by name prefix or exact ID, or
-follow a named shortcut. Four groups link to standalone editors. Two more groups select an asset, package,
-AI model or benchmark Type in place. Each editor checks availability and permission. Publication requires
+follow a named shortcut. Some shortcuts open standalone editors. Others select a video work, asset,
+package, AI model or benchmark Type in place. Each editor checks availability and permission. Publication requires
 a work or ISBN. A related-work visit keeps its offered targets and return controls separate from the
 standalone directory.
 
@@ -97,14 +97,26 @@ wide title art with horizontal focus at 24%, and a second Cover uses the same fi
 focus at 94% and 120% zoom. A square logo, a profile portrait and a profile banner have separate roles.
 Their own frame choices can vary independently. Pinning a crop in a Post changes that placement alone.
 
+### Create a video work
+
+Choose **Screen and games → Video work** or open `/{locale}/catalogue/new?type=rezics%3AVideoWork`.
+Enter the title and language, then check for matches. A trailer, music video or recording can have
+its own page, discussion and Library entries before it has a watch link. Use **Browse by type → Videos**
+to find existing entries.
+
+Use **Add a watch link** once per public destination. Enter the viewing URL and a public HTTPS citation.
+Keep private upload, signed and temporary playback links out of both fields. Add a qualifier only when
+the source identifies the audio or subtitle language, official status, edition or matching timeline.
+Review each link with its own evidence before creating the work. For an existing work, propose the
+watch URL as a [correction](corrections.md). See [video work fields and rules](../../../packages/definitions/docs/works.md#video-works).
+
 ### Gallery appearances
 
-For an independently titled trailer, music video or clip, add the **Video work** Subject to the gallery.
-Choose its purpose, caption, credit, position and spoiler level on that appearance. Link an independently
-catalogued illustration through **Gallery artwork**. A work can appear more than once. Keep each
-appearance and its position distinct. On the video itself, add any supported HTTPS viewing links and
-cite their sources. A video can have a catalogue page, discussion and collection entries before it has
-a watch link. See [gallery delivery](../../../apps/web/src/features/catalogue/subject-gallery/README.md).
+Add a **Video work** Subject to a gallery on a supported work, edition, release or bundle. A gameplay
+video and a demo can appear side by side. Choose the purpose, caption, credit, position and spoiler
+level for each appearance. Keep repeats distinct and select the featured appearance explicitly.
+Link an independently catalogued illustration through **Gallery artwork**.
+See [gallery delivery](../../../apps/web/src/features/catalogue/subject-gallery/README.md).
 
 For an ordinary attachment, use the gallery image field.
 A new image needs an existing Subject and a [sourced image import](../../../services/importer/docs/contribution.md#propose-a-sourced-image).

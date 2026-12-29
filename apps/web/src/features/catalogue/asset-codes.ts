@@ -74,7 +74,11 @@ export function assetValueLabel(property: string, value: string, locale: string)
 /** Read a finite code choice from the active release. Leave more complex string patterns editable as text. */
 export function assetCodeOptions(property: string, pattern: unknown): string[] {
   if (!['rezics:assetKind', 'rezics:packageKind', 'rezics:elementKind'].includes(property)) return [];
+  return releasedCodeOptions(pattern);
+}
+
+export function releasedCodeOptions(pattern: unknown): string[] {
   if (typeof pattern !== 'string' || !pattern.startsWith('^(') || !pattern.endsWith(')$')) return [];
   const codes = pattern.slice(2, -2).split('|');
-  return codes.length <= 64 && codes.every((code) => /^[a-z][a-z0-9-]{0,63}$/.test(code)) ? [...new Set(codes)] : [];
+  return codes.length <= 64 && codes.every((code) => /^[a-z][a-z0-9_-]{0,63}$/.test(code)) ? [...new Set(codes)] : [];
 }

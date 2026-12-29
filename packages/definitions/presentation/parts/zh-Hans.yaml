@@ -12,6 +12,9 @@ types:
   rezics:SoftwareComponent: "软件组件"
   rezics:RecipeStep: "食谱步骤"
 properties:
+  schema:subtitleLanguage: "字幕语言"
+  rezics:watchStatus: "是否官方发布"
+  rezics:watchTimeline: "匹配的时间轴"
   rezics:watchUrl: "播放地址"
   rezics:musicUse: "音乐用途"
   rezics:workUse: "作品用途"
@@ -66,3 +69,30 @@ typeDescriptions:
   rezics:DocumentWork: "可独立引用的指南、手册或更新说明。"
   rezics:SoftwareComponent: "有独立名称的软件模块或插件。"
   rezics:RecipeStep: "可以独立讨论和引用的一步烹饪操作。"
+propertyDescriptions:
+  schema:subtitleLanguage: "在此观看地址确认可用的字幕语言。"
+  rezics:watchStatus: "该视频是否由官方发布。未知时请留空。"
+  rezics:watchTimeline: "经证据确认与此剪辑版本匹配的公开时间轴 UUID。此信息不授予播放权限。"
+libraryProfiles:
+  video.work:
+    states:
+      planned: '想看'
+      in_progress: '正在看'
+      completed: '看过'
+      paused: '暂停'
+      dropped: '放弃'
+    units:
+      scalar_amount:
+        minute:
+          label: '分钟'
+          countForms:
+            other: '分钟'
+    copyKinds:
+      physical: '实体'
+      digital: '数字'
+    copyStatuses:
+      physical:
+        owned: '拥有'
+        disposed: '已处置'
+      digital:
+        owned: '拥有'

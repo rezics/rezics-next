@@ -88,6 +88,26 @@ test('component identity and citation survive the absence of every delivery fiel
   ).toBeGreaterThan(0);
 });
 
+test('a game release can feature the same video in two separately ordered placements', () => {
+  const entry = (n: number, role: string) => ({
+    ...value('rezics:galleryVideo', id(2)),
+    qualifiers: [
+      value('schema:position', String(n)),
+      value('wdt:P642', id(10 + n)),
+      value('rezics:galleryVideoPurpose', role),
+    ],
+    references: source,
+  });
+  const result = checkSubjectInput(
+    named('wd:Q20631656', {
+      'rezics:galleryVideo': [entry(1, 'demo'), entry(2, 'gameplay')],
+    }),
+    release,
+  );
+  expect(result.violations).toEqual([]);
+  expect(result.targets.filter((target) => target.id === id(2))).toHaveLength(2);
+});
+
 test('chapter type belongs to one placement and a published reading selects at most one placement', () => {
   const kind = value('rezics:chapterKind', id(5));
   const chapter = {

@@ -187,7 +187,8 @@ The executable cases require:
 - Replayed GETs preserving exposed native entries, sessions, history, copies, follows, labels and Collections.
   This observable read-only case is not SQL cost or complete hidden-storage mutation instrumentation.
 
-The [bundled release](../../../packages/definitions/release/rezics.json) declares eleven tracking profiles.
+See the [released tracking profiles](../../../packages/definitions/src/library-profile-design.md#launch-data-and-release-cost)
+for each Type’s primary unit. Video works use `video.work` with progress in minutes.
 Book uses `book.reading`; Recipe uses `recipe.cooking`. Both declare
 `legacy-five` with `in_progress` as the active state ID. Profile IDs are not state literals. Select by the accepted
 state's role and retain its actual ID; neither profile name licenses invented `reading`, `playing` or `cooked` values.

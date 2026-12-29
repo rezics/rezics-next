@@ -40,14 +40,14 @@ supplied Edition facts with the same Work ID as positive evidence of a shared di
 reader checks the viewer's access to the Edition, current statement and target. The curator chooses the roles
 and reading order. When a Work association is missing or ambiguous, the preview leaves it unavailable.
 
-Every default catalogue kind uses portrait 5:7, including book/edition/manga, anime/film/series/episode,
-game, album, recipe, person, character, organization and unknown or retired Types. Current effective released
-annotations, standalone Cover and list/card/Collection fallbacks agree. A missing or retired Collection kind
+Video works use landscape 16:9 for catalogue posters. Other catalogue kinds, including unknown and
+retired Types, default to portrait 5:7. The [released frame and key facts](../../../packages/definitions/docs/presentation.md)
+guide standalone covers, lists, cards and Collections. A missing or retired Collection kind
 never converts member Types or changes the default. No label, substring, loaded member sample or source image
 orientation decides geometry. Explicit configured list aspects and valid `coverRatio`/composition ratios remain
 supported; released list presentation wins over a composition fallback. Historical releases stay immutable.
-Landscape and square artwork remains whole in the reserved portrait frame through Cover's contain treatment
-and its own image/placeholder backdrop. Loading, withheld/reveal, failed and missing images reserve that frame.
+Artwork remains whole in its reserved frame through Cover's contain treatment and its own image or
+placeholder backdrop. Loading, withheld/reveal, failed and missing images reserve that frame.
 Facts remain absent without a delivered producer; no guessed author, runtime, episode or page count fills a row.
 
 ## Collection kind reads and writes

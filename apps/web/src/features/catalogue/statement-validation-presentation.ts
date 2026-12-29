@@ -3,7 +3,7 @@ import type { PropertyDefinition, Release } from '@rezics/definitions';
 import type { Violation } from '@rezics/definitions/validate';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { bookCountInput, editableScalar } from './statement-edit-application';
+import { bookCountInput, editableScalar, statementCalendars } from './statement-edit-application';
 import { isStatementRecord, type SnakInput, type StatementInput } from './statement-editor-contract';
 
 export type ScalarField =
@@ -35,18 +35,7 @@ function editableField(
   if (!editableScalar(definition)) return;
   const schema = isStatementRecord(definition.value) ? definition.value : {};
   const properties = isStatementRecord(schema.properties) ? schema.properties : {};
-  if (definition.datatype === 'time') {
-    const calendars = isStatementRecord(properties.calendarmodel)
-      ? Array.isArray(properties.calendarmodel.enum)
-        ? properties.calendarmodel.enum
-        : [properties.calendarmodel.const]
-      : [];
-    if (
-      !calendars.includes('http://www.wikidata.org/entity/Q1985727') &&
-      !calendars.includes('http://www.wikidata.org/entity/Q1985786')
-    )
-      return;
-  }
+  if (definition.datatype === 'time' && !statementCalendars(definition).length) return;
   if (isPostPlacement(part.property.id) && path.startsWith('/value'))
     return path === '/value/content/language' ? 'language' : 'text';
   if (path === '/value' || path === '/value/type') return 'state';
@@ -82,6 +71,7 @@ export function presentStatementViolations(
   release: Pick<Release, 'properties'>,
   locale: string,
   id: string,
+  partKey?: (part: SnakInput) => number | undefined,
 ): PresentedViolation[] {
   const o = { locale: locale as never };
   const reasons: Record<Violation['code'], string> = {
@@ -144,6 +134,8 @@ export function presentStatementViolations(
       part = draft;
       path = main?.[1] ?? '';
     }
+    const key = part && part !== draft ? partKey?.(part) : undefined;
+    if (key !== undefined) address = `part-${key}`;
     const definition = part && release.properties[part.property.id];
     const field = part && editableField(part, definition, path);
     const property = pickText(definition?.labels ?? {}, locale).text;
@@ -169,13 +161,22 @@ export function presentStatementViolations(
               ? m.correction_error_unit({}, o)
               : definition?.datatype === 'quantity'
                 ? m.correction_error_quantity({}, o)
-                : field === 'language' || part?.property.id === 'schema:inLanguage'
+                : field === 'language' ||
+                    part?.property.id === 'schema:inLanguage' ||
+                    part?.property.id === 'schema:subtitleLanguage'
                   ? m.correction_error_language({}, o)
                   : definition?.datatype === 'url'
                     ? m.correction_error_url({}, o)
                     : m.correction_error_value({}, o);
     } else if (error.pointer === '/statement/references' && error.code === 'required') {
       hint = m.correction_citation_hint({}, o);
+    }
+    if (draft.property.id === 'rezics:watchUrl') {
+      if (error.pointer === '/statement/references' && error.code === 'required')
+        hint = m.rw_catalogue_watch_cite({}, o);
+      if (error.pointer === '/statement/value/content' && error.code === 'out_of_range')
+        hint = m.rw_catalogue_watch_duplicate({}, o);
+      if (definition?.datatype === 'url' && error.code === 'invalid_format') hint = m.rw_catalogue_watch_invalid({}, o);
     }
     return {
       id: `${id}-error-${index}`,

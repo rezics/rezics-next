@@ -62,7 +62,15 @@ function projectWorkNames(subject: Subject, locale: string): WorkNames {
 /** These are the actual type and ancestors supplied by the released summary, never a guessed Book. */
 export function supportsWorkNames(type: string, ancestors: readonly string[] = []): boolean {
   return [type, ...ancestors].some((id) =>
-    ['wd:Q689445', 'schema:Movie', 'schema:TVSeries', 'schema:TVSeason', 'schema:Episode', 'schema:Book'].includes(id),
+    [
+      'wd:Q689445',
+      'schema:Movie',
+      'rezics:VideoWork',
+      'schema:TVSeries',
+      'schema:TVSeason',
+      'schema:Episode',
+      'schema:Book',
+    ].includes(id),
   );
 }
 

@@ -142,6 +142,7 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
             { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
             { title: m.discover_films(), icon: Film, href: search('schema:Movie') },
             { title: m.discover_tv(), icon: Clapperboard, href: search('schema:TVSeries') },
+            { title: m.discover_videos(), icon: Video, href: search('rezics:VideoWork') },
           ]}
         />
         <Group

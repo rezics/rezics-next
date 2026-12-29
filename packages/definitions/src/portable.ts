@@ -2,6 +2,7 @@ export { typeExtends, quotationSource } from './type-inheritance.ts';
 export * from './collection-profile.ts';
 export * from './catalogue.ts';
 export * from './game-destinations.ts';
+export * from './watch-url.ts';
 export { releaseDigest } from './release-digest.ts';
 export { createReleasedRelationDirectionResolver } from './released-relation-direction.ts';
 export type {

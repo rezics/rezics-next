@@ -12,6 +12,9 @@ types:
   rezics:SoftwareComponent: "Software component"
   rezics:RecipeStep: "Recipe step"
 properties:
+  schema:subtitleLanguage: "Subtitle language"
+  rezics:watchStatus: "Upload status"
+  rezics:watchTimeline: "Matching timeline"
   rezics:watchUrl: "Watch URL"
   rezics:musicUse: "Music role"
   rezics:workUse: "Use"
@@ -67,6 +70,9 @@ typeDescriptions:
   rezics:SoftwareComponent: "An independently named module or plug-in."
   rezics:RecipeStep: "A named cooking step that can be discussed independently."
 propertyDescriptions:
+  schema:subtitleLanguage: "A subtitle language identified on this viewing destination."
+  rezics:watchStatus: "Whether the cited upload comes from an official source. Omit when unknown."
+  rezics:watchTimeline: "The public timeline UUID for an evidenced match to this cut. Does not authorize playback."
   rezics:watchUrl: "A public HTTPS address where the video can be watched."
   rezics:musicUse: "The role of the music in this particular placement."
   rezics:workUse: "How this other work appears in the source."
@@ -89,3 +95,27 @@ propertyDescriptions:
   rezics:releaseNotes: "A document describing the changes in this release."
   rezics:recipeStep: "A step in this recipe, with an optional source step locator."
   rezics:relatedRecipe: "Another recipe used in this preparation."
+libraryProfiles:
+  video.work:
+    states:
+      planned: 'Want to watch'
+      in_progress: 'Currently watching'
+      completed: 'Watched'
+      paused: 'Paused'
+      dropped: 'Dropped'
+    units:
+      scalar_amount:
+        minute:
+          label: 'minute'
+          countForms:
+            one: 'minute'
+            other: 'minutes'
+    copyKinds:
+      physical: 'Physical'
+      digital: 'Digital'
+    copyStatuses:
+      physical:
+        owned: 'Owned'
+        disposed: 'Disposed'
+      digital:
+        owned: 'Owned'

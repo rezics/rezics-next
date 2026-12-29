@@ -39,6 +39,9 @@ classes:
     class_uri: rezics:SoftwareRelease
     description: An independently identified upstream release of an application.
     slots:
+      - galleryImage
+      - galleryVideo
+      - galleryArtwork
       - releaseNotes
       - hasFile
       - translator
