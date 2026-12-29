@@ -176,6 +176,10 @@ nested triggers. The [plan](core/progress-operations.ts) also charges four guard
 512 bytes, and serialization of the full session result and one ID-only event. Archive recovery and list
 imports pay the same costs for each record command, including an interrupted command's replay.
 
+After deletion, History pays separately for the [selected receipt](retention-inventory.md#progress-record-receipts).
+One indexed receipt and write basis supply at most one original response (1,024 stored bytes and 2,048 UTF-8
+JSON bytes) and one digest comparison. No session, profile or change-history read is needed.
+
 ## Independent scalar measures
 
 `POST /v1/progressSessions` retains its existing `mode`, `unit` and optional `total` primary fields and accepts up to

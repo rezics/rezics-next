@@ -1,0 +1,68 @@
+import { WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import { acceptsProfileDecimal } from '@rezics/progress';
+import { routeOf } from '../route/contract.ts';
+import { libraryCommandReceiptDigest } from './command-receipt-digest.ts';
+
+function routedId(value: unknown): value is string {
+  return typeof value === 'string' && routeOf(value) !== null;
+}
+
+// The native asSession result has 16 required fields. Reject extra measures and unknown extensions.
+function singleSession(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 16;
+}
+
+/** History holds the barrier, single human owner, exact receipt and write basis.
+ * Classify its bounded original response without consulting a mutable profile or a surviving session. */
+export function isWebsiteProgressRecordReceipt(
+  input: Readonly<{
+    accountId: string;
+    transactionId: string;
+    clientId: string | null;
+    requestedBy: string | null;
+    requestDigest: string;
+    response: unknown;
+  }>,
+): boolean {
+  const { accountId, transactionId, clientId, requestedBy, response } = input;
+  const route = routeOf(accountId);
+  if (
+    clientId !== WEBSITE_CLIENT_ID ||
+    requestedBy !== null ||
+    route === null ||
+    !routedId(transactionId) ||
+    !singleSession(response) ||
+    response.accountId !== accountId ||
+    response.transactionId !== transactionId ||
+    typeof response.id !== 'string' ||
+    routeOf(response.id) !== route ||
+    !routedId(response.subjectId) ||
+    (response.versionSubjectId !== null && !routedId(response.versionSubjectId)) ||
+    response.mode !== 'scalar_amount' ||
+    response.unit !== 'percent' ||
+    response.total !== null ||
+    !acceptsProfileDecimal({ minimum: '0', maximum: '100', precision: 2 }, response.amount) ||
+    response.locator !== null ||
+    response.position !== null ||
+    response.completedUnitCount !== 0 ||
+    response.state !== 'active' ||
+    response.completedAt !== null ||
+    typeof response.startedAt !== 'string' ||
+    new Date(response.startedAt).toJSON() !== response.startedAt ||
+    typeof response.revision !== 'number' ||
+    !Number.isSafeInteger(response.revision) ||
+    response.revision < 2 ||
+    response.revision > 2_147_483_647
+  )
+    return false;
+
+  // An addressed measure can return the same session. Match only the bare, one-revision command.
+  return (
+    input.requestDigest ===
+    libraryCommandReceiptDigest(
+      { principal: { kind: 'account', id: accountId }, basis: { clientId, requestedBy } },
+      'progress_session.record',
+      { sessionId: response.id, revision: response.revision - 1, amount: response.amount },
+    )
+  );
+}

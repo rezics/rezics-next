@@ -8,8 +8,7 @@ export {
   type LibraryCommandExecutionBinding,
   runLibraryCommand,
 } from './library-command-execution.ts';
-import { createHash } from 'node:crypto';
-import canonicalize from 'canonicalize';
+import { digest, libraryCommandReceiptDigest } from './command-receipt-digest.ts';
 import type { Pool, PoolClient } from 'pg';
 
 import { GrantDeniedError, LifecycleDeniedError } from '../access/contract/errors.ts';
@@ -23,7 +22,6 @@ import {
   type CommandOutcome,
   type CommandResult,
   type CommandTransaction,
-  type PrincipalCommandIdentity,
 } from '../command/command.ts';
 import type { KernelClock } from '../clock.ts';
 import { ACCOUNT_ROLE_BITS, unionHistoryScope } from '../history/contract/index.ts';
@@ -161,16 +159,6 @@ function publishedLogCommandExecution(
   if (bind) return bind;
   if (!kind.startsWith('published_log.')) return;
   return (dispatch) => withPublishedLogNativeWork(deadline, dispatch);
-}
-
-function digest(identity: unknown, kind: string, input: unknown): Buffer {
-  const canonical = canonicalize([identity, kind, input]);
-  if (typeof canonical !== 'string') throw new TypeError('Command input must be canonical JSON');
-  return createHash('sha256').update(canonical).digest();
-}
-
-export function libraryCommandReceiptDigest(identity: PrincipalCommandIdentity, kind: string, input: unknown): string {
-  return digest(identity, kind, input).toString('hex');
 }
 
 export function libraryCommandReceiptDigestForActor(actor: Actor, kind: string, input: unknown): string {
