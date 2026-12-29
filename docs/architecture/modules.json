@@ -3066,7 +3066,8 @@
         "apps/web/src/features/pages/review-score.tsx",
         "apps/web/src/features/pages/subject-publication-entry.ts",
         "apps/web/src/features/pages/public-subject-reading.ts",
-        "apps/web/src/features/pages/route.tsx"
+        "apps/web/src/features/pages/route.tsx",
+        "apps/web/src/features/pages/subject-relation-window.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
