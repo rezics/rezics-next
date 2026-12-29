@@ -284,7 +284,9 @@ export type SemanticRenderPort = {
 
 /** The loader-only slice, which must not import the Subject page's React components. */
 export type SemanticDataPort = {
-  definitions: SemanticRenderPort['definitions'];
+  definitions: SemanticRenderPort['definitions'] & {
+    readGuideActiveDigest(client: KernelClient, headers?: Record<string, string>, signal?: AbortSignal): Promise<string>;
+  };
   subjects: Pick<
     SemanticRenderPort['subjects'],
     'supportsReleasedWorkNames' | 'gameReaderEntry' | 'gameGroups' | 'gameType' | 'readTermsPageAuthority'

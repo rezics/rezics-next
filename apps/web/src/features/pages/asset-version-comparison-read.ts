@@ -4,7 +4,7 @@ import { subjectIdPattern } from '@rezics/distribution/kernel';
 import { quantityDecimalFromInput } from '@rezics/filter';
 import { defaultReader } from '../../subject/reader';
 import { assetCodeLabel } from '../catalogue/asset-codes';
-import { fetchGuideActiveDigest, fetchGuideRelease } from '../catalogue/definition-guide';
+import { pageDataBinding } from '../catalogue/page-data-binding';
 import { assetFields } from './asset-publication';
 import { assetTechnicalFields } from './asset-technical';
 import { isRecord, pageText, type Subject } from './shared';
@@ -187,7 +187,9 @@ export async function readVersionComparison(
   if (!original) return null;
   const parent = original.type === assetType ? original.id : parentOf(original);
   if (!parent) return null;
-  const definitions = await fetchGuideRelease(client, undefined, headers, signal);
+  const { readGuideActiveDigest, readGuideRelease } = pageDataBinding.definitions;
+  if ((await readGuideActiveDigest(client, headers, signal)) !== release) return null;
+  const definitions = await readGuideRelease(client, release, headers, signal);
   if (
     definitions.digest !== release ||
     !definitions.types[versionType]?.properties.includes(parentProperty) ||
@@ -243,7 +245,7 @@ export async function readVersionComparison(
     next: data.next ?? undefined,
   };
   if (new TextEncoder().encode(JSON.stringify(output)).byteLength > 262144) return null;
-  const [final, active] = await Promise.all([source(), fetchGuideActiveDigest(client, headers, signal)]);
+  const [final, active] = await Promise.all([source(), readGuideActiveDigest(client, headers, signal)]);
   signal?.throwIfAborted();
   if (
     active !== release ||
