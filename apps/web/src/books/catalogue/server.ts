@@ -6,13 +6,25 @@ import { getLocale, locales } from '../../paraglide/runtime.js';
 import { normalizeBookIsbn, type ReadBookIsbn } from './isbn-intake';
 import { readBookCatalogue } from './model';
 
-/** Admit catalogue destinations before the Books Zone loads its reader-specific shelves. */
-export const loadBookCatalogue = createServerFn({ method: 'GET' }).handler(() => {
+async function readBooksHost() {
   setResponseHeader('cache-control', 'private, no-store');
   const locale = getLocale();
-  const client = kernelClient(locale);
   const { signal } = getRequest();
-  return readBookCatalogue(locale, (type) => readDirectoryFrame(client, type, locale, signal));
+  const { resolveSiteZone } = await import('../../zones/directory/read.server');
+  signal.throwIfAborted();
+  const host = await resolveSiteZone('books', locale, signal);
+  signal.throwIfAborted();
+  return { host, locale, signal };
+}
+
+/** Resolve the host and its permitted destinations in one request. Only the built-in Zone uses global frames. */
+export const loadBookCatalogue = createServerFn({ method: 'GET' }).handler(async () => {
+  const { host, locale, signal } = await readBooksHost();
+  if (host.kind !== 'builtin') return { host, catalogue: null };
+  const client = kernelClient(locale);
+  const catalogue = await readBookCatalogue(locale, (type) => readDirectoryFrame(client, type, locale, signal));
+  signal.throwIfAborted();
+  return { host, catalogue };
 });
 
 const readIsbnWithLocale = createServerFn({ method: 'GET' })
@@ -43,11 +55,7 @@ export const readBookIsbn: ReadBookIsbn = (isbn, locale, signal) =>
 
 /** A Library reader may ask for Books from an empty shelf. No other type is needed on that path. */
 export const loadShelfBookDestination = createServerFn({ method: 'GET' }).handler(async () => {
-  setResponseHeader('cache-control', 'private, no-store');
-  const locale = getLocale();
-  const { signal } = getRequest();
-  const { resolveSiteZone } = await import('../../zones/directory/read.server');
-  const host = await resolveSiteZone('books', locale, signal);
+  const { host, locale, signal } = await readBooksHost();
   if (host.kind !== 'builtin') return host;
   const book = await readDirectoryFrame(kernelClient(locale), 'schema:Book', locale, signal);
   return book.ok ? host : { kind: 'unavailable' as const };

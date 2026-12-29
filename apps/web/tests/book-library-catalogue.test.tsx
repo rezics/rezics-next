@@ -152,6 +152,25 @@ afterAll(async () => {
   restoreDomGlobals();
 });
 
+test('Books withholds global frames for an authored or unavailable Zone', async () => {
+  const { loadBookCatalogue } = await import('../src/books/catalogue/server');
+  const zones = await import('../src/zones/directory/read.server');
+  const frames = await import('../src/features/catalogue/type-frame');
+  const resolve = spyOn(zones, 'resolveSiteZone');
+  const read = spyOn(frames, 'readDirectoryFrame').mockResolvedValue({ ok: false, reason: 'missing' });
+  try {
+    for (const host of [{ kind: 'zone', id: id(1) }, { kind: 'unavailable' }] as const) {
+      resolve.mockResolvedValue(host);
+      expect(await loadBookCatalogue()).toEqual({ host, catalogue: null });
+    }
+    expect(resolve.mock.calls.map(([key]) => key)).toEqual(['books', 'books']);
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    resolve.mockRestore();
+    read.mockRestore();
+  }
+});
+
 test('entry resolves exactly three released Types, preserves partial metadata and offers no missing destinations', async () => {
   const reads: string[] = [];
   const data = await readBookCatalogue('ja', async (type, locale) => {
@@ -272,7 +291,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
   setLocale('en', { reload: false });
   mock.module('../src/books/catalogue/server', () => ({
     ...original,
-    loadBookCatalogue: async () => ({ locale: 'en', choices: readyChoices }),
+    loadBookCatalogue: async () => ({ host: { kind: 'builtin' }, catalogue: { locale: 'en', choices: readyChoices } }),
     readBookIsbn: readIsbn,
   }));
   const { Route } = await import('../src/routes/books');
