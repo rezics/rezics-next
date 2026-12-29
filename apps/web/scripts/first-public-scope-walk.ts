@@ -627,7 +627,10 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
       { timeout: 30_000 },
     );
     void document.catch(() => {});
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page
+      .getByRole('group', { name: 'Thread body', exact: true })
+      .getByRole('button', { name: 'Publish', exact: true })
+      .click();
     const accepted = await readCreation?.();
     const response = await document;
     const documentUrl = new URL(response.url());
@@ -649,7 +652,13 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
       publishedThread?.id !== threadId ||
       publishedThread.placeId !== placeId ||
       publishedThread.title !== title ||
+      publishedThread.authorId !== owner.accountId ||
+      publishedThread.kind !== 'discussion' ||
+      publishedThread.question === true ||
+      publishedThread.visibility !== 'published' ||
+      publishedThread.availability !== 'available' ||
       typeof publishedOpening?.id !== 'string' ||
+      publishedOpening.threadId !== threadId ||
       typeof publishedOpening.revisionId !== 'string' ||
       typeof publishedOpening.sha256 !== 'string' ||
       !hasOpening(publishedOpening) ||
@@ -669,19 +678,41 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
       throw new Error(`The published opening revision did not match (HTTP ${openingHistory.status})`);
     observed.createdThread = { threadId, openingPostId, revisionId: openingRevisionId, authorId: owner.accountId };
 
-    enter('Open the reply composer for the exact opening post');
-    const openingPost = page.locator(`[id="post-${openingPostId}"]`);
-    await openingPost.getByText(body, { exact: true }).waitFor({ state: 'visible' });
-    await openingPost.getByRole('button', { name: 'Reply to this post', exact: true }).click();
+    enter('Start a reply and quote the opening to select it as the parent');
+    const openingPost = page.locator(`#post-${openingPostId}`);
+    const passage = openingPost.locator('[data-slot="document-body"]').getByText(body, { exact: true });
+    await passage.waitFor({ state: 'visible' });
+    await page
+      .getByRole('button', { name: 'Write a reply', exact: true })
+      .and(page.locator('[data-slot="thread-reply-entry"][aria-controls="reply"]'))
+      .click();
     const composer = page.getByRole('region', { name: 'Reply', exact: true });
+    const editor = composer.getByRole('textbox', { name: 'Reply', exact: true });
     const text = `First-public conversation reply ${crypto.randomUUID()}`;
-    await composer.getByRole('textbox', { name: 'Reply', exact: true }).fill(text);
-    enter('Send the mounted reply and wait for it in the conversation');
-    await composer.getByRole('button', { name: 'Send', exact: true }).click();
-    const rendered = page.locator('[id^="post-"]').getByText(text, { exact: true });
+    await editor.fill(text);
+    const send = composer.getByRole('button', { name: 'Send', exact: true, disabled: false });
+    await send.waitFor({ state: 'visible' });
+
+    // Quoting visible prose gives the untargeted draft its parent. Both endpoints must be text nodes.
+    await passage.click();
+    await passage.evaluate((element, expected) => {
+      const node = element.firstChild;
+      const selection = element.ownerDocument.getSelection();
+      if (!(node instanceof Text) || node.data !== expected || !selection)
+        throw new Error('Expected the published opening as one selectable passage');
+      selection.setBaseAndExtent(node, 0, node, node.length);
+    }, body);
+    await openingPost.getByRole('button', { name: 'Quote in reply', exact: true }).click();
+    await composer.locator(`a[href="#post-${openingPostId}"]`).waitFor({ state: 'visible' });
+    await editor.locator('blockquote').getByText(body, { exact: true }).waitFor({ state: 'visible' });
+
+    enter('Send the mounted reply and inspect its conversation link');
+    await send.click();
+    const receipt = page.getByRole('link', { name: 'View the reply you just posted', exact: true });
     const failure = composer.getByRole('alert').first();
-    await rendered.or(failure).waitFor({ state: 'visible' });
-    if (!(await rendered.isVisible())) throw new Error(await failure.innerText());
+    await receipt.or(failure).waitFor({ state: 'visible' });
+    if (!(await receipt.isVisible())) throw new Error(await failure.innerText());
+    const submitted = new URL((await receipt.getAttribute('href')) ?? '', page.url());
 
     enter('Read the exact current reply from the native conversation');
     const matchesReply = (post: Json) =>
@@ -703,7 +734,19 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
       typeof reply.sha256 !== 'string'
     )
       throw new Error(`Expected one new native reply to the opening post (HTTP ${posts.status})`);
-    await page.locator(`[id="post-${reply.id}"]`).getByText(text, { exact: true }).waitFor({ state: 'visible' });
+    if (
+      submitted.origin !== ctx.stack.web ||
+      openedThread.exec(submitted.pathname)?.[1] !== threadId ||
+      submitted.searchParams.get('post') !== reply.id ||
+      submitted.hash !== `#post-${reply.id}`
+    )
+      throw new Error('The mounted receipt did not link to the submitted reply in this conversation');
+    const sentBody = page.locator(`#post-${reply.id} [data-slot="document-body"]`);
+    await sentBody.getByText(text, { exact: true }).waitFor({ state: 'visible' });
+    await sentBody.locator('blockquote').getByText(body, { exact: true }).waitFor({ state: 'visible' });
+    const citation = new URL(`/en/posts/${openingPostId}/revisions/${openingRevisionId}`, ctx.stack.web).href;
+    if ((await sentBody.getByRole('link', { name: citation, exact: true }).getAttribute('href')) !== citation)
+      throw new Error('The reply did not cite the exact opening revision');
 
     enter('Read the immutable native reply revision');
     const replyHistory = await kernel(ctx.stack, 'GET', `/v1/posts/${reply.id}/revisions/${reply.revisionId}`);
