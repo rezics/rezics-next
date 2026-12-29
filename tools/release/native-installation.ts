@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  accountInstallationEntry,
   authWorkflowStartupInputs,
   serviceInstallerSelection,
 } from '../../services/kernel/scripts/installation-inputs.ts';
@@ -49,6 +50,7 @@ export function nativeInstallationInputs(root = repository) {
     },
     Auth: {
       sql: sql('Auth'),
+      entry: digest(accountInstallationEntry),
       installer: auth,
       startup: { sdk, sources: migrationFingerprint(authWorkflowStartupInputs, root) },
     },

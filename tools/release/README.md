@@ -58,6 +58,9 @@ container. The [image](Dockerfile) loads the offline project, query entries and 
 `tools/release/analysis`. Before startup, the offline step compares Main, Platform and Auth SQL paths
 and bytes, installers, selected SDK patches, Auth trigger sources and the frozen lockfile with the build
 checkout. Print those inputs with [`bun tools/release/native-installation.ts --print`](native-installation.ts).
+The Account entry migrates Platform then Auth in migration mode and loads the workflow host when
+serving. Any edit to that file changes `Auth.entry` and flags `Account installation entry` at
+publication. Review the affected mode before reusing evidence.
 Record live installation, schema dumps and workflow startup separately.
 Keep the [build context](Dockerfile.dockerignore) aligned with the native imports, data files,
 migrations and operator commands. The frozen install needs every workspace manifest and the
