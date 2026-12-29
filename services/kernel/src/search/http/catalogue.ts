@@ -1,5 +1,5 @@
 import { classifyUnavailability } from '../../access/unavailable.ts';
-import { ordinaryGuestCatalogue } from '../../access/anonymous-subject-read.ts';
+import { hasOrdinaryGuestSubjectReader } from '../../access/subject-read-observation.ts';
 import { BOOK_TOPIC_PROPERTIES, BOOK_TOPIC_SAMPLE_SIZE } from '../../semantic/book-topics.ts';
 import type { CopyWorkListOpening, CopyWorkListPresentationResult } from '../../semantic/index.ts';
 import { hasQueryAccounting, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
@@ -311,7 +311,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
         page.subjects.every((row) => row.type === 'schema:Book' && !('facts' in row) && routeOf(row.id) !== null) &&
         !hasQueryAccounting(pool) &&
         canBatchSummaryDecisions(list) &&
-        ordinaryGuestCatalogue(list.access, list.actor) &&
+        hasOrdinaryGuestSubjectReader(list.access, list.actor) &&
         Number.isSafeInteger(active.head) &&
         active.head > 0 &&
         hasVerifiedReleaseDigest(active.release, active.digest)
