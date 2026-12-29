@@ -102,10 +102,11 @@ upload. Remove that staging directory after transfer, including on failure.
 - Start at `merge-base(HEAD, dev)` or `HEAD` if no usable base exists. In the
   latter case affected-test selection runs unscoped. Keep the real HEAD, staged
   index tree and commit paths from HEAD and dev to the merge base.
-- V1 packs can cut history at older forks. If a fork becomes an extra merge
-  base, cut at a branch's first commit only if all parents precede the base.
-  Keep every comparison commit. Use the original boundary if the merge base
-  would change or the candidate cannot restore the cuts.
+- V1 packs stop at all real merge bases and can also cut older forks. If a
+  fork becomes an extra base, cut at a branch's first commit only when all
+  parents precede the comparison. Preserve every comparison commit, the
+  original set of bases and Git's selected base. Fall back to the original
+  boundary when that would change or the candidate cannot restore the cuts.
 - Keep the `rezics-native-git-snapshot-v1` marker across direct and publication
   modes. SHA-1 and SHA-256 object formats retain their own namespaces under
   `.temp/remote-check-git-cache`. Reuse immutable packs only when object format,
