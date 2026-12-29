@@ -12,13 +12,22 @@ mock both use the local Library. Choose **Device access** in the mock session fo
 Closing the window leaves the host in the tray. Choose **Open REZICS Library** to return or
 **Quit REZICS Library** to exit.
 
-To try a local game, choose **Visual novels → +** and review scan suggestions or select one executable.
-Link the installation to a REZICS Subject in Settings if you want the connection.
+Start in **Library → Resources**. Choose **Find by → Folder** and pick a checkout.
+If the folder is new, use **New resource** to name a project. Save the definition, then
+review the offered folder to link it. Revisit the folder to find the project. To share
+only a component of a larger project, follow the [repository guide](src/renderer/resources/README.md#create-and-share).
+
+Use **Library → Games** to find an installed copy or search the public Catalogue.
+**Save** gives a Catalogue game a private resource. For a game of your own, use
+**New resource** to add a Roblox page, a Minecraft instance or a particular world.
+Open **Launcher** to manage installations, play or recover saves.
 
 ## Find the relevant guide
 
 | Task                                    | Desktop behavior                                                                                                 | Terminal operations                              |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Save, share and open a project or game  | [Resources and device links](src/renderer/resources/README.md) | [CLI and assistant operations](resources.md) |
+| Pin a project or installed game         | [Workspaces](../../docs/capabilities/launcher/workspaces.md) | [Host](host.md) |
 | Organize and run a game                 | [Local library](../../docs/capabilities/launcher/library.md), [visual novels](../../docs/capabilities/launcher/README.md#visual-novels)           | [Import, link, edit and launch](games.md)        |
 | Read a REZICS shelf or sync settings    | [Online shelf](../../docs/capabilities/launcher/rezics-shelf.md), [preference sync](../../docs/capabilities/launcher/cloud-sync.md)        | [Host, credentials and device approval](host.md) |
 | Install a package or extend the Overlay | [Workbench](../../docs/capabilities/launcher/workbench.md#delivery-stages), [marketplace](../../docs/capabilities/launcher/marketplace.md) | [Packages and extensions](packages.md)           |

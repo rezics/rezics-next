@@ -21,6 +21,11 @@ A public Catalogue match is optional. Choose a personal or team destination befo
 sharing a definition. Keep a private project independent even when it links to a public
 work. Saving the link publishes nothing.
 
+In **Library → Resources** on the desktop, use **New resource** to start with a name.
+Use **Find by → Folder** to start from a checkout. Pick a location once to see what uses
+it. If you find the right project, open its target. Otherwise, keep the folder offered
+while you choose an existing project or create one. Review the device link separately.
+
 For a team project, define each repository once. Give each useful component a name and a
 location within its repository. For example, Web uses `apps/web` and Kernel uses
 `services/kernel`. Pin the exact target when sharing a task. The label can change.
@@ -31,7 +36,26 @@ You can also choose just a component folder, including one without Git. That cho
 no access to its parent. Keep local folders on the device. Sharing the project leaves each
 member in charge of their own folders, tools and worktree selection.
 
-An assistant can start in a folder and find the projects that use it. From a name it can
+## Share a destination
+
+1. On the Web, open **My Library → Resources**. On the desktop, choose the personal or
+   team library in **Resources**. Team members can read a project and choose their own
+   folders. A team owner can change its definition.
+2. To share a personal project with a team, review the project and select the team.
+   Choose each repository in the team library or detach the component. The copy has
+   its own identity. Its members never receive your device links.
+3. Open a component and copy its link. A live link follows edits. A pinned link stops
+   when the definition changes. A personal link needs the same account and a device
+   link stays in the local profile. A team link needs current membership.
+4. On another computer, open **Find by → Library link** and paste the link. Choose the
+   checkout, just that folder or a worktree. Pin the project in
+   [Workspaces](../../capabilities/launcher/workspaces.md#keep-a-project-nearby) for quick access.
+
+To find every project that uses a repository, open **See where used** on the desktop
+or **Used by** on the Web. Choose a component to go directly to it. Review the remaining
+references before deleting a repository.
+
+An [assistant](../../../apps/library/resources.md) can start in a folder and find the projects that use it. From a name it can
 find candidate locations and propose the reverse association. Review an uncertain match,
 select the desired worktree and reopen that same component. If an old path now contains a
 different checkout, locate the original or choose a replacement. Removing the association

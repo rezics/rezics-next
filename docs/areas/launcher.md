@@ -103,7 +103,8 @@ owns portable data classes. [Public scope](../products/scope.md) still governs a
 `apps/library`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
 points, lifecycle and bundled features. Reuse `packages/ui` and `packages/client` within their existing ownership.
 Auth owns device grants and renewal. Kernel Access owns account preferences, admission and account erasure.
-[Application Data](../../services/kernel/src/application-data/README.md) owns portable records.
+[Application Data](../../services/kernel/src/application-data/README.md) owns portable Launcher preferences.
+[Library](library.md#cross-device-acceptance) owns personal and team resource definitions.
 [Private files](../../services/kernel/src/private-files/README.md) owns snapshot storage and quota.
 The [distribution module](../../services/kernel/src/launcher/README.md) owns publisher admission, catalogue,
 artifact metadata and reports. Each desktop Host owns local task progress and recovery.
