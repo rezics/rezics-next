@@ -38,6 +38,9 @@ export function handbookLinks(root: string, source: string, text: string, caller
   }
   const result = new Set<string>();
   for (const { section, address } of references) if (related.has(section.block)) result.add(address);
+  // New scenarios also need the API agreement that the README links beside the existing owner.
+  if (caller.endsWith('.stories.tsx'))
+    for (const { address } of references) if (address.endsWith('#component-api-ownership')) result.add(address);
   for (const { section, address } of references) if (section.intro) result.add(address);
   return [...result];
 }
