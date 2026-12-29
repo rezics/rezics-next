@@ -22,6 +22,7 @@ const document = knowledgeExactHref('fr', id, revision, {
 const subject = '/fr/subjects/' + id + '/title';
 const list = '/fr/collections/' + id;
 const member = list + '/members/' + revision;
+const publicGallery = '/fr/atlases?scope=public&subjectId=' + id;
 const atlas = atlasPath('fr', {
   id,
   revision: 12,
@@ -54,6 +55,7 @@ test('the Worker and router reconstruct public pins without workspace fields', a
   for (const path of [
     document,
     atlas,
+    publicGallery,
     chapter,
     chapter + '&start=chapter',
     '/fr/cite?source=' + id,
@@ -95,6 +97,30 @@ test('the Worker and router reconstruct public pins without workspace fields', a
   const own = new URL(document + '&returnTo=local#local', research.entry.origin);
   expect(productLink(own, research)).toBe(own.href);
   expect(productLink(input, undefined)).toBe(input.href);
+});
+
+test('Search can open an exact ISBN and Create can open either blank Studio form on Main', async () => {
+  const search: ProductSite = {
+    entry: { origin: 'https://search.example.test', mode: 'site', product: 'search' },
+    website,
+  };
+  const lookup = '/fr/books?isbn=9780306406157';
+  const book = '/fr/studio?books=new';
+  const draft = '/fr/studio?section=create';
+  for (const [path, expected] of [
+    [lookup, lookup],
+    ['/fr/books?isbn=0-306-40615-2&q=private&cursor=previous', lookup],
+    [book, book],
+    [draft, draft],
+    ['/fr/studio', '/fr/studio'],
+    ['/fr/studio?postId=' + id + '&draftCursor=previous', '/fr/studio'],
+  ] as const) {
+    const destination = website + expected + '#';
+    expect(productLink(new URL(path + '#private', search.entry.origin), search)).toBe(destination);
+    const response = await request(path, search.entry);
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(destination);
+  }
 });
 
 test('List and Zone returns keep the selected occurrence without admitting an arbitrary backlink', async () => {
@@ -189,12 +215,20 @@ test('malformed exact selectors never turn into latest or partially selected res
     chapter + '&release=' + id,
     chapter + '&start=chapter&start=chapter',
     '/fr/books/' + id + '/read?view=chapter&start=chapter',
+    '/fr/books?isbn=9780306406158',
+    '/fr/books?isbn=9780306406157&%69sbn=9780306406157',
+    '/fr/studio?books=new&books=new',
+    '/fr/studio?books=new&section=create',
+    '/fr/studio?section=create&postId=' + id,
+    '/fr/studio?books=new&ownerAccount=' + id,
     '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&needs=language-language',
     chapter.slice(0, -1),
     '/fr/knowledge/new?' + new URLSearchParams({ subjectId: id, chapter, citation: document }),
     '/fr/knowledge/new?' + new URLSearchParams({ chapter: chapter + '#private' }),
     '/fr/knowledge/documents/' + id + '?blockId=private',
     atlas + '&revision=14',
+    publicGallery + '&realmId=' + revision,
+    publicGallery + '&invalid=1',
     '/fr/atlases/' + id + '?marker=door',
     '/fr/knowledge/research?' + new URLSearchParams({ evidence: '2|' + document }),
     '/fr/cite?source=private',

@@ -71,7 +71,13 @@ operation gates. Browser links to Home or another product open Main. The Worker 
 [public address checks](../src/product-entry-navigation.ts) to rebuild exits. Keep links under 32,768
 characters. Search text, comparison sides, view and requirements, a selected Cite source,
 publication and passage IDs, List occurrences, Zone visits, Atlas views and catalogue facts retain
-their native bounds. A Reader link keeps its release, chapter occurrence and exact body. A pinned
+their native bounds. An [ISBN lookup](../src/books/catalogue/README.md#discovery-and-reading) keeps one normalized ISBN-13.
+An invalid or repeated ISBN stops the exit before Books can open its ordinary landing page.
+The [Create menu](../src/shell/README.md#session-and-navigation-continuity) can open either blank
+[Studio form](../src/studio/README.md#creator-center) with `books=new` or `section=create` alone.
+Extra fields invalidate a blank start. Main checks its own session and author permissions.
+
+A Reader link keeps its release, chapter occurrence and exact body. A pinned
 chapter can request a fresh start with `start=chapter`. A new note can receive the Reader’s canonical
 chapter address without that preference. Notes can open the notebook directory, chooser or empty
 research table without naming a private notebook or file. A public notebook keeps the reviewed
@@ -85,6 +91,9 @@ Post and revision IDs together. Main checks the public reply and its link to tha
 before offering the citation. The exit carries no reply text or draft.
 A return to a configured Zone must match its ID and language. The destination checks
 current access again.
+An [Atlas gallery](../src/atlas/address.ts) can retain a Subject only under explicit public scope.
+A conflicting Realm selection invalidates that exit. [Reader-bound Search criteria](../src/search/scoped-search-session.md),
+My contributions and Realm gallery selectors stay out of public redirects.
 Private drafts, comments, revealed spoilers, session data and unrecognized parameters stay behind.
 An invalid publication pin ends the redirect instead of opening the latest revision.
 
