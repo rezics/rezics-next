@@ -1,6 +1,6 @@
 import type { HomeRealmRequest } from '../features/pages/realm-lookup';
 import { m } from '../paraglide/messages.js';
-import { getLocale, locales } from '../paraglide/runtime.js';
+import { locales } from '../paraglide/runtime.js';
 import {
   ResourcePicker,
   PickedName,
@@ -8,6 +8,7 @@ import {
   type ResourceChoice,
   type PickerSource,
 } from '../resource-picker';
+import { findRealmChoice, readPublicRealmChoices } from '../search/realm-picker-choices';
 
 type Realm = { realmId: string; title: string; address: string | null };
 export type RealmChoice = ResourceChoice<Realm>;
@@ -40,37 +41,26 @@ export function realmPickerQuery(input: string, origin: string): HomeRealmReques
   return kind !== 'id' && /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(value) ? { address: value.toLowerCase() } : null;
 }
 
+async function readMyRealmChoices(viewer: string, cursor: string | undefined, signal: AbortSignal): Promise<Page> {
+  signal.throwIfAborted();
+  const data = cursor ? { cursor } : {};
+  const { readMyRealmsPage } = await import('./my-realms-actions');
+  signal.throwIfAborted();
+  const result = await readMyRealmsPage({ data, signal });
+  signal.throwIfAborted();
+  if (!result.signedIn || result.readerOrigin?.kind !== 'session' || result.readerOrigin.subject !== viewer)
+    throw new Error('Changed Realm reader');
+  return {
+    realms: result.realms.map(({ realmId, name }) => ({ realmId, title: name, address: null })),
+    next: result.next ?? null,
+  };
+}
+
 export const nativeRealms: RealmPickerSource = {
-  async page(viewer, cursor, signal) {
-    const data = cursor ? { cursor } : {};
-    if (viewer !== null) {
-      const { readMyRealmsPage } = await import('./my-realms-actions');
-      const result = await readMyRealmsPage({ data, signal });
-      if (!result.signedIn || result.readerOrigin?.kind !== 'session' || result.readerOrigin.subject !== viewer)
-        throw new Error('Changed Realm reader');
-      return {
-        realms: result.realms.map(({ realmId, name }) => ({ realmId, title: name, address: null })),
-        next: result.next ?? null,
-      };
-    }
-    const { readRealmDiscovery } = await import('../search/realm-discovery-loader');
-    const result = await readRealmDiscovery({ data: { ...data, locale: getLocale(), sort: 'all' }, signal });
-    if (result.kind !== 'ready') throw new Error('Realm directory unavailable');
-    return {
-      realms: result.realms.map(({ realmId, name, address }) => ({ realmId, title: name, address })),
-      next: result.next,
-    };
+  page(viewer, cursor, signal) {
+    return viewer === null ? readPublicRealmChoices(cursor, signal) : readMyRealmChoices(viewer, cursor, signal);
   },
-  async find(viewer, query, signal) {
-    const { readHomeRealmChoice } = await import('../features/pages/home-queries');
-    const result = await readHomeRealmChoice({
-      data: { ...query, locale: getLocale(), ...(viewer === null ? {} : { viewer }) },
-      signal,
-    });
-    if (result.status !== 'ready') return null;
-    const { realmId, title, address } = result.realm;
-    return { realmId, title, address };
-  },
+  find: findRealmChoice,
 };
 
 function reference(realm: Realm) {
