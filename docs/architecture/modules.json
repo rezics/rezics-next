@@ -2192,7 +2192,8 @@
         "services/kernel/src/application-data/access.ts",
         "services/kernel/src/work/author-erasure-execution.ts",
         "services/kernel/src/events/relay-inputs.ts",
-        "services/kernel/src/imports/catalogue-walk.ts"
+        "services/kernel/src/imports/catalogue-walk.ts",
+        "services/kernel/src/command/time-statement.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
