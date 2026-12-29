@@ -57,6 +57,7 @@ export const CustomWorld: Story = { args: { scenario: 'world' } };
 export const PrivateFirstVisit: Story = { args: { scenario: 'offline' } };
 export const TeamAccessEnded: Story = { args: { scenario: 'withdrawn' } };
 export const PinnedRevisionChanged: Story = { args: { scenario: 'changed' } };
+export const ManualTeamAccess: Story = { args: { scenario: 'manual' } };
 export const LargerLibrary: Story = { args: { scenario: 'pages' } };
 
 export const ReturnToLastPage: Story = {
@@ -84,5 +85,22 @@ export const ReviewSecondWorld: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'View in Launcher' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Back to Library' }));
     await expect(await canvas.findByText('East marina · valley')).toBeVisible();
+  },
+};
+
+export const OwnedTeamOnNextPage: Story = {
+  args: { scenario: 'studio' },
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('combobox', { name: 'Library source' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Team' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse my teams' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    await screen.findByText('@studio');
+    await userEvent.click(screen.getByRole('button', { name: 'Choose Studio collective' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show team library' }));
+    await expect(await canvas.findByRole('button', { name: /Design systems/ })).toBeVisible();
+    await expect(canvas.getByText('@studio')).toBeVisible();
   },
 };

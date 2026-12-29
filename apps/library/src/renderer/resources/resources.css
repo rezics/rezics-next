@@ -429,3 +429,16 @@
 .resource-columns[data-blocked='true'] .resource-results {
   display: none;
 }
+
+.resource-team {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  min-width: 0;
+}
+.resource-team > :not(strong) {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}

@@ -110,7 +110,16 @@ const teamData: LibraryResource[] = [
   },
 ];
 
-export type Scenario = 'studio' | 'component' | 'repair' | 'world' | 'offline' | 'withdrawn' | 'pages' | 'changed';
+export type Scenario =
+  | 'studio'
+  | 'component'
+  | 'repair'
+  | 'world'
+  | 'offline'
+  | 'withdrawn'
+  | 'pages'
+  | 'changed'
+  | 'manual';
 export const initial: Partial<Record<Scenario, LibraryRef>> = {
   component: { scope: 'local', resourceId: id(1), targetId: id(11) },
   repair: { scope: 'local', resourceId: id(5) },
@@ -161,6 +170,7 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
     ['local', scenario === 'offline' ? [] : [...local]],
     ['personal', [...personal]],
     [team, [...teamData]],
+    ['organization:' + id(901), [teamData[2]!]],
   ]);
   if (scenario === 'pages')
     resources.get('local')!.push(
@@ -197,6 +207,19 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
     );
   }
   return {
+    async teams(cursor) {
+      if (scenario === 'manual')
+        throw new Error('Team discovery needs optional account access. You can enter the ID below.');
+      return page(
+        [
+          { id: id(901), displayName: 'Studio collective', handle: 'collective', owner: false },
+          { id: id(902), displayName: null, handle: 'rivers-and-maps', owner: true },
+          { id: id(900), displayName: 'Studio collective', handle: 'studio', owner: true },
+        ],
+        cursor,
+        2,
+      );
+    },
     async find(query) {
       return page(
         records(query.scope).filter((item) => matchesLibraryQuery(item, query)),

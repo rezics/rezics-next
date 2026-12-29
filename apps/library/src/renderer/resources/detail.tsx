@@ -16,12 +16,13 @@ import {
 } from '@rezics/ui/shadcn/dropdown-menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowLeft, ChevronRight, Copy, CopyPlus, Ellipsis, Link2, List, Pencil, RotateCw, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Failure, Pending, useCatalogueRead } from '../actions';
 import { Identifier } from '../identifier';
 import { DeviceTarget } from './device';
 import type { EditRequest } from './editor';
 import {
+  ChosenTeam,
   ResourceDialog,
   ResourceIcon,
   Source,
@@ -116,7 +117,10 @@ export function ResourceDetail(props: DetailProps) {
   const [copies, setCopies] = useState<Record<string, string | undefined>>({});
   const { scope, resourceId } = selected;
   const { data, error, pending, reload } = useCatalogueRead(
-    useCallback(() => api.get(scope, resourceId), [scope, resourceId, api, revision]),
+    useCallback(
+      () => api.get(scope, resourceId),
+      [scope, resourceId, api, revision, selected.revision, selected.targetId],
+    ),
   );
   const unavailable = !pending && (!!error || !data);
   useEffect(() => {
@@ -205,9 +209,11 @@ function ResourceContent({
     () => ({ scope, resourceId, ...(target && { targetId: target.id }), revision: resource.revision }),
     [scope, resourceId, target, resource.revision],
   );
+  const team = useContext(ChosenTeam);
+  const editable = scope !== 'organization:' + team.id || team.owner !== false;
   const actions = renderActions?.({ scope, resourceId }, resource);
   function command(mode: 'edit' | 'copy' | 'delete') {
-    edit({ mode, scope, resource });
+    edit({ mode, scope, resource, ...(targetId && { targetId }) });
   }
   function repository() {
     if (target?.repositoryId) openRepository({ scope, resourceId: target.repositoryId });
@@ -234,10 +240,12 @@ function ResourceContent({
               <Link2 />
               Copy resource link
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => command('edit')}>
-              <Pencil />
-              Edit resource
-            </DropdownMenuItem>
+            {editable && (
+              <DropdownMenuItem onClick={() => command('edit')}>
+                <Pencil />
+                Edit resource
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={() => command('copy')}>
               <CopyPlus />
               Copy to another library
@@ -248,11 +256,15 @@ function ResourceContent({
                 {actions}
               </>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => command('delete')}>
-              <Trash2 />
-              Delete resource
-            </DropdownMenuItem>
+            {editable && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => command('delete')}>
+                  <Trash2 />
+                  Delete resource
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
@@ -313,6 +325,8 @@ function ResourceContent({
             </Button>
           ))}
         </section>
+      ) : !editable ? (
+        <p className="muted">This resource has no targets yet. A team owner can add one.</p>
       ) : (
         <div className="stack">
           <p className="muted">Add a target to open a page, file, game or tool from here.</p>

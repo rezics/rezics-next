@@ -21,6 +21,7 @@ import { Failure, useAction } from '../actions';
 import { Identifier } from '../identifier';
 import {
   Destination,
+  type TeamChoice,
   ResourceDialog,
   Source,
   resourceNames,
@@ -33,7 +34,7 @@ import { TargetEditor } from './targets';
 
 export type EditRequest = { scope: LibraryScope } & (
   | { mode: 'create'; locationKind?: 'folder' | 'file' }
-  | { mode: 'edit' | 'copy' | 'delete'; resource: LibraryResource }
+  | { mode: 'edit' | 'copy' | 'delete'; resource: LibraryResource; targetId?: string }
 );
 
 function newTarget(kind: LibraryTarget['kind']): LibraryTarget {
@@ -51,11 +52,12 @@ export function ResourceEditor({
   connected: boolean;
   request: EditRequest;
   close: () => void;
-  saved: (destination: LibraryRef | null) => void;
+  saved: (destination: LibraryRef | null, team?: TeamChoice) => void;
 }) {
   const { mode } = request;
   const original = 'resource' in request ? request.resource : undefined;
   const [scope, setScope] = useState<LibraryScope | undefined>(mode === 'copy' ? undefined : request.scope);
+  const [team, setTeam] = useState<TeamChoice>();
   const [kind, setKind] = useState<LibraryResourceKind>(original?.kind ?? 'project');
   const [name, setName] = useState(original?.name ?? '');
   const [description, setDescription] = useState(original?.description ?? '');
@@ -80,7 +82,8 @@ export function ResourceEditor({
   const deleting = mode === 'delete';
   const editingExisting = mode === 'edit' || deleting;
   const from = mode === 'copy' ? request.scope : undefined;
-  function choose(next: LibraryScope) {
+  function choose(next: LibraryScope, choice?: TeamChoice) {
+    setTeam(choice);
     setScope(next);
     setUnconfirmed(targets.filter((target) => target.repositoryId).map((target) => target.id));
   }
@@ -106,7 +109,7 @@ export function ResourceEditor({
         }
       >
         <div className="resource-body">
-          <Destination from={from} connected={connected} onChoose={choose} />
+          <Destination api={api} from={from} connected={connected} onChoose={choose} />
         </div>
       </ResourceDialog>
     );
@@ -188,7 +191,12 @@ export function ResourceEditor({
       last.current = { ...change, commandId: newLibraryId() };
     }
     const receipt = await api.save(last.current);
-    if (visit.current) saved(deleting ? null : { scope: destination, resourceId: receipt.id });
+    if (!visit.current) return;
+    const retained = request.mode === 'edit' && targets.find((target) => target.id === request.targetId);
+    saved(
+      deleting ? null : { scope: destination, resourceId: receipt.id, ...(retained && { targetId: retained.id }) },
+      team,
+    );
   }
 
   const explanation = deleting ? (
@@ -202,10 +210,11 @@ export function ResourceEditor({
       ? This cannot be undone. Local files and installations stay in place.
     </>
   ) : mode === 'copy' ? (
-    <>
-      Review what you’re copying from {request.scope === 'local' ? 'this device' : scopeName(request.scope)}. Files,
-      installations and device links stay private.
-    </>
+    scope.startsWith('organization:') ? (
+      'Review what team members will see. Files, installations and device links stay private.'
+    ) : (
+      'Review the details and targets to copy. Files, installations and device links stay on this computer.'
+    )
   ) : scope === 'local' ? (
     'Private to this device. You can copy the definition to an account later.'
   ) : scope === 'personal' ? (
@@ -231,8 +240,12 @@ export function ResourceEditor({
       >
         <div className="resource-body stack">
           <div className="actions">
-            <Source scope={scope} />
-            {original && <Identifier label="Resource" value={original.id} />}
+            <Source scope={scope} choice={team} />
+            {editingExisting && original && (
+              <span className="muted">
+                Resource ID <Identifier label="Resource" value={original.id} />
+              </span>
+            )}
             {!editingExisting && (
               <Button variant="ghost" size="sm" disabled={action.pending} onClick={() => setScope(undefined)}>
                 Change destination
