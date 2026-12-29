@@ -14,6 +14,7 @@ Keep the assumptions, interrupted offers and cold starts in the comparison.
 import csv
 import math
 import sys
+from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
 
@@ -245,8 +246,8 @@ def creation_budget(arm, cost, reads, slots, target):
     >>> case = dict(profile='book-journey', seconds=10, durable_acks=800, drained=1, stable=1, wrong=0)
     >>> cpu = dict(total=90_000_000, postgres=40_000_000)
     >>> bill = creation_budget(case, cpu, 5, 6, 100)
-    >>> bill['writer_limit_ms'], bill['save_cpu_ms_per_target'], bill['pg_cut_min_pct']
-    (60.0, 10.0, 20.0)
+    >>> bill['writer_limit_ms'], bill['save_cpu_ms_per_target'], bill['pg_cut_min_pct'], bill['save_cpu_s_at_current']
+    (60.0, 10.0, 20.0, 8.0)
     >>> creation_budget(dict(case, drained=0), cpu, 5, 6, 100)['save_cpu_ms_per_target']
     ''
     """
@@ -260,7 +261,7 @@ def creation_budget(arm, cost, reads, slots, target):
     timely = arm['durable_acks'] / seconds
     row = dict(read_cores=reads, writer_slots=slots, target_creates_s=target, timely_creates_s=round(timely, 3),
                paid_cores=round(total, 4), paid_pg_cores=round(pg, 4), writer_limit_ms=round(slots * 1000 / target, 3),
-               save_cpu_ms_per_target='', pg_cut_min_pct='', unpriced='')
+               save_cpu_ms_per_target='', save_cpu_s_at_current='', pg_cut_min_pct='', unpriced='')
     if not arm['drained'] or not arm['stable'] or arm['wrong']:
         row['unpriced'] = 'incomplete drain, unstable or incorrect result'
     elif timely <= 0:
@@ -270,6 +271,7 @@ def creation_budget(arm, cost, reads, slots, target):
     else:
         gap = (total - reads) * max(0, target / timely - 1)
         row['save_cpu_ms_per_target'] = round(1000 * gap / target, 3)
+        row['save_cpu_s_at_current'] = round(gap * arm['durable_acks'] / target, 3)
         row['pg_cut_min_pct'] = round(100 * gap / (pg + gap), 2) if gap else 0
     return row
 
@@ -334,6 +336,72 @@ def reduce_arm(name, path, resource_report=False, role_report=False, budget=None
     return start, row
 
 
+def create_window(lane, steps, seconds, target):
+    """How soon did completed failures alone rule out the requested rate?
+
+    A finish at 1,000 ms belongs to the next interval. Until close, even a
+    known late success is still a possible on-time response in this bound.
+
+    >>> def buckets(*numbers):
+    ...     bins = {str(n): dict(finished=numbers.count(n)) for n in numbers}
+    ...     return dict(count=len(numbers), intervals100ms=bins)
+    >>> lane = dict(successful=2, failed=2, successfulInWindow=1, successfulAfterWindow=1)
+    >>> steps = {'create/201//true': buckets(3, 10), 'create/503/overloaded/false': buckets(5, 8)}
+    >>> create_window(lane, steps, 1, 5)['create_target_lost_by_ms']
+    0
+    >>> create_window(lane, steps, 1, 3)
+    {'create_failed_before_close': 2, 'create_target_lost_by_ms': 900}
+    >>> create_window(lane, steps, 1, 2)['create_target_lost_by_ms']
+    1000
+    >>> create_window(lane, steps, 1, 1)['create_target_lost_by_ms']
+    ''
+    >>> create_window(lane, {**steps, 'create/201//true': buckets(3, 9)}, 1, 3)
+    Traceback (most recent call last):
+        ...
+    ValueError: Create completions disagree with the issuer
+    """
+    failures = {}
+    timely = late = 0
+    for key, group in steps.items():
+        if not key.startswith('create/'):
+            continue
+        correct = key == 'create/201//true'
+        if not correct and not key.endswith('/false'):
+            raise ValueError('Unknown Create outcome')
+        finished = 0
+        for bucket, row in group['intervals100ms'].items():
+            i, count = int(bucket), row['finished']
+            if i < 0 or str(i) != bucket or type(count) is not int or count < 0:
+                raise ValueError('Invalid Create interval')
+            finished += count
+            if not correct:
+                failures[i] = failures.get(i, 0) + count
+            elif i < seconds * 10:
+                timely += count
+            else:
+                late += count
+        if type(group['count']) is not int or finished != group['count']:
+            raise ValueError('Incomplete Create intervals')
+    failed = sum(failures.values())
+    if (timely != lane['successfulInWindow'] or late != lane['successfulAfterWindow']
+            or timely + late != lane['successful'] or failed != lane['failed']):
+        raise ValueError('Create completions disagree with the issuer')
+
+    required = math.ceil(Decimal(str(target)) * seconds)
+    possible = timely + late + failed
+    lost = 0 if possible < required else ''
+    closed = 0
+    for i, count in sorted(failures.items()):
+        if i >= seconds * 10:
+            break
+        closed += count
+        if lost == '' and possible - closed < required:
+            lost = (i + 1) * 100
+    if lost == '' and timely < required:
+        lost = seconds * 1000
+    return dict(create_failed_before_close=closed, create_target_lost_by_ms=lost)
+
+
 class Offer(NamedTuple):
     start: int
     finish: int
@@ -345,9 +413,10 @@ class Offer(NamedTuple):
     settings: tuple
     reads: tuple
     issue: str
+    window: dict
 
 
-def measured_offer(name, path):
+def measured_offer(name, path, target):
     start, arm = score(name, path)
     proof, report = read(path / 'proof.json'), read(path / 'report.json')
     usage = read(path / 'samples.json')
@@ -395,13 +464,19 @@ def measured_offer(name, path):
         issue = 'failed reads'
     elif not mixed and (arm['births'] or proof['status'] != 0):
         issue = 'invalid read control'
+    # Keep older captures priceable without inventing a failure clock.
+    window = dict(create_failed_before_close='', create_target_lost_by_ms='')
+    if mixed and not issue and (path / 'steps.json').is_file():
+        window = create_window(report['operations']['create'], read(path / 'steps.json'), arm['seconds'], target)
     return Offer(start, finish, int(proof['run'], 16), arm, cpu, seats,
-                 placement[0] if placement else 'unknown', settings, reads, issue)
+                 placement[0] if placement else 'unknown', settings, reads, issue, window)
 
 
 def controlled_budgets(name, paths, target):
     """Keep both flanking estimates. Cold starts and earlier writes can move the read price."""
-    offers = sorted((measured_offer(name, path) for path in paths), key=lambda p: p.start)
+    if not math.isfinite(target) or target <= 0:
+        raise ValueError('Provide a positive target creates/s')
+    offers = sorted((measured_offer(name, path, target) for path in paths), key=lambda p: p.start)
     if len(offers) < 3 or [p.arm['profile'] for p in offers] != (
             ['book-reads'] + ['book-journey'] * (len(offers) - 2) + ['book-reads']):
         raise ValueError('Expected a read control before and after the mixed offers')
@@ -419,10 +494,10 @@ def controlled_budgets(name, paths, target):
             cores = control.cpu['total'] / (control.arm['seconds'] * 1_000_000)
             price = creation_budget(mixed.arm, mixed.cpu, cores, mixed.seats, target)
             if reason:
-                price.update(save_cpu_ms_per_target='', pg_cut_min_pct='', unpriced=reason)
+                price.update(save_cpu_ms_per_target='', save_cpu_s_at_current='', pg_cut_min_pct='', unpriced=reason)
             yield number, dict(series=name, control=index, placement=mixed.placement,
                                control_late=control.arm['late'], failed=mixed.arm['failed'],
-                               late=mixed.arm['late'], **price)
+                               late=mixed.arm['late'], **mixed.window, **price)
 
 
 def main(inputs):

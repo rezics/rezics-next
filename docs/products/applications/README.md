@@ -31,9 +31,9 @@ Development targets below describe where to investigate a task.
 
 ## Library on your devices
 
-[REZICS Library](library.md) brings personal and team resources together with the files,
-tools and games available on this device. Open a project component, locate its checkout
-or continue into [Launcher](launcher.md) for an installation. [Bindings](../../architecture/library.md)
+In [REZICS Library](library.md), open a team project, locate a checkout or play a game
+from the same grid or list. [Device bindings](../../architecture/library.md) let each computer
+use its own folders. [Launcher](launcher.md) handles installations and play inside Library.
 
 ## Games and desktop tools
 

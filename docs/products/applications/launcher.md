@@ -10,21 +10,22 @@ can still require its own downloads, licence or sign-in.
 
 ## Set up this computer
 
-- In **Games**, add an installation. Check the executable, working directory and
-  save folders. If you have two versions, select the right installation before you
-  play or restore a backup. For Minecraft Java, check the game version, loader, mods
-  and pack dependencies together. Microsoft authorization is separate.
-- In **Games → Servers**, add an address or find a server in REZICS or an extension list.
+- In **Library**, choose **Import a game** from the **All** or **Games** workspace.
+  Check the executable, working directory and save folders. If you have two versions,
+  select the right installation before you play or restore a backup. For Minecraft Java,
+  check the game version, loader, mods and pack dependencies together. Microsoft
+  authorization is separate.
+- Choose **Servers** to add an address or find a server in REZICS or an extension list.
   Select **View** to copy the address or [join with Minecraft Java](../../capabilities/launcher/game-servers.md#check-or-join).
 - For a visual novel, open **Reading journal** to record routes, notes and a rating.
   Each installation keeps its own journal. Anyone with access to the local profile
   can read the files.
-- In **Work**, use **Add → Add tool** to save a shortcut to an installed application.
-  You can put games and tools in a workspace of your own.
+- Use **Add to library → Add tool** to save a shortcut to an installed application.
+  Choose **Workspaces** in the item's menu to put it beside the games you play.
 
 ## Recover a moved local game
 
-1. In **Games → Library**, search for the title, platform, Steam AppID or installation ID.
+1. In **Library**, choose **All** and search for the title, platform, Steam AppID or installation ID.
    Try `Steam 12345` to narrow a numeric search. Two copies can share a title, a Subject
    and even an AppID. Compare their short IDs and last played dates, then check the old
    paths in **Overview**. If you archived the copy, restore it from **Archived instances**
@@ -64,9 +65,10 @@ permissions. A browser can be signed in to a different account.
 - **REZICS online → Assets** lists saved creative assets, versions, packages and releases.
   [Copy a local file into a project](../../capabilities/launcher/library-sources.md#my-assets)
   from a specific version or release. Review the file's licence separately.
-- **REZICS online → Library sources → Games I own** shows [Library](../personal/library.md)
-  records by platform, including games missing from this computer. **Installed only**
-  matches by Subject. Installing a game creates no asset in [Inventory](../economy/inventory.md).
+- In **Library**, choose **Add to library → Find a game → Games I own** to browse
+  [your games by platform](../../capabilities/launcher/library-sources.md#games-i-own).
+  **Installed only** matches by Subject. Manage [saved sources](../../capabilities/launcher/library-sources.md#choose-and-read-sources)
+  in **REZICS online**. Installing a game creates no asset in [Inventory](../economy/inventory.md).
 - Export completed runs for [Footprints](../personal/footprints.md), or use **Activity → Local runs**.
   On a shared computer, select only your runs. Choose **Queue private upload**, check
   the destination and choose **Send now**. Recording, signing in and reconnecting

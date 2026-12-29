@@ -15,7 +15,6 @@ import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { languageRanges } from '@rezics/definitions';
 import { readLabelListFacts } from './collection-list-facts.ts';
-import { listFacts } from './shelf-schemas.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import { createPersonalLabelCommands } from './label-commands.ts';
@@ -25,7 +24,7 @@ import { createLabelConsolidationReview, LABEL_CONSOLIDATION_REVIEW_LIMITS } fro
 import { createLabelConsolidationCommands } from './label-consolidation.ts';
 import { LABEL_CONSOLIDATION_SUBJECT_BINDING } from './label-consolidation-subject.ts';
 import { libraryEntryTileSchema } from './library-entry-tiles.ts';
-import { fullView, subjectFields, viewQuery } from './views.ts';
+import { fullView, listFactsSchema, subjectFields, viewQuery } from './views.ts';
 import { normalizePersonalLabelName, normalizePersonalLabelPrefix } from './label-store.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -65,7 +64,7 @@ function assignmentPage() {
               {
                 ...assignmentFields,
                 ...t.Required(t.Object(subjectFields())).properties,
-                facts: listFacts(),
+                facts: t.Optional(listFactsSchema()),
                 libraryEntry: t.Union([libraryEntryTileSchema(), t.Null()]),
               },
               closed,

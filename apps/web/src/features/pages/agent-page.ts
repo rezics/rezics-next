@@ -1,7 +1,7 @@
 import { isView } from '@rezics/composition';
 import type { CoverSummary } from '@rezics/ui/cover';
 import { validVariant } from '../../media/cover-src';
-import { publicCardImage, type PublicCardImage } from '../../media/public-card';
+import { projectCoverMetadata, type PublicCardImage } from '../../media/cover-metadata';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { originalLanguage } from '../../subject/language';
 import { pageHead, type PagePaths } from '../../shell/head';
@@ -65,7 +65,7 @@ function coverImage(summary: unknown, alt: string): CardImage | undefined {
           validVariant(`${variant.format}-${variant.width}`),
       )
     : [];
-  const image = publicCardImage({ ...summary, variants } as CoverSummary, alt);
+  const image = projectCoverMetadata({ ...summary, variants } as CoverSummary, { alt })?.image;
   if (!image) return;
   // Divide before scaling so large finite source dimensions can still describe a usable ratio.
   const height = Math.max(1, Math.round((summary.height / summary.width) * image.width));

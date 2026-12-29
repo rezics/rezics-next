@@ -5,10 +5,12 @@
 Use a selected work’s current evidence when preparing cards for Search or recommendations for Home. Preserve the relevant release and candidate identity through final disclosure.
 
 `readListPresentationFacts({pool,access,actor,routeKey,deadline}, originals, {languages}?)`, exported
-from `semantic/list-presentation.ts` and `semantic/index.ts`, returns an original-keyed Map of
-`{id, facts: Record<string, Fact[]>} | null`. `Fact` is the existing `search/hits.ts` union. The server
-supplies the trusted 32-byte route key. More than 100 **raw** originals, including duplicates, is
-rejected before I/O. Invalid/unknown originals and independently undisclosed originals or terminals
+from `semantic/list-presentation.ts` and `semantic/index.ts`, returns a `CopyWorkListPresentationResult`
+keyed by original ID. Each visible result carries the terminal ID and a record of `CopyWorkListFact` arrays.
+Library and Search share the [schema for each disclosed value](../contract/summaries.ts).
+
+The server supplies the trusted 32-byte route key. The reader rejects more than 100 **raw** originals
+before I/O, counting duplicates. Invalid, unknown or independently undisclosed originals or terminals
 produce null. A visible subject with complete evidence and no selected representable values produces
 `facts: {}`. Missing or changed native identity/source proof produces `semantic_not_ready` (503);
 the existing deadline classification remains `deadline_exceeded` at HTTP boundaries.
