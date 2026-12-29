@@ -23,11 +23,16 @@ repairs can run up to four independently bounded repair steps per delivery befor
 The same four-turn limit applies to ordinary population with an active Subject alias.
 A marked Type facet can keep the same lease within those four turns once the adopted
 prepared Subject has committed a verified nonterminal page for its original execution.
-Each turn reopens custody and rechecks the physical target. An empty nonterminal page
-can commit its intent and frontier together under the original work and settlement
-comparisons when the extra input key leaves the final custody and release reserve
-intact. A saved intent still needs independent replay. Terminal closure, winner
-verification and receiver acknowledgement retain their own checks.
+Each turn reopens custody and rechecks the physical target.
+
+For a marked Type facet or an adopted unparented Suggest PIT, a verified empty
+nonterminal page can [commit its intent and frontier together](../public-filter-custody-repair-save.sql)
+under the original work and settlement comparisons. Suggest requires the joined native
+maintenance execution starting at its original covered cut, no hit rows or staged effects,
+and fresh closing custody and physical checks. This saves one separate insert and its
+returned intent per eligible page. Charge the extra lock key and keep the final custody
+and release reserve intact. A saved intent still needs independent replay. Terminal
+closure, winner verification and receiver acknowledgement retain their own checks.
 
 A cold Subject publication, prepared enrollment, statement repair or unparented Suggest
 capture can run up to 64 turns. After four, twice the longest turn must still fit in
