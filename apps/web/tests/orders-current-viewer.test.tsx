@@ -618,27 +618,27 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
   const { mappedEntitlement, fixedEditionTerms } = await import('../src/kernel/fake/entitlements');
   const { OrderPage } = await import('../src/checkout/order-page');
   const { subjectCover } = await import('../src/checkout/subject-cover');
-  const { purchaseHistorySearch } = await import('../src/checkout/purchase-return');
+  const { parseSearch, stringifySearch } = await import('../src/router-search');
+  const { Route: Orders } = await import('../src/routes/orders/index');
+  const { Route: Receipt } = await import('../src/routes/orders/$id');
+  const { Route: Benefits } = await import('../src/routes/entitlements/index');
+  const { Route: Benefit } = await import('../src/routes/entitlements/$id');
   const { EditionRoute } = await import('../src/content-editions/edition-route');
   const { fromPlainText } = await import('@rezics/document');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { checkoutCurrentVisit } = await import('../src/session/index');
   const visit = new BuyerHistoryVisit(checkoutCurrentVisit(client));
   const rootRoute = createRootRoute();
-  const search = (value: Record<string, unknown>) => ({
-    ...purchaseHistorySearch(value),
-    cursor: typeof value.cursor === 'string' ? value.cursor : undefined,
-  });
   const ordersRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: 'orders',
-    validateSearch: search,
+    validateSearch: Orders.options.validateSearch!,
     component: () => <OrdersCurrent initial={null} search={ordersRoute.useSearch()} locale="en" />,
   });
   const receiptRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: 'orders/$id',
-    validateSearch: search,
+    validateSearch: Receipt.options.validateSearch!,
     component: () => (
       <OrderPage
         history={receiptRoute.useSearch()}
@@ -654,24 +654,27 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
   const benefitsRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: 'entitlements',
-    validateSearch: search,
-    component: () => (
-      <EntitlementsCurrent
-        locale="en"
-        cursor={benefitsRoute.useSearch().cursor}
-        history={benefitsRoute.useSearch()}
-        initial={{
-          sessionSubject: null,
-          requested: { kind: 'list', locale: 'en', cursor: null },
-          page: { kind: 'preparing' },
-        }}
-      />
-    ),
+    validateSearch: Benefits.options.validateSearch!,
+    component: () => {
+      const search = benefitsRoute.useSearch();
+      return (
+        <EntitlementsCurrent
+          locale="en"
+          cursor={search.address.kind === 'list' ? search.address.cursor : undefined}
+          history={search}
+          initial={{
+            sessionSubject: null,
+            requested: { kind: 'list', locale: 'en', cursor: null },
+            page: { kind: 'preparing' },
+          }}
+        />
+      );
+    },
   });
   const benefitRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: 'entitlements/$id',
-    validateSearch: search,
+    validateSearch: Benefit.options.validateSearch!,
     component: () => (
       <EntitlementCurrent
         locale="en"
@@ -711,6 +714,8 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
     routeTree: rootRoute.addChildren([ordersRoute, receiptRoute, benefitsRoute, benefitRoute, editionRoute]),
     context: { queryClient: client, buyerHistory: visit },
     history: createMemoryHistory({ initialEntries: ['/en/orders'] }),
+    parseSearch,
+    stringifySearch,
     defaultPendingMs: 0,
     defaultPendingMinMs: 0,
     defaultPreload: false,
@@ -876,6 +881,23 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
     await act(async () => router.navigate({ href: '/en/orders?cursor=direct-later' }));
     await tick();
     expect(visit.windows.window('orders').previous).toBeUndefined();
+
+    // A repeated optional position must not strand an admitted reader or erase the other list's position.
+    const query = '?ordersCursor=one&ordersCursor=two&entitlementsCursor=e1%2F%2B%3F%3D';
+    const receipt = (hint: string) =>
+      router.matchRoutes(`/orders/${order('A').id}`, parseSearch(`${query}&checkout=${hint}`)).at(-1)!.search;
+    expect(receipt('success').checkout).toBe('success');
+    expect(receipt('canceled').checkout).toBe('canceled');
+    const repeated = receipt('success&checkout=canceled');
+    expect(repeated.checkout).toBeUndefined();
+    expect(repeated.ordersCursor).toBeUndefined();
+    expect(repeated.entitlementsCursor).toBe('e1/+?=');
+    await act(async () => router.navigate({ href: `/en/entitlements/${mappedEntitlement.id}${query}` }));
+    await tick();
+    await click(m.benefit_open_reader());
+    await click(m.content_edition_return_entitlement());
+    expect(router.state.location.pathname).toBe(`/entitlements/${mappedEntitlement.id}`);
+    expect(router.state.location.searchStr).toBe('?entitlementsCursor=e1%2F%2B%3F%3D');
   } finally {
     await act(async () => root.unmount());
     stop();
