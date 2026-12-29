@@ -19,12 +19,11 @@ import { type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } 
 import { ChevronDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Reader } from '../../../subject/reader';
-import { ExactEditionLink } from '../../pages/cover-list';
 import { workQuantity } from '../../pages/work-quantity';
 import { ReadingDate } from '../../pages/reading-date';
 import { RecordedBookLength } from '../../pages/recorded-book-length';
 import { CandidateValue } from '../../pages/scalar-value';
-import { fieldLabel, pageText } from '../../pages/shared';
+import { fieldLabel, pageText, PlainLink } from '../../pages/shared';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { subjectTabs } from '../../pages/views';
 import { subjectPageQuery } from '../../pages/subject-queries';
@@ -144,9 +143,9 @@ function editionColumn(
     <div className="min-w-0">
       <h3 lang={label?.lang} className="break-words font-medium">
         {current ? (
-          <ExactEditionLink href={href} className={literaryStyle.link}>
+          <PlainLink href={href} className={literaryStyle.link}>
             {title}
-          </ExactEditionLink>
+          </PlainLink>
         ) : (
           title
         )}
@@ -236,7 +235,7 @@ function editionColumn(
                             related={body.related}
                             scope={translator}
                             locale={locale}
-                            link={ExactEditionLink}
+                            link={PlainLink}
                           />
                         ) : property === 'schema:datePublished' &&
                           statement.property.data_type === 'time' &&
@@ -244,12 +243,7 @@ function editionColumn(
                           <ReadingDate value={statement.value.content} locale={locale} />
                         ) : (
                           (workQuantity(statement, locale) ?? (
-                            <CandidateValue
-                              snak={statement}
-                              locale={locale}
-                              related={body.related}
-                              link={ExactEditionLink}
-                            />
+                            <CandidateValue snak={statement} locale={locale} related={body.related} />
                           ))
                         )}
                       </div>
