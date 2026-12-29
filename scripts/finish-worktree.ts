@@ -13,7 +13,10 @@ import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './archite
 import { reviewPublishedImports } from './architecture.ts';
 import { publishedAcceptanceAdvice } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
-import { serviceInstallerSelection } from '../services/kernel/scripts/installation-inputs.ts';
+import {
+  authWorkflowStartupInputs,
+  serviceInstallerSelection,
+} from '../services/kernel/scripts/installation-inputs.ts';
 import { parseSharedMigrations } from '../services/kernel/scripts/migration-versions.ts';
 
 const dev = 'refs/heads/dev';
@@ -89,7 +92,7 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout;
 }
 
-/** SQL versions omit the DBOS schema. Only the selected SDK patch affects that installation. */
+/** SQL versions omit the SDK's schema and the triggers Auth installs after launch. */
 export function publishedInstallerChanges(root: string, base: string, tip: string, files: Set<string>): string[] {
   const review = new Set<string>();
   if (files.has('services/kernel/scripts/migration-versions.ts')) review.add('Platform shared selection');
@@ -116,6 +119,7 @@ export function publishedInstallerChanges(root: string, base: string, tip: strin
     if (before.dbos !== after.dbos || before.patch !== after.patch || (after.patch && files.has(after.patch)))
       review.add(service === 'kernel' ? migration : 'Auth DBOS startup');
   }
+  if (authWorkflowStartupInputs.some((file) => files.has(file))) review.add('Auth DBOS startup');
   return [...review];
 }
 
@@ -577,7 +581,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     const edited: string[] = [];
     const sources: string[] = [];
     const migrations: [string, string][] = [];
-    const installerInputs = new Set<string>();
+    const changedFiles = new Set<string>();
     const documents: [string, string][] = [];
     try {
       const fields = git(
@@ -598,12 +602,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         if (fields[i] === 'D') removed.push(file);
         else if (file === MANIFEST_PATH || /\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
         if (file.startsWith('services/')) migrations.push([fields[i]!, file]);
-        if (
-          file === 'package.json' ||
-          file.startsWith('patches/') ||
-          /^services\/(kernel|auth)\/(package\.json|scripts\/)/.test(file)
-        )
-          installerInputs.add(file);
+        changedFiles.add(file);
         if (!file.startsWith('.temp/') && /(?:\.md|\.capabilities\.[^/]*)$/.test(file))
           documents.push([fields[i]!, file]);
       }
@@ -619,9 +618,9 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     } catch {
       console.warn('Could not identify changed migration inputs. Publication and retirement succeeded.');
     }
-    if (installerInputs.size) {
+    if (changedFiles.size) {
       try {
-        const review = publishedInstallerChanges(root, base, tip, installerInputs);
+        const review = publishedInstallerChanges(root, base, tip, changedFiles);
         if (review.length)
           console.warn(
             `Review ${review.join(', ')} at ${tip} before reusing database evidence. SQL digests omit installer changes.`,

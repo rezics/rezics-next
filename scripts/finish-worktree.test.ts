@@ -139,6 +139,16 @@ test('a patch-only publication follows the selected DBOS installer without claim
   expect(result.message).not.toContain('Auth migration');
 });
 
+test('an Auth startup trigger alone requires fresh workflow evidence', () => {
+  const f = fixture();
+  mkdirSync(join(f.work, 'services/auth/src/adapters'), { recursive: true });
+  const tip = f.commit(f.work, 'services/auth/src/adapters/request-retention.ts', 'install the request trigger');
+  const result = f.finish();
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(`Review Auth DBOS startup at ${tip}`);
+  expect(result.message).not.toContain('Auth migration');
+});
+
 test('a moved story identifies the still-cited path at publication without changing the reviewed tip', () => {
   const f = fixture();
   const old = 'apps/web/src/old.stories.tsx';
