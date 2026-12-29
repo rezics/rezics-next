@@ -39,11 +39,14 @@ proofs use full native keys. Organization history uses the unique member row key
 Erasure preserves any surviving close cursor. Current/future membership, nonterminal membership
 slots, incomplete organization closes and unfinished verification decisions retain the whole discovered page.
 
-A retired handle retains only route, normalized handle and `retired` state. Owner, transaction, reservation, hold,
-forwarding and operation fields are null. Its enabled trigger validates the permanent obligation and finished
-handle operations in the erasure transaction, then prevents updates/deletion/reallocation permanently. A
-pending/active claim, outstanding hold or published operation retains its page as `handle-consumer`; expiry never
-proves consumption.
+Erasure leaves route, spelling and `retired` on allocated handles. The trigger requires the permanent obligation
+and completed operations, then prevents changes or reuse. Pending or active claims, holds and published operations
+block the page as `handle-consumer`. Expiry alone proves no consumption.
+
+For an expired signup, [release](lifecycle-registration-release.sql) removes its exact unheld, never-former claim
+or preserves a successor. The same commit permanently spends the route and reservation UUID in
+`access.lifecycle_registration_retirement`. This replay guard contains no spelling or owner. Account cleanup
+does not delete it or reserve the spelling.
 
 Discovery invalidation follows the native producer path before its source intent is removed. Cleanup delivers an
 exact account or claim intent through the existing atomic outbox command, consuming foreign claims at the account

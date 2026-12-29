@@ -1,17 +1,19 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { createAuthService } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
 import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { createLifecycleInternals, type HandleTransition } from '../../src/access/lifecycle.ts';
+import { handleRoute as hashRoute } from '../../src/access/handle-route.ts';
+import { createLifecycleInternals, type HandleTransition, REGISTRATION_TTL_MS } from '../../src/access/lifecycle.ts';
 import { createSessionRevocationCommands } from '../../src/access/session-revocation.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
-import { capture, checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { capture, checkGrowth, openGrowthDatabase, seed, settle, type GrowthDatabase } from '../support/growth.ts';
 import { GrowthBoundError } from '../support/growth-bound.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { SEED_BATCH_ROW_LIMIT } from '../support/growth-seed-batches.ts';
+import { derivedId, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 
 const SCALES = [4, 16, 64] as const;
 const ROWS_PER_SCALE = 500;
@@ -24,27 +26,20 @@ const PLATFORM_GOVERNANCE_ROLE = 'platform.governance';
 const AUTH_CLIENT = 'growth-revocation-client';
 const GLOBAL_ID = PLATFORM_RESOURCE.id;
 const GROWTH_ACCESS_ACTIONS = new Map([['account:suspend', { anonymous: false }]]);
-const HANDLE_CLAIM_COUNT = 128;
-const RUNS_PER_SCALE = 4;
 
 let db: GrowthDatabase;
-let authPool: Pool;
-let authService: Awaited<ReturnType<typeof createAuthService>>;
-let access: ReturnType<typeof admittedAccess>;
-let revocation: ReturnType<typeof createSessionRevocationCommands>;
-let governorId: string;
 
-function hashRoute(handle: string): number {
-  return createHash('sha256').update(handle).digest().readUInt16BE(0);
-}
-
-function handlesForRoute(route: number, count: number, prefix: string): string[] {
-  const result: string[] = [];
-  for (let candidate = 0; result.length < count; candidate++) {
-    const handle = `${prefix}${candidate.toString(36)}`;
-    if (hashRoute(handle) === route) result.push(handle);
-  }
-  return result;
+// Generate only the selected case's inputs, outside the measured operation.
+function handlesForRoute(route: number, prefix: string) {
+  let candidate = 0;
+  return () => {
+    const limit = candidate + 32 * 65_536;
+    while (candidate < limit) {
+      const handle = `${prefix}${(candidate++).toString(36)}`;
+      if (hashRoute(handle) === route) return handle;
+    }
+    throw new Error(`Could not find another ${prefix} handle on route ${route}`);
+  };
 }
 
 function partition(route: number): number {
@@ -150,9 +145,9 @@ async function insertReceiptHistory(
   );
 }
 
-async function insertAuthUsers(database: GrowthDatabase, ids: readonly string[]): Promise<void> {
+async function insertAuthUsers(authPool: Pool, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
-  await database.admin.query(
+  await authPool.query(
     `INSERT INTO "user" (id, name, email, "emailVerified")
      SELECT id, '', NULL, false FROM unnest($1::text[]) AS rows(id)`,
     [ids],
@@ -160,11 +155,11 @@ async function insertAuthUsers(database: GrowthDatabase, ids: readonly string[])
 }
 
 async function insertAuthSessions(
-  database: GrowthDatabase,
+  authPool: Pool,
   rows: readonly { readonly ownerId: string; readonly sessionId: string; readonly token: string }[],
 ): Promise<void> {
   if (rows.length === 0) return;
-  await database.admin.query(
+  const inserted = await authPool.query(
     `INSERT INTO session
        (id, "expiresAt", token, "updatedAt", "userId", "clientId", "grantedScope",
         "authnEpoch", "authTime", "authMethods")
@@ -178,6 +173,7 @@ async function insertAuthSessions(
       AUTH_CLIENT,
     ],
   );
+  expect(inserted.rowCount).toBe(rows.length);
 }
 
 function sessionRows(accountId: string, count: number, prefix: string) {
@@ -188,7 +184,13 @@ function sessionRows(accountId: string, count: number, prefix: string) {
   }));
 }
 
-async function seedSessionHistory(database: GrowthDatabase, scale: number, previous: number): Promise<void> {
+async function seedSessionHistory(
+  database: GrowthDatabase,
+  authPool: Pool,
+  governorId: string,
+  scale: number,
+  previous: number,
+): Promise<void> {
   const historyRows = ROWS_PER_SCALE * (scale - previous);
   const hotIds = Array.from({ length: Math.ceil(historyRows / 2) }, () => newId(HOT_ACCOUNT_ROUTE));
   const otherIds = Array.from({ length: Math.floor(historyRows / 2) }, () => newId(OTHER_ACCOUNT_ROUTE));
@@ -197,38 +199,41 @@ async function seedSessionHistory(database: GrowthDatabase, scale: number, previ
     database,
     historyIds.map((accountId) => ({ accountId })),
   );
-  await insertAuthUsers(database, historyIds);
-  await insertAuthSessions(
-    database,
-    historyIds.map((ownerId, index) => ({
-      ownerId,
-      sessionId: `history-session-${ownerId}`,
-      token: `history-token-${ownerId}`,
-    })),
-  );
+  // Auth's erasure guard holds one transaction lock per owner until each INSERT commits.
+  for (let offset = 0; offset < historyIds.length; offset += SEED_BATCH_ROW_LIMIT) {
+    const batch = historyIds.slice(offset, offset + SEED_BATCH_ROW_LIMIT);
+    await insertAuthUsers(authPool, batch);
+    await insertAuthSessions(
+      authPool,
+      batch.map((ownerId) => ({
+        ownerId,
+        sessionId: `history-session-${ownerId}`,
+        token: `history-token-${ownerId}`,
+      })),
+    );
+  }
 
-  const grantIds = [...hotIds, ...otherIds];
-  const grantTransactions = grantIds.map((id) => newId(routeOf(id)!));
+  const grantTransactions = historyIds.map((id) => newId(routeOf(id)!));
   await database.admin.query(
     `INSERT INTO access.resource_role_grant
        (route, resource_id, subject_kind, subject_id, subject_role, grant_role, valid, transaction_id)
      SELECT 0, $1::uuid, 'identity', subject_id, '', $2, '(,)'::tstzrange, transaction_id
      FROM unnest($3::uuid[], $4::uuid[]) AS rows(subject_id, transaction_id)`,
-    [GLOBAL_ID, PLATFORM_GOVERNANCE_ROLE, grantIds, grantTransactions],
+    [GLOBAL_ID, PLATFORM_GOVERNANCE_ROLE, historyIds, grantTransactions],
   );
   await database.admin.query(
     `INSERT INTO access.resource_grant
        (route, resource_id, subject_id, subject_role, action, valid, transaction_id)
      SELECT 0, $1::uuid, subject_id, '', 'account:suspend', '(,)'::tstzrange, transaction_id
      FROM unnest($2::uuid[], $3::uuid[]) AS rows(subject_id, transaction_id)`,
-    [GLOBAL_ID, grantIds, grantTransactions],
+    [GLOBAL_ID, historyIds, grantTransactions],
   );
   await database.admin.query(
     `INSERT INTO access.resource_denial
        (route, resource_id, subject_id, subject_role, action, reason, valid, transaction_id)
      SELECT 0, $1::uuid, subject_id, '', 'account:suspend', 'resource', '(,)'::tstzrange, transaction_id
      FROM unnest($2::uuid[], $3::uuid[]) AS rows(subject_id, transaction_id)`,
-    [GLOBAL_ID, grantIds, grantTransactions],
+    [GLOBAL_ID, historyIds, grantTransactions],
   );
 
   const receipts = historyIds.map((principalId, index) => ({
@@ -238,48 +243,14 @@ async function seedSessionHistory(database: GrowthDatabase, scale: number, previ
     key: `history-revocation-${principalId}`,
   }));
   await insertReceiptHistory(database, receipts);
-
-  const targets = Array.from({ length: RUNS_PER_SCALE }, () => newId(HOT_ACCOUNT_ROUTE));
-  await insertAccounts(
-    database,
-    targets.map((accountId) => ({ accountId })),
-  );
-  await insertAuthUsers(database, targets);
-  await insertAuthSessions(
-    database,
-    targets.flatMap((accountId, index) => sessionRows(accountId, 3, `target-${scale}-${index}-${accountId}`)),
-  );
-  for (const [offset, accountId] of targets.entries()) targetAccounts.set(nextSessionRepetition + offset, accountId);
-  nextSessionRepetition += RUNS_PER_SCALE;
 }
 
-let nextSessionRepetition = 0;
-const targetAccounts = new Map<number, string>();
-
-async function seedSessionTarget(database: GrowthDatabase, prefix: string): Promise<string> {
+async function seedSessionTarget(database: GrowthDatabase, authPool: Pool, prefix: string): Promise<string> {
   const accountId = newId(HOT_ACCOUNT_ROUTE);
   await insertAccounts(database, [{ accountId }]);
-  await insertAuthUsers(database, [accountId]);
-  await insertAuthSessions(database, sessionRows(accountId, 3, `${prefix}-${accountId}`));
+  await insertAuthUsers(authPool, [accountId]);
+  await insertAuthSessions(authPool, sessionRows(accountId, 3, `${prefix}-${accountId}`));
   return accountId;
-}
-
-function sessionContext() {
-  return { pool: db.pool, deadline: Date.now() + 30_000 };
-}
-
-async function revokeOne(accountId: string): Promise<void> {
-  const actor = await authenticateAccount(access, sessionContext(), {
-    accountId: governorId,
-    clientId: AUTH_CLIENT,
-    scopes: ['account:suspend'],
-    authnEpoch: 1,
-  });
-  await revocation.revoke(
-    { actor, pool: db.pool, deadline: Date.now() + 30_000 },
-    { accountId, key: `growth-revoke-${accountId}` },
-  );
-  await authService.internal.revokeSessions(accountId);
 }
 
 async function reportExpectedGrowthFailure(
@@ -292,7 +263,7 @@ async function reportExpectedGrowthFailure(
   } catch (error) {
     if (!(error instanceof GrowthBoundError)) {
       console.error(`${name} failed outside its growth bound`, error);
-      return;
+      throw error;
     }
     const operation = await diagnose();
     const captured = await capture(db, operation);
@@ -314,8 +285,16 @@ async function reportExpectedGrowthFailure(
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
+}, 120_000);
+
+afterAll(async () => {
+  await db?.close();
+});
+
+test('Session revocation stays within its bound as receipts, accounts and session history grow', async () => {
   migrateAuth(db.url);
-  authPool = db.openPool();
+  // createAuthService installs the native role producer on this pool's leases only.
+  const authPool = db.openPool();
   const signingPair = await generateKeyPair('ES256', { extractable: true });
   const signing = { ...(await exportJWK(signingPair.privateKey)), kid: 'growth-revocation', alg: 'ES256' };
   const stub = trustedAccessPorts({
@@ -326,7 +305,7 @@ beforeAll(async () => {
       throw new Error('Provisioning is outside this growth path');
     },
   });
-  authService = await createAuthService({
+  const authService = await createAuthService({
     database: authPool,
     issuer: 'https://growth-revocation.auth.test',
     audience: 'https://growth-revocation.api.test',
@@ -334,24 +313,35 @@ beforeAll(async () => {
     signing: { activeKid: signing.kid, privateKeys: [signing] },
     trustedAccess: stub,
   });
-  await db.admin.query('INSERT INTO auth_client (client_id, first_party, scopes) VALUES ($1, true, $2::text[])', [
-    AUTH_CLIENT,
-    ['account:suspend'],
-  ]);
-  access = admittedAccess({ actions: GROWTH_ACCESS_ACTIONS });
-  revocation = createSessionRevocationCommands({ pool: db.pool, access, clock: () => new Date() });
-  governorId = newId(HOT_ACCOUNT_ROUTE);
+  await authService.internal.registerClient({ clientId: AUTH_CLIENT, firstParty: true, scopes: ['account:suspend'] });
+  const access = admittedAccess({ actions: GROWTH_ACCESS_ACTIONS });
+  const revocation = createSessionRevocationCommands({ pool: db.pool, access, clock: () => new Date() });
+  const governorId = newId(HOT_ACCOUNT_ROUTE);
   await insertAccounts(db, [{ accountId: governorId }]);
   await bootstrapGovernance(db.pool, governorId);
-  await insertAuthUsers(db, [governorId]);
-  await insertAuthSessions(db, sessionRows(governorId, 2, 'fixed-governor'));
-}, 120_000);
+  await insertAuthUsers(authPool, [governorId]);
+  await insertAuthSessions(authPool, sessionRows(governorId, 2, 'fixed-governor'));
 
-afterAll(async () => {
-  await db?.close();
-});
+  async function revokeOne(accountId: string) {
+    const actor = await authenticateAccount(
+      access,
+      { pool: db.pool, deadline: Date.now() + 30_000 },
+      {
+        accountId: governorId,
+        clientId: AUTH_CLIENT,
+        scopes: ['account:suspend'],
+        authnEpoch: 1,
+      },
+    );
+    const outcome = await revocation.revoke(
+      { actor, pool: db.pool, deadline: Date.now() + 30_000 },
+      { accountId, key: `growth-revoke-${accountId}` },
+    );
+    await authService.internal.revokeSessions(accountId);
+    return outcome;
+  }
 
-test('Session revocation stays within its bound as receipts, accounts and session history grow', async () => {
+  let target: string;
   const run = async () => {
     const report = await checkGrowth(db, {
       name: 'session revocation command and native Auth deletion',
@@ -360,14 +350,24 @@ test('Session revocation stays within its bound as receipts, accounts and sessio
       repetitions: 3,
       warmups: 1,
       async grow(database, scale, previous) {
-        await seedSessionHistory(database, scale, previous);
+        await seedSessionHistory(database, authPool, governorId, scale, previous);
+        target = await seedSessionTarget(database, authPool, `target-${scale}-warmup`);
       },
-      operation: async (_database, _scale, repetition) => revokeOne(targetAccounts.get(repetition)!),
+      async prepare(database, scale, repetition) {
+        target = await seedSessionTarget(database, authPool, `target-${scale}-${repetition}`);
+      },
+      operation: () => revokeOne(target),
+      async verify(database, _scale, _repetition, outcome) {
+        expect(outcome).toMatchObject({ replayed: false, value: { accountId: target, kind: 'fence' } });
+        const remaining = await database.admin.query('SELECT 1 FROM session WHERE "userId"=$1 LIMIT 1', [target]);
+        expect(remaining.rows).toHaveLength(0);
+      },
     });
     expect(report.samples.map(({ scale }) => scale)).toEqual([...SCALES]);
   };
   await reportExpectedGrowthFailure('session revocation command and native Auth deletion', run, async () => {
-    const accountId = await seedSessionTarget(db, 'diagnostic-session-revocation');
+    const accountId = await seedSessionTarget(db, authPool, 'diagnostic-session-revocation');
+    await settle(db);
     return () => revokeOne(accountId);
   });
 }, 300_000);
@@ -539,19 +539,6 @@ type TransitionRun = {
   readonly release: TransitionInput;
 };
 
-let transitionRepetition = 0;
-const transitionRuns = new Map<number, TransitionRun>();
-let availableHandles: string[] = [];
-let unrelatedHotHandles: string[] = [];
-let unrelatedOtherHandles: string[] = [];
-let nextHandle = 0;
-
-function freshHandle(): string {
-  const handle = availableHandles[nextHandle++];
-  if (!handle) throw new Error('Growth fixture handle pool was exhausted');
-  return handle;
-}
-
 function transitionInput(accountId: string, handle: string, currentHandle: string | null): TransitionInput {
   return {
     accountId,
@@ -577,7 +564,7 @@ function opRow(input: TransitionInput, state: 'published' | 'cancelled', oldRese
   };
 }
 
-async function seedTransitionRun(database: GrowthDatabase): Promise<TransitionRun> {
+async function seedTransitionRun(database: GrowthDatabase, freshHandle: () => string): Promise<TransitionRun> {
   const holdAccount = newId(HOT_ACCOUNT_ROUTE);
   const finalizeAccount = newId(HOT_ACCOUNT_ROUTE);
   const redirectAccount = newId(HOT_ACCOUNT_ROUTE);
@@ -729,133 +716,114 @@ async function seedTransitionRun(database: GrowthDatabase): Promise<TransitionRu
   return { hold, finalize, redirect, complete, cancel, release };
 }
 
-async function growTransitions(database: GrowthDatabase, scale: number, previous: number): Promise<void> {
-  await insertTransitionHistory(database, scale, previous);
-  const handles = Array.from({ length: RUNS_PER_SCALE }, () => seedTransitionRun(database));
-  for (const [offset, promise] of handles.entries()) transitionRuns.set(transitionRepetition + offset, await promise);
-  transitionRepetition += RUNS_PER_SCALE;
-}
-
-let expiryRepetition = 0;
-const expiryRuns = new Map<number, HandleTransition>();
-
-async function insertExpiryHistory(database: GrowthDatabase, scale: number, previous: number): Promise<void> {
-  const count = ROWS_PER_SCALE * (scale - previous);
-  const hotAccounts = Array.from({ length: Math.ceil(count / 2) }, () => newId(HOT_ACCOUNT_ROUTE));
-  const otherAccounts = Array.from({ length: Math.floor(count / 2) }, () => newId(OTHER_ACCOUNT_ROUTE));
-  const accounts = [...hotAccounts, ...otherAccounts];
-  await insertAccounts(
+async function insertExpiryHistory(
+  database: GrowthDatabase,
+  scale: number,
+  previous: number,
+  history: { hot: string[]; other: string[] },
+): Promise<void> {
+  // Only unrelated history is synthetic. Retirements are permanent, so append the scale delta.
+  await seed(
     database,
-    accounts.map((accountId) => ({ accountId, state: 'deleted', fenced: true })),
-  );
-  await insertHandleClaims(
-    database,
-    accounts.map((accountId, index) => ({
-      handle:
-        previous === 0 && index < unrelatedHotHandles.length
-          ? unrelatedHotHandles[index]!
-          : previous === 0 && index < unrelatedHotHandles.length + unrelatedOtherHandles.length
-            ? unrelatedOtherHandles[index - unrelatedHotHandles.length]!
-            : `expiry_claim_${scale}_${previous}_${index}`,
-      accountId,
-      reservationId: newId(routeOf(accountId)!),
-      state: 'active' as const,
-    })),
-  );
-  const expiryRows = accounts.map((accountId) => ({
-    route: routeOf(accountId)!,
-    accountId,
-    reservationId: newId(routeOf(accountId)!),
-    handle: `expiry_history_${accountId.replaceAll('-', '')}`,
-  }));
-  await database.admin.query(
-    `INSERT INTO access.lifecycle_registration_expiry
-       (route, account_id, reservation_id, handle, transaction_id)
-     SELECT route, account_id, reservation_id, handle, transaction_id
-     FROM unnest($1::integer[], $2::uuid[], $3::uuid[], $4::text[], $5::uuid[])
-       AS rows(route, account_id, reservation_id, handle, transaction_id)`,
-    [
-      expiryRows.map(({ route }) => route),
-      expiryRows.map(({ accountId }) => accountId),
-      expiryRows.map(({ reservationId }) => reservationId),
-      expiryRows.map(({ handle }) => handle),
-      expiryRows.map(({ route }) => newId(route)),
-    ],
-  );
-
-  const historyReceipts = accounts.map((principalId, index) => ({
-    route: index < hotAccounts.length ? HOT_HANDLE_ROUTE : OTHER_HANDLE_ROUTE,
-    principalId: SERVICE_ID,
-    kind: 'access.registration-handle-released',
-    key: `history:expired-registration:${principalId}`,
-  }));
-  await insertReceiptHistory(database, historyReceipts);
-
-  const targets: HandleTransition[] = [];
-  for (let index = 0; index < RUNS_PER_SCALE; index++) {
-    targets.push(await seedExpiredTarget(database, `expired-${scale}-${previous}-${index}`));
-  }
-  for (const [offset, input] of targets.entries()) expiryRuns.set(expiryRepetition + offset, input);
-  expiryRepetition += RUNS_PER_SCALE;
-}
-
-async function releaseExpired(input: HandleTransition): Promise<unknown> {
-  return lifecycle.releaseExpiredRegistrationHandle({
-    accountId: input.accountId,
-    key: input.key,
-    handle: input.handle,
-    reservationId: input.reservationId,
-  });
-}
-
-async function seedExpiredTarget(database: GrowthDatabase, prefix: string): Promise<HandleTransition> {
-  const accountId = newId(HOT_ACCOUNT_ROUTE);
-  const handle = freshHandle();
-  const reservationId = newId(HOT_ACCOUNT_ROUTE);
-  const expiredAt = new Date(Date.now() - 60_000).toISOString();
-  const input: HandleTransition = {
-    accountId,
-    handle,
-    reservationId,
-    operationId: `${prefix}-operation-${Bun.randomUUIDv7()}`,
-    expectedHandle: null,
-    key: `${prefix}-key-${Bun.randomUUIDv7()}`,
-  };
-  await insertAccounts(database, [
     {
-      accountId,
-      state: 'deleted',
-      handle,
-      registrationId: reservationId,
-      registrationExpiresAt: expiredAt,
-      fenced: true,
+      name: 'expired registration history',
+      hotPartition: partition(HOT_HANDLE_ROUTE),
+      hotShare: 0.5,
+      rows({ ordinal, hot }) {
+        const route = hot ? HOT_ACCOUNT_ROUTE : OTHER_ACCOUNT_ROUTE;
+        const handleRoute = hot ? HOT_HANDLE_ROUTE : OTHER_HANDLE_ROUTE;
+        const handles = hot ? history.hot : history.other;
+        const index = Math.floor(ordinal / 2);
+        const handle = handles[index % handles.length]!;
+        const accountId = newId(route);
+        const transactionId = newId(route);
+        const actor = { route, account_id: accountId, transaction_id: transactionId };
+        const receiptId = derivedId(SERVICE_ID, `${transactionId}:fence`, route);
+        const reservationId = derivedId(SERVICE_ID, `${accountId}:handle`, handleRoute);
+        const claim = handles[index] ?? `expiry_claim_${scale}_${previous}_${ordinal}`;
+        const claimRoute = hashRoute(claim);
+        const claimTransaction = newId(claimRoute);
+        return {
+          'access.account': [
+            {
+              ...actor,
+              kind: 'actor',
+              state: 'deleted',
+              authn_fenced: true,
+              minimum_authn_epoch: 2,
+              fence_receipt_id: receiptId,
+            },
+          ],
+          'access.lifecycle_fence_receipt': [
+            {
+              ...actor,
+              receipt_id: receiptId,
+              minimum_authn_epoch: 2,
+              kind: 'tombstone',
+            },
+          ],
+          'access.lifecycle_registration_expiry': [{ ...actor, reservation_id: reservationId, handle }],
+          'access.lifecycle_registration_retirement': [{ route: handleRoute, reservation_id: reservationId }],
+          'access.handle_claim': [
+            {
+              route: claimRoute,
+              normalized_handle: claim,
+              account_id: newId(route),
+              state: 'active',
+              reservation_id: derivedId(SERVICE_ID, `${claimTransaction}:handle`, claimRoute),
+              transaction_id: claimTransaction,
+            },
+          ],
+          'core.receipt': [
+            {
+              partition_no: partition(handleRoute),
+              principal_kind: 'account',
+              principal_id: SERVICE_ID,
+              command_kind: 'access.registration-handle-released',
+              idempotency_key: `history:expired-registration:${accountId}`,
+              request_digest: new Uint8Array(32),
+              epoch: 1,
+              position: 1,
+              transaction_id: newId(handleRoute),
+              response: { accountId, handle },
+            },
+          ],
+        };
+      },
     },
-  ]);
-  await insertHandleClaims(database, [{ handle, accountId, reservationId, state: 'pending', expiresAt: expiredAt }]);
-  await database.admin.query(
-    `INSERT INTO access.lifecycle_registration_expiry
-       (route, account_id, reservation_id, handle, transaction_id)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [routeOf(accountId), accountId, reservationId, handle, newId(HOT_ACCOUNT_ROUTE)],
+    { from: previous * ROWS_PER_SCALE, to: scale * ROWS_PER_SCALE },
   );
-  return input;
 }
 
-let lifecycle: ReturnType<typeof createLifecycleInternals>;
-
-beforeAll(async () => {
-  availableHandles = handlesForRoute(HOT_HANDLE_ROUTE, HANDLE_CLAIM_COUNT, 'growth_handle_');
-  unrelatedHotHandles = handlesForRoute(HOT_HANDLE_ROUTE, 8, 'history_claim_hot_');
-  unrelatedOtherHandles = handlesForRoute(OTHER_HANDLE_ROUTE, 8, 'history_claim_other_');
-  lifecycle = createLifecycleInternals({
-    pool: db.pool,
-    routeKey: randomBytes(32),
+const routeKey = randomBytes(32);
+function growthLifecycle(database: GrowthDatabase, clock?: () => Date) {
+  return createLifecycleInternals({
+    pool: database.pool,
+    routeKey,
+    ...(clock && { clock }),
     provisioningEvidence: async () => null,
     recoveryEvidence: async () => null,
   });
-}, 120_000);
+}
+
+async function seedExpiredTarget(database: GrowthDatabase, handle: string, prefix: string) {
+  // Advance only this setup to the stored deadline. The measured release keeps its normal clock.
+  let now = Date.now() - REGISTRATION_TTL_MS;
+  const setup = growthLifecycle(database, () => new Date(now));
+  const accountId = newId(HOT_ACCOUNT_ROUTE);
+  const key = `${prefix}-${accountId}`;
+  const reserved = await setup.reserveHandle({ accountId, handle, key: `${key}-reserve` });
+  const target = { accountId, handle, reservationId: reserved.value.reservationId };
+  const pending = await setup.createPending({ ...target, key: `${key}-pending` });
+  now = Date.parse(pending.value.expiresAt);
+  await setup.expireRegistration({ ...target, key: `${key}-expire` });
+  return { ...target, key: `${key}-release` };
+}
 
 test('Handle transitions stay within their bound as transition, effect and expiry history grows', async () => {
+  const lifecycle = growthLifecycle(db);
+  const freshHandle = handlesForRoute(HOT_HANDLE_ROUTE, 'growth_handle_');
+  let state: TransitionRun;
   const run = async () =>
     await checkGrowth(db, {
       name: 'handle transition internal steps',
@@ -863,9 +831,14 @@ test('Handle transitions stay within their bound as transition, effect and expir
       bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
       repetitions: 3,
       warmups: 1,
-      grow: growTransitions,
-      async operation(_database, _scale, repetition) {
-        const state = transitionRuns.get(repetition)!;
+      async grow(database, scale, previous) {
+        await insertTransitionHistory(database, scale, previous);
+        state = await seedTransitionRun(database, freshHandle);
+      },
+      async prepare(database) {
+        state = await seedTransitionRun(database, freshHandle);
+      },
+      async operation() {
         await lifecycle.holdHandle(state.hold);
         await lifecycle.finalizeHandleTransition(state.finalize);
         await lifecycle.redirectTransitionHandle(state.redirect);
@@ -875,7 +848,8 @@ test('Handle transitions stay within their bound as transition, effect and expir
       },
     });
   await reportExpectedGrowthFailure('handle transition internal steps', run, async () => {
-    const input = await seedTransitionRun(db);
+    const input = await seedTransitionRun(db, freshHandle);
+    await settle(db);
     return async () => {
       await lifecycle.holdHandle(input.hold);
       await lifecycle.finalizeHandleTransition(input.finalize);
@@ -888,6 +862,13 @@ test('Handle transitions stay within their bound as transition, effect and expir
 }, 300_000);
 
 test('Expired registration release stays within its bound as expiry history grows', async () => {
+  const lifecycle = growthLifecycle(db);
+  const freshHandle = handlesForRoute(HOT_HANDLE_ROUTE, 'growth_expired_');
+  const history = {
+    hot: Array.from({ length: 8 }, handlesForRoute(HOT_HANDLE_ROUTE, 'history_claim_hot_')),
+    other: Array.from({ length: 8 }, handlesForRoute(OTHER_HANDLE_ROUTE, 'history_claim_other_')),
+  };
+  let target: Awaited<ReturnType<typeof seedExpiredTarget>>;
   const run = async () =>
     await checkGrowth(db, {
       name: 'expired registration release',
@@ -895,13 +876,24 @@ test('Expired registration release stays within its bound as expiry history grow
       bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
       repetitions: 3,
       warmups: 1,
-      grow: insertExpiryHistory,
-      operation: async (_database, _scale, repetition) => {
-        await releaseExpired(expiryRuns.get(repetition)!);
+      async grow(database, scale, previous) {
+        await insertExpiryHistory(database, scale, previous, history);
+        target = await seedExpiredTarget(database, freshHandle(), `expired-${scale}-warmup`);
+      },
+      async prepare(database, scale, repetition) {
+        target = await seedExpiredTarget(database, freshHandle(), `expired-${scale}-${repetition}`);
+      },
+      operation: () => lifecycle.releaseExpiredRegistrationHandle(target),
+      async verify(_database, _scale, _repetition, outcome) {
+        expect(outcome).toMatchObject({
+          replayed: false,
+          value: { accountId: target.accountId, handle: target.handle },
+        });
       },
     });
   await reportExpectedGrowthFailure('expired registration release', run, async () => {
-    const input = await seedExpiredTarget(db, 'diagnostic-expired-registration');
-    return () => releaseExpired(input);
+    const input = await seedExpiredTarget(db, freshHandle(), 'diagnostic-expired-registration');
+    await settle(db);
+    return () => lifecycle.releaseExpiredRegistrationHandle(input);
   });
 }, 300_000);
