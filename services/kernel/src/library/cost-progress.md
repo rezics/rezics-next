@@ -386,6 +386,14 @@ for date semantics, corrections, archive review and agent usage.
 
 ## Session page
 
+For `presentation=FULL`, the same snapshot also reads the owner discovery generation and retains the
+already selected pins for shown sessions. After release, each successive batch of up to 50 sessions
+loads its distinct release digests once and prices presentation for the session and up to eight measures.
+The default page needs at most one release query. The maximum needs at most two. The independent
+`view=FULL` still caps the page at 99 to bound Subject and version disclosure. After assembly, one
+authenticated snapshot checks the generation and partition epoch again under the original deadline.
+The growth result below covers the ordinary page without this additional work.
+
 - Touches: A snapshot, an admit, a partition-epoch read, and one live keyset on `progress_session_live_page` `(route, account_id, subject_id, started_at, session_id)`. Mutually exclusive first/timestamp/tie `LIMIT` branches fetch at most twice `min(100, s + 1)` candidate rows before the bounded merge. When `s` is 100 and the page is non-empty, a second limit-1 probe runs, because the first fetch is capped at 100. The cursor binds the operation, the account and the subject.
 - Bound: `R` `O(s+1)`, or `O(s+2)` when the extra probe runs. `B` `O(L(N)+s)`. `S` is 1 or 2, plus the admit and the partition read.
 - Growth check: `test/library/growth-personal-reads.test.ts`: `Session page at a fixed limit has constant rows and statements as sessions grow`. Whole-read rows and statements stay constant and blocks stay logarithmic at scales 1, 4 and 16 as the reading account's sessions, other accounts' sessions in its partition and another partition, Access accounts, receipts, outbox and write-basis rows grow by 500 rows per population times scale. The first session page keeps its limit of 20 and its first 21 neighbours fixed.

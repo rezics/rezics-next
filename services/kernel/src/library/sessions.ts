@@ -1,4 +1,4 @@
-import { sameLibraryProfilePin } from './profile-pin.ts';
+import { decodeLibraryProfilePin, sameLibraryProfilePin } from './profile-pin.ts';
 import { applyJournalPatch, sameJournalValues, recordedProgressValues } from '@rezics/progress';
 import type { Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
@@ -914,6 +914,7 @@ export function createSessionCommands(config: Dependencies) {
     const more = rows.length > size || (size === 100 && last !== undefined && (await fetch(keyOf(last), 1)).length > 0);
     return {
       rows: shown,
+      partitionEpoch: partition?.epoch ?? null,
       next:
         more && last !== undefined && partition
           ? encodeCursor(tokens, binding, { epoch: partition.epoch, after: keyOf(last) })
@@ -921,7 +922,11 @@ export function createSessionCommands(config: Dependencies) {
     };
   }
 
-  async function listSessions(actor: Actor, subjectId: string, options: Page & { checkHistory?: 'VERSION' } = {}) {
+  async function listSessions(
+    actor: Actor,
+    subjectId: string,
+    options: Page & { checkHistory?: 'VERSION'; presentation?: 'FULL' } = {},
+  ) {
     requireRoute(subjectId);
     const owner = account(actor, 'progress_session:list');
     options = retainSessionOperands(options);
@@ -929,6 +934,7 @@ export function createSessionCommands(config: Dependencies) {
     if (!Number.isInteger(size) || size < 1 || size > 100) throw new ProgressInvalidError('limit');
     return sessionReadOperationPlan('subject-page', owner.accountId, { targetId: subjectId, ...options }).run(() =>
       snapshot(owner, 'progress_session:list', async (client) => {
+        const route = requireRoute(owner.accountId);
         const result = await page(
           client,
           owner,
@@ -942,20 +948,32 @@ export function createSessionCommands(config: Dependencies) {
             typeof keys[1] === 'string' &&
             routeOf(keys[1]) === routeOf(owner.accountId),
           (after, limit) =>
-            store.pageSessionsWithCursor(client, requireRoute(owner.accountId), owner.accountId, subjectId, {
+            store.pageSessionsWithCursor(client, route, owner.accountId, subjectId, {
               after: after ? { startedAt: after[0] as string, sessionId: after[1] as string } : null,
               limit,
+              ...(options.presentation === 'FULL' && { presentation: options.presentation }),
             }),
           (row) => [row.cursorStartedAt, row.session.id],
         );
         const history =
           options.checkHistory === 'VERSION'
-            ? await store.sessionHistory(client, requireRoute(owner.accountId), owner.accountId, subjectId, null)
+            ? await store.sessionHistory(client, route, owner.accountId, subjectId, null)
             : null;
         return {
           sessions: result.rows.map(({ session }) => session),
           next: result.next,
           ...(history && { hasVersionHistory: history.versionHistory !== false }),
+          ...(options.presentation === 'FULL' && {
+            discovery: {
+              generation: await store.progressDiscoveryGeneration(client, route, owner.accountId),
+              partitionEpoch: result.partitionEpoch,
+              // Keep private pins off the session DTO and exclude any lookahead from presentation.
+              facts: result.rows.map(({ session, libraryProfilePin }) => ({
+                session,
+                profilePin: decodeLibraryProfilePin(libraryProfilePin),
+              })),
+            },
+          }),
         };
       }),
     );
