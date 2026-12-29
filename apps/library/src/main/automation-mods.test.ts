@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fabricModJar } from '../../../../packages/launcher-core/test/fixtures/mod-jar';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test('reviews, applies, and repairs managed mods through the running host CLI', async () => {
   const temp = resolve(import.meta.dir, '../../.temp');
@@ -81,12 +81,12 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
     if (name === 'required-release') return Response.json(release(name, 'support', requiredJar));
     throw new Error('Unexpected fixture request.');
   }) as typeof fetch;
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
   const { cli, startCli } = hostCli(dataDir, { timeout: 8_000, request: join(dataDir, 'request file.json') });
 
   try {
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir,
       catalogUrl: 'https://catalog.example.test',
       webUrl: 'https://rezics.example.test',

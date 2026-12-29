@@ -19,7 +19,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { FileArchive, Globe } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
-import { useConnection } from '../../renderer/launcher-mode';
+import { useConnection } from '../../renderer/library-mode';
 import type { DesktopApi, DesktopPackPreview, PackDestination } from '../../shared/desktop';
 import { MinecraftJavaChoice } from './java-choice';
 import {

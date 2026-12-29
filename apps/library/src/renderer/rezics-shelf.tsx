@@ -7,7 +7,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { RezicsShelfApi, ShelfFailure, ShelfKind, ShelfOffer, ShelfPage } from '../shared/rezics-shelf';
-import { useDeviceAccount } from './launcher-mode';
+import { useDeviceAccount } from './library-mode';
 import { Failure, Pending, useAction } from './actions';
 
 const shelves = { 'video-games': 'Video games', 'visual-novels': 'Visual novels' } as const;

@@ -16,7 +16,7 @@ import { BookOpen } from 'lucide-react';
 import { Suspense, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { InstallSourceField, InstanceNameField, PathField } from '../../renderer/instance-fields';
-import { useOfflineMode } from '../../renderer/launcher-mode';
+import { useOfflineMode } from '../../renderer/library-mode';
 import type { DesktopApi, Picker } from '../../shared/desktop';
 import { visualNovelImport, VisualNovelSubjectPicker } from './import';
 import { InspectionSummary } from './inspection';

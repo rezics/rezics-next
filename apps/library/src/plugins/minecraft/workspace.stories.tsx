@@ -247,7 +247,7 @@ export const OlderModVersions: Story = {
   name: 'Find a stable release below 25 previews',
   beforeEach: () => {
     const close = withDesktop('returning', modBrowserFixture)();
-    window.localStorage.setItem('rezics.launcher.mode', 'web');
+    window.localStorage.setItem('rezics.library.mode', 'web');
     return close;
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -477,7 +477,7 @@ const afterFailure = withDesktop('returning', () => failureFixture());
 export const FailedLaunch: Story = {
   beforeEach: afterFailure,
   play: async ({ canvas, userEvent }) => {
-    window.localStorage.setItem('rezics.launcher.surface.' + JSON.stringify(['game-river', 'mods']), shortcuts.id);
+    window.localStorage.setItem('rezics.library.surface.' + JSON.stringify(['game-river', 'mods']), shortcuts.id);
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
     await expect(await canvas.findByRole('button', { name: 'Open mods' })).toBeVisible();
   },

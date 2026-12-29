@@ -43,11 +43,11 @@ export async function serveLibrary(probes: Plugin[] = []) {
         name: 'library-dev-session',
         configureServer(vite) {
           vite.middlewares.use((request, response, next) => {
-            if (request.headers['x-launcher-session'] !== challenge || request.method !== 'GET') {
+            if (request.headers['x-library-session'] !== challenge || request.method !== 'GET') {
               response.writeHead(404).end();
               return;
             }
-            response.setHeader('x-launcher-proof', proof);
+            response.setHeader('x-library-proof', proof);
             next();
           });
         },

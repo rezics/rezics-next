@@ -6,7 +6,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { DesktopVisualNovelCandidate, DesktopVisualNovelScan, Picker } from '../../shared/desktop';
 import type { PluginDesktopCommand } from '../../shared/desktop-commands';
-import type { LauncherHost } from '../host';
+import type { LibraryHost } from '../host';
 import type { DesktopPluginEntries, PickOpenPath, PickSavePath } from '../rpc-types';
 import type { Launcher } from '@rezics/launcher-core';
 import { visualNovelJournalDesktop } from './visual-novel-journal';
@@ -25,7 +25,7 @@ export function visualNovelDesktop(
   chosen: (value: unknown, field: Picker) => string,
   clearPaths: () => void,
   pick: PickOpenPath,
-  importVisualNovels: LauncherHost['importVisualNovels'],
+  importVisualNovels: LibraryHost['importVisualNovels'],
   savePath: PickSavePath,
 ): DesktopPluginEntries['visual-novel'] {
   const catalog = visualNovelCatalogDesktop(core);

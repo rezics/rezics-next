@@ -130,7 +130,7 @@ export function InstalledGames({
     setEarlier(0);
     setLater(0);
   }
-  const preference = 'rezics.launcher.gameLayout.' + (library?.workspaceId ?? 'all');
+  const preference = 'rezics.library.gameLayout.' + (library?.workspaceId ?? 'all');
   const [selected, setSelected] = useState(() => readLayout(preference));
   const [temporary, setTemporary] = useState(false);
   const layout = libraries.find((item) => item.id === selected);

@@ -14,7 +14,7 @@ import { TaskHub } from './task-hub';
 import { OverlayBridge } from './overlay-bridge';
 import { SessionLinks } from './session-links';
 
-export type LauncherHostOptions = LauncherOptions & {
+export type LibraryHostOptions = LauncherOptions & {
   resources?: ResourcePorts;
   overlayExecutable?: string | undefined;
   onOverlayStatus?: (status: DesktopOverlayStatus) => void;
@@ -30,9 +30,9 @@ export type LauncherHostOptions = LauncherOptions & {
   };
 };
 
-export type LauncherHost = Awaited<ReturnType<typeof createLauncherHost>>;
+export type LibraryHost = Awaited<ReturnType<typeof createLibraryHost>>;
 
-export class LauncherProfileBusyError extends Error {
+export class LibraryProfileBusyError extends Error {
   constructor(cause: unknown) {
     super('Another Library host has this profile open. Close that host and retry.', { cause });
   }
@@ -53,14 +53,14 @@ const commandsWhileQuitting = new Set<AutomationRequest['command']>([
   'cancel-minecraft-preparation',
 ]);
 
-export async function createLauncherHost({
+export async function createLibraryHost({
   overlayExecutable,
   onOverlayStatus,
   onOverlayPreferences,
   automation,
   resources: ports,
   ...options
-}: LauncherHostOptions) {
+}: LibraryHostOptions) {
   await mkdir(options.dataDir, { recursive: true });
   const dataDir = await realpath(options.dataDir);
   const ownership = new DatabaseSync(join(dataDir, 'host.sqlite'));
@@ -204,7 +204,7 @@ export async function createLauncherHost({
       typeof error === 'object' &&
       (('errcode' in error && error.errcode === 5) || ('code' in error && error.code === 'SQLITE_BUSY'))
     ) {
-      throw new LauncherProfileBusyError(error);
+      throw new LibraryProfileBusyError(error);
     }
     throw error;
   }

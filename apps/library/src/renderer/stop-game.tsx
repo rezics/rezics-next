@@ -42,7 +42,7 @@ export function StopGame({ sessionId }: { sessionId: string }) {
             disabled={stop.pending}
             onClick={() =>
               void stop.run(async () => {
-                await window.launcher.stopGame(sessionId);
+                await window.library.stopGame(sessionId);
                 setOpen(false);
               })
             }

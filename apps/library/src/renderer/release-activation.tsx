@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
-import { useConnection, useOfflineMode } from './launcher-mode';
+import { useConnection, useOfflineMode } from './library-mode';
 import { OpenSourceReleaseReviewView, type OpenSourceReviewApi } from './open-source-release-review';
 
 type ReleaseActivationApi = Pick<

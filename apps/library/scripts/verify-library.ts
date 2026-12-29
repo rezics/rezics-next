@@ -273,10 +273,10 @@ async function verify(output: string, sandbox: string) {
     await page.locator('[name="collectionName"]').fill('Old draft');
     // An independent write while the player is editing must invalidate both the draft and any retry.
     await page.evaluate(async () => {
-      const library = await window.launcher.readGameLibrary();
+      const library = await window.library.readGameLibrary();
       const item = library.collections.find((group) => group.title === 'Weekend');
       if (!item) throw new Error('Missing test collection.');
-      await window.launcher.editGameLibrary({
+      await window.library.editGameLibrary({
         action: 'rename',
         id: item.id,
         title: 'Weekend away',
@@ -291,7 +291,7 @@ async function verify(output: string, sandbox: string) {
     assert.equal(await byButton('Save changes').isDisabled(), true);
     await page.locator('[name="collectionName"]').press('Enter');
     assert.equal(
-      await page.evaluate(async () => (await window.launcher.readGameLibrary()).collections[0]?.title),
+      await page.evaluate(async () => (await window.library.readGameLibrary()).collections[0]?.title),
       'Weekend away',
     );
     await click('Cancel');

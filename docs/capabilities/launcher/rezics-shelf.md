@@ -108,7 +108,7 @@ signals. [Cloud actions](cloud-sync.md) must still check those signals before ap
 Use the synthetic issuer and Library fixtures from the repository root.
 
 ```sh
-bun test ./apps/library/src/main/rezics-device.test.ts ./apps/library/src/renderer/launcher-mode.test.tsx ./apps/library/src/main/rezics-shelf.test.ts ./apps/library/src/renderer/rezics-shelf.test.tsx ./apps/library/scripts/rezics-device-authorization.test.ts ./packages/launcher-core/test/rezics-library.test.ts
+bun test ./apps/library/src/main/rezics-device.test.ts ./apps/library/src/renderer/library-mode.test.tsx ./apps/library/src/main/rezics-shelf.test.ts ./apps/library/src/renderer/rezics-shelf.test.tsx ./apps/library/scripts/rezics-device-authorization.test.ts ./packages/launcher-core/test/rezics-library.test.ts
 ```
 
 For release qualification use two admitted test accounts and a protected Windows profile. Check temporary

@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 import { typedShelves, type CloudApi, type SourceChoice } from '../../../shared/library-cloud';
-import { LauncherMode } from '../../launcher-mode';
+import { LibraryMode } from '../../library-mode';
 import { withDesktop } from '../../stories/desktop';
 import { GameShelf, type GameShelfProps } from './index';
 
@@ -151,9 +151,9 @@ function Desktop({
     </main>
   );
   return offline ? (
-    <LauncherMode api={window.launcher} development={false}>
+    <LibraryMode api={window.library} development={false}>
       {() => content}
-    </LauncherMode>
+    </LibraryMode>
   ) : (
     content
   );

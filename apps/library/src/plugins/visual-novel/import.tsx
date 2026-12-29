@@ -3,7 +3,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Pending } from '../../renderer/actions';
-import { useOfflineMode } from '../../renderer/launcher-mode';
+import { useOfflineMode } from '../../renderer/library-mode';
 import type { DesktopApi } from '../../shared/desktop';
 import type { LocalImportContribution, LocalImportFieldProps } from '../builtin-plugins';
 import { InspectionSummary } from './inspection';

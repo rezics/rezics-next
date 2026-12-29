@@ -54,7 +54,7 @@ printf '[{"executable":"/absolute/galgames/Story/story.exe"}]\n' |
 ## Run trusted local code
 
 Use `host ... run /absolute/operation.ts` to call the typed Launcher Core and Overlay operations from a local
-module. Export a default function that receives a `LauncherHost`, available from `@rezics/library/host`. This
+module. Export a default function that receives a `LibraryHost`, available from `@rezics/library/host`. This
 entry uses in-memory Minecraft credentials. Another host embedding the API can supply an encrypted storage
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.
@@ -87,7 +87,7 @@ and per-approval DPoP signing key in memory for the read and handles cancellatio
 append `--revoke` after the query file. This revokes the session for that read. Other devices retain their access.
 For the development stack, set `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` to the issuer and Kernel loopback HTTP origins.
 
-For `read-library`, supply an independent non-Launcher bearer credential with `library_entry:list` and `progress_session:list`
+For `read-library`, supply an independent bearer credential from another client with `library_entry:list` and `progress_session:list`
 through standard input. Embedders can provide `readRezicsLibraryToken` on the host options. Each command reads
 one Kernel page in its own process. For a page with entries, it queries the running host for the local
 installation list or opens the profile if it is free. It joins by Subject and applies the Installed filter

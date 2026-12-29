@@ -180,7 +180,7 @@ function linkedProfile(): Partial<DesktopApi> {
 export const LinkedProfile: Story = {
   beforeEach: () => {
     const reset = withDesktop('returning', linkedProfile)();
-    window.localStorage.setItem('rezics.launcher.mode', 'device');
+    window.localStorage.setItem('rezics.library.mode', 'device');
     return reset;
   },
   play: async ({ canvas, userEvent }) => {

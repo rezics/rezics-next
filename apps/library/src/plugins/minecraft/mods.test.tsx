@@ -405,16 +405,16 @@ test('switching from an instance while a mod toggle is under review never applie
 
 test('offline mode waits for a player request even when the machine has a connection', () =>
   withDesktop(async ({ root, button, click }) => {
-    const { LauncherMode } = await import('../../renderer/launcher-mode');
+    const { LibraryMode } = await import('../../renderer/library-mode');
     const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
     const { MinecraftMods } = await import('./mods');
     const props = fixture({ listInstalled: async () => installed });
     await act(async () =>
       root.render(
         <LoadingFeedbackProvider label="Loading">
-          <LauncherMode api={{ openRezicsLibrary: async () => {} }} development>
+          <LibraryMode api={{ openRezicsLibrary: async () => {} }} development>
             {() => <MinecraftMods api={props.api} instance={island} sessionActive={false} />}
-          </LauncherMode>
+          </LibraryMode>
         </LoadingFeedbackProvider>,
       ),
     );

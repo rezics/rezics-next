@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { writeModrinthPack } from '../../../../packages/launcher-core/test/fixtures/modrinth-pack';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test.skipIf(process.platform === 'win32')(
   'reviews, cancels and updates a pack without replacing live worlds or changing its chosen target',
@@ -19,7 +19,7 @@ test.skipIf(process.platform === 'win32')(
     const staged = Promise.withResolvers<void>();
     const cancelled = Promise.withResolvers<void>();
     let block = false;
-    let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+    let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
     const changes: string[] = [];
     const bytes = new Map([
       [first.href, 'first required bytes'],
@@ -84,7 +84,7 @@ test.skipIf(process.platform === 'win32')(
     }
 
     try {
-      host = await createLauncherHost({
+      host = await createLibraryHost({
         dataDir,
         catalogUrl: 'https://catalog.example.test',
         webUrl: 'https://web.example.test',

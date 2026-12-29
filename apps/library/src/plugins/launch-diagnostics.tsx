@@ -148,7 +148,7 @@ export function LastLaunchFailure({
   const load = useCallback(() => api.readLastLaunchFailure(id), [api, id]);
   const { data, pending, error, reload } = useRemote(load);
   useLaunchReportChanges(api, id, reload);
-  const key = 'rezics.launcher.dismissed-failure.' + id;
+  const key = 'rezics.library.dismissed-failure.' + id;
   const [dismissed, setDismissed] = useState(() => {
     try {
       return window.localStorage.getItem(key);

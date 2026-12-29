@@ -299,8 +299,8 @@ test('online layout changes preserve a single host challenge, and global command
       openRezicsShelfVerification: mock(async () => {}),
       cancelRezicsShelf: mock(async (_id: string) => {}),
     };
-    const onlineKey = 'rezics.launcher.surface.' + JSON.stringify([null, 'online']);
-    const downloadsKey = 'rezics.launcher.surface.' + JSON.stringify([null, 'downloads']);
+    const onlineKey = 'rezics.library.surface.' + JSON.stringify([null, 'online']);
+    const downloadsKey = 'rezics.library.surface.' + JSON.stringify([null, 'downloads']);
     window.localStorage.setItem(downloadsKey, 'test.downloads/view');
     await act(async () =>
       root.render(

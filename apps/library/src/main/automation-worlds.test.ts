@@ -3,7 +3,7 @@ import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { levelSavedIn } from '../../../../packages/launcher-core/test/fixtures/minecraft-level';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test('reviews and transfers a world with the GUI closed and refreshes the owning host after publication', async () => {
   const scratch = resolve(import.meta.dir, '../../.temp');
@@ -12,12 +12,12 @@ test('reviews and transfers a world with the GUI closed and refreshes the owning
   const dataDir = join(root, 'profile');
   const path = join(root, 'World command.json');
   const changed: string[] = [];
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
   const { cli } = hostCli(dataDir, { request: path, timeout: 8_000 });
 
   try {
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir,
       catalogUrl: 'https://catalog.example.test',
       webUrl: 'https://web.example.test',

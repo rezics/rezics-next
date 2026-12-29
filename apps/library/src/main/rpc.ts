@@ -30,7 +30,7 @@ import { protectedGameDesktop } from './protected-game';
 import { localGameDesktop } from './plugins/local-game';
 import { thunderstoreDesktop } from './plugins/thunderstore';
 import { hostDesktopCommands } from '../shared/desktop-commands';
-import type { LauncherHost } from './host';
+import type { LibraryHost } from './host';
 import { createPackageInstallations } from './package-installations';
 import { serverDesktop } from './plugins/game-servers';
 import { gameFootprintsDesktop } from './plugins/game-footprints';
@@ -75,7 +75,7 @@ export function createDesktopRpc(
     tasks,
     importVisualNovels,
     resources,
-  }: Pick<LauncherHost, 'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels' | 'resources'>,
+  }: Pick<LibraryHost, 'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels' | 'resources'>,
   getWindow: () => BrowserWindow | null,
   shelfOptions: DeviceOptions,
 ) {

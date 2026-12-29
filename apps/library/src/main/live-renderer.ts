@@ -7,10 +7,10 @@ export function liveRenderer(session: string) {
   return async (url: URL) => {
     try {
       const response = await fetch(base + url.pathname + url.search, {
-        headers: { 'x-launcher-session': match[2]!, accept: url.pathname === '/' ? 'text/html' : '*/*' },
+        headers: { 'x-library-session': match[2]!, accept: url.pathname === '/' ? 'text/html' : '*/*' },
         redirect: 'error',
       });
-      if (response.headers.get('x-launcher-proof') === match[3]) {
+      if (response.headers.get('x-library-proof') === match[3]) {
         const headers = new Headers({ 'cache-control': 'no-store' });
         const contentType = response.headers.get('content-type');
         if (contentType) headers.set('content-type', contentType);

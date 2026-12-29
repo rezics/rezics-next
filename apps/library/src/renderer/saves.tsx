@@ -170,7 +170,7 @@ export function Saves({
 }) {
   const { id: instanceId, name: instanceName } = instance;
   const minecraft = instance.kind === 'minecraft';
-  const api = window.launcher;
+  const api = window.library;
   const labelId = useId();
   const scopeId = useId();
   const recoveryButtonId = useId();

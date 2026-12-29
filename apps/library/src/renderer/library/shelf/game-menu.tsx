@@ -79,7 +79,7 @@ export function GameMenu({
         options
       )}
       {steam && (
-        <SteamShortcutDialog api={window.launcher} game={game} trigger={trigger} close={() => setSteam(false)} />
+        <SteamShortcutDialog api={window.library} game={game} trigger={trigger} close={() => setSteam(false)} />
       )}
     </>
   );

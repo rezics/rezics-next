@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { dirname, join, resolve } from 'node:path';
 import { Minecraft } from '../../../../packages/launcher-core/src/minecraft';
 import { levelSavedIn } from '../../../../packages/launcher-core/test/fixtures/minecraft-level';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test('starts only a reviewed version change through the host CLI and preserves the source worlds', async () => {
   const scratch = resolve(import.meta.dir, '../../.temp');
@@ -20,12 +20,12 @@ test('starts only a reviewed version change through the host CLI and preserves t
   const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue(
     preparedFixture('verified-fixture', 17, 'test-java'),
   );
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
   const { cli } = hostCli(dataDir, { request });
 
   try {
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir,
       catalogUrl: 'https://catalog.example.test',
       webUrl: 'https://web.example.test',

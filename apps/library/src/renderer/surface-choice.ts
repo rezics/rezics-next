@@ -3,7 +3,7 @@ import { extensionIdPattern, type SurfaceSlot } from '@rezics/launcher-contract'
 export const standard = 'default';
 
 export function surfaceKey(instance: string | undefined, slot: SurfaceSlot) {
-  return 'rezics.launcher.surface.' + JSON.stringify([instance, slot]);
+  return 'rezics.library.surface.' + JSON.stringify([instance, slot]);
 }
 
 export function readChoice(key: string) {

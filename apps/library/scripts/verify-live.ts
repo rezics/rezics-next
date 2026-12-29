@@ -46,8 +46,8 @@ try {
   await page.getByRole('button', { name: 'Offline mode' }).click({ timeout: 25_000 });
   await openGamesWorkspace(page);
   await page.getByText('Your local library is empty').waitFor({ timeout: 10_000 });
-  assert.equal(page.url(), 'rezics-launcher://app/');
-  assert.equal(await page.evaluate(() => typeof window.launcher?.listInstances), 'function');
+  assert.equal(page.url(), 'rezics-library://app/');
+  assert.equal(await page.evaluate(() => typeof window.library?.listInstances), 'function');
   assert.equal(await page.evaluate(() => typeof (window as unknown as { require?: unknown }).require), 'undefined');
   assert.equal(
     await page.evaluate(() => typeof (window as unknown as { $RefreshReg$?: unknown }).$RefreshReg$),

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fabricModJar } from '../../../../packages/launcher-core/test/fixtures/mod-jar';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test.skipIf(process.platform === 'win32')(
   'reviews exact catalogue packages and updates a running Overlay through the CLI',
@@ -28,7 +28,7 @@ test.skipIf(process.platform === 'win32')(
     const modEvents: string[] = [];
     const downloads: string[] = [];
     const packagePath = '/v1/launcher/packages';
-    let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+    let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
     function publish(
       packageId: string,
@@ -108,7 +108,7 @@ test.skipIf(process.platform === 'win32')(
     const { cli } = hostCli(dataDir, { request });
 
     try {
-      host = await createLauncherHost({
+      host = await createLibraryHost({
         dataDir,
         catalogUrl: 'https://catalog.example.test',
         webUrl: 'https://web.example.test',

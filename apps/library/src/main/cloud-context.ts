@@ -1,11 +1,11 @@
 import type { DeviceAccess } from '@rezics/launcher-core';
-import type { LauncherHost } from './host';
+import type { LibraryHost } from './host';
 import type { localGameDesktop } from './plugins/local-game';
 import type { CloudSync } from './sync-queue';
 
 export type CloudAccount = { accountId: string; signal: AbortSignal };
 
-export type CloudContext = Pick<LauncherHost, 'core' | 'overlay' | 'tasks'> & {
+export type CloudContext = Pick<LibraryHost, 'core' | 'overlay' | 'tasks'> & {
   prepareAgentRepair?: ReturnType<typeof localGameDesktop>['prepareAgentRepair'];
   pickAssetPath(kind: 'file' | 'project'): Promise<string | null>;
   dataDir: string;

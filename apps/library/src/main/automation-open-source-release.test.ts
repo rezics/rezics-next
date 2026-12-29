@@ -4,7 +4,7 @@ import { hostScript, startCommand } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch))(
   'installs a verified native release and repairs its original instance and save online and offline through the Host CLI',
@@ -102,9 +102,9 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       throw new Error(`Unexpected fixture request to ${url.href}.`);
     }) as typeof fetch;
 
-    let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+    let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
     const openHost = () =>
-      createLauncherHost({
+      createLibraryHost({
         dataDir,
         catalogUrl,
         webUrl: 'https://web.example.test',

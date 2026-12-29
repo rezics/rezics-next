@@ -344,10 +344,10 @@ export function withDesktop(
     const values = new Map<string, string>();
     if (home === 'installed')
       values.set(
-        'rezics.launcher.workspaces',
+        'rezics.library.workspaces',
         JSON.stringify({ ...readProfile(null), current: 'games', home: 'installed' }),
       );
-    if (profile !== 'welcome') values.set('rezics.launcher.mode', profile === 'game-links' ? 'web' : 'offline');
+    if (profile !== 'welcome') values.set('rezics.library.mode', profile === 'game-links' ? 'web' : 'offline');
     const storage: Storage = {
       get length() {
         return values.size;
@@ -359,7 +359,7 @@ export function withDesktop(
       clear: () => values.clear(),
     };
     // Scope preferences and generated artwork to this canvas, including when served alongside Web.
-    const overrides = { launcher: desktop(profile, setup?.()), localStorage: storage, indexedDB: undefined };
+    const overrides = { library: desktop(profile, setup?.()), localStorage: storage, indexedDB: undefined };
     const original = Object.keys(overrides).map((key) => [key, Object.getOwnPropertyDescriptor(window, key)] as const);
     for (const [key, value] of Object.entries(overrides)) {
       Object.defineProperty(window, key, { configurable: true, value });

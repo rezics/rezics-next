@@ -16,7 +16,7 @@ import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useCallback, useId, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
-import { useConnection } from '../../renderer/launcher-mode';
+import { useConnection } from '../../renderer/library-mode';
 import { ConfirmAction } from '../../renderer/confirm-action';
 import {
   exactSelection,

@@ -21,7 +21,7 @@ import { CloudOff, Globe } from 'lucide-react';
 import { useCallback } from 'react';
 import type { DesktopApi } from '../../shared/desktop';
 import { Failure, Pending, useRemote } from '../../renderer/actions';
-import { useOnlineCatalogue } from '../../renderer/launcher-mode';
+import { useOnlineCatalogue } from '../../renderer/library-mode';
 
 type VersionFieldProps = {
   id: string;

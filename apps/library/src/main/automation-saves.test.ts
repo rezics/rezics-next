@@ -2,14 +2,14 @@ import { expect, test } from 'bun:test';
 import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test('the CLI shares the running host and restores only the reviewed world', async () => {
   const temporary = resolve(import.meta.dir, '../../.temp');
   await mkdir(temporary, { recursive: true });
   const dataDir = await mkdtemp(join(temporary, 'automation-saves-'));
   const changed: string[] = [];
-  const host = await createLauncherHost({
+  const host = await createLibraryHost({
     dataDir,
     catalogUrl: 'https://catalog.example.test',
     webUrl: 'https://rezics.example.test',

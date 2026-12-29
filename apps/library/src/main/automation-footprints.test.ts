@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { hostCli, hostScript, startCommand } from '../../scripts/host-fixture';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 function run(args: string[], stdin?: Buffer) {
   return startCommand([process.execPath, hostScript, ...args], { stdin: stdin ?? 'ignore' }).done;
@@ -66,7 +66,7 @@ test.skipIf(process.platform === 'win32')(
     const dataDir = join(root, 'profile');
     const file = join(root, 'Footprints command.json');
     const changes: string[] = [];
-    let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+    let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
     const subjectId = '018943aa-abcd-4abc-9abc-0123456789ab';
     const executable = join(root, 'fixture.sh');
 
@@ -81,7 +81,7 @@ test.skipIf(process.platform === 'win32')(
     }
 
     try {
-      host = await createLauncherHost({
+      host = await createLibraryHost({
         dataDir,
         catalogUrl: 'https://catalog.example.test',
         webUrl: 'https://site.example.test',

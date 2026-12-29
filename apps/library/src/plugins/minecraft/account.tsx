@@ -15,7 +15,7 @@ import { UserRound, UserRoundPlus } from 'lucide-react';
 import { createContext, useContext, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
-import { useConnection } from '../../renderer/launcher-mode';
+import { useConnection } from '../../renderer/library-mode';
 import type { DesktopApi } from '../../shared/desktop';
 import type { LaunchSetupProps } from '../builtin-plugins';
 import { InstanceLaunchProfiles, requiredInstallation, useLaunchProfiles } from './launch-profiles';

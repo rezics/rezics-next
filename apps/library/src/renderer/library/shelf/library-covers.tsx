@@ -30,7 +30,7 @@ let opened: Promise<IDBDatabase> | undefined;
 async function covers() {
   if (!opened) {
     opened = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('rezics.launcher.covers', 1);
+      const request = indexedDB.open('rezics.library.covers', 1);
       request.onupgradeneeded = () => request.result.createObjectStore('artwork');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(new Error('Local cover storage is unavailable.'));

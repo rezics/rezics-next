@@ -9,7 +9,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
-import { useConnection } from '../../renderer/launcher-mode';
+import { useConnection } from '../../renderer/library-mode';
 import { DownloadSourceChoice, type DownloadSourceApi, useDownloadSource, VerifiedDownloads } from './download-source';
 import { MinecraftLaunchProfiles, type LaunchProfileApi } from './launch-profiles';
 import type { DesktopApi } from '../../shared/desktop';

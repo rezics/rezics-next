@@ -16,7 +16,7 @@ import { DeviceDialog } from './device-dialog';
 import { Failure, useRemote } from './actions';
 
 type Mode = 'offline' | 'mock' | 'web' | 'device';
-const preference = 'rezics.launcher.mode';
+const preference = 'rezics.library.mode';
 const Offline = createContext(false);
 const Device = createContext<{ id: string; name: string } | undefined>(undefined);
 
@@ -69,7 +69,7 @@ function readMode(development: boolean): Mode | undefined {
   }
 }
 
-export function LauncherMode({
+export function LibraryMode({
   api,
   development,
   device,

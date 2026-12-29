@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test('manages instances through the profile owner and requires the current archive for permanent deletion', async () => {
   const temporary = resolve(import.meta.dir, '../../.temp');
@@ -10,7 +10,7 @@ test('manages instances through the profile owner and requires the current archi
   const dataDir = await mkdtemp(join(temporary, 'automation-instances-'));
   const request = join(dataDir, 'Instance command.json');
   const changes: (readonly string[] | undefined)[] = [];
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
   const { cli } = hostCli(dataDir, { request });
 
@@ -18,7 +18,7 @@ test('manages instances through the profile owner and requires the current archi
   const configPath = (id: string) => join(dataDir, 'instances', id, 'game/config/settings.txt');
 
   try {
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir,
       catalogUrl: 'https://catalog.example.test',
       webUrl: 'https://rezics.example.test',

@@ -17,7 +17,7 @@ import {
 } from '../src/main/automation-commands';
 import { automationError, type AutomationResult } from '../src/main/automation-types';
 import { automationFrameLimit, sendAutomation } from '../src/main/automation-transport';
-import { createLauncherHost, LauncherProfileBusyError, type LauncherHost } from '../src/main/host';
+import { createLibraryHost, LibraryProfileBusyError, type LibraryHost } from '../src/main/host';
 import { optionalText, record, text } from '../src/main/rpc-values';
 import { readPackagedMinecraftClientId } from '../src/shared/minecraft-client';
 import { createRezicsDeviceClient, deviceAccess } from './rezics-device-authorization';
@@ -254,7 +254,7 @@ async function openHost(dataDir: string, onTerminalQuit?: () => void) {
   const minecraftClientId = resources
     ? await readPackagedMinecraftClientId(resources)
     : process.env.REZICS_MINECRAFT_CLIENT_ID;
-  return createLauncherHost({
+  return createLibraryHost({
     dataDir,
     catalogUrl,
     webUrl: process.env.REZICS_WEB_URL ?? 'https://rezics.com',
@@ -268,12 +268,12 @@ async function openHost(dataDir: string, onTerminalQuit?: () => void) {
 }
 
 async function localAutomation(dataDir: string, request: AutomationRequest, signal?: AbortSignal) {
-  let host: LauncherHost;
+  let host: LibraryHost;
   try {
     signal?.throwIfAborted();
     host = await openHost(dataDir);
   } catch (error) {
-    if (!(error instanceof LauncherProfileBusyError)) throw error;
+    if (!(error instanceof LibraryProfileBusyError)) throw error;
     return sendAutomation(dataDir, request, signal);
   }
   try {
@@ -418,11 +418,11 @@ async function serveHost(dataDir: string, steamInstanceId?: string) {
   const start: AutomationRequest | undefined =
     steamInstanceId === undefined ? undefined : { command: 'start-game', argument: steamInstanceId };
   const quit = Promise.withResolvers<void>();
-  let host: LauncherHost;
+  let host: LibraryHost;
   try {
     host = await openHost(dataDir, quit.resolve);
   } catch (error) {
-    if (!start || !(error instanceof LauncherProfileBusyError)) throw error;
+    if (!start || !(error instanceof LibraryProfileBusyError)) throw error;
     print(await sendAutomation(dataDir, start));
     return;
   }

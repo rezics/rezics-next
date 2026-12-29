@@ -97,7 +97,7 @@ async function boot(first: boolean) {
     if (first) {
       // Packaged Electron must reach its sibling worker even without a development runtime or network.
       const id = await page.evaluate(
-        async () => (await window.launcher.previewMarketplaceExample('example.starlight-loader')).manifest.id,
+        async () => (await window.library.previewMarketplaceExample('example.starlight-loader')).manifest.id,
       );
       assert.equal(id, 'example.starlight-loader');
     } else {

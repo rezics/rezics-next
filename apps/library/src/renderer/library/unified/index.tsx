@@ -9,7 +9,7 @@ import type { DesktopApi } from '../../../shared/desktop';
 import { typedShelves } from '../../../shared/library-cloud';
 import { Failure } from '../../actions';
 import { InstallationFilters, type InstallationFilter } from '../../installation-filter';
-import { useOnlineCatalogue } from '../../launcher-mode';
+import { useOnlineCatalogue } from '../../library-mode';
 import { editionNames } from '../model/library-model';
 import { Results } from './results';
 import type { Source } from './online';

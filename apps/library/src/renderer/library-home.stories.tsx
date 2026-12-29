@@ -33,7 +33,7 @@ function library() {
   const all = profile.all.map((space) =>
     space.id === 'all' || space.id === 'work' ? withPin(space, resourceKey(project, null), true) : space,
   );
-  window.localStorage.setItem('rezics.launcher.workspaces', JSON.stringify({ ...profile, all }));
+  window.localStorage.setItem('rezics.library.workspaces', JSON.stringify({ ...profile, all }));
   return close;
 }
 

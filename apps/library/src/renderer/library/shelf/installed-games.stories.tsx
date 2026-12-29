@@ -161,7 +161,7 @@ export const CatalogueNamesakes: Story = {
   name: 'Choose a game beyond the first eight matches',
   beforeEach: () => {
     const close = withDesktop('empty')();
-    window.localStorage.setItem('rezics.launcher.mode', 'web');
+    window.localStorage.setItem('rezics.library.mode', 'web');
     return close;
   },
   play: async ({ canvas, userEvent }) => {

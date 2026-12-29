@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { newLibraryId, type LibraryWrite } from '@rezics/library-contract';
 import { extensionHost, hostCli } from '../../scripts/host-fixture';
 import { createLibraryAutomation, type LibraryReview } from './automation-library';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 import { record } from './rpc-values';
 
 const scope = 'local';
@@ -30,7 +30,7 @@ async function fixture(libraryReview?: LibraryReview) {
   await mkdir(temp, { recursive: true });
   const root = await mkdtemp(join(temp, 'library-commands-'));
   const dataDir = join(root, 'profile');
-  const host = await createLauncherHost({
+  const host = await createLibraryHost({
     dataDir,
     catalogUrl: 'https://catalog.example.test',
     webUrl: 'https://example.test',

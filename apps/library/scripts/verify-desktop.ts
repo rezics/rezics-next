@@ -137,7 +137,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
 
     await hidden();
     await text('Development build. Sign-in uses a mock account.').waitFor();
-    assert.equal(view.url(), 'rezics-launcher://app/');
+    assert.equal(view.url(), 'rezics-library://app/');
     assert.equal(await view.title(), 'REZICS Library');
     await resize(application, view, 'light', 680, 580);
     assert.equal(await view.getByRole('button').count(), 2);

@@ -99,7 +99,7 @@ export const Connected: Story = {
         }
       },
     }))();
-    window.localStorage.setItem('rezics.launcher.mode', 'device');
+    window.localStorage.setItem('rezics.library.mode', 'device');
     return reset;
   },
 };

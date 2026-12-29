@@ -5,7 +5,7 @@ import { createContext, useContext, useId, useLayoutEffect, useState, type React
 import { LibraryArt } from './library/shelf/library-art';
 import { useWorkspacePreferences, WorkspacePreferences } from './workspaces';
 
-const storageKey = 'rezics.launcher.appearance';
+const storageKey = 'rezics.library.appearance';
 const themes = ['system', 'light', 'dark'] as const;
 const sizes = ['small', 'standard', 'large'] as const;
 type Appearance = {

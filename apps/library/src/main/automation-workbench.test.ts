@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { extensionHost, startCommand } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 const examples = resolve(import.meta.dir, '../../../../examples/launcher/extensions');
 
@@ -50,7 +50,7 @@ test('an author ships a separate game and loader to a second offline profile and
   const root = await folder();
   const author = terminal(root, 'author');
   const player = terminal(root, 'player');
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
   const changes: string[] = [];
   try {
     const game = join(root, 'game');
@@ -73,7 +73,7 @@ test('an author ships a separate game and loader to a second offline profile and
     const afterAdd = await player('edit-game-library', add);
     expect(afterAdd.collections[0]).toMatchObject({ title: 'Campaign', members: [instanceId] });
     await player('edit-game-library', add, undefined, /changed/i);
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir: join(root, 'player'),
       webUrl: 'https://example.test',
       catalogUrl: 'https://api.example.test',

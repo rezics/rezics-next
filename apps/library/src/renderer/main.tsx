@@ -78,7 +78,7 @@ import { GameArt } from './library/shelf/library-covers';
 import { CloudWorkspace } from './cloud-workspace';
 import type { OfferRepair } from '../shared/agent-cloud';
 import { forCloudAccount } from '../shared/cloud';
-import { LauncherMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './launcher-mode';
+import { LibraryMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './library-mode';
 import { OverlayControls, OverlayPreferencePanel, useOverlayStatus } from './overlay-controls';
 import { LinkFailure, SessionLinks } from './session-links';
 import { InstallHandoff } from './package-install-review';
@@ -135,7 +135,7 @@ type View =
   | { type: 'create'; kind: string; destination?: string };
 
 function Launcher({ account }: { account: ReactNode }) {
-  const api = window.launcher;
+  const api = window.library;
   const offline = useOfflineMode();
   const accountId = useDeviceAccount();
   const accountName = useDeviceAccountName();
@@ -1209,7 +1209,7 @@ function GameSetup(props: GameProps) {
   if (!Provider) return <GameWorkspace {...props} />;
   return (
     <Provider
-      api={window.launcher}
+      api={window.library}
       instance={props.instance}
       instanceUnavailable={!!props.library.error}
       preparing={props.preparingMinecraft}
@@ -1243,7 +1243,7 @@ function GameWorkspace({
   preparingMinecraft,
   initialNavigation,
 }: GameProps & { setup?: LaunchSetup }) {
-  const api = window.launcher;
+  const api = window.library;
   const offline = useOfflineMode();
   const action = useAction();
   const repair = useAction();
@@ -1650,14 +1650,14 @@ export function LauncherApp({ development }: { development: boolean }) {
   const handoff = useRef(false);
   return (
     <CSPProvider disableStyleElements>
-      {window.launcher ? (
+      {window.library ? (
         <LoadingFeedbackProvider label="Loading">
           <AppearanceProvider>
             <Toaster />
             <InstallHandoff.Provider value={handoff}>
-              <LauncherMode api={window.launcher} device={window.launcher} development={development}>
+              <LibraryMode api={window.library} device={window.library} development={development}>
                 {(account) => <Launcher account={account} />}
-              </LauncherMode>
+              </LibraryMode>
             </InstallHandoff.Provider>
           </AppearanceProvider>
         </LoadingFeedbackProvider>

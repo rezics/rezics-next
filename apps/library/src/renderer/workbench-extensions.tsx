@@ -34,7 +34,7 @@ import {
 import { allExtensions, extensionStatus, matchesExtension } from './marketplace-model';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
-import { useConnection } from './launcher-mode';
+import { useConnection } from './library-mode';
 
 type ExtensionApi = Pick<
   DesktopApi,

@@ -179,7 +179,7 @@ export function GameSidebar({
   renderActions?: (game: Instance) => ReactNode;
   pinned?: ReactNode;
 }) {
-  const preference = 'rezics.launcher.grouping.' + workspaceId;
+  const preference = 'rezics.library.grouping.' + workspaceId;
   const [grouping, setGrouping] = useState<Grouping>(() => groupingPreference(preference));
   const filtered = hasFilter(filter);
   const rows = useMemo(() => railGroups(index, grouping, matched, filtered), [index, grouping, matched, filtered]);

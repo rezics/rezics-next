@@ -43,7 +43,7 @@ import {
 } from '../shared/desktop';
 import { libraryAppId } from '../shared/identity';
 import { readPackagedMinecraftClientId } from '../shared/minecraft-client';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 import { desktopLibraryReview } from './automation-library-review';
 import {
   createReleaseActivationInbox,
@@ -64,7 +64,7 @@ if (hiddenCheck && (!development || !app.commandLine.getSwitchValue('user-data-d
   throw new Error('Desktop checks require a debug build and a disposable profile.');
 }
 
-const scheme = 'rezics-launcher';
+const scheme = 'rezics-library';
 const rendererUrl = `${scheme}://app/`;
 const rendererRoot = resolve(import.meta.dirname, 'renderer');
 const iconPath = resolve(import.meta.dirname, process.platform === 'win32' ? 'library.ico' : 'library.png');
@@ -79,13 +79,13 @@ if (process.platform === 'win32') app.setAppUserModelId(libraryAppId);
 
 const releaseActivations = createReleaseActivationInbox();
 const releaseActivation = releaseActivationArgument(process.argv);
-let showLauncher: (() => void) | undefined;
+let showLibrary: (() => void) | undefined;
 if (app.requestSingleInstanceLock(releaseActivation && { releaseActivation: releaseActivation.link })) {
   if (releaseActivation) releaseActivations.offer(releaseActivation.activation);
   app.on('second-instance', (_event, _commandLine, _workingDirectory, data: unknown) => {
     const activation = secondInstanceReleaseActivation(data);
     if (activation) releaseActivations.offer(activation);
-    showLauncher?.();
+    showLibrary?.();
   });
   void app
     .whenReady()
@@ -123,13 +123,13 @@ async function start() {
     : process.env.REZICS_MINECRAFT_CLIENT_ID;
   const webOrigin = new URL(webUrl).origin;
   const dataDir = app.getPath('userData');
-  let launcher: BrowserWindow | null = null;
+  let libraryWindow: BrowserWindow | null = null;
   function refuseTestNetwork(): never {
     process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT = '1';
     throw new Error('The isolated desktop fixture has no network access.');
   }
   const secretStorage = desktopSecretStorage(safeStorage);
-  const host = await createLauncherHost({
+  const host = await createLibraryHost({
     dataDir,
     ...(hiddenCheck && { fetch: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
     catalogUrl,
@@ -141,36 +141,39 @@ async function start() {
     secretStorage,
     overlayExecutable: overlayPath(),
     automation: {
-      libraryReview: desktopLibraryReview(() => (hiddenCheck ? null : launcher)),
+      libraryReview: desktopLibraryReview(() => (hiddenCheck ? null : libraryWindow)),
       onInstalledChanged(archivedInstanceIds) {
-        if (launcher && !launcher.webContents.isDestroyed()) {
-          launcher.webContents.send(installedChangedChannel, archivedInstanceIds);
+        if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+          libraryWindow.webContents.send(installedChangedChannel, archivedInstanceIds);
         }
       },
       onSaveHistoryChanged(instanceId) {
-        if (launcher && !launcher.webContents.isDestroyed()) {
-          launcher.webContents.send(saveHistoryChangedChannel, instanceId);
+        if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+          libraryWindow.webContents.send(saveHistoryChangedChannel, instanceId);
         }
       },
       onModFolderChanged(instanceId) {
-        if (launcher && !launcher.webContents.isDestroyed()) {
-          launcher.webContents.send(modFolderChangedChannel, instanceId);
+        if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+          libraryWindow.webContents.send(modFolderChangedChannel, instanceId);
         }
       },
       onExtensionsChanged() {
-        if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(extensionsChangedChannel);
+        if (libraryWindow && !libraryWindow.webContents.isDestroyed())
+          libraryWindow.webContents.send(extensionsChangedChannel);
       },
       onFootprintRecordingChanged() {
-        if (launcher && !launcher.webContents.isDestroyed()) {
-          launcher.webContents.send(footprintRecordingChangedChannel);
+        if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+          libraryWindow.webContents.send(footprintRecordingChangedChannel);
         }
       },
     },
     onOverlayStatus(status) {
-      if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(overlayStatusChannel, status);
+      if (libraryWindow && !libraryWindow.webContents.isDestroyed())
+        libraryWindow.webContents.send(overlayStatusChannel, status);
     },
     onOverlayPreferences(value) {
-      if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(overlayPreferencesChannel, value);
+      if (libraryWindow && !libraryWindow.webContents.isDestroyed())
+        libraryWindow.webContents.send(overlayPreferencesChannel, value);
     },
     async openExternal(link: string) {
       if (hiddenCheck) refuseTestNetwork();
@@ -190,7 +193,7 @@ async function start() {
   let closing = false;
   let quitting = false;
   let quitRequest: { confirmed: boolean } | undefined;
-  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => launcher, {
+  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => libraryWindow, {
     catalogUrl,
     dataDir,
     secretStorage,
@@ -203,41 +206,45 @@ async function start() {
     },
   });
   const stopSession = core.subscribe((value) => {
-    if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(sessionChannel, value);
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed())
+      libraryWindow.webContents.send(sessionChannel, value);
   });
   const stopSignIn = core.subscribeMinecraftSignIn(() => {
-    if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(minecraftSignInChannel);
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed())
+      libraryWindow.webContents.send(minecraftSignInChannel);
   });
   const stopDownloads = core.subscribeMinecraftDownloadSource(() => {
-    if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(minecraftDownloadSourceChannel);
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed())
+      libraryWindow.webContents.send(minecraftDownloadSourceChannel);
   });
   const stopPreparation = core.subscribeMinecraftPreparation((value) => {
-    if (launcher && !launcher.webContents.isDestroyed()) {
-      launcher.webContents.send(minecraftPreparationChannel, value);
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+      libraryWindow.webContents.send(minecraftPreparationChannel, value);
     }
   });
   const stopTasks = host.tasks.subscribe((snapshot, finished) => {
-    if (launcher && !launcher.webContents.isDestroyed()) {
-      launcher.webContents.send(tasksChannel, snapshot, finished);
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+      libraryWindow.webContents.send(tasksChannel, snapshot, finished);
       if (finished?.state === 'completed' && finished.kind === 'package') {
-        launcher.webContents.send(extensionsChangedChannel);
+        libraryWindow.webContents.send(extensionsChangedChannel);
       }
       if (finished?.state === 'completed' && finished.instanceId) {
         if (finished.kind === 'backup' || finished.kind === 'restore' || finished.kind === 'download') {
-          launcher.webContents.send(saveHistoryChangedChannel, finished.instanceId);
+          libraryWindow.webContents.send(saveHistoryChangedChannel, finished.instanceId);
         }
-        if (finished.kind === 'mod-install') launcher.webContents.send(modFolderChangedChannel, finished.instanceId);
+        if (finished.kind === 'mod-install')
+          libraryWindow.webContents.send(modFolderChangedChannel, finished.instanceId);
       }
     }
   });
   const stopBackup = core.subscribeAutomaticBackup((instanceId, value) => {
-    if (launcher && !launcher.webContents.isDestroyed()) {
-      launcher.webContents.send(automaticBackupChannel, instanceId, value);
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+      libraryWindow.webContents.send(automaticBackupChannel, instanceId, value);
     }
   });
   const stopLaunchReport = core.subscribeLaunchReport((instanceId) => {
-    if (launcher && !launcher.webContents.isDestroyed()) {
-      launcher.webContents.send(launchReportChangedChannel, instanceId);
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
+      libraryWindow.webContents.send(launchReportChangedChannel, instanceId);
     }
   });
 
@@ -272,7 +279,7 @@ async function start() {
     } catch (error) {
       return {
         ok: false,
-        error: error instanceof Error ? error.message.slice(0, 320) : 'The launcher could not complete the action.',
+        error: error instanceof Error ? error.message.slice(0, 320) : 'Library could not complete the action.',
       };
     }
   });
@@ -282,7 +289,7 @@ async function start() {
   tray?.on('click', show);
   updateTray();
   app.on('activate', show);
-  showLauncher = show;
+  showLibrary = show;
   app.on('window-all-closed', () => {});
   app.on('before-quit', (event) => {
     if (quitting) return;
@@ -321,10 +328,10 @@ async function start() {
   function launcherFrame(event: IpcMainEvent | IpcMainInvokeEvent) {
     const frame = event.senderFrame;
     if (
-      launcher &&
-      event.sender === launcher.webContents &&
+      libraryWindow &&
+      event.sender === libraryWindow.webContents &&
       frame?.url === rendererUrl &&
-      frame === launcher.webContents.mainFrame
+      frame === libraryWindow.webContents.mainFrame
     ) {
       return frame;
     }
@@ -366,7 +373,7 @@ async function start() {
         noLink: true,
       };
       const choice = await (
-        launcher?.isVisible() ? dialog.showMessageBox(launcher, options) : dialog.showMessageBox(options)
+        libraryWindow?.isVisible() ? dialog.showMessageBox(libraryWindow, options) : dialog.showMessageBox(options)
       ).catch(() => undefined);
       if (choice?.response !== 1) {
         cancelQuit();
@@ -381,11 +388,11 @@ async function start() {
 
   function show(): void {
     if (closing) return;
-    if (launcher) {
+    if (libraryWindow) {
       if (hiddenCheck) return;
-      if (launcher.isMinimized()) launcher.restore();
-      launcher.show();
-      launcher.focus();
+      if (libraryWindow.isMinimized()) libraryWindow.restore();
+      libraryWindow.show();
+      libraryWindow.focus();
       return;
     }
     const window = new BrowserWindow({
@@ -406,7 +413,7 @@ async function start() {
         preload: resolve(import.meta.dirname, 'preload.cjs'),
       },
     });
-    launcher = window;
+    libraryWindow = window;
     if (development) {
       window.webContents.on('before-input-event', (event, input) => {
         if (input.type !== 'keyDown' || input.isAutoRepeat || input.alt) return;
@@ -434,12 +441,12 @@ async function start() {
       window.hide();
     });
     window.on('closed', () => {
-      if (launcher === window) {
+      if (libraryWindow === window) {
         releaseActivations.disconnect();
-        launcher = null;
+        libraryWindow = null;
       }
     });
-    void window.loadURL(rendererUrl).catch(() => console.error('Could not load the launcher interface.'));
+    void window.loadURL(rendererUrl).catch(() => console.error('Could not load the Library interface.'));
 
     function abandonWindowRequests() {
       releaseActivations.disconnect();

@@ -3,7 +3,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { developExtension } from '../../scripts/extension-dev';
-import { createLauncherHost, type LauncherHost } from './host';
+import { createLibraryHost, type LibraryHost } from './host';
 
 const id = 'example.development';
 const command = id + '/echo';
@@ -27,16 +27,16 @@ const manifest: ExtensionManifest = {
   },
 };
 
-async function fixture(run: (host: LauncherHost, file: string, dataDir: string) => Promise<void>) {
+async function fixture(run: (host: LibraryHost, file: string, dataDir: string) => Promise<void>) {
   const temp = resolve(import.meta.dir, '../../.temp');
   await mkdir(temp, { recursive: true });
   const root = await mkdtemp(join(temp, 'dev-extension-'));
   const file = join(root, 'manifest.json');
   const dataDir = join(root, 'profile');
-  let host: LauncherHost | undefined;
+  let host: LibraryHost | undefined;
   try {
     await writeFile(file, JSON.stringify(manifest));
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       catalogUrl: 'https://catalog.example.test',
       webUrl: 'https://rezics.example.test',
       dataDir,

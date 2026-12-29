@@ -8,7 +8,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ListedVersions, Listings, ListingStatus, MarketplaceApi } from '../shared/marketplace';
 import { Failure, Pending, useAction } from './actions';
-import { useDeviceAccount } from './launcher-mode';
+import { useDeviceAccount } from './library-mode';
 
 type Controls = {
   api: Partial<MarketplaceApi>;

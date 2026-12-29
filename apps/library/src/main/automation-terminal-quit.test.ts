@@ -7,7 +7,7 @@ import { setTimeout } from 'node:timers/promises';
 import { Minecraft } from '../../../../packages/launcher-core/src/minecraft';
 import type { AutomationRequest } from './automation-commands';
 import { sendAutomation } from './automation-transport';
-import { createLauncherHost, LauncherProfileBusyError } from './host';
+import { createLibraryHost, LibraryProfileBusyError } from './host';
 
 test.skipIf(process.platform === 'win32')(
   'finishes a terminal quit while keeping the exact game controllable and the profile owned',
@@ -141,8 +141,8 @@ process.stdin.on('end', () => {
         session = undefined;
 
         await waitFor(async () => (await readFile(overlayLog, 'utf8')).includes('retiring'));
-        await expect(createLauncherHost(settings).then((listener) => listener.close())).rejects.toBeInstanceOf(
-          LauncherProfileBusyError,
+        await expect(createLibraryHost(settings).then((listener) => listener.close())).rejects.toBeInstanceOf(
+          LibraryProfileBusyError,
         );
         expect(terminal.exitCode).toBeNull();
         await writeFile(releaseOverlay, '');
@@ -198,7 +198,7 @@ test('keeps a preparation accepted before terminal quit visible and cancellable 
   const admit = Promise.withResolvers<void>();
   const preparing = Promise.withResolvers<void>();
   const cleanup = new AbortController();
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
   const prepare = spyOn(Minecraft.prototype, 'prepare').mockImplementation(async (_selection, job) => {
     await job.report('assets', { completed: 1, total: 2 });
     preparing.resolve();
@@ -208,7 +208,7 @@ test('keeps a preparation accepted before terminal quit visible and cancellable 
   const request = (command: AutomationRequest['command'], argument?: unknown) =>
     sendAutomation(root, { command, argument }, AbortSignal.timeout(8_000)).then(({ value }) => value);
   try {
-    const current = await createLauncherHost({ ...settings, automation: { onTerminalQuit: quit.resolve } });
+    const current = await createLibraryHost({ ...settings, automation: { onTerminalQuit: quit.resolve } });
     host = current;
     const drained = quit.promise.then(async () => {
       await current.waitForTerminalWork();
@@ -241,7 +241,7 @@ test('keeps a preparation accepted before terminal quit visible and cancellable 
     expect(await request('minecraft-preparation', game.id)).toMatchObject({ id: attempt.id, state: 'running' });
     await request('cancel-minecraft-preparation', { instanceId: game.id, attemptId: attempt.id });
     await drained;
-    host = await createLauncherHost(settings);
+    host = await createLibraryHost(settings);
     expect(await host.core.readMinecraftPreparation(game.id)).toMatchObject({ id: attempt.id, state: 'cancelled' });
   } finally {
     admit.resolve();

@@ -221,7 +221,7 @@ function session(dataDir: string, agent: boolean) {
           protocolVersion: ['2025-06-18', '2025-03-26', '2024-11-05'].includes(protocolVersion)
             ? protocolVersion
             : '2025-11-25',
-          serverInfo: { name: agent ? 'rezics-launcher-agent' : 'rezics-extension-author', version },
+          serverInfo: { name: agent ? 'rezics-library-agent' : 'rezics-extension-author', version },
           capabilities: { tools: {} },
         });
       }

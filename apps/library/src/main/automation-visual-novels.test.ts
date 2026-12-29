@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { hostCli, hostScript, startCommand } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test('an agent can revise 100 imported visual novels and repair a moved game with its backups', async () => {
   const temporary = resolve(import.meta.dir, '../../.temp');
@@ -12,7 +12,7 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
   const dataDir = join(root, 'profile');
   const request = join(root, 'Visual novel request.json');
   const changes: string[] = [];
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
   const { cli } = hostCli(dataDir, { request, cwd: root });
 
@@ -29,7 +29,7 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
   }
 
   try {
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir,
       catalogUrl: 'https://catalog.example.test',
       webUrl: 'https://rezics.example.test',

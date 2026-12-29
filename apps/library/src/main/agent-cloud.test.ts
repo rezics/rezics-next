@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { extensionHost, hostCli, startCommand } from '../../scripts/host-fixture';
 import { collectSubject, createCloud } from './agent-cloud';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 const catalogUrl = 'https://catalog.example.test';
 const first = '018943aa-abcd-4abc-9abc-0123456789ab';
@@ -47,7 +47,7 @@ async function fixture() {
     if (puts.length === 1) throw new Error(root + token);
     return Response.json({ libraryEntry: { subjectId: second, state: 'planned' } }, { status: 201 });
   }) as typeof fetch;
-  const host = await createLauncherHost({
+  const host = await createLibraryHost({
     dataDir,
     catalogUrl,
     webUrl: 'https://rezics.example.test',

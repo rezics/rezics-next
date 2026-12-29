@@ -67,7 +67,7 @@ and `node scripts/verify-minecraft.ts` from `apps/library`. Capture files are sc
 
 [Playwright launches Electron](https://playwright.dev/docs/api/class-electron) with
 `REZICS_LIBRARY_TEST_HEADLESS=1` and a fresh `--user-data-dir`. The debug app suppresses its window and tray.
-The script verifies the profile path, hidden window and `rezics-launcher://app/` origin. It points REZICS services
+The script verifies the profile path, hidden window and `rezics-library://app/` origin. It points REZICS services
 at a loopback fixture, blocks renderer HTTP requests and refuses host provider fetches and external links.
 An unexpected request or renderer error fails the check. This is application-level isolation. Release
 qualification still needs a network-disconnected machine.

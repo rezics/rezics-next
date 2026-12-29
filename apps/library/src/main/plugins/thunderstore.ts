@@ -4,7 +4,7 @@ import type { ThunderstoreSelection } from '@rezics/launcher-contract';
 import { thunderstorePage, type ThunderstoreRequest } from '@rezics/launcher-core';
 import type { OpenDialogOptions } from 'electron';
 import type { LocalPackage, PlayReview, ThunderstoreApi } from '../../shared/thunderstore';
-import type { LauncherHost } from '../host';
+import type { LibraryHost } from '../host';
 import type { DesktopRpcHandlers, PickSavePath } from '../rpc-types';
 import { optionalText, record, reviewRevision, text } from '../rpc-values';
 import { boundedList, playSelection, profileKey } from './thunderstore-automation';
@@ -25,7 +25,7 @@ const shareFilter = [{ name: 'REZICS mod profile', extensions: ['r2z'] }];
 const list = (value: unknown) => boundedList(value).map((item) => text(item, 320));
 
 export function thunderstoreDesktop(
-  { core, tasks }: Pick<LauncherHost, 'core' | 'tasks'>,
+  { core, tasks }: Pick<LibraryHost, 'core' | 'tasks'>,
   choose: (options: OpenDialogOptions) => Promise<string[]>,
   savePath: PickSavePath,
   approve: (message: string, detail: string, accept: string) => Promise<boolean>,

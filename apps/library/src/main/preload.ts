@@ -138,4 +138,4 @@ const api: DesktopApi = {
     return () => ipcRenderer.removeListener(footprintRecordingChangedChannel, receive);
   },
 };
-contextBridge.exposeInMainWorld('launcher', api);
+contextBridge.exposeInMainWorld('library', api);

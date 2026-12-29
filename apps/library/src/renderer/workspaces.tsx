@@ -64,7 +64,7 @@ import './workspace-manager.css';
 
 export type { WorkspaceKey };
 
-const storageKey = 'rezics.launcher.workspaces';
+const storageKey = 'rezics.library.workspaces';
 const icons = {
   library: LayoutGrid,
   gamepad: Gamepad2,

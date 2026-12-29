@@ -17,7 +17,7 @@ import { Search } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
-import { useConnection } from '../../renderer/launcher-mode';
+import { useConnection } from '../../renderer/library-mode';
 import { CoverEditor, GameArt } from '../../renderer/library/shelf/library-covers';
 
 type Details = VisualNovelCatalogDetails;

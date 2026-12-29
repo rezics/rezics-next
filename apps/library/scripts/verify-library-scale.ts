@@ -172,7 +172,7 @@ async function verify(output: string, sandbox: string) {
     };
 
     await button('Offline mode').waitFor();
-    assert.equal(page.url(), 'rezics-launcher://app/');
+    assert.equal(page.url(), 'rezics-library://app/');
     await hidden();
     await context.setOffline(true);
     await page.waitForFunction(() => !navigator.onLine);

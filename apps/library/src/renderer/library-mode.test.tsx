@@ -7,7 +7,7 @@ import { withDesktop } from './desktop-test';
 
 test('a Web handoff in offline mode contacts REZICS only after a one-link review choice', () =>
   withDesktop(async ({ root, click, text, network, button }) => {
-    const { LauncherMode } = await import('./launcher-mode');
+    const { LibraryMode } = await import('./library-mode');
     const { ReleaseActivation } = await import('./release-activation');
     const unexpected = (): never => {
       throw new Error('Unexpected online request.');
@@ -32,9 +32,9 @@ test('a Web handoff in offline mode contacts REZICS only after a one-link review
     await network(false);
     await act(async () =>
       root.render(
-        <LauncherMode api={{ openRezicsLibrary: unexpected }} development={false}>
+        <LibraryMode api={{ openRezicsLibrary: unexpected }} development={false}>
           {() => <ReleaseActivation api={api} onInstalled={unexpected} openGame={unexpected} />}
-        </LauncherMode>,
+        </LibraryMode>,
       ),
     );
     await click('Offline mode');
@@ -48,7 +48,7 @@ test('a Web handoff in offline mode contacts REZICS only after a one-link review
 
 test('offline visual novel settings retain the Subject without attempting a public lookup', () =>
   withDesktop(async ({ root, click, text }) => {
-    const { LauncherMode } = await import('./launcher-mode');
+    const { LibraryMode } = await import('./library-mode');
     const { visualNovelFrontend } = await import('../plugins/visual-novel');
     const Panel = visualNovelFrontend.panels.settings.Component;
     const readLinkedVisualNovelSubject = mock(async () => null);
@@ -75,7 +75,7 @@ test('offline visual novel settings retain the Subject without attempting a publ
     };
     await act(async () =>
       root.render(
-        <LauncherMode api={{ openRezicsLibrary: unexpected }} development={false}>
+        <LibraryMode api={{ openRezicsLibrary: unexpected }} development={false}>
           {() => (
             <Panel
               api={api}
@@ -84,7 +84,7 @@ test('offline visual novel settings retain the Subject without attempting a publ
               refresh={() => {}}
             />
           )}
-        </LauncherMode>,
+        </LibraryMode>,
       ),
     );
     await click('Offline mode');
@@ -99,7 +99,7 @@ test('offline visual novel settings retain the Subject without attempting a publ
 
 test('first launch remembers local play, switches to a mock account and survives disconnect and expiry', () =>
   withDesktop(async ({ root, window, button, click, network, text }) => {
-    const { LauncherMode, useOfflineMode } = await import('./launcher-mode');
+    const { LibraryMode, useOfflineMode } = await import('./library-mode');
     const openRezicsLibrary = mock(async () => {});
     function Library() {
       const offline = useOfflineMode();
@@ -115,14 +115,14 @@ test('first launch remembers local play, switches to a mock account and survives
     const launch = (key: number, development = true) =>
       act(async () =>
         root.render(
-          <LauncherMode api={{ openRezicsLibrary }} development={development} key={key}>
+          <LibraryMode api={{ openRezicsLibrary }} development={development} key={key}>
             {(account) => (
               <>
                 {account}
                 <Library />
               </>
             )}
-          </LauncherMode>,
+          </LibraryMode>,
         ),
       );
 
@@ -205,21 +205,21 @@ function deviceFixture() {
 
 test('named device consent defaults to a temporary shelf read, and offline mode detaches the account', () =>
   withDesktop(async ({ root, click, text, input, network }) => {
-    const { LauncherMode, useDeviceAccount } = await import('./launcher-mode');
+    const { LibraryMode, useDeviceAccount } = await import('./library-mode');
     const { api, approval } = deviceFixture();
     function Identity() {
       return <span>{useDeviceAccount() ?? 'Local games'}</span>;
     }
     await act(async () =>
       root.render(
-        <LauncherMode api={{ openRezicsLibrary: async () => {} }} device={api} development={false}>
+        <LibraryMode api={{ openRezicsLibrary: async () => {} }} device={api} development={false}>
           {(account) => (
             <>
               {account}
               <Identity />
             </>
           )}
-        </LauncherMode>,
+        </LibraryMode>,
       ),
     );
     await click('Sign in to REZICS');
@@ -250,13 +250,13 @@ test('named device consent defaults to a temporary shelf read, and offline mode 
 
 test('resource edits and team discovery request separate access and cancelled approvals stay disconnected', () =>
   withDesktop(async ({ root, window, click, button, text }) => {
-    const { LauncherMode } = await import('./launcher-mode');
+    const { LibraryMode } = await import('./library-mode');
     const { api, approval } = deviceFixture();
     await act(async () =>
       root.render(
-        <LauncherMode api={{ openRezicsLibrary: async () => {} }} device={api} development={false}>
+        <LibraryMode api={{ openRezicsLibrary: async () => {} }} device={api} development={false}>
           {(account) => <>{account}Local games</>}
-        </LauncherMode>,
+        </LibraryMode>,
       ),
     );
     await click('Sign in to REZICS');
@@ -293,19 +293,19 @@ test('resource edits and team discovery request separate access and cancelled ap
 
 test('production Web access survives reload without asserting a desktop session or locking out offline play', () =>
   withDesktop(async ({ root, window, click, text }) => {
-    const { LauncherMode } = await import('./launcher-mode');
+    const { LibraryMode } = await import('./library-mode');
     const { api } = deviceFixture();
     const openRezicsLibrary = mock(async () => {});
     openRezicsLibrary.mockRejectedValueOnce(new Error('Browser unavailable'));
     const launch = (key: number) =>
       act(async () =>
         root.render(
-          <LauncherMode api={{ openRezicsLibrary }} device={api} development={false} key={key}>
+          <LibraryMode api={{ openRezicsLibrary }} device={api} development={false} key={key}>
             {(account) => <>{account}Local games</>}
-          </LauncherMode>,
+          </LibraryMode>,
         ),
       );
-    window.localStorage.setItem('rezics.launcher.mode', 'invalid');
+    window.localStorage.setItem('rezics.library.mode', 'invalid');
     await launch(1);
     await click('Sign in to REZICS');
     await click('Use browser only');
@@ -335,7 +335,7 @@ test('production Web access survives reload without asserting a desktop session 
 
 test('a prepared Minecraft installation opens its game panels and Overlay controls without background downloads', () =>
   withDesktop(async ({ root, click, text }) => {
-    const { LauncherMode } = await import('./launcher-mode');
+    const { LibraryMode } = await import('./library-mode');
     const { bundledGamePanels } = await import('../plugins/builtin-plugins');
     const { OverlayControls, OverlayPreferencePanel, useOverlayStatus } = await import('./overlay-controls');
     const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
@@ -390,7 +390,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
     await act(async () =>
       root.render(
         <LoadingFeedbackProvider label="Loading">
-          <LauncherMode api={api} development>
+          <LibraryMode api={api} development>
             {() => (
               <>
                 <OverlayPreferencePanel api={api} />
@@ -412,7 +412,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
                 ))}
               </>
             )}
-          </LauncherMode>
+          </LibraryMode>
         </LoadingFeedbackProvider>,
       ),
     );
@@ -427,7 +427,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
 
 test('local Overlay management and Minecraft defaults work offline without querying a provider', () =>
   withDesktop(async ({ root, click, text, network }) => {
-    const { LauncherMode } = await import('./launcher-mode');
+    const { LibraryMode } = await import('./library-mode');
     const { MinecraftSelectionFields } = await import('../plugins/minecraft/versions');
     const { Packages } = await import('./packages');
     const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
@@ -449,7 +449,7 @@ test('local Overlay management and Minecraft defaults work offline without query
     await act(async () =>
       root.render(
         <LoadingFeedbackProvider label="Loading">
-          <LauncherMode api={api} development>
+          <LibraryMode api={api} development>
             {() => (
               <>
                 <Packages api={packages} />
@@ -462,7 +462,7 @@ test('local Overlay management and Minecraft defaults work offline without query
                 />
               </>
             )}
-          </LauncherMode>
+          </LibraryMode>
         </LoadingFeedbackProvider>,
       ),
     );

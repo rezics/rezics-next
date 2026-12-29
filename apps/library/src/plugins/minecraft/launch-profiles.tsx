@@ -7,7 +7,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Failure, useAction, useRemote } from '../../renderer/actions';
-import { useConnection } from '../../renderer/launcher-mode';
+import { useConnection } from '../../renderer/library-mode';
 import type { DesktopApi } from '../../shared/desktop';
 import type { LaunchSetup } from '../builtin-plugins';
 

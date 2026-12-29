@@ -8,7 +8,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import type { PlatformChoice } from '../shared/library-cloud';
 import { Failure, Pending, useAction } from './actions';
-import { useOfflineMode } from './launcher-mode';
+import { useOfflineMode } from './library-mode';
 import { CataloguePicker } from './platform-picker';
 
 export function PathField({

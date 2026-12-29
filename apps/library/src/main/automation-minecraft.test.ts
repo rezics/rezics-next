@@ -6,7 +6,7 @@ import { link, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { Minecraft } from '../../../../packages/launcher-core/src/minecraft';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test('prepares, authorizes and starts a Minecraft fixture through a windowless host', async () => {
   const temp = resolve(import.meta.dir, '../../.temp');
@@ -24,7 +24,7 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
   const privateAccess = 'minecraft-private-fixture';
   let approved = false;
   let metadataAvailable = true;
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
   const architecture = windows ? 'x64' : process.arch;
   const probe = architecture === 'arm64' ? 'aarch64' : architecture === 'x64' ? 'amd64' : architecture;
   const jar = 'checked Minecraft client fixture';
@@ -160,7 +160,7 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
         mode: 0o700,
       });
     }
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir,
       catalogUrl: 'https://catalog.example.test',
       webUrl: 'https://rezics.example.test',

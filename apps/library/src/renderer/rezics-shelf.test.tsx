@@ -150,21 +150,21 @@ test('an expired code can be retried and metadata or local failures never imply 
 test('Library sign-out and going offline both cancel consent without automatically reading on reconnect', () =>
   withDesktop(async ({ root, click, text, network }) => {
     const { RezicsShelf } = await import('./rezics-shelf');
-    const { LauncherMode, useOfflineMode } = await import('./launcher-mode');
+    const { LibraryMode, useOfflineMode } = await import('./library-mode');
     const { api, openGame } = fixture();
     function OnlinePage() {
       return useOfflineMode() ? null : <RezicsShelf api={api} instances={instances} openGame={openGame} />;
     }
     await act(async () =>
       root.render(
-        <LauncherMode api={{ openRezicsLibrary: async () => {} }} development>
+        <LibraryMode api={{ openRezicsLibrary: async () => {} }} development>
           {(account) => (
             <>
               {account}
               <OnlinePage />
             </>
           )}
-        </LauncherMode>,
+        </LibraryMode>,
       ),
     );
     await click('Sign in to REZICS');

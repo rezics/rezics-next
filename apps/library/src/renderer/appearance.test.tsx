@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import { withDesktop } from './desktop-test';
 
-const key = 'rezics.launcher.appearance';
+const key = 'rezics.library.appearance';
 
 test('appearance follows the device by default and persists explicit choices across Library sessions', () =>
   withDesktop(async ({ root, window }) => {

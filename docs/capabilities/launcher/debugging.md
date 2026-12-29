@@ -49,7 +49,7 @@ The following VS Code configuration assumes the monorepo root is open.
 
 Inspector access gives the debugger control of the application. Keep it local and close the debug
 process when done. Production builds have no development server, mock account or DevTools shortcut.
-The live renderer keeps `rezics-launcher://app/`, context isolation, the preload allowlist, sandbox and
+The live renderer keeps `rezics-library://app/`, context isolation, the preload allowlist, sandbox and
 sender checks. A short-lived loopback server exchanges a per-launch challenge and proof with the host.
 Only development HTML receives the nonce and WebSocket endpoint for refresh.
 

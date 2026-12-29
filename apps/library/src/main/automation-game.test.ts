@@ -3,7 +3,7 @@ import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 test.skipIf(process.platform === 'win32')(
   'controls a running game and its overlay through the host command',
@@ -17,7 +17,7 @@ test.skipIf(process.platform === 'win32')(
     const sidecarLog = join(root, 'overlay-starts.log');
     const changes: string[] = [];
     const launchReports: string[] = [];
-    let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+    let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
     const { cli } = hostCli(dataDir, { timeout: 8_000 });
 
@@ -60,7 +60,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 });`,
         { mode: 0o700 },
       );
-      host = await createLauncherHost({
+      host = await createLibraryHost({
         dataDir,
         catalogUrl: 'https://catalog.example.test',
         webUrl: 'https://rezics.example.test',

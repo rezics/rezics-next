@@ -17,7 +17,7 @@ import { FolderOpen, FolderSearch, ShieldCheck } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Failure, Pending, useAction } from '../../renderer/actions';
 import { InstanceNameField } from '../../renderer/instance-fields';
-import { useOnlineCatalogue } from '../../renderer/launcher-mode';
+import { useOnlineCatalogue } from '../../renderer/library-mode';
 import {
   exactSelection,
   isBuiltInSelection,

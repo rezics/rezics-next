@@ -34,7 +34,7 @@ test('cold process arguments and warm single-instance data resolve the same exac
   expect(
     releaseActivationArgument(['REZICS Library.exe', link, `${launcherReleaseActivationScheme}:bad`]),
   ).toBeUndefined();
-  expect(releaseActivationArgument(['REZICS Library.exe', 'rezics-launcher://app/'])).toBeUndefined();
+  expect(releaseActivationArgument(['REZICS Library.exe', 'rezics-library://app/'])).toBeUndefined();
   expect(secondInstanceReleaseActivation({ releaseActivation: activation })).toBeUndefined();
   expect(secondInstanceReleaseActivation({ releaseActivation: `${link}#override` })).toBeUndefined();
 });

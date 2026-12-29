@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs
 import { FileArchive, FolderOpen, RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
-import { useOnlineCatalogue } from '../../renderer/launcher-mode';
+import { useOnlineCatalogue } from '../../renderer/library-mode';
 import { ContentCatalog, fileSize } from './content-catalog';
 
 const types = [

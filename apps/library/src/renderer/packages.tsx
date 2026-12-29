@@ -27,7 +27,7 @@ import { useCallback, useEffect, useMemo, useId, useLayoutEffect, useRef, useSta
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
-import { useOnlineCatalogue } from './launcher-mode';
+import { useOnlineCatalogue } from './library-mode';
 import { ConfirmAction } from './confirm-action';
 import { FabricRequirements } from '../plugins/minecraft/fabric-requirements';
 import { allMods, modInventory, ModDetails, ModFilters } from '../plugins/minecraft/mod-inventory';

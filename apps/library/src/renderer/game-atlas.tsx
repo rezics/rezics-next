@@ -12,7 +12,7 @@ import { ExternalLink } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
-import { useConnection, useOfflineMode } from './launcher-mode';
+import { useConnection, useOfflineMode } from './library-mode';
 
 type Props = { api: GameAtlasApi; instance: Instance };
 

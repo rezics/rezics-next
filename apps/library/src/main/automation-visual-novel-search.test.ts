@@ -4,7 +4,7 @@ import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { sendAutomation } from './automation-transport';
-import { createLauncherHost } from './host';
+import { createLibraryHost } from './host';
 
 const website = 'https://rezics.example.test';
 const endpoint = 'https://catalog.example.test';
@@ -80,12 +80,12 @@ test('an agent can look up 100 local entries, review ambiguous results and apply
       active--;
     }
   }) as typeof fetch;
-  let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
+  let host: Awaited<ReturnType<typeof createLibraryHost>> | undefined;
 
   const { cli } = hostCli(dataDir, { request: input });
 
   try {
-    host = await createLauncherHost({
+    host = await createLibraryHost({
       dataDir,
       catalogUrl: endpoint,
       webUrl: website,

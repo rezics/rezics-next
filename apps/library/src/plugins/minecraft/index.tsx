@@ -15,7 +15,7 @@ import { Blocks, FileArchive, HardDrive, RotateCcw } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction } from '../../renderer/actions';
 import { InstanceNameField, InstanceSubjectField } from '../../renderer/instance-fields';
-import { useConnection, useOnlineCatalogue } from '../../renderer/launcher-mode';
+import { useConnection, useOnlineCatalogue } from '../../renderer/library-mode';
 import {
   exactSelection,
   isBuiltInSelection,

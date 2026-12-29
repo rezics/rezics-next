@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 
-/** @param {import('@rezics/library/host').LauncherHost} host */
+/** @param {import('@rezics/library/host').LibraryHost} host */
 export default async function addSteamShortcut({ core }) {
   const {
     REZICS_INSTANCE_ID: instanceId,
