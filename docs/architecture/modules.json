@@ -1131,7 +1131,8 @@
         "services/kernel/src/community/realm-governance.ts",
         "services/kernel/src/community/realm-read.ts",
         "services/kernel/src/community/publication-reads.ts",
-        "services/kernel/src/community/realm-visibility-epoch.ts"
+        "services/kernel/src/community/realm-visibility-epoch.ts",
+        "services/kernel/src/community/check-in-publication.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1666,7 +1667,9 @@
         "services/kernel/src/semantic/adopted-contribution-evidence.ts",
         "services/kernel/src/semantic/identity-library-serving.ts",
         "services/kernel/src/semantic/identity-pending-library-directory.ts",
-        "services/kernel/src/semantic/search-public-book-inputs.ts"
+        "services/kernel/src/semantic/search-public-book-inputs.ts",
+        "services/kernel/src/semantic/canonical-generation-receiver.ts",
+        "services/kernel/src/semantic/identity-epoch-published-move.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -4002,7 +4005,8 @@
         "apps/web/src/features/catalogue/own-contribution.ts",
         "apps/web/src/features/catalogue/quotation/entry.ts",
         "apps/web/src/features/catalogue/statement-reference-groups.tsx",
-        "apps/web/src/features/catalogue/literary-return.ts"
+        "apps/web/src/features/catalogue/literary-return.ts",
+        "apps/web/src/features/catalogue/value-explanation-href.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4594,7 +4598,9 @@
         "apps/web/src/economy/subject-shop-entry.tsx",
         "apps/web/src/report/rule-ref.ts",
         "apps/web/src/books/book-card.tsx",
-        "apps/web/src/security/bounded-body.ts"
+        "apps/web/src/security/bounded-body.ts",
+        "apps/web/src/content-editions/edition-format.ts",
+        "apps/web/src/kernel/anonymous-preview-fetch.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
