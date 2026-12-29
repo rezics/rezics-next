@@ -1,4 +1,4 @@
-import type { KernelClient } from '@rezics/client';
+import type { KernelClient } from './index.ts';
 import {
   catalogueLimits,
   packageTerms,
@@ -6,7 +6,7 @@ import {
   type CatalogueSource,
   type CatalogueRecord,
   type CatalogueStatement,
-} from './catalogue.ts';
+} from '@rezics/distribution/catalogue';
 
 export const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const relevant = new Set([
@@ -57,7 +57,9 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
     async get(id, purpose) {
       if (!subjectIdPattern.test(id) || !spend()) return;
       const node = client.subjects({ id });
-      const { status, data } = await node.get({ ...request, query });
+      const read = () =>
+        node.get({ ...request, query: { ...query, includeDocuments: false, includeViewerActions: false } });
+      const { status, data } = await read();
       if (status !== 200 || !data || !('subject' in data) || data.subject.id !== id) return;
       const { subject, summary } = data;
       if ((context && subject.context !== context) || (options.release && subject.release !== options.release)) return;
@@ -79,7 +81,7 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
       // An empty or short Subject preview can have undisclosed positions. Keep the visit budget for
       // constraints while solving, then read the contents of the actual selection on manifest review.
       const properties =
-        purpose !== 'manifest' && subject.type === 'rezics:PackageRelease'
+        purpose !== 'manifest' && purpose !== 'files' && subject.type === 'rezics:PackageRelease'
           ? [
               'rezics:releaseOfPackage',
               ...packageTerms
@@ -96,8 +98,8 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
       const bundle = subject.type === 'rezics:Package' || subject.type === 'rezics:PackageRelease';
       const asset = subject.type === 'rezics:CreativeAsset' || subject.type === 'rezics:AssetVersion';
       const contents = [
-        ...(bundle ? ['rezics:includesPackage', 'rezics:includesAsset'] : []),
-        ...(bundle || asset ? ['rezics:distributedOn'] : []),
+        ...(bundle && purpose !== 'files' ? ['rezics:includesPackage', 'rezics:includesAsset'] : []),
+        ...((bundle || asset) && purpose !== 'files' ? ['rezics:distributedOn'] : []),
         // Direct file inspection also accepts other holders such as Software releases.
         ...(subject.type === 'schema:MediaObject' ? [] : ['rezics:hasFile']),
       ];
@@ -171,6 +173,21 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
             statements[property] = current;
           }),
         );
+      }
+      // File relation pages have no holder revision. Recheck the selection before attributing members.
+      if (purpose === 'files' && properties.length) {
+        if (!spend()) return;
+        const closing = await read();
+        if (closing.status !== 200 || !closing.data || !('subject' in closing.data)) return;
+        const current = closing.data.subject;
+        if (
+          current.id !== id ||
+          current.context !== subject.context ||
+          current.release !== subject.release ||
+          current.revision !== subject.revision ||
+          current.type !== subject.type
+        )
+          return;
       }
       const record: CatalogueRecord = {
         id,

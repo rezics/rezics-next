@@ -33,11 +33,14 @@ async function current(context: AgentContext, operationId?: string) {
   return { operations, schemas };
 }
 
-function summary({ operationId, method, path, definition }: Operation) {
+function summary(context: AgentContext, { operationId, method, path, definition }: Operation) {
+  // A workflow may use only part of the operation. The current host owns the named tools.
+  const tools = context.toolsFor(operationId);
   return {
     operationId,
     method,
     path,
+    ...(tools.length && { tools: [...tools] }),
     action: definition['x-action'],
     exposure: definition['x-exposure'],
     ...(definition['x-required-actions'] && { requiredActions: definition['x-required-actions'] }),
@@ -95,10 +98,16 @@ export function catalogueTools(context: AgentContext) {
     ),
     tool(
       'rezics_operations',
-      'Find installed Kernel operations visible to this viewer by words in the path or operation ID. Requirements include all unconditional scopes and gates. Discovery never runs an operation.',
+      'Find installed Kernel operations visible to this viewer by words in the path or operation ID. Requirements include all unconditional scopes and gates. Linked tools are enabled workflows. Discovery never runs an operation.',
       t.Object(
         {
           query: t.Optional(t.String({ maxLength: 160 })),
+          linked: t.Optional(
+            t.Boolean({
+              description:
+                'Filter by whether an enabled tool declares a link. A missing link alone does not establish a missing capability.',
+            }),
+          ),
           method: t.Optional(
             t.Union([t.Literal('GET'), t.Literal('POST'), t.Literal('PUT'), t.Literal('PATCH'), t.Literal('DELETE')]),
           ),
@@ -107,18 +116,19 @@ export function catalogueTools(context: AgentContext) {
         },
         closed,
       ),
-      async ({ query, method, offset = 0, limit = 12 }) => {
+      async ({ query, method, linked, offset = 0, limit = 12 }) => {
         const { operations } = await current(context);
         const terms = query?.trim().toLowerCase().split(/\s+/) ?? [];
         const matches = operations
           .filter((op) => {
             if (method && op.method !== method) return false;
+            if (linked !== undefined && linked !== context.toolsFor(op.operationId).length > 0) return false;
             const text = (op.operationId + ' ' + op.path).toLowerCase();
             return terms.every((term) => text.includes(term));
           })
           .sort((a, b) => a.operationId.localeCompare(b.operationId, 'en'));
         return {
-          items: matches.slice(offset, offset + limit).map(summary),
+          items: matches.slice(offset, offset + limit).map((op) => summary(context, op)),
           nextOffset: offset + limit < matches.length ? offset + limit : null,
         };
       },
@@ -140,13 +150,17 @@ export function catalogueTools(context: AgentContext) {
         if (!selected) throw new AgentError('Operation unavailable to this viewer. Refresh rezics_operations.');
         const { definition } = selected;
         if (section)
-          return { ...summary(selected), section, ...compact(sectionAt(definition, schemas, section), keyOffset) };
+          return {
+            ...summary(context, selected),
+            section,
+            ...compact(sectionAt(definition, schemas, section), keyOffset),
+          };
         const body =
           object(definition.requestBody) && object(definition.requestBody.content)
             ? definition.requestBody.content
             : {};
         return {
-          ...summary(selected),
+          ...summary(context, selected),
           sections: Object.keys(definition),
           parameterCount: Array.isArray(definition.parameters) ? definition.parameters.length : 0,
           authentication: definition.security,

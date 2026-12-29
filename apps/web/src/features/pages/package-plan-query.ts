@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { readPackagePlan, type CataloguePlan } from '@rezics/distribution/catalogue';
-import { kernelCatalogue, subjectIdPattern } from '@rezics/distribution/kernel';
+import { kernelCatalogue, subjectIdPattern } from '@rezics/client/distribution';
 import { distributionManifest } from '@rezics/distribution/manifest';
 import { captureProject, type ProjectManifest } from '@rezics/distribution/project';
 import { kernelClient } from '../../kernel/client';

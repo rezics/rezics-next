@@ -10,17 +10,18 @@ type Part = {
 };
 
 export type CatalogueFileStatement = Part & { id?: string; qualifiers?: readonly Part[] };
+type FileIdentity =
+  | { status: 'complete'; sha256: string; size: number }
+  | { status: 'partial'; sha256?: string; size?: number }
+  | { status: 'ambiguous'; sha256?: never; size?: never };
+
 export type CatalogueFileLocation = {
   url: string;
   source: ArtifactSource;
   statement?: string;
   format?: string;
   formats?: string[];
-} & (
-  | { status: 'complete'; sha256: string; size: number }
-  | { status: 'partial'; sha256?: string; size?: number }
-  | { status: 'ambiguous'; sha256?: never; size?: never }
-);
+} & FileIdentity;
 
 function content(part: Part, datatype: string) {
   if (part.property.data_type !== undefined && part.property.data_type !== datatype) return;
@@ -81,6 +82,21 @@ function fileClaims(statements: readonly CatalogueFileStatement[]) {
   return result;
 }
 
+function identity(claims: Evidence): FileIdentity {
+  if (ambiguous(claims)) return { status: 'ambiguous' };
+  const [sha256] = claims.digests;
+  const [size] = claims.sizes;
+  if (sha256 && size !== undefined) return { status: 'complete', sha256, size };
+  return { status: 'partial', ...(sha256 ? { sha256 } : {}), ...(size !== undefined ? { size } : {}) };
+}
+
+/** A file inside a bundle may have a checksum and byte length but no independent origin. */
+export function catalogueFileIdentity(type: string, statements: readonly CatalogueFileStatement[]) {
+  if (type !== 'schema:MediaObject') return;
+  const claims = fileClaims(statements);
+  if (claims.sizes.size || claims.digests.size) return identity(claims);
+}
+
 /**
  * Read a single Subject's already selected and disclosed statements. A bare URL stays a link.
  * File-wide evidence applies only to an exact MediaObject. An asset or package may ship different
@@ -137,9 +153,7 @@ export function catalogueFileSources(
   return records.map(({ observed, claims, location }): CatalogueFileLocation => {
     if (ambiguous(observed)) return { ...location, status: 'ambiguous' };
     const [sha256] = claims.digests;
-    const [size] = claims.sizes;
     if (sha256 && (expectedSizes.get(sha256)?.size ?? 0) > 1) return { ...location, status: 'ambiguous' };
-    if (sha256 && size !== undefined) return { ...location, status: 'complete', sha256, size };
-    return { ...location, status: 'partial', ...(sha256 ? { sha256 } : {}), ...(size !== undefined ? { size } : {}) };
+    return { ...location, ...identity(claims) };
   });
 }

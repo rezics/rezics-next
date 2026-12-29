@@ -75,7 +75,11 @@ The [mount adapter](../../services/kernel/src/http/operation-adapter.ts) builds 
 Use [the generated client](../../packages/client/README.md)
 or that installed HTTP operation from an authorized integration. The
 [repository contract](../../contracts/openapi.json) describes development coverage.
-The current installation, grants, exposure gates and target still determine execution.
+Subject tools declare their operations once in the dispatcher. The installed catalogue links a
+visible operation to workflows enabled on that host. Check each named tool's input schema for
+the supported subset. The [contract check](../../packages/client/tests/agent-subject-discovery.test.ts)
+guards the declared IDs and visibility. The current installation, grants, exposure gates and target
+still determine execution.
 Do not give a model a generic HTTP, database or shell proxy.
 
 ### Web and Kernel

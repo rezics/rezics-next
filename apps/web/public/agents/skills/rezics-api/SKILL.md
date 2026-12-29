@@ -70,6 +70,13 @@ send these inputs to the indicated tools.
 | `rezics_operation` | `{"operationId":"conversation.publish","section":["requestBody","content","application/json","schema","required"]}` |
 
 The search matches all words in the operation ID or path. Continue with `nextOffset` as `offset`.
+A linked `tools` list names enabled workflows using this operation. Inspect each with
+`rezics_capabilities` and its `tool` argument to read the input schema and linked `operations`.
+Links describe the portion a workflow uses. The installed operation and the selected target
+still require authorization. Coverage links currently include the Subjects workflows.
+Call `rezics_operations({"query":"subject.","linked":false})` to find visible operations without
+a declared link on this host. Check the enabled topics, grants and actual task before reporting a gap.
+Use `linked:true` to focus on operations with a linked tool.
 Both tools return the primary `action` and `exposure`. When present, `requiredActions` and `requiredExposures`
 list all unconditional requirements, including the primary ones. For example, `library_continue.list`
 requires both Library entry and progress session list scopes. A request can have additional requirements
