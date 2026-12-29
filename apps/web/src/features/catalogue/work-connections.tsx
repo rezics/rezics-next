@@ -104,10 +104,22 @@ function Occurrence({
   const title = row.title || m.subject_value_unlabelled({}, o);
   const description = useId();
   const cue = row.statement.property.id === 'rezics:usesMusic';
+  const placement =
+    row.statement.property.id === 'rezics:galleryVideo' && row.holder === row.id && row.holder !== profile.id;
   const trace = cue && row.holder !== profile.id && profile.type === recordingType;
+  const destinationHref = placement
+    ? subjectViewHref(
+        { id: row.id, label: row.title },
+        locale,
+        'gallery',
+        profile.realm ? '?realm=' + encodeURIComponent(profile.realm) : '',
+      ) +
+      '#media-' +
+      row.statement.id
+    : address(profile, row.id, row.title) + (trace ? sceneFragment : '');
   const destination = (
     <a
-      href={withSubjectVisitReturn(address(profile, row.id, row.title) + (trace ? sceneFragment : ''), origin, locale)}
+      href={withSubjectVisitReturn(destinationHref, origin, locale)}
       aria-current={selected ? 'location' : undefined}
       aria-describedby={cue ? description + ' ' + description + '-kind' : undefined}
       lang={row.language}
@@ -222,7 +234,14 @@ function Reading(props: Scope) {
       choices.find((c) => !c.inbound && props.populated?.includes(c.property)) ??
       choices[0]!,
   );
-  const { visit, snapshot, current: here, page, failure: failed, recheck } = useSubjectRelationWindow(() => ({
+  const {
+    visit,
+    snapshot,
+    current: here,
+    page,
+    failure: failed,
+    recheck,
+  } = useSubjectRelationWindow(() => ({
     address: {
       id,
       locale,
