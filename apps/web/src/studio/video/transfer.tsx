@@ -1,5 +1,6 @@
 import type { VideoSubmission, VideoTrackCount } from '@rezics/definitions/video';
 import { Button } from '@rezics/ui/shadcn/button';
+import { hashKey } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { VideoProgress, VideoTransfer } from '../../video/producer';
 import { size } from './format';
@@ -9,9 +10,17 @@ import type { Prepared } from './source';
 
 type TransferProblem = 'retryInfo' | 'missing' | 'noAccess' | 'interrupted' | 'stale';
 
-export function useTransfer(submissionId: string, command: Command, replace: (record: VideoSubmission) => void) {
+type Start = { draft: VideoSubmission; prepared: Prepared };
+
+export function useTransfer(
+  submissionId: string,
+  snapshot: VideoSubmission | undefined,
+  command: Command,
+  replace: (record: VideoSubmission) => void,
+) {
   const { client, producer, accountId, current, dirty } = useStudio();
   const controller = useRef<AbortController | null>(null);
+  const awaiting = useRef<Start | undefined>(undefined);
   const [active, setActive] = useState(false);
   const [progress, update] = useState<VideoProgress>();
   const [issue, report] = useState<TransferProblem>();
@@ -23,6 +32,45 @@ export function useTransfer(submissionId: string, command: Command, replace: (re
     },
     [],
   );
+
+  function opened(session: VideoSubmission, { draft, prepared }: Start) {
+    // A successful start consumes exactly one revision. Never mix a new encode with previously reserved bytes.
+    if (
+      session.id !== draft.id ||
+      session.packageRevisionId !== draft.packageRevisionId ||
+      session.revision !== draft.revision + 1 ||
+      session.subjectId !== draft.subjectId ||
+      session.timelineId !== draft.timelineId ||
+      session.context !== draft.context ||
+      session.reservedParts !== 0 ||
+      session.confirmedParts !== 0 ||
+      hashKey([session.plan]) !== hashKey([prepared.plan])
+    ) {
+      replace(session);
+      report('stale');
+      return;
+    }
+    void run(session, prepared);
+  }
+
+  function start(draft: VideoSubmission, prepared: Prepared) {
+    const request = { draft, prepared };
+    command.run(
+      (options) => client.start({ id: draft.id, revision: draft.revision, plan: prepared.plan }, options),
+      (session) => opened(session, request),
+      () => {
+        awaiting.current = request;
+      },
+    );
+  }
+
+  // The file stays in this visit across a failed readback. Refresh only reads the saved session.
+  useLayoutEffect(() => {
+    const pending = awaiting.current;
+    if (!pending || !snapshot || snapshot === pending.draft || !current()) return;
+    awaiting.current = undefined;
+    opened(snapshot, pending);
+  }, [snapshot]);
 
   async function run(record: VideoSubmission, prepared?: Prepared) {
     if (!current() || controller.current) return;
@@ -100,22 +148,26 @@ export function useTransfer(submissionId: string, command: Command, replace: (re
   function seal(record: VideoSubmission) {
     if (!counts || !record.subjectId || !record.actions.includes('seal')) return;
     const { id, revision, packageRevisionId } = record;
-    // Retry exactly this inventory and revision even if the first response was lost.
+    function sealed() {
+      complete(undefined);
+      void producer()
+        .then((api) => api.forgetVideo(packageRevisionId, accountId))
+        .catch(() => {});
+    }
     command.run(
       (options) => client.seal({ id, revision, counts }, options),
       (updated) => {
-        complete(undefined);
+        sealed();
         replace(updated);
-        void producer()
-          .then((api) => api.forgetVideo(packageRevisionId, accountId))
-          .catch(() => {});
       },
+      sealed,
     );
   }
   return {
     active,
     progress,
     issue,
+    start,
     run,
     seal,
     clearIssue: () => report(undefined),

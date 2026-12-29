@@ -40,6 +40,10 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Choose a book or a discussion draft on Studio home. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Overview |
 | Browse My books. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Works |
 | Find a work and set the rights for a private video draft. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#Intake |
+| Compare hosted and external cuts through an empty results page. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#ExistingCuts |
+| Change Context while matching an external cut and confirm the exact ID on the saved draft. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#MatchExternalCut (interaction) |
+| Refresh after the transfer start and verification submission were saved but could not be read back. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#SavedTransfer |
+| Drop source retention from a draft after losing permission and continue to file selection. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#DropRetention (interaction) |
 | Inspect the confirmed parts of an interrupted transfer. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#InterruptedTransfer |
 | Recover an approval response without making a second decision. | reviewer | apps/web/src/stories/content/studio/studio-video.stories.tsx#LostReview (interaction) |
 | Suspend a work that has only external viewing links, without upload access. | moderator | apps/web/src/stories/content/studio/studio-video.stories.tsx#ExternalOnly |

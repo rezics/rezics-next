@@ -11,7 +11,9 @@ import { contextHref } from '../../features/pages/context-navigation';
 import { coverSrc } from '../../media/cover-src';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { subjectHref } from '../../subject/subject-href';
-import { dateInput, dateRange, languagesCover, listCodes, uuid } from './format';
+import { CutPicker } from './cut-picker';
+import { chosenCut, type CutChoice } from './cuts';
+import { dateInput, dateRange, languagesCover, listCodes, uuid, uuidValue } from './format';
 import { Reading, useRead, useStudio, type Command } from './session';
 
 const workTypes = ['rezics:VideoWork', 'schema:Movie', 'schema:Episode'] as const;
@@ -186,8 +188,18 @@ export function DraftForm({
     subjectId ? { id: subjectId } : undefined,
   );
   const [title, setTitle] = useState(record?.title);
+  const [contextInput, setContext] = useState(record && record.context !== PAGE_GLOBAL_CONTEXT ? record.context : '');
+  const context = contextInput || PAGE_GLOBAL_CONTEXT;
+  const validContext = uuidValue.test(context);
+  const [cut, chooseCut] = useState<CutChoice>(() =>
+    record?.subjectId ? { kind: 'saved', id: record.timelineId } : { kind: 'new' },
+  );
+  const timelineId = chosenCut(cut);
   const [invalid, setInvalid] = useState<string>();
   const rights = record?.rights;
+  const [retainMaster, retain] = useState(!!rights?.retainMaster);
+  const retentionBlocked = retainMaster && !master;
+  const retentionHelp = useId();
   const lookup = useWorkPreview(work && !work.title ? work.id : undefined);
   const named = work?.title ?? lookup.value?.title;
 
@@ -195,7 +207,8 @@ export function DraftForm({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? '').trim();
-    const timelineId = value('timelineId');
+    if (retentionBlocked || !validContext || timelineId === null || (timelineId && !work))
+      return setInvalid(copy.invalid);
     const credit = value('credit');
     const evidence = value('evidence');
     const territories = listCodes(value('territories'), true);
@@ -209,14 +222,13 @@ export function DraftForm({
       !territories ||
       !languages ||
       !label ||
-      label.length > 240 ||
-      (timelineId && !work)
+      label.length > 240
     )
       return setInvalid(copy.invalid);
     if (record?.plan && !languagesCover(languages, record.plan.tracks)) return setInvalid(copy.outside);
     setInvalid(undefined);
     const draft: VideoDraft = {
-      context: value('context') || PAGE_GLOBAL_CONTEXT,
+      context,
       title: label,
       ...(work ? { subjectId: work.id } : {}),
       ...(timelineId ? { timelineId } : {}),
@@ -226,7 +238,7 @@ export function DraftForm({
         territories,
         languages,
         allowEmbed: form.has('embed'),
-        retainMaster: master && !record?.plan ? form.has('master') : !!rights?.retainMaster,
+        retainMaster,
         ...dates,
       },
     };
@@ -257,6 +269,7 @@ export function DraftForm({
                   variant="ghost"
                   onClick={() => {
                     dirty.current = true;
+                    chooseCut({ kind: 'new' });
                     setWork(undefined);
                   }}
                 >
@@ -270,6 +283,7 @@ export function DraftForm({
               create
               choose={(choice) => {
                 dirty.current = true;
+                chooseCut({ kind: 'new' });
                 setWork({ id: choice.id, title: choice.title });
                 if (!title?.trim()) setTitle(choice.title.slice(0, 240));
               }}
@@ -284,6 +298,34 @@ export function DraftForm({
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>
+        </div>
+        <div className="video-group">
+          <label>
+            {copy.context}
+            <Input
+              name="context"
+              aria-invalid={!validContext}
+              pattern={uuid}
+              placeholder={copy.global}
+              value={contextInput}
+              onChange={(event) => {
+                setContext(event.currentTarget.value.trim().toLowerCase());
+                chooseCut({ kind: 'new' });
+              }}
+            />
+          </label>
+          {work && (work.title || lookup.value) && validContext && (
+            <CutPicker
+              key={JSON.stringify([work.id, context])}
+              scope={{ subjectId: work.id, context }}
+              current={record?.subjectId === work.id && record.context === context ? record.timelineId : undefined}
+              choice={cut}
+              change={(next) => {
+                dirty.current = true;
+                chooseCut(next);
+              }}
+            />
+          )}
         </div>
         <div className="video-group">
           <h2>{copy.rights}</h2>
@@ -321,45 +363,37 @@ export function DraftForm({
             <input type="checkbox" name="embed" defaultChecked={rights?.allowEmbed} />
             {copy.embed}
           </label>
-          {master && (
+          {(master || rights?.retainMaster) && (
             <label className="video-option">
-              <input type="checkbox" name="master" disabled={!!record?.plan} defaultChecked={rights?.retainMaster} />
+              <input
+                type="checkbox"
+                name="master"
+                aria-describedby={retentionBlocked ? retentionHelp : undefined}
+                disabled={!!record?.plan || (!master && !retainMaster)}
+                checked={retainMaster}
+                onChange={(event) => {
+                  if (!record?.plan && (!event.currentTarget.checked || master)) retain(event.currentTarget.checked);
+                }}
+              />
               {copy.master}
             </label>
           )}
-          {!master && <p className="video-muted">{rights?.retainMaster ? copy.master : copy.localSource}</p>}
+          {retentionBlocked && (
+            <p id={retentionHelp} className="video-warning" role="status">
+              {record?.plan ? copy.noAccess : copy.dropMaster}
+            </p>
+          )}
+          {!master && !retainMaster && <p className="video-muted">{copy.localSource}</p>}
         </div>
-        <details>
-          <summary>
-            {copy.context} · {copy.timeline}
-          </summary>
-          <div className="video-group">
-            <label>
-              {copy.context}
-              <Input
-                name="context"
-                pattern={uuid}
-                placeholder={copy.global}
-                defaultValue={record?.context === PAGE_GLOBAL_CONTEXT ? '' : record?.context}
-              />
-            </label>
-            <label>
-              {copy.timeline}
-              <Input
-                key={work?.id}
-                name="timelineId"
-                pattern={uuid}
-                disabled={!work}
-                placeholder={copy.newCut}
-                defaultValue={record?.subjectId === work?.id ? record?.timelineId : ''}
-              />
-            </label>
-            <p className="video-muted">{copy.reuse}</p>
-          </div>
-        </details>
         {invalid && <p role="alert">{invalid}</p>}
         <div className="video-row">
-          <Button className="ui-control" type="submit" disabled={!!work && !work.title && !lookup.value}>
+          <Button
+            className="ui-control"
+            type="submit"
+            disabled={
+              retentionBlocked || timelineId === null || !validContext || (!!work && !work.title && !lookup.value)
+            }
+          >
             {record ? copy.save : copy.create}
           </Button>
           <Button type="button" variant="outline" onClick={close}>

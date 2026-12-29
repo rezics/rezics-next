@@ -212,7 +212,7 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
     edit(false);
     read.refresh();
   }, apply);
-  const transfer = useTransfer(id, command, apply);
+  const transfer = useTransfer(id, record, command, apply);
   useEffect(() => {
     if (record?.state !== 'verifying' || command.locked || editing) return;
     // Only observe this submission. A page in the background can refresh on return.
@@ -226,6 +226,19 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
       <>
         <PageHeading>{copy.title}</PageHeading>
         <Reading read={read} />
+      </>
+    );
+  if (command.needsRead)
+    return (
+      <>
+        <PageHeading>
+          <bdi>{record.title}</bdi>
+        </PageHeading>
+        <div className="video-row">
+          {copy.package}
+          <ResourceIdentifier value={record.packageRevisionId} label={copy.package} locale={locale} />
+        </div>
+        {command.notice}
       </>
     );
   const locked = command.locked || transfer.active;
@@ -246,7 +259,8 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
           <Status record={record} />
         </div>
         <div className="video-row">
-          {record.subjectId &&
+          {!editing &&
+            record.subjectId &&
             (record.context === PAGE_GLOBAL_CONTEXT && !record.publications.some((item) => item.realmId) ? (
               <WorkLink id={record.subjectId} />
             ) : (
@@ -257,6 +271,11 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
             ))}
           <span className="video-muted">{copy.package}</span>
           <ResourceIdentifier value={record.packageRevisionId} label={copy.package} locale={locale} />
+          {!editing && record.state !== 'ready' && record.subjectId && (
+            <span className="video-pair">
+              {copy.timeline} <ResourceIdentifier value={record.timelineId} label={copy.timeline} locale={locale} />
+            </span>
+          )}
           {!editing && record.actions.includes('edit') && (
             <Button
               type="button"
@@ -306,7 +325,7 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
       ) : (
         <>
           {record.state === 'draft' && record.actions.includes('start') && (
-            <Source record={record} command={command} start={transfer.run} />
+            <Source record={record} command={command} start={transfer.start} />
           )}
           {['uploading', 'verifying', 'failed'].includes(record.state) && (
             <Transfer record={record} transfer={transfer} locked={locked} />

@@ -5,7 +5,15 @@ import { useState } from 'react';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { VideoServicesContext, type VideoAddress } from '../../../studio/video/session';
 import { PageStory } from '../../page';
-import { searchWorks, realms, releaseRealm, videoExample, videoId, lastSubmission } from './studio-video-fixture';
+import {
+  searchWorks,
+  realms,
+  releaseRealm,
+  videoExample,
+  videoId,
+  lastSubmission,
+  festivalCut,
+} from './studio-video-fixture';
 
 const meta = {
   title: 'Studio/Videos',
@@ -27,13 +35,15 @@ function Example({
   start,
   interrupt = false,
   moderatorOnly = false,
+  savedTransfer = false,
 }: {
   start: VideoAddress;
   interrupt?: boolean;
   moderatorOnly?: boolean;
+  savedTransfer?: boolean;
 }) {
   const [services] = useState(() => ({
-    client: videoExample(interrupt, moderatorOnly),
+    client: videoExample({ interrupt, moderatorOnly, savedTransfer }),
     searchWorks,
     realms,
     releaseRealm,
@@ -53,6 +63,61 @@ function Example({
 
 export const Queue: Story = { render: () => <Example start={{}} /> };
 export const Intake: Story = { render: () => <Example start={{ create: '1' }} /> };
+export const ExistingCuts: Story = {
+  name: 'Compare hosted and external cuts',
+  render: () => <Example start={{ subjectId: videoId(55), create: '1' }} />,
+};
+export const SavedTransfer: Story = {
+  name: 'Refresh after a saved transfer start and seal',
+  render: () => <Example start={{ subjectId: videoId(55), create: '1' }} savedTransfer />,
+};
+export const DropRetention: Story = {
+  render: () => <Example start={{ submissionId: videoId(7) }} />,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvasElement }) => {
+    const copy = videoCopy(getLocale());
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('button', { name: copy.edit }));
+    const master = await page.findByRole('checkbox', { name: copy.master });
+    const save = page.getByRole('button', { name: copy.save });
+    await expect(master).toBeChecked();
+    await expect(save).toBeDisabled();
+    await userEvent.click(master);
+    await expect(master).not.toBeChecked();
+    await expect(master).toBeDisabled();
+    await userEvent.click(save);
+    await expect(await page.findByLabelText(copy.choose)).toBeEnabled();
+  },
+};
+export const MatchExternalCut: Story = {
+  render: () => <Example start={{ subjectId: videoId(55), create: '1' }} />,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvasElement }) => {
+    const copy = videoCopy(getLocale());
+    const page = within(canvasElement);
+    const find = await page.findByRole('radio', { name: copy.findCuts });
+    const canvas = within(find.closest<HTMLElement>('.video-studio')!);
+    const select = () => canvas.findByRole('button', { name: copy.selectCut + ' ' + festivalCut });
+    const submit = canvas.getByRole('button', { name: copy.create });
+    await userEvent.click(find);
+    await userEvent.click(await select());
+    await expect(submit).toBeDisabled();
+    await userEvent.click(canvas.getByRole('checkbox', { name: copy.confirmCut }));
+    const context = canvas.getByRole('textbox', { name: copy.context });
+    await userEvent.type(context, videoId(96));
+    await expect(canvas.getByRole('radio', { name: copy.newCut })).toBeChecked();
+    await expect(canvas.queryByRole('checkbox', { name: copy.confirmCut })).toBeNull();
+    await userEvent.clear(context);
+    await userEvent.click(canvas.getByRole('radio', { name: copy.findCuts }));
+    await userEvent.click(await select());
+    await userEvent.click(canvas.getByRole('checkbox', { name: copy.confirmCut }));
+    await userEvent.type(canvas.getByRole('textbox', { name: copy.evidence + ' *' }), 'Licence 36');
+    await userEvent.click(submit);
+    await userEvent.click(await page.findByRole('button', { name: copy.edit }));
+    await expect(await page.findByRole('radio', { name: copy.keepCut })).toBeChecked();
+    await expect(await page.findByText(festivalCut)).toBeVisible();
+  },
+};
 export const LostReview: Story = {
   render: () => <Example start={{ submissionId: videoId(3) }} interrupt />,
   tags: ['interaction', '!dev'],

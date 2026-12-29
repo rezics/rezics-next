@@ -2,6 +2,7 @@ import type { VideoPublication, VideoSubmission } from '@rezics/definitions/vide
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
+import { ReviewCut } from './cut-picker';
 import { Publication, Release, isReleaseIntent, type ReleaseIntent } from './publication';
 import { Reason, WorkRestriction, useWorkPolicy } from './restriction';
 import { Reading, useRead, useStudio, type Command } from './session';
@@ -128,6 +129,15 @@ function DecisionForm({
           {copy.package}
           <ResourceIdentifier full label={copy.package} value={record.packageRevisionId} />
         </p>
+        {kind === 'approve' && (
+          <>
+            <div className="video-row">
+              {copy.timeline}
+              <ResourceIdentifier full value={record.timelineId} label={copy.timeline} />
+            </div>
+            <p>{copy.reviewCut}</p>
+          </>
+        )}
         {digest && <code>{digest}</code>}
         {reasonRequired && <Reason />}
         <div className="video-row">
@@ -234,6 +244,12 @@ export function Management({
             </p>
           )}
           {allowed.includes('preview') && <Preview record={record} />}
+          {allowed.includes('review') && record.subjectId && (
+            <ReviewCut
+              scope={{ subjectId: record.subjectId, context: record.context }}
+              timelineId={record.timelineId}
+            />
+          )}
           <div className="video-row">
             {allowed.includes('review') && (
               <>
