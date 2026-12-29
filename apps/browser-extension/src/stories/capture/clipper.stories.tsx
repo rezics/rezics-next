@@ -262,6 +262,14 @@ export const RelatedSurvey: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Next conversations' }));
     await canvas.findByRole('link', { name: title });
     await userEvent.click(clips);
+    const logs = await canvas.findAllByRole('button', { name: /^North pier tide log/ });
+    await userEvent.click(logs[0]!);
+    await userEvent.click(logs[1]!);
+    const sources = canvas.getAllByRole('link', { name: /Coast survey ↗/ });
+    await expect(sources[0]).toHaveAttribute('href', 'https://survey.example/north-pier/21');
+    await expect(sources[1]).toHaveAttribute('href', 'https://survey.example/north-pier/20');
+    await userEvent.click(logs[0]!);
+    await expect(canvas.getByRole('link', { name: /Coast survey ↗/ })).toBe(sources[1]);
     await userEvent.click(canvas.getByRole('button', { name: 'Next clips and notes' }));
     await userEvent.click(await canvas.findByRole('button', { name: /^North pier tide log/ }));
     await expect(await canvas.findByRole('link', { name: /Coast survey ↗/ })).toHaveAttribute(

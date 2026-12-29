@@ -178,7 +178,8 @@ separate** saves your draft alongside later changes. **Merge all current version
 reviewed versions with your draft. A further edit asks you to choose again. **History**
 filters commits by item, author and device. Choose a commit or local time. The time stays fixed as
 offline edits get their server timestamps. Compare the complete vault at
-that point with the current state, including trash. Choose **Restore individual fields** to
+that point with the current state, including trash. Open **Compare versions** on several items to keep
+their differences in view. **Hide versions** closes that item alone. Choose **Restore individual fields** to
 keep a newer title while bringing back earlier notes or a file. Review the proposed changes
 and current recipients before restoring items or a whole vault. Newly added readers can
 receive an old value. Whole-vault restore keeps newer items unless you include them.

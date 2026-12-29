@@ -80,7 +80,9 @@ clips and private notes. Temporary imports stay in their original view. **Look u
 
 **Conversations** and **Clips and notes** retain independent pages. In
 [Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey),
-search “Coast survey”, inspect the June 1 clip and open Old ferry steps on conversation page two.
+search “Coast survey” and open the June 21 and June 20 tide logs together. Close one to keep the other
+in view. Each clip loads on demand. On the next page inspect the June 1 clip, then open Old ferry steps
+on conversation page two.
 The workspace opens that record. Return to Conversations for the selection inventory.
 
 [Related](src/capture/related.tsx) uses the clip cursor. It walks the [conversation index](src/library-store.ts)

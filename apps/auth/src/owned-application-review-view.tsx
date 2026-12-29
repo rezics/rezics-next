@@ -1,6 +1,6 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChevronRight } from 'lucide-react';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { AuthButton as Button, authLinkClass } from './button';
@@ -9,20 +9,19 @@ import { m } from './paraglide/messages.js';
 import { Permission } from './permission-view';
 import { useOwnedApplicationReview, type OwnedApplicationReviewOptions } from './owned-application-review';
 
+function focusDetails(heading: HTMLHeadingElement | null) {
+  heading?.focus();
+}
+
 export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
   const review = useOwnedApplicationReview(options);
   const id = useId();
-  const detailsHeading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const { observation } = review;
   const pending = observation.kind === 'loading';
   const page = observation.kind === 'ready' ? observation.page : null;
   const failure = observation.kind === 'failed' ? observation.failure : null;
   const retired = observation.kind === 'retired';
-
-  useLayoutEffect(() => {
-    if (review.expanded) detailsHeading.current?.focus();
-  }, [review.expanded]);
 
   function close(clientId: string, index: number) {
     review.toggle(clientId);
@@ -38,11 +37,11 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
           ? m.auth_owned_expired()
           : m.auth_inventory_unavailable();
   const copyText =
-    review.copy === 'pending'
+    review.copy?.status === 'pending'
       ? m.auth_owned_copy_pending()
-      : review.copy === 'copied'
+      : review.copy?.status === 'copied'
         ? m.auth_owned_copied()
-        : review.copy === 'failed'
+        : review.copy?.status === 'failed'
           ? m.auth_owned_copy_failed()
           : '';
 
@@ -80,7 +79,7 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
           </a>
         </div>
       )}
-      <div id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" className="text-sm">
+      <div role="status" aria-live="polite" aria-atomic="true" className="text-sm">
         {pending ? <p>{m.auth_inventory_loading()}</p> : null}
         {failure ? <p>{failureText}</p> : null}
         {page ? (
@@ -89,7 +88,6 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
             {page.next ? m.auth_owned_next_available() : m.auth_owned_no_next()}
           </p>
         ) : null}
-        {copyText ? <p>{copyText}</p> : null}
       </div>
       {page ? (
         page.rows.length ? (
@@ -100,7 +98,7 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
               const ambiguous =
                 !row.display_name?.trim() ||
                 page.rows.some((other) => other !== row && other.display_name?.trim() === row.display_name?.trim());
-              const expanded = review.expanded === row.client_id;
+              const expanded = review.expanded.has(row.client_id);
               const identifier = ambiguous ? shortenIdentifier(row.client_id, peers) : undefined;
               const detailsId = `${id}-details-${index}`;
               return (
@@ -151,7 +149,7 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
                         className="grid min-w-0 gap-3 border-t border-border pt-3"
                       >
                         <h3
-                          ref={detailsHeading}
+                          ref={focusDetails}
                           id={`${detailsId}-heading`}
                           tabIndex={-1}
                           className="grid min-w-0 gap-1 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
@@ -164,12 +162,15 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
                           size="sm"
                           variant="outline"
                           className="justify-self-start"
-                          disabled={review.copy === 'pending'}
-                          aria-describedby={`${id}-status`}
-                          onClick={() => void review.copyNow()}
+                          disabled={review.copy?.status === 'pending'}
+                          aria-describedby={detailsId + '-copy'}
+                          onClick={() => void review.copyNow(row.client_id)}
                         >
                           {m.auth_owned_copy()}
                         </Button>
+                        <p id={detailsId + '-copy'} role="status" className="text-sm empty:sr-only">
+                          {review.copy?.clientId === row.client_id ? copyText : ''}
+                        </p>
                         <h4 className="font-medium">{m.auth_owned_scopes()}</h4>
                         <p className="text-sm text-muted-foreground">{m.auth_owned_capabilities()}</p>
                         {row.scopes.length ? (
