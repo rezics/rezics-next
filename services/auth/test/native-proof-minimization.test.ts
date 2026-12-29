@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { nativeFixture, password } from './support/erasure-native.ts';
+import { insertPublicRegistrationStage, publicRegistrationStage } from './support/public-registration-stage.ts';
 
 let f: Awaited<ReturnType<typeof nativeFixture>>;
 beforeAll(async () => {
@@ -31,9 +32,13 @@ test('Minimize actual terminal Auth source proof payload', async () => {
   }
   expect(observed).toBeDefined();
   expect(registered.accountId).toBe(observed!.value.accountId);
-  const stage = (
-    await f.pool.query('SELECT * FROM auth_registration_stage WHERE account_id=$1', [registered.accountId])
-  ).rows[0]!;
+  // Keep PostgreSQL's bytea and timestamp representations for the exact replay.
+  const source = (
+    await f.pool.query('SELECT to_jsonb(s)::text AS body FROM auth_registration_stage s WHERE account_id=$1', [
+      registered.accountId,
+    ])
+  ).rows[0]!.body;
+  const stage = JSON.parse(source);
   const read = async () =>
     (
       await f.pool.query(
@@ -78,7 +83,15 @@ test('Minimize actual terminal Auth source proof payload', async () => {
   await expect(
     f.pool.query(
       'INSERT INTO auth_registration_stage SELECT (jsonb_populate_record(NULL::auth_registration_stage,$1::jsonb)).*',
-      [JSON.stringify(stage)],
+      [source],
+    ),
+  ).rejects.toThrow('Auth erasure fence');
+  // A different, unfenced subject reaches the retired registration key guard.
+  const fresh = randomUUID();
+  await expect(
+    insertPublicRegistrationStage(
+      f.pool,
+      publicRegistrationStage(stage.registration_id, { requestKey: fresh, accountId: fresh, handle: fresh }),
     ),
   ).rejects.toThrow('Native registration consumer is terminal');
   await expect(activate(original!)).rejects.toThrow();
