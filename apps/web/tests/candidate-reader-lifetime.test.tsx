@@ -172,7 +172,7 @@ const ExactCatalogue = candidateSession(function ExactCatalogue({
   });
 });
 
-async function mounted(path = '/', initialSession?: Promise<ReturnType<typeof signedIn>>) {
+async function mounted(path: string, initialSession?: Promise<ReturnType<typeof signedIn>>) {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title' });
   const restoreDomGlobals = installReactGlobals(window, {
@@ -284,9 +284,15 @@ test('Global Details keeps the exact public source through sign-in and leaves un
     sourceStatement: original,
   });
   const href = `${base}/details?${scoped}#candidate-review`;
-  expect(subjectReviewArrival(direct, id, 'en')).toBe(direct);
-  expect(subjectReviewArrival(href, id, 'en')).toBe(href);
+  expect(subjectReviewArrival(direct, id, 'en')?.href).toBe(direct);
+  const arrival = subjectReviewArrival(href, id, 'en');
+  expect(arrival?.href).toBe(href);
+  expect(arrival?.sourceReturn).toBe(scoped.get('via'));
+  expect(arrival?.correction).toBe(
+    `${base}/edit?${new URLSearchParams({ property, statement: original, returnTo: 'sources' })}`,
+  );
   for (const other of [
+    '/',
     direct.replace('/details', ''),
     direct.replace(id, replacement),
     direct.replace('/en/', '/ja/'),
@@ -297,9 +303,10 @@ test('Global Details keeps the exact public source through sign-in and leaves un
     expect(subjectReviewArrival(other, id, 'en')).toBeUndefined();
   for (const via of ['https://outside.invalid', `${base.replace(id, replacement)}/sources#subject-sources-heading`]) {
     scoped.set('via', via);
-    expect(subjectReviewArrival(`${base}/details?${scoped}#candidate-review`, id, 'en')).toBe(
-      `${base}/details?candidateField=${encodeURIComponent(property)}#candidate-review`,
-    );
+    const unrelated = subjectReviewArrival(`${base}/details?${scoped}#candidate-review`, id, 'en');
+    expect(unrelated?.href).toBe(`${base}/details?candidateField=${encodeURIComponent(property)}#candidate-review`);
+    expect(unrelated?.sourceReturn).toBeUndefined();
+    expect(unrelated?.correction).toBeUndefined();
   }
 });
 
@@ -346,7 +353,8 @@ test('a late reader reveals only the targeted proposal opener and never claims a
 // This is intentionally a single connected mounted campaign. Do not replace its wiring
 // with a helper-only lifecycle oracle or mark it as executed in this source delivery.
 test('original-reader candidate admission, late replies, queued ABA, exact retries and fresh Subject/Context/catalogue usability', async () => {
-  const ui = await mounted();
+  const path = `/en/subjects/${candidateFixture().id}/the-little-prince/details#candidate-review`;
+  const ui = await mounted(path);
   const fresh = () => {
     const fixture = candidateFixture();
     nativeClient = fixture.client;
@@ -467,12 +475,24 @@ test('original-reader candidate admission, late replies, queued ABA, exact retri
       const held = delay('read');
       await ui.click(m.candidate_entry());
       await held.entered.promise;
+      const before = envelopes.length;
       await ui.update({ state, subject: null, csrfToken: null });
       held.delivery.resolve('success');
       await ui.settle();
-      expect(ui.host.querySelector('#candidate-review')).toBeNull();
+      const panel = ui.host.querySelector('#candidate-review')!;
+      expect(panel.querySelector('#candidate-field')).toBeNull();
+      expect(panel.querySelectorAll('a, button')).toHaveLength(1);
+      if (state === 'signed-out')
+        expect(panel.querySelector('a[data-review-entry]')?.getAttribute('href')).toBe(
+          `/auth/sign-in?return_to=${encodeURIComponent(path)}`,
+        );
+      else expect(panel.querySelector('button')?.textContent?.trim()).toBe(m.catalogue_create_retry());
+      expect(envelopes).toHaveLength(before);
       await ui.update(signedIn());
       expect(ui.host.querySelector('#candidate-field')).toBeNull();
+      expect(ui.host.querySelectorAll('#candidate-review a, #candidate-review button')).toHaveLength(1);
+      expect(ui.buttons(m.candidate_entry())).toHaveLength(1);
+      expect(envelopes).toHaveLength(before);
     }
 
     // Exact-target, address and locale changes retire outstanding work independently of reader.
