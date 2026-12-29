@@ -29,8 +29,8 @@ in the transaction. Existing outbox/durable owner work routes repair; no new wor
 | Reduction                                                          | Existing authoritative transaction that must append; future integration status                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Subject hide/takedown, foreign target hide/takedown                | `semantic/moderation.ts:moderateSubject` body, subject's actual partition, before receipt/outbox. Missing append. Foreign referencing sources must not wait for link/Search relays.                                                                                                                                                                              |
-| Candidate hide/takedown                                            | `semantic/moderation.ts:moderateStatement`, holder's partition. Missing append.                                                                                                                                                                                                                                                                                  |
-| Selected public candidate removal/suppression/rejection/retraction | `semantic/candidates.ts:adoptCandidates/decideCandidate` and `semantic/bulk.ts` native reduction branches; selection removal affects exclusion/order too. Missing append; install at actual changed public selection, not every proposal.                                                                                                                        |
+| Candidate hide/takedown                                            | `semantic/moderation.ts:moderateStatement` appends a property reduction at the holder's home when visibility changes to hidden or taken down. This also covers unselected candidates. Restoration does not append.                                                                                                                                               |
+| Selected public candidate removal/suppression/rejection/retraction | `semantic/candidate-adoption.ts:recordGlobalSelection` appends when a Global replacement removes or reranks an existing selection. Adding a selection alone does not reduce coverage. Global rejects suppression mode. Rejection and bulk retraction need their own producer evidence.                                                                           |
 | Consent withdrawal                                                 | `semantic/statement-disclosure.ts:changeStatementDisclosure` terminal retract body, candidate/subject home, using native account-agent ownership. Missing append. No invented account epoch. Account unlink/erasure that removes eligibility also needs the account-agent native command's authoritative home before async cleanup.                              |
 | Imported source tuple takedown                                     | `content/source-fence-command.ts:takedownSourceFence`, `tupleRoute(routeKey, source, external_id)` home; `content/takedown-source-fence.sql` increments real security revision. Missing privacy append. Content event delivery alone is too late.                                                                                                                |
 | Collection public population reduction                             | `library/collections.ts:createCollectionCommands`'s `updateCollection/deleteCollection/removeMember` native bodies, actual Collection/owner route. Missing privacy append; ordinary `collectionEvents`/source projection is not immediate invalidation. Dynamic completed-publication replacement must append where that generation is authoritatively replaced. |
@@ -66,8 +66,10 @@ Closure is the union over the FULL admitted trees, regardless of Boolean truth o
   contributes every expanded branch and retains the accepted release/read-definition binding.
 - `TextNode.term/phrase`: include `field:labels`, `field:aliases`, `field:descriptions`; `and/or/not`: recurse
   through every child, including negative/unreported text. Actual `text.ts:parseText/compileText` and
-  `db/search/indices/subjects.json` define search_text from names (labels AND aliases) and descriptions. Text with
-  `order:id` still has these dependencies; relevance is not the only order with text membership inputs.
+  `db/search/indices/subjects.json` define search_text from names and descriptions. [Searchable names](../../search/document-names.ts)
+  include selected `schema:name` and `schema:alternateName` statements alongside stored terms. On reduction, Source
+  keeps the exact property in the log and queues both that property and its projected field (`labels` or `aliases`).
+  Text with `order:id` still depends on these fields. A label-only sort may therefore wait for a title reduction.
 - Include the actual `order` key and `field:id` tie-breaker for EVERY admitted order. `name` additionally includes
   `field:name_sort` and `field:labels`, covering all language choices, missing/overlong-name behavior and fallback.
   `collections` includes `function:public_collection_count` (current public Collection membership/eligibility),
@@ -128,6 +130,11 @@ the start even if already repaired/ACKed now; it is empty at start. Duplicate he
 array; a home may occur in both. Both arrays use current epochs/lossless positions. `routingComplete: false`
 prevents a complete irrelevance classification. Partial coverage, expired/lost start evidence, ownership movement
 or missing retained change history is unready/unavailable. A token never authorizes disclosure on its own.
+
+A separate status read of a finished private Subject PIT page still needs its live reference and
+exact children. If a returned Subject moved past its covered position after FINAL, report the current
+home head as a changed returned subject. Missing or inconsistent controls cannot supply that diagnosis.
+The status read cannot finish a page, waive an own-row check or extend a reference.
 
 Search records this actual start evidence before execution, comparing contiguous ACKs for that exact queried
 observation, then revalidates immediately before disclosure. Relevant pending/changed classification is part of the two coverage reads; separate keyed own-row work remains inside the whole page cost. Log paging is asynchronous repair work; it is NOT an uncharged

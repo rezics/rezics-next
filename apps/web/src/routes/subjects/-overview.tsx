@@ -4,8 +4,6 @@ import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { subjectPageType } from '../../features/pages/subject-page-summary';
 import { saveLinkFacts } from '../../library/save-link-facts';
 import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
-import { shareCardPath } from '../../media/share-card';
-import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import { m } from '../../paraglide/messages.js';
 import type { Route } from './$id_.$slug';
 
@@ -23,8 +21,6 @@ export function SubjectOverview({
     <SubjectOverviewReader
       data={data}
       search={search}
-      reportCover={catalogueCoverReport}
-      posterPath={(share) => shareCardPath(share, 'poster')}
       renderFootprintUsage={(id) =>
         (subjectPageType(page) === 'schema:SoftwareApplication' || subjectPageType(page) === 'schema:ProductModel') && (
           <Link

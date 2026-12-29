@@ -41,13 +41,17 @@ import {
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
 
-const population = readFileSync(new URL('./public-filter-coverage-population.sql', import.meta.url), 'utf8');
-// Only an original page gets the extra writer joins. Keep recovery, historical,
-// retained and prepared readers on their own unextended population plan.
-const statement = population.replace(
-  /\/\* semantic\.fresh-original \*\/[\s\S]*?\/\* semantic\.end-fresh-original \*\//g,
+const subjectPopulation = readFileSync(new URL('./public-filter-coverage-population.sql', import.meta.url), 'utf8');
+// Only a separately reopened Subject page can diagnose a change since its own FINAL.
+const population = subjectPopulation.replace(
+  /\/\* semantic\.subject-status \*\/[\s\S]*?\/\* semantic\.end-subject-status \*\/\s*/,
   '',
 );
+// Only an original page gets the extra writer joins. Keep recovery, historical,
+// retained and prepared readers on their own unextended population plan.
+const withoutOriginal = (sql: string) =>
+  sql.replace(/\/\* semantic\.fresh-original \*\/[\s\S]*?\/\* semantic\.end-fresh-original \*\//g, '');
+const statement = withoutOriginal(population);
 function originalSubjectFinal() {
   return memoizedValue(originalSubjectFinal, () =>
     population
@@ -115,7 +119,7 @@ function populationRoles(statement: string) {
   );
   return { start, final: statement };
 }
-const subjectRoles = populationRoles(statement);
+const subjectRoles = populationRoles(withoutOriginal(subjectPopulation));
 function discoveryRankFinal(operands: string, rankProof: string, final: string) {
   return final
     .replace('terminal_step uuid,terminal_root text)', `terminal_step uuid,terminal_root text,${operands})`)
@@ -456,6 +460,7 @@ type Row = PopulationBinding & {
   finished_page: string | null;
   stock_retained?: boolean;
   heads: Head[];
+  moved_subject?: Head | null;
   own_homes: number;
   own_book_baseline_lookup: boolean;
   own_book_baseline_used: boolean;
@@ -772,6 +777,9 @@ function populationResult(
   cost.dependencyPoints += 2 * headsRead + ownerPoints;
   cost.rows += 2 * headsRead + ownerPoints;
   const final = request.start !== null;
+  // A moved row still needs the full child and window checks in validBindings.
+  // Keep it out of the indexed change path that deliberately skips those reads.
+  const changes = row.moved_subject && !row.heads.length ? [row.moved_subject] : row.heads;
   const valid =
     cost.bytes <= 4 * 1024 * 1024 &&
     validBindings(row, request, search, row, publication) &&
@@ -779,7 +787,7 @@ function populationResult(
     row.book_rank_verified !== false &&
     !row.pending &&
     !row.fenced &&
-    !row.heads.some(
+    !changes.some(
       (head) =>
         head.current_epoch === null ||
         head.position === null ||
@@ -814,7 +822,7 @@ function populationResult(
   }
   const admissible =
     valid &&
-    (row.heads.length > 0
+    (changes.length > 0
       ? final
       : row.admitted && (final || (row.inserted_start === start && (pageId === null || row.started_page === pageId))));
   if (!handedOff && withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget)) {
@@ -826,7 +834,7 @@ function populationResult(
     chargeDiscoveryBookWithdrawalRead(cost, cost.inputKeys + actual <= 1000 ? actual : undefined);
   }
   if (cost.inputKeys > 1000 || !admissible) return { status: 'unready', reason: 'metadata_missing', cost };
-  const heads = row.heads.map((head) => ({
+  const heads = changes.map((head) => ({
     phase: head.phase,
     scope: head.scope ?? ('filter_or_order' as const),
     head: { partition: head.source_home, epoch: head.current_epoch!, position: BigInt(head.position!) },
@@ -1171,7 +1179,7 @@ async function readPopulations(
                     : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
                 : receipt
                   ? 'semantic_privacy_subject_original_final_v1'
-                  : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
+                  : `semantic_privacy_subjects_${role}_v${final ? 6 : 4}`,
       text: composed?.text ?? sql,
       values: composed?.values ?? values,
       query_timeout: Math.max(1, deadline - Date.now()),

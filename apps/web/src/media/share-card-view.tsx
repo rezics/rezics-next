@@ -2,13 +2,9 @@ import masterMark from '@rezics/ui/brand/rezics.svg?raw';
 import { placeholderColors } from '@rezics/ui/cover';
 import qrcode from 'qrcode-generator';
 import type { BookCardArt } from './share-card-cover';
-import {
-  shareCardDimensions,
-  shareCardSize,
-  shareCardTitle,
-  type ShareCardFormat,
-  type ShareCardPage,
-} from './share-card';
+import { shareCardTitle } from './public-card';
+import { shareCardDimensions } from './share-card';
+import { shareCardSize, type ShareCardFormat, type ShareCardPage } from './share-card-projection';
 
 // Embed the SVG for the server renderer. Share cards never load a remote logo.
 const markUrl = 'data:image/svg+xml;base64,' + btoa(masterMark);

@@ -6,16 +6,9 @@ import recordedSubject from '../src/kernel/recorded/subject.json';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { projectShareCardPage, readShareCardPage } from '../src/media/share-card-page';
 import { createShareCardRenderer } from '../src/media/share-card-renderer';
-import {
-  shareCardResponse,
-  shareCardPath,
-  shareCardTarget,
-  shareCardTitle,
-  shareCardTitleLimit,
-  type ShareCardOutput,
-  type ShareCardProjection,
-  type ShareCardTarget,
-} from '../src/media/share-card';
+import { shareCardTitle, shareCardTitleLimit } from '../src/media/public-card';
+import { shareCardResponse, shareCardTarget, type ShareCardOutput } from '../src/media/share-card';
+import { shareCardPath, type ShareCardProjection, type ShareCardTarget } from '../src/media/share-card-projection';
 import { shareCardImage } from '../src/shell/share-card';
 import { pageHead } from '../src/shell/head';
 

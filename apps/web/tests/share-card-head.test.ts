@@ -2,7 +2,8 @@ import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import type { CoverSummary } from '@rezics/ui/cover';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { projectShareCardPage } from '../src/media/share-card-page';
-import { shareCardPath, shareCardResponse } from '../src/media/share-card';
+import { shareCardResponse } from '../src/media/share-card';
+import { shareCardPath } from '../src/media/share-card-projection';
 import * as cards from '../src/shell/share-card';
 import recording from '../src/kernel/recorded/subject-page.json';
 
