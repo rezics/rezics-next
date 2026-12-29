@@ -139,7 +139,13 @@ test('a missing inherited component cannot hide a reviewed partial checkout or r
     );
     expect(await service.resolve({ ref: part })).toMatchObject({ status: 'ready', location: direct });
     expect(await service.resolve({ ref: part, bindingId: inherited!.id! })).toEqual({ status: 'missing' });
-    await directory(join(root.path, 'apps/mobile'));
+    const projected = folder(await directory(join(root.path, 'apps/mobile')));
+    expect(await service.match(part, projected)).toMatchObject({
+      state: 'inherited',
+      id: inherited!.id,
+      ref: repository,
+      location: projected,
+    });
     expect(await service.resolve({ ref: part })).toEqual({ status: 'ambiguous' });
     await rename(root.path, root.path + '-moved');
     await directory(root.path);
@@ -267,13 +273,25 @@ test('a copied checkout cannot inherit a binding or replace the original during 
     expect(await service.resolve({ ref })).toEqual({ status: 'unbound' });
     const [saved] = await service.apply(review.planId);
     const id = saved!.id!;
+    expect(await service.match(ref, original)).toMatchObject({ state: 'linked', id, revision: 1 });
     await rename(original.path, other.path);
     await checkout(original.path);
     expect(await service.resolve({ ref })).toEqual({ status: 'replaced' });
     const candidates = await collect((cursor) => service.discover(ref, files, cursor));
     expect(candidates).toContainEqual(
-      expect.objectContaining({ location: other, evidence: 'Previously bound object', match: 'recognized' }),
+      expect.objectContaining({
+        location: other,
+        evidence: 'Previously bound object',
+        match: 'recognized',
+        association: 'moved',
+      }),
     );
+    expect(candidates).toContainEqual(
+      expect.objectContaining({ location: original, match: 'address', association: 'replaced' }),
+    );
+    expect(await service.match(ref, original)).toMatchObject({ state: 'replaced', id, revision: 1 });
+    expect(await service.match(ref, other)).toMatchObject({ state: 'moved', id, revision: 1, location: original });
+    expect(await service.resolve({ ref })).toEqual({ status: 'replaced' });
     expect(JSON.stringify(candidates)).not.toContain('private-test-marker');
     const repair = { action: 'replace' as const, ref, id, revision: 1, location: other };
     const plan = await service.plan([repair]);

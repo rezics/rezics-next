@@ -7,6 +7,7 @@ import {
   isLibraryScope,
   libraryLink,
   parseLibraryLink,
+  type BindingAssociation,
   type BindingEdit,
   type BindingLocation,
   type BindingView,
@@ -138,6 +139,14 @@ export class LibraryAccess {
     });
     if (item.identity !== current) throw lost;
     return item.location;
+  }
+
+  association(result: BindingAssociation, target: LibraryRef) {
+    if (!this.offer || !('id' in result)) return result;
+    const { state, id, revision, location } = result;
+    const source = state === 'inherited' ? result.ref : target;
+    const handle = this.keep({ type: 'binding', id, source, revision, target, location });
+    return { state, id: handle, revision };
   }
 
   binding(view: BindingView, target: LibraryRef, selected?: BindingLocation) {

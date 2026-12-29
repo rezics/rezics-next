@@ -84,11 +84,18 @@ an empty page. Continue each source independently until `next` is null. An unava
 or `incomplete` result cannot establish absence or uniqueness.
 
 Discovery returns a `match` for each location handle. `recognized` means the recorded
-object identity still matches, even after a move. `component` matches a relative path
+object identity still matches, even after a move. `address` means that a different
+object now occupies the old location. `component` matches a relative path
 inside the offered folder. `name`, `checkout` and `picked` indicate a similar name, another
 Git checkout or the chosen root. These hints reveal no paths, branch names or file
 contents to the assistant. A hint never authorizes a link. With several plausible
 copies, ask the user to pick the intended location or review the specific proposal.
+
+Use `library_match` on the chosen location before proposing edits. For `linked` or
+`inherited`, pass the returned `id` to `library_resolve` as `bindingId`. For `moved`,
+`replaced` or `changed`, use the returned `id` and `revision` with `library_rebind`
+to request review of the repair. For `multiple`, open the binding list and ask which
+to keep. Only `new` needs a new direct binding. A match never applies a change.
 
 For a selected item call `library_read` with `ref` set to the shared link or an object such as
 `{"scope":"local","resourceId":"…","targetId":"…","revision":2}`. Omit `revision` for the
@@ -137,6 +144,7 @@ omit `offerId`. Use an absolute path for `root`, and for `location` use a direct
 | `library_pick`     | Request `kind` of `folder` or `file`. The desktop user picks and offers one location. Only the assistant uses this tool.                                                                                                                                                                                        |
 | `library_identify` | Supply `scope` and `location` from a pick or offered installation. Follow every matching resource and target across pages.                                                                                                                                                                                      |
 | `library_discover` | Supply `ref` and a picked folder as `root`. Continue bounded scans with `cursor`. A returned `location` is a candidate for this target only. Ask the user to pick the intended checkout when uncertain.                                                                                                         |
+| `library_match`    | Supply `ref` and one offered `location` to check for a usable link or a repair.                                                                                                                                                                                                                                 |
 | `library_choices`  | Choose `kind` of `game`, `tool`, `minecraft` or `world` with optional `query`. For worlds, first choose Minecraft and pass its location handle as `instanceId`. Direct callers use the installation ID.                                                                                                         |
 | `library_bindings` | Supply `ref` and follow `next`. Pass a picked `location` to distinguish checkouts by `matchesLocation`. Each row supplies a binding `id`, `revision`, `preferred` and `status`. Edit at the row's own `ref`. A derived repository row can affect several projects. A restricted offer may omit that source ref. |
 | `library_resolve`  | Supply `ref` and optional `bindingId`, `branch` and `commit`. Use the selected binding ID for the same target. Stop on changed, unavailable or ambiguous results. Never substitute the parent for a missing component.                                                                                          |

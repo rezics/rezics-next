@@ -50,10 +50,13 @@ test('a path from the renderer needs a current picker grant and a plan from that
       draft: { kind: 'project', name: 'Editor', targets: [{ id: targetId, kind: 'folder', name: 'UI' }] },
     });
     const edit = { action: 'bind', ref, location: { kind: 'folder', path: folder } } as const;
+    await expect(api.match(ref, edit.location)).rejects.toThrow('Choose that file or folder');
     await expect(api.plan([edit])).rejects.toThrow('Choose that file or folder');
     expect(await api.pick('folder')).toEqual(edit.location);
+    expect(await api.match(ref, edit.location)).toEqual({ state: 'new' });
     await rename(folder, folder + '-previous');
     await mkdir(folder);
+    await expect(api.match(ref, edit.location)).rejects.toThrow('Choose that file or folder');
     await expect(api.plan([edit])).rejects.toThrow('Choose that file or folder');
     await api.pick('folder');
     const { planId } = await api.plan([edit]);

@@ -210,6 +210,9 @@ test('MCP uses only the desktop offer, guards a picked object and never disclose
     await rename(picked, picked + '-old');
     await mkdir(picked);
     expect(await plan(previous, true)).toMatchObject({ state: 'stale-handle' });
+    expect(await call('library_match', { ...request, location: previous }, true)).toMatchObject({
+      state: 'stale-handle',
+    });
     const location = await pick();
     const scan = await call('library_discover', { ...request, root: location });
     expect(scan.items).toEqual([{ kind: 'folder', match: 'picked', location: expect.any(String) }]);
@@ -224,12 +227,18 @@ test('MCP uses only the desktop offer, guards a picked object and never disclose
     expect(applied).toMatchObject({ state: 'done', outcomes: [{ status: 'saved' }] });
     expect(await call('library_inspect', ticket)).toEqual(applied);
     const recognized = await call('library_discover', { ...request, root: location });
-    expect(recognized.items).toEqual([{ kind: 'folder', match: 'recognized', location: expect.any(String) }]);
+    expect(recognized.items).toEqual([
+      { kind: 'folder', match: 'recognized', association: 'linked', location: expect.any(String) },
+    ]);
+    const existing = await call('library_match', { ...request, location });
+    expect(existing).toEqual({ state: 'linked', revision: 1, id: expect.any(String) });
     expect((await call('library_identify', { offerId, scope, location })).items).toContainEqual(
       expect.objectContaining(ref),
     );
     const direct = await f.cli('library-resolve', { ref });
     expect(direct.location.path).toBe(picked);
+    expect(existing.id).not.toBe(direct.binding.id);
+    expect((await call('library_resolve', { ...request, bindingId: existing.id })).status).toBe('ready');
     const other = await f.cli('library-plan', {
       edits: [{ action: 'bind', ref, location: { kind: 'folder', path: picked + '-old' } }],
     });

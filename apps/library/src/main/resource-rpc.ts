@@ -133,6 +133,13 @@ export function resourceRpc(resources: ResourceLibrary, pick: PickOpenPath) {
           if (!isLibraryScope(a) || !location(b) || !continuation(c)) break;
           if ('path' in b) await requireGrant(b);
           return bindings.identify(a, b, c);
+        case 'match': {
+          if (count !== 2 || !isLibraryRef(a) || !location(b)) break;
+          if ('path' in b) await requireGrant(b, a);
+          const result = await bindings.match(a, b);
+          if ('path' in b) await requireGrant(b, a);
+          return result;
+        }
         case 'discover': {
           if (!isLibraryRef(a) || typeof b !== 'string' || b.length > 4096 || !continuation(c)) break;
           const root = { kind: 'folder' as const, path: b };

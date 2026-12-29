@@ -51,7 +51,10 @@ Edits and deletions use the revision that opened the editor. Removing a link lea
 source address on a checkout target. Both work without a local copy. Review the displayed
 address before opening it. **Show in folder** reveals a file without running it.
 
-**Search folder** looks inside a folder you pick. Review each candidate before linking.
+**Search folder** looks inside a folder you pick. Select an existing link or review a
+new candidate. If the original folder moved, choose **Review move** to see both paths.
+**Review replacement** means another object now occupies the saved path. Cancel to
+keep the current link. Choosing an available repository component selects its checkout.
 When several copies match, select the intended worktree. **Manage copies** lets you replace,
 prefer or unlink a direct association. A missing or replaced copy needs review. Retrying the same
 review uses the same plan. A stale plan needs a fresh selection.

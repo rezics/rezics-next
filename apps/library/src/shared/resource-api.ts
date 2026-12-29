@@ -20,6 +20,7 @@ export function createLibraryDesktopApi(api: ResourceBridge, accountId: string |
     resolve: (...args) => invoke('resolve', ...args),
     identify: (...args) => invoke('identify', ...args),
     discover: (...args) => invoke('discover', ...args),
+    match: (...args) => invoke('match', ...args),
     plan: (...args) => invoke('plan', ...args),
     apply: (...args) => invoke('apply', ...args),
     pick: (...args) => invoke('pick', ...args),

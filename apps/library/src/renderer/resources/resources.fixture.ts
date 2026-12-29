@@ -258,6 +258,11 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
         .map((item) => item.ref);
       return page(refs, cursor);
     },
+    async match(ref, location) {
+      const saved = list(ref).find((item) => JSON.stringify(item.location) === JSON.stringify(location));
+      if (!saved) return { state: 'new' };
+      return { ...saved, state: saved.ref.resourceId === ref.resourceId ? 'linked' : 'inherited' };
+    },
     async discover(ref, root, cursor) {
       const target = records(ref.scope)
         .find((item) => item.id === ref.resourceId)

@@ -134,9 +134,13 @@ const operations = {
     ['scope', 'location'],
   ),
   discover: operation(
-    'Find candidates under a picked root. Match reports recognized object, component suffix, name, checkout or picked root. Review before binding. Follow next and check incomplete.',
+    'Find candidates under a picked root. A recognized object can move. An address match means another object replaced it. Call library_match before proposing edits. Follow next and check incomplete.',
     { ref, root: location, cursor },
     ['ref', 'root'],
+  ),
+  match: operation(
+    'Check an offered location for one target. Select linked or inherited by bindingId. Review moved, replaced or changed with rebind. Use plan for new. Inspect bindings for multiple.',
+    { ref, location },
   ),
   bindings: operation(
     'List device associations. Pass an offered location to mark matching ready choices. Edit using each returned ref.',
@@ -200,6 +204,7 @@ const directDescriptions = {
   choices: 'List available installations or worlds by kind with optional query and cursor. Worlds require instanceId.',
   identify: 'Find all references for a physical location in one scope. Continue with cursor.',
   discover: 'Discover candidates for ref under an absolute folder root. Follow next and check incomplete.',
+  match: 'Check ref at one physical location. Returns the previous association and revision for an explicit repair.',
   bindings: 'List private bindings for ref. Pass location to mark matches. Follow next with cursor.',
   resolve: 'Resolve ref with optional bindingId, branch and commit. Returns a private location when ready.',
   plan: 'Prepare up to 32 binding edits with physical locations. Review the result before applying.',
@@ -227,6 +232,7 @@ function entry(key: LibraryOperation, agent: boolean): RegisteredAutomationHandl
     agent ||
     [
       'discover',
+      'match',
       'identify',
       'bindings',
       'plan',

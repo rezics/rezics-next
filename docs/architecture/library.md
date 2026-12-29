@@ -67,7 +67,10 @@ a failed repair. Unlinking changes no files.
 1. Find an authorized resource and its available targets, or identify all authorized matches
    from a locally offered folder. Preserve references across navigation and return.
 2. Discover candidates within approved roots. Keep observation separate from acceptance.
-   A local rule may authorize an established association. A new ambiguous choice needs review.
+   Match each selected location against the target's address and object identity. A verified
+   direct or inherited link is selectable immediately. A known object at a new address is
+   evidence for a move. A new object at the old address is evidence of a replacement. Show
+   both addresses for repair. Require review before changing the saved association.
 3. Plan binding edits with evidence. Apply only the reviewed intent, recheck it, return each
    outcome and support safe retry. Show which local selection changed. Changing a link grants
    no right to edit files, install a package, trust an editor workspace or start a process.

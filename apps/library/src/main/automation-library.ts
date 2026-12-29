@@ -188,13 +188,23 @@ async function execute(
       check();
       await access.location(args.root, undefined, true);
       const items = await Promise.all(
-        result.items.map(async ({ location, match }) => ({
+        result.items.map(async ({ location, match, association }) => ({
           kind: location.kind,
           match,
+          ...(association && { association }),
           location: await access.offerLocation(location, false, ref),
         })),
       );
       return { value: { items, next: page.next(result.next), incomplete: !!result.incomplete } };
+    }
+    case 'match': {
+      const ref = access.ref(args.ref);
+      const location = await access.location(args.location, ref);
+      check();
+      const result = await bindings.match(ref, location);
+      check();
+      if (agent) await access.location(args.location, ref);
+      return { value: access.association(result, ref) };
     }
     case 'bindings': {
       const ref = access.ref(args.ref);

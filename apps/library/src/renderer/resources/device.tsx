@@ -92,17 +92,41 @@ export function DeviceTarget({
     offer.kind === localKind &&
     (!ready || !('path' in ready.location) || !('path' in offer) || offer.path !== ready.location.path);
 
-  function choose(location: BindingLocation, label?: string, previous?: BindingView) {
+  async function choose(location: BindingLocation, label?: string, previous?: BindingView) {
     setPicker(undefined);
-    setReview(
-      previous
-        ? {
-            edit: { action: 'replace', id: previous.id, revision: previous.revision, location, ref: destination },
-            previous,
-            label,
-          }
-        : { edit: { action: 'bind', ref: destination, location }, label },
-    );
+    setFeedback('');
+    const association = await api.match(destination, location);
+    if (!visit.current) return;
+    if (!previous && association.state === 'multiple') {
+      setCopies(true);
+      setFeedback('Several links point to this copy. Choose the link to repair.');
+      return;
+    }
+    if (!previous && (association.state === 'linked' || association.state === 'inherited')) {
+      focusChoice.current = true;
+      setSelected(association.id);
+      if (location === offer) linked();
+      setFeedback(
+        association.state === 'inherited' ? 'Using the copy from the repository.' : 'Selected the existing link.',
+      );
+      setVersion((value) => value + 1);
+      return;
+    }
+    const saved = previous ?? ('id' in association ? association : undefined);
+    if (!saved) {
+      setReview({ edit: { action: 'bind', ref: destination, location }, label });
+      return;
+    }
+    if ('id' in association && association.state !== 'inherited' && association.id !== saved.id) {
+      setCopies(true);
+      throw new Error('This location belongs to another link. Select that copy or choose a different location.');
+    }
+    setReview({
+      edit: { action: 'replace', id: saved.id, revision: saved.revision, location, ref: destination },
+      previous: saved,
+      ...(association.state !== 'linked' && { association: association.state }),
+      label,
+    });
   }
   function pick(replace?: BindingView) {
     if (web) return;
@@ -112,7 +136,7 @@ export function DeviceTarget({
     }
     void action.run(async () => {
       const location = await api.pick(localKind);
-      if (location && visit.current) choose(location, undefined, replace);
+      if (location && visit.current) await choose(location, undefined, replace);
     });
   }
   function discover() {
@@ -287,7 +311,7 @@ export function DeviceTarget({
       {!web && (
         <div className="actions">
           {canLink && (
-            <Button variant="outline" onClick={() => choose(offer)}>
+            <Button variant="outline" disabled={action.pending} onClick={() => void action.run(() => choose(offer))}>
               Link offered {offer.kind}
             </Button>
           )}
@@ -330,7 +354,7 @@ export function DeviceTarget({
           api={api}
           root={picker.root}
           destination={destination}
-          choose={choose}
+          choose={(location) => void action.run(() => choose(location))}
           close={() => setPicker(undefined)}
         />
       ) : (
@@ -338,7 +362,7 @@ export function DeviceTarget({
           <InstalledChoices
             api={api}
             kind={picker.kind}
-            choose={(location, label) => choose(location, label, picker.replace)}
+            choose={(location, label) => void action.run(() => choose(location, label, picker.replace))}
             close={() => setPicker(undefined)}
           />
         )
@@ -356,7 +380,7 @@ export function DeviceTarget({
             setReview(undefined);
             focusChoice.current = true;
             const edit = review.edit;
-            if (edit.action === 'bind' && edit.location === offer) linked();
+            if ('location' in edit && edit.location === offer) linked();
             if (edit.action !== 'remove' || edit.id === selected) setSelected(id);
             setFeedback(
               edit.action === 'remove'

@@ -1,4 +1,5 @@
 import type {
+  BindingAssociation,
   BindingCandidate,
   BindingEdit,
   BindingLocation,
@@ -41,8 +42,33 @@ type CandidateProps = {
 const discoveryReasons: Partial<Record<BindingMatch, string>> = {
   component: 'Matches the component path',
   name: 'Similar name',
-  picked: 'Selected folder',
 };
+
+const associationText: Partial<Record<BindingAssociation['state'], string>> = {
+  linked: 'Already linked',
+  inherited: 'From the linked repository',
+  moved: 'Original copy found at a new location',
+  replaced: 'Different copy at the saved location',
+  changed: 'Target changed since linking',
+  multiple: 'Multiple links to this copy',
+};
+
+const associationAction: Record<BindingAssociation['state'], string> = {
+  linked: 'Select',
+  inherited: 'Select',
+  moved: 'Review move',
+  replaced: 'Review replacement',
+  changed: 'Review change',
+  multiple: 'Manage copies',
+  new: 'Review',
+};
+
+function inside(root: string, location: BindingLocation) {
+  const path = locationText(location);
+  if (path === root) return 'Selected folder';
+  if (path.startsWith(root) && /[\\/]/u.test(path.charAt(root.length))) return path.slice(root.length + 1);
+  return path;
+}
 
 export function DiscoverLocations({
   api,
@@ -65,14 +91,16 @@ export function DiscoverLocations({
             items.map((item: BindingCandidate, index) => (
               <div className="resource-option" key={index}>
                 <div>
-                  <bdi>{locationText(item.location)}</bdi>
+                  <bdi>{inside(root, item.location)}</bdi>
                   <p className="muted">
-                    {[item.evidence, item.match && discoveryReasons[item.match]].filter(Boolean).join(' · ')}
+                    {item.association && item.association !== 'new'
+                      ? associationText[item.association]
+                      : [item.evidence, item.match && discoveryReasons[item.match]].filter(Boolean).join(' · ')}
                   </p>
                   <Checkout item={item} />
                 </div>
-                <Button variant="outline" onClick={() => choose(item.location, item.evidence)}>
-                  Review
+                <Button variant="outline" onClick={() => choose(item.location)}>
+                  {associationAction[item.association ?? 'new']}
                 </Button>
               </div>
             ))
@@ -160,7 +188,12 @@ export function InstalledChoices({ api, kind, choose, close }: CandidateProps & 
   );
 }
 
-export type Review = { edit: BindingEdit; previous?: BindingView; label?: string | undefined };
+export type Review = {
+  edit: BindingEdit;
+  previous?: Pick<BindingView, 'id' | 'revision' | 'location' | 'branch' | 'commit'>;
+  association?: BindingAssociation['state'];
+  label?: string | undefined;
+};
 
 const reviewText = {
   bind: ['Link this device', 'Save link', 'Only this device will use this location. No files will change.'],
@@ -186,7 +219,7 @@ export function ReviewBinding({
   close: () => void;
   done: (id?: string) => void;
 }) {
-  const { edit, previous, label } = review;
+  const { edit, previous, label, association } = review;
   const [heading, button, description] = reviewText[edit.action];
   const plan = useCatalogueRead(useCallback(() => api.plan([edit]), [api, edit]));
   const action = useAction();
@@ -214,6 +247,11 @@ export function ReviewBinding({
           </h3>
           <p className="muted">{scopeName(edit.ref.scope)}</p>
         </div>
+        {association && associationText[association] && (
+          <p role="status">
+            <strong>{associationText[association]}</strong>
+          </p>
+        )}
         {previous && (
           <div>
             <p className="muted">{edit.action === 'replace' ? 'Current location' : 'Location'}</p>

@@ -220,6 +220,7 @@ test('agent MCP exposes only reviewed operations and cannot approve a plan or re
       'library_ids',
       'library_inspect',
       'library_list',
+      'library_match',
       'library_offer',
       'library_open',
       'library_page',

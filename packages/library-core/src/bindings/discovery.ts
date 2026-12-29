@@ -1,4 +1,11 @@
-import type { BindingCandidate, BindingMatch, BindingPage, LibraryRef } from '@rezics/library-contract';
+import type {
+  BindingAssociation,
+  BindingCandidate,
+  BindingLocation,
+  BindingMatch,
+  BindingPage,
+  LibraryRef,
+} from '@rezics/library-contract';
 import { opendirSync, type Dir } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { candidate, Context } from './context.ts';
@@ -7,6 +14,7 @@ import {
   directoryVersion,
   inspect,
   localPath,
+  locationOf,
   pathKey,
   safeSegment,
   Unusable,
@@ -71,18 +79,24 @@ class Scan {
     const component = target.relativePath && pathKey(target.relativePath);
     const consider = (location: FileLocation) => {
       const observed = inspect(location, this.root);
-      const recognized = context.store.recognized(destination, observed.identity);
+      const { state } = context.store.association(destination, location, observed.identity);
+      const recognized = state !== 'new' && state !== 'replaced';
       const name = nameKey(basename(location.path));
       const suffix = component && pathKey(relative(this.root, location.path).split(sep).join('/'));
       let match: BindingMatch;
       if (recognized) match = 'recognized';
+      else if (state === 'replaced') match = 'address';
       else if (location.path === this.root) match = 'picked';
       else if (component && (suffix === component || suffix?.endsWith('/' + component))) match = 'component';
       else if (names.some((part) => name === part || (part.length >= 3 && name.includes(part)))) match = 'name';
       else if (target.kind === 'repository' && (observed.source === 'git' || observed.source === 'worktree'))
         match = 'checkout';
       else return;
-      items.push({ ...candidate(location, observed, recognized), match });
+      items.push({
+        ...candidate(location, observed, recognized),
+        match,
+        ...(state !== 'new' && { association: state }),
+      });
     };
     if (this.initial) {
       this.initial = false;
@@ -133,6 +147,44 @@ export class Discovery {
 
   close() {
     this.scans.clear();
+  }
+
+  async match(ref: LibraryRef, input: BindingLocation): Promise<BindingAssociation> {
+    const { context } = this;
+    const location = locationOf(input, context.options.dataDir);
+    const destination = await context.read(ref);
+    const { target, owner } = destination;
+    if (location.kind !== (target.kind === 'repository' ? 'folder' : target.kind)) throw new Unusable('incompatible');
+    const version = context.store.version(owner);
+    const repositoryId = target.kind === 'repository' ? destination.ref.resourceId : target.repositoryId;
+    const observed = await context.observe(owner, destination.ref.scope, location, repositoryId);
+    let result = context.store.association(destination, location, observed.identity);
+    if (result.state === 'new' && 'path' in location && target.repositoryId && target.relativePath) {
+      // A component may already be usable via a checkout. Prove the exact projection before selecting it.
+      const suffix = sep + target.relativePath.split('/').join(sep);
+      const path = location.path.slice(0, -suffix.length);
+      if (
+        pathKey(location.path).endsWith(pathKey(suffix)) &&
+        context.store.repositoryAt(owner, path, target.repositoryId)
+      ) {
+        const root = await context.root(destination);
+        const row = root && context.store.at(owner, root.ref.resourceId, root.ref.targetId, { kind: 'folder', path });
+        if (row && root) {
+          const view = await context.view(destination, row, root);
+          if (view.status === 'ready')
+            result = {
+              state: 'inherited',
+              id: view.id,
+              revision: view.revision,
+              ref: view.ref,
+              location: view.location,
+            };
+        }
+      }
+    }
+    if (destination.ref.scope !== 'local') await context.read(destination.ref);
+    context.check(owner, version);
+    return result;
   }
 
   async discover(ref: LibraryRef, input: string, cursor?: string): Promise<BindingPage<BindingCandidate>> {

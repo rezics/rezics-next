@@ -32,7 +32,10 @@ never executes a file, invokes Git or changes the selected directory.
    even after an empty page. Review a candidate before using it. A normalized name,
    Git marker or branch can suggest a match. Only the recorded object identity
    earns the previously bound label. Return a fixed matching reason to the assistant.
-   Compare component suffixes only inside the approved root.
+   Compare component suffixes only inside the approved root. Call `match(ref, location)`
+   before proposing an edit. A matching address alone can be a replacement. A matching
+   object elsewhere can be a move. A verified component of an existing repository can be
+   selected by the inherited ID. Matching never moves a binding or changes its preference.
 3. Call `plan(edits)` with up to 32 edits. Review the pinned edits and aligned
    evidence. Use `replace` with the saved ID and revision to repair a selection,
    `prefer` for a device default or `remove` to forget the association.

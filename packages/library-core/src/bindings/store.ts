@@ -1,4 +1,5 @@
 import type {
+  BindingAssociation,
   BindingEdit,
   BindingLocation,
   BindingOutcome,
@@ -157,6 +158,28 @@ export class BindingStore {
     return !!this.db
       .prepare('SELECT 1 FROM bindings WHERE owner=? AND resource=? AND target=? AND identity=? LIMIT 1')
       .get(owner, ref.resourceId, ref.targetId, identity);
+  }
+
+  association({ owner, ref, target }: Destination, location: BindingLocation, identity: string): BindingAssociation {
+    const here = this.at(owner, ref.resourceId, ref.targetId, location);
+    const matches = here
+      ? [here]
+      : this.db
+          .prepare('SELECT * FROM bindings WHERE owner=? AND resource=? AND target=? AND identity=? LIMIT 2')
+          .all(owner, ref.resourceId, ref.targetId, identity)
+          .map(decode);
+    if (matches.length > 1) return { state: 'multiple' };
+    const saved = matches[0];
+    if (!saved) return { state: 'new' };
+    const state =
+      saved.identity !== identity
+        ? 'replaced'
+        : saved.signature !== signature(target)
+          ? 'changed'
+          : here
+            ? 'linked'
+            : 'moved';
+    return { state, ref, id: saved.id, revision: saved.revision, location: saved.location };
   }
 
   // First verified use records the child itself. A preference edit preserves that evidence.

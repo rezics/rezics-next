@@ -26,6 +26,7 @@ export function createBindings(options: BindingOptions): BindingService {
     list: (ref, cursor) => run(() => lookup.list(ref, cursor)),
     identify: (scope, location, cursor) => run(() => lookup.identify(scope, location, cursor)),
     discover: (ref, root, cursor) => run(() => discovery.discover(ref, root, cursor)),
+    match: (ref, location) => run(() => discovery.match(ref, location)),
     plan: (edits) => run(() => reviews.plan(edits)),
     apply: (id, beforeCommit) => run(() => reviews.apply(id, beforeCommit)),
     resolve: (selection) => lookup.resolve(selection),
