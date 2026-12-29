@@ -180,11 +180,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/community/own-realms-view.ts",
-          "edge": "value import \"../content/community-presentation-model.ts\" #1 => services/kernel/src/content/community-presentation-model.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/community/own-realms.ts",
           "edge": "value import \"../access/lifecycle-20261025094010-command.ts\" #1 => services/kernel/src/access/lifecycle-20261025094010-command.ts"
         },
@@ -192,21 +187,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/community/realm-claim-review.ts",
           "edge": "value import \"../access/bootstrap-governance-read.sql\" #1 => services/kernel/src/access/bootstrap-governance-read.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/community/realm-home-presentation.ts",
-          "edge": "type import \"../content/community-presentation-model.ts\" #1 => services/kernel/src/content/community-presentation-model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/community/realm-home.ts",
-          "edge": "value import \"../content/community-presentation-model.ts\" #1 => services/kernel/src/content/community-presentation-model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/community/routes.ts",
-          "edge": "value import \"../content/community-presentation-model.ts\" #1 => services/kernel/src/content/community-presentation-model.ts"
         },
         {
           "rule": "rule 2",
@@ -604,16 +584,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/rating/aggregate-effect.ts",
-          "edge": "type import \"../access/rating-counter.ts\" #1 => services/kernel/src/access/rating-counter.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/own-votes-page.ts",
-          "edge": "value import \"../library/shelf-maintenance-gate-read.sql\" #1 => services/kernel/src/library/shelf-maintenance-gate-read.sql"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/rating/public-rating-source.ts",
           "edge": "type import \"../search/rating-source.ts\" #1 => services/kernel/src/search/rating-source.ts"
         },
@@ -621,11 +591,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/realm-rank.ts",
           "edge": "value import \"../semantic/read-subject-identity.sql\" #1 => services/kernel/src/semantic/read-subject-identity.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/segment-job.ts",
-          "edge": "type import \"../access/rating-counter.ts\" #1 => services/kernel/src/access/rating-counter.ts"
         },
         {
           "rule": "rule 2",
@@ -641,11 +606,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/source-classification.ts",
           "edge": "value import \"../semantic/item-identity.ts\" #1 => services/kernel/src/semantic/item-identity.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/work-module.ts",
-          "edge": "value import \"../access/rating-counter.ts\" #1 => services/kernel/src/access/rating-counter.ts"
         },
         {
           "rule": "rule 3",
@@ -2243,11 +2203,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject.tsx",
           "edge": "value import \"../catalogue/music-location-reader/entry\" #1 => apps/web/src/features/catalogue/music-location-reader/entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/music-location-reader/model\" #1 => apps/web/src/features/catalogue/music-location-reader/model.ts"
         },
         {
           "rule": "rule 2",
