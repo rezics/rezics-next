@@ -22,6 +22,7 @@ export type VideoSource = {
   video: InputVideoTrack;
   first: number;
   aligned: boolean;
+  muxableAudio: Set<number>;
   inspection: VideoInspection;
 };
 
@@ -38,16 +39,48 @@ async function keyframes(video: InputVideoTrack, first: number, end: number) {
   const packets = new EncodedPacketSink(video);
   let packet = await packets.getFirstPacket({ verifyKeyPackets: true });
   if (!packet || packet.type !== 'key' || Math.abs(packet.timestamp - first) > 0.001) return null;
+  const last = await packets.getPacket(Infinity, { metadataOnly: true });
+  if (!last) return null;
+  const origin = packet.timestamp;
   let aligned = true;
-  let previous = packet.timestamp;
-  // Check the tail too. A short initial GOP says nothing about a later scene change.
+  let previous = origin;
+  let start = origin;
+  let firstNext = Infinity;
+  let firstCut = Infinity;
+  // HLS waits for a picture at or beyond the target, then cuts at the last key
+  // on or before it (or the first key beyond it). Adjacent GOP lengths alone
+  // miss e.g. 0, 0.5, 4.5, 8.5 which produces a half-second non-final segment.
+  function cut(timestamp: number) {
+    if (timestamp - start < 1) return false;
+    firstCut = Math.min(firstCut, timestamp);
+    start = timestamp;
+    return true;
+  }
   while ((packet = await packets.getNextKeyPacket(packet, { verifyKeyPackets: true }))) {
     const gap = packet.timestamp - previous;
     if (gap <= 0 || gap > segmentSeconds + 0.05) return null;
     aligned &&= Math.abs(gap - segmentSeconds) < 0.000001;
+    firstNext = Math.min(firstNext, packet.timestamp);
+    if (packet.timestamp > start + segmentSeconds && previous > start && !cut(previous)) return null;
+    if (packet.timestamp >= start + segmentSeconds && !cut(packet.timestamp)) return null;
     previous = packet.timestamp;
   }
-  return end - previous <= segmentSeconds + 0.05 ? { aligned: aligned && end - previous <= segmentSeconds } : null;
+  // A final delta picture can cross the target even without another key.
+  if (last.timestamp >= start + segmentSeconds && !cut(previous)) return null;
+  if (last.timestamp >= start + segmentSeconds || end - previous > segmentSeconds + 0.05) return null;
+  return {
+    aligned: aligned && end - previous <= segmentSeconds,
+    canMux(audioFirst: number, audioLast: number) {
+      // Earlier AAC priming can move the first cut. After a cut, the next
+      // segment always starts on its video key because audio is split there.
+      const firstTarget = Math.min(origin, audioFirst) + segmentSeconds;
+      if (start === origin) return last.timestamp < firstTarget && audioLast < firstTarget;
+      if (firstCut !== firstNext && firstCut > firstTarget) return false;
+      // Both streams must occupy the final fragment. Even one AAC packet
+      // starting on the next target would create a separate audio-only tail.
+      return audioLast >= start && audioLast < start + segmentSeconds;
+    },
+  };
 }
 
 async function inspectAudio(
@@ -174,10 +207,15 @@ export async function inspectSource(input: Input, file: Blob, native = false): P
   else if (!keys.aligned && heights.length > 1)
     warnings.push('Multiple sizes require aligned keyframes. The original size will also be encoded.');
   const audio: VideoInspection['audio'] = [];
+  const muxableAudio = new Set<number>();
   for (const track of tracks) {
     if (!track.isAudioTrack()) continue;
     const details = await inspectAudio(track, video, first, end, native);
     if (!details.supported) dropped.push(details.name + ' (' + details.codec + ')');
+    if (keys && details.supported && details.copy) {
+      const last = await new EncodedPacketSink(track).getPacket(Infinity, { metadataOnly: true });
+      if (last && keys.canMux(await track.getFirstTimestamp(), last.timestamp)) muxableAudio.add(track.id);
+    }
     audio.push(details);
   }
   return {
@@ -185,6 +223,7 @@ export async function inspectSource(input: Input, file: Blob, native = false): P
     video,
     first,
     aligned: !!keys?.aligned,
+    muxableAudio,
     inspection: {
       durationMs,
       ...(chapters.length ? { chapters } : {}),

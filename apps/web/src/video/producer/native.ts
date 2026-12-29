@@ -67,6 +67,7 @@ export async function* submitVideoBatch(
     ) {
       throw new Error('Expected an authorized fresh draft with the selected source retention policy.');
     }
+    if (!current.subjectId) throw new Error('Link the draft to a work before automatic sealing.');
     const input = openSource(file);
     const dispose = () => input.dispose();
     signal.addEventListener('abort', dispose, { once: true });
@@ -86,7 +87,7 @@ export async function* submitVideoBatch(
         captions: job.captions ?? [],
         retainSource: !!job.retainSource,
       };
-      const plan = videoPlan(file, source.inspection, choices, poster.dimensions);
+      const plan = videoPlan(file, source, choices, poster.dimensions);
       await sidecars(file, choices, plan, image);
       await convert(source, choices, plan, { trial: true, copyOnly: true, signal });
       const session = await client.start({ id: draft.id, revision: draft.revision, plan }, { signal });
@@ -101,8 +102,9 @@ export async function* submitVideoBatch(
         copyOnly: true,
         signal: queue.signal,
       });
+      const { counts } = await objects.finish();
       await queue.drain();
-      sealed = await client.seal({ id: session.id, revision: session.revision, ...objects.finish() }, { signal });
+      sealed = await client.seal({ id: session.id, revision: session.revision, counts }, { signal });
     } catch (error) {
       queue.signal.throwIfAborted();
       throw error;

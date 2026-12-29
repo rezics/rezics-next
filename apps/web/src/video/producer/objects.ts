@@ -17,18 +17,26 @@ export function inventory(plan: VideoPlan, admit: (object: ProducedPart) => Prom
   let total = 0;
   let parts = 0;
   const counts = new Map<number, number>();
+  // Mediabunny waits per playlist. Serialize before hashing so overlapping finalize
+  // callbacks cannot overtake each other or claim the same worker acknowledgement.
+  // A rejected admission also rejects every waiter with that original reason.
+  let admitted = Promise.resolve();
   return {
-    async emit(trackId: number, index: number, bytes: ArrayBuffer) {
-      const byteCount = bytes.byteLength;
-      total += byteCount;
-      if (!byteCount || byteCount > VIDEO_MAX_PART_BYTES || total > VIDEO_MAX_BYTES || ++parts > VIDEO_MAX_PARTS) {
-        throw new Error('Video exceeded its upload budget.');
-      }
-      counts.set(trackId, index);
-      const sha256 = await checksum(bytes);
-      await admit({ part: { trackId, index, byteCount, sha256 }, bytes });
+    emit(trackId: number, index: number, bytes: ArrayBuffer) {
+      admitted = admitted.then(async () => {
+        const byteCount = bytes.byteLength;
+        total += byteCount;
+        if (!byteCount || byteCount > VIDEO_MAX_PART_BYTES || total > VIDEO_MAX_BYTES || ++parts > VIDEO_MAX_PARTS) {
+          throw new Error('Video exceeded its upload budget.');
+        }
+        const sha256 = await checksum(bytes);
+        await admit({ part: { trackId, index, byteCount, sha256 }, bytes });
+        counts.set(trackId, index);
+      });
+      return admitted;
     },
-    finish(): VideoProduction {
+    async finish(): Promise<VideoProduction> {
+      await admitted;
       return {
         counts: plan.tracks.map(({ id }) => {
           const count = counts.get(id);

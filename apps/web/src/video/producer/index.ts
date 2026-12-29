@@ -100,6 +100,10 @@ export async function produceVideo(
     if (checkpoint.pending.length) await saveTransfer(job, queue.snapshot(reply.result));
     signal.throwIfAborted();
     return reply.result;
+  } catch (error) {
+    // An earlier upload denial takes precedence over a subsequent codec or worker error.
+    queue.signal.throwIfAborted();
+    throw error;
   } finally {
     queue.cancel();
   }

@@ -20,15 +20,19 @@ immutable package. Review, publication and withdrawal are independent operations
 ## Media and cost
 
 [HLS output](media.ts) uses a four-second keyframe target and separate CMAF objects. A single video and
-single audio share a playlist. Multiple variants share audio by language. Input timing is preserved.
+single audio share a playlist when packet inspection proves they can finish together. Encoded tracks,
+uncertain cuts and unmatched AAC padding use independent playlists. Multiple variants share audio by
+language. Input timing is preserved. Copy eligibility follows the muxer’s actual keyframe cuts and
+rejects non-final segments shorter than one second.
 The producer copies compatible AVC and AAC-LC, baking transformations into frames when encoding.
 It rejects unsupported color, alpha or selected audio. It generates JPEGs in a worker, sampling at most
 120 seek images. It uploads no playlist. Content constructs playlists after verification.
 
-A slow uplink first blocks the next finalized object when two writes or 16 MiB are outstanding. Each write
-normally uses one reservation and one PUT. Conversion progress alone cannot indicate completion. The input
-cache is 8 MiB. A finalized object awaiting admission, codec buffers, muxer metadata and network copies cost
-additional memory. Input inspection follows keyframes to the end and processing scales with selected tracks,
+Mediabunny can finish different playlists concurrently. Each playlist waits for its own finalized target.
+The shared inventory hashes and admits them in order. At most two writes totaling 16 MiB can be outstanding.
+Each write normally uses one reservation and one PUT. Conversion progress alone cannot indicate completion.
+The input cache is 8 MiB. One waiting object per active playlist, codec buffers, muxer metadata and network
+copies cost additional memory. Input inspection follows keyframes to the end and processing scales with selected tracks,
 duration and bytes. The shared package limits apply to every object, including private master chunks.
 
 The server tracks confirmed objects. After encoding, IndexedDB can hold up to four account-scoped receipts
@@ -40,7 +44,7 @@ grant and 16 MiB chunks. Never infer retention from permission to upload deliver
 
 Use [the native entry](native.ts) in a host with disk-backed blobs and an authorized implementation of
 `VideoClient`. Inspect with `inspectNativeVideo` first. Supply prepared AVC video, selected AAC-LC track IDs
-and a JPEG poster. Each job names an existing draft and its expected revision. The iterator processes one job
+and a JPEG poster. Each job names a draft linked to a work and its expected revision. The iterator processes one job
 at a time, forces packet copy and yields the sealed submission before taking the next job.
 
 ```ts
@@ -65,5 +69,5 @@ restricted to the site. The trial surfaces codec or policy failures before uploa
 The [MP4 chapter reader](chapters.ts) supports the bounded chapter table
 [written by FFmpeg](https://github.com/FFmpeg/FFmpeg/blob/60a2818f76dcd1fee3155b1791304af104a0fc1b/libavformat/movenc.c).
 
-[Regression cases](producer.test.ts) cover an audio-first source and delayed, cancelled and failed confirmations.
+[Regression cases](producer.test.ts) cover an audio-first source, concurrent playlist admission and interrupted transfers.
 They give no evidence about a particular device, live storage, shipped headers or long-form performance.
