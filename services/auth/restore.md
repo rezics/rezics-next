@@ -22,12 +22,31 @@ a physical owner or generation. Missing trusted source,
 consumer or custody facts remain unverified; declaration, local emptiness and elapsed TTL never supply them.
 A fresh UUID alone cannot prove replay or physical isolation.
 
+The [operator](../kernel/scripts/restore/command.ts) authenticates the external plan, custody records
+and time-limited release seal under independent public keys. The [database owner](src/restore-database.ts)
+checks the target and separate read-only tail against the plan. The [tail reader](src/restore-native-evidence.ts)
+preserves the original native ID, consumer continuation, microsecond timestamps and consent cutoff. Original
+progress is required even when the restored account is absent. File paths, signing keys and connections
+stay in operator configuration.
+
 The isolated restore host uses native Access obligations and live subscriptions.
 It inherits the fixed obligation feed from trusted Access unless an explicit feed is supplied.
 The source cut and live subscription prove enrollment only. Check the actual receiving system
 and physical isolation independently before admission.
 [`restore-erasure-contract.test.ts`](test/restore-erasure-contract.test.ts) covers source identity, original progress,
 crash recovery and writer fences; [`restore-live.test.ts`](test/restore-live.test.ts) covers native live enrollment and host feed binding.
+
+[Operator checkpoints](src/restore-operator.ts) bind each generation to one external plan hash and one
+source cut. A maintenance-only SDK client can retire original copies without launching an executor.
+After replay, the frozen sweep checks every home and re-verifies every account against independent
+receipts before the operator can seal the run. Returning to replay invalidates this sweep. A new
+materialization requires a new stamp, declaration and deployment pin.
+
+[Ordinary admission](src/restore-release.ts) checks the current PostgreSQL identity and timeline,
+latest declaration, operator-owned run, cut and pending work using the deployment's
+`AUTH_RESTORE_ADMISSION` seal digest. Missing or stale pins block a marked image. New tombstones
+on an admitted installation use the ordinary engine. Imported rows remain bound to their original
+replay and cannot republish an image-carried completion through the ordinary worker.
 
 At shutdown, close workflow admission before joining startup. Retain owned pools until startup settles and
 workflow shutdown completes, then release them.
@@ -52,8 +71,8 @@ custody inputs. Use the [restore procedure](../../docs/operations/database-resto
 ## Receiving producer and restore costs
 
 The native local control bounds are in [Access](../kernel/src/access/auth-erasure-contract.md#bounded-receiving-sql).
-The following additions use exact local keys and the existing original engines;
-they do not scan retained obligations, restart a cursor or renew consent. Key
+The following additions use exact local keys and the existing original engines.
+The indexed queues keep ordinary work separate from restored obligations. Key
 visits count repeated keyed reads/writes and FK checks. `restoreDatabaseWithin`
 executes BEGIN + initial settings, settings before each body statement, and
 settings + COMMIT: a body of n statements costs 2n+4 client statements. A
@@ -62,13 +81,20 @@ opened transaction. Advisory locks/settings access no product table keys.
 
 | Local entry | Key visits | Client SQL bound | Derivation |
 | --- | ---: | ---: | --- |
-| Begin receiving work | 5 | 18 | Root point 1 (six statements); advisory lock, exact restored generation 1, marked-image LIMIT1 1, work INSERT + erasure FK 2 (four body statements, twelve with wrapper); PLUS native registration at released Access home |
-| Actual native terminal callback | 3 | 1, or 2 under restore wrapper | Exact erasure 1, latest work reverse PK 1, one work UPDATE 1; no reset or new native erasure algorithm |
-| Record one SDK copy | 8 | 19 | Latest work point 1/six statements, then root 1, advisory lock, work/copy INSERT SELECT 2 + receipt INSERT/two-column work FK 2, exact reread 1 (four body statements/twelve with wrapper); PLUS one actual SDK fence PK read/one statement/one key. The FK is one composite-key lookup; total local visits seven plus the SDK key |
-| Private receipt factory after begin | 12 | 20 | Exact work/erasure preflight 2/six statements, checking account/version/T before any native page; then five body statements: explicit settings, advisory lock, coverage 1, exact work/erasure 2 + marked-image LIMIT1 1 + exact replay/generation 2 + copy/consent absence prefixes 2 + coverage 1, then work UPDATE 1. Fourteen includes all transaction wrapper settings and controls. Every factory call first repeats begin receiving work (5 local keys/18 statements plus native registration 17 keys/9 statements), including historical obligations with no local work yet. Thus the complete Auth factory has 17 keys/38 client statements plus that native registration. If the preflight lacks a current native xid, one original native page and its existing producer fence run first, with their original separate bounds and no cursor reset; its receiving begin and terminal callback are additional, not included twice for free |
-| Restored import addition | native invalidate + register | no added Auth SQL | Owner recovery and existing source floor/lineage validation precede control operations; exact database identity/generation must match verified inventory before the original import transaction |
-| Restored replay addition | 1 + native invalidate + register | 6 added Auth statements | Exact original source tuple read through deadline wrapper before existing native replay; original replay/copy costs remain charged on every reached invocation |
-| Live home addition | native invalidate + read-control | no added Auth SQL | One existing rotating home; quarantine commits before any original live enrollment |
+| Begin receiving work | Root, latest declaration and matching replay, work and FK, optional release check | ≤18 | One standalone root read plus up to four body statements in the bounded transaction. Access registration runs after releasing the root read. |
+| Actual native terminal callback | 3 | 1, or 2 under restore wrapper | Exact erasure, latest work by reverse primary key and one work update |
+| Record one SDK copy | 8 | 19 | One standalone latest work read, four transaction statements and a separate SDK fence read |
+| Private receipt factory after begin | Exact erasure, latest work, coverage, replay, release and absence probes | ≤22 | One standalone preflight plus up to six transaction statements. An unfinished preflight also pays for one original native page. |
+| Restored import | Point in the independent tail and exact image identity | Owner verification and original transaction | The original obligation and immutable progress bind under the account lock after Access control installation. |
+| Restored replay | Exact source tuple, consumption and receiving work | Native page plus bounded proof reads | The first real source transfer may require a publication and its durable checkpoint. |
+| Live home | One rotating home | Invalidate, install and read current control | Quarantine commits before live enrollment. |
+| Frozen release | One partition or one indexed native obligation per step | Bounded owner calls | Independent signed documents are at most 64 KiB each. The final database update checks the seal, expiry and empty indexed queues. |
+
+The release check uses the latest declaration by its unique sequence, one run and stamp, one generation,
+two indexed pending probes, the two receipts' ownership and privilege checks, and two PostgreSQL control
+function reads. A fresh installation checks absence of the operator schema and of a declaration.
+Startup costs one standalone read. A later ordinary publication checks the release inside the existing
+transaction or with a single native read. Catalog queries are independent of account volume.
 
 The copy row bound above includes a successful immutable receipt insertion and
 its composite FK. `getWorkflowWriterFence` is the installed SDK patch's single

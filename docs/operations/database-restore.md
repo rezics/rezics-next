@@ -33,63 +33,107 @@ The policy owners are [architecture](../architecture/scale.md), [deletion](../ca
 
 ### Rehearse a grant revoked after capture
 
-Use a disposable installation and one synthetic [Vault reader](../../services/kernel/test/access/gates/granting.test.ts).
-Keep the account active and unfenced at the same authentication floor throughout.
+Use a disposable, isolated installation with synthetic accounts, an unrelated living control and a
+[direct unbounded Vault grant](../../services/kernel/src/access/gates/README.md#grant-or-revoke-without-main).
+Use the released Kernel environment with its matching offline Reylo analyses.
+Run from the repository root. Supply secret values through the operator's environment, never arguments.
+Use a new private `RESTORE_EVIDENCE_DIR` outside the checkout and keep the original `KERNEL_RECEIPT_KEYS`.
+Use `RESTORE_SOURCE_URL` for read-only Platform observations, `RESTORE_EXERCISE_OWNER_URL` for the disposable
+source's preparation, and set `RESTORE_GOVERNOR_ID`, `RESTORE_READER_ID`, `RESTORE_FIRST_ERASURE_ID`
+to three distinct accounts. Keep the reader active and unfenced at the same authentication floor.
 
-1. Capture Platform while the [native Vault read](../../services/kernel/src/access/gates/vault-admission.ts)
-   returns a generation for the reader's direct, unbounded Global `gate:vault` grant. Have the governor
-   [revoke it](../../services/kernel/src/access/gates/README.md#grant-or-revoke-without-main) once on the source.
-   Confirm the read now returns `null` and leave the grant revoked. Preserve the revoke receipt metadata and
-   independently verified WAL boundary covering that commit outside the image.
-2. Verify that hosting controls block the private Platform listener, Account issuer and workflow executors
-   from starting both when replay is behind that boundary and when the boundary is unverified.
-   The [installation marker](../../services/kernel/src/vault-access.ts) survives a restore.
-   [Ordinary Auth startup](../../services/auth/src/restore-admission.ts) can see an empty `auth_restore_generation`
-   before any restore declaration. Neither observation proves that the revocation survived.
-3. After verified replay, keep services closed. Have the recovery operator compare only the
-   [receipt metadata](../../services/kernel/src/command/read-receipt.sql) at partition zero for the governor's account,
-   `access.grant.revoke` and the [original stored key](../../services/kernel/src/command/docs/execution.md#receipt-storage-keys).
-   Match the request digest, transaction ID, epoch and position. Never reissue the command to repair a miss.
-   In isolation, verify the unchanged [reader state](../../services/kernel/src/access/account-command-state.sql)
-   and require the native Vault read to return `null`. A failed read cannot prove revocation.
+1. Initialize the first deletion's home before backup. Repeat until `prepared`. Each call to the native
+   initializer processes up to 48 missing obligations, including the empty-home case. Then capture the active grant.
 
-If any observation fails or is missing, keep the target isolated. This case alone cannot authorize release.
+   ```sh
+   bun run --cwd services/kernel scripts/restore.ts prepare-exercise 100
+   bun run --cwd services/kernel scripts/restore.ts capture-grant
+   ```
+
+2. Have the independent operator capture the backup and retain its actual WAL cut. After that cut is flushed
+   on the same source, while the grant and the first account are still live, run
+   `bun run --cwd services/kernel scripts/restore.ts capture-active`. Keep both observation files.
+   The second read binds the grant's original transaction, generation, floor, epoch and partition head to a
+   lower WAL bound. It also records the first deletion home's generation, epoch, owner and immutable high water.
+3. Revoke on the disposable source once using the original grant transaction ID from `grant.json` as the
+   revoke key. Use the [governor procedure](../../services/kernel/src/access/gates/README.md#grant-or-revoke-without-main).
+   Leave the grant revoked. Complete the first account's normal erasure on the source and retain its Auth
+   continuation. Run `bun run --cwd services/kernel scripts/restore.ts capture-revoke`. Preserve the three files,
+   the individual capture boundaries and the committed WAL tail independently. Capture commands create new
+   private files exclusively. Do not overwrite evidence after a partial write.
+4. Verify the independent observations and put the contents of `exercise.json` in the signed plan's
+   `revocations` field. Physically replay the Platform image. The operator requires the original retained
+   receipt above the **second** head, an identical request digest, transaction, key, epoch and position, and
+   a separate [native read](../../services/kernel/src/access/gates/vault-admission.ts) with no active grant.
+   Verify refusal for a missing signature, an insufficient replay LSN and a cut taken after revocation.
+   Never reissue a command on a recovery target to repair absent evidence.
+5. Use `rehearse` in section 4. Interrupt and restart it with the same pin and image. After the second
+   deletion's home is sealed, commit that different synthetic deletion through the original isolated producer
+   and retain its real native Auth progress on the independent tail. Keep serving disabled. Observe the live
+   enrollment and resume from the saved cursor. Use a surviving, isolated Auth source capable of recording the
+   second continuation. A frozen copy without that continuation must remain pending.
+6. Use `prove` with the signed exercise seal in section 5. It checks both account closures, verifies the first
+   ordinal is above its recorded backup watermark and within its finite cut, and requires the second ordinal
+   beyond its own finite cut. It cannot create an admission. Keep the exercise isolated for disposal.
 
 ## 2. Give every restored database a new incarnation
 
-Decision: store a random operational incarnation in an operator-owned table in each restored database; it supplies
-no runtime admission proof and requires no physical-owner ABI.
+Use the [operator stamp](../../services/kernel/scripts/restore/stamp.sql) once for each materialization,
+after promotion and before PostgreSQL restarts. Run as that database's owner through
+[psql](https://www.postgresql.org/docs/current/app-psql.html) with `-X --set=ON_ERROR_STOP=1` and the selected
+operator connection. Reserve `restore_operations` for these receipts. Refuse conflicting ownership or shape.
+Capture the returned values off-image and reconnect to verify them. Keep the same stamp across command restarts.
+A replacement gets a new stamp. A surviving source must also have its own independently inventoried stamp.
+Use a restricted, independently recovered Auth copy or an authorized isolated survivor for the native tail.
 
-After physical recovery finishes, connect separately to each restored database as its recovery administrator using
-`psql -X --set=ON_ERROR_STOP=1 --dbname=<operator-connection>` and run this SQL. Connection credentials come from the
-selected operator's secret mechanism. Reserve `restore_operations` for that administrator; stop on a conflicting
-schema/table owner or shape. Do not grant application roles write access.
+| Isolated database | Owner setup after stamp | Command connection |
+| --- | --- | --- |
+| Restored Auth | [auth.sql](../../services/kernel/scripts/restore/auth.sql) | `RESTORE_AUTH_URL` |
+| Independent native Auth tail | Grant restricted read access to the stamp and original erasure rows | `RESTORE_TAIL_URL` |
+| Platform | [receiving.sql](../../services/kernel/scripts/restore/receiving.sql) | `RESTORE_PLATFORM_URL` |
+| Main | [receiving.sql](../../services/kernel/scripts/restore/receiving.sql) | `RESTORE_MAIN_URL` |
 
-```sql
-BEGIN;
-CREATE SCHEMA IF NOT EXISTS restore_operations;
-REVOKE ALL ON SCHEMA restore_operations FROM PUBLIC;
-CREATE TABLE IF NOT EXISTS restore_operations.incarnation (
-  singleton boolean PRIMARY KEY CHECK (singleton),
-  incarnation uuid NOT NULL
-);
-REVOKE ALL ON restore_operations.incarnation FROM PUBLIC;
-INSERT INTO restore_operations.incarnation VALUES (true, gen_random_uuid())
-ON CONFLICT (singleton) DO UPDATE SET incarnation = EXCLUDED.incarnation
-RETURNING incarnation;
-COMMIT;
-SELECT current_database(), incarnation FROM restore_operations.incarnation WHERE singleton;
-```
+Use explicit PostgreSQL URLs without `options`. Apply the release's matching application schemas first.
+Both Access installations require the shared migrations. Only the database owner can install their isolated
+receiving controls. Keep ordinary roles out of their operator schema. The tail and capture connections use
+read-only transactions. Readers require access to PostgreSQL [control information](https://www.postgresql.org/docs/current/functions-info.html)
+including `pg_control_system()` and `pg_control_checkpoint()`. Check `fsync`, `full_page_writes` and
+`synchronous_commit` are on for Platform and Main, and Main has 1–256 prepared transaction slots.
 
-Save the returned UUID against that database's external recovery inventory entry. Reconnect and read it back;
-require exactly one row, the expected database and a UUID different from its captured prior incarnation. Generate
-independently for every restored database. A newly materialized replacement image gets another UUID; resuming replay
-on the same image reads its existing UUID instead of rerunning the write. This operational table is created by the
-operator, has no installed application reader and cannot replace verified Auth image identity, immutable source
-obligations or native domain guards. Do not rewrite those guards to make admission pass.
+The [database owner adapter](../../services/auth/src/restore-database.ts) checks database name, system identifier,
+promotion timeline, prior and fresh incarnation and the independently required committed tail on each image.
+For replayed images the stamp records [the last replay LSN](https://www.postgresql.org/docs/current/functions-admin.html).
+It must cover the required boundary and match any still-visible replay observation. A normal restart can clear
+that observation. Local writes after promotion cannot establish the original WAL tail. Only a signed survivor on
+the original timeline can use its flush LSN. Ops verifies the archive chain, branch ancestry, isolation, old writers
+and latest committed boundaries before signing. The application cannot infer those facts from PostgreSQL alone.
 
-The SQL uses PostgreSQL's [random UUID function](https://www.postgresql.org/docs/current/functions-uuid.html) and
-ordinary SQL through [psql](https://www.postgresql.org/docs/current/app-psql.html); no restore-stamp CLI is installed.
+### Prepare the trusted records
+
+Use separate recovery and custody Ed25519 trust roots, provisioned independently of the evidence directory
+as PEM public keys in `RESTORE_RECOVERY_PUBLIC_KEY_FILE` and `RESTORE_CUSTODY_PUBLIC_KEY_FILE`. Keep all
+signing keys outside the command. Supply `RESTORE_PLAN_SHA256` independently as the lowercase SHA-256 of
+the exact `plan.json` bytes. Each signed document is a regular UTF-8 JSON file up to 64 KiB. Append `.sig`
+to its full name for its raw 64-byte [detached signature](https://nodejs.org/api/crypto.html#cryptoverifyalgorithm-data-key-signature-callback)
+over those unchanged bytes. Write complete files atomically. The command never signs its own observations.
+
+The [record types and validation](../../services/kernel/scripts/restore/evidence.ts) define the wire format.
+Retain the actual reports named by each nonzero, lowercase SHA-256 digest. An owner signs only after verifying
+the referenced records, including receiver identity and the result of each probe. A digest alone cannot identify
+who collected the evidence. Supply the following records only for the selected operation.
+
+| File and signer | Required binding |
+| --- | --- |
+| `plan.json`, recovery | `rezics.restore/v1` with four [PostgreSQL images](../../services/auth/src/restore-database.ts), isolation, writer fence, owner installation, proof inventory and backup custody digests. Production uses `revocations.kind=ledger` with the independently reconciled revocation inventory digest. A drill uses the complete exercise object. |
+| `custody/<accountId>.json`, custody | `rezics.restore-custody/v1` with plan digest, current cut ID, exact Access obligation including ordinal, original receipt, floor and PostgreSQL timestamp text, Platform control revision and physical, receiving and external custody record digests. |
+| `mail/<hash>.json`, custody | `rezics.restore-mail/v1` with plan digest, exact account ID, delivery ID and kind, state `erased` and receiver receipt digest. The filename hash covers UTF-8 `JSON.stringify([accountId,deliveryId,kind])`. |
+| `participants/<accountId>.json`, custody | `rezics.restore-participants/v1` with the signed custody file's SHA-256, Main revision as a decimal string and outcomes with receipt digests for all [fixed participants](../../services/kernel/src/access/contract/erasure.ts) plus `main-shared-history`. Both local History proofs are mandatory. |
+| `seal.json`, recovery | `rezics.restore-seal/v1` under the final freeze described in section 5. |
+
+The Auth target and tail must name the same database, source cluster, source timeline, archive lineage and
+committed boundary with distinct incarnations. Use canonical PostgreSQL LSN text, versioned inventory locators
+and the actual prior stamp or JSON null. Do not use an image-local checklist as an independent record.
+Keep private account locators, backup metadata, proofs and keys out of Git and application logs.
 
 ## 3. Invalidate proofs before any issuer or verifier serves
 
@@ -110,8 +154,8 @@ Auth's ES256 `signing: { activeKid, privateKeys }` is also separate; ordinary Au
 does not perform Access proof invalidation. Preserve Auth's owner rules and current account fences.
 
 In isolated verification, require a saved pre-restore Access proof to fail at every affected verifier and a newly
-minted proof to verify cryptographically while still obeying current authority. This is a future operator release
-gate, not a proof campaign delivered here. Missing fixtures or an unexercised verifier keeps traffic closed.
+minted proof to verify cryptographically while still obeying current authority. Retain both test reports for the signed seal.
+Missing fixtures or an unexercised verifier keep traffic closed.
 
 ## 4. Replay post-backup erasures and close the live tail
 
@@ -120,26 +164,47 @@ committed after each backup point before traffic**, and revisit earlier obligati
 the image reintroduced. Preserve original route/account/version/T, captured floor, applicability and first consent
 due time. Never resurrect an account, reuse its ID, reset an obligation or restart the original 310-second delay.
 
-Installed native operations are bounded library ports, not an operator replay command:
+Run one [isolated operator](../../services/kernel/scripts/restore/command.ts) at a time under the verified writer fence.
+Commands report JSON without account locators or connection details. A batch accepts 1–100,000 bounded turns,
+defaulting to one. Exit code 2 means pending. Exit code 1 means the operation failed closed. A successful preflight,
+capture, status read, replay batch or exercise gives no permission to serve.
 
-- Access `createAuthErasureObligationBindings(pool)` supplies partitioned cut/page/point verification; trusted
-  `createAuthErasureLiveBindings(pool, receiver)` enrolls the tail against the same tombstone append fence.
-- Auth `createAuthRestoreHost` exposes isolated `start` / `reconcile` / `stop`, with no HTTP handler, issuer or SDK
-  recovery. Its restored-generation composition requires a real `AuthRestoreDatabaseOwner`, original obligation
-  ports and live receiver. Reconciliation imports original progress and redrives native pages/checkpoints.
-- Reconcile all 4,096 Source partitions, following native pending/next states and original cursors. Empty pages,
-  sealed cuts or a sampled current account are insufficient. Consume live obligations between cut and arm and keep
-  live fencing active through cutover. Missing original floor, Auth tail or consumer continuation stays pending.
-- Redrive each applicable kernel owner, native child, shared-history copy, receiving copy and external obligation
-  through its existing erasure engine; Auth replay alone cannot clean all kernel owners. Reconcile both endpoints'
-  lineage and tails for restored Access live-copy domains before any positive resume.
+```sh
+bun run --cwd services/kernel scripts/restore.ts verify
+bun run --cwd services/kernel scripts/restore.ts replay 100
+bun run --cwd services/kernel scripts/restore.ts status
+```
 
-No installed database-owner implementation verifies independent backup lineage, committed native tails and final
-physical/receiving closure. No production CLI orchestrates all-owner replay or final admission. These are explicit
-missing operations: retain isolation until real composition and operator verification exist. Auth's older external
-contract describes required interfaces; its delivered native ports are detailed in the newer module README.
-`external-owner-pending`, `receiving-closure-pending` and other pending states are stop conditions. A restored done
-marker, callback, TTL or final coordinator status cannot establish external cleanup or backup expiry.
+Use `rehearse 100` for an exercise plan. Repeat until `awaiting-freeze`.
+Observe the original cut ID, partition and ordinal checkpoint, Main lifecycle cursor, verified and live counts
+and pending queues. No command starts a server, workflow executor, queue worker or delivery agent.
+
+1. Preflight verifies signatures, WAL and image identities. Settle prepared writes and accepted decisions
+   through the [original Main recovery port](../../services/kernel/src/access/main-recovery.ts). An unresolved
+   decision stops lifecycle replay. The operator enables receipt delivery on Platform before progressing Main.
+2. Auth closes its Kind consent frontier and uses the permanent Access ledger. The scheduler visits all
+   4,096 homes with up to 48 original obligations per Source page, alternating with existing native pages.
+   The independent Auth tail supplies actual acceptance, discharge, native cursor and first consent evidence.
+   A missing continuation remains pending. A post-cut append requires the original locked live enrollment,
+   matching source fence, consumed ordinal and a fresh verification. A sealed page alone cannot prove closure.
+3. Use the actual stored tuple, cut and revision when preparing custody records. The operator installs
+   receiving controls on the current stamped images and replays the native Auth engine. Only its private
+   producer may publish completion. Main consumes the same original tombstone through its lifecycle feed
+   and verifies the Platform Auth closure against Main's own current binding. Each control revision belongs
+   to one store.
+4. The [participant scheduler](../../services/kernel/scripts/restore/participants.ts) rotates indexed owner
+   keys and advances available native Access, Library, Commerce, Semantic, Search and History pages.
+   It installs each store's native History registry and schedules family enrollment, supported original
+   consumers and the separate History acknowledgement without starting an executor. It reads Main's
+   nine-owner evidence, including its effects frontier, late items, retentions and resolutions. It requires
+   separate Platform Access, Auth and local History and re-locks native family coverage. Provide the signed
+   participant record only after the owners confirm this image's custody.
+5. Some operations still need an original producer outside this command. Workflow-only Community,
+   Content, Imports and Delivery work, held SDK consumers, Search engine copies, vendor erasure and missing
+   History coverage require their real owner's isolated recovery operation. Do not launch ordinary executors
+   to force progress. Missing owner ports, unsupported retirement, pending effects, absent signed proofs,
+   retained rows without resolution or unfinished local acknowledgements keep the target isolated. Never fill
+   those gaps with a fabricated ACK, a cleared cursor, an empty page or a restored completion marker.
 
 ### Verify the restored Subject census
 
@@ -151,7 +216,10 @@ cannot establish native identity, erasure, replay or current disclosure.
 
 ## 5. Verify, release or recover
 
-Before release, the operator must verify all of the following against independent records:
+Freeze every remaining mutation source, including isolated producers, while keeping live enrollment installed.
+Hold this freeze through verification and cutover. Retain the writer exclusion and the deployment's single-operator
+lease externally. The recovery signer verifies all of the following against independent records before issuing
+the final seal.
 
 - Each database has the expected image/lineage, latest required WAL boundary and newly read-back incarnation.
 - Every old proof key and old executor is excluded; stale proofs fail and fresh proofs retain current fence checks.
@@ -162,8 +230,37 @@ Before release, the operator must verify all of the following against independen
   racing release. Record outstanding isolated backup expiry separately; it never permits serving restored payload.
 - The actual deployment gates admit only this recovered generation and keep old replicas/writers fenced.
 
-If any condition is unknown or fails, keep all traffic and issuers closed. After all conditions are met,
-open admission through the deployment controls while maintaining live fences.
+Bind `seal.json` to `planDigest`, `cutId` and the exact `freezeRequest` UUID from `awaiting-freeze`.
+Returning to replay retires that UUID even when the cut and all database identities stay unchanged.
+Include integer Unix milliseconds `issuedAt` and `expiresAt`
+inside the guaranteed freeze interval. Include report digests `freeze`, `oldWritersExcluded`,
+`retiredProofsRejected`, `replacementProofsVerified`, `erasureProbes`, `livingAccountProbe`,
+`replicaInventory`, `subjectCensus`, `liveCopyLineage` and `deploymentGate`. Exercises also bind the two
+specific IDs as `exercise.afterBackup` and `exercise.duringReplay`.
+
+For a drill, repeat `bun run --cwd services/kernel scripts/restore.ts prove 100` until `rehearsed`.
+For production only, use the following command under the same uninterrupted freeze.
+
+```sh
+bun run --cwd services/kernel scripts/restore.ts admit 100
+```
+
+Each batch rechecks the signed seal, resumes its fixed home sweep and then revisits every staged account by
+native obligation ID. It rereads the current source, custody evidence, Main revision and native outcomes.
+A different seal starts a new sweep. A return to mutable replay invalidates the partial seal. A lost freeze,
+a new deletion, a late copy, a changed receipt or expiry requires renewed reconciliation and fresh evidence.
+Do not reuse a signed freeze after its guarantees have lapsed. A failed or unknown result keeps traffic closed.
+
+Only `admitted` after the final atomic write and readback permits deployment review. After a lost reply,
+use `status` on the same isolated images. Compare the returned `admission` with the independently verified
+seal file's SHA-256. Supply this exact value as `AUTH_RESTORE_ADMISSION` to the new Auth service through
+the deployment controller. Give its non-owner role only schema usage and SELECT on the Auth incarnation
+and run receipts, plus the control-function execution privileges above. Keep the operator's write privileges
+private. The [startup gate](../../services/auth/src/restore-release.ts) verifies the actual server and
+promotion timeline, latest declared generation, stamp, cut and pending queues before constructing an issuer.
+A copied stamp and an old pin cannot release a subsequent promotion. The deployment owner must keep every
+unmarked restore isolated before it is stamped and must enforce the same release for Platform, Main and
+background work. The command never opens traffic, distributes keys or changes hosting controls.
 
 On a crash, resume the same isolated image, incarnation and durable replay checkpoints. On wrong lineage, missing
 WAL, mismatched immutable evidence or failed cleanup, quarantine that image and recover again from verified inputs.

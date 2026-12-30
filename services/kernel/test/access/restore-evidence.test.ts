@@ -297,11 +297,13 @@ test('custody, erased mail and the final seal must independently match the pinne
     await signed(file, erased, custody);
     expect(await evidence.email(mail)).toEqual({ ...mail, state: 'erased' });
 
-    await expect(evidence.seal(cutId)).rejects.toMatchObject({ code: 'ENOENT' });
+    const freezeRequest = crypto.randomUUID();
+    await expect(evidence.seal(cutId, freezeRequest)).rejects.toMatchObject({ code: 'ENOENT' });
     const seal: RecoverySeal = {
       format: 'rezics.restore-seal/v1',
       planDigest: pin,
       cutId,
+      freezeRequest,
       issuedAt: Date.now() - 5000,
       expiresAt: Date.now() + 60000,
       freeze: hash('freeze'),
@@ -317,14 +319,16 @@ test('custody, erased mail and the final seal must independently match the pinne
     };
     const sealPath = join(directory, 'seal.json');
     const sealHash = await signed(sealPath, seal, recovery);
-    expect((await evidence.seal(cutId)).hash).toBe(sealHash);
+    expect((await evidence.seal(cutId, freezeRequest)).hash).toBe(sealHash);
+    // Same image and same cut, but the operator returned to mutable replay.
+    await expect(evidence.seal(cutId, crypto.randomUUID())).rejects.toThrow(invalid);
     for (const changed of [
       { cutId: crypto.randomUUID() },
       { planDigest: hash('other') },
       { expiresAt: Date.now() - 1 },
     ]) {
       await signed(sealPath, { ...seal, ...changed }, recovery);
-      await expect(evidence.seal(cutId)).rejects.toThrow(invalid);
+      await expect(evidence.seal(cutId, freezeRequest)).rejects.toThrow(invalid);
     }
   }));
 

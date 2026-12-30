@@ -37,6 +37,7 @@ type Checkpoint = {
   live: number;
   partition: number;
   mainPartition: number;
+  freezeRequest: string | null;
   seal: string | null;
   sealed: number;
   ownerAfter: string;
@@ -49,7 +50,7 @@ type Checkpoint = {
 
 const snapshot = `SELECT g.generation, g.source_cut_id AS "cutId",g.source_cursor AS cursor,
   g.source_verify_partition AS verified,l.live_verified_partitions AS live,l.live_partition AS partition,
-  r.seal_digest AS seal, r.seal_partition AS sealed,r.admission_digest AS admission,
+  r.freeze_request AS "freezeRequest",r.seal_digest AS seal, r.seal_partition AS sealed,r.admission_digest AS admission,
   r.main_partition AS "mainPartition",r.owner_after::text AS "ownerAfter",r.owners_verified AS "ownersVerified",
   (g.native_coverage_started AND l.replay_inventory_complete
    AND EXISTS (SELECT 1 FROM auth_kind_consent_transition WHERE transition_key='kind-consent:restore:'||g.generation
@@ -74,6 +75,25 @@ const snapshot = `SELECT g.generation, g.source_cut_id AS "cutId",g.source_curso
 
 export async function readAuthRestoreCheckpoint(database: Pool, generation: string, hash: string) {
   return (await database.query<Checkpoint>(snapshot, [generation, hash])).rows[0] ?? null;
+}
+
+/** Retire any previous freeze before touching either Main or Platform. A
+ * process crash before Auth's first declaration has no seal to invalidate. */
+export async function resumeAuthRestore(database: Pool, generation: string, hash: string) {
+  const ready = await database.query(
+    `WITH current_run AS (${snapshot}), reset AS (
+       UPDATE restore_operations.auth_run r SET seal_partition=0,seal_digest=NULL,owner_after=0,owners_verified=false,
+         main_partition=CASE WHEN r.freeze_request IS NULL THEN r.main_partition ELSE 0 END,freeze_request=NULL
+       FROM current_run x WHERE r.generation=x.generation::uuid AND r.admission_digest IS NULL RETURNING 1
+     )
+     SELECT 1 WHERE EXISTS (SELECT 1 FROM reset) OR (
+       NOT EXISTS (SELECT 1 FROM restore_operations.auth_run WHERE generation=$1::text::uuid)
+       AND NOT EXISTS (SELECT 1 FROM auth_restore_generation WHERE generation=$1 AND inventory IS NOT NULL
+         AND inventory->>'planDigest' IS DISTINCT FROM $2)
+     )`,
+    [generation, hash],
+  );
+  if (ready.rowCount !== 1) fail('restore-lineage-mismatch');
 }
 
 /** Schedule only after the real history engine has retired its copies. A
@@ -133,29 +153,37 @@ export async function openAuthRestoreOperator(
   database: Pool,
   restored: AuthRestoredGeneration & { receiving: AuthReceivingClosurePorts },
   email: Pick<EmailChangeDelivery, 'erase'>,
+  mode: 'frozen' | 'replay',
 ) {
   const { generation } = restored;
-  const inventory = await inventoryFor(database, restored, Date.now() + 5000);
+  if (!restored.databaseOwner) fail('database-owner-unavailable');
+  const inventory =
+    mode === 'replay'
+      ? await inventoryFor(database, restored, Date.now() + 5000)
+      : await restored.databaseOwner.verifyRestoredDatabase({ database, generation, deadline: Date.now() + 5000 });
+  if ('pending' in inventory) fail(inventory.pending);
   const hash = inventory.planDigest;
   const url = database.options.connectionString;
   if (!hash || !url || DBOS.isInitialized()) fail('restore-lineage-unavailable');
-  installNativeRoleProducer(database);
-  await bindInventory(database, inventory);
   const pin = [generation, hash];
-  const inserted = await database.query(
-    `INSERT INTO restore_operations.auth_run(generation,plan_digest,cut_id,system_identifier,timeline)
+  if (mode === 'replay') {
+    installNativeRoleProducer(database);
+    await bindInventory(database, inventory);
+    await database.query(
+      `INSERT INTO restore_operations.auth_run(generation,plan_digest,cut_id,system_identifier,timeline)
      SELECT generation::uuid,$2,source_cut_id,(pg_catalog.pg_control_system()).system_identifier::text,
         (pg_catalog.pg_control_checkpoint()).timeline_id FROM auth_restore_generation WHERE generation=$1::text
      ON CONFLICT(generation) DO NOTHING`,
-    pin,
-  );
+      pin,
+    );
+  }
   async function checkpoint() {
     const result = (await database.query<Checkpoint>(snapshot, pin)).rows[0];
     if (!result) fail('restore-lineage-mismatch');
     return result;
   }
   const initial = await checkpoint();
-  if (initial.admission) fail('restore-lineage-mismatch');
+  if (initial.admission || (mode === 'frozen') !== !!initial.freezeRequest) fail('restore-lineage-mismatch');
   const host = createAuthRestoreHost({ database, restoredGeneration: restored, emailChangeDelivery: email });
   const producer = createAuthReceivingClosureProducer(
     database,
@@ -167,27 +195,41 @@ export async function openAuthRestoreOperator(
     },
     email,
   );
-  const sdk = await DBOSClient.create({
-    systemDatabaseUrl: url,
-    systemDatabasePool: database,
-    systemDatabaseSchemaName: AUTH_SYSTEM_SCHEMA,
-    applicationName: AUTH_WORKFLOW_APPLICATION,
-    preserveSchedules: true,
-    logger: authWorkflowLogger,
-  });
-  try {
-    if (sdk.preserveSchedules !== true) fail('receiving-closure-pending');
-    bindAuthSdkMaintenance(database, sdk);
-  } catch (error) {
-    await sdk.destroy();
-    throw error;
-  }
+  const sdk =
+    mode === 'replay'
+      ? await DBOSClient.create({
+          systemDatabaseUrl: url,
+          systemDatabasePool: database,
+          systemDatabaseSchemaName: AUTH_SYSTEM_SCHEMA,
+          applicationName: AUTH_WORKFLOW_APPLICATION,
+          preserveSchedules: true,
+          logger: authWorkflowLogger,
+        })
+      : undefined;
+  if (sdk)
+    try {
+      if (sdk.preserveSchedules !== true) fail('receiving-closure-pending');
+      bindAuthSdkMaintenance(database, sdk);
+    } catch (error) {
+      await sdk.destroy();
+      throw error;
+    }
   return {
     checkpoint,
     producer,
     cutId: initial.cutId,
-    started: Boolean(inserted.rowCount),
     reconcile: host.reconcile,
+    async nextBackground() {
+      const next = await database.query<{ turn: string }>(
+        `UPDATE restore_operations.auth_run SET background_turn=background_turn+1
+         WHERE generation=$1 AND plan_digest=$2 AND freeze_request IS NULL AND admission_digest IS NULL
+         RETURNING (background_turn-1)::text AS turn`,
+        pin,
+      );
+      const row = next.rows[0];
+      if (!row) fail('restore-lineage-mismatch');
+      return BigInt(row.turn);
+    },
     async checkpointMain(partition: number) {
       await database.query(
         `UPDATE restore_operations.auth_run SET main_partition=main_partition+1
@@ -196,14 +238,20 @@ export async function openAuthRestoreOperator(
         [...pin, partition],
       );
     },
-    async restartReplay() {
-      // No previous observation survives a return to a mutable replay.
-      const reset = await database.query(
-        `UPDATE restore_operations.auth_run SET seal_partition=0,seal_digest=NULL,owner_after=0,owners_verified=false
-         WHERE generation=$1 AND plan_digest=$2 AND admission_digest IS NULL`,
+    async requestFreeze() {
+      // The signer must observe the end of THIS replay, including a mutable
+      // replay that resumed on the very same incarnation and source cut.
+      const result = await database.query(
+        `WITH current_run AS (${snapshot})
+         UPDATE restore_operations.auth_run r SET freeze_request=gen_random_uuid()
+         FROM current_run x WHERE r.generation=$1::text::uuid AND r.plan_digest=$2
+           AND r.main_partition=4096 AND r.seal_digest IS NULL AND r.freeze_request IS NULL
+           AND r.admission_digest IS NULL AND x.cursor IS NULL AND x.verified=4096 AND x.live=4096 AND x.covered
+           AND NOT x."nativePending" AND NOT x."closurePending"`,
         pin,
       );
-      if (reset.rowCount !== 1) fail('restore-lineage-mismatch');
+      if (result.rowCount !== 1) fail('source-live-handoff-pending');
+      return checkpoint();
     },
     async nextOwner(deadline: number) {
       const task = await claimOwner(restoreDatabaseWithin(database, deadline), generation);
@@ -248,8 +296,8 @@ export async function openAuthRestoreOperator(
       const advanced = await local.query(
         `UPDATE restore_operations.auth_run SET seal_digest=$3,seal_partition=$4,owner_after=0,owners_verified=false
          WHERE generation=$1 AND plan_digest=$2 AND admission_digest IS NULL
-         AND seal_digest IS NOT DISTINCT FROM $5 AND seal_partition=$6`,
-        [...pin, seal, partition + 1, row.seal, row.sealed],
+         AND seal_digest IS NOT DISTINCT FROM $5 AND seal_partition=$6 AND freeze_request=$7`,
+        [...pin, seal, partition + 1, row.seal, row.sealed, initial.freezeRequest],
       );
       return advanced.rowCount === 1 && partition === 4095;
     },
@@ -280,8 +328,8 @@ export async function openAuthRestoreOperator(
       const advanced = await local.query(
         `UPDATE restore_operations.auth_run SET owner_after=$5,owners_verified=$6
          WHERE generation=$1 AND plan_digest=$2 AND seal_digest=$3 AND seal_partition=4096
-         AND owner_after=$4 AND NOT owners_verified AND admission_digest IS NULL`,
-        [...pin, seal, current.ownerAfter, row?.id ?? current.ownerAfter, !row],
+         AND owner_after=$4 AND NOT owners_verified AND admission_digest IS NULL AND freeze_request=$7`,
+        [...pin, seal, current.ownerAfter, row?.id ?? current.ownerAfter, !row, initial.freezeRequest],
       );
       if (advanced.rowCount !== 1) fail('source-live-handoff-pending');
       return !row;
@@ -296,15 +344,15 @@ export async function openAuthRestoreOperator(
           AND r.main_partition=4096 AND r.seal_digest=$3 AND r.seal_partition=4096 AND r.owners_verified AND r.admission_digest IS NULL
           AND x.cursor IS NULL AND x.verified=4096 AND x.live=4096 AND x.covered
           AND NOT x."nativePending" AND NOT x."closurePending"
-          AND clock_timestamp()<to_timestamp($4::double precision/1000)`,
-        [...pin, seal, expiresAt],
+          AND clock_timestamp()<to_timestamp($4::double precision/1000) AND r.freeze_request=$5`,
+        [...pin, seal, expiresAt, initial.freezeRequest],
       );
       if (result.rowCount !== 1) fail('source-live-handoff-pending');
     },
     async stop() {
-      unbindAuthSdkMaintenance(sdk);
+      if (sdk) unbindAuthSdkMaintenance(sdk);
       try {
-        await sdk.destroy();
+        await sdk?.destroy();
       } finally {
         await host.stop();
       }

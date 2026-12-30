@@ -75,12 +75,15 @@ registration cannot permanently pin a caller-selected Source or barrier. A held 
 retired on early transfer or historical custody. Other native consumers retain
 their original release requirements.
 
-Operational restore follows [Deletion](../../../../docs/capabilities/accounts/deletion.md#access-and-auth-participants): fresh random
-incarnation, rotated Access proof key, deletion replay and retired old writers before traffic. There is no required
-runtime physical-owner ABI or restore-generation witness protocol. Retained receiving-control schemas still carry
-implementation identity/custody fields, and current guards refuse unavailable inputs. This is an unverified
-composition gap, not a requirement to invent another owner interface. Local source continuity, successful replay
-and empty prefixes cannot establish historical or terminal custody. Hosting/runbook proof remains unexercised.
+Operational restore follows [Deletion](../../../../docs/capabilities/accounts/deletion.md#access-and-auth-participants)
+and the [isolated operator guide](../../../../docs/operations/database-restore.md).
+After independent signature and database verification, the owner-only [installer](restore-receiving.ts)
+binds the new Auth incarnation, current Access stamp, Source home, installation and writer fence.
+The native guard requires the operator receipt in the same transaction. Custody installation also checks
+the original source receipt, floor and consumed continuation. The private Auth producer must still
+publish its own closure. A Main mirror reads the current Platform receipt after releasing its checkout,
+validates the same immutable deletion and installs the evidence under Main's independent local controls.
+Live registration cannot install operational custody. Missing original proofs leave the home quarantined.
 
 ### Bounded receiving SQL
 
@@ -255,7 +258,7 @@ reader now supplies released preparation and same-transaction verification of da
 restore generation, Source ownership and writer/custody fences. An early `native-consumed` phase or a historical
 `copies-erased` row alone never permits these deletions, including after receiving quarantine or replacement.
 
-Physical custody and operational restore proof remain unverified under
+Require independent physical custody evidence under
 [Current Auth receiving controls](#current-auth-receiving-controls). Retained guards return null for unavailable
 inputs and preserve each witness's existing consumer reason. Registration alone cannot establish custody.
 
