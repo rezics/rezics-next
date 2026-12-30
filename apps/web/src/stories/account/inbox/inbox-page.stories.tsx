@@ -92,6 +92,12 @@ export const DiscussionAlerts: Story = {
 export const Mixed: Story = {
   name: 'Mixed replies and moderation',
   render: () => <InboxVisit fixture="mixed" />,
+};
+
+export const NotificationOptionsReturn: Story = {
+  ...Mixed,
+  name: 'Close notification options without marking a reply read',
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await readablePostAnchor({ canvasElement });
     const list = await inboxNoticeList(canvasElement);

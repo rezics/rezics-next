@@ -142,7 +142,6 @@ function verificationStory(state: 'none' | 'pending' | 'approved' | 'rejected', 
 export const SignedIn: Story = {
   name: 'Owner',
   beforeEach: prepareSettingsAccount,
-  play: settingsReady,
   render: () => <AccountHandoffPreview>{verificationStory('none', '/settings')}</AccountHandoffPreview>,
 };
 
@@ -491,10 +490,9 @@ export const VerificationGateClosed: Story = {
 export const StaleVisibility: Story = {
   name: 'Owner, visibility conflict',
   play: async (context) => {
-    await settingsReady(context);
+    await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
-    await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
-    const link = view.getByRole('link', { name: /unusually long Collection title/i });
+    const link = await view.findByRole('link', { name: /unusually long Collection title/i });
     const row = link.closest('li');
     if (!row) throw new Error('Collection row missing');
     const select = within(row).getByRole('combobox');
@@ -511,16 +509,15 @@ export const StaleVisibility: Story = {
     );
     await expect(select).toHaveTextContent(m.settings_privacy_private());
   },
-  render: () => <PageStory visitor="Signed In" path="/settings" />,
+  render: () => <PageStory visitor="Signed In" path="/settings#privacy" />,
 };
 
 export const SavedVisibility: Story = {
   name: 'Owner, visibility saved',
   play: async (context) => {
-    await settingsReady(context);
+    await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
-    await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
-    const firstRow = view.getByRole('link', { name: 'Books to revisit' }).closest('li');
+    const firstRow = (await view.findByRole('link', { name: 'Books to revisit' })).closest('li');
     if (!firstRow) throw new Error('Collection row missing');
     const select = within(firstRow).getByRole('combobox');
     await chooseVisibility(select, m.settings_privacy_unlisted());
@@ -528,7 +525,7 @@ export const SavedVisibility: Story = {
     await within(firstRow).findByText(m.settings_saved());
     await within(firstRow).findByText(m.settings_privacy_unlisted_text());
   },
-  render: () => <PageStory visitor="Signed In" path="/settings" />,
+  render: () => <PageStory visitor="Signed In" path="/settings#privacy" />,
 };
 
 export const Display: Story = {
