@@ -2,14 +2,25 @@ import type { VideoSource } from '@rezics/definitions/video';
 import { ExpandableContent } from '@rezics/ui/expandable-content';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronRight } from 'lucide-react';
-import { useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { languageName } from '../subject/language';
 import { Chapters } from './chapters';
-import { ExcerptContext } from './description-excerpt';
 import { videoTime } from './links';
 import { NavigationContext } from './watch-navigation';
 import styles from './description.module.css';
+
+const ExcerptContext = createContext<((text: string) => void) | undefined>(undefined);
+
+/** The formatted passage owns edition selection, spoiler checks and access to the document. */
+export function useVideoExcerpt(text: string) {
+  const publish = useContext(ExcerptContext);
+  useLayoutEffect(() => {
+    if (!publish) return;
+    publish(text);
+    return () => publish('');
+  }, [publish, text]);
+}
 
 type Props = {
   text: string;
@@ -89,7 +100,12 @@ export function VideoDescription({ text, language, locale, metadata, summary, de
               chapters={chapters}
               video={navigation.media.video}
               sheet={navigation.sheet}
-              seek={navigation.seek}
+              seek={(seconds) => {
+                navigation.seek(seconds);
+                navigation.toggle.current
+                  ?.closest('[data-slot="video-activation"]')
+                  ?.scrollIntoView({ block: 'start' });
+              }}
             />
           </section>
         )}

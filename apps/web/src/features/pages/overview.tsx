@@ -11,7 +11,7 @@ import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { useVideoExcerpt } from '../../video/description-excerpt';
+import { useVideoExcerpt } from '../../video/description';
 import { relatedWorkProperties } from '@rezics/composition';
 import { OverviewContext, viewHref, type OverviewValue, type Item, type Section } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
