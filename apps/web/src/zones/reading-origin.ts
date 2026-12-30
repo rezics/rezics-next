@@ -1,10 +1,19 @@
 import type { MouseEvent } from 'react';
 import { isRecord } from '../features/pages/shared';
+import { saveReadingEntry } from '../shell/reading-history';
 import { isZoneSubjectId } from './destinations';
 import { zoneMemberHref, type ZoneVisit } from './visit';
 
 const key = 'zoneListOrigin';
 export const sectionSelector = '[data-book-section], [data-zone-list], [data-zone-group]';
+export const listSelector = '[data-slot="type-list"], [data-slot="member-list"]';
+
+/** Members has a per-mount title ID. Only the authored node is stable between reads. */
+export function listNode(list: HTMLElement) {
+  return list.dataset.slot === 'member-list'
+    ? list.dataset.node
+    : list.getAttribute('aria-labelledby')?.replace(/-title$/, '');
+}
 
 export function sectionId(element: HTMLElement) {
   return element.dataset.bookSection ?? element.dataset.zoneList ?? element.dataset.zoneGroup;
@@ -47,7 +56,8 @@ export function rememberListOrigin(
     return;
   const host = link.ownerDocument.defaultView;
   const container = link.closest<HTMLElement>(sectionSelector);
-  const section = container && sectionId(container);
+  const ordinary = !container && link.closest<HTMLElement>(listSelector);
+  const section = container ? sectionId(container) : ordinary && listNode(ordinary);
   if (!host || !section || link.origin !== host.location.origin) return;
   const row = rowId(link);
   const target = link.dataset.bookTarget ?? link.pathname;
@@ -61,7 +71,7 @@ export function rememberListOrigin(
     const point = { address: host.location.href, section, row, target };
     const other: Record<string, unknown> = { ...state };
     delete other.zoneReadingSection;
-    host.history.replaceState({ ...other, [key]: point }, '');
+    saveReadingEntry(host, 'replace', { ...other, [key]: point });
     return true;
   } catch {
     // A document without writable history can still follow the normal link.
@@ -76,7 +86,7 @@ export function takeListOrigin(root: HTMLElement): ListOrigin | undefined {
     const state: unknown = host.history.state;
     if (!isRecord(state) || !(key in state)) return;
     const { [key]: point, ...other } = state;
-    host.history.replaceState(other, '');
+    saveReadingEntry(host, 'replace', other);
     if (!isRecord(point) || point.address !== host.location.href) return;
     const { section, row, target } = point;
     if (typeof section === 'string' && (row === null || typeof row === 'string') && typeof target === 'string')
@@ -97,11 +107,10 @@ export function restoreZoneFocus(
   const [node, subject, row] = visit.focus?.split('.') ?? [];
   const id = origin?.section ?? node;
   const scope = mountedSection(root, id);
-  // A previously mixed page can return with just the original ordinary list.
   const ordinary =
     !scope && (origin || subject)
-      ? [...root.querySelectorAll<HTMLElement>('[data-slot="type-list"]')].find(
-          (item) => item.getAttribute('aria-labelledby') === id + '-title' && !item.closest('[hidden], [inert]'),
+      ? [...root.querySelectorAll<HTMLElement>(listSelector)].find(
+          (item) => listNode(item) === id && !item.closest('[hidden], [inert]'),
         )
       : undefined;
   const section = scope ?? ordinary;
@@ -112,7 +121,7 @@ export function restoreZoneFocus(
         element.tabIndex < 0 ||
         element.closest('[hidden], [inert], [data-slot=book-interests]') ||
         element.origin !== root.ownerDocument.location.origin ||
-        (scope ? element.closest(sectionSelector) !== scope : element.closest('[data-slot="type-list"]') !== ordinary)
+        (scope ? element.closest(sectionSelector) !== scope : element.closest(listSelector) !== ordinary)
       )
         return false;
       const candidate = rowId(element);
@@ -124,7 +133,7 @@ export function restoreZoneFocus(
     Boolean(origin || subject) &&
     !link &&
     (section
-      ? !section.querySelector('[data-page-read-state]')
+      ? !section.querySelector('[data-page-read-state], [data-slot="member-list"] [role="alert"]')
       : ![...root.querySelectorAll('[data-page-read-state]')].some((state) => !state.closest(sectionSelector)));
   if (options?.move !== false && (section || subject || origin)) {
     const heading = (scope?.dataset.zoneList ? scope : ordinary)?.querySelector('h2');

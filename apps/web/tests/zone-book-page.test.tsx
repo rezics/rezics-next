@@ -2,18 +2,20 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { MAX_BOOK_FILTERS, parseListSelection, selectListPage } from '@rezics/composition';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { m } from '../src/paraglide/messages.js';
+import { sessionQueryKey } from '../src/reader/lifetime/contract';
 import { projectZoneSlots } from '../src/zones/slots';
 import { receiveZonePage } from '../src/zones/receive';
 import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit } from '../src/zones/visit';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { ZoneComposedPage } = await import('../src/zones/zone-shell');
+const { ZoneComposedPage, ZoneReadBoundary } = await import('../src/zones/zone-shell');
 const { default: SavedPreview } = await import('../src/features/zones/editor/preview');
 const { bookPageContext } = await import('../src/zones/book-page');
 const { bookFilterShareHref } = await import('../src/zones/book-filter-share');
@@ -979,6 +981,52 @@ test('invalid evidence cannot turn a partial Book order into a successful chart 
   const empty = feedCard('new', []);
   expect(empty.querySelector('[data-page-read-state]')).toBeNull();
   expect(empty.querySelector('p')?.textContent).toBeTruthy();
+});
+
+test('a changed account cannot inherit a mounted Books window, even on return to the original account', async () => {
+  const window = new Window({ url: 'https://example.org' + zoneVisitHref(visit) });
+  const restore = installDomGlobals({ window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
+  const { createRoot } = await import('react-dom/client');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const client = new QueryClient();
+  const signIn = (subject: string) =>
+    client.setQueryData(sessionQueryKey, { state: 'signed-in', subject, csrfToken: null });
+  const open = (reader: string) =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ZoneReadBoundary
+          initial={{ kind: 'page', page: receiveZonePage(page)!, reader }}
+          request={{ id: zoneId, locale, target: { route: '' }, credentialMode: 'session' }}
+        >
+          {() => <a href={zoneVisitHref(visit)}>Current books</a>}
+        </ZoneReadBoundary>
+      </QueryClientProvider>,
+    );
+  try {
+    signIn('alice');
+    await act(async () => open('alice'));
+    expect(host.textContent).toContain('Current books');
+    await act(async () => {
+      signIn('bob');
+      signIn('alice');
+    });
+    expect(host.textContent).not.toContain('Current books');
+    expect(host.querySelector('[data-route-retry]')).not.toBeNull();
+    await act(async () => open('bob'));
+    expect(host.textContent).not.toContain('Current books');
+    await act(async () => open('alice'));
+    expect(host.textContent).toContain('Current books');
+    await act(async () => {
+      client.setQueryData(sessionQueryKey, { state: 'signed-out', subject: null, csrfToken: null });
+    });
+    expect(host.textContent).not.toContain('Current books');
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    restore();
+    await window.happyDOM.close();
+  }
 });
 
 test('a Books page with no eligible terms retires links and sample portals before a persisted return', async () => {

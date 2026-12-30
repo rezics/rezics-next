@@ -196,7 +196,7 @@ test('a Zone subject page adds exactly one kernel request to the existing subjec
       return local(new Request(input, init));
     }) as typeof fetch,
   });
-  const outsideResult = await loadSubjectPage(outside as never, subjectId);
+  const outsideResult = await loadSubjectPage(outside as never, subjectId, undefined, 'zh-Hant');
   expect(outsideResult.kind).toBe('page');
 
   const zoned = createKernelClient('https://kernel.example.test', {
@@ -205,15 +205,23 @@ test('a Zone subject page adds exactly one kernel request to the existing subjec
       const url = new URL(request.url);
       if (url.pathname === `/v1/zones/${zoneId}:readPage`) {
         counts.zone += 1;
-        return Response.json(pageResponse());
+        return Response.json({
+          ...pageResponse(),
+          subject: subjectId,
+          template: { scope: 'type', key: 'schema:Book' },
+        });
       }
-      if (url.pathname === '/v1/pages:read') counts.common += 1;
+      if (url.pathname === '/v1/pages:read') {
+        counts.common += 1;
+        const body = (await request.clone().json()) as { languages: string[] };
+        expect(body.languages[0]).toBe('zh-Hant');
+      }
       return local(request);
     }) as typeof fetch,
   });
   const result = await readZonePageForRoute(zoned as never, {
     id: zoneId,
-    locale: 'en',
+    locale: 'zh-Hant',
     target: { subject: subjectId },
   });
   expect(result.kind).toBe('page');
@@ -400,7 +408,6 @@ function pageResponse() {
       ],
     },
     reads: {},
-    subject: subjectId,
     zone: {
       id: zoneId,
       revision: '1',

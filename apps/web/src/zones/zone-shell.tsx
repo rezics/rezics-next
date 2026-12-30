@@ -63,7 +63,7 @@ import {
   withZoneListReturn,
 } from './visit';
 import type { ReceivedZonePage } from './receive';
-import { useZoneWithdrawal } from './use-zone-withdrawal';
+import { useZoneReaderCurrent, useZoneWithdrawal } from './use-zone-withdrawal';
 import { BookPage, bookPageComponents, bookPageContext, renderBookTab } from './book-page';
 import { projectZoneSlots } from './slots';
 import { ZoneListFeeds } from './list-feed';
@@ -327,6 +327,7 @@ const maxAutomaticContinuations = 4;
 
 function continuationAfter(attempted: ZonePageInput, outcome: ZonePageRouteOutcome): ZonePageInput {
   if (outcome.kind === 'preparing' && outcome.cursor !== undefined) return { ...attempted, cursor: outcome.cursor };
+  if (outcome.kind === 'unavailable' && outcome.retryCursor) return { ...attempted, cursor: outcome.retryCursor };
   if (!outcome.cursorRestarted) return attempted;
   const first = { ...attempted };
   delete first.cursor;
@@ -360,16 +361,29 @@ type ZoneReadBoundaryState = {
   retrying: boolean;
 };
 
-/** Keep the exact continuation request in component state and resume the public read after hydration. */
-export function ZoneReadBoundary({
-  initial,
-  request,
-  children,
-}: {
+type ZoneReadProps = {
   initial: ZonePageRouteOutcome;
   request: ZonePageInput;
   children: (page: Extract<ZonePageRouteOutcome, { kind: 'page' }>) => ReactNode;
-}) {
+};
+
+export function ZoneReadBoundary(props: ZoneReadProps) {
+  const current = useZoneReaderCurrent(props.initial);
+  if (!current)
+    return (
+      <RouteState
+        kind="unavailable"
+        heading={m.zone_unavailable_heading()}
+        message={m.zone_unavailable_message()}
+        onRetry={() => window.location.reload()}
+      />
+    );
+  const reader = props.initial.reader;
+  return <ZoneWindowRead {...props} request={reader ? { ...props.request, expectedReader: reader } : props.request} />;
+}
+
+/** Keep the exact continuation request in component state and resume the public read after hydration. */
+function ZoneWindowRead({ initial, request, children }: ZoneReadProps) {
   const callbackRef = useRef<ZoneCallbackIdentity | undefined>(undefined);
   const callback = advanceZoneCallback(
     callbackRef.current,
@@ -380,6 +394,7 @@ export function ZoneReadBoundary({
   const requestKey = JSON.stringify([
     callback.key,
     request.credentialMode ?? null,
+    request.expectedReader ?? null,
     request.cursor ?? null,
     request.returnRoute ?? null,
     request.directoryCursor ?? null,
@@ -453,6 +468,8 @@ export function ZoneReadBoundary({
   useEffect(() => {
     if (!recoveryResult) return;
     const candidate = keyboardRecovery.current;
+    // A newly admitted list can focus its exact returning row in layout. Keep that subtree mounted.
+    if (!candidate && outcome.kind === 'page' && recoveryResultRef.current?.contains(document.activeElement)) return;
     if (
       recoveryResult.visit !== visit ||
       activeVisit.current !== visit ||

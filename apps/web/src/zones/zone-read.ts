@@ -26,8 +26,8 @@ export { zoneConfiguredRoute, zoneLocationSearch, zonePageSearch } from './visit
 
 export { isZoneSubjectId, zoneReturnHref, zoneRouteHref, zoneSubjectHref } from './destinations.ts';
 
-export type ZonePageRouteOutcome = ZoneWindow &
-  (
+// This private BFF binding belongs to a cookie-backed result, never to the Zone document or its address.
+export type ZonePageRouteOutcome = ZoneWindow & { reader?: string } & (
     | {
         kind: 'page';
         page: ReceivedZonePage;
@@ -60,6 +60,7 @@ export type ZonePageInput = {
   directoryCursor?: string;
   directoryPrimaryLanguage?: ZoneLanguage;
   credentialMode?: ReadCredentialMode;
+  expectedReader?: string;
 };
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -97,6 +98,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     'directoryCursor',
     'directoryPrimaryLanguage',
     'credentialMode',
+    'expectedReader',
   ]);
   if (
     !isRecord(input) ||
@@ -119,6 +121,11 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
       (!('route' in input.target) ||
         input.target.route !== '' ||
         !validDirectoryLanguage(input.directoryPrimaryLanguage))) ||
+    (input.expectedReader !== undefined &&
+      (input.credentialMode !== 'session' ||
+        typeof input.expectedReader !== 'string' ||
+        !input.expectedReader.trim() ||
+        input.expectedReader.length > 128)) ||
     ('credentialMode' in input &&
       input.credentialMode !== undefined &&
       input.credentialMode !== 'anonymous' &&
@@ -137,6 +144,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
       ? { directoryPrimaryLanguage: input.directoryPrimaryLanguage }
       : {}),
     ...(input.credentialMode === 'session' ? { credentialMode: 'session' } : {}),
+    ...(typeof input.expectedReader === 'string' ? { expectedReader: input.expectedReader } : {}),
   };
 }
 
@@ -166,12 +174,12 @@ export async function readZonePageForRoute(
 
   const view = input.target.view;
   if (view && view !== 'overview') {
-    const loaded = await loadViewPages(client, input.target.subject, view);
+    const loaded = await loadViewPages(client, input.target.subject, view, input.locale);
     if (loaded.kind !== 'page') return loaded;
     return { ...result, common: { page: loaded.page, overview: loaded.overview, view } };
   }
 
-  const loaded = await loadSubjectPage(client, input.target.subject, view as View | undefined);
+  const loaded = await loadSubjectPage(client, input.target.subject, view as View | undefined, input.locale);
   if (loaded.kind !== 'page') return loaded;
   return { ...result, common: { page: loaded.page, overview: loaded.page, view: 'overview' as const } };
 }
@@ -199,23 +207,20 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
     await zoneRequestTransport(request, env as Partial<SessionEnv>, input.credentialMode),
   );
   const headers = zoneTransportHeaders(transport);
+  const reader = headers?.authorization ? sessionSubject(request) : undefined;
+  // A retry can arrive after a different account took over in another tab.
+  if (input.expectedReader !== undefined && input.expectedReader !== reader) return { kind: 'missing' };
   const client = kernelClient(input.locale);
   let outcome = await readZonePageForRoute(client, input, {
     followContinuations,
     ...(headers?.authorization === undefined ? {} : { authorization: headers.authorization }),
     ...(transport.kernelSession === undefined ? {} : { kernelSession: transport.kernelSession }),
   });
-  // Bind a self source to the same prepared viewer who supplied the Kernel credential.
-  // Public pages and ordinary catalogue lists carry no extra account information.
-  if (outcome.kind === 'page' && headers?.authorization && 'route' in input.target) {
-    const reader = sessionSubject(request);
-    if (reader) {
-      for (const node of walkStructuralContent(platformRegistry, outcome.page.document.content)) {
-        if (node.type !== 'Members' || !isRecord(node.props.source) || node.props.source.kind === 'collection')
-          continue;
-        outcome.page.personalReader = reader;
-        break;
-      }
+  if (outcome.kind === 'page' && reader && 'route' in input.target) {
+    for (const node of walkStructuralContent(platformRegistry, outcome.page.document.content)) {
+      if (node.type !== 'Members' || !isRecord(node.props.source) || node.props.source.kind === 'collection') continue;
+      outcome.page.personalReader = reader;
+      break;
     }
   }
   if (outcome.kind === 'page' && outcome.common) {
@@ -292,10 +297,13 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
     ).catch(() => request.signal.throwIfAborted());
     const zone = result && result.status === 200 && result.data ? receiveZonePublic(result.data.zone) : undefined;
     if (zone?.id === input.id && zone.navigation.some((entry) => entry.route === input.returnRoute))
-      outcome = { kind: 'missing', listOrigin: { id: input.id, locale: input.locale, route: input.returnRoute } };
+      outcome = {
+        kind: 'missing',
+        listOrigin: { id: input.id, locale: input.locale, route: input.returnRoute, ...(reader ? { reader } : {}) },
+      };
   }
   setReadResponse(outcome, followContinuations);
-  return outcome;
+  return reader ? { ...outcome, reader } : outcome;
 }
 
 export const readZonePageRequest = createServerFn({ method: 'GET', strict: false })

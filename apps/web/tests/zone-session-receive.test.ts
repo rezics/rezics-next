@@ -43,6 +43,11 @@ test('revocation and suspension take effect on the next BFF request', async () =
   const request = new Request('https://site.test/en/zones/one');
   const anonymous = await bindZoneSession(request, {}, 'anonymous');
   expect(anonymous).toEqual({});
+  const direct = new Request(request, { headers: { authorization: 'Bearer direct' } });
+  expect(zoneTransportHeaders(await zoneRequestTransport(direct, {}, 'session'))).toEqual({
+    authorization: 'Bearer direct',
+  });
+  expect(zoneTransportHeaders(await zoneRequestTransport(direct, {}, 'anonymous'))).toBeUndefined();
   expect(zoneMediaCredential(request)).toBeNull();
   const unsigned = await zoneRequestTransport(request, {}, 'session');
   expect(unsigned.revoked).toBe(true);

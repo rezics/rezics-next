@@ -17,6 +17,7 @@ test('Zone page input accepts exact Subject and supported view targets with boun
       target: { subject: subjectId, view: 'details' },
       cursor: 'next_cursor-1',
       credentialMode: 'session',
+      expectedReader: 'reader',
     }),
   ).toEqual({
     id: zoneId,
@@ -24,6 +25,7 @@ test('Zone page input accepts exact Subject and supported view targets with boun
     target: { subject: subjectId, view: 'details' },
     cursor: 'next_cursor-1',
     credentialMode: 'session',
+    expectedReader: 'reader',
   });
   expect(validateZonePageInput({ id: zoneId, locale: 'en', target: { subject: subjectId } }).target).toEqual({
     subject: subjectId,
@@ -36,6 +38,9 @@ test('Zone page input accepts exact Subject and supported view targets with boun
     { target: { route: 'guide', view: 'details' } },
     { target: { subject: 'not-a-native-id' } },
     { unexpected: true },
+    { expectedReader: 'reader' },
+    { credentialMode: 'session', expectedReader: '' },
+    { credentialMode: 'session', expectedReader: 'a'.repeat(129) },
     { locale: 'en-US' },
     { cursor: '!not-a-cursor!' },
     { cursor: 'a'.repeat(4865) },
@@ -69,6 +74,14 @@ test('native Zone refusal stops before the common Global Subject read', async ()
   });
 
   expect(outcome).toEqual({ kind: 'missing' });
+  for (const target of [{ subject: subjectId }, { route: 'works' }]) {
+    const revoked = await readZonePageForRoute(
+      client,
+      { id: zoneId, locale: 'en', target, cursor: 'page-2', credentialMode: 'session' },
+      { kernelSession: 'stale' },
+    );
+    expect(revoked).toEqual({ kind: 'missing' });
+  }
   expect(requests).toEqual([`/v1/zones/${zoneId}:readPage`]);
 });
 
@@ -96,13 +109,21 @@ test('a closed native Zone Subject gate conceals both direct routes and leaves o
   expect(requests).toEqual(Array(4).fill(`/v1/zones/${zoneId}:readPage`));
 });
 
-test('malformed continuation cursors from the native response are not retained', async () => {
+test('malformed or cycling native continuations cannot become a retry cursor', async () => {
+  const sent: (string | null)[] = [];
   const client = createKernelClient('https://kernel.example.test', {
-    fetch: (async () => Response.json({ next: 'bad/cursor' }, { status: 202 })) as typeof fetch,
+    fetch: (async (input) => {
+      const cursor = new URL(input instanceof Request ? input.url : String(input)).searchParams.get('cursor');
+      sent.push(cursor);
+      const next = cursor === 'opening' ? 'prepared' : cursor === 'prepared' ? 'opening' : 'bad/cursor';
+      return Response.json({ next }, { status: 202 });
+    }) as typeof fetch,
   });
 
-  const outcome = await readZonePage(client as never, zoneId, { target: { route: '' } });
-  expect(outcome).toEqual({ kind: 'error' });
+  const request = { target: { route: '' } };
+  expect(await readZonePage(client, zoneId, request)).toEqual({ kind: 'error' });
+  expect(await readZonePage(client, zoneId, request, { cursor: 'opening' })).toEqual({ kind: 'error' });
+  expect(sent).toEqual([null, 'opening', 'prepared']);
 });
 
 test('a stale continuation restarts under current authority without the expired cursor', async () => {
@@ -144,6 +165,11 @@ test('a stale continuation restarts under current authority without the expired 
   expect(sent).toEqual([`/v1/zones/${zoneId}:readPage?cursor=expired-token`, `/v1/zones/${zoneId}:readPage`]);
   expect(outcome).toEqual({ kind: 'page', page, cursorRestarted: true });
   expect(await readZonePage(client, zoneId, { target: { route: '' } })).toEqual({ kind: 'page', page });
+  sent.length = 0;
+  expect(await readZonePageForRoute(client, { id: zoneId, locale: 'en', target: { subject: subjectId } })).toEqual({
+    kind: 'error',
+  });
+  expect(sent).toEqual([`/v1/zones/${zoneId}:readPage`]);
 });
 
 test('Zone member pages retain the exact recorded subject and related facts across both views', async () => {
@@ -196,10 +222,15 @@ test('Book selection travels in the route body on preparation and restart and ca
       sent.push([cursor, await request.json()]);
       if (cursor === 'expired') return Response.json({ code: 'stale_cursor' }, { status: 409 });
       if (!cursor) return Response.json({ next: 'preparation-2' }, { status: 202 });
-      return Response.json({ code: 'not_found' }, { status: 404 });
+      return Response.json({ code: 'semantic_not_ready' }, { status: 503, headers: { 'retry-after': '3' } });
     }) as typeof fetch,
   });
-  expect(await readZonePageForRoute(client, input)).toEqual({ kind: 'missing' });
+  expect(await readZonePageForRoute(client, input)).toEqual({
+    kind: 'unavailable',
+    retryCursor: 'preparation-2',
+    retryAfter: '3',
+    cursorRestarted: true,
+  });
   const body = { target: input.target, languages: [input.locale], selection };
   expect(sent).toEqual([
     ['expired', body],

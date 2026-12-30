@@ -171,8 +171,8 @@ export type NativeWebStackOptions = {
   observePersonalAccess?: boolean;
   /** Set false to keep the launch default for Search instead of opening it for this stack. */
   openSearchGate?: boolean;
-  /** Install the production public Search readers for a native Zone catalogue. */
-  bookCatalogue?: boolean;
+  /** Only the withdrawal fixture opts its private, empty database into incremental catalogue tracking. */
+  bookCatalogue?: boolean | 'withdrawals';
   /** Report only source locations and failure classes for native Zone page preparation. */
   observeZonePage?: boolean;
   /** Bind one real private contribution recipient in the isolated Kernel database. */
@@ -1339,8 +1339,9 @@ async function startStack(): Promise<
     const { subjectSource } = await import('../../../../services/kernel/src/semantic/search-source.ts');
     if (searchConfig) search = createOpenSearch(searchConfig.url);
     if (mixedDiscovery && !search) throw new Error('Native mixed Discovery requires OPENSEARCH_URL');
+    const withdrawals = process.env.NATIVE_WEB_BOOK_CATALOGUE === 'withdrawals';
     const catalogueModule =
-      process.env.NATIVE_WEB_BOOK_CATALOGUE === '1'
+      withdrawals || process.env.NATIVE_WEB_BOOK_CATALOGUE === '1'
         ? await import('../../../../services/kernel/src/search/discovery-host.ts')
         : undefined;
     if (catalogueModule) zoneDiagnostics.subscribe(zoneRefusal);
@@ -1591,6 +1592,8 @@ async function startStack(): Promise<
         localShowcaseBoardCreation: process.env.NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION === '1',
       },
     );
+    // Only the driver's new clone may enable tracking, before any fixture statements or worker publication.
+    if (withdrawals) await driver.fixtures.pool.query('SELECT semantic.enable_catalogue_withdrawals()');
     reportStackProgress('Native web stack startup: native kernel and Auth fixtures ready');
     sampleMemory('kernel-auth-ready');
 
@@ -1695,6 +1698,11 @@ async function startStack(): Promise<
         ...(testWriteRateOverrides ? { KERNEL_WRITE_RATE_OVERRIDES: testWriteRateOverrides } : {}),
         OPENSEARCH_URL: searchConfig?.url,
         KERNEL_SEARCH_PREFIX: searchPrefix,
+        ...(withdrawals && {
+          KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL: '0',
+          KERNEL_SEARCH_SUBJECT_ACK_PROTOCOL: '0',
+          KERNEL_SEARCH_CATALOGUE_PROPERTIES: 'rezics:characterCount,schema:genre,schema:keywords',
+        }),
       }),
       DATABASE_URL: driver.fixtures.runtime.databaseUrl,
       ...contributionTrialEnvironment,
@@ -2376,7 +2384,8 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
     NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
     NATIVE_WEB_OPEN_SEARCH_GATE: options.openSearchGate === false ? '0' : '1',
-    NATIVE_WEB_BOOK_CATALOGUE: options.bookCatalogue ? '1' : '0',
+    NATIVE_WEB_BOOK_CATALOGUE:
+      options.bookCatalogue === 'withdrawals' ? 'withdrawals' : options.bookCatalogue ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
     NATIVE_WEB_OBSERVE_DISCOVERY: options.observeDiscovery ? '1' : '0',
     ...(options.commerce

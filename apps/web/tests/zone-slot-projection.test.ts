@@ -55,7 +55,7 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
     }),
   );
   expect(html).not.toContain('data-slot="see-all"');
-  const via = encodeURIComponent(`/en/zones/${zoneId}?cursor=${currentCursor}`);
+  const via = encodeURIComponent(`/en/zones/${zoneId}?cursor=${currentCursor}&focus=books.${subjectId}`);
   expect(html).toContain(`href="/en/zones/${zoneId}/subjects/${subjectId}?via=${via}"`);
   expect(html).toContain(`href="/en/zones/${zoneId}?cursor=next_members-2"`);
   expect(html).not.toContain('/search/list');

@@ -18,9 +18,12 @@ test('a reader entering the sole list member can return to its exact configured 
   const subject = address(slots.memberHref(member));
   expect(subject.pathname).toBe('/' + locale + '/zones/' + zoneId + '/subjects/' + member.id);
   const back = disclosedZoneListReturn(subject.search, locale, zoneId, page.zone.navigation);
-  expect(back).toEqual({ route, href: '/' + locale + '/zones/' + zoneId + '/guide?cursor=opaque-page-2' });
-  // The browser restores the existing native cursor only. A backlink does not carry authority or query terms.
-  expect(zoneLocationSearch(Object.fromEntries(address(back!.href).searchParams))).toEqual({ cursor: visit.cursor });
+  const focus = 'books.' + member.id;
+  expect(back).toEqual({ route, href: `/${locale}/zones/${zoneId}/guide?cursor=opaque-page-2&focus=${focus}` });
+  expect(zoneLocationSearch(Object.fromEntries(address(back!.href).searchParams))).toEqual({
+    cursor: visit.cursor,
+    focus,
+  });
   expect(disclosedZoneListReturn(subject.search, locale, zoneId, [{ route: '' }])).toBeUndefined();
   expect(disclosedZoneListReturn(subject.search, 'en', zoneId, page.zone.navigation)).toBeUndefined();
   expect(disclosedZoneListReturn(subject.search, locale, member.id, page.zone.navigation)).toBeUndefined();
@@ -50,5 +53,5 @@ test('a failed read, undisclosed route or two list nodes sharing one read cannot
   expect(address(projectZoneSlots(page, home).memberHref(member)).search).toBe('');
   expect(
     address(projectZoneSlots(page, { ...home, cursor: 'page-2' }).memberHref(member)).searchParams.get('via'),
-  ).toBe('/' + locale + '/zones/' + zoneId + '?cursor=page-2');
+  ).toBe(`/${locale}/zones/${zoneId}?cursor=page-2&focus=books.${member.id}`);
 });

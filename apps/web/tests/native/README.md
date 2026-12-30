@@ -365,6 +365,15 @@ private status change with a separate Library read.
 [ISBN return](./book-isbn-return.ts) and [anonymous and second-reader access](./book-shelf-return.ts)
 exercise separate boundaries.
 
+[Configured Books](./books-zone-catalogue.host.test.ts) gives an independent visitor a source grant in its
+private test stack. It opts the new database clone into [incremental catalogue withdrawal](../../../../services/kernel/src/semantic/docs/baseline-serving.md#incremental-catalogue-withdrawal-on-a-new-store)
+before the first statement or publication. The worker enrolls Book length, genre and keyword properties with
+the original subscription and ACK protocols. Probe the old cursor and the first window immediately after
+each hide. Both targets have no incoming references. Wait for the same publication's rank retirement,
+target receipt and home ACK before requiring a fresh list. Compare the filtered Work return and the
+separate Traditional Chinese Edition list with the visitor's native rows. The [single-list case](./zone-single-list-return.host.test.ts)
+checks both browser Back and the page link on a mounted Collection.
+
 Keep the cold Search and browser outcomes separate. The execution checkout writes both to
 `.temp/book-catalogue-journey/verdicts.json`. Retain the revision, inputs, host receipt, reached
 steps and limits in the [private journal](../../../../docs/development/checks/evidence.md#evidence-and-repair)
