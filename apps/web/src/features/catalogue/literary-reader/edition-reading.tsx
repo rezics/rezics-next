@@ -24,7 +24,7 @@ export function EditionReadingOptions({
   ...reading
 }: Omit<Reading, 'edition'> & {
   identity: EditionIdentityScope;
-  choice: ReactNode;
+  choice: (membership: string) => ReactNode;
   titleId: string;
   infoId: string;
   ref: Ref<() => void>;
@@ -46,6 +46,18 @@ export function EditionReadingOptions({
   const panel = titleId + '-reading';
   const row = titleId + ' ' + infoId;
   const details = panel + '-identity';
+  const actions = (membership: string) => (
+    <>
+      <EditionReading
+        edition={identity.row.id}
+        key={attempt}
+        {...reading}
+        row={row + ' ' + details}
+        retry={() => retry(attempt + 1)}
+      />
+      {choice(membership)}
+    </>
+  );
   return (
     <>
       <Button
@@ -61,18 +73,13 @@ export function EditionReadingOptions({
         {m.literary_edition_reading({}, { locale: reading.locale })}
         <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
       </Button>
-      <div id={panel} hidden={!open} className="min-w-0 space-y-2">
+      <div id={panel} hidden={!open} className="min-w-0 space-y-2 sm:col-span-2">
         {open && (
           <>
-            <EditionIdentity id={details} scope={identity} locale={reading.locale} />
-            <EditionReading
-              edition={identity.row.id}
-              key={attempt}
-              {...reading}
-              row={row + ' ' + details}
-              retry={() => retry(attempt + 1)}
-            />
-            {choice}
+            <EditionIdentity id={details} scope={identity} locale={reading.locale}>
+              {identity.row.statement ? undefined : actions}
+            </EditionIdentity>
+            {identity.row.statement && actions(identity.row.statement.id)}
             {next && (
               <Button
                 type="button"

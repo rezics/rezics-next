@@ -80,12 +80,25 @@ alone. Ordinary literary links and chapter lists retain their own destinations.
 
 ## Finding and comparing editions
 
-On a Global Work’s active Editions page, [search its editions](./linked-edition-search.tsx) across pages.
-[Search](../../../search/README.md) starts a new visit with type `bf:Instance` and the forward
-`schema:exampleOfWork` facet set to the exact Work ID. The title labels the link only.
-Language and length apply to the same Edition. Check tags and completion on the Work separately.
-Normal Search admission and availability apply. Back restores the original Work window and cursor.
-A Realm visit keeps its own scope and offers only the local controls below.
+On a Global Work’s active Editions page, [filter across pages](./linked-edition-search.tsx) by
+language, publisher or both. Admission requires Search, advanced Search and the released facets.
+The content sidebar applies a choice immediately. On a narrow screen or from the header, **Filters**
+opens the same groups with a draft. Apply commits the draft. Dismiss it to retain the previous choices.
+
+The catalogue and [Search](../../../search/README.md) both use type `bf:Instance` and the forward
+`schema:exampleOfWork` facet set to the exact Work ID. The title labels the scope. Submitting the header
+or following the Search link starts on the first result page and carries the applied facets, including
+when the query is blank. Language and length apply to the same Edition. Check tags and completion on
+the Work separately. Back restores the Work’s native window and applied filters in this tab. Reset
+returns to the original page with its local finder and comparison choices. A Realm visit keeps its
+own scope and offers only the local controls below.
+
+The [filtered list](./edition-results.tsx) uses the returned Search page. Only opening **Reading options**
+requests an Edition overview. Before offering reading or comparison, confirm one current, disclosed
+forward link to this Work with the same [identity check](./edition-identity.tsx) as the ISBN picker.
+A filtered hit has no inverse statement to focus, so return to its original Work window. A return
+address that names a native statement always takes priority. Try [Filter all editions of one work](../../../stories/book/works/the-atlas-of-borrowed-days.stories.tsx).
+Five Japanese editions match across two native pages, including three with identical titles.
 
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
 publication years and publishers. Generic inverse work edition lists also show platform when supplied.
@@ -250,7 +263,11 @@ choices (`MAX_PAGE_READS`). `profileRelationWindows` carries each planned row li
 24 rows (12 for paged previews). Other nodes keep their installed limits. Compact Contents shows eight rows
 at first. [Show more](../../../books/reader/native-contents.tsx) appends up to eight rows and requests at most
 one continuation on the same node. Each row keeps its original cursor. Show less releases appended windows.
-There are no automatic per-row requests. Editions keeps one active window. A stream switch starts at
+There are no automatic per-row requests. The Editions catalogue requests up to 20 language and
+20 publisher choices together for the Work. Further options open in Search. A committed filter
+requests one bounded Search window and retains up to eight earlier Search cursor positions.
+Native and Search cursors stay separate. Clearing the Search filters reveals the retained native
+window. A stream switch starts at
 its own first window. The Subject, descriptor, current directed windows and source references are
 shared with the ordinary page. `literaryCompositionCost` records
 supplied UTF-8 window bytes and retained projection bytes; its request and decoded-byte values are incremental
@@ -283,7 +300,7 @@ composition bound covers their supplied labels, statements and source parts. Lis
 document read or target hydration.
 
 Two printings can have identical visible descriptions while only one credits a particular translator.
-Opening **Reading options** adds one ordinary overview request for that row in parallel with the
-existing reading lookup. Each retry repeats only its own read. Closing a row releases its overview.
+Opening **Reading options** on a native row adds one ordinary overview request in parallel with the
+existing reading lookup. Filtered results check membership before the reading lookup. Each retry repeats only its own read. Closing a row releases its overview.
 Changing the page or filters releases the open rows. No adjacent pages are read. Checking N choices
 by hand can cost N overview reads on the current page. This cannot serve as a complete translator search.

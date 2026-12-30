@@ -307,11 +307,13 @@ function useColumns(
 
 // Recheck pins that the current page cannot describe. Do not trust a previous page's labels.
 function EarlierChoices({
+  outsidePage,
   rows,
   scope,
   remove,
   ordinal,
 }: {
+  outsidePage: boolean;
   rows: Candidate[];
   scope: EditionScope;
   remove(id: string): void;
@@ -322,7 +324,7 @@ function EarlierChoices({
   const o = { locale: scope.locale as Locale };
   return (
     <div className="space-y-1">
-      <p className="text-sm font-medium">{m.literary_edition_retained({}, o)}</p>
+      {outsidePage && <p className="text-sm font-medium">{m.literary_edition_retained({}, o)}</p>}
       {columns.map(({ id, title, description, status }, i) => (
         <div key={id} className="flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-sm">
           <div className="min-w-0 flex-1 wrap-anywhere">
@@ -691,6 +693,7 @@ export function EditionChoice({
         )}
         {expanded && !comparing && earlier.length > 0 && (
           <EarlierChoices
+            outsidePage={candidates.length > 0}
             rows={earlier}
             scope={scope}
             ordinal={order}

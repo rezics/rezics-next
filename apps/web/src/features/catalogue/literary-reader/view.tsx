@@ -149,7 +149,13 @@ export function LiteraryReader({
       ref={section}
       data-slot="literary-reader"
       aria-labelledby={anchor + '-title'}
-      className={compactContents && !retired ? 'min-w-0 text-foreground' : style.section}
+      className={
+        compactContents && !retired
+          ? 'min-w-0 text-foreground'
+          : composed && view === 'editions'
+            ? 'min-w-0 space-y-3 text-foreground'
+            : style.section
+      }
       onClickCapture={(event) => {
         const link = (event.target as Element).closest('a[target="_blank"]');
         if (link instanceof HTMLElement) opener.current = link;

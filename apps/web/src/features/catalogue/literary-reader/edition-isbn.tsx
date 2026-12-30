@@ -1,4 +1,3 @@
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useQuery } from '@tanstack/react-query';
@@ -11,14 +10,10 @@ import { browserSessionOwner } from '../../../session/browser-state';
 import { referenceId } from '../../../subject/pasted-reference';
 import type { SubjectPageData } from '../../pages/page-model';
 import { pageText } from '../../pages/shared';
-import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { subjectPageQuery } from '../../pages/subject-queries';
-import { subjectBody } from '../../pages/subject-read';
 import { editionDescriptionLabel } from '../../pages/work-description';
-import { citationFields } from './edition-citation';
 import type { EditionPick } from './edition-filter-visit';
-import type { EditionIdentityScope } from './edition-identity';
-import { literaryGrain } from './selection';
+import { editionSearchIdentity, type EditionIdentityScope } from './edition-identity';
 import { editionTranslatorProperty } from './presentation';
 
 type Scope = Omit<EditionIdentityScope, 'row'> & { locale: string };
@@ -27,7 +22,6 @@ type Picker = {
   picks: EditionPick[];
   keep: (edition: Omit<EditionPick, 'returnTo'>) => void;
 };
-const workProperty = 'schema:exampleOfWork';
 const type = 'bf:Instance';
 const fresh = {
   retry: false,
@@ -39,61 +33,17 @@ const fresh = {
 
 // An ISBN hit supplies only an ID. Verify the printing and one exact, disclosed link in the current release.
 function verify(page: SubjectPageData, id: string, isbn: string, scope: Scope) {
-  const { reader, digest, viewer, context, locale, work } = scope;
-  const catalogue = page.catalogue;
-  const body = subjectBody(page);
-  if (
-    !body ||
-    body.account ||
-    page.account ||
-    page.subject !== id ||
-    id === work ||
-    body.subject.type !== type ||
-    body.subject.release !== digest ||
-    body.subject.context !== PAGE_GLOBAL_CONTEXT ||
-    (page.context?.id ?? null) !== (context?.id ?? null) ||
-    (page.context && page.context.population.kind !== 'global') ||
-    subjectPageRealm(page) !== undefined ||
-    page.requestedReader !== viewer ||
-    catalogue?.state !== 'released' ||
-    catalogue.type !== type ||
-    catalogue.digest !== digest ||
-    !catalogue.definitions ||
-    literaryGrain(type, catalogue.definitions) !== 'edition' ||
-    !catalogue.directions?.some(
-      (d) => d.property === workProperty && d.direction === 'forward' && d.state === 'admitted' && d.release === digest,
-    )
-  )
-    return;
-  const { subject, related, summary } = body;
-  const fields = citationFields({
-    subject,
-    related,
-    definitions: catalogue.definitions,
-    directions: catalogue.directions,
-    digest,
-    reader,
-    locale,
-  });
+  const match = editionSearchIdentity(page, id, scope);
+  if (!match || match.body.subject.resolution?.['schema:isbn'] !== undefined) return;
+  const {
+    body: { subject, summary },
+    fields,
+    membership,
+  } = match;
+  const { locale } = scope;
   if (!fields.values('schema:isbn', 'external-id').some((v) => typeof v === 'string' && normalizeBookIsbn(v) === isbn))
     return;
-  // Counts are sparse by disclosure policy. Uniqueness comes from the released single-valued
-  // property and one unambiguous statement, never from treating an omitted count as a total.
-  const count = subject.relationCounts?.[workProperty];
-  const [link] = fields.statements(workProperty, 'wikibase-item');
-  if (
-    catalogue.definitions.properties[workProperty]?.multivalued !== false ||
-    subject.resolution?.[workProperty] !== undefined ||
-    subject.resolution?.['schema:isbn'] !== undefined ||
-    (count !== undefined && count !== 1) ||
-    subject.statements[workProperty]?.length !== 1 ||
-    !link?.id ||
-    link.value.type !== 'value' ||
-    typeof link.value.content !== 'string' ||
-    !referenceId.test(link.value.content)
-  )
-    return;
-  if (link.value.content !== work) return related[link.value.content] ? 'other' : undefined;
+  if (!match.sameWork) return 'other';
   const title = pageText(subject.labels, locale);
   const description =
     summary?.id === id && summary.type === type && editionDescriptionLabel(summary.description, title.text);
@@ -104,7 +54,7 @@ function verify(page: SubjectPageData, id: string, isbn: string, scope: Scope) {
   ]
     .filter(Boolean)
     .join(' · ');
-  return { membership: link.id, title, notes };
+  return { membership, title, notes };
 }
 
 function Match({ id, isbn, scope, picks, keep }: Picker & { id: string; isbn: string }) {

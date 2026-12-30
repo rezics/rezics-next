@@ -4,9 +4,9 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { useEditionFilters } from '../edition-filters';
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { LinkedEditionSearch } from './linked-edition-search';
+import { LinkedEditionSearch, type EditionListing } from './linked-edition-search';
 import { EditionReadingOptions } from './edition-reading';
 import { EditionChoice } from './edition-choice';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -146,19 +146,135 @@ export function LiteraryNativeWindow({
   const visible = editionVisit ? rows.filter(({ row }) => filter.matches(printing(row))) : rows;
   const { selection } = filter;
   const nextCursor = native.next;
-  return (
+  const comparison = (searching: boolean) =>
+    editionVisit && (
+      <EditionChoice
+        searchEditions={searchEditions}
+        key={searching ? JSON.stringify(visit.search) : filter.selectionKey}
+        work={rootId}
+        rows={
+          searching
+            ? []
+            : visible.map(({ row }) => row).filter((row) => literaryGrain(row.type, definitions) === 'edition')
+        }
+        notes={filter.notes}
+        node={native.node}
+        locale={locale}
+        realm={realm}
+        context={context}
+        reader={reader}
+        {...editionVisit}
+        returnToFor={returnToFor}
+        picks={visit.picks}
+        setPicks={visit.setPicks}
+        remember={(event, returnTo) => visit.remember(event, returnTo, selection)}
+      />
+    );
+  function renderEdition({
+    row,
+    titleId,
+    rowReturn,
+    description,
+    notes,
+    nextKey,
+    ordinal,
+    evidence,
+    duplicate,
+  }: EditionListing & { evidence?: ReactNode }) {
+    const infoId = titleId + '-edition';
+    const href = literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context);
+    const label = row.label.text || m.subject_value_unlabelled({}, o);
+    const picked = visit.picks.some((pick) => pick.id === row.id);
+    return (
+      <div
+        className="flex min-w-0 items-start gap-4"
+        onClickCapture={(event) => visit.remember(event, rowReturn, selection)}
+      >
+        <Cover
+          subject={{ id: row.id, title: label, types: [row.type] }}
+          cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
+          suitability={reader.suitability}
+          size={searchEditions ? 'sm' : 'xs'}
+          {...(searchEditions && { className: 'max-w-20' })}
+          decorative
+          src={coverSrc}
+        />
+        <div className="grid min-w-0 flex-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,25%)]">
+          <div className="min-w-0 space-y-1.5">
+            <a
+              id={titleId}
+              href={href}
+              lang={row.label.lang}
+              aria-describedby={duplicate ? infoId : undefined}
+              className="block rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus:bg-muted focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+            >
+              {label}
+            </a>
+            <div id={infoId} className="space-y-1 text-sm text-muted-foreground wrap-anywhere empty:hidden">
+              {description}
+              {notes.length > 0 && <MetaLine className="block" items={notes} />}
+              {ordinal && <span>{m.literary_edition_chapters_entry({ number: ordinal }, o)}</span>}
+            </div>
+          </div>
+          {editionVisit && (
+            <EditionReadingOptions
+              key={JSON.stringify([row.id, filter.selectionKey])}
+              ref={(check) => {
+                if (check) readingOptions.current.set(row.key, check);
+                else readingOptions.current.delete(row.key);
+              }}
+              identity={{ ...editionVisit, row, work: rootId, realm, context, reader }}
+              choice={(membership) =>
+                row.id !== rootId && (
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm has-disabled:cursor-default has-disabled:text-muted-foreground">
+                    <Checkbox
+                      checked={picked}
+                      aria-describedby={titleId + ' ' + infoId}
+                      disabled={!picked && visit.picks.length >= comparisonLimit}
+                      onCheckedChange={(include) =>
+                        visit.setPicks((current) =>
+                          include
+                            ? [
+                                ...current,
+                                {
+                                  id: row.id,
+                                  type: row.type,
+                                  membership,
+                                  returnTo: rowReturn,
+                                },
+                              ]
+                            : current.filter((pick) => pick.id !== row.id),
+                        )
+                      }
+                    />
+                    {m.literary_edition_keep({}, o)}
+                  </label>
+                )
+              }
+              titleId={titleId}
+              infoId={infoId}
+              locale={locale as Locale}
+              returnTo={rowReturn}
+              next={nextKey ? () => readingOptions.current.get(nextKey)?.() : undefined}
+            />
+          )}
+          {evidence && <div className="min-w-0 sm:col-span-2">{evidence}</div>}
+        </div>
+      </div>
+    );
+  }
+  const content = (
     <section
       data-slot="literary-window"
       data-node={native.node}
       data-direction={native.direction}
       className={editionList ? 'min-w-0 space-y-2' : 'min-w-0 space-y-4'}
     >
-      {(!editionList || title.text !== m.subject_editions({}, o)) && (
+      {!searchEditions && (!editionList || title.text !== m.subject_editions({}, o)) && (
         <h3 lang={title.lang} className={compact ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}>
           {title.text || m.subject_relations({}, o)}
         </h3>
       )}
-      {searchEditions && <LinkedEditionSearch work={rootId} title={rootLabel} locale={o.locale} />}
       {filter.controls && (
         <details open={filter.restored || undefined} className="group/filter min-w-0 open:space-y-2">
           <NativeDisclosureSummary className={literaryStyle.disclosure}>
@@ -181,25 +297,7 @@ export function LiteraryNativeWindow({
           )}
         </details>
       )}
-      {editionVisit && (
-        <EditionChoice
-          searchEditions={searchEditions}
-          key={filter.selectionKey}
-          work={rootId}
-          rows={visible.map(({ row }) => row).filter((row) => literaryGrain(row.type, definitions) === 'edition')}
-          notes={filter.notes}
-          node={native.node}
-          locale={locale}
-          realm={realm}
-          context={context}
-          reader={reader}
-          {...editionVisit}
-          returnToFor={returnToFor}
-          picks={visit.picks}
-          setPicks={visit.setPicks}
-          remember={(event, returnTo) => visit.remember(event, returnTo, selection)}
-        />
-      )}
+      {comparison(false)}
       {((state !== 'ready' && (!rows.length || state === 'preparing')) ||
         (!inline && (continued || showNextNotice))) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
@@ -249,13 +347,11 @@ export function LiteraryNativeWindow({
                   other.description?.value === row.description?.value &&
                   filter.notes(other).join(' · ') === notes.join(' · '),
               );
-            const picked = visit.picks.some((pick) => pick.id === row.id);
             const nextEdition =
               edition &&
               editionVisit &&
               visible.slice(index + 1).find((item) => literaryGrain(item.row.type, definitions) === 'edition')?.row;
             const titleId = literaryFocusId(rowFocus);
-            const infoId = titleId + '-edition';
             const evidence = !compact && (
               <>
                 {!edition && (type.text || row.label.lang) && (
@@ -292,90 +388,17 @@ export function LiteraryNativeWindow({
                   className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 scroll-my-20 space-y-3 py-4 sm:py-5'}
                 >
                   {edition ? (
-                    <div
-                      className="flex min-w-0 items-start gap-4"
-                      onClickCapture={(event) => visit.remember(event, rowReturn, selection)}
-                    >
-                      <Cover
-                        subject={{ id: row.id, title: label, types: [row.type] }}
-                        cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
-                        suitability={reader.suitability}
-                        size="xs"
-                        decorative
-                        src={coverSrc}
-                      />
-                      <div className="grid min-w-0 flex-1 gap-2">
-                        <div className="min-w-0 space-y-1.5">
-                          <a
-                            id={titleId}
-                            href={href}
-                            lang={row.label.lang}
-                            aria-describedby={duplicate ? infoId : undefined}
-                            className="block rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus:bg-muted focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-                          >
-                            {label}
-                          </a>
-                          <div
-                            id={infoId}
-                            className="space-y-1 text-sm text-muted-foreground wrap-anywhere empty:hidden"
-                          >
-                            {description}
-                            {notes.length > 0 && <MetaLine className="block" items={notes} />}
-                            {repeated && (
-                              <span>
-                                {m.literary_edition_chapters_entry(
-                                  { number: rows.findIndex((item) => item.row.key === row.key) + 1 },
-                                  o,
-                                )}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {editionVisit && (
-                          <EditionReadingOptions
-                            key={JSON.stringify([row.id, filter.selectionKey])}
-                            ref={(check) => {
-                              if (check) readingOptions.current.set(row.key, check);
-                              else readingOptions.current.delete(row.key);
-                            }}
-                            identity={{ ...editionVisit, row, work: rootId, realm, context, reader }}
-                            choice={
-                              row.id !== rootId && (
-                                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm has-disabled:cursor-default has-disabled:text-muted-foreground">
-                                  <Checkbox
-                                    checked={picked}
-                                    aria-describedby={titleId + ' ' + infoId}
-                                    disabled={!picked && visit.picks.length >= comparisonLimit}
-                                    onCheckedChange={(include) =>
-                                      visit.setPicks((current) =>
-                                        include
-                                          ? [
-                                              ...current,
-                                              {
-                                                id: row.id,
-                                                type: row.type,
-                                                membership: row.statement.id,
-                                                returnTo: rowReturn,
-                                              },
-                                            ]
-                                          : current.filter((pick) => pick.id !== row.id),
-                                      )
-                                    }
-                                  />
-                                  {m.literary_edition_keep({}, o)}
-                                </label>
-                              )
-                            }
-                            titleId={titleId}
-                            infoId={infoId}
-                            locale={locale as Locale}
-                            returnTo={rowReturn}
-                            next={nextEdition ? () => readingOptions.current.get(nextEdition.key)?.() : undefined}
-                          />
-                        )}
-                        <div className="min-w-0 sm:col-span-2">{evidence}</div>
-                      </div>
-                    </div>
+                    renderEdition({
+                      row,
+                      titleId,
+                      notes,
+                      nextKey: nextEdition?.key,
+                      duplicate,
+                      rowReturn,
+                      description,
+                      evidence,
+                      ordinal: repeated ? rows.findIndex((item) => item.row.key === row.key) + 1 : undefined,
+                    })
                   ) : volume ? (
                     <VolumeContents
                       context={context?.id}
@@ -441,5 +464,26 @@ export function LiteraryNativeWindow({
           </nav>
         )}
     </section>
+  );
+  if (!searchEditions || !editionVisit) return content;
+  return (
+    <LinkedEditionSearch
+      work={rootId}
+      title={rootLabel}
+      heading={
+        <h3 lang={title.lang} className="font-semibold wrap-anywhere">
+          {title.text || m.subject_editions({}, o)}
+        </h3>
+      }
+      locale={locale as Locale}
+      returnTo={returnToFor('')}
+      visit={visit}
+      selection={selection}
+      comparison={comparison(true)}
+      renderEdition={renderEdition}
+      facets={definitions.types['bf:Instance']?.facets}
+    >
+      {content}
+    </LinkedEditionSearch>
   );
 }

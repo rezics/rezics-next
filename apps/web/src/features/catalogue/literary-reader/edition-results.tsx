@@ -1,0 +1,145 @@
+import { useRouter } from '@tanstack/react-router';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { m } from '../../../paraglide/messages.js';
+import type { Locale } from '../../../paraglide/runtime.js';
+import { isCatalogueHit } from '../../../search/discovery';
+import { discoverySearchHref, type SearchLoaderDeps } from '../../../search/search-params';
+import { SearchRecovery } from '../../../search/search-recovery-view';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { advanceTrail, startTrail } from '../../../search/visited-pages';
+import { useSearchQuery } from '../../../search/use-search-query';
+import { languageName } from '../../../subject/language';
+import { pageText } from '../../pages/shared';
+import { workDescription } from '../../pages/work-shelf';
+import type { EditionSearch } from './edition-filter-visit';
+import type { LiteraryRow } from './model';
+
+export type EditionListing = {
+  row: Pick<LiteraryRow, 'key' | 'id' | 'type' | 'label' | 'cover'> & Partial<Pick<LiteraryRow, 'statement'>>;
+  notes: string[];
+  description: ReactNode;
+  duplicate: boolean;
+  ordinal?: number | undefined;
+  nextKey: string | undefined;
+  rowReturn: string;
+  titleId: string;
+};
+
+/** A filtered page belongs to this exact native Work visit. The two streams have unrelated cursors. */
+export function EditionResults({
+  request,
+  search,
+  change,
+  locale,
+  returnTo,
+  renderEdition,
+}: {
+  request: SearchLoaderDeps;
+  search: EditionSearch;
+  change(next: EditionSearch): void;
+  locale: Locale;
+  returnTo: string;
+  renderEdition(item: EditionListing): ReactNode;
+}) {
+  const router = useRouter({ warn: false });
+  const [address] = useState(() => router?.state.location);
+  const owner = useMemo(
+    () => ({
+      pathname: address?.pathname ?? '',
+      readLocation: (params: Record<string, unknown>) =>
+        JSON.stringify(params) === JSON.stringify(address?.search) ? request : undefined,
+    }),
+    [address, request],
+  );
+  const { data, retry } = useSearchQuery(locale, request, undefined, owner);
+  const region = useRef<HTMLDivElement>(null);
+  const instance = useId();
+  const o = { locale };
+  const { cursor, trail = startTrail(cursor), ...filters } = search;
+  function turn(next: EditionSearch) {
+    change(next);
+    region.current?.focus({ preventScroll: true });
+    region.current?.scrollIntoView({ block: 'start' });
+  }
+  const page = data.discovery?.status === 'ready' ? data.discovery.page : undefined;
+  const hits = page?.hits.filter(isCatalogueHit) ?? [];
+  const valid =
+    !!page &&
+    hits.length === page.hits.length &&
+    hits.every(
+      ({ key, summary }) =>
+        summary.value.type === 'bf:Instance' &&
+        key.kind === summary.value.type &&
+        summary.value.id === key.id &&
+        key.id !== request.facets['schema:exampleOfWork']?.[0],
+    );
+  const recovery = data.recovery?.status === 'ready' && !valid ? { status: 'unavailable' as const } : data.recovery;
+  return (
+    <div ref={region} tabIndex={-1} className="min-w-0 scroll-mt-24 space-y-2">
+      {recovery && recovery.status !== 'ready' ? (
+        <SearchRecovery
+          state={recovery}
+          retryHref={discoverySearchHref(locale, request)}
+          restartHref={discoverySearchHref(locale, { ...request, cursor: undefined })}
+          onRetry={retry}
+          onRestart={() => (cursor ? turn(filters) : retry())}
+          locale={locale}
+        />
+      ) : !hits.length ? (
+        <p role="status" className="text-sm">
+          {m.search_no_results({}, o)}
+        </p>
+      ) : (
+        <ul key={JSON.stringify(search)} className="min-w-0 divide-y divide-border">
+          {hits.map(({ summary: { value: summary }, labels, descriptions, facts }, index) => {
+            const { id, type, cover } = summary;
+            const label = summary.label
+              ? { text: summary.label.value, lang: summary.label.language }
+              : pageText(labels, locale);
+            const text = pageText(descriptions, locale);
+            const caption = summary.description ?? { value: text.text, language: text.lang ?? locale };
+            const notes: string[] = [];
+            for (const property of ['schema:inLanguage', 'schema:datePublished', 'schema:publisher']) {
+              for (const fact of facts?.[property] ?? []) {
+                const value =
+                  fact.kind === 'code'
+                    ? languageName(fact.value, locale)
+                    : fact.kind === 'item'
+                      ? pageText(fact.labels, locale).text
+                      : fact.kind === 'time'
+                        ? String(fact.year)
+                        : undefined;
+                if (value) notes.push(value);
+              }
+            }
+            const duplicate = hits.some((other, i) => i !== index && other.summary.value.label?.value === label.text);
+            return (
+              <li key={id} className="min-w-0 py-4 sm:py-5">
+                {renderEdition({
+                  row: { key: id, id, type, label, ...(cover && { cover }) },
+                  titleId: instance + '-' + id,
+                  rowReturn: returnTo,
+                  duplicate,
+                  ordinal: duplicate && !caption.value ? index + 1 : undefined,
+                  nextKey: hits[index + 1]?.key.id,
+                  description: workDescription(caption, label.text),
+                  notes,
+                })}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <VisitedPageNavigation
+        locale={locale}
+        current={cursor}
+        offered={valid ? page?.next : undefined}
+        trail={trail}
+        section={m.subject_editions({}, o)}
+        onSelect={(target, move) =>
+          turn({ ...filters, ...(target && { cursor: target }), trail: advanceTrail(trail, cursor, target, move) })
+        }
+      />
+    </div>
+  );
+}

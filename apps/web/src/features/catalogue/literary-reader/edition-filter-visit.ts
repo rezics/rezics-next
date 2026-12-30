@@ -1,11 +1,19 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { browserSessionOwner } from '../../../session/browser-state';
+import type { PageTrail } from '../../../search/visited-pages';
 import type { EditionSelection } from '../edition-filters';
 
 type Visit = { preparingReader: boolean; scope: string; cursor?: string | undefined; focus?: string | undefined };
 export type EditionPick = { id: string; type: string; membership: string; returnTo: string };
+export type EditionSearch = {
+  language?: string;
+  publisher?: string;
+  cursor?: string;
+  trail?: PageTrail;
+};
 type Handoff = {
+  search?: EditionSearch | undefined;
   arrivalKey?: string;
   destination: string;
   selection?: EditionSelection | undefined;
@@ -33,6 +41,7 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     if (saved?.arrivalKey && saved.arrivalKey !== entry) return;
     return saved?.destination === destination(visit.cursor, visit.focus) ? saved : undefined;
   });
+  const [search, setSearch] = useState<EditionSearch>(arrival?.search ?? {});
   const [picks, setPicks] = useState<EditionPick[]>(arrival?.picks ?? []);
   const preparingReader = visit?.preparingReader;
   useEffect(() => {
@@ -46,13 +55,15 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     } else pending.delete(router);
   }, [arrival, entry, preparingReader, router]);
 
-  function carry(href: string, selection?: EditionSelection) {
+  function carry(href: string, selection?: EditionSelection, search?: EditionSearch) {
     if (!router || !visit) return;
     const params = new URL(href, 'https://rezics.invalid').searchParams;
     pending.set(router, {
       destination: destination(params.get('cursor') ?? undefined, params.get('focus') ?? undefined),
       picks,
       selection,
+      // A link back to an exact native statement must reveal it, even after comparing across streams.
+      search: params.get('focus') ? undefined : search,
     });
   }
 
@@ -66,6 +77,8 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
 
   return {
     initial: arrival?.selection,
+    search,
+    setSearch,
     picks,
     setPicks,
     next,
@@ -85,10 +98,10 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     },
     remember(event: MouseEvent | undefined, returnTo?: string, selection?: EditionSelection) {
       if (event && !ordinaryLink(event)) return;
-      if (returnTo) carry(returnTo, selection);
+      if (returnTo) carry(returnTo, selection, search);
       // Chapter links and Cite return to the open comparison with Browser Back.
       else if (router && visit)
-        pending.set(router, { destination: destination(visit.cursor, visit.focus), picks, selection });
+        pending.set(router, { destination: destination(visit.cursor, visit.focus), picks, selection, search });
     },
   };
 }

@@ -204,8 +204,12 @@ export const editionSpecs = [
   ['Illustrated anniversary edition', 'ja', '2024-09-18', 448, '9784991000133', bookId(41)],
   ['Revised English digital edition', 'en', '2025-05-13', null, '9784991000140', bookId(43)],
 ] as const;
+export function editionPublisher(index: number) {
+  return index === 4 || index === 5 ? { id: bookId(44), label: 'Tide Archive Press' } : bookPublisher;
+}
+
 export const bookEditions = editionSpecs.map(([name, language, published, pages, isbn, format], index) => {
-  const publisher = index === 4 || index === 5 ? { id: bookId(44), label: 'Tide Archive Press' } : bookPublisher;
+  const publisher = editionPublisher(index);
   const edition = subject(bookId(100 + index), 'bf:Instance', `${book.label} — ${name}`, [
     bookStatement('schema:exampleOfWork', book.id),
     bookStatement('schema:publisher', publisher.id),
@@ -606,6 +610,17 @@ const printedCovers = new Map([
   ...bookEditions.flatMap(({ id }, index) => (editionSpecs[index]?.[1] === 'en' ? [[id, bookId(71)] as const] : [])),
 ]);
 const storyArtwork = new Map<string, Summary['cover']>([
+  [bookEditions[0]!.id, illustratedCover('moon')],
+  [bookEditions[1]!.id, illustratedCover('bridge')],
+  [bookEditions[4]!.id, illustratedCover('bay')],
+  [bookEditions[5]!.id, illustratedCover('garden')],
+  [bookEditions[6]!.id, illustratedCover('storm')],
+  [bookEditions[7]!.id, illustratedCover('mountains')],
+  [bookEditions[8]!.id, illustratedCover('bells')],
+  [bookEditions[9]!.id, illustratedCover('wave')],
+  [bookEditions[10]!.id, illustratedCover('snow')],
+  [bookEditions[12]!.id, illustratedCover('fireworks')],
+  [bookEditions[13]!.id, illustratedCover('coast')],
   [bookShort.id, illustratedCover('island')],
   [bookId(600), illustratedCover('bay')],
   [bookId(601), discoveryArtwork('0193c100-0001-7000-8000-000000000010', '#e7af36')],

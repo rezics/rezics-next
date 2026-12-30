@@ -7,10 +7,14 @@ import {
   book,
   bookEditions,
   bookId,
+  editionPublisher,
+  editionSpecs,
   bookRealm,
   bookSeries,
   bookSummary,
 } from '../../kernel/fixtures/book-showcase';
+import { selectBookListReview } from '../../kernel/fake/a-collection-review';
+import type { ReviewItem } from '../../kernel/fixtures/collection-showcase';
 import { prepareAtlasEditions } from '../../kernel/fake/book-catalogue-stress';
 import { prepareFirstChapterSave } from '../../kernel/fake/library-checkpoint-story';
 import { prepareReplyVisit } from './linked-replies';
@@ -34,6 +38,28 @@ import { SubjectReviewProfileStory } from './subject-review-profile-story';
 
 type Context = { canvasElement: HTMLElement };
 
+// Index the entire Work. Its native windows, reading material and membership evidence stay with the book fixture.
+function editionCatalogue(): ReviewItem[] {
+  return bookEditions.map((item, index) => {
+    const [, language, published] = editionSpecs[index]!;
+    const reading = atlasEditions.find(({ id }) => id === item.id);
+    return {
+      id: item.id,
+      type: 'bf:Instance',
+      labels: reading ? { en: book.label } : item.labels,
+      description: reading?.description ?? item.descriptions.en ?? '',
+      exampleOfWork: { id: book.id, labels: { en: book.label } },
+      language,
+      year: Number(published.slice(0, 4)),
+      publisher: editionPublisher(index),
+      cover: bookSummary(item.id).cover,
+      color: '#193d47',
+      ...(item.id === atlasEditions[1].id && { chapters: 120 }),
+      ...(index === 2 && { characters: 687300, chapters: 16 }),
+    };
+  });
+}
+
 export function prepareBookVisit(state: BookScenario, member: boolean) {
   const release = prepareBookShowcase(state);
   if (
@@ -42,11 +68,13 @@ export function prepareBookVisit(state: BookScenario, member: boolean) {
     state === 'edition-reading' ||
     state === 'edition-coverage'
   ) {
+    if (state === 'edition-coverage') selectBookListReview({ catalogue: editionCatalogue(), searchOnly: true });
     const closeEditions = prepareAtlasEditions(state === 'edition-coverage');
     const dispose = prepareFirstChapterSave(...atlasEditions.map(({ id }) => id));
     return () => {
       dispose();
       closeEditions();
+      if (state === 'edition-coverage') selectBookListReview(undefined, false);
       release();
     };
   }

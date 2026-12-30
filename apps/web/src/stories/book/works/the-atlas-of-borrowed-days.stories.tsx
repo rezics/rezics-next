@@ -1,3 +1,4 @@
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { openReaderPanel } from '../../support/reader-panel';
 import { chooseSortOption } from '../../support/sort-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -31,6 +32,7 @@ import { chapterReaderId, prepareEditionChapters } from '../../../kernel/fake/li
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { bookContentsChaptersFragment } from '../../../books/reader/book-link';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
+import { languageName } from '../../../subject/language';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -394,14 +396,37 @@ export const ReadingEditions: Story = {
 export const EditionCoverage: Story = {
   name: 'Japanese editions · catalogue record and online chapters',
   parameters: {
+    admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'],
     docs: {
       description: {
         story:
-          'On page two, compare the Japanese editions. The paperback lists 120 chapters in the catalogue. Open Reading options for its three hosted chapters and for the 80-chapter serial with five extra letters.',
+          'Select Japanese to find five editions across both pages. Compare the Web serial and bunko edition, or search inside these results from the header. The paperback lists 120 chapters in the catalogue. Open Reading options for its three hosted chapters and for the 80-chapter serial with five extra letters.',
       },
     },
   },
   render: () => <BookStory state="edition-coverage" view="editions" member={false} />,
+};
+
+export const EditionFilters: Story = {
+  ...EditionCoverage,
+  name: 'Filter all editions of one work',
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await atView({ canvasElement }, 'editions');
+    const japanese = languageName('ja', getLocale())!;
+    const sheet = canvas.queryByRole('button', { name: m.search_filters() });
+    if (sheet) await userEvent.click(sheet);
+    const surface = sheet ? within(canvasElement.ownerDocument.body) : canvas;
+    await userEvent.click(await surface.findByRole('button', { name: japanese }));
+    if (sheet) await userEvent.click(surface.getByRole('button', { name: m.search_apply() }));
+    // The three equal titles are all outside the first native window.
+    await expect(await canvas.findByText('Web serial.')).toBeVisible();
+    await expect(canvas.getByText('Bunko edition.')).toBeVisible();
+    await expect(canvas.getAllByRole('button', { name: m.literary_edition_reading() })).toHaveLength(5);
+    if (sheet) {
+      await userEvent.click(sheet);
+      await expect(await surface.findByRole('button', { name: japanese })).toHaveAttribute('aria-pressed', 'true');
+    }
+  },
 };
 
 function savedEditions() {
