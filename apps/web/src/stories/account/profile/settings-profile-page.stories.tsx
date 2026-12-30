@@ -37,6 +37,13 @@ function recordSelfWrites() {
   };
 }
 export const Self: Story = {
+  name: 'Edit your public profile',
+  render: () => <PageStory visitor="Signed In" path="/settings?profile=self#profile" />,
+};
+
+export const SaveProfileAndActivity: Story = {
+  name: 'Save profile and activity visibility independently',
+  tags: ['!dev', 'interaction'],
   render: () => (
     <PageStory visitor="Signed In" path="/settings?profile=self#profile" prepareFixture={recordSelfWrites} />
   ),

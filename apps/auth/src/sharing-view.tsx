@@ -1,4 +1,4 @@
-import { AccountDisclosure } from './private-account';
+import { identifierPreview } from '@rezics/ui/short-identifier';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { ArrowLeft, BookOpen, LockKeyhole, Mail, Share2, UserRound } from 'lucide-react';
@@ -105,7 +105,7 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
               <p role="status">{m.auth_inventory_loading()}</p>
             ) : view.kind === 'ready' ? (
               <>
-                <AccountDisclosure accountId={view.account_id} />
+                <PermissionAccount account={{ accountId: view.account_id, email: null }} />
                 {view.grants.length ? (
                   <ItemGroup aria-label={t.heading}>
                     {view.grants.map((grant) => (
@@ -274,6 +274,11 @@ function Grant({
   const trigger = useRef<HTMLElement | null>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const title = 'sharing-' + grant.client_id;
+  const reference = identifierPreview(
+    grant.client_id,
+    session.view.kind === 'ready' ? session.view.grants.map((row) => row.client_id) : [],
+  );
+  const subject = `${grant.name} · ${reference.text}`;
   const Title = account ? 'h4' : 'h2';
   const Subtitle = account ? 'h5' : 'h3';
   useLayoutEffect(() => {
@@ -292,6 +297,7 @@ function Grant({
           <div className="flex min-w-0 flex-wrap items-center gap-x-2">
             <Title
               id={title}
+              aria-label={subject}
               ref={summary}
               tabIndex={-1}
               className={authFocusClass + ' flex items-center gap-3 scroll-mt-8 font-semibold text-lg'}
@@ -299,12 +305,7 @@ function Grant({
               <AppMark id={grant.client_id} />
               <bdi dir="auto">{grant.name}</bdi>
             </Title>
-            <span id={title + '-client'}>
-              <ClientIdentifier
-                id={grant.client_id}
-                peers={session.view.kind === 'ready' ? session.view.grants.map((row) => row.client_id) : undefined}
-              />
-            </span>
+            <ClientIdentifier id={grant.client_id} preview={reference} />
           </div>
           <p className="text-sm">
             {t.until} <time dateTime={grant.expires_at}>{time.format(new Date(grant.expires_at))}</time>
@@ -324,7 +325,7 @@ function Grant({
                     <AuthButton
                       variant="outline"
                       size="sm"
-                      aria-describedby={title + ' ' + title + '-client'}
+                      aria-label={`${stopLabels[claim]} · ${subject}`}
                       disabled={!!review}
                       onClick={(event) => {
                         trigger.current = event.currentTarget;
@@ -340,7 +341,7 @@ function Grant({
           </ul>
           <AuthButton
             variant="outline"
-            aria-describedby={title + ' ' + title + '-client'}
+            aria-label={`${t.stopAll} · ${subject}`}
             className="mt-3 w-full sm:ms-auto sm:flex sm:w-fit"
             disabled={!!review}
             onClick={(event) => {
@@ -372,7 +373,11 @@ function Grant({
             <PermissionAccount account={account ?? { accountId: review.account_id, email: null }} />
             <p>{t.limits}</p>
             <AuthActions>
-              <AuthButton onClick={confirm} aria-describedby={title + ' ' + title + '-client ' + title + '-change'}>
+              <AuthButton
+                onClick={confirm}
+                aria-label={`${t.confirm} · ${subject}`}
+                aria-describedby={title + '-change'}
+              >
                 {t.confirm}
               </AuthButton>
               <AuthButton variant="outline" onClick={cancel}>

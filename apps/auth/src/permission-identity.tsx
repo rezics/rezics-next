@@ -1,17 +1,20 @@
 import { AuthIdentifier } from './auth-identifier';
+import type { ShortIdentifierProps } from '@rezics/ui/short-identifier';
 import { AccountIdentifier, PrivateAccount } from './private-account';
 import { m } from './paraglide/messages.js';
 
 export function ClientIdentifier({
   id,
   peers,
+  preview,
   full,
 }: {
   id: string;
   peers?: readonly string[] | undefined;
+  preview?: ShortIdentifierProps['preview'];
   full?: boolean;
 }) {
-  return <AuthIdentifier value={id} label={m.auth_owned_identifier()} peers={peers} full={full} />;
+  return <AuthIdentifier value={id} label={m.auth_owned_identifier()} peers={peers} preview={preview} full={full} />;
 }
 
 export type PermissionActor = { email: string | null; accountId: string };

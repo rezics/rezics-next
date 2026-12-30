@@ -117,7 +117,7 @@ test('expired approvals and mismatched acknowledgements require a new read witho
   }
 });
 
-test('paging rejects another account, unknown permissions and over-disclosing grant rows', async () => {
+test('same-name grants remain distinct and paging refuses another account or invalid disclosures', async () => {
   const grants = Array.from({ length: 20 }, (_, index) => ({
     ...grant,
     client_id: client_id.slice(0, -2) + String(index).padStart(2, '0'),
@@ -135,6 +135,16 @@ test('paging rejects another account, unknown permissions and over-disclosing gr
     return { ok: true, body: pages.shift() };
   };
   await render(<Sharing transport={transport} />);
+  const choices = [...host.querySelectorAll('button')].filter((control) => control.textContent === t.stopAll);
+  const labels = choices.map((control) => control.getAttribute('aria-label'));
+  expect(new Set(labels).size).toBe(grants.length);
+  const selected = choices.at(-1)!;
+  const reference = selected.closest('[role="listitem"]')!.querySelector('code')!.textContent!;
+  expect(labels.at(-1)).toContain(reference);
+  await tick(() => selected.click());
+  expect(button(t.confirm).getAttribute('aria-label')).toContain(reference);
+  await click(m.auth_inventory_cancel());
+  expect(document.activeElement).toBe(selected);
   await click(m.auth_inventory_next());
   expect(text()).toContain(t.stale);
   expect(text()).not.toContain('Private app');
