@@ -206,6 +206,80 @@ test('A failed native History dispatch rejects replay and foreign handles withou
   ]);
 });
 
+test('A fenced account home relinquishes the due head without a grant, then recovers after an independent account', async () => {
+  const first = newId(21032);
+  const second = newId(21048);
+  const firstJob = randomUUID();
+  const secondJob = randomUUID();
+  await createRealAccess(f.admin, { first, second }, []);
+  const registry = new HistoryRegistry();
+  const deps = { pool: f.pool, client, registry };
+  const { advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
+  const generation = (
+    await f.admin.query(
+      `INSERT INTO core.history_registry(singleton,digest,gaps) VALUES(true,$1,'[]')
+     ON CONFLICT(singleton) DO UPDATE SET digest=EXCLUDED.digest,generation=core.history_registry.generation+1
+     RETURNING generation::text`,
+      [registry.digest()],
+    )
+  ).rows[0]!.generation;
+  for (const [account, job] of [
+    [first, firstJob],
+    [second, secondJob],
+  ] as const) {
+    const route = routeOf(account)!;
+    await f.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
+      route,
+      account,
+    ]);
+    await runCommand(f.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) =>
+      noEffect(await admitSharedHistory(tx, account, job)),
+    );
+    await f.admin.query(
+      "UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3,next_run=CASE WHEN job_id=$4 THEN '-infinity'::timestamptz ELSE now() END WHERE job_id=$1",
+      [job, registry.digest(), generation, firstJob],
+    );
+  }
+  const home = partitionOf(routeOf(first)!);
+  await f.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [home]);
+  try {
+    expect(
+      await withSelectedHistoryOriginal(deps, async () => {
+        throw new Error('fenced home reached dispatch');
+      }),
+    ).toBeNull();
+    expect(
+      (
+        await f.admin.query(
+          `SELECT j.next_run>now() AS deferred,j.scan_partition,j.deferred_original,
+              EXISTS(SELECT FROM core.identity_history_original o WHERE o.job_id=j.job_id) AS granted
+       FROM core.preference_history_job j WHERE j.job_id=$1`,
+          [firstJob],
+        )
+      ).rows,
+    ).toEqual([{ deferred: true, scan_partition: 0, deferred_original: null, granted: false }]);
+    expect(
+      await withSelectedHistoryOriginal(deps, async (id) => {
+        expect(id).toBe(secondJob);
+        return advanceSharedHistory(deps, id);
+      }),
+    ).toEqual({ state: 'more', gap: null });
+  } finally {
+    await f.admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [home]);
+  }
+  await f.admin.query("UPDATE core.preference_history_job SET next_run='-infinity' WHERE job_id=$1", [firstJob]);
+  expect(
+    await withSelectedHistoryOriginal(deps, async (id) => {
+      expect(id).toBe(firstJob);
+      return advanceSharedHistory(deps, id);
+    }),
+  ).toEqual({ state: 'more', gap: null });
+  await f.admin.query("UPDATE core.preference_history_job SET next_run='infinity' WHERE job_id IN ($1,$2)", [
+    firstJob,
+    secondJob,
+  ]);
+});
+
 test('Actual native Context OLD NEW creator occurrence delivery enrolls genuine Source historical party before delivered state and leaves missing receiver pending with bounded restart and no artifact authority invention', async () => {
   const { resource, key, body } = await create();
   const contextKey = (
