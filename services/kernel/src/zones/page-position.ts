@@ -3,9 +3,10 @@ import { Type, type Static } from 'typebox';
 import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 
 const nullableText = Type.Union([Type.String(), Type.Null()]);
+const nameKey = Type.Tuple([nullableText, Type.String()]);
 const key = Type.Union([
   Type.Tuple([Type.String()]),
-  Type.Tuple([nullableText, Type.String()]),
+  nameKey,
   Type.Tuple([Type.Number(), nullableText, Type.String()]),
 ]);
 const candidate = Type.Object({ id: Type.String(), key, source: Type.Number() });
@@ -65,6 +66,7 @@ export function ZonePagePositionSchema() {
       book: Type.Optional(Type.Unknown()),
       reviews: Type.Optional(reviewWindow()),
       after: Type.Union([key, Type.Null()]),
+      editionAfter: Type.Optional(nameKey),
       rows: Type.Array(candidate),
       pending: Type.Optional(pending),
       discovery: Type.Optional(
@@ -88,6 +90,7 @@ export function ZonePagePositionSchema() {
           key: Type.String(),
           position: Type.Object({
             basis: Type.String(),
+            editionAfter: Type.Optional(nameKey),
             rows: Type.Array(Type.Object({ id: Type.String(), source: Type.Number() }), { maxItems: 100 }),
             exhausted: Type.Boolean(),
           }),

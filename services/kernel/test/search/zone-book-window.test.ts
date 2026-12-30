@@ -12,7 +12,7 @@ import { createSearchService, type SearchServiceOptions } from '../../src/search
 const pool = {
   connect: async () => ({
     release() {},
-    async query(statement: string | { name?: string }) {
+    async query(statement: string | { name?: string; text?: string }) {
       if (typeof statement !== 'string') {
         if (statement.name === 'search_single_type_publication_v1')
           return {
@@ -32,7 +32,7 @@ const pool = {
               },
             ],
           };
-        if (statement.name === 'semantic_terminal_book_population_v1')
+        if (statement.text?.startsWith('/* semantic.terminal-population */'))
           return { rows: [{ generation: '1' }], rowCount: 1 };
       }
       return { rows: [] };

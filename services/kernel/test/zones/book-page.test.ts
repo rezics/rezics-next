@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import { planReads, platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
 import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createReleasedDiscoveryFixture, discoveryKey } from '../support/released-discovery.ts';
@@ -146,6 +146,11 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
     await waitForBookRank(fixture, [edition.id], 'bf:Instance');
     const { sourceScheme, harem } = await fixture.classification();
     const input = createBody();
+    const editionPage = input.configuration.pages.find(({ route }) => route === 'editions')!;
+    const editionNode = [...walkStructuralContent(platformRegistry, editionPage.document.content)].find(
+      ({ props }) => props.id === 'editions',
+    )!;
+    editionNode.props.limit = 1;
     expect(input.configuration.scope).toEqual(['book/all', 'book/editions', 'book/before-2000']);
     await fixture.grant('editor', ['zone:create'], GLOBAL_CONTEXT);
     const created = await fixture.request('editor', 'POST', '/v1/zones', input, discoveryKey());
@@ -168,9 +173,9 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
     expect(closed.status).toBe(403);
     expect(closed.body.code).toBe('platform_closed');
     await fixture.setup.openFeatures(['zone_sources']);
-    async function read(body: typeof home & { selection?: unknown }) {
+    async function read(body: typeof home & { selection?: unknown }, cursor?: string) {
       const seen = new Set<string>();
-      let query = '';
+      let query = cursor ? '?cursor=' + encodeURIComponent(cursor) : '';
       for (;;) {
         const answer = await fixture.request('anonymous', 'POST', url + ':readPage' + query, body);
         expect(answer.headers.get('cache-control')).toBe('private, no-store');
@@ -228,12 +233,53 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
     expect(list(empty, 'works')).toMatchObject({ subjects: [], zoneStatistic: { count: 0, relation: 'exact' } });
 
     // The same visitor must be able to open the edition excluded from the Work list.
-    const editions = await read({ ...home, target: { route: 'editions' } });
+    const editionRequest = { ...home, target: { route: 'editions' } };
+    const editions = await read(editionRequest);
     const editionRead = list(editions, 'editions');
     expect(editionRead.subjects).toEqual([expect.objectContaining({ id: edition.id, type: 'bf:Instance' })]);
     expect(editionRead.next).toBeNull();
     expect(editionRead).toHaveProperty('zoneStatistic', { count: 1, relation: 'exact' });
     expect(editions.classifications).toBeUndefined();
+
+    // Split one tied NAME group across three windows. Reopening the middle
+    // one must preserve its successor and must never count just the last page.
+    const title = 'Book edition, pages are not work words';
+    const added = [
+      await fixture.createSubject('bf:Instance', title),
+      await fixture.createSubject('bf:Instance', title),
+    ];
+    await fixture.catchUp(added);
+    const ordered = [edition, ...added].map(({ id }) => id).sort();
+    await waitForBookRank(fixture, ordered, 'bf:Instance');
+    let cursor: string | undefined;
+    for (const [index, expected] of ordered.entries()) {
+      const window = list(await read(editionRequest, cursor), 'editions');
+      expect(window.subjects.map(({ id }) => id)).toEqual([expected]);
+      expect(window).not.toHaveProperty('zoneStatistic');
+      if (index === 1) {
+        const replay = list(await read(editionRequest, cursor), 'editions');
+        expect(replay).toEqual(window);
+      }
+      if (index < ordered.length - 1) {
+        expect(window.next).toEqual(expect.any(String));
+        cursor = window.next!;
+      } else expect(window.next).toBeNull();
+    }
+
+    // An insertion before the retained opening leaves its entire suffix unchanged.
+    // Only a publication-bound replay can distinguish this from the original list.
+    const earlier = await fixture.createSubject('bf:Instance', 'An earlier printing');
+    await fixture.catchUp([earlier]);
+    await waitForBookRank(fixture, [earlier.id, ...ordered], 'bf:Instance');
+    const stale = await fixture.request(
+      'anonymous',
+      'POST',
+      url + ':readPage?cursor=' + encodeURIComponent(cursor!),
+      editionRequest,
+    );
+    expect(stale.status, JSON.stringify(stale.body)).toBe(409);
+    expect(stale.body).toMatchObject({ code: 'stale_cursor' });
+    expect(stale.body).not.toHaveProperty('reads');
   } finally {
     await fixture.close();
   }

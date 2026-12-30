@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { ScopeNameSortTuple } from '../search/scope-source.ts';
 import {
   compareZoneKeys,
   zoneUnavailable,
@@ -16,12 +17,14 @@ type Discovery = { next: number; rows: ZoneCandidate[]; covered: ZoneKey | null;
 export type ZoneUnionPosition = {
   basis: string;
   after: ZoneKey | null;
+  /** Opening tuple for a retained Edition range. The settled frontier may already be at its end. */
+  editionAfter?: ScopeNameSortTuple;
   rows: ZoneCandidate[];
   pending?: ZonePending;
   discovery?: Discovery;
   exhausted: boolean;
 };
-export type ZoneReplayPosition = Pick<ZoneUnionPosition, 'basis' | 'pending' | 'exhausted'> & {
+export type ZoneReplayPosition = Pick<ZoneUnionPosition, 'basis' | 'pending' | 'exhausted' | 'editionAfter'> & {
   rows: Pick<ZoneCandidate, 'id' | 'source'>[];
 };
 export const initialUnionPosition = (basis: string): ZoneUnionPosition => ({

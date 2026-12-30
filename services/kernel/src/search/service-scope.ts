@@ -3,6 +3,7 @@ import type { LeafOptions } from '../semantic/scope-leaf-evidence.ts';
 import { createSearchScopeSource } from './scope-source.ts';
 import type { SearchServiceContract, SearchServiceOptions } from './service-contract.ts';
 import type { WorkAllowance } from './scope-execution.ts';
+import type { ScopeNameSortTuple } from './scope-ordered.ts';
 import { readZoneBookWindow, type CompleteBookWindow } from './zone-book-window.ts';
 import type { RealmSubjectSource } from '../content/index.ts';
 import type { SearchLibraryScopePort } from './library-scope-port.ts';
@@ -31,7 +32,7 @@ export function registerSearchScopeRuntime(service: SearchService, runtime: Boun
   runtimes.set(service, runtime);
 }
 
-/** Only the constructor's installed public runtime can admit a complete Zone window. */
+/** Only the installed public runtime can admit an exhaustive Book set or a published Edition range. */
 export async function readCompleteBookWindow(
   service: SearchService,
   options: LeafOptions,
@@ -39,10 +40,11 @@ export async function readCompleteBookWindow(
   pageSize: number,
   allowance: WorkAllowance,
   type: 'schema:Book' | 'bf:Instance' = 'schema:Book',
+  after?: ScopeNameSortTuple | null,
 ): Promise<CompleteBookWindow> {
   const runtime = runtimes.get(service);
   if (!runtime) throw new SearchOperationError('index_not_ready');
-  return readZoneBookWindow(runtime, options, releaseDigest, pageSize, allowance, type);
+  return readZoneBookWindow(runtime, options, releaseDigest, pageSize, allowance, type, after);
 }
 
 /**

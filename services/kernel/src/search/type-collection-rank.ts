@@ -9,11 +9,17 @@ import freshnessSql from './freshness.sql';
 import { freshnessAt } from './freshness.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import type { SearchHit } from './query.ts';
-import { compareScopeOrderedTuple, scopeOrderedNameKey, type ScopeCollectionsSortTuple } from './scope-ordered.ts';
+import {
+  compareScopeOrderedTuple,
+  scopeOrderedNameKey,
+  type ScopeCollectionsSortTuple,
+  type ScopeNameSortTuple,
+} from './scope-ordered.ts';
 import afterSql from './type-collection-rank-after.sql';
 import cutSql from './type-collection-rank-cut.sql';
 import firstSql from './type-collection-rank-first.sql';
 import bookPreview from './type-book-preview.sql';
+import editionNames from './type-edition-name.sql';
 
 export type TypeCollectionRankCut = Readonly<{
   physicalTarget: string;
@@ -93,8 +99,8 @@ function rankedHit(physicalTarget: string, row: RankKey): RankedHit {
   };
 }
 
-/** Only an exhausted first window can witness a whole type. The caller retains this
- * snapshot for the matching Subject anchors and independent identity mappings. */
+/** A closed Book population or an exact Edition NAME range including its lookahead.
+ * Both share the writer's publication, Subject anchors and identity snapshot. */
 export async function readSingleTypePublication(
   client: PoolClient,
   target: string,
@@ -102,11 +108,15 @@ export async function readSingleTypePublication(
   consumer: string,
   type: string,
   limit: number,
+  editionAfter?: ScopeNameSortTuple | null,
 ) {
+  const byName = editionAfter !== undefined;
   if (
     !Number.isSafeInteger(limit) ||
     limit < 1 ||
     limit > 100 ||
+    (byName && type !== 'bf:Instance') ||
+    (editionAfter && routeOf(editionAfter[1]) === null) ||
     !storedIdentifier(type, 512) ||
     !storedIdentifier(target, 255) ||
     !storedIdentifier(incarnation, 128)
@@ -115,8 +125,22 @@ export async function readSingleTypePublication(
   const values: unknown[] = [];
   const cut = cutSql['~standard'].query;
   const first = firstSql['~standard'].query;
+  const names = editionNames['~standard'].query;
   const publication = appendSql(values, cut.text, cut.encode({ target, incarnation, types: [type] }));
-  const members = appendSql(values, first.text, first.encode({ target, incarnation, type, size: limit + 1 }));
+  // A stored key always starts with s or z. Empty bytes precede even the empty name.
+  const members = byName
+    ? appendSql(
+        values,
+        names.text,
+        names.encode({
+          target,
+          incarnation,
+          name_hex: editionAfter ? scopeOrderedNameKey(editionAfter[0]).toString('hex') : '',
+          subject: editionAfter?.[1] ?? '00000000-0000-0000-0000-000000000000',
+          size: limit + 1,
+        }),
+      )
+    : appendSql(values, first.text, first.encode({ target, incarnation, type, size: limit + 1 }));
   const current = freshnessSql['~standard'].query;
   const freshness = appendSql(values, current.text, current.encode({ consumer }));
   const allocation = appendSql(values, '(0,$1::text,$2::text)', [target, incarnation]);
@@ -136,14 +160,15 @@ export async function readSingleTypePublication(
       home: number | null;
       epoch: number | null;
       position: string | null;
-    } & (RankKey | { id: null })
+    } & ((Omit<RankKey, 'name_key'> & { name_hex: string }) | { id: null })
   >({
-    name: 'search_single_type_publication_v1',
+    name: byName ? 'search_edition_name_publication_v1' : 'search_single_type_publication_v1',
     text: `WITH publication AS MATERIALIZED (${statement(publication)}),
       members AS MATERIALIZED (
         SELECT k.* FROM (${statement(members)}) k WHERE EXISTS (SELECT FROM publication WHERE ready)
       )
-      SELECT p.ready,p.revision,j.job,a.digest,a.head,g.last_value,g.is_called,f.now,f.behind,f.oldest,m.*,
+      SELECT p.ready,p.revision,j.job,a.digest,a.head,g.last_value,g.is_called,f.now,f.behind,f.oldest,
+        m.id,m.count_key,encode(m.name_key,'hex') AS name_hex,m.security_revision,
         h.partition_no AS home,h.epoch,h.position::text AS position
       FROM publication p CROSS JOIN (${statement(routeZeroReleasePointer())}) a
       CROSS JOIN (${readSearchCanonicalGenerationSql}) g
@@ -160,12 +185,12 @@ export async function readSingleTypePublication(
         SELECT partition_no,epoch,position FROM core.partition
         WHERE partition_no=((get_byte(uuid_send(m.id::uuid),10)*256+get_byte(uuid_send(m.id::uuid),11)) >> 4)
           AND write_state='active' AND moved_to IS NULL LIMIT 1
-      ) h ON true`,
+      ) h ON true${byName ? ' ORDER BY m.name_key,m.id::uuid' : ''}`,
     values,
   });
   const header = rows[0];
   if (!header?.ready) return;
-  if (rows.length > limit) return { exhausted: false as const, examined: rows.length };
+  if (!byName && rows.length > limit) return { examined: rows.length, hits: undefined };
   const freshnessCut = freshnessAt(header.now, header.behind, header.oldest);
   if (
     !header.job ||
@@ -177,7 +202,12 @@ export async function readSingleTypePublication(
   const hits: RankedHit[] = [];
   for (const row of rows) {
     if (row.id === null) continue;
-    const hit = rankedHit(target, row);
+    // Keep binary keys in their wire hex representation until after the SQL
+    // receipt. A Buffer would account every octet as an object property.
+    const hit = rankedHit(target, { ...row, name_key: Buffer.from(row.name_hex, 'hex') });
+    const previous = hits.at(-1)?.sort ?? editionAfter;
+    if (byName && previous && compareScopeOrderedTuple('name', previous, hit.sort) >= 0)
+      throw new SearchOperationError('semantic_not_ready');
     if (row.home !== hit.partition || row.epoch === null || row.position === null)
       throw new SearchOperationError('semantic_not_ready');
     positions.set(hit.partition, { epoch: row.epoch, position: BigInt(row.position) });
@@ -186,7 +216,7 @@ export async function readSingleTypePublication(
   return {
     hits,
     positions,
-    exhausted: true as const,
+    exhausted: hits.length <= limit,
     examined: hits.length,
     cut: {
       target,

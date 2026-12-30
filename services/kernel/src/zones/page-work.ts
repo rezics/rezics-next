@@ -150,7 +150,7 @@ export async function zonePageWork(deps: { pool: Pool; tokens: KeyRing; clock: (
         return null;
       }
       const next = following ? await token() : null;
-      const { basis, rows, exhausted } = read;
+      const { basis, rows, exhausted, editionAfter } = read;
       await store({
         // Reopening the terminal window still needs the companion reads' locators for fresh disclosure.
         reads:
@@ -159,7 +159,12 @@ export async function zonePageWork(deps: { pool: Pool; tokens: KeyRing; clock: (
         replay: {
           locator: anchor,
           key,
-          position: { basis, rows: rows.map(({ id, source }) => ({ id, source })), exhausted },
+          position: {
+            basis,
+            rows: rows.map(({ id, source }) => ({ id, source })),
+            exhausted,
+            ...(editionAfter ? { editionAfter } : {}),
+          },
           next,
         },
       });
