@@ -73,6 +73,7 @@ A direct lookup by account can separately report that there is no existing conve
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/messages.tsx | distinguish incoming and outgoing requests without revealing private messages | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#Inbox |
+| apps/web/src/routes/messages.tsx | read a peer's disclosed online and typing status | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#Typing |
 | apps/web/src/routes/messages.tsx | start a new message from an empty inbox | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#Empty |
 | apps/web/src/routes/messages.tsx | retry a failed inbox read | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#RecoverInbox |
 | apps/web/src/routes/messages.tsx | distinguish two handles, return to the filtered row and resume the writable draft | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#SameNameContacts |
@@ -121,6 +122,8 @@ with a synthetic mention ID. Its thread and posts fixtures lack a matching readi
 | --- | --- | --- | --- |
 | apps/web/src/routes/threads/$id_.$slug.tsx | read a public discussion | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#SignedOutDiscussion |
 | apps/web/src/routes/threads/$id_.$slug.tsx | read the opening and replies with personal controls | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#PopulatedDiscussion |
+| apps/web/src/routes/threads/$id_.$slug.tsx | see a reader count and people editing or replying to individual Posts | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#LiveDiscussion |
+| apps/web/src/routes/threads/$id_.$slug.tsx | keep typing when a new reply becomes available | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#NewReplyDuringDraft |
 | apps/web/src/routes/threads/$id_.$slug.tsx | choose a parent post before signing in | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReplyFromGuest |
 | apps/web/src/routes/threads/$id_.$slug.tsx | resume at that parent with the editor focused | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReplyAfterSignIn |
 | apps/web/src/routes/threads/$id_.$slug.tsx | read an opening with spoilers and no replies | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReadingSpoilers |

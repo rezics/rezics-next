@@ -985,6 +985,9 @@ const follows = new Set<string>();
 const profiles = authors.slice(1).map((author, index) => ({
   ...author,
   state: 'active',
+  kind: 'actor',
+  automated: false,
+  operatorId: null,
   subject: { id: id(40 + index), label: author.displayName, type: 'schema:Person' },
 }));
 

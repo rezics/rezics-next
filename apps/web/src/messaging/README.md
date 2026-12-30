@@ -17,6 +17,12 @@ at most 512 missed messages and reloads its current view after a reset or a long
 history refreshes that range in place. Only the newest page can advance the viewer's private read marker
 when its latest message becomes visible in the foreground.
 
+The [active conversation](thread.tsx) uses its exact membership to show who is typing.
+Direct conversations also show the peer’s disclosed online or recently active status.
+Typing begins on a nonempty user edit and ends on clearing, sending, inactivity or a membership change.
+Restoring a draft emits no activity. These indicators carry no message body and have no effect on
+delivery or read markers. The sender controls sharing from [Privacy](../settings/privacy.md#online-status-and-activity).
+
 ### Cost of paging and reconnect
 
 The conversation directory and message history each keep four native pages, at most 80 conversations

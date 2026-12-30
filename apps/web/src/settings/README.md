@@ -14,6 +14,7 @@ to retire stale private reads without loading the Settings shell.
 | Find a section, switch panels or leave safely | [Navigation and recovery](navigation.md) | [Finder](section-finder.tsx), [draft state](settings-draft-state.ts) |
 | Change a public profile, avatar or activity setting | [Profile and public view](profile.md) | [Profile model](profile-model.ts), [avatar](profile-avatar.tsx) |
 | Request verification or representation | [Applications](verification.md) | [Verification](verification.tsx), [recovery](verification-recovery.ts) |
+| Control online status, activity indicators or anonymous counts | [Presence privacy](privacy.md#online-status-and-activity) | [Account controls](../accounts/presence.tsx), [Presence](../presence/index.ts) |
 | Set Collection visibility, Shelf defaults or Reading preferences | [Privacy and reading](privacy.md) | [Library adapter](adapters/library.ts), [preferences](reading-preferences.ts) |
 | Follow a notice, change delivery or remove a watch | [Notifications and subscriptions](notifications.md) | [Notifications](notifications.tsx), [watches](watches.tsx) |
 | Manage accounts, reach Auth or sign out | [Account safety](account-safety.md) | [Account controls](account-safety.tsx), [Accounts adapter](adapters/accounts.ts) |

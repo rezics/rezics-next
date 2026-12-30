@@ -6,6 +6,7 @@ import { ProfileCard, type ProfileCardProps } from '../accounts/preview/profile-
 import { readProfilePreview } from '../accounts/preview/read';
 import { useProfileArtwork } from '../accounts/preview/artwork';
 import { isCanonicalPublicHandle } from '../accounts/public-profile/handle';
+import { AccountPresence } from '../presence/indicators';
 
 type Props = ProfileCardProps & { handle: string; beside?: boolean; previewOnTouch?: boolean };
 
@@ -53,6 +54,9 @@ function AccountCard({ handle, ...props }: Props) {
       {...props}
       action={action}
       subtitle={'@' + handle}
+      status={
+        account && !account.organization && !account.automated ? <AccountPresence accountId={account.id} /> : null
+      }
       avatar={account?.avatar ?? props.avatar ?? art.avatar}
       banner={art.banner}
       bio={account?.bio ?? props.bio}

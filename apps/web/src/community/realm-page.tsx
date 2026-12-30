@@ -7,6 +7,7 @@ import type { MenuEntry } from '@rezics/ui/menu';
 import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
+import { RealmPresence } from '../presence/indicators';
 import { DiscussionReturn } from './realm-discussion-return';
 import { RealmMembership, useRealmMembershipCheck, type RealmMembershipCheck } from './realm-membership';
 import { realmDiscussionAccess, RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
@@ -865,6 +866,11 @@ function RealmHome({
         {showCommunity ? (
           <RealmHomeHeader
             realm={page.realm}
+            presence={
+              viewer && currentReader && readable && !frozen && !orphaned ? (
+                <RealmPresence realmId={page.realm.id} />
+              ) : null
+            }
             participation={participation}
             management={management}
             showDetails={!showViews}

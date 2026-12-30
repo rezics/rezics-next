@@ -155,6 +155,7 @@ export function ConversationBranches({
   commentHeader?: (firstAnchor?: string) => ReactNode;
   replyComposer?: {
     parentId: string | null;
+    activity?: ReactNode;
     docked: boolean;
     trigger: ReactNode;
     editor: ReactNode;
@@ -671,6 +672,7 @@ export function ConversationBranches({
     ) : null;
   const header = (
     <div className="conversation-tools min-w-0">
+      {replyComposer?.activity}
       {inlineTarget ? (
         trigger || receipt ? (
           <div data-reply-entry={trigger && !receipt ? '' : undefined} className="min-w-0">

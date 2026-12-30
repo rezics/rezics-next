@@ -14,6 +14,7 @@ export type ProfileCardProps = {
   href: string;
   link?: PageLink;
   subtitle?: string | undefined;
+  status?: ReactNode;
   verifiedAs?: string | undefined;
   organization?: boolean;
   bio?: string | null | undefined;
@@ -34,6 +35,7 @@ export function ProfileCard({
   href,
   link: Link = PlainLink,
   subtitle,
+  status,
   verifiedAs,
   organization,
   bio,
@@ -125,7 +127,10 @@ export function ProfileCard({
               aria-label={m.public_account_verified({ name: verifiedAs })}
             />
           )}
-          {subtitle && subtitle !== name && <bdi className="mt-0.5 block text-muted-foreground">{subtitle}</bdi>}
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-muted-foreground empty:hidden">
+            {subtitle && subtitle !== name && <bdi>{subtitle}</bdi>}
+            {status}
+          </div>
         </div>
         {bio?.trim() && (
           <p

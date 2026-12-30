@@ -14,6 +14,7 @@ import { messagingSearch } from '../../../messaging/address';
 import type { Conversation, Message, MessagingPort, Recipient } from '../../../messaging/model';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { MessagingWorkspace } from '../../../messaging/page';
+import { PresencePreview } from '../../../presence';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 
@@ -58,6 +59,7 @@ const incomingId = '01930000-0000-7002-8000-000000000001';
 const outgoingId = '01930000-0000-7002-8000-000000000002';
 const groupId = '01930000-0000-7002-8000-000000000003';
 const directId = '01930000-0000-7002-8000-000000000004';
+const directMembership = '01930000-0000-7003-8000-000000000004';
 const archivedId = '01930000-0000-7002-8000-000000000005';
 const withdrawnId = '01930000-0000-7002-8000-000000000006';
 const directDestinations = new Map([
@@ -194,7 +196,7 @@ function fixture(scenario: Scenario): MessagingPort {
           },
           {
             id: directId,
-            membershipId: '01930000-0000-7003-8000-000000000004',
+            membershipId: directMembership,
             canSend: true,
             canReadHistory: true,
             kind: 'direct',
@@ -576,6 +578,22 @@ function MessagingExample({ path, scenario }: { path: string; scenario: Scenario
     </QueryClientProvider>
   );
 }
+
+export const Typing: Story = {
+  render: () => (
+    <PresencePreview
+      entries={[
+        { topic: { kind: 'account', accountId: sonja.accountId }, value: { users: [], online: true } },
+        {
+          topic: { kind: 'conversation.typing', conversationId: directId, membershipId: directMembership },
+          value: { users: [sonja] },
+        },
+      ]}
+    >
+      <MessagingExample path={`/messages/${directId}`} scenario="populated" />
+    </PresencePreview>
+  ),
+};
 
 export const Inbox: Story = {
   render: () => <MessagingExample path="/messages" scenario="populated" />,
