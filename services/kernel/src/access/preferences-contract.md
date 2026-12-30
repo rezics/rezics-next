@@ -9,6 +9,11 @@ Access stores one optional `account_preferences` row on the account's route and 
 `{ "spoilerLevel": 0, "suitability": "blur", "shelf": {}, "editor": {}, "sidebar": null, "notifications": { "reply": true, "mention": true, "thread_watch": true, "answer_change": false, "status_change": false, "publication_activity": true, "discussion_view": true, "geo_subscription": true }, "version": 0 }`.
 Anonymous viewers use these defaults locally.
 
+[Presence preferences](../presence/preferences.ts) have a separate private revision on the same row.
+Each editor starts at version zero and advances only its own revision. A stale write fails with
+`conflict`. The account deletion barrier erases both sets together. Presence stores no heartbeat,
+location or last-seen time on the account. Its settings are absent from ordinary preference responses.
+
 [Application Data](../application-data/README.md) owns portable Launcher settings and its other private
 records. Each record has its own revision and uses dedicated application permissions.
 

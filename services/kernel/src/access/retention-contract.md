@@ -100,8 +100,10 @@ introduces no separate approval history or owner store.
   the venue and clears its owner, active round and next evaluation time. Venue descriptions, Subject links and
   aggregate attempt snapshots remain without the account key.
   Author-supplied text can still identify an organizer. No text purge deadline is enforced.
-- `access.account_preferences`, owner: [the barrier](lifecycle-fence.sql) deletes private spoiler, suitability, shelf,
-  editor, sidebar, notification and version data with the tombstone. Fencing without tombstone preserves the row.
+- [The barrier](lifecycle-fence.sql) deletes the owner's `access.account_preferences` row with the tombstone.
+  This erases spoiler, suitability, shelf, editor, sidebar, notification and Presence settings, including the
+  owner's hidden account IDs and both versions. Fencing without tombstone preserves the row. Other accounts'
+  private lists retain their own choices.
 - `access.agent_page`, verified account: [account-agent effects](account-agent-effect.ts) wait for reversal/unmerge
   and label synchronization; [reversal](agent-verification.ts) removes the exact receipt-bound pointer. The
   [schema](../../db/access/schema.sql) has no account reverse index or general stale-pointer erasure sweep.
