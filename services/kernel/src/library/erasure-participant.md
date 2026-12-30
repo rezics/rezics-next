@@ -110,12 +110,18 @@ A remote Collection target requires its exact [History disposition](collection-b
 The target writer holds the initiating account even on an early conflict or refusal that creates a receipt.
 A missing binding, source mismatch or unresolved disposition leaves the manifest and its owner probe outstanding.
 
-A command reads up to 100 indexed raw keys before filtering. It prepares at most 100 bounded receipt
-locators outside the source checkout and revalidates them with the locked manifest. Each receipt is
-at most 2 KiB and the continuation contains only a UUID and an ordinal. A pass costs one visit per
-target and per operation plus the exact History lookups. Retrying unresolved work requires another
-pass over the remaining rows. The [held-window case](../../test/library/collection-bulk-erasure-custody.test.ts)
-keeps 100 unresolved targets while a later operation and its header retire.
+A command reads up to 100 indexed raw keys before filtering. One batch read checks the distinct
+destination partitions for those keys. Missing, fenced and moved destinations wait for a later pass.
+If a destination moves or fences during settlement, skip the remaining targets for that partition
+on this page. Other failures propagate. Routing cannot prove the absence of a receipt.
+
+History prepares at most 100 receipt dispositions outside the source checkout and revalidates them
+with the locked manifest. Each receipt locator is at most 2 KiB and the continuation contains only
+a UUID and an ordinal. A pass costs one visit per target and per operation plus the exact History
+lookups. Retrying unresolved work requires another pass over the remaining rows.
+The [held-window case](../../test/library/collection-bulk-erasure-custody.test.ts) keeps 101 remote
+targets while a later local operation and its header retire. An unused remote preview retires only
+when its destination recovers and History proves the receipt absent.
 
 ## Applied stores and exact producer gaps
 

@@ -1,118 +1,128 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { newId } from '../../src/route/route.ts';
-import bulkTarget from '../../src/library/erasure-owned-bulk-target.sql';
-import bulkOperation from '../../src/library/erasure-owned-bulk-operation.sql';
-import { bulkErasurePosition } from '../../src/library/collection-bulk-history-consumer.ts';
+import { registerLibraryBulkReceiptConsumer } from '../../src/history/adapters/composition.ts';
+import { HistoryRegistry } from '../../src/history/contract/index.ts';
+import { confirmCollectionBulk, previewCollectionBulk } from '../../src/library/collection-bulk-store.ts';
+import { purgeOwnedGraphPage } from '../../src/library/erasure-owned-graph.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
 let db: GrowthDatabase;
 beforeAll(async () => {
+  registerLibraryBulkReceiptConsumer({ history: new HistoryRegistry() });
   db = await openGrowthDatabase();
 });
 afterAll(async () => {
   await db?.close();
 });
 
-test('unrelated local bulk cleanup advances while a remote receipt waits for History custody', async () => {
+test('a moved remote window and a fenced preview let local cleanup advance without releasing either manifest', async () => {
   const route = 0x1300;
   const accountId = newId(route);
-  const [remoteOperationId, localOperationId] = [newId(route), newId(route)].sort() as [string, string];
-  const localSubjectId = newId(route);
-  const remoteSubjectId = newId(route);
-  const remoteCollectionId = newId(0x2500);
-  const now = new Date();
-  const expiration = new Date(now.getTime() + 86_400_000);
-  const resultsExpiration = new Date(expiration.getTime() + 86_400_000);
-
-  for (const [operationId, request] of [
-    [localOperationId, { action: 'set_status', state: 'completed', selection: { kind: 'explicit' } }],
-    [
-      remoteOperationId,
-      { action: 'add_to_collection', collectionId: remoteCollectionId, selection: { kind: 'explicit' } },
-    ],
-  ] as const) {
-    await db.admin.query(
-      `INSERT INTO library.bulk_operation
-        (route,operation_id,account_id,request,initiator,creation_receipt,source_digest,target_count,phase,
-         admitted_at,expires_at,results_expire_at)
-       VALUES($1,$2,$3,$4::jsonb,'{}','{}',$5,$9,'applying',$6,$7,$8)`,
-      [
-        route,
-        operationId,
-        accountId,
-        JSON.stringify(request),
-        'ef'.repeat(32),
-        now,
-        expiration,
-        resultsExpiration,
-        operationId === remoteOperationId ? 100 : 1,
-      ],
-    );
-  }
-  for (const [operationId, ordinal, subjectId, target] of [
-    [localOperationId, 0, localSubjectId, { kind: 'subject' }],
-    [remoteOperationId, 0, remoteSubjectId, { kind: 'subject', collectionId: remoteCollectionId }],
-  ] as const) {
-    await db.admin.query(
-      `INSERT INTO library.bulk_target
-        (route,operation_id,ordinal,account_id,subject_id,target_kind,target,source_digest,receipt,
-         created_transaction_id,state,chunk_index)
-       VALUES($1,$2,$3,$4,$5,'subject',$6::jsonb,$7,$8::jsonb,$9,'pending',0)`,
-      [
-        route,
-        operationId,
-        ordinal,
-        accountId,
-        subjectId,
-        JSON.stringify(target),
-        'ef'.repeat(32),
-        JSON.stringify({
-          partition: 0x250,
+  const [moved, local, fenced] = [newId(route), newId(route), newId(route)].sort() as [string, string, string];
+  const movedRoute = 0x2500;
+  const fencedRoute = 0x2510;
+  const tx = await db.admin.connect();
+  try {
+    await tx.query('BEGIN');
+    for (const [operationId, collectionId, count] of [
+      [moved, newId(movedRoute), 101],
+      [local, null, 1],
+      [fenced, newId(fencedRoute), 1],
+    ] as const) {
+      const input = { route, accountId, operationId, now: new Date().toISOString() };
+      const transactionId = newId(route);
+      const commandKind = 'library.collectionBulk.preview';
+      const digest = 'a'.repeat(64);
+      await previewCollectionBulk(tx, {
+        ...input,
+        transactionId,
+        request: collectionId
+          ? { action: 'add_to_collection', collectionId, selection: { kind: 'explicit' } }
+          : { action: 'set_status', state: 'completed', selection: { kind: 'explicit' } },
+        targets: Array.from({ length: count }, () => ({
+          kind: 'subject' as const,
+          subjectId: newId(route),
+          requestedSubjectId: null,
+          expected: { kind: 'absent' as const, slotGeneration: '0' },
+          ...(collectionId ? { collectionId } : {}),
+        })),
+        initiator: {
+          operation: { route, id: operationId, sourceId: operationId, kind: 'library.collectionBulk.operation' },
+          actor: { kind: 'account', accountId, clientId: 'test', scopes: [], requestedBy: null, authnEpoch: 1 },
+          initiatorAccountId: accountId,
+          recordedTransactionId: transactionId,
+          sourceDigest: digest,
+          originalDelegation: null,
+          originalAccount: { minimumAuthnEpoch: '1', operatorAccountId: null },
+          creation: {
+            commandKind,
+            idempotencyKey: operationId,
+            requestDigest: digest,
+            target: { route, id: accountId },
+          },
+        },
+        creationReceipt: {
+          partition: partitionOf(route),
           principalKind: 'account',
           principalId: accountId,
-          commandKind: 'library.collectionBulk.target',
-          key: `${operationId}:0`,
-          digest: 'cd'.repeat(32),
-        }),
-        newId(route),
-      ],
+          commandKind,
+          key: operationId,
+          digest,
+        },
+      });
+      if (operationId !== fenced) await confirmCollectionBulk(tx, input);
+    }
+    await tx.query(
+      `INSERT INTO access.account(route,account_id,kind,state,authn_fenced,transaction_id)
+       VALUES($1,$2,'actor','deleted',true,$2)`,
+      [route, accountId],
+    );
+    await tx.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [route, accountId]);
+    await tx.query('COMMIT');
+  } catch (error) {
+    await tx.query('ROLLBACK');
+    throw error;
+  } finally {
+    tx.release();
+  }
+
+  let segment = 0;
+  const page = (kind: 'bulk_target' | 'bulk_operation', after: string | null = null) =>
+    purgeOwnedGraphPage(db.pool, { accountId, kind, after, parent: null, ordinal: 0, segment: segment++ });
+  const remaining = async () =>
+    (
+      await db.admin.query(
+        `SELECT o.operation_id, count(t.ordinal)::int AS targets FROM library.bulk_operation o
+       LEFT JOIN library.bulk_target t USING (route,account_id,operation_id)
+     WHERE o.route=$1 AND o.account_id=$2 GROUP BY o.operation_id ORDER BY o.operation_id`,
+        [route, accountId],
+      )
+    ).rows;
+
+  const cursor = `${moved}:99`;
+  try {
+    await db.admin.query("UPDATE core.partition SET write_state='moved',moved_to='other' WHERE partition_no=$1", [
+      partitionOf(movedRoute),
+    ]);
+    await db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [
+      partitionOf(fencedRoute),
+    ]);
+    expect(await page('bulk_target')).toMatchObject({ removed: 0, blocked: true, bulkAfter: cursor });
+    expect(await page('bulk_target', cursor)).toMatchObject({ removed: 1, blocked: true });
+    expect(await page('bulk_operation')).toMatchObject({ removed: 1, blocked: true });
+    expect(await remaining()).toEqual([
+      { operation_id: moved, targets: 101 },
+      { operation_id: fenced, targets: 1 },
+    ]);
+  } finally {
+    await db.admin.query(
+      "UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=ANY($1::integer[])",
+      [[partitionOf(movedRoute), partitionOf(fencedRoute)]],
     );
   }
 
-  await db.admin.query(
-    `INSERT INTO library.bulk_target
-      (route,operation_id,ordinal,account_id,subject_id,target_kind,target,source_digest,receipt,
-       created_transaction_id,state,chunk_index)
-     SELECT t.route,t.operation_id,i,t.account_id,ids[i],t.target_kind,t.target,t.source_digest,
-       jsonb_set(t.receipt,'{key}',to_jsonb(t.operation_id::text||':'||i::text)),t.created_transaction_id,t.state,0
-     FROM library.bulk_target t CROSS JOIN (SELECT $3::uuid[] AS ids) input CROSS JOIN generate_series(1,99) i
-     WHERE t.route=$1 AND t.operation_id=$2 AND t.ordinal=0`,
-    [route, remoteOperationId, Array.from({ length: 99 }, () => newId(route))],
-  );
-  const first = bulkErasurePosition(route, null);
-  const input = { route, account_id: accountId, settled: '[]' };
-  const held = await bulkTarget.run(db.pool, { ...input, ...first });
-  expect(held).toHaveLength(100);
-  expect(held.every((row) => !row.removed)).toBeTrue();
-  const end = held.at(-1)!;
-  expect(end).toMatchObject({ operationId: remoteOperationId, ordinal: '99' });
-  const local = await bulkTarget.run(db.pool, {
-    ...input,
-    ...bulkErasurePosition(route, `${end.operationId}:${end.ordinal}`),
-  });
-  expect(local).toEqual([{ operationId: localOperationId, ordinal: '0', removed: true }]);
-  expect(
-    await bulkOperation.run(db.pool, { route, account_id: accountId, after_operation: first.after_operation }),
-  ).toEqual([
-    { operationId: remoteOperationId, removed: false },
-    { operationId: localOperationId, removed: true },
-  ]);
-  expect(
-    (
-      await db.admin.query(
-        'SELECT ordinal FROM library.bulk_target WHERE route=$1 AND account_id=$2 AND operation_id=$3 ORDER BY ordinal',
-        [route, accountId, remoteOperationId],
-      )
-    ).rows,
-  ).toHaveLength(100);
+  // The unused preview can now prove absence. Confirmed remote targets still need their receipts.
+  expect(await page('bulk_target', cursor)).toMatchObject({ removed: 1, blocked: true });
+  expect(await page('bulk_operation')).toMatchObject({ removed: 1, blocked: true });
+  expect(await remaining()).toEqual([{ operation_id: moved, targets: 101 }]);
 });

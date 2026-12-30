@@ -1,14 +1,18 @@
 import type { Pool } from 'pg';
-import type { CommandTransaction } from '../command/command.ts';
+import { CommandUnavailableError, type CommandTransaction } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import {
   settleLibraryBulkReceiptDisposition,
   verifyLibraryBulkReceiptDisposition,
 } from '../history/application/index.ts';
-import type { LibraryBulkReceiptBinding, LibraryBulkReceiptDisposition } from '../history/contract/index.ts';
-import { routeOf } from '../route/route.ts';
+import type {
+  LibraryBulkReceiptBinding,
+  LibraryBulkReceiptDisposition,
+  LibraryBulkReceiptLocator,
+} from '../history/contract/index.ts';
+import { readPartitions } from '../partition/partition.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import candidates from './erasure-bulk-candidates.sql';
-import type { LibraryBulkReceiptLocator } from '../history/contract/index.ts';
 
 export type CollectionBulkHistoryDisposition = Readonly<{
   binding: LibraryBulkReceiptBinding;
@@ -42,21 +46,53 @@ export async function prepareCollectionBulkHistoryDispositions(
   const rows = await withConnection(pool, (client) =>
     candidates.run(client, { route, account_id: accountId, ...bulkErasurePosition(route, after) }),
   );
-  const settled: CollectionBulkHistoryDisposition[] = [];
+  const bindings: LibraryBulkReceiptBinding[] = [];
   for (const row of rows) {
     const destination = row.collectionId ? routeOf(row.collectionId) : null;
     const receipt = row.receipt as LibraryBulkReceiptLocator;
-    if (destination === null || destination === route || receipt.principalId !== accountId) continue;
-    const binding: LibraryBulkReceiptBinding = {
+    if (
+      destination === null ||
+      destination === route ||
+      receipt.principalId !== accountId ||
+      receipt.partition !== partitionOf(destination)
+    )
+      continue;
+    bindings.push({
       accountRoute: route,
       accountId,
       operationId: row.operationId,
       sourceDigest: row.sourceDigest,
       ordinal: row.ordinal,
       receipt,
-    };
-    const disposition = await settleLibraryBulkReceiptDisposition(pool, binding);
-    if (disposition) settled.push({ binding, disposition });
+    });
+  }
+
+  // An unavailable destination must not spend the command wait budget for every target on this page.
+  // This read only skips work. History still locks routing and the exact manifest before disposition.
+  const homes = await readPartitions(
+    pool,
+    bindings.map(({ receipt }) => receipt.partition),
+  );
+  const available = new Set(
+    homes.filter((home) => home.writeState === 'active' && home.movedTo === null).map((home) => home.partitionNo),
+  );
+  const settled: CollectionBulkHistoryDisposition[] = [];
+  for (const binding of bindings) {
+    const { partition } = binding.receipt;
+    if (!available.has(partition)) continue;
+    try {
+      const disposition = await settleLibraryBulkReceiptDisposition(pool, binding);
+      if (disposition) settled.push({ binding, disposition });
+    } catch (error) {
+      // The home can stop accepting commands after discovery, including at the no-effect commit fence.
+      if (
+        !(error instanceof CommandUnavailableError) ||
+        error.partition !== partition ||
+        (error.reason !== 'moved' && error.reason !== 'fenced')
+      )
+        throw error;
+      available.delete(partition);
+    }
   }
   return settled;
 }
