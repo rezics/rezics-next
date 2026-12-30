@@ -93,14 +93,14 @@ export type Realm = Readonly<
     contextId: string | null;
     headRevisionId: string;
     createdAt: string;
-    creator: string;
+    creator: string | null;
     predecessor: string | null;
     title: string;
     summary: string;
     presentation: RealmPresentation;
     appIds?: readonly string[];
     revisionCreatedAt: string;
-    author: string;
+    author: string | null;
   }
 >;
 /** Head read used by HTTP. The scheme and vote weights travel on the same row. */

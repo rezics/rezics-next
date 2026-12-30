@@ -1,9 +1,10 @@
-import { COMMUNITY_PLATFORM_IDENTITY } from './contract/index.ts';
+import { erasureEvent } from './erasure-event.ts';
 import type { Pool } from 'pg';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Value } from 'typebox/value';
 import { noEffect, runCommand } from '../command/command.ts';
-import { recordLateErasureItem, resolveLateErasureItem, readErasureStatus } from './domain-ports.ts';
+import { resolveLateErasureItem, readErasureStatus } from './domain-ports.ts';
+import { noteCommunityLate, recoverCommunityLate } from './erasure-late.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -81,26 +82,21 @@ export function createPartyLocatorEffect(pool: Pool, clock: () => Date): Effect 
           at: data.at ?? null,
         });
       });
+      const locator = `party:${kind}:${id}:${event.id}`;
+      await recoverCommunityLate(pool, locator, keys.map((row) => row.account_id));
       for (const row of keys) {
         const accountRoute = routeOf(row.account_id);
         if (accountRoute === null) throw new TypeError('Invalid community party identity');
         if (row.due_at === null) throw new TypeError('Community party locator is missing its due time');
-        const locator = `${row.kind}:${row.owner_route}:${row.owner_id}:${row.key}`;
         const result = await runCommand<{ late: boolean }>(
           pool,
-          { partition: partitionOf(accountRoute), ...COMMUNITY_PLATFORM_IDENTITY },
+          { partition: partitionOf(accountRoute), maintenance: true },
           async (tx) => {
             if (await lockErasureFence(tx, row.account_id)) {
-              await recordLateErasureItem(tx, { accountId: row.account_id, participant: 'community', locator });
+              await noteCommunityLate(tx, row.account_id, locator);
               return {
                 value: { late: true as const },
-                events: [
-                  {
-                    type: 'com.rezics.access.account-updated.v1',
-                    subject: row.account_id,
-                    data: { accountId: row.account_id },
-                  },
-                ],
+                events: [erasureEvent()],
               };
             }
             const parameters = { ...row, route: accountRoute };
@@ -111,13 +107,7 @@ export function createPartyLocatorEffect(pool: Pool, clock: () => Date): Effect 
             if (inserted.rowCount === 0) return noEffect({ late: false as const });
             return {
               value: { late: false as const },
-              events: [
-                {
-                  type: 'com.rezics.community.party-locator.projected.v1',
-                  subject: row.account_id,
-                  data: { accountId: row.account_id },
-                },
-              ],
+              events: [erasureEvent()],
             };
           },
         );

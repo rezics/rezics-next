@@ -22,7 +22,6 @@ async function observeRatingWait(interrupt: boolean) {
   const person = await deletion.person();
   const account = person.accountId;
   const route = routeOf(account)!;
-  const prefix = `community-account-erasure:${account}:rating:`;
   await driver.settle();
   const key = 783520;
   const gate = await pool.connect();
@@ -57,18 +56,19 @@ async function observeRatingWait(interrupt: boolean) {
       const erased = await deletePersona({ version: 1, pool, auth: deletion.auth }, person);
       requests.set(erased.accountId, erased.at);
       handoff = await until(async () => {
-        const state = await pool.query<{ due: string; step: number; delay: string | null }>(
-          `SELECT p.cursor#>>'{}' AS due,p.step::integer,w.delay_until_epoch_ms-w.created_at AS delay
+        const state = await pool.query<{ prefix: string; due: string; step: number; delay: string | null }>(
+          `SELECT p.cursor#>>'{}' AS due,p.step::integer,w.delay_until_epoch_ms-w.created_at AS delay,
+                 'community-account-erasure:'||p.job_id::text||':rating:' AS prefix
            FROM community.account_erasure_progress p
            JOIN access.erasure e ON (e.route,e.account_id,e.at)=(p.route,p.account_id,p.erased_at)
-           LEFT JOIN dbos.workflow_status w ON w.workflow_uuid=$3::text||p.step
+           LEFT JOIN dbos.workflow_status w ON w.workflow_uuid='community-account-erasure:'||p.job_id::text||':rating:'||p.step
            WHERE (e.route,e.account_id,e.version)=($1,$2,1) AND p.phase='rating' AND p.phase_pending
-           AND CASE WHEN $4 THEN w.workflow_uuid IS NULL AND EXISTS (
+           AND CASE WHEN $3 THEN w.workflow_uuid IS NULL AND EXISTS (
              SELECT FROM pg_locks WHERE locktype='advisory' AND database=(
-               SELECT oid FROM pg_database WHERE datname=current_database()) AND objid=$5 AND NOT granted)
+               SELECT oid FROM pg_database WHERE datname=current_database()) AND objid=$4 AND NOT granted)
              ELSE w.name='community.account-erasure.step' AND w.queue_name='governance'
                AND w.status='DELAYED' AND w.started_at_epoch_ms IS NULL END`,
-          [route, account, prefix, interrupt, key],
+          [route, account, interrupt, key],
         );
         return state.rows[0];
       }, 'Rating recheck not committed');
@@ -92,6 +92,7 @@ async function observeRatingWait(interrupt: boolean) {
       await pool.query(`DROP TRIGGER IF EXISTS pause_rating_wait ON dbos.operation_outputs;
       DROP FUNCTION IF EXISTS public.pause_rating_wait()`);
   }
+  const { prefix } = handoff;
   const parent = prefix + (handoff.step - 1),
     child = prefix + handoff.step;
   if (interrupt) {

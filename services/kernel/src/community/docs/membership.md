@@ -110,7 +110,10 @@ stable reservation, outcome and publication transaction. Publication, cancellati
 receipt storage key selected by the command executor. `authority.readTransition(client, transition)` returns
 `RealmMembershipProof | null` only for this exact committed source. A closed or unrelated generation cannot publish;
 a delayed writer encounters the already committed proof slot and refuses. Raw native receipt replay retains its
-original digest and result.
+original digest and result until the erasure receiver consumes it. When a different member's principal is
+erased, the immutable proof guard checks this complete receipt under lock before removing the principal
+and storage key. The published transition remains bound to that member and generation. Inserts cannot
+assert this verified state.
 
 `cancel(transition, key)` is an exact mechanical compensation command. It serializes against publication and returns
 its committed publication if publication won; otherwise it commits immutable cancellation. An existing live member

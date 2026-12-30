@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { erasureEvent } from './erasure-event.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -9,6 +9,10 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { COMMUNITY_EVENTS } from './events.ts';
 import realmAuthor from './revision-locator-read-realm.sql';
 import insert from './revision-locator-insert.sql';
+import eraseRevision from './account-erasure-revisions-realm.sql';
+import { lockErasureFence } from './erasure-fence.ts';
+import { noteCommunityLate, recoverCommunityLate } from './erasure-late.ts';
+import { resolveLateErasureItem } from './domain-ports.ts';
 
 const types = [
   'com.rezics.community.realm.created.v1',
@@ -50,28 +54,25 @@ export function createRevisionLocatorEffect(pool: Pool): Effect {
         return statement.run(client, { route: ownerRoute, owner_id: ownerId, revision_id: data.revisionId });
       });
       if (!author) throw new Error('Committed community revision is missing');
-      const route = routeOf(author.author);
+      const accountId = author.author;
+      const locator = `revision:${data.revisionId}:${event.id}`;
+      if (!accountId) return recoverCommunityLate(pool, locator, []);
+      const route = routeOf(accountId);
       if (route === null) throw new TypeError('Invalid revision author identity');
-      await runCommand(
+      const result = await runCommand<boolean>(
         pool,
         {
           maintenance: true,
-          principal: { kind: 'account', id: '00000000-0000-4000-8000-000000000001' },
           partition: partitionOf(route),
-          receipt: {
-            kind: 'community.revision-locator.project',
-            key: event.id,
-            digest: createHash('sha256')
-              .update(
-                JSON.stringify([event.source, event.sequence, event.id, kind, ownerId, data.revisionId, author.author]),
-              )
-              .digest(),
-          },
         },
         async (tx) => {
+          if (await lockErasureFence(tx, accountId)) {
+            await noteCommunityLate(tx, accountId, locator);
+            return { value: true, events: [erasureEvent()] };
+          }
           const parameters = {
             route,
-            account_id: author.author,
+            account_id: accountId,
             kind,
             owner_route: ownerRoute,
             owner_id: ownerId,
@@ -81,19 +82,23 @@ export function createRevisionLocatorEffect(pool: Pool): Effect {
             insert.sql,
             insert.params.map((name) => parameters[name as keyof typeof parameters]),
           );
-          if (result.rowCount === 0) return noEffect(null);
+          if (result.rowCount === 0) return noEffect(false);
           return {
-            value: null,
-            events: [
-              {
-                type: 'com.rezics.community.revision-locator.indexed.v1',
-                subject: author.author,
-                data: { accountId: author.author, found: 1 },
-              },
-            ],
+            value: false,
+            events: [erasureEvent()],
           };
         },
       );
+      if (!result.value) return;
+      await runCommand(pool, { partition: partitionOf(ownerRoute), maintenance: true }, async (tx) => {
+        await tx.query("SELECT set_config('community.erasure_account', $1, true)", [accountId]);
+        const key = { route: ownerRoute, owner_id: ownerId, revision_id: data.revisionId, account_id: accountId };
+        await eraseRevision.run(tx, key);
+        const verified = await realmAuthor.run(tx, key);
+        if (!verified || verified.author !== null) throw new Error('Late Realm revision remains attributed');
+        return { value: null, events: [erasureEvent()] };
+      });
+      await resolveLateErasureItem({ pool }, { accountId, participant: 'community', locator });
     },
   };
 }

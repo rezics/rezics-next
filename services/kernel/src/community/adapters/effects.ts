@@ -1,6 +1,5 @@
 import type { Pool } from 'pg';
 import type { CommunityDeclaredEffects, CommunityPool } from '../contract/index.ts';
-import { createCommunityAccountErasureEffect } from '../account-erasure.ts';
 import { createMemberLocatorEffect } from '../member-locator.ts';
 import { createPartyLocatorEffect } from '../party-locator.ts';
 import { createPublicationSubjectAbortAckEffect } from '../publication-subject-abort-ack.ts';
@@ -22,6 +21,5 @@ export const communityDeclaredEffects: CommunityDeclaredEffects = (operands) => 
     createPartyLocatorEffect(pool, operands.clock),
     createPublicationSubjectCandidateEffect(pool),
     createPublicationSubjectAbortAckEffect(pool),
-    createCommunityAccountErasureEffect({ client: operands.client as never }),
   ]);
 };

@@ -1,3 +1,4 @@
+import { managerRemovalWorkflow, workflowId } from './membership-workflow-id.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
@@ -77,11 +78,6 @@ type JoinIntent = {
   reservationId?: string;
   removal?: string;
 };
-
-function workflowId(operation: string, parts: readonly string[]): string {
-  const digest = createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 32);
-  return `${operation}:${digest}`;
-}
 
 function sameIntent(stored: unknown, intent: JoinIntent): boolean {
   if (!Array.isArray(stored) || stored.length !== 1) return false;
@@ -575,7 +571,7 @@ export async function enqueueRealmManagerRemoval(
   if (!reservationId || routeOf(reservationId) !== routeOf(input.memberAccountId))
     throw new RealmMembershipConflictError();
 
-  const id = workflowId('realm:remove-member', [accepted.operationId]);
+  const id = managerRemovalWorkflow(accepted.operationId);
   return enqueueExactRemoval(deps, id, kind, accepted.operationId, { ...intent, reservationId });
 }
 

@@ -14,10 +14,6 @@ const instant = Type.String({
 const realmRevision = Type.Object({ realmId: id, revisionId: id }, { additionalProperties: false });
 const addressOnly = Type.Object({ realmId: id, address }, { additionalProperties: false });
 const addressRevision = Type.Object({ realmId: id, revisionId: id, address }, { additionalProperties: false });
-const revisionWork = Type.Object(
-  { accountId: id, found: Type.Integer({ minimum: 0, maximum: 50 }) },
-  { additionalProperties: false },
-);
 const membershipProof = {
   realmId: id,
   accountId: id,
@@ -80,17 +76,10 @@ export function COMMUNITY_EVENTS() {
           { ...membershipProof, at: instant },
           { additionalProperties: false },
         ),
-        'com.rezics.community.party-locator.projected.v1': Type.Object(
-          { accountId: id },
+        'com.rezics.community.erasure-advanced.v1': Type.Object(
+          { marker: Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' }) },
           { additionalProperties: false },
         ),
-        'com.rezics.community.account-records.erased.v1': Type.Object(
-          { accountId: id },
-          { additionalProperties: false },
-        ),
-        'com.rezics.community.revision-locator.indexed.v1': revisionWork,
-        'com.rezics.community.revision-locators.removed.v1': revisionWork,
-        'com.rezics.community.revisions.erased.v1': revisionWork,
         'com.rezics.community.realm.address-claim-pending.v1': addressOnly,
         'com.rezics.community.realm.address-claim-accepted.v1': Type.Union([addressOnly, addressRevision]),
         'com.rezics.community.realm.address-changed.v1': addressRevision,
@@ -170,22 +159,6 @@ export function COMMUNITY_EVENTS() {
         ),
         'com.rezics.community.realm.membership.terminalized.v1': Type.Object(
           { realmId: id, accountId: id, reservationId: id, transactionId: id, at: instant },
-          { additionalProperties: false },
-        ),
-        'com.rezics.community.member-locator.projected.v1': Type.Object(
-          { accountId: id, realmId: id },
-          { additionalProperties: false },
-        ),
-        'com.rezics.community.member-locator.settled.v1': Type.Object(
-          { accountId: id, realmId: id, transactionId: id },
-          { additionalProperties: false },
-        ),
-        'com.rezics.community.realm.memberships-erased.v1': Type.Object(
-          { accountId: id, realmId: id, at: instant, transactionId: id },
-          { additionalProperties: false },
-        ),
-        'com.rezics.community.member-locators.erased.v1': Type.Object(
-          { accountId: id, realmIds: Type.Array(id, { minItems: 1, maxItems: 50 }) },
           { additionalProperties: false },
         ),
         'com.rezics.community.publication.adopted.v1': publication('adopt'),

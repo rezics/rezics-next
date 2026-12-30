@@ -1,4 +1,9 @@
-import { createHash } from 'node:crypto';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { noteCommunityLate, recoverCommunityLate } from './erasure-late.ts';
+import { lockErasureFence } from './erasure-fence.ts';
+import remaining from './account-erasure-memberships-remaining.sql';
+import readJob from './account-erasure-job.sql';
+import { erasureEvent } from './erasure-event.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -14,7 +19,6 @@ import settle from './member-locator-settle.sql';
 
 const sourceType = 'com.rezics.community.realm.membership.v1';
 const terminalType = 'com.rezics.community.realm.membership.terminalized.v1';
-const projectorId = '00000000-0000-4000-8000-000000000001';
 
 /** Source checkouts end before the account command; source acknowledgement is a third checkout. */
 export function createMemberLocatorEffect(pool: Pool): Effect {
@@ -48,39 +52,50 @@ export function createMemberLocatorEffect(pool: Pool): Effect {
         if (!anchor || anchor.writeState === 'moved') throw new Error('Membership partition is unavailable');
         return (await memberLocatorQuery(client, pending, args)).rowCount;
       });
-      // Backfilled and already acknowledged intervals need no replayed locator.
-      if (!outstanding) return;
-      await runCommand(
+      const locator = `member:${data.transactionId}:${event.id}`;
+      const finishLate = async () => {
+        // A source intent precedes the account cursor. The native participant
+        // still owns succession and every interval for this exact member.
+        const remainingSource = async () => withConnection(pool, async (client) => {
+          const anchor = await readPartition(client, partitionOf(realmRoute));
+          if (!anchor || anchor.writeState === 'moved') throw new Error('Membership partition is unavailable');
+          const status = await remaining.run(client, args);
+          if (!status) throw new Error('Missing late membership evidence');
+          return status.remaining;
+        });
+        while (await remainingSource()) await DBOS.sleep(5000);
+        await recoverCommunityLate(pool, locator, []);
+      };
+      if (!outstanding) {
+        const closed = await withConnection(pool, (tx) => readJob.run(tx, {
+          route: accountRoute, account_id: data.accountId,
+        }));
+        if (closed) await finishLate();
+        return;
+      }
+      const delivery = await runCommand<boolean>(
         pool,
         {
           maintenance: true,
-          principal: { kind: 'account', id: projectorId },
           partition: partitionOf(accountRoute),
-          receipt: {
-            kind: 'community.member-locator.project',
-            key: event.id,
-            digest: createHash('sha256')
-              .update(JSON.stringify([event.source, event.sequence, event.id, event.data]))
-              .digest(),
-          },
         },
         async (tx) => {
+          const closed = !!(await lockErasureFence(tx, data.accountId));
+          if (closed) {
+            await noteCommunityLate(tx, data.accountId, locator);
+            const job = await readJob.run(tx, { route: accountRoute, account_id: data.accountId });
+            if (!job || job.phase === 'complete') return { value: true, events: [erasureEvent()] };
+          }
           const written = await memberLocatorQuery(tx, upsert, {
             route: accountRoute,
             account_id: data.accountId,
             realm_route: realmRoute,
             realm_id: data.realmId,
           });
-          if (!written.rowCount) return noEffect(null);
+          if (!written.rowCount && !closed) return noEffect(false);
           return {
-            value: null,
-            events: [
-              {
-                type: 'com.rezics.community.member-locator.projected.v1',
-                subject: data.accountId,
-                data: { accountId: data.accountId, realmId: data.realmId },
-              },
-            ],
+            value: closed,
+            events: [erasureEvent()],
           };
         },
       );
@@ -89,15 +104,10 @@ export function createMemberLocatorEffect(pool: Pool): Effect {
         if (!removed.rowCount) return noEffect(null);
         return {
           value: null,
-          events: [
-            {
-              type: 'com.rezics.community.member-locator.settled.v1',
-              subject: data.realmId,
-              data: { accountId: data.accountId, realmId: data.realmId, transactionId: data.transactionId },
-            },
-          ],
+          events: [erasureEvent()],
         };
       });
+      if (delivery.value) await finishLate();
     },
   };
 }
