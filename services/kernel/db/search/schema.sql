@@ -81,7 +81,12 @@ BEGIN
       AND r.id=proof->>'registration' AND r.state='active' AND r.consumer=proof->>'consumer'
       AND r.consumer_bootstrap='0:'||b.bootstrap::text AND r.consumer_work=proof->>'work'
       AND b.snapshot_kind='prepared' AND b.publication_job IS NULL AND b.state='begun' AND b.queried IS NULL
-      AND b.consumer=proof->>'source' AND b.coverage_publication=(proof->>'publication')::uuid
+      AND b.consumer=proof->>'source' AND proof ? 'publication'
+      AND b.coverage_publication IS NOT DISTINCT FROM (proof->>'publication')::uuid
+      AND (b.coverage_publication IS NOT NULL OR (
+        b.publication_observation IS NULL AND b.publication_execution IS NULL
+        AND b.account_after=4096 AND b.coverage_after=4096 AND b.coverage_sealed
+        AND b.coverage_generation IS NOT NULL AND b.coverage_root IS NOT NULL))
       AND o.observation=proof->>'observation' AND o.state='open' AND o.queried=proof->>'queried'
       AND o.covered=proof->>'covered' AND o.prepared_build IS NULL AND o.stock_rank_execution IS NULL
       AND o.expires_at>floor(extract(epoch FROM clock_timestamp())*1000)::bigint

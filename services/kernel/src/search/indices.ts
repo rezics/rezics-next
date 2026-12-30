@@ -175,15 +175,14 @@ export async function readIndexPrimaryShards(search: OpenSearch, index: string):
     Record<string, { settings?: { index?: { number_of_shards?: string | number } } }>
   >('GET', `/${index}/_settings`, undefined, { query: { filter_path: '*.settings.index.number_of_shards' } });
   const raw = body?.[index]?.settings?.index?.number_of_shards;
+  if (status !== 200 || !body || Object.keys(body).length !== 1)
+    throw new SearchUnavailableError('Search primary shard count is unavailable');
+  return primaryShardCount(raw);
+}
+
+function primaryShardCount(raw: unknown) {
   const count = typeof raw === 'string' && /^[1-9][0-9]*$/.test(raw) ? Number(raw) : raw;
-  if (
-    status !== 200 ||
-    !body ||
-    Object.keys(body).length !== 1 ||
-    typeof count !== 'number' ||
-    !Number.isSafeInteger(count) ||
-    count < 1
-  )
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1)
     throw new SearchUnavailableError('Search primary shard count is unavailable');
   return count;
 }
@@ -820,12 +819,12 @@ async function readSubjectIndexSettings(
       throw new SearchUnavailableError('Subject generation incarnation is unavailable', { cause: error });
     throw error;
   }
-  const entry = record(response.body) ? response.body[index] : undefined;
+  const entry = record(response.body) && Object.keys(response.body).length === 1 ? response.body[index] : undefined;
   const settings = record(entry) ? entry.settings : undefined;
   const native = record(settings) ? settings.index : undefined;
   if (response.status !== 200 || !record(native) || typeof native.uuid !== 'string' || !native.uuid)
     throw new SearchUnavailableError('Subject generation incarnation is missing or malformed');
-  return { uuid: native.uuid, sort: native.sort };
+  return { uuid: native.uuid, sort: native.sort, primaries: native.number_of_shards };
 }
 
 /** Read the UUID of one immutable physical generation, never through its mutable alias. */
@@ -838,6 +837,24 @@ export async function hasSubjectNameOrder(search: OpenSearch, prefix: string, ge
   const { sort } = await readSubjectIndexSettings(search, prefix, generation, {
     filter_path: '*.settings.index.uuid,*.settings.index.sort,error,status',
   });
+  return subjectNameOrder(sort);
+}
+
+/** The immutable allocation, not the cluster default, defines the required PIT membership. */
+export async function readSubjectScoreLayout(
+  search: OpenSearch,
+  prefix: string,
+  generation: number,
+  expectedUuid: string,
+) {
+  const { uuid, sort, primaries } = await readSubjectIndexSettings(search, prefix, generation, {
+    filter_path: '*.settings.index.uuid,*.settings.index.sort,*.settings.index.number_of_shards,error,status',
+  });
+  if (uuid !== expectedUuid) throw new SearchUnavailableError('Catalogue score allocation changed');
+  return { primaries: primaryShardCount(primaries), ordered: subjectNameOrder(sort) };
+}
+
+function subjectNameOrder(sort: unknown) {
   return (
     record(sort) &&
     isDeepStrictEqual(sort.field, ['name_sort', 'id']) &&

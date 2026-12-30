@@ -56,7 +56,7 @@ function compareValue(left: SortValue, right: SortValue): number {
   return left < right ? -1 : 1;
 }
 
-function compareTuple(left: readonly SortValue[], right: readonly SortValue[], sort: Sort): number {
+export function compareTuple(left: readonly SortValue[], right: readonly SortValue[], sort: Sort): number {
   for (let field = 0; field < left.length; field++) {
     const order = compareValue(left[field]!, right[field]!);
     if (order !== 0) return field === 0 && (sort === 'relevance' || sort === 'collections') ? -order : order;

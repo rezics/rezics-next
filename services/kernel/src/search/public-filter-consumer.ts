@@ -19,9 +19,12 @@ import {
 } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { assetCoveragePlan } from './asset-population.ts';
-import { prepareSubjectLiteral, subjectScoreOperand } from './subject-literal-build.ts';
+import { advanceSubjectScore } from './subject-literal-build.ts';
+import { subjectScoreOperand } from './subject-score-plan.ts';
 import lockLiteral from './subject-literal-lock.sql';
 import fallbackLiteral from './subject-literal-fallback.sql';
+import { requireScoreReader } from './subject-score-ordered.ts';
+import { subjectScoreOwners } from './subject-score-disclosure.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { createRequiredBookTerms } from './book-rank-terms.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
@@ -553,7 +556,7 @@ export async function queryPublicFilterConsumerPit(
   context: PublicFilterConsumerContext,
   retainPit?: (pit: string) => Promise<void>,
   servingPage = false,
-  literalEvidence = false,
+  scorePrimaries?: number,
 ): Promise<Readonly<{ result: SearchResult; successorPit: string; engineIteratorSteps: number | undefined }>> {
   const queried = structuredClone(retainedQueried);
   const plan = structuredClone(retainedPlan);
@@ -590,7 +593,7 @@ export async function queryPublicFilterConsumerPit(
   // and names the positive and negative cases before the append assigns retained ordinals.
   const filter =
     bands && admittedFilter
-      ? { bool: { filter: [admittedFilter, bookCharacterNomination(bands, literalEvidence)] } }
+      ? { bool: { filter: [admittedFilter, bookCharacterNomination(bands, scorePrimaries !== undefined)] } }
       : admittedFilter;
   const evidencePlan = plan.text
     ? compileMatchEvidence(compileText(plan.text, { field: 'search_text', prefix: 't' }))
@@ -633,9 +636,10 @@ export async function queryPublicFilterConsumerPit(
     },
     {
       timeoutMs: remaining(context),
-      ...(literalEvidence && { maxResponseBytes: PUBLIC_FILTER_PREPARATION_BYTE_LIMIT / 2 }),
+      ...(scorePrimaries !== undefined && { maxResponseBytes: PUBLIC_FILTER_PREPARATION_BYTE_LIMIT / 2 }),
       query: {
         allow_partial_search_results: false,
+        ...(scorePrimaries !== undefined && { pre_filter_shard_size: scorePrimaries }),
         ...((boundedPage || cataloguePage) && {
           filter_path:
             'error,status,timed_out,terminated_early,_shards,pit_id,hits.total,hits.hits' +
@@ -649,8 +653,7 @@ export async function queryPublicFilterConsumerPit(
   if (record(body) && typeof body.pit_id === 'string' && retainPit) await retainPit(body.pit_id);
   if (status !== 200) throw new SearchUnavailableError('Native consumer PIT query did not complete');
   admitPitPayload(body, plan, queried.consumer.physicalTarget);
-  if (literalEvidence && (body._shards.total !== 1 || body._shards.skipped !== 0))
-    throw new SearchUnavailableError('Literal evidence left the scored reader');
+  if (scorePrimaries !== undefined) requireScoreReader(body, queried.snapshot.pit, scorePrimaries);
   const evidence = evidencePlan ? readSubjectMatchEvidencePage(body.hits.hits, evidencePlan) : undefined;
   const result: SearchResult = {
     ...(plan.generation === undefined ? {} : { generation: plan.generation }),
@@ -1074,7 +1077,7 @@ function stockRankRoster(members: readonly StockBookRankMember[]) {
 }
 
 type ConsumerWork = {
-  /** Only the opening of an attached Subject preparation may choose this producer. */
+  /** Only the opening of an ordinary Subject preparation may choose this producer. */
   scoredLiteral?: true;
   /** Identifies a Source-only build without any ordered Search hit projection. */
   facetPopulation?: string;
@@ -2819,7 +2822,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     hits: readonly SearchResult['hits'][number][],
     m: Meter,
     context: PublicFilterConsumerContext,
-    identitiesOnly: boolean | 'scored-books' = false,
+    identitiesOnly = false,
     population?: { work: ConsumerWork; rawCount: number; priorTerminals: readonly string[] },
   ) {
     const rows: { original: string; terminal: string }[] = [];
@@ -2871,14 +2874,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         meaning,
         inputLimit: remaining,
         context,
-        ...(identitiesOnly === 'scored-books' && {
-          requireVisibleOriginals: true as const,
-          directBooks: true as const,
-        }),
       };
-      const grouped =
-        identitiesOnly !== 'scored-books' &&
-        composedBookIdentities(config.source, request, (cost) => m.take({ cost }));
+      const grouped = composedBookIdentities(config.source, request, (cost) => m.take({ cost }));
       const direct = grouped ? undefined : m.take(await readIdentities(request));
       const identities = grouped ? await grouped : direct?.status === 'observed' ? direct.rows : undefined;
       if (!identities || identities.length !== subjects.length) throw new ConsumerFailure('source_pending');
@@ -3146,7 +3143,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     pruning?: BookKeywordPruning | BookShelfPruning,
     fixedDiscoveryPit = false,
     exactSubjects?: readonly string[],
-    literalEvidence = false,
+    scorePrimaries?: number,
   ) {
     if (q.snapshot.kind !== 'pit') throw new ConsumerFailure('observation_lost');
     let current = q;
@@ -3315,7 +3312,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       context,
       retain,
       servingPage,
-      literalEvidence,
+      scorePrimaries,
     );
     if (executed.engineIteratorSteps !== undefined) m.cost.engineIteratorSteps += executed.engineIteratorSteps;
     return {
@@ -3434,15 +3431,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !config.discoveryTarget &&
       !work.independentPit &&
       work.bootstrap.snapshot === 'prepared' &&
-      work.bootstrap.coveragePublication &&
-      config.subjectLiteralStep &&
       custody.openLiteralStep &&
       config.source.readPublicFilterSubjectIdentities &&
       subjectScoreOperand(plan)
     );
   }
 
-  /** The bootstrap owns the PIT between turns. Only custody's posting frontier advances on append. */
+  /** The bootstrap owns the PIT between turns. Only custody's physical frontier advances on append. */
   async function advanceLiteral(
     work: ConsumerWork,
     encoded: string,
@@ -3453,106 +3448,54 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   ) {
     const q = work.materializing;
     const operand = subjectScoreOperand(plan);
-    const { id: build, coveragePublication: publication, consumer, covered } = work.bootstrap;
-    const step = config.subjectLiteralStep;
-    if (
-      !operand ||
-      !publication ||
-      !q ||
-      q.snapshot.kind !== 'pit' ||
-      !isDeepStrictEqual(q.consumer, consumer) ||
-      !custody.openLiteralStep ||
-      !step
-    )
-      throw new ConsumerFailure('observation_lost');
-    if (expires - Date.now() <= materializationPitLifetimeMs / 2) {
-      const renewed = m.take(await custody.renewPit(q, materializationPitLifetimeMs, config.search, context));
-      if (renewed.status !== 'retained' || !isDeepStrictEqual(renewed.queried, q))
-        throw new ConsumerFailure('observation_lost');
-      return;
-    }
-    const key = { registration: work.registration, generation: 1n, build };
-    const acquired = await custody.openLiteralStep({ ...key, queried: q, work: encoded }, context);
-    m.add(acquired.cost);
-    if (acquired.status !== 'acquired') throw new ConsumerFailure('observation_lost');
-    const { use, frontier } = acquired;
-    let released = false;
-    try {
-      m.check();
-      // Concurrent terminal commits are adopted by recovery on the next turn.
-      if (frontier.rawExhausted) {
-        if (
-          !frontier.literal ||
-          acquired.queried?.snapshot.kind !== 'prepared' ||
-          acquired.queried.snapshot.build !== build ||
-          acquired.queried.snapshot.generation !== 1n ||
-          !isDeepStrictEqual(acquired.queried.consumer, consumer)
-        )
-          throw new ConsumerFailure('observation_lost');
-        work.queried = acquired.queried;
+    if (!operand || !q) throw new ConsumerFailure('observation_lost');
+    const turn = await advanceSubjectScore({
+      queried: q,
+      work: encoded,
+      registration: work.registration,
+      bootstrap: work.bootstrap,
+      operand,
+      expires,
+      lifetime: materializationPitLifetimeMs,
+      context,
+      meter: m,
+      source: config.source,
+      meaning,
+      custody,
+      ...(config.subjectLiteralStep && { step: config.subjectLiteralStep }),
+      engine: config.search,
+      search: m.native,
+      measure: iteratorSteps,
+      release: (use) => releaseUse(use, context, m),
+      async recover(queried) {
+        work.queried = queried;
         await save(work, encoded, true, m);
-        return;
-      }
-      const prepared = await prepareSubjectLiteral({
-        queried: q,
-        build,
-        workBytes: Buffer.byteLength(encoded),
-        publication,
-        operand,
-        frontier,
-        expires,
-        context,
-        meter: m,
-        source: config.source,
-        meaning,
-        step,
-        async evidence(ids) {
-          const result = await nativeBatch(
-            q,
-            plan,
-            ids.length,
-            undefined,
-            use,
-            m,
-            context,
-            false,
-            false,
-            undefined,
-            false,
-            ids,
-            true,
-          );
-          if (!result.total || result.raw.some((hit) => 'key' in hit)) throw new ConsumerFailure('observation_lost');
-          return { hits: result.raw as SearchResult['hits'], total: result.total };
-        },
-      });
-      if (!prepared) {
-        // Only an attested unsupported opening or a missing receiver before dispatch can fall back.
-        await relinquishLiteral(work, encoded, m, context);
-        return;
-      }
-      const { rawCount, outputCount, after } = frontier;
-      const { entries, rawExhausted, examined, receipt } = prepared;
-      const result = await custody.appendPreparationSegment(
-        {
-          ...key,
-          consumer,
-          entries,
-          rawExhausted,
-          after: prepared.after,
-          expected: { rawCount, outputCount, after },
-          literal: { queried: q, use, examined, plan: prepared.plan, receipt, work: encoded },
-          ...(rawExhausted && { retain: { covered, expiresAt: Date.now() + materializationPitLifetimeMs } }),
-        },
-        context,
-      );
-      released = result.status === 'appended' || result.status === 'replayed';
-      m.take(result);
-      if (!released) throw new ConsumerFailure('observation_lost');
-      m.enrollmentAdvanced = result.status === 'appended';
-    } finally {
-      if (!released) await releaseUse(use, context, m);
-    }
+      },
+      async evidence(ids, use, primaries) {
+        const result = await nativeBatch(
+          q,
+          plan,
+          ids.length,
+          undefined,
+          use,
+          m,
+          context,
+          false,
+          false,
+          undefined,
+          false,
+          ids,
+          primaries,
+        );
+        if (!result.total || result.raw.some((hit) => 'key' in hit)) throw new ConsumerFailure('observation_lost');
+        return { hits: result.raw as SearchResult['hits'], total: result.total };
+      },
+    });
+    if (turn === 'unsorted') {
+      // The only fallback is an older physical layout without either reader.
+      // A competing committed first step still owns its original strategy.
+      await relinquishLiteral(work, encoded, m, context);
+    } else if (turn) m.enrollmentAdvanced = turn === 'appended';
   }
 
   async function advanceCapture(
@@ -3582,7 +3525,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         publication ||
         config.discoveryTarget ||
         work.bootstrap.snapshot !== 'prepared' ||
-        !work.bootstrap.coveragePublication ||
         work.independentPit ||
         work.prepared ||
         work.facetPopulation
@@ -3606,6 +3548,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         : undefined;
     // Stop the exact expired reader even if its old publication is no longer current. On the
     // following turn the closed-preparation fence excludes a competing committed EOF.
+    let committedOrder = false;
     if (work.scoredLiteral && !work.queried) {
       const pit = work.materializing;
       if (
@@ -3618,18 +3561,32 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         !Number.isSafeInteger(Number(resumedPit.expires_at))
       )
         return m.unavailable('observation_lost');
+      // The EOF transaction owns a separate expiry route. Recover that order
+      // even if the worker lost its append reply and the materializing PIT expired.
+      if (resumedPit.state !== 'open' || Number(resumedPit.expires_at) <= Date.now()) {
+        const saved = m.take(
+          await custody.readPreparationFrontier(
+            { registration: work.registration, build: work.bootstrap.id, generation: 1n },
+            context,
+          ),
+        );
+        if (saved.status !== 'found') return m.unavailable('observation_lost');
+        committedOrder = saved.frontier.literal === true && saved.frontier.rawExhausted;
+      }
       if (
-        resumedPit.state === 'closing' ||
-        (resumedPit.state === 'open' && Number(resumedPit.expires_at) <= Date.now())
+        !committedOrder &&
+        (resumedPit.state === 'closing' || (resumedPit.state === 'open' && Number(resumedPit.expires_at) <= Date.now()))
       ) {
         await closeExact(pit, context, false, undefined, m);
         return { status: 'preparing', repair: job, cost: m.cost };
       }
-      if (resumedPit.state !== 'open' && resumedPit.state !== 'closed') return m.unavailable('observation_lost');
+      if (!committedOrder && resumedPit.state !== 'open' && resumedPit.state !== 'closed')
+        return m.unavailable('observation_lost');
     }
     const ordinaryExpired =
       !work.bootstrap.coveragePublication && resumedPit && Number(resumedPit.expires_at) <= Date.now();
     if (
+      !committedOrder &&
       resumedPit &&
       work.materializing &&
       (work.bootstrap.coveragePublication ? resumedPit.state === 'closed' : ordinaryExpired)
@@ -4727,8 +4684,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.bootstrap.id !== saved.bootstrap ||
       (work.bootstrap.coveragePublication && !work.facetPopulation && !work.scoredLiteral) ||
       (work.scoredLiteral &&
-        (!work.bootstrap.coveragePublication ||
-          work.materializing !== null ||
+        (work.materializing !== null ||
           q.snapshot.kind !== 'prepared' ||
           q.snapshot.generation !== 1n ||
           work.execution !== null)) ||
@@ -4798,7 +4754,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
     try {
       await physical(q, m, context);
-      // Native recovery has already joined the exact observation to its live publication.
+      // Native recovery has already joined the exact observation to its coverage cut.
       // The sealed worker checked completion before transfer and First rechecks it under use.
       const joined = work.scoredLiteral ? recovered.bootstrap : await join(q, undefined, m, context);
       if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
@@ -5836,6 +5792,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const pageSize = 'purpose' in plan ? plan.size : (plan.pageSize ?? plan.size);
       const preparedMixed = mixed && q.snapshot.kind === 'prepared';
       const literal = work.scoredLiteral === true;
+      const scoreOperand = literal ? subjectScoreOperand(plan) : undefined;
       const character = 'bookCharacterIndex' in plan && plan.bookCharacterIndex === true;
       const parent = prefix?.finishedParent;
       const requiredParent =
@@ -5848,9 +5805,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           (!page ||
             q.snapshot.kind !== 'prepared' ||
             q.snapshot.build !== work.bootstrap.id ||
-            !work.bootstrap.coveragePublication ||
             !isDeepStrictEqual(work.queried, q) ||
-            !subjectScoreOperand(plan) ||
+            !scoreOperand ||
             'purpose' in plan ||
             plan.after !== undefined ||
             work.prepared !== undefined ||
@@ -6350,19 +6306,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 !config.discoveryTarget &&
                 hasNativePublicFilterRepair(binding) &&
                 publicFilterSourceOrigin(config.source)?.pool === config.pool));
-        const checked = await ownRows(
-          raw as SearchResult['hits'],
-          m,
-          context,
-          work.scoredLiteral
-            ? 'scored-books'
-            : attachedPage ||
+        const checked = scoreOperand
+          ? await subjectScoreOwners({
+              hits: raw as SearchResult['hits'],
+              types: scoreOperand.types,
+              phase: 'disclose',
+              context,
+              meter: m,
+              source: config.source,
+              meaning,
+            })
+          : await ownRows(
+              raw as SearchResult['hits'],
+              m,
+              context,
+              attachedPage ||
                 (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
-        );
-        // Every ranked winner was sealed as a visible original. A redirect or
-        // changed winner invalidates that order, even outside the displayed prefix.
-        if (work.scoredLiteral && checked.rows.some((row) => row.original !== row.terminal))
-          return m.unavailable('observation_lost');
+            );
         rows = checked.rows;
         positions = checked.accepted;
       }
@@ -6712,7 +6672,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (
           publication ||
           config.discoveryTarget ||
-          !work.bootstrap.coveragePublication ||
           q?.snapshot.kind !== 'prepared' ||
           q.snapshot.build !== work.bootstrap.id ||
           q.snapshot.generation !== 1n ||

@@ -289,7 +289,7 @@ export interface PublicFilterCustody {
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<Readonly<{ status: 'found'; frontier: CustodyPreparationFrontier; cost: CustodyCost }> | CustodyFailure>;
-  /** Lease the original PIT and read one signed posting frontier on the current work binding. */
+  /** Lease the original PIT and read one physical score frontier on the current work binding. */
   openLiteralStep?(
     request: Readonly<{
       registration: CustodyRegistration;
@@ -314,7 +314,7 @@ export interface PublicFilterCustody {
   appendPreparationSegment(
     request: Readonly<{
       populationJob?: string;
-      /** Verified receiver binding and receipt. A successful literal append consumes the PIT use. */
+      /** Verified reader binding and receipt. A successful literal append consumes the PIT use. */
       literal?: Readonly<{
         queried: PublicFilterQueriedObservation;
         use: CustodyUse;

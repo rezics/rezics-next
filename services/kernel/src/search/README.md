@@ -6,7 +6,7 @@ shown. Start with the [product contract](../../../../docs/capabilities/search/RE
 and [Web Search](../../../../apps/web/src/search/README.md) for navigation and recovery.
 
 For catalogue changes, price [First, Next and exhaustion](../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
-For a common Book title, follow [the winner after 1,000 matches](docs/cost-filters.md#scored-book-literals).
+For Book, Series and Edition text, follow [the winner after 1,000 matches](docs/cost-filters.md#scored-book-literals).
 Keep the [creation and discovery workload](../../../../docs/development/performance/product-serving.md#when-to-reopen-capacity-work)
 fixed when attributing contention to a reader, writer or publisher.
 

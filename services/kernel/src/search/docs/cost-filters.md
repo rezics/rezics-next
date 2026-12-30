@@ -21,12 +21,11 @@ and optional text before sorting and taking a raw window. This scalar
 has no relation overflow aggregate. Keep the full predicate, dependencies and coverage checks.
 
 For `s` slots, name order needs the installed physical sort for a direct PIT. Text can use
-the [small-shard proof](../book-relevance-bound.ts), [scored preparation](#scored-book-literals)
-or ordinary preparation. A PIT page pays for at most three windows and `min(600, 6s + 3)`
-candidates. A prepared page pays for two windows and `2s + 2` candidates. An ordinary build, including a multi-token query without
-a scoring proof, retains the 1,000 raw candidate limit including rejects. Older generations
-use ordinary preparation until a full rebuild. An incomplete build cannot report a partial
-order or certify an empty result.
+the [small-shard proof](../book-relevance-bound.ts) or [scored preparation](#scored-book-literals).
+A PIT page pays for at most three windows and `min(600, 6s + 3)` candidates. A prepared page
+pays for two windows and `2s + 2` candidates. The 1,000 raw candidate ceiling still applies
+to ordinary segments. A scored preparation has a separate, resumable physical frontier.
+An incomplete build cannot report a partial order or certify an empty result.
 
 [Next](../subject-character-resume.sql) locks the observation and checks its latest work,
 finished execution, consumed prefix, rounds, charge and ceiling. Only then can another page
@@ -36,12 +35,11 @@ available, otherwise read the original Source. Recheck the anchors, account acce
 response under the same native page finalization. Count separate text analysis, disclosure
 and summary reads. A band selection cannot use the type-only Book preview.
 
-The [band scoring operand](../subject-literal-build.ts) binds the distinct ordered band set
-into its plan digest. Score the full Book term posting in the same bounded turns as below.
-For each batch the keyed evidence read names both sides of the band test in filter context.
-Require exactly one result per ID and reconcile every score and current identity before
-retaining matches. Charge excluded postings too. Even a turn with zero winners advances the
-physical frontier. Only signed EOF seals the score order. The finished page uses the stronger
+The [band scoring operand](../subject-score-plan.ts) binds the distinct ordered band set
+into its plan digest. For each batch the keyed evidence read names both sides of the band
+test in filter context. Require exactly one band decision per text hit and reconcile
+every score and current identity before retaining matches. Charge excluded postings too.
+Only exhaustion of the original reader seals the order. The finished page uses the stronger
 [scored continuation](../subject-literal-resume.sql) with its sealed build check.
 New [publications](../../semantic/docs/baseline-serving.md#serving-from-published-catalogue-coverage)
 enroll one more dependency by default. Count the additional receiver work on count changes.
@@ -132,42 +130,67 @@ respectively. See [visitor PIT disposition](erasure.md#visitor-pit-disposition).
 
 ## Scored Book literals
 
-[Books](../../../../../apps/web/src/search/search-request.ts) can ask for one Book Type,
-one literal and relevance order. A page of 20 can have 1,001 eligible Books. The last
-posting can be the only exact title. Truncating or restarting the first 1,000 cannot
-produce that First. A visible result count also cannot prove posting exhaustion.
+[Books](../../../../../apps/web/src/search/search-request.ts) can ask for relevance across
+Book, Series and Edition, any subset of those Types, or Book character bands. A late exact
+title can outrank all earlier matches. An empty batch of rejected candidates can precede
+the only hit. Keep First unavailable until the original reader proves exhaustion.
 
-Try the existing small opening first. For a prepared request, [qualify the operand](../subject-literal-build.ts)
-and the installed single-token query on the same primary and held reader. Require
-the current publication and the configured [receiver](../../../db/search/opensearch/book-rank-receiver/src/SubjectLiteralStep.java).
-A missing capability before dispatch or a signed unsupported shape before the first
-advance permits ordinary preparation. A lost reply cannot change plans. Mixed Types,
-family suppression, complex predicates and other scopes retain their original paths.
+**Plan.** Try the existing small opening first. [Qualify a prepared request](../subject-score-plan.ts)
+against the recovered definition, including its positive term, phrase, AND or OR tree
+and exact boost. Exclude facets, other predicates and private publication jobs. Use
+the attached catalogue cut or a [sealed independent baseline](../../semantic/public-filter-score-binding.ts).
+Never exchange those cuts on retry.
 
-**Build.** For L leaves (at most 64) and X physical postings examined (at most 100),
-the receiver charges `64 + 24L + 24X` iterator steps, at most 4,000. Count deletes
-and Type misses. At quota 100, N postings need `floor(N / 100) + 1` successful turns.
-A full last batch still needs empty EOF. A successful scoring turn uses a capability read,
-a signed advance and, for nonempty results, another search for exact evidence on that PIT.
-Compare ID, partition, revision and float score. Recheck the [visible original Book](../../semantic/public-filter-projection.ts)
-on the current release. A redirect or unproved input cannot enter this order.
+**Read.** The [physical allocation](../indices.ts) supplies the UUID, primary count
+and sort together on the first turn. A [signed step](../../../db/search/opensearch/book-rank-receiver/src/SubjectLiteralStep.java)
+requires exactly one primary. For one Type and a proven single token it can score
+the required text term and the two optional title boosts directly. For other queries,
+take one posting guaranteed by a required term after analysis. Skip neutral separators.
+If no such posting is proved, merge the selected Type postings in document order, at most
+three streams. A phrase or OR branch alone cannot select a mandatory word. Each turn
+charges `64 + 24L + 24X` iterator steps for L leaves (at most 64) and X physical
+postings (at most 100), including deleted documents and Type misses.
 
-[Custody](../public-filter-literal-append.sql) compares the predecessor, consumes the lease
-and retains at most 100 checked rows with the new position. The physical position advances
-even when no Book survives. A lost reply can recover only the same committed step.
-For M stored hits, budget O(M) payload and O(M log M) indexed inserts before retries.
-Include open, renewal, adoption and transfer separately. The signed reservation
-does not cover evidence fetch, nested highlights, Access, database work or deadlines.
-Price them against the [whole operation](../../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
+A multi-primary allocation, missing receiver or signed unsupported shape before the
+first advance selects an [ordered seek](../subject-score-ordered.ts) on a generation
+with physical `name_sort, id` order. Read the union of tokens for a required term or the
+selected Types without total counts or scores. Seek strictly past the previous key.
+Charge the settings read, search, bytes and measured iterator work. A lost dispatch
+cannot select a different reader. The [checkpoint](../subject-score-checkpoint.ts)
+records the position, version and primary count independently of the survivors.
+The append binds the original definition and selected posting or seek strategy.
+On a historical unsorted generation without the signed reader, [ordinary preparation](../subject-literal-fallback.sql)
+can retain its old allowance only before a first checkpoint, under the registration lock.
+Require the same PIT and all expected shards without skips for both the nomination
+and keyed evidence. An alias switch invalidates the old Next. The [two-primary
+fixture](../../../test/search/subject-literal-pages.test.ts) compares the successor's
+complete mixed-Type order against native shard-local scoring through every tie.
+
+**Build.** For each nonempty set of IDs, [run the full query](../subject-literal-build.ts)
+restricted to exactly those IDs on the same PIT. Keep shard statistics and the original
+boosts. An exact total equal to the returned count proves which IDs matched. Compare
+partition, revision and any signed score. A signed scored set also needs every ID back.
+Check the [current original](../subject-score-disclosure.ts) against the selected Types
+and release. Only a definite denial can remove a row during preparation. Missing identity
+evidence or an unexplained revision change cannot authorize a page.
+
+[Custody](../public-filter-literal-append.sql) compares the predecessor, consumes the
+lease and retains at most 100 witnesses with the new position. A lost reply can recover
+only the same committed step. At quota 100, N inputs need `floor(N / 100) + 1`
+successful turns, including empty EOF after an exact multiple. For M stored hits,
+budget O(M) payload and O(M log M) indexed inserts. Include open, renewal, adoption,
+handoff and release separately. Charge evidence, highlights, Access, SQL and deadlines
+against the [whole operation](../../../../../docs/capabilities/search/filtered-list-cost.md#budgets).
 One receiver retains at most 8,192 unexpired attempts and admits four active reads.
-Do not equate successful step throughput with completed Search throughput.
+The [stock reader fixture](../../../test/search/subject-score.test.ts) covers a denied
+batch followed by changed authority and retry.
 
 **Serve.** Only a complete adopted order can serve. [Seek](../public-filter-literal-read.sql)
 by descending score and ascending UUID, preserving the consumed prefix and rereading
 unused suffixes. [Next](../subject-literal-resume.sql) requires the last finished execution,
 exact consumption, charge and reader. Each admitted page pays for its own lookahead,
 current identities and disclosure. A stale cursor cannot reset work or retire the new tail.
-For [1,001 results](../../../test/search/subject-literal-pages.test.ts) and 20 slots,
+For [1,001 Book, Series or Edition results](../../../test/search/subject-literal-pages.test.ts) and 20 slots,
 49 × 41 + 21 + 1 = 2,031 candidates over 51 pages without rejects. Count the 42-candidate
 allowance per page. Charge a replacement when the old observation cannot be used.
 
@@ -197,8 +220,8 @@ build, projection and other caller work. Even custody alone exceeds the 12-state
 page target. Exhaustive direct hits do not enter this handoff.
 
 **Expire.** An expired [delivery](../subject-literal-expiry.ts) can drain its own unfinished
-build without a visitor. Recheck the original registration, publication and elapsed PIT,
-then close through custody. Each Source abort seeks 17 witnesses and removes up to 16.
+build without a visitor. Recheck the original registration, coverage and elapsed PIT.
+Fence an independent enrollment through Source before closing through custody. Each Source abort seeks 17 witnesses and removes up to 16.
 Keep the revision until release. After EOF, [retirement](../public-filter-literal-due.sql)
 claims up to four expired observations per prefix, including a crash before adoption.
 Drain the original input and live references first. Allow up to 16 units per claim,
@@ -394,7 +417,7 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
   and 41 ranked rows. Next can reuse the unconsumed suffix and seek on the same PIT. Retention, current
   original and terminal disclosure, consumption and close still apply to every page.
   [Tied Series across three pages](../../../test/search/book-originals-publication.test.ts)
-- Other Book text relevance keeps the terminal, small-shard and prepared paths. Even two required terms with
+- Other public catalogue text uses terminal, small-shard and [scored prepared paths](#scored-book-literals). Even two required terms with
   one common Book can have long, interleaved posting lists. A short ranked window alone cannot bound that work.
   Preparation and serving each read current original and terminal identity witnesses for their raw Book hits.
   The opening query can reuse the immutable cut returned by native adoption after transfer to the observation.
