@@ -146,7 +146,9 @@ to the fixed activity page. One private `POST /security-activity` with an empty 
 refresh or persisted return waits at most five seconds for a complete 4 KiB response. Leaving retires
 private rows and in-flight callbacks. Malformed or unavailable history never renders as no activity.
 
-Only **Mark reviewed** sends a private `POST /security-activity/review` for the exact account and revision.
+The activity response identifies the account by ID alone. Check its short reference above the events.
+Focus it to inspect the full ID. Only **Mark reviewed** sends a private `POST /security-activity/review`
+for the exact account and revision.
 Looking at the page never clears the alert. A changed account or event history requires another read. A lost
 response may mean the review was recorded. Reload to see the current state. Marking a history reviewed
 leaves the events available and has no effect on sessions, app connections or credentials.

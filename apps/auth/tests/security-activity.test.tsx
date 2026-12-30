@@ -122,6 +122,8 @@ test('only a click acknowledges the displayed account and revision, with a fresh
   try {
     await render(<SecurityActivity />);
     expect(calls).toEqual([read]);
+    expect(host.querySelector('code')?.closest('details')).toBeNull();
+    expect(host.querySelector('code')?.textContent).toBe(first.account_id);
     expect(text()).toContain(copy.unreviewed);
     await click(copy.markReviewed);
     expect(calls).toEqual([read, [review, 'POST', first]]);
@@ -130,6 +132,7 @@ test('only a click acknowledges the displayed account and revision, with a fresh
     expect(text()).not.toContain(copy.markReviewed);
     await click(m.auth_inventory_reload());
     expect(text()).toContain(copy.passkey_added);
+    expect(host.querySelector('code')?.textContent).toBe(next.account_id);
     await click(copy.markReviewed);
     expect(calls).toEqual([read, [review, 'POST', first], read, [review, 'POST', next]]);
     expect(text()).toContain(copy.reviewed);

@@ -1,4 +1,4 @@
-import { AccountDisclosure } from './private-account';
+import { PermissionAccount } from './permission-identity';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Item, ItemGroup, ItemMedia } from '@rezics/ui/shadcn/item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -140,7 +140,7 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                 </div>
               ) : view.kind === 'ready' ? (
                 <div key={view.accountId} className="grid gap-3">
-                  <AccountDisclosure accountId={view.accountId} />
+                  <PermissionAccount account={{ accountId: view.accountId, email: null }} />
                   <p className="text-sm text-muted-foreground">{t.description}</p>
                   {view.events.length ? (
                     <>

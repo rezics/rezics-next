@@ -143,8 +143,10 @@ access ends. Sign-in, cancellation and recovery never opt the reader in.
 
 Open `/sharing` from Account, Connected apps or a recent sharing event. Each page shows up to 20 current
 approvals, the client, selected categories and local expiry with its GMT offset. Actual reads may stop
-earlier. An approval does not show whether a copy was fetched. Confirm the account and client before
-reducing the selection or stopping all sharing. A confirmed change here reloads the first page. If the
+earlier. An approval does not show whether a copy was fetched. Check the signed-in account above the list
+and again at confirmation. For [apps with matching names](https://storybook.rezics.com/account/?path=/story/pages-account-sharing--same-name),
+compare the short client references. Each stop action and its confirmation include the same reference in
+their accessible names. A confirmed change here reloads the first page. If the
 operation is uncertain or the review changed, read the current list before deciding again. Disconnect
 in Security to end sign-in access.
 
