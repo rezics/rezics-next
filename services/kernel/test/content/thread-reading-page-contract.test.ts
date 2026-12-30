@@ -104,6 +104,15 @@ test('reading-page cursor, reply and withheld-entry bounds are closed', () => {
   expect(page.Check(response(0))).toBe(true);
   expect(page.Check(response(20))).toBe(true);
   expect(page.Check(response(21))).toBe(false);
+  const withAuthor = (author: object) => ({
+    ...response(0),
+    authors: { state: 'current', retryable: false, items: [author] },
+  });
+  const deleted = { id: authorId, kind: 'actor', state: 'deleted' };
+  expect(page.Check(withAuthor(deleted))).toBe(true);
+  expect(page.Check(withAuthor({ ...deleted, kind: 'organization' }))).toBe(true);
+  expect(page.Check(withAuthor({ ...deleted, handle: 'former' }))).toBe(false);
+  expect(page.Check(withAuthor({ ...deleted, displayName: 'Former name', handle: null, avatar: null }))).toBe(false);
   const withheldEntry = {
     id: id('10'),
     threadId,
