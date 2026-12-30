@@ -26,25 +26,31 @@ available. A saved link with only a Subject ID leads to that work's overview, wh
 access. For a guest coming from the [public opening](contents.md#book-opening) in this tab, the arrow
 returns to **Book opening** on the same release when no other origin applies. Other visits return to Books.
 
-The top bar gives access to the return link, chapter drawer, saved position, **Aa** and **Tools**.
-The title and **Contents** open the same drawer. Opening it loads the outline on demand and shows the
-full titles, served language, earlier publication and available ancestors. Fold intermediate ancestors
-on phones or deep paths. Use Enter, Space or direction-aware arrows on branch controls. Containers
-with a body keep separate Read and expand actions. Keep the current selection focusable and preserve
-the precise operands of More and Retry.
+The top bar has a return link, a plain title and controls for **Bookmarks**, **Aa** and **Tools**.
+In both reading modes the only **Contents** button sits by the chapter slider. The other footer
+controls step between chapters in scrolling mode and turn pages in paged mode.
 
-Inside the drawer, **Contents** returns to the originating window and restores keyboard focus to
-the selected occurrence when present. Keep the host's canonical link for modified activation.
-For a chapter opened without a previous window, use the parent in the admitted publication revision's
-chapter metadata. Start on that part's first page. Preserve an explicit root continuation even if the
-selected chapter is nested.
+**Contents** opens a [full-height drawer](reading-contents.tsx) over the article. Expand the path
+to the active chapter and center its highlighted occurrence. **Locate current chapter** restores
+that view after browsing or a search. Reading a title opens the exact chapter. Choosing the current
+one closes the drawer and leaves the passage in place. Keep canonical links for modified activation.
+If a volume also has text, give it separate expand and read actions.
 
-**Tools** contains language, chapter search, named bookmarks, chapter links and available publication
-actions. An online guest can sign in here and return to this reading address. Native hosts expose their
-download list here while reading online.
+The [tree](reading-tree.ts) flattens the expanded branches into one scroll area. Measure wrapped
+titles and render only the viewport plus nearby rows. Seek each ancestor and the active chapter
+by occurrence in the selected release. Load earlier and later windows at the edges, preserving the
+visible occurrence when rows are prepended. Use the title index where available. Other providers
+scan bounded batches of metadata and let the reader continue a sparse search. The standalone
+[contents visit](contents.md) keeps its own return position and cursor history.
 
-The bookmark icon groups **Save position**, **Go to saved position** and saved chapter details with
-**Open Library** and Clear. Keep the saved title and the save receipt inside the panel.
+**Tools** has a single menu. Find, language, progress, downloads and publication details use secondary
+views when available. Marking the chapter, opening its source or discussion, sharing and reporting
+stay directly accessible. A guest can sign in and return to this chapter.
+
+**Bookmarks** groups the saved position, named passages and quotation sync settings. Show one list
+and let the reader filter it by account or device when both are available. **Add current position**
+previews the passage and lets the reader choose its destination. Keep the saved title, resume action,
+Library link, clear action and save receipt in this panel.
 One work holds one server checkpoint. Show the admitted version and language with the saved chapter, even
 when a newer publication repeats its title. Capture the passage before asking about replacement. Ask when the
 catalogue or publication changes, the same occurrence resolves to another body, the saved place is withheld,
@@ -55,15 +61,12 @@ ordinary saves in the same publication immediate.
 Keep a chapter-only confirmation explicit when there was no visible passage to save. A failed checkpoint read has
 one alert-marked Retry action with the explanation as its accessible description. Keep uncertain or conflicting
 writes visible with the original request and last observation. Announce a confirmed save or clear once.
-Keep **Book discussion**, **Source post**, share and report after the chapter steps. Library progress appears there
-only for an available action or recovery. Starting a session is explicit.
+Show Library progress only for an available action or recovery. Starting a session is explicit.
 
-Chapter context and Tools open below the bar. Only the panel scrolls. Opening either leaves the bar,
-its other actions and the article in place. Each expandable tool has its own row. Escape returns focus
-to its trigger without erasing drafts. Closing Tools suspends chapter search and closes nested panels.
-When a match or quotation is near the chapter start, Tools shortens so that the selected line stays visible.
-Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
-bookmarks in the edition. Device bookmarks describe this book on this device.
+Bookmarks, display settings and Tools open below the bar. Only the panel scrolls. Escape returns focus
+to its trigger without erasing drafts. Closing Tools suspends chapter search and closes secondary
+views. Shorten the panel when needed to keep a match or quotation visible. Recheck bookmark sources
+when the reader opens the list.
 
 ### Find in chapter
 

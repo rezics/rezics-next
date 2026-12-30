@@ -135,16 +135,7 @@
   padding-inline-start: 0.25rem;
 }
 
-/* The extra return line spans the bar without moving the position controls. */
-[data-slot='chapter-checkpoint']:has(> [data-slot='passage-return']) {
-  display: contents;
-}
-
-[data-slot='chapter-checkpoint']:has(> [data-slot='passage-return']) > :first-child {
-  margin-inline-start: auto;
-}
-
-/* Anchor the two native disclosures to their shared bar. Only the panel scrolls. */
+/* Anchor reading panels to their shared bar. Only the panel scrolls. */
 [data-reading-bar] > details > [data-reader-panel],
 [data-reading-bar] [data-slot='checkpoint-panel'] > [data-reader-panel] {
   position: absolute;
@@ -163,22 +154,6 @@
   background: var(--popover);
   color: var(--popover-foreground);
   box-shadow: var(--shadow-lg);
-}
-
-/* Give the bookmark form room to load without scrolling its trigger away from the pointer. */
-[data-slot='chapter-tools'] > [data-reader-panel]:has(> [data-bookmarks][open]) {
-  --reader-limit: 70dvh;
-}
-
-/* These controls own a full row even before the reader expands them. */
-[data-slot='chapter-tools'] > [data-reader-panel] > details > summary {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-[data-slot='chapter-tools'] > [data-reader-panel] > details > summary > svg:last-child,
-[data-slot='chapter-tools'] [data-bookmarks] > summary::after {
-  margin-inline-start: auto;
 }
 
 .book-reading-display [data-slot='post-reading-controls'] {

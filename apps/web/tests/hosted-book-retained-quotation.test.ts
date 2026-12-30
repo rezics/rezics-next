@@ -243,6 +243,7 @@ test('previewing a quotation selects its exact occurrence without writing a devi
   const fixture = mountQuotedPassages();
   const { createRoot } = await import('react-dom/client');
   const { DevicePassageBookmarks } = await import('../src/books/reader/device-passage-bookmarks-panel');
+  const { ReadingBookmarks } = await import('../src/books/reader/reading-bookmarks');
   const { passageBookmarkChapterOf } = await import('../src/books/reader/passage-bookmarks');
   const { m } = await import('../src/paraglide/messages.js');
   const host = document.body.appendChild(document.createElement('aside'));
@@ -261,14 +262,20 @@ test('previewing a quotation selects its exact occurrence without writing a devi
   try {
     await act(async () =>
       root.render(
-        createElement(DevicePassageBookmarks, {
-          chapter: passageBookmarkChapterOf(page)!,
-          page,
-          viewer: 'reader',
+        createElement(ReadingBookmarks, {
+          groupName: 'reading',
           locale,
-          isCurrent: () => true,
-          position: fixture.position,
-          reopen: () => {},
+          checkpoint: null,
+          beforeOpen: fixture.position.beforeTools,
+          bookmarks: createElement(DevicePassageBookmarks, {
+            chapter: passageBookmarkChapterOf(page)!,
+            page,
+            viewer: 'reader',
+            locale,
+            isCurrent: () => true,
+            position: fixture.position,
+            reopen: () => {},
+          }),
         }),
       ),
     );
@@ -278,6 +285,7 @@ test('previewing a quotation selects its exact occurrence without writing a devi
       details.dispatchEvent(new Event('toggle'));
     });
     expect(openStorage).toHaveBeenCalled();
+    await act(async () => buttons(m.book_reader_bookmarks_add_here({}, { locale }))[0]!.click());
     const [nameInput, quoteInput] = [...host.querySelectorAll('input')];
     await act(async () => {
       const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;

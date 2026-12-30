@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { BookChapterPage } from './source';
+import type { BookChapterAddress, BookChapterPage } from './source';
 import type { useContinuousReading } from './continuous-reading';
 
 /** Viewport progress is local to the chapter. Moving this slider never changes the saved position. */
@@ -11,6 +11,8 @@ export function ChapterProgress({
   locale,
   flow,
   contents,
+  href,
+  visit,
   paged,
   rtl,
   offline,
@@ -19,6 +21,8 @@ export function ChapterProgress({
   locale: string;
   flow: ReturnType<typeof useContinuousReading>;
   contents: ReactNode;
+  href: (address: BookChapterAddress) => string | null;
+  visit: (address: BookChapterAddress, keyboard: boolean) => void;
   paged: boolean;
   rtl: boolean;
   offline: boolean;
@@ -37,6 +41,45 @@ export function ChapterProgress({
       : forward
         ? m.book_reader_next({}, options)
         : m.book_reader_previous({}, options);
+    if (!paged && step.state === 'available') {
+      const url = href(step.address);
+      const label = (
+        <>
+          <Icon aria-hidden className="size-4" />
+          <span className="sr-only">{title}</span>
+          <bdi className="sr-only"> {step.title}</bdi>
+        </>
+      );
+      const props = {
+        className: 'ui-control-sm flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted',
+        title: title + ' · ' + step.title,
+      };
+      return url ? (
+        <a
+          {...props}
+          href={url}
+          onClick={(event) => {
+            if (
+              event.defaultPrevented ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.altKey ||
+              event.shiftKey ||
+              event.button !== 0
+            )
+              return;
+            event.preventDefault();
+            visit(step.address, event.detail === 0);
+          }}
+        >
+          {label}
+        </a>
+      ) : (
+        <button type="button" {...props} onClick={(event) => visit(step.address, event.detail === 0)}>
+          {label}
+        </button>
+      );
+    }
     return (
       <Button
         type="button"
@@ -61,7 +104,13 @@ export function ChapterProgress({
       </div>
       <div className="reading-progress reading-navigation">
         {contents}
-        <div className="flex min-w-0 flex-1 items-center" dir={rtl ? 'rtl' : 'ltr'}>
+        <div
+          role={offline ? undefined : 'navigation'}
+          data-slot={offline ? undefined : 'chapter-steps'}
+          aria-label={offline ? undefined : m.book_reader_navigation({}, options)}
+          className="flex min-w-0 flex-1 items-center"
+          dir={rtl ? 'rtl' : 'ltr'}
+        >
           {link(false)}
           <input
             data-slot="chapter-scroll-progress"

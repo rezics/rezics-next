@@ -1,9 +1,9 @@
 import { BookmarkPassage, usePassageDraft } from './passage-bookmark-draft';
 import { revealReadingTool } from './reader-workspace';
 import { PassageBookmarkRow } from './passage-bookmark-row';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Bookmark } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useBookmarkSource } from './checkpoint-group';
+import { createPortal } from 'react-dom';
+import { useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
@@ -84,7 +84,13 @@ export function AccountPassageBookmarks({
   const running = useRef<AbortController | null>(null);
   const resolving = useRef<AbortController | null>(null);
   const options = { locale };
-  const controls = useRef<HTMLDetailsElement>(null);
+  const {
+    controls,
+    open: expanded,
+    filter,
+    list,
+    editor,
+  } = useBookmarkSource('account', busy ? 'busy' : observation ? 'ready' : 'unavailable');
 
   useLayoutEffect(() => {
     reset();
@@ -101,6 +107,15 @@ export function AccountPassageBookmarks({
       resolving.current = null;
     };
   }, [isCurrent, viewer, locale, transport, reset]);
+
+  const toggle = useEffectEvent((open: boolean) => {
+    draft.toggle(open);
+    if (open && !retryIntent) void request();
+    if (!open) resolving.current?.abort();
+  });
+  useLayoutEffect(() => {
+    toggle(expanded);
+  }, [expanded, viewer, locale, isCurrent, transport]);
 
   async function request(intent?: Intent) {
     if (!active.current || !isCurrent() || running.current) return;
@@ -256,31 +271,24 @@ export function AccountPassageBookmarks({
     }
   }
 
-  function list(rows: { id: string; name: string; address?: PassageBookmarkAddress }[]) {
-    return (
-      <ul className="min-w-0 divide-y">
-        {rows.map(({ id, name, address }) => (
-          <PassageBookmarkRow
-            key={id}
-            saved={savedId === id}
-            name={name}
-            locale={locale}
-            busy={busy}
-            elsewhere={!address}
-            open={() => void open(id, address)}
-            remove={() => change({ kind: 'remove', id })}
-          />
-        ))}
-      </ul>
-    );
+  function rows(items: { id: string; name: string; address?: PassageBookmarkAddress }[]) {
+    return items.map(({ id, name, address }) => (
+      <PassageBookmarkRow
+        key={id}
+        source="account"
+        heading={title}
+        passage={address ? { position, target: address.documentPosition } : undefined}
+        saved={savedId === id}
+        name={name}
+        locale={locale}
+        busy={busy}
+        elsewhere={!address}
+        open={() => void open(id, address)}
+        remove={() => change({ kind: 'remove', id })}
+      />
+    ));
   }
 
-  const elsewhere = observation?.elsewhere.length ? (
-    <section className="min-w-0">
-      <h3 className="text-sm font-medium">{m.arc_passage_elsewhere({}, options)}</h3>
-      {list(observation.elsewhere)}
-    </section>
-  ) : null;
   const message =
     feedback === 'missing'
       ? m.arc_passage_unavailable({}, options)
@@ -297,96 +305,86 @@ export function AccountPassageBookmarks({
               : null;
 
   return (
-    <NativeDisclosure
-      ref={controls}
-      data-bookmarks=""
+    <div
+      data-bookmarks="account"
       data-reading-pending={!!(name || retryIntent)}
-      className="bg-background [&>summary]:px-2 [&>summary]:no-underline"
-      onToggle={(event) => {
-        if (event.target !== event.currentTarget) return;
-
-        draft.toggle(event.currentTarget.open);
-        if (event.currentTarget.open && !retryIntent) void request();
-        if (!event.currentTarget.open) resolving.current?.abort();
-      }}
-      label={
-        <span className="flex min-w-0 items-center gap-2">
-          <Bookmark aria-hidden="true" className="size-4 shrink-0" />
-          <span className="min-w-0">{m.book_reader_bookmarks({}, options)}</span>
-        </span>
-      }
+      aria-busy={busy}
+      className="grid min-w-0 grid-cols-1 gap-2"
     >
-      <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
-        <bdi className="min-w-0 truncate text-sm font-medium" title={title}>
-          {title}
-        </bdi>
-        {observation ? (
+      {expanded &&
+        observation &&
+        list &&
+        filter !== 'device' &&
+        createPortal(
           <>
-            {!observation.rows.length ? elsewhere : null}
-            <p className="text-sm text-muted-foreground">{m.rw_reader_account_scope({}, options)}</p>
-            <BookmarkPassage draft={draft} locale={locale} busy={busy} />
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onFocus={(event) => revealReadingTool(event.currentTarget)}
-              onSubmit={save}
-            >
-              <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
-                {m.book_reader_bookmarks_name({}, options)}
-                <Input
-                  readOnly={busy}
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                    setSavedId('');
-                  }}
-                  maxLength={passageBookmarkNameLimit}
-                />
-              </label>
-              <Button
-                type="submit"
-                size="sm"
-                className="ui-control-sm py-1"
-                disabled={busy || !name.trim() || !draft.target}
-              >
-                {m.book_reader_bookmarks_save({}, options)}
-              </Button>
-            </form>
-            {observation.rows.length ? list(observation.rows) : null}
-            {observation.rows.length ? elsewhere : null}
-            {!observation.rows.length && !observation.elsewhere.length ? (
-              <p className="text-sm text-muted-foreground">{m.book_reader_bookmarks_empty({}, options)}</p>
-            ) : null}
-          </>
-        ) : null}
-        {busy ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.candidate_loading({}, options)}
-          </p>
-        ) : null}
-        {message ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {message}
-          </p>
-        ) : null}
-        {!busy && !observation && feedback === 'unavailable' ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="ui-control-sm w-fit"
-            onClick={(event) => {
-              if (event.detail === 0) controls.current?.querySelector('summary')?.focus();
-              void request(retryIntent ?? undefined);
-            }}
+            {rows(observation.rows)}
+            {rows(observation.elsewhere)}
+          </>,
+          list,
+        )}
+      {editor === 'account' && observation ? (
+        <>
+          <bdi className="min-w-0 truncate text-sm font-medium" title={title}>
+            {title}
+          </bdi>
+          <p className="text-sm text-muted-foreground">{m.rw_reader_account_scope({}, options)}</p>
+          <BookmarkPassage draft={draft} locale={locale} busy={busy} />
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onFocus={(event) => revealReadingTool(event.currentTarget)}
+            onSubmit={save}
           >
-            {retryIntent?.command.kind === 'save'
-              ? m.book_reader_checkpoint_retry_save({}, options)
-              : retryIntent
-                ? m.book_reader_bookmarks_remove({ name: retryIntent.name }, options)
-                : m.library_follow_retry({}, options)}
-          </Button>
-        ) : null}
-      </div>
-    </NativeDisclosure>
+            <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
+              {m.book_reader_bookmarks_name({}, options)}
+              <Input
+                readOnly={busy}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setSavedId('');
+                }}
+                maxLength={passageBookmarkNameLimit}
+              />
+            </label>
+            <Button
+              type="submit"
+              size="sm"
+              className="ui-control-sm py-1"
+              disabled={busy || !name.trim() || !draft.target}
+            >
+              {m.book_reader_bookmarks_save({}, options)}
+            </Button>
+          </form>
+        </>
+      ) : null}
+      {busy ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.candidate_loading({}, options)}
+        </p>
+      ) : null}
+      {message ? (
+        <p role="status" className="py-1 text-sm text-muted-foreground">
+          <span className="font-medium">{m.book_reader_bookmarks_account({}, options)}</span> · <span>{message}</span>
+        </p>
+      ) : null}
+      {!busy && !observation && feedback === 'unavailable' ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="ui-control-sm w-fit"
+          onClick={(event) => {
+            if (event.detail === 0) controls.current?.querySelector('summary')?.focus();
+            void request(retryIntent ?? undefined);
+          }}
+        >
+          {retryIntent?.command.kind === 'save'
+            ? m.book_reader_checkpoint_retry_save({}, options)
+            : retryIntent
+              ? m.book_reader_bookmarks_remove({ name: retryIntent.name }, options)
+              : m.library_follow_retry({}, options)}
+        </Button>
+      ) : null}
+    </div>
   );
 }

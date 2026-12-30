@@ -7,10 +7,11 @@ function barBottom(controls: HTMLElement) {
   return Math.max(0, panel?.getBoundingClientRect().bottom ?? 0);
 }
 
-/** Keep the selected line below Tools, even at the start of a chapter where scrolling stops. */
+/** Keep the selected line below its panel, even at the start of a chapter where scrolling stops. */
 export function fitPassagePanel(controls: HTMLElement | null, top: number, pinned: boolean) {
   const panel = controls?.closest<HTMLElement>('[data-reader-panel]');
-  if (!panel || !panel.closest('details[open][data-slot="chapter-tools"]')) return 0;
+  if (!panel || !panel.closest('details[open]:is([data-slot="chapter-tools"], [data-slot="checkpoint-panel"])'))
+    return 0;
   const view = panel.ownerDocument.defaultView!;
   // At high zoom the bar scrolls away with the line, so their distance is already fixed.
   const available = top + (pinned ? view.scrollY : 0) - panel.getBoundingClientRect().top - 16;

@@ -1,4 +1,5 @@
 import { documentVersion, fromMarkdown, serializeDocument } from '@rezics/document';
+import { parseHostedBookDocument } from '../../books/reader/native-mapper';
 import { createIllustrativeBookBody, registerChapters } from '../../books/reader/illustrative-source';
 import { courtyardChapter, registerChapter } from '../fixtures/book-reading-samples';
 import { releaseStoryChapter } from './hosted-book-release-story';
@@ -687,13 +688,19 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     )
       return { status: 400, code: 'invalid_page' };
     const branch = placed.byParent.get(parent) ?? [];
-    const start = coordinate?.start ?? 0;
+    const around = query.get('around');
+    const anchor = around ? placed.byId.get(around) : undefined;
+    if (around && (!anchor || anchor.parent !== parent || cursor)) return { status: 404, code: 'not_found' };
+    const start = anchor ? Math.floor(anchor.ordinal / limit) * limit : (coordinate?.start ?? 0);
     return {
       status: 200,
       ...identity,
       items: await Promise.all(
         branch.slice(start, start + limit).map((placement) => occurrence(catalogue, placement, request)),
       ),
+      ...(query.get('outlineWindow') && start > 0
+        ? { previousCursor: start <= limit ? null : nextCursor(catalogue, parent, start - limit) }
+        : {}),
       nextCursor: start + limit < branch.length ? nextCursor(catalogue, parent, start + limit) : null,
     };
   }
@@ -776,6 +783,27 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   };
 };
 
+export const chamberEdition = catalogueBySubject.get(chamberId)!.revision;
+
+/** Resolve the actual paragraph in the generated edition, including illustrated Markdown chapters. */
+export async function chamberParagraph(number: number, index: number) {
+  const catalogue = catalogueBySubject.get(chamberId)!;
+  const placement = cataloguePlacements(catalogue).chapters[number - 1]!;
+  const { target, document } = await chapterBody(catalogue, number);
+  const snapshot = parseHostedBookDocument(Uint8Array.fromBase64(document.canonicalBytes));
+  const blockId = snapshot?.doc.content?.[index]?.attrs?.id;
+  if (typeof blockId !== 'string') throw new Error('Missing classic reading sample paragraph');
+  return {
+    catalogueId: chamberEdition.catalogueId,
+    publicationRevisionId: chamberEdition.revisionId,
+    occurrenceId: placement.id,
+    targetPostId: target.postId,
+    targetRevisionId: target.revisionId,
+    targetSha256: target.sha256,
+    documentPosition: { blockId, offset: 0 as const },
+  };
+}
+
 export const stressCheckpointReader = catalogueStressId(36_001);
 export const stressCheckpointChapter = 2;
 let checkpointFixture: object | undefined;
@@ -788,7 +816,7 @@ export function prepareStressCheckpoint() {
   };
 }
 
-const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
+export async function readStressCheckpoint(request: Request) {
   if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
   const subjectId = new URL(request.url).searchParams.get('subjectId');
   if (subjectId === chamberId) {
@@ -819,7 +847,7 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
       metadata,
     },
   };
-};
+}
 
 export const routes: FakeRoute[] = [
   {
@@ -884,7 +912,6 @@ export const routes: FakeRoute[] = [
       return { status: 200, previews: [{ original, summary, artwork: [] }] };
     },
   },
-  { method: 'GET', path: '/v1/libraryHostedReading/metadata', story: readCheckpoint },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/hostedCatalogues$/, story: discovery },
   {
     method: 'GET',

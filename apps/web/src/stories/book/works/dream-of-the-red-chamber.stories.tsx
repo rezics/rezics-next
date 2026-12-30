@@ -82,6 +82,20 @@ export const ReadingSettings: Story = {
     await openReaderPanel(canvasElement, 'book-display-settings');
   },
 };
+export const ReadingTools: Story = {
+  name: 'Reader · Tools',
+  render: readSample(2, { mode: 'scroll' }),
+  play: async ({ canvasElement }) => {
+    await openReaderPanel(canvasElement, 'chapter-tools');
+  },
+};
+export const ReadingBookmarks: Story = {
+  name: 'Reader · Bookmarks',
+  render: readSample(2, { mode: 'scroll' }),
+  play: async ({ canvasElement }) => {
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
+  },
+};
 export const ReadingContents: Story = {
   name: 'Reader · Chapter drawer',
   render: readSample(2, { mode: 'scroll' }),

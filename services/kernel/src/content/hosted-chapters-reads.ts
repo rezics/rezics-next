@@ -702,6 +702,9 @@ async function page(
     (query.occurrenceId !== null && routeOf(query.occurrenceId) !== route)
   )
     throw new InvalidHostedStructureError();
+  const around = query.mode === 'children' && 'around' in input ? input.around : undefined;
+  if (around !== undefined && (input.cursor !== undefined || routeOf(around) !== route))
+    throw new InvalidHostedStructureError();
   const limit = input.limit ?? HOSTED_PAGE_LIMIT;
   if (!Number.isInteger(limit) || limit < 1 || limit > HOSTED_PAGE_LIMIT) throw new InvalidHostedStructureError();
   const binding = hostedCursorBinding(catalogueId, input, context, { ...query, limit });
@@ -725,6 +728,7 @@ async function page(
       parentId: query.parentId,
       occurrenceId: query.occurrenceId,
       cursorAfter: cursor?.after ?? null,
+      ...(around !== undefined ? { around } : {}),
       limit,
     });
   });
@@ -746,6 +750,22 @@ async function page(
     selected.consents,
     query.mode === 'outline',
   );
+  const start = mapped.value.placements[0]?.position ?? 0;
+  const previous =
+    query.mode === 'children' && 'outlineWindow' in input && input.outlineWindow === '1' && start > 0
+      ? {
+          previousCursor:
+            start <= limit
+              ? null
+              : writeHostedCursor(deps, binding, {
+                  revisionId: selected.view.revisionId,
+                  after: start - limit - 1,
+                  origin: mapped.value.origin,
+                  issuedAt,
+                  epoch: selected.epoch,
+                }),
+        }
+      : {};
   const lastAfter = mapped.value.lastAfter;
   const nextCursor =
     mapped.value.hasMore && lastAfter !== null
@@ -763,6 +783,7 @@ async function page(
   const value: HostedPageView = {
     ...selected.view,
     items: final.items,
+    ...previous,
     ...(originChapter === undefined ? {} : { originChapter }),
     nextCursor,
   };

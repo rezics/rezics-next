@@ -1,9 +1,10 @@
 import { openReaderPanel } from '../../support/reader-panel';
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Suspense, use, useState } from 'react';
+import { ReadingLayoutContext } from '../../../books/reader/reading-layout';
 import { hostedBookAddressHref, hostedBookHref, hostedBookSubjectHref } from '../../../books/reader/address';
 import {
   preparePublicationChoices,
@@ -108,8 +109,36 @@ export const ReturnToVolume: Story = {
   },
 };
 
+const scrollMode: Decorator = (Story) => (
+  <ReadingLayoutContext value={{ mode: 'scroll' }}>
+    <Story />
+  </ReadingLayoutContext>
+);
+
+async function chapterDrawer(canvasElement: HTMLElement, chapter: number) {
+  const drawer = await openReaderPanel(canvasElement, 'chapter-outline');
+  const selected = await within(drawer).findByRole('link', { current: 'location' });
+  await expect(selected).toHaveTextContent(chapterTitle(chapter));
+  const target = new URL(selected.getAttribute('href')!, window.location.origin);
+  await expect(target.searchParams.get('view')).toBe('chapter');
+  await expect(target.searchParams.get('bodySha256')).toMatch(/^[0-9a-f]{64}$/);
+  await expect(selected.closest('[data-occurrence]')).toHaveAttribute(
+    'data-occurrence',
+    target.searchParams.get('occurrence')!,
+  );
+  return { drawer, selected, target };
+}
+
+async function focusNextChapter(canvasElement: HTMLElement, chapter: number) {
+  const steps = canvasElement.querySelector<HTMLElement>('[data-slot="chapter-steps"]')!;
+  const next = await within(steps).findByRole('link', { name: `${m.book_reader_next()} ${chapterTitle(chapter)}` });
+  next.focus({ preventScroll: true });
+  return next;
+}
+
 export const GuestTraversal: Story = {
   ...PublicationSelection,
+  decorators: [scrollMode],
   tags: ['!dev', 'interaction'],
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expand(canvas, contentsButton(catalogueStressVolume(1)));
@@ -128,48 +157,29 @@ export const GuestTraversal: Story = {
       await expect(
         canvasElement.querySelector('[data-phone-navigation], [data-shell-header], [data-shell-desktop-navigation]'),
       ).toBeNull();
-      const outline = await openReaderPanel(canvasElement, 'chapter-outline');
-      const trail = canvas.getByRole('navigation', { name: m.book_reader_context() });
-      const path = within(trail);
-      const folded = path.queryByText(m.book_reader_full_path())?.closest('summary');
-      if (folded) await userEvent.click(folded);
-      const links = path.getAllByRole('link');
-      for (const link of links) await expect(link).toBeVisible();
-      await expect(links.map((link) => link.textContent)).toEqual([
-        m.book_reader_root(),
+      await expect(await canvas.findByRole('article')).toBeVisible();
+      await expect(canvasElement.querySelector('[data-slot="checkpoint-panel"]')).toBeNull();
+      const { drawer, target } = await chapterDrawer(canvasElement, number);
+      await expect(target.searchParams.get('catalogueReturn')).toBe('1');
+      const expanded = drawer.querySelectorAll('[role="treeitem"][aria-expanded="true"] button.chapter-branch');
+      await expect(Array.from(expanded, (branch) => branch.textContent)).toEqual([
         catalogueStressVolume(1),
         catalogueStressPartLabel(1),
       ]);
-      await userEvent.click(outline.querySelector('summary')!);
-      await expect(await canvas.findByRole('article')).toBeVisible();
+      return drawer;
     };
-    await chapterReady(1);
-
-    await openReaderPanel(canvasElement, 'chapter-tools');
-    const next = await canvas.findByRole('link', { name: `${m.book_reader_next()} ${chapterTitle(2)}` });
+    const first = await chapterReady(1);
+    await userEvent.click(first.querySelector<HTMLElement>('[data-slot="sheet-close"]')!);
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    const next = await focusNextChapter(canvasElement, 2);
     await userEvent.click(next);
-    await chapterReady(2);
-    await expect(canvas.queryByRole('button', { name: m.book_reader_checkpoint_save() })).toBeNull();
-    await expect(canvas.queryByText(m.book_reader_bookmarks())).toBeNull();
-    const panel = await openReaderPanel(canvasElement, 'chapter-outline');
-    const contents = panel.querySelector<HTMLAnchorElement>('[data-slot="all-contents"] a')!;
-    const origin = new URL(contents.getAttribute('href')!, window.location.origin);
-    await expect(origin.searchParams.get('view')).toBe('contents');
-    await expect(origin.searchParams.get('catalogueReturn')).toBe('1');
-    await expect(origin.searchParams.get('bodySha256')).toMatch(/^[0-9a-f]{64}$/);
-    contents.focus();
+
+    const second = await chapterReady(2);
+    const previous = await within(second).findByRole('link', { name: chapterTitle(1) });
+    previous.focus({ preventScroll: true });
     await userEvent.keyboard('{Enter}');
-    const selected = await canvas.findByRole('link', {
-      name: `${m.book_reader_open_chapter()} · ${chapterTitle(2)}`,
-      current: 'location',
-    });
-    await waitFor(() => expect(selected).toHaveFocus());
-    await expect(canvasElement.querySelector('[data-shell-header]')).toBeVisible();
-    await expect(new URL(selected.getAttribute('href')!, window.location.origin).searchParams.get('occurrence')).toBe(
-      origin.searchParams.get('occurrence'),
-    );
-    await userEvent.click(selected);
-    await chapterReady(2);
+    await waitFor(() => expect(second).not.toBeInTheDocument());
+    await expect(await canvas.findByRole('heading', { level: 1, name: chapterTitle(1) })).toBeVisible();
   },
 };
 
@@ -198,14 +208,13 @@ export const ContinueReading: Story = {
 
 export const SavedPlaceAfterTurn: Story = {
   ...ContinueReading,
+  decorators: [scrollMode],
   name: 'Reading chapter 3 with chapter 2 saved',
   play: async (context) => {
     await ContinueReading.play!(context);
     const { canvas, canvasElement, userEvent } = context;
-    await openReaderPanel(canvasElement, 'chapter-tools');
     const next = chapterTitle(stressCheckpointChapter + 1);
-    const step = await canvas.findByRole('link', { name: `${m.book_reader_next()} ${next}` });
-    step.focus();
+    await focusNextChapter(canvasElement, stressCheckpointChapter + 1);
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: next })).toBeVisible();
     await openReaderPanel(canvasElement, 'checkpoint-panel');
@@ -429,6 +438,7 @@ export const FirstSave: Story = {
 
 export const FirstSaveReturn: Story = {
   ...FirstSave,
+  decorators: [scrollMode],
   name: 'Interaction · return from a first saved passage',
   tags: ['!dev', 'interaction'],
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -458,14 +468,12 @@ export const FirstSaveReturn: Story = {
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThan(32);
     });
-    const panel = await openReaderPanel(canvasElement, 'chapter-outline');
-    panel.querySelector<HTMLAnchorElement>('[data-slot="all-contents"] a')!.focus();
+    const { drawer, selected } = await chapterDrawer(canvasElement, 2);
+    selected.focus({ preventScroll: true });
     await userEvent.keyboard('{Enter}');
-    const selected = await canvas.findByRole('link', {
-      name: `${m.book_reader_open_chapter()} · ${chapterTitle(2)}`,
-      current: 'location',
-    });
-    await waitFor(() => expect(selected).toHaveFocus());
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+    await expect(restored).toBeInTheDocument();
+    await openReaderPanel(canvasElement, 'chapter-tools');
     await userEvent.click(canvas.getByRole('link', { name: m.publication_back() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: volume.label })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeVisible();

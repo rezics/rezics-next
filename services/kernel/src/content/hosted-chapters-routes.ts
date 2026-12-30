@@ -78,6 +78,7 @@ import {
   HostedHistoryQuerySchema,
   HostedHistoryPageSchema,
   HostedPageSchema,
+  HostedChildrenPageSchema,
   HostedResolutionSchema,
   HostedOccurrenceMetadataSchema,
   HostedPartPathQuerySchema,
@@ -522,7 +523,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: Hos
       {
         params: params(),
         query: strictContentSchema(HostedChildrenQuerySchema),
-        response: { 200: withHeaders(strictContentSchema(HostedPageSchema), responseHeaders), ...failures() },
+        response: { 200: withHeaders(strictContentSchema(HostedChildrenPageSchema), responseHeaders), ...failures() },
         detail: { ...readDetail, operationId: 'hosted_catalogue.children' },
       },
       async ({ actor, params: { id }, query, admission, job, session, set }) => {

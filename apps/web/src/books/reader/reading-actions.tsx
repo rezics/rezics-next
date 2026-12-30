@@ -1,4 +1,6 @@
+import { ContentActionLayout } from '@rezics/ui/content-actions';
 import { QueryClientContext } from '@tanstack/react-query';
+import { NotebookPen } from 'lucide-react';
 import { useContext, useSyncExternalStore } from 'react';
 import { usePrivateNoteEntry } from '../../knowledge/note-entry';
 import { m } from '../../paraglide/messages.js';
@@ -32,9 +34,7 @@ function useActionOwner({ viewer, isCurrent }: ReadingActions) {
 }
 
 /** A shared introduction tracks the current publication. A report names exactly what was displayed. */
-export function OpeningActions(
-  props: ReadingActions & { catalogueId: string; revisionId: string; sha256: string },
-) {
+export function OpeningActions(props: ReadingActions & { catalogueId: string; revisionId: string; sha256: string }) {
   const owner = useActionOwner(props);
   if (!owner) return null;
   const { catalogueId, revisionId, sha256, verification, locale } = props;
@@ -76,12 +76,14 @@ export function ChapterActions(props: ReadingActions & { page: BookChapterPage }
   // The subject in a reader URL is a navigation hint. Let the writer choose the topic of the note.
   const share = {
     canonicalHref,
+    favoriteMode: 'collection' as const,
     extraEntries:
       props.viewer.kind === 'session' && canWriteNote
         ? [
             {
               type: 'link' as const,
               label: m.book_reader_chapter_note({}, { locale }),
+              icon: <NotebookPen aria-hidden />,
               href: `/${locale}/knowledge/new?${new URLSearchParams({ chapter: canonicalHref })}`,
             },
           ]
@@ -89,9 +91,9 @@ export function ChapterActions(props: ReadingActions & { page: BookChapterPage }
     shareTitle: m.book_reader_chapter({}, { locale }),
     sourceIsCurrent: owner.sourceIsCurrent,
   };
-  if ('postId' in body) {
-    // Native Post reporting belongs to the original conversation, which has independent access.
-    return (
+  // Native Post reporting belongs to the original conversation, which has independent access.
+  const actions =
+    'postId' in body ? (
       <ResourceMoreActions
         key={owner.generation}
         target={{ kind: 'post', id: body.postId }}
@@ -99,23 +101,22 @@ export function ChapterActions(props: ReadingActions & { page: BookChapterPage }
         canStartReport={false}
         {...share}
       />
+    ) : (
+      <ResourceMoreActions
+        key={owner.generation}
+        target={{ kind: 'manuscript', id: body.documentId }}
+        revisionId={body.revisionId}
+        manuscript={{
+          catalogueId: publication.id,
+          sha256: body.sha256,
+          publicationId: publication.releaseRevisionId,
+          occurrenceId,
+          ...(bodyLanguage !== undefined ? { language: bodyLanguage } : {}),
+        }}
+        verification={verification}
+        labels={{ moreActions: m.report_more({}, { locale }), report: m.report_chapter_title({}, { locale }) }}
+        {...share}
+      />
     );
-  }
-  return (
-    <ResourceMoreActions
-      key={owner.generation}
-      target={{ kind: 'manuscript', id: body.documentId }}
-      revisionId={body.revisionId}
-      manuscript={{
-        catalogueId: publication.id,
-        sha256: body.sha256,
-        publicationId: publication.releaseRevisionId,
-        occurrenceId,
-        ...(bodyLanguage !== undefined ? { language: bodyLanguage } : {}),
-      }}
-      verification={verification}
-      labels={{ moreActions: m.report_more({}, { locale }), report: m.report_chapter_title({}, { locale }) }}
-      {...share}
-    />
-  );
+  return <ContentActionLayout value="inline">{actions}</ContentActionLayout>;
 }

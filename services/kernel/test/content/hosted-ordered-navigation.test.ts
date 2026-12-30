@@ -84,6 +84,10 @@ test('pinned drafts retain raw slots, exact links and authority across ordered r
       resolveHostedOccurrenceMetadata(deps, f.catalogueId, occurrenceId, { revisionId }, context);
     const navigate = (occurrenceId: string, direction: 'next' | 'previous') =>
       navigateHostedChapters(deps, f.catalogueId, { revisionId: pinned, occurrenceId, direction, limit: 2 }, context);
+    const centered = await children({ kind: 'structure', limit: 2, around: ids[511]!, outlineWindow: '1' });
+    const earlier = await children({ kind: 'structure', limit: 2, cursor: centered.value.previousCursor! });
+    expect(earlier.value.items.map((item) => item.occurrenceId)).toEqual(ids.slice(509, 511));
+    await expect(children({ kind: 'structure', limit: 2, around: ids[511]!, cursor })).rejects.toThrow();
     await append(pinned, 2);
     const start = observer.records.length;
     const mixed = await children({ kind: 'structure', limit: 2, cursor });
@@ -92,6 +96,7 @@ test('pinned drafts retain raw slots, exact links and authority across ordered r
       expect.objectContaining({ occurrenceId: ids[511]!, position: 510, availability: 'available' }),
       { occurrenceId: appended[0]!, parentId: null, position: 511, kind: 'chapter', availability: 'unavailable' },
     ]);
+    expect(centered.value.items).toEqual(mixed.value.items);
     expect(mixed.value.nextCursor).toEqual(expect.any(String));
     const continued = await children({ kind: 'structure', limit: 2, cursor: mixed.value.nextCursor! });
     expect(continued.value.items).toEqual([expect.objectContaining({ occurrenceId: appended[1]!, position: 512 })]);

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { CheckpointGroup } from './checkpoint-group';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Undo2 } from 'lucide-react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { PassageOrigin } from './passage-reopen';
 import { m } from '../../paraglide/messages.js';
@@ -34,6 +35,7 @@ export function PassageDestination({
   title: string;
   returnTo: (origin: PassageOrigin) => void;
 }) {
+  const destination = useContext(CheckpointGroup)?.destination;
   const status = useRef<HTMLSpanElement>(null);
   const [origin, setOrigin] = useState<PassageOrigin>();
   const [missing, setMissing] = useState(false);
@@ -51,7 +53,7 @@ export function PassageDestination({
     return () => cancelAnimationFrame(frame);
   }, [isCurrent, position, take]);
 
-  return (
+  const notice = (
     <>
       {origin && (
         <div
@@ -79,4 +81,6 @@ export function PassageDestination({
       </span>
     </>
   );
+  // A passage opens with the bookmarks panel closed. Keep Return on the reading bar.
+  return destination ? createPortal(notice, destination) : notice;
 }

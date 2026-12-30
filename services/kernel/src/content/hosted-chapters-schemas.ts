@@ -198,6 +198,13 @@ export const HostedPageSchema = t.Object(
   },
   closed,
 );
+export const HostedChildrenPageSchema = t.Object(
+  {
+    ...HostedPageSchema.properties,
+    previousCursor: t.Optional(t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()])),
+  },
+  closed,
+);
 export const HostedOutlinePageSchema = t.Object(
   { ...HostedPageSchema.properties, items: t.Array(outlineOccurrence, { maxItems: HOSTED_PAGE_LIMIT }) },
   closed,
@@ -270,7 +277,15 @@ function buildHostedPagingSchemas() {
   };
   /** Outline has no parent or navigation origin and reuses the bounded page wire. */
   const HostedOutlineQuerySchema = t.Object(paging, closed);
-  const HostedChildrenQuerySchema = t.Object({ ...paging, parentId: t.Optional(HostedIdSchema) }, closed);
+  const HostedChildrenQuerySchema = t.Object(
+    {
+      ...paging,
+      parentId: t.Optional(HostedIdSchema),
+      around: t.Optional(HostedIdSchema),
+      outlineWindow: t.Optional(t.Literal('1')),
+    },
+    closed,
+  );
   const HostedNavigationQuerySchema = t.Object(
     { ...paging, direction: t.Union([t.Literal('previous'), t.Literal('next')]) },
     closed,

@@ -14,23 +14,23 @@ Check the current account and chapter before acting on a saved block.
 
 ### Passage bookmarks
 
-Open **Tools** at the paragraph to remember. Both bookmark lists use the first visible block
+Open **Bookmarks** at the paragraph to remember and choose **Add current position**. Use the first visible block
 before the panel covers the text. Preview a short excerpt of visible prose in that block, excluding
-spoilers, and check the block again on save. A draft name stays with its chosen block when Tools closes.
-Reopening Tools at another block offers both passages, with the draft selected. Refresh the excerpts
+spoilers, and check the block again on save. A draft name stays with its chosen block when Bookmarks closes.
+Reopening Bookmarks at another block offers both passages, with the draft selected. Refresh the excerpts
 from the admitted chapter. An unavailable draft cannot be saved until the reader chooses a visible passage.
 A typed device quotation keeps its own occurrence selection. **Save this passage** confirms the name and
 block against the returned list. An interrupted account change retains its exact request for deliberate retry.
 Removing a bookmark requires a separate confirmation naming the bookmark. Escape cancels it.
 
-The signed-in Reader offers separate account and device lists. A reader can save up to 32 account bookmarks
+The signed-in Reader combines account and device bookmarks in one list with a source filter. A reader can save up to 32 account bookmarks
 per release, including for a Book without a Subject. The current chapter shows its own passages first.
 Other chapters and translations show only the reader's bookmark names. Selecting one rereads the private
 entry and checks present access to the exact frozen chapter and language before navigating. The block
 position stays in memory for that navigation. An inaccessible bookmark can still be removed by its owner.
 
 [Account bookmarks in Library](../../library/activity/README.md#account-bookmarks) also finds a passage without
-first opening its release. Share the exact pair and bookmark ID resolver with Tools. Recheck the reader
+first opening its release. Share the exact pair and bookmark ID resolver with Bookmarks. Recheck the reader
 before and after chapter admission. Only a matching live chapter can consume the incoming block focus.
 A failed or offline visit cancels it. If Reader loses access after Library checks the bookmark,
 **Back to account bookmarks** still returns to the same list page for that live visit, even without a
@@ -59,7 +59,7 @@ text and selects the exact quotation. Moving focus away cancels that request. If
 fails, show that the position is unavailable. Never substitute the same words from another
 alternative or the default paragraph.
 
-To use an exact quotation on another device, open **Tools → Quotation sync** in the signed-in
+To use an exact quotation on another device, open **Bookmarks → Sync settings → Quotation sync** in the signed-in
 Reader. **Quotation bookmarks** syncs account copies by default. Device bookmarks
 stay local. If you paused sync, you can still open copies already on this device.
 Resume before adding another. In the original chapter, use **Preview match** to distinguish repeated words, then
@@ -84,7 +84,7 @@ The [ePub.js comparison](../../../../../docs/research/product-visits/returnpassa
 also separates section selection from locating a range. Here the frozen chapter and body digest
 identify that state. The Reader then checks its own block offsets and quotation digest.
 
-Opening a bookmark dismisses Tools after the destination is checked. Outline the focused passage
+Opening a bookmark dismisses Bookmarks after the destination is checked. Outline the focused passage
 even when the whole chapter fits on screen. Clear the outline when focus leaves, another passage
 opens or the reading ends. A saved quotation keeps its exact text selection. For a cross-chapter trip,
 keep one originating block in memory if a passage was visible. Show the newly admitted chapter

@@ -1,7 +1,7 @@
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ChevronDown, ChevronLeft, ChevronUp, List, Search, Undo2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, List, Search, Undo2 } from 'lucide-react';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -193,14 +193,14 @@ export function ChapterFind({
           : m.reader_find_position({ position: position + 1, count }, options);
 
   return (
-    <div className="min-w-0" data-book-reader-tools>
+    <div className="min-w-0" data-book-reader-tools data-slot="chapter-find" data-searching={open}>
       <Button
         size="sm"
         ref={opener}
         type="button"
         variant="ghost"
         title={m.reader_find_open({}, options)}
-        className={`${control} w-full justify-start`}
+        className="reading-tool-row"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -212,7 +212,7 @@ export function ChapterFind({
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />
         <span>{m.reader_find_open({}, options)}</span>
-        <ChevronDown aria-hidden className={open ? 'ms-auto rotate-180' : 'ms-auto'} />
+        <ChevronRight aria-hidden className="tool-next ms-auto rtl:rotate-180" />
       </Button>
       {open ? (
         <form

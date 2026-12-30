@@ -1,4 +1,4 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cloud } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -152,10 +152,11 @@ export function QuotationSync({
       !snapshot.saved.some((row) => sameDevicePassage(row.address, address)),
   );
   return (
-    <NativeDisclosure
+    <details
       ref={controls}
-      data-bookmarks=""
-      className="bg-background [&>summary]:px-2 [&>summary]:no-underline"
+      data-slot="bookmark-sync"
+      data-bookmarks="sync"
+      className="min-w-0"
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
         if (!event.currentTarget.open) {
@@ -164,14 +165,15 @@ export function QuotationSync({
         }
         refresh();
       }}
-      label={
-        <span className="inline-flex items-center gap-2">
-          <Cloud aria-hidden className="size-4" />
-          {copy.title}
-        </span>
-      }
     >
-      <div className="grid min-w-0 gap-2">
+      <NativeDisclosureSummary className="flex min-h-11 items-center gap-2 px-2 font-medium">
+        <span className="flex flex-1 items-center gap-2">
+          <Cloud aria-hidden className="size-4" />
+          {m.book_reader_bookmarks_sync({}, options)}
+        </span>
+      </NativeDisclosureSummary>
+      <div className="grid min-w-0 gap-2 px-2 pb-2">
+        <h3 className="font-medium">{copy.title}</h3>
         <p className="text-muted-foreground">{enabled ? copy.scope : copy.paused}</p>
         <AccountSync adapter={library.adapter} explain={copy.scope} onApplied={refresh} />
         <div aria-busy={busy} className="grid min-w-0 gap-1">
@@ -234,6 +236,6 @@ export function QuotationSync({
           {enabled && snapshot && !available?.length && !snapshot.saved.length && !message && <p>{copy.hint}</p>}
         </div>
       </div>
-    </NativeDisclosure>
+    </details>
   );
 }

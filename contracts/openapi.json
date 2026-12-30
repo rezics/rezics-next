@@ -170030,6 +170030,24 @@
               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "around",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outlineWindow",
+            "required": false,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -170268,6 +170286,14 @@
                       "maximum": 9007199254740991,
                       "minimum": 1,
                       "type": "integer"
+                    },
+                    "previousCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "revisionId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",

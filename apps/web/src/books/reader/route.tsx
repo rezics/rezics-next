@@ -23,7 +23,7 @@ import { createBookContentsNavigation } from './contents-navigation';
 import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, BookOpen, Printer } from 'lucide-react';
+import { ArrowLeft, BookOpen, LogIn, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
 import { GamebookContents } from '../../narrata/contents/tabs';
@@ -973,22 +973,31 @@ export function HostedBookVisitView({
         <span className={returnToOpening ? exitLabel : undefined}>{m.arc_reader_book_opening({}, options)}</span>
       </a>
     ) : null;
-  const publicationActions = (leave: (href: string) => void) => (
+  const publicationLinks = (leave: (href: string) => void) => (
     <div
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
       data-book-reader-tools
     >
       {savedExit && workHref ? (
         <a className={action} href={workHref}>
+          <BookOpen aria-hidden className="size-4" />
           {workExitLabel}
         </a>
       ) : null}
       {!returnToOpening && openingLink(leave)}
       {viewer.kind === 'anonymous' && visit.address.kind === 'chapter' && location && (
         <a className={action} href={websiteSignInHref(hostedBookHref(bookId, locale, location.search))}>
+          <LogIn aria-hidden className="size-4" />
           {m.account_sign_in({}, options)}
         </a>
       )}
+    </div>
+  );
+  const publicationActions = (
+    <div
+      className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
+      data-book-reader-tools
+    >
       {chapterDownloads}
       {downloadHref && visit.address.kind === 'chapter' && offlineBookHref(visit.address, locale) === downloadHref ? (
         <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
@@ -1029,6 +1038,7 @@ export function HostedBookVisitView({
           ) : null)
         }
         address={visit.address}
+        publicationLinks={publicationLinks}
         publicationActions={publicationActions}
         otherPublications={
           subjectId && (

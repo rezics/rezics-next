@@ -24,7 +24,14 @@ so a cancelled navigation preserves the last admitted window. Each explicit page
 discovery request without prefetch, refill, per-publication reads or catalogue scan. Keyboard traversal focuses the admitted chooser heading; return
 focuses the selected publication when present, otherwise the heading. Pointer traversal does not move focus.
 
-The outline retains occurrence-keyed branch expansion independently of the center chapter. Each visible expanded
+Open the [reading drawer stories](../../stories/book/reader/reader-contents.stories.tsx) in scrolling
+and page-turn modes. Seek chapter 8,000 directly, scroll in both directions past the retained windows
+and locate it again. Expansion should reveal a four-level path on a phone. Check that wrapping,
+duplicate titles, unavailable chapters and volumes with both text and children retain their own actions.
+One virtual list measures the visible rows plus eight on either side. The drawer retains up to nine
+pages per branch and 64 branches. Closing it cancels pending work. A new chapter creates a fresh tree.
+
+The standalone contents outline retains occurrence-keyed branch expansion independently of the center chapter. Each visible expanded
 branch mounts up to 20 immediate occurrences. Previous and More traverse already loaded windows locally. More at
 the retained frontier performs one native continuation read and preserves source order and first-reveal
 deduplication. Empty and duplicate-only pages advance the supplied continuation without refill or discarding
@@ -40,8 +47,7 @@ operands, using O(revealed rows + explicitly opened branches) memory. Mounted ou
 expanded branches, at most 20 per branch. The visit keeps one center chapter in memory.
 Each chapter's canonical link and originating contents position use the page which actually revealed that occurrence;
 reused body bytes never merge distinct placements. Selected state compares the publication, occurrence and exact
-body. A direct chapter entry shows only its admitted current chapter and bounded ancestors until an explicit
-**Expand outline** request reveals the root without replacing the body. Ordinary chapter/contents navigation may retain the outline; Back/Forward still prepares admission
+body. A direct chapter entry loads the drawer only when the reader opens **Contents**. Ordinary chapter/contents navigation may retain the outline; Back/Forward still prepares admission
 and rereads the exact URL. The compatibility coordinate window retains at most eight observed predecessor operands;
 it does not drive append or expansion. Failed/withheld admission, chooser entry, source retirement, publication/current release/structure, locale, session,
 viewer/credential replacement, pagehide and departure discard all branches, pending reads and focus. A same-address

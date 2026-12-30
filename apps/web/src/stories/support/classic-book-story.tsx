@@ -1,9 +1,12 @@
+import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { hostedBookHref } from '../../books/reader/address';
 import { catalogueStressId } from '../../kernel/fixtures/book-catalogue-stress';
 import { pickText, type View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
 import { classicBook, classicSummary, redChamberChapterId } from '../../kernel/fixtures/classic-books';
+import { prepareClassicBookmarks } from '../../kernel/fake/classic-bookmarks';
 import { prepareClassicBookFixture } from '../../kernel/fake/classic-books';
+import { prepareClassicCheckpoint } from '../../kernel/fake/library-checkpoint-story';
 import accounts from '../../kernel/recorded/accounts.json';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -12,6 +15,19 @@ import { PageStory } from '../page';
 import { atView } from './book-showcase-story';
 
 export const frontPageClassic = 'dream-of-the-red-chamber';
+
+function prepareClassicReader() {
+  const releaseRequests = prepareStoryServerRequests();
+  const releaseClassic = prepareClassicBookFixture();
+  const releaseBookmarks = prepareClassicBookmarks();
+  const releaseCheckpoint = prepareClassicCheckpoint(getLocale());
+  return () => {
+    releaseCheckpoint();
+    releaseBookmarks();
+    releaseClassic();
+    releaseRequests();
+  };
+}
 
 export function ClassicBookStory({
   chapter,
@@ -36,7 +52,7 @@ export function ClassicBookStory({
   return (
     <PageStory
       previewNewTabs
-      prepareFixture={prepareClassicBookFixture}
+      prepareFixture={read || query === 'open=read' ? prepareClassicReader : prepareClassicBookFixture}
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accountId : undefined}
       credentialMode={member ? 'session' : 'anonymous'}

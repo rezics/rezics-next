@@ -104,6 +104,10 @@ const pageSchema = v.strictObject({
   items: v.pipe(v.array(occurrence), v.maxLength(20)),
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
 });
+const childrenSchema = v.strictObject({
+  ...pageSchema.entries,
+  previousCursor: v.exactOptional(v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096)))),
+});
 const authorOutlineSchema = v.strictObject({
   ...pageSchema.entries,
   items: v.pipe(v.array(outlineRow), v.maxLength(20)),
@@ -182,6 +186,8 @@ export type HostedQuery = Readonly<{
   kind: 'publication';
   revisionId?: string;
   parentId?: string;
+  around?: string;
+  outlineWindow?: '1';
   cursor?: string;
   limit?: string;
   direction?: 'previous' | 'next';
@@ -254,7 +260,12 @@ export function createHostedCatalogueApi(
       ? page.output
       : null;
   };
-  const decodePage = (data: unknown): HostedPage | null => decodeNavigation(data, false);
+  const decodePage = (data: unknown): HostedPage | null => {
+    const result = v.safeParse(childrenSchema, data);
+    return result.success && result.output.items.every((row) => validRow(row, result.output.catalogueId))
+      ? result.output
+      : null;
+  };
   const decodeMetadata = (data: unknown): HostedMetadata | null => {
     const result = v.safeParse(metadataSchema, data);
     return result.success && validRow(result.output.occurrence, result.output.catalogueId) ? result.output : null;

@@ -54,6 +54,7 @@ export function nativeBookRequestWithinBounds(request: BookReadRequest): boolean
     !!address.publication.releaseRevisionId &&
     request.limit === BOOK_CONTENTS_LIMIT &&
     request.ancestorLimit === BOOK_ANCESTOR_LIMIT &&
+    (request.around === undefined || (address.kind === 'contents' && address.cursor === null)) &&
     request.locale.length > 0 &&
     request.locale.length <= 64 &&
     (address.kind !== 'contents' || address.cursor === null || address.cursor.length <= HOSTED_BOOK_CURSOR_LIMIT)
@@ -411,7 +412,12 @@ export async function readHostedBook(
             }),
           );
           requireCondition(sameRevision(response, frozen));
-          const step = mapHostedBookNavigation(response, publication, selection.occurrenceId, address.languagePreference);
+          const step = mapHostedBookNavigation(
+            response,
+            publication,
+            selection.occurrenceId,
+            address.languagePreference,
+          );
           if (direction === 'previous') order = previousChapterOrder(response);
           return step;
         } catch (error) {
@@ -461,6 +467,7 @@ export async function readHostedBook(
           ancestors: path,
           language: selection.bodyLanguage ?? null,
           ...(currentLocationUnavailable ? { currentLocationUnavailable: true as const } : {}),
+          ...(!sameRevision(now, frozen) ? { releaseParentOccurrenceId: exact.occurrence.parentId } : {}),
           direction: 'auto',
           body: { document },
           ...('documentId' in selection.body && exact.document
@@ -477,6 +484,8 @@ export async function readHostedBook(
           ...selectedQuery,
           ...nativeBookPreference(address.languagePreference),
           limit: String(HOSTED_BOOK_PAGE_LIMIT),
+          ...(request.around ? { around: request.around } : {}),
+          ...(request.outlineWindow ? { outlineWindow: '1' as const } : {}),
           ...(address.parentOccurrenceId === null ? {} : { parentId: address.parentOccurrenceId }),
           ...(address.cursor === null ? {} : { cursor: address.cursor }),
         }),
@@ -488,14 +497,19 @@ export async function readHostedBook(
         response.items.every((row, index) => index === 0 || row.position > response.items[index - 1]!.position),
       );
       let title = publicationTitle;
-      let parentId: string | null = null;
+      let path: BookAncestor[] = [];
       if (address.parentOccurrenceId !== null) {
-        const parent = await metadata(address.parentOccurrenceId, now, currentQuery);
-        requireCondition(parent.occurrence.availability === 'available' && parent.occurrence.kind === 'part');
-        title = parent.occurrence.title;
-        parentId = parent.occurrence.parentId;
+        if (request.outlineWindow) {
+          const parts = await chapterAncestors(address.parentOccurrenceId, frozen);
+          title = parts.at(-1)!.title;
+          path = parts.slice(0, -1);
+        } else {
+          const parent = await metadata(address.parentOccurrenceId, now, currentQuery);
+          requireCondition(parent.occurrence.availability === 'available' && parent.occurrence.kind === 'part');
+          title = parent.occurrence.title;
+          path = await ancestors(parent.occurrence.parentId);
+        }
       }
-      const path = await ancestors(parentId);
       const rows = response.items.map((row) =>
         mapHostedBookOccurrence(row, publication, address.selection, address.languagePreference),
       );
@@ -539,6 +553,7 @@ export async function readHostedBook(
           currentReleaseRevisionId: now.revisionId,
           title,
           ancestors: path,
+          ...(response.previousCursor !== undefined ? { previousCursor: response.previousCursor } : {}),
           rows,
           selected,
           continuation:
@@ -553,8 +568,16 @@ export async function readHostedBook(
       return value;
     };
     await describe(
-      () => confirm(read(() => api.catalogue(publication.id, selectedQuery)), frozen),
-      () => confirm(read(() => api.catalogue(publication.id, { kind: 'publication' })), now),
+      () =>
+        confirm(
+          read(() => api.catalogue(publication.id, selectedQuery)),
+          frozen,
+        ),
+      () =>
+        confirm(
+          read(() => api.catalogue(publication.id, { kind: 'publication' })),
+          now,
+        ),
     );
     live();
     return result.state === 'ready' && bookPageMatches(request, result.page) ? result : { state: 'unavailable' };

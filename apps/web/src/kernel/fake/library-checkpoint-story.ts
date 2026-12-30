@@ -8,7 +8,9 @@ import {
   prepareNumberedChapters,
   prepareSerialChapters,
   type SerialVisit,
+  readStressCheckpoint,
   savedStoryChapter,
+  stressCheckpointChapter,
 } from './book-catalogue-stress';
 import { storyAccountId } from './identities';
 import {
@@ -87,11 +89,15 @@ const volume = (n: number) => catalogueStressVolumeSubject(novelCatalogueStress,
 const withheld = volume(3).id;
 const missing = volume(4).id;
 
-async function numberedCheckpoint(subjectId: string, index: number, chapter = 2, block?: number): Promise<Saved> {
+async function numberedCheckpoint(
+  subjectId: string,
+  index: number,
+  chapter = 2,
+  block?: number,
+  request = new Request('https://story.test'),
+): Promise<Saved> {
   const publicationChapter =
-    subjectId === bookShort.id
-      ? await editionChapter()
-      : await savedStoryChapter(subjectId, chapter, new Request('https://story.test'));
+    subjectId === bookShort.id ? await editionChapter() : await savedStoryChapter(subjectId, chapter, request);
   if (!publicationChapter) throw new Error('Missing hosted chapter fixture');
   const { publication, metadata } = publicationChapter;
   return {
@@ -111,6 +117,13 @@ async function numberedCheckpoint(subjectId: string, index: number, chapter = 2,
         ? { availability: 'unavailable', kind: 'unknown', occurrenceId: metadata.occurrenceId }
         : metadata,
   };
+}
+
+/** Start with the same saved chapter as the classic opening, then read back this visit's changes. */
+export function prepareClassicCheckpoint(locale: string) {
+  const request = new Request('https://story.test', { headers: { 'accept-language': locale } });
+  const initial = numberedCheckpoint(chamber.id, 0, stressCheckpointChapter, undefined, request);
+  return begin({ unavailable: false, revision: 1, chapters: new Map([[chamber.id, initial]]) });
 }
 
 /** The same chapter title opens the bunko edition and closes the serial. */
@@ -293,7 +306,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const visit = current(request);
       const subjectId = new URL(request.url).searchParams.get('subjectId');
-      if (!visit || !subjectId || !visit.chapters.has(subjectId)) return;
+      if (!visit || !subjectId || !visit.chapters.has(subjectId)) return readStressCheckpoint(request);
       const checkpoint = await visit.chapters.get(subjectId);
       if (!checkpoint) return { status: 200, state: 'none', subjectId };
       const { activityAt: _, ...item } = currentCheckpoint(checkpoint);

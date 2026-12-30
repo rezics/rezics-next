@@ -1,0 +1,78 @@
+[data-slot='sheet-overlay']:has(~ [data-slot='chapter-outline']) {
+  background-color: rgb(8 13 20 / 26%);
+  backdrop-filter: none;
+}
+[data-slot='chapter-outline'] {
+  box-shadow: 0 0 48px rgb(0 0 0 / 12%);
+}
+[data-slot='chapter-outline'] .contents-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-height: 46px;
+  width: 100%;
+  font-size: 0.9375rem;
+  border-radius: 0.5rem;
+  line-height: 1.55;
+}
+[data-slot='chapter-outline'] :is(.chapter-link, .chapter-branch) {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 0.55rem;
+  padding: 0.56rem 0.875rem;
+  text-decoration: none;
+  text-align: start;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 0.5rem;
+}
+[data-slot='chapter-outline'] .chapter-branch {
+  padding-inline: 0.65rem;
+  font-weight: 600;
+}
+[data-slot='chapter-outline'] .chapter-branch:not(:only-child) {
+  flex: none;
+  justify-content: center;
+  min-width: 2.75rem;
+}
+[data-slot='chapter-outline'] .chapter-branch + .chapter-link {
+  padding-inline-start: 0.125rem;
+}
+[data-slot='chapter-outline'] .chapter-branch[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+@media (hover: hover) {
+  [data-slot='chapter-outline'] :is(.chapter-link, .chapter-branch):hover {
+    background-color: var(--muted);
+  }
+}
+[data-slot='chapter-outline'] .contents-row:is([data-current], :has([aria-current='location'])) {
+  color: var(--primary);
+  background-color: color-mix(in oklab, var(--primary) 9%, var(--background));
+  font-weight: 600;
+}
+[data-slot='chapter-outline'] .contents-row:is([data-current], :has([aria-current='location']))::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0.6rem;
+  border-radius: 4px;
+  width: 3px;
+  background-color: currentColor;
+}
+[data-slot='chapter-outline'] :is(button, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+[data-slot='chapter-outline'] [data-slot='contents-scroll'] {
+  scrollbar-width: thin;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='chapter-outline'],
+  [data-slot='chapter-outline'] .chapter-branch svg {
+    transition: none;
+  }
+}
