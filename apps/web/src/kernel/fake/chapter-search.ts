@@ -1,5 +1,7 @@
 import type { ChapterQuery, ChapterFacetQuery, ChapterSearchPage } from '@rezics/client/chapter-discovery';
+import { sameChapterReading } from '@rezics/composition/chapter-discovery';
 import { printedChapterPosition } from '../../books/reader/chapter-number';
+import { nativeBodyTarget } from '../../books/reader/languages';
 import { spoilerLevel } from '../../features/pages/shared';
 import type { FakeRoute } from '../fake-modules';
 import {
@@ -9,7 +11,7 @@ import {
   longSerial,
   redChamberHostedPosition,
 } from '../fixtures/classic-books';
-import { chamberChapterHref, chamberEdition } from './book-catalogue-stress';
+import { chamberChapterHref, chamberEdition, savedStoryChapter } from './book-catalogue-stress';
 
 const chamber = classicBook('dream-of-the-red-chamber');
 type Match = ChapterSearchPage['items'][number];
@@ -145,8 +147,25 @@ export const routes: FakeRoute[] = [
         const step = cursors.indexOf(query.cursor);
         if (step >= 0 && step < cursors.length - 1) return { status: 202, preparing: true, next: cursors[step + 1]! };
       }
-      const rows = records(id, query);
+      let rows = records(id, query);
       if (!rows) return { status: 404, code: 'not_found' };
+      if ('exactReading' in query && query.exactReading) {
+        if (query.scope.kind !== 'hosted') return { status: 422, code: 'unsupported_query' };
+        const exact = query.exactReading;
+        const reading = await savedStoryChapter(id, exact.occurrenceId, request);
+        const chapter = reading?.metadata;
+        if (
+          !chapter ||
+          !sameChapterReading(exact, {
+            occurrenceId: chapter.occurrenceId,
+            ...nativeBodyTarget(chapter.target),
+            ...(chapter.bodyLanguage ? { language: chapter.bodyLanguage } : {}),
+          })
+        )
+          return { status: 404, code: 'not_found' };
+        // This fixture's approved catalogue links use the same order as the hosted outline.
+        rows = rows.filter((row) => redChamberHostedPosition(row.chapter.id) === chapter.position + 1);
+      }
       const value = (id: string) => ({ id, label: classicSummary(id, query.languages[0]).label });
       if ('facets' in query)
         return {

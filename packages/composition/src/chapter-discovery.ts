@@ -30,6 +30,16 @@ const through = T.Object(
   },
   closed,
 );
+const body = {
+  occurrenceId: id,
+  targetRevisionId: id,
+  targetSha256: T.String({ pattern: '^[0-9a-f]{64}$' }),
+  language: T.Optional(language),
+};
+const exactReading = T.Union([
+  T.Object({ ...body, targetPostId: id }, closed),
+  T.Object({ ...body, targetDocumentId: id }, closed),
+]);
 const selection = {
   context: id,
   scope,
@@ -41,7 +51,13 @@ const selection = {
   text: T.Optional(text),
 };
 export const ChapterQuerySchema = T.Object(
-  { ...selection, limit: T.Optional(size), cursor: T.Optional(cursor), through: T.Optional(through) },
+  {
+    ...selection,
+    limit: T.Optional(size),
+    cursor: T.Optional(cursor),
+    through: T.Optional(through),
+    exactReading: T.Optional(exactReading),
+  },
   closed,
 );
 export const ChapterFacetQuerySchema = T.Object(
@@ -107,6 +123,21 @@ export type ChapterFacetQuery = Static<typeof ChapterFacetQuerySchema>;
 export type ChapterSearchPage = Static<typeof ChapterSearchPageSchema>;
 export type ChapterFacetPage = Static<typeof ChapterFacetPageSchema>;
 export type ChapterPreparing = Static<typeof ChapterPreparingSchema>;
+export type ExactChapterReading = Static<typeof exactReading>;
+
+/** The hosted scope pins the catalogue and publication. The UI locale and
+ * the reader's preferred languages have no bearing on the selected body. */
+export function sameChapterReading(a: ExactChapterReading, b: ExactChapterReading) {
+  return (
+    a.occurrenceId === b.occurrenceId &&
+    a.targetRevisionId === b.targetRevisionId &&
+    a.targetSha256 === b.targetSha256 &&
+    a.language === b.language &&
+    ('targetPostId' in a
+      ? 'targetPostId' in b && a.targetPostId === b.targetPostId
+      : 'targetDocumentId' in b && a.targetDocumentId === b.targetDocumentId)
+  );
+}
 
 /** Pass no placement only for a standalone Chapter. An implicit match needs
  * unique membership in the reading's scope. A malformed qualifier never

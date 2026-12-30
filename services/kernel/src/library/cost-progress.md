@@ -60,6 +60,11 @@ moves an indexed Post reference and verifies owner isolation and replay.
   The first transaction selects the exact address or page. The second verifies the original home epoch and
   the revisions of the displayed addresses in one statement, including a point miss. No home lock spans
   Content. A fenced account, moved home or newer checkpoint cannot authorize the earlier result.
+- A delayed first save used to adopt the current revision after another device saved and cleared. Point
+  reads now select the durable fence and optional address in one snapshot and recheck the fence even when
+  empty. Each fresh write compares the observed revision under the fence lock. A single primary-key probe
+  during advancement distinguishes insertion from update. This keeps constant rows and statements and
+  `O(L(N))` blocks for the checkpoint, independent of prior clears. Content admission is separate.
 - Bound: for a page of `k <= 20`, use the account prefix of `hosted_reading_activity_idx` and at most
   `k + 1` candidates per range. The initial page starts at the newest mutation. A continuation seeks
   equal sequence with greater Subject ID and strictly older sequences independently. Merge by **numeric**

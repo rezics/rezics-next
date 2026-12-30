@@ -28,8 +28,26 @@ Open the [reading drawer stories](../../stories/book/reader/reader-contents.stor
 and page-turn modes. Seek chapter 8,000 directly, scroll in both directions past the retained windows
 and locate it again. Expansion should reveal a four-level path on a phone. Check that wrapping,
 duplicate titles, unavailable chapters and volumes with both text and children retain their own actions.
-One virtual list measures the visible rows plus eight on either side. The drawer retains up to nine
-pages per branch and 64 branches. Closing it cancels pending work. A new chapter creates a fresh tree.
+The browsing tree measures visible rows plus eight on either side. It retains up to nine pages per branch
+and 64 branches. Closing the drawer cancels pending work. A new chapter creates a fresh tree.
+
+[Search titles](../../../tests/hosted-book-title-search.test.ts) from the same drawer. A step reads up to
+eight source windows, stopping after at least 20 matches or exhaustion. **Continue searching** remains
+available after an empty batch. Check the first new result receives keyboard focus after an explicit step.
+Retry a late interruption at the failed cursor with all earlier matches from that step still available.
+On return across an evicted volume, seek its last sibling window and verify the same order of occurrences.
+The provider owns uniqueness across windows. The reader also excludes overlapping keys in its retained
+and incoming pages. It retains at most 120 matches and keys and stages at most 19 plus one 40-row page.
+It publishes references to whole pages, copying zero previous result entries. For 500 windows of 20
+matches, copying the previous prefix at every step would copy 2,495,000 entries. The same fixed bounds
+apply halfway through the visit. For n occurrences, a single traversal costs O(n) reader work. Sibling
+rank seeks at branch boundaries keep native work within O(n log n) for bounded depth and page size.
+
+Open a [Chapter and its discussion](../../../tests/hosted-book-chapter-record.test.ts) without a return
+hint. Check the 21st hosted item printed as 100 and the third placement in a tie. Repeat a body at two
+occurrences and verify the link for the selected one. A sparse preparation advances at most four native
+windows of twelve placements per request. A failed continuation retains its cursor. Check a withdrawal
+before opening the discussion and a visit replacement while a read is pending.
 
 The standalone contents outline retains occurrence-keyed branch expansion independently of the center chapter. Each visible expanded
 branch mounts up to 20 immediate occurrences. Previous and More traverse already loaded windows locally. More at
@@ -62,6 +80,9 @@ resolution. Consumer cursors allow 8,192 characters; native/route cursors allow 
 the retained outline or a public link.
 
 Checkpoint observation and each successful save or clear read `/libraryHostedReading/metadata` once.
+Observe the same empty checkpoint on two devices. Save and clear on one, then submit the other device's
+delayed save and expect a conflict. Replay the committed save with its original key and input. Check the
+receipt and independently read the [empty position and newer revision](../../../../../services/kernel/test/library/hosted-reading-list.test.ts).
 For a withheld save the reader also checks the public catalogue before offering Contents.
 The reader verifies exact bytes for each opened chapter and each prefetched neighbour. Check a [manuscript](../../../tests/hosted-book-document.test.ts)
 and a [translated Post](../../../tests/hosted-book-reader.test.tsx) with separate Subject and source IDs.

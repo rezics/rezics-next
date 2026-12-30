@@ -166,7 +166,7 @@ export type HostedChildrenInput = HostedReadSelection &
   Readonly<{
     parentId?: string;
     around?: string;
-    outlineWindow?: '1';
+    outlineWindow?: '1' | 'last';
     limit?: number;
     cursor?: string;
   }>;

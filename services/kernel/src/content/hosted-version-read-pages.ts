@@ -26,6 +26,7 @@ type WindowQuery = Readonly<{
   direction: HostedVersionReadDirection;
   afterNodeId?: string;
   startRank?: bigint;
+  last?: true;
   limit: number;
   checkAnchorRank?: (rank: bigint) => void;
   expectedRootCount?: bigint;
@@ -155,6 +156,11 @@ async function readWindow<Value>(
   if (query.expectedRootCount !== undefined && (root?.count ?? 0n) !== query.expectedRootCount)
     throw new HostedVersionReadIndexCorruptionError();
   let nextRank = query.startRank ?? (query.direction === 'forward' ? 0n : (root?.count ?? 0n) - 1n);
+  if (root && query.last) {
+    // Keep the forward page boundaries when returning to a previous branch, including a short tail.
+    const width = BigInt(query.limit);
+    nextRank = ((root.count - 1n) / width) * width;
+  }
 
   if (query.afterNodeId !== undefined) {
     const anchorRank = await rankVersionedOutlineSequenceNode(access, index.rootId, query.afterNodeId);
@@ -188,7 +194,7 @@ function toWirePosition(rank: bigint): number {
 
 export async function readHostedVersionChildrenPage<Value>(
   index: HostedVersionReadIndex<Value>,
-  query: Readonly<{ afterNodeId?: string; limit: number }>,
+  query: Readonly<{ afterNodeId?: string; last?: true; limit: number }>,
 ): Promise<HostedVersionReadPage<HostedVersionChildrenCandidate<Value>>> {
   const page = await readWindow(index, { ...query, direction: 'forward' });
   return {

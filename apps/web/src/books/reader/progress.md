@@ -206,6 +206,9 @@ is the same reading. Only **Start a new reading session** submits the page track
 
 Save and clear use native CAS revisions, idempotency keys and the installed POST BFF's session/CSRF checks. Each
 successful command is followed by one current body-free metadata read before showing the result.
+Capture the observed revision even when no position is saved. A clear on another device invalidates that
+observation. After a conflict, review the current position before starting a new save. After a confirmed
+clear, the next save uses the empty revision returned by [Library](../../../../../services/kernel/src/library/hosted-reading.md#checkpoint-save-resume-and-export).
 
 Uncertain save/clear replay retains the original command, CAS, key, viewer, locale, CSRF header, sender and
 owning abort signal. Each effect incarnation and request has its own completion fence; even an equal-value replacement

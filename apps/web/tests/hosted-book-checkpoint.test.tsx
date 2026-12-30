@@ -65,7 +65,7 @@ const saved: Extract<CheckpointView, { state: 'saved' }> = {
   },
   resume: { availability: 'available', title: 'Previously saved chapter', targetPostId: id(5) },
 };
-const none: CheckpointView = { state: 'none', subjectId: id(7) };
+const none: CheckpointView = { state: 'none', subjectId: id(7), revision: '0' };
 const observation = (value: CheckpointView = saved): CheckpointObservation => ({
   state: 'ready',
   value,
@@ -79,14 +79,15 @@ function deferred<T>() {
   return { promise, resolve };
 }
 function acknowledgement(request: CheckpointDispatch): CheckpointWrite {
+  const revision = String(BigInt(request.data.command.expectedRevision) + 1n);
   return {
     state: 'ready',
     value:
       request.data.command.kind === 'clear'
-        ? none
+        ? { ...none, revision }
         : {
             ...saved,
-            revision: '8',
+            revision,
             address: request.data.command.address,
           },
   };
@@ -442,6 +443,8 @@ test('unknown clear retains its supplied saved chapter, replays CAS and confirms
   expect(host.querySelector('a')).toBeNull();
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(false);
   expect(document.activeElement).toBe(host.querySelector('[role="status"]'));
+  await click(button(m.book_reader_checkpoint_save()));
+  expect(write.mock.calls[2]![0].data.command).toMatchObject({ kind: 'save', expectedRevision: '8' });
 });
 
 for (const variation of [

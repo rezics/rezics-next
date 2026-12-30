@@ -193,11 +193,7 @@ async function apply(
       if (!fence) throw conflict();
       const next = await advanceFence.run(tx, { ...key, expected_revision: fence.revision });
       if (!next) throw conflict();
-      const params = checkpointWriteParams(route, account_id, {
-        ...saved.address,
-        subjectId: id,
-        expectedRevision: null,
-      });
+      const params = checkpointWriteParams(route, account_id, { ...saved.address, subjectId: id });
       const restored = await insertCheckpoint.run(tx, { ...params, revision: next.revision });
       if (!restored) throw conflict();
       return changed(HOSTED_READING_CHANGED_EVENT, { subjectId: id, revision: restored.revision });

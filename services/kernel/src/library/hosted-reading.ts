@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
 import { lockAccountAuthority, deadlineClient, within } from './access-port.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
-import { authoritativeTimeValue, type CommandResult } from '../command/command.ts';
+import { authoritativeTimeValue, type CommandResult, type CommandTransaction } from '../command/command.ts';
 import { boundedReadWindow, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
@@ -29,6 +29,7 @@ import {
   type HostedReadingMetadataView,
   type HostedReadingSaveInput,
   type HostedReadingSaveResult,
+  type HostedReadingSelection,
   type HostedReadingView,
 } from './contract/hosted-reading.ts';
 import {
@@ -47,6 +48,7 @@ export {
   type HostedReadingRow,
 } from './hosted-reading-validate.ts';
 import readCheckpoint from './hosted-reading-read.sql';
+import confirmCheckpoints from './hosted-reading-confirm.sql';
 import insertCheckpoint from './hosted-reading-insert.sql';
 import updateCheckpoint from './hosted-reading-update.sql';
 import deleteCheckpoint from './hosted-reading-delete.sql';
@@ -218,7 +220,11 @@ export async function withHostedReadingOwnerHome<T>(
   );
 }
 
-type HostedReadingCheckpointSelection = Readonly<{ epoch: number; row: HostedReadingRow | null }>;
+type HostedReadingCheckpointSelection = Readonly<{
+  epoch: number;
+  revision: string;
+  address: HostedReadingAddress | null;
+}>;
 
 async function readHostedReadingCheckpoint(
   dependencies: HostedReadingDependencies,
@@ -232,12 +238,15 @@ async function readHostedReadingCheckpoint(
     owner,
     deadline,
     async (client, home) => {
-      const [row] = await readCheckpoint.run(client, {
+      const row = await readCheckpoint.run(client, {
         route: home.route,
         account_id: owner.accountId,
         subject_id: subjectId,
       });
-      return { epoch: home.epoch, row: row ?? null };
+      if (!row || row.saved_revision === null)
+        return { epoch: home.epoch, revision: row?.revision ?? '0', address: null };
+      if (row.saved_revision !== row.revision) throw new ProblemError('dependency_unavailable');
+      return { epoch: home.epoch, revision: row.revision, address: addressFromRow(row) };
     },
     signal,
   );
@@ -247,7 +256,7 @@ async function confirmHostedReadingOwnerCurrent(
   dependencies: HostedReadingDependencies,
   owner: AccountActor,
   selectedEpoch: number,
-  selected: readonly { subjectId: string; revision: string | null }[],
+  selected: readonly { subjectId: string; revision: string }[],
   deadline: number,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -258,27 +267,14 @@ async function confirmHostedReadingOwnerCurrent(
     async (client, current) => {
       if (current.epoch !== selectedEpoch) throw new ProblemError('stale_cursor');
       if (!selected.length) return;
-      // Content work runs after the selecting transaction releases its home. Recheck the exact displayed
-      // checkpoints in one bounded statement. Revisions survive clear and re-creation, so equality detects ABA.
-      const { rows } = await client.query<{ changed: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1
-           FROM unnest($3::uuid[], $4::bigint[]) AS expected(subject_id, revision)
-           LEFT JOIN LATERAL (
-             SELECT revision FROM library.hosted_reading
-             WHERE route=$1 AND account_id=$2::uuid AND subject_id=expected.subject_id
-             LIMIT 1
-           ) AS stored ON true
-           WHERE stored.revision IS DISTINCT FROM expected.revision
-         ) AS changed`,
-        [
-          current.route,
-          owner.accountId,
-          selected.map(({ subjectId }) => subjectId),
-          selected.map(({ revision }) => revision),
-        ],
-      );
-      if (rows[0]?.changed !== false) throw new ProblemError('dependency_unavailable');
+      // The durable revision detects a save followed by a clear even when both observations are empty.
+      const result = await confirmCheckpoints.run(client, {
+        route: current.route,
+        account_id: owner.accountId,
+        subject_ids: selected.map(({ subjectId }) => subjectId),
+        revisions: selected.map(({ revision }) => revision),
+      });
+      if (result?.changed !== false) throw new ProblemError('dependency_unavailable');
     },
     signal,
   );
@@ -395,19 +391,19 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
       requireOwner(actor, 'progress_session:list');
       const owner = actor as AccountActor;
       const stored = await readHostedReadingCheckpoint(dependencies, owner, subjectId, deadline, signal);
-      const selected = [{ subjectId, revision: stored.row?.revision ?? null }];
-      if (!stored.row) {
+      const { revision, address } = stored;
+      const selected = [{ subjectId, revision }];
+      if (!address) {
         await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
-        return { state: 'none' as const, subjectId };
+        return { state: 'none', subjectId, revision };
       }
-      const address = addressFromRow(stored.row);
       const exact = await dependencies.content.resolveExact(owner, hostedChapterAddress(address), deadline);
       const resume = admittedResume(address, exact);
       await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
       return {
         state: 'saved' as const,
         subjectId,
-        revision: stored.row.revision,
+        revision,
         address,
         resume,
       };
@@ -422,18 +418,18 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
       requireOwner(actor, 'progress_session:list');
       const owner = actor as AccountActor;
       const stored = await readHostedReadingCheckpoint(dependencies, owner, subjectId, deadline, signal);
-      const selected = [{ subjectId, revision: stored.row?.revision ?? null }];
-      if (!stored.row) {
+      const { revision, address } = stored;
+      const selected = [{ subjectId, revision }];
+      if (!address) {
         await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
-        return { state: 'none', subjectId };
+        return { state: 'none', subjectId, revision };
       }
-      const address = addressFromRow(stored.row);
       const metadata = await readMetadata(owner, address, deadline);
       await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
       return {
         state: 'saved',
         subjectId,
-        revision: stored.row.revision,
+        revision,
         address,
         metadata,
       };
@@ -441,7 +437,7 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
   };
 }
 
-export function checkpointWriteParams(route: number, accountId: string, input: HostedReadingSaveInput) {
+export function checkpointWriteParams(route: number, accountId: string, input: HostedReadingSelection) {
   return {
     route,
     account_id: accountId,
@@ -457,6 +453,20 @@ export function checkpointWriteParams(route: number, accountId: string, input: H
     document_block_id: input.documentPosition?.blockId ?? null,
     document_offset: input.documentPosition?.offset ?? null,
   };
+}
+
+/** Only a fresh command can advance the revision the reader observed, including an empty position. */
+async function advanceObservedCheckpoint(
+  tx: CommandTransaction,
+  route: number,
+  accountId: string,
+  { subjectId, expectedRevision }: Pick<HostedReadingSaveInput, 'subjectId' | 'expectedRevision'>,
+) {
+  const key = { route, account_id: accountId, subject_id: subjectId };
+  if (!(await lockCheckpointFence.run(tx, key))) throw new ProblemError('conflict');
+  const next = await advanceCheckpointFence.run(tx, { ...key, expected_revision: expectedRevision });
+  if (!next) throw new ProblemError('conflict');
+  return next;
 }
 
 export function createHostedReadingCommands(dependencies: HostedReadingDependencies) {
@@ -475,42 +485,33 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           input: value,
           deadline,
           async prepare() {
-            const validated = await dependencies.content.validateSelection(
-              actor,
-              { ...hostedChapterAddress(value), subjectId: value.subjectId },
-              deadline,
-            );
-            if (!validated.ok) {
-              if (validated.reason === 'not_found') throw new ProblemError('not_found');
-              if (validated.reason === 'unavailable') throw new ProblemError('not_found');
-              throw new ProblemError('invalid_request');
+            try {
+              return await dependencies.content.validateSelection(
+                actor,
+                { ...hostedChapterAddress(value), subjectId: value.subjectId },
+                deadline,
+              );
+            } catch (error) {
+              return { ok: false as const, error };
             }
-            if (!sameHostedChapter(value, validated.address)) throw new ProblemError('invalid_request');
           },
         },
-        async (tx): Promise<CommandResult<HostedReadingSaveResult>> => {
+        async (tx, _command, validated): Promise<CommandResult<HostedReadingSaveResult>> => {
+          // An authorized replay returns its receipt before today's chapter admission and revision checks.
+          if (!validated.ok) {
+            if ('error' in validated) throw validated.error;
+            throw new ProblemError(validated.reason === 'invalid_selection' ? 'invalid_request' : 'not_found');
+          }
+          if (!sameHostedChapter(value, validated.address)) throw new ProblemError('invalid_request');
           const params = checkpointWriteParams(route, actor.accountId, value);
-          const fence = await lockCheckpointFence.run(tx, {
-            route,
-            account_id: actor.accountId,
-            subject_id: value.subjectId,
-          });
-          if (!fence) throw new ProblemError('conflict');
-          const nextFence = await advanceCheckpointFence.run(tx, {
-            route,
-            account_id: actor.accountId,
-            subject_id: value.subjectId,
-            expected_revision: value.expectedRevision ?? fence.revision,
-          });
-          if (!nextFence) throw new ProblemError('conflict');
-          const row =
-            value.expectedRevision === null
-              ? await insertCheckpoint.run(tx, { ...params, revision: nextFence.revision })
-              : await updateCheckpoint.run(tx, {
-                  ...params,
-                  revision: nextFence.revision,
-                  expected_revision: value.expectedRevision,
-                });
+          const nextFence = await advanceObservedCheckpoint(tx, route, actor.accountId, value);
+          const row = nextFence.has_checkpoint
+            ? await updateCheckpoint.run(tx, {
+                ...params,
+                revision: nextFence.revision,
+                expected_revision: value.expectedRevision,
+              })
+            : await insertCheckpoint.run(tx, { ...params, revision: nextFence.revision });
           if (!row) throw new ProblemError('conflict');
           return {
             value: { subjectId: value.subjectId, revision: row.revision, address: addressFromRow(row) },
@@ -538,19 +539,7 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           input: value,
         },
         async (tx, command): Promise<CommandResult<HostedReadingClearResult>> => {
-          const fence = await lockCheckpointFence.run(tx, {
-            route,
-            account_id: actor.accountId,
-            subject_id: value.subjectId,
-          });
-          if (!fence) throw new ProblemError('conflict');
-          const nextFence = await advanceCheckpointFence.run(tx, {
-            route,
-            account_id: actor.accountId,
-            subject_id: value.subjectId,
-            expected_revision: value.expectedRevision,
-          });
-          if (!nextFence) throw new ProblemError('conflict');
+          const nextFence = await advanceObservedCheckpoint(tx, route, actor.accountId, value);
           const removed = await deleteCheckpoint.run(tx, {
             at: authoritativeTimeValue(command.time),
             route,
@@ -565,7 +554,7 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
               {
                 type: HOSTED_READING_CHANGED_EVENT,
                 subject: actor.accountId,
-                data: { subjectId: value.subjectId, revision: value.expectedRevision },
+                data: { subjectId: value.subjectId, revision: nextFence.revision },
               },
             ],
           };

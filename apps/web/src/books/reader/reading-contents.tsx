@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,6 +9,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react';
+import type { BookTitleDirection } from '@rezics/reader';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from '@rezics/ui/shadcn/sheet';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -377,99 +379,128 @@ function TreeWindow({ tree, lines, ...selection }: Selection & { tree: ReadingTr
 
 function ChapterResults({ tree, text, ...selection }: Selection & { tree: ReadingTree; text: string }) {
   const options = { locale: selection.locale as never };
-  const [state, setState] = useState<'busy' | 'more' | 'paused' | 'end' | 'error'>('busy');
-  const [matches, setMatches] = useState<BookOccurrence[]>([]);
-  const [retry, restart] = useState(0);
-  const read = useRef<() => void>(() => {});
+  const search = useMemo(() => tree.search(text), [tree, text]);
+  const state = useSyncExternalStore(search.subscribe, search.getSnapshot, search.getSnapshot);
+  const root = useRef<HTMLDivElement>(null);
+  const offset = useRef(0);
+  const insertion = useRef<{
+    row: HTMLElement | undefined;
+    top: number;
+    side: BookTitleDirection;
+    keyboard: boolean;
+  } | null>(null);
+  const busy = state.before === 'loading' || state.after === 'loading';
+
   useEffect(() => {
-    const controller = new AbortController();
-    const iterator = tree.search(text, controller.signal);
-    const seen = new Set<string>();
-    const next = async () => {
-      setState('busy');
-      const rows: BookOccurrence[] = [];
-      try {
-        let end = false;
-        for (let count = 0; count < 8 && !rows.length; count++) {
-          const window = await iterator.next();
-          if (controller.signal.aborted) return;
-          if (window.done) {
-            end = true;
-            break;
-          }
-          for (const row of window.value)
-            if (!seen.has(row.occurrenceId)) {
-              rows.push(row);
-              seen.add(row.occurrenceId);
-            }
-        }
-        setMatches((previous) => [...previous, ...rows]);
-        setState(end ? 'end' : rows.length ? 'more' : 'paused');
-      } catch {
-        if (!controller.signal.aborted) setState('error');
-      }
-    };
-    read.current = () => void next();
-    const timer = setTimeout(read.current, 180);
+    const stop = search.connect();
+    const timer = setTimeout(() => void search.load('after'), 180);
     return () => {
       clearTimeout(timer);
-      controller.abort();
-      void iterator.return(undefined);
+      stop();
     };
-  }, [tree, text, retry]);
-  const root = useRef<HTMLDivElement>(null);
-  const list = useVirtualizer({
-    count: matches.length,
-    getScrollElement: () => root.current,
-    estimateSize: () => 48,
-    overscan: 6,
-  });
-  const items = list.getVirtualItems();
-  const atEnd = matches.length > 0 && items.at(-1)?.index === matches.length - 1;
-  useEffect(() => {
-    if (atEnd && state === 'more') read.current();
-  }, [atEnd, state, matches.length]);
+  }, [search]);
+
+  // Keep the same occurrence under the reader's finger when either end is trimmed.
+  useLayoutEffect(() => {
+    const box = root.current;
+    const saved = insertion.current;
+    insertion.current = null;
+    if (!box || !saved) return;
+    if (!saved.row) {
+      if (saved.keyboard) box.querySelector<HTMLElement>('.chapter-link')?.focus();
+      return;
+    }
+    if (!saved.row.isConnected) return;
+    box.scrollTop += saved.row.getBoundingClientRect().top - saved.top;
+    offset.current = box.scrollTop;
+    if (saved.keyboard) {
+      const next = saved.side === 'after' ? saved.row.nextElementSibling : saved.row.previousElementSibling;
+      next?.querySelector<HTMLElement>('.chapter-link')?.focus();
+    }
+  }, [state.pages]);
+
+  const near = (box: HTMLElement, side: BookTitleDirection) =>
+    (side === 'before' ? box.scrollTop : box.scrollHeight - box.scrollTop - box.clientHeight) < 240;
+
+  const read = (side: BookTitleDirection, activation?: 'pointer' | 'keyboard') => {
+    if (busy) return;
+    const trigger = activation === 'keyboard' ? root.current?.ownerDocument.activeElement : undefined;
+    void search.load(side, () => {
+      const box = root.current;
+      if (!box || (!activation && !near(box, side))) return false;
+      const rows = box.querySelectorAll<HTMLElement>('[data-occurrence]');
+      const row = rows[side === 'before' ? 0 : rows.length - 1];
+      insertion.current = {
+        row,
+        side,
+        top: row?.getBoundingClientRect().top ?? 0,
+        keyboard: trigger === box.ownerDocument.activeElement,
+      };
+      return true;
+    });
+  };
+
+  const edge = (side: BookTitleDirection) => {
+    const status = state[side];
+    if (status === 'end') return null;
+    const label =
+      status === 'failed'
+        ? m.book_reader_retry({}, options)
+        : side === 'before'
+          ? m.search_window_previous({}, options)
+          : m.book_chapter_search_continue({}, options);
+    const loading = status === 'loading' || (!state.pages.length && status === 'more');
+    return (
+      <div className="flex min-h-11 justify-center text-muted-foreground" role="status">
+        <Button
+          variant="ghost"
+          className="min-h-11"
+          aria-disabled={busy || loading}
+          onClick={(event) => {
+            if (!loading) read(side, event.detail === 0 ? 'keyboard' : 'pointer');
+          }}
+        >
+          {loading ? (
+            <LoaderCircle aria-label={m.book_reader_loading({}, options)} className="size-4 animate-spin" />
+          ) : (
+            label
+          )}
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <div
       ref={root}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t px-3 py-2"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t px-2 py-2 [overflow-anchor:none]"
       data-slot="chapter-results"
+      onScroll={(event) => {
+        const box = event.currentTarget;
+        const delta = box.scrollTop - offset.current;
+        offset.current = box.scrollTop;
+        const side = delta < 0 ? 'before' : 'after';
+        if (delta && state[side] === 'more' && near(box, side)) read(side);
+      }}
     >
-      <div className="relative" style={{ height: list.getTotalSize() }}>
-        {items.map((item) => (
-          <div
-            key={item.key}
-            data-index={item.index}
-            ref={list.measureElement}
-            className="contents-row absolute inset-x-0 top-0"
-            style={{ transform: 'translateY(' + item.start + 'px)' }}
-          >
-            <ChapterAction {...selection} row={matches[item.index]!} />
-          </div>
-        ))}
-      </div>
-      <div role="status" className="flex justify-center p-3 text-muted-foreground">
-        {state === 'busy' && (
-          <LoaderCircle aria-label={m.book_reader_loading({}, options)} className="size-4 animate-spin" />
-        )}
-        {state === 'end' && !matches.length && m.book_reader_search_no_matches({}, options)}
-        {state === 'paused' && (
-          <Button variant="ghost" onClick={() => read.current()}>
-            {m.book_chapter_search_continue({}, options)}
-          </Button>
-        )}
-        {state === 'error' && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setMatches([]);
-              restart((n) => n + 1);
-            }}
-          >
-            {m.book_reader_retry({}, options)}
-          </Button>
-        )}
-      </div>
+      {edge('before')}
+      {state.pages.map((rows) => (
+        <Fragment key={rows[0]!.occurrenceId}>
+          {rows.map((row) => (
+            <div key={row.occurrenceId} className="contents-row my-0.5" data-occurrence={row.occurrenceId}>
+              <ChapterAction {...selection} row={row} />
+            </div>
+          ))}
+        </Fragment>
+      ))}
+      {edge('after')}
+      {!state.pages.length && state.after === 'end' && (
+        <p role="status" className="p-3 text-center text-muted-foreground">
+          {state.retired
+            ? m.book_reader_navigation_unavailable({}, options)
+            : m.book_reader_search_no_matches({}, options)}
+        </p>
+      )}
     </div>
   );
 }

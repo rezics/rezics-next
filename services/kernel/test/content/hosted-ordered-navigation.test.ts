@@ -101,6 +101,11 @@ test('pinned drafts retain raw slots, exact links and authority across ordered r
     const continued = await children({ kind: 'structure', limit: 2, cursor: mixed.value.nextCursor! });
     expect(continued.value.items).toEqual([expect.objectContaining({ occurrenceId: appended[1]!, position: 512 })]);
     expect(continued.value.nextCursor).toBeNull();
+    const tail = await children({ revisionId: pinned, limit: 2, outlineWindow: 'last' });
+    expect(tail.value.items).toEqual(continued.value.items);
+    const previous = await children({ revisionId: pinned, limit: 2, cursor: tail.value.previousCursor! });
+    expect(previous.value.items).toEqual(mixed.value.items);
+    await expect(children({ kind: 'structure', limit: 2, cursor, outlineWindow: 'last' })).rejects.toThrow();
     expect(Value.Check(HostedPageSchema, continued.value)).toBe(true);
     expect(
       Value.Check(HostedReviseSchema, {

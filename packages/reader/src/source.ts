@@ -111,7 +111,8 @@ export type BookReadRequest = Readonly<{
   address: BookAddress;
   /** Seek a single sibling by its occurrence. A cursor instead continues a previous window. */
   around?: string;
-  outlineWindow?: true;
+  /** Supply a previous cursor on every noninitial sibling page. 'last' enters a branch from below. */
+  outlineWindow?: true | 'last';
   locale: string;
   limit: typeof BOOK_CONTENTS_LIMIT;
   ancestorLimit: typeof BOOK_ANCESTOR_LIMIT;
@@ -127,11 +128,12 @@ export type BookSourceObservation = Readonly<{
 }>;
 export type HostedBookSource = Readonly<{
   languages?: BookLanguageSource;
-  /** Optional title index for sources that support direct chapter discovery. */
+  /** Stable, disjoint windows by occurrence within this publication and preference. Use the same
+   * cursor rules as a sibling read in both directions. An empty window can still have neighbours. */
   searchContents?: (
     request: { address: BookChapterAddress; locale: string; text: string; cursor: string | null },
     signal: AbortSignal,
-  ) => Promise<{ rows: readonly BookOccurrence[]; nextCursor: string | null }>;
+  ) => Promise<{ rows: readonly BookOccurrence[]; previousCursor?: string | null; nextCursor: string | null }>;
   getSnapshot: () => BookSourceObservation;
   subscribe: (retired: () => void) => () => void;
   /** One bounded native observation, including exact body, context and neighbours. No hydration loop. */

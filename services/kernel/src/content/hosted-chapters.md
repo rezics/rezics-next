@@ -14,7 +14,8 @@ approved reading link. [The hosted lookup](chapter-discovery.ts) checks the curr
 association, publication and source structure revision. It accepts a canonical local reader
 address and verifies its occurrence, language and exact target through metadata. A matching
 title, ordinal or digest alone cannot join the records. A withdrawal can remove the hosted
-destination while leaving both indexed uses intact.
+destination while leaving both indexed uses intact. [Finding the record for a published reading](../semantic/chapter-discovery.md#from-a-published-reading-to-its-chapter)
+can use a still-readable historical release while the opening remains associated with the holder.
 
 ## Authoring and release
 

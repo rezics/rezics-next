@@ -176,7 +176,7 @@ test('Book readers resume the selected manuscript translation after a new releas
       ...pin,
       documentPosition: { blockId: paragraph.id, offset: 4 },
     };
-    const save = { subjectId, expectedRevision: null, ...address };
+    const save = { subjectId, expectedRevision: '0', ...address };
     await f.request('PUT', library, { ...save, targetSha256: '0'.repeat(64) }, { ...reader, status: 404 });
     await f.request('PUT', library, { ...save, bodyLanguage: 'en' }, { ...reader, status: 404 });
     const key = crypto.randomUUID();

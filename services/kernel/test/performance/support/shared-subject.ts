@@ -127,12 +127,12 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
           path: '/v1/libraryHostedReading',
           actor: member,
           key: JSON.stringify(crypto.randomUUID()),
-          body: { subjectId, ...address, expectedRevision: null },
+          body: { subjectId, ...address, expectedRevision: '0' },
         };
         const saved = await send<{ address: typeof address }>(command);
         expect(saved.address).toEqual(address);
         expect(await send(command)).toEqual(saved);
-        expect(await get(checkpoint, owner)).toEqual({ state: 'none', subjectId });
+        expect(await get(checkpoint, owner)).toEqual({ state: 'none', subjectId, revision: '0' });
       };
       const resume = async () => {
         expect(await get(checkpoint, member)).toMatchObject({

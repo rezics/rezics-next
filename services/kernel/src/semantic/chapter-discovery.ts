@@ -83,7 +83,8 @@ async function authorizeVisit(reader: DiscoveryReader) {
   const viaVolumes = scope.kind === 'volumes' || (scope.kind === 'hosted' && !direct);
   if (viaVolumes ? !book.types.includes('schema:CreativeWorkSeries') : !direct)
     throw new ProblemError('unsupported_query');
-  const publication = scope.kind === 'hosted' ? await prepareChapterPublication(reader, scope) : undefined;
+  const exact = 'exactReading' in reader.query ? reader.query.exactReading : undefined;
+  const publication = scope.kind === 'hosted' ? await prepareChapterPublication(reader, scope, exact) : undefined;
   if (publication === null) throw new ProblemError('not_found');
   return {
     viaVolumes,
@@ -110,6 +111,7 @@ export async function searchChapters(
   reader: DiscoveryReader & { query: ChapterQuery },
 ): Promise<ChapterSearchPage | ChapterPreparing> {
   const { cursor, ...query } = reader.query;
+  if (query.exactReading && query.scope.kind !== 'hosted') throw new ProblemError('unsupported_query');
   const limit = query.limit ?? 8;
   const tokens = continuations(reader, 'search', query);
   const state = cursor ? await tokens.read(cursor) : {};
@@ -120,6 +122,12 @@ export async function searchChapters(
   for (let i = 0; i < preparedWindows; i++) {
     const { points, next } = await sourceWindow(reader, start, viaVolumes);
     const batch = await evaluate(reader, points);
+    // An exact lookup is complete on its first verified placement. A sparse
+    // miss still needs the native frontier until the directory is exhausted.
+    if (query.exactReading && batch.length) {
+      await verify();
+      return searchPage(batch, null);
+    }
     for (const match of batch) {
       if (selected.length === limit) {
         await verify();

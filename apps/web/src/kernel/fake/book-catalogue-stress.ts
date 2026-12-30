@@ -699,7 +699,13 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     const around = query.get('around');
     const anchor = around ? placed.byId.get(around) : undefined;
     if (around && (!anchor || anchor.parent !== parent || cursor)) return { status: 404, code: 'not_found' };
-    const start = anchor ? Math.floor(anchor.ordinal / limit) * limit : (coordinate?.start ?? 0);
+    const last = query.get('outlineWindow') === 'last';
+    if (last && (around || cursor)) return { status: 400, code: 'invalid_page' };
+    const start = last
+      ? Math.floor(Math.max(0, branch.length - 1) / limit) * limit
+      : anchor
+        ? Math.floor(anchor.ordinal / limit) * limit
+        : (coordinate?.start ?? 0);
     return {
       status: 200,
       ...identity,

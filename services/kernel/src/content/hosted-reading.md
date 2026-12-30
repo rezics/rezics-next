@@ -114,8 +114,10 @@ a one-based rank over all Parts. It locates the reader without claiming completi
   sibling rank in the selected revision and return the aligned page containing it. Use `outlineWindow=1`
   to request a backward step. An absent `previousCursor` means the page is first. A null value
   requests the first page without a cursor, keeping the same explicit revision. Otherwise pass
-  the returned token as `cursor` with the same parent and limit. Both directions use the same
-  disclosure checks and binding rules.
+  the returned token as `cursor` with the same parent and limit. When stepping back into a Part,
+  `outlineWindow=last` without `around` or `cursor` seeks the aligned window containing its last
+  raw sibling. This reads one subtree count at the selected sibling root and uses the same ranked
+  seek, disclosure checks and cursor bindings. An empty Part has no previous or next window.
 - [Page bindings](hosted-chapters-cursor.ts) include catalogue, original selector, mode,
   parent or origin, direction, limit, language preferences, viewer, client, delegation,
   authentication epoch and scopes. Retain the selected revision, partition epoch and

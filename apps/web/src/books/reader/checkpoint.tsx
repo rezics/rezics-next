@@ -332,7 +332,7 @@ export function HostedBookCheckpoint({
     const command: Extract<CheckpointCommand, { kind: 'save' }> = {
       kind: 'save',
       subjectId,
-      expectedRevision: value.state === 'saved' ? value.revision : null,
+      expectedRevision: value.revision,
       address: {
         catalogueId: publication.id,
         publicationRevisionId: publication.releaseRevisionId!,

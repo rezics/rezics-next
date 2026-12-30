@@ -55,6 +55,8 @@ export function nativeBookRequestWithinBounds(request: BookReadRequest): boolean
     request.limit === BOOK_CONTENTS_LIMIT &&
     request.ancestorLimit === BOOK_ANCESTOR_LIMIT &&
     (request.around === undefined || (address.kind === 'contents' && address.cursor === null)) &&
+    (request.outlineWindow !== 'last' ||
+      (address.kind === 'contents' && address.cursor === null && request.around === undefined)) &&
     request.locale.length > 0 &&
     request.locale.length <= 64 &&
     (address.kind !== 'contents' || address.cursor === null || address.cursor.length <= HOSTED_BOOK_CURSOR_LIMIT)
@@ -485,7 +487,9 @@ export async function readHostedBook(
           ...nativeBookPreference(address.languagePreference),
           limit: String(HOSTED_BOOK_PAGE_LIMIT),
           ...(request.around ? { around: request.around } : {}),
-          ...(request.outlineWindow ? { outlineWindow: '1' as const } : {}),
+          ...(request.outlineWindow && {
+            outlineWindow: request.outlineWindow === true ? ('1' as const) : request.outlineWindow,
+          }),
           ...(address.parentOccurrenceId === null ? {} : { parentId: address.parentOccurrenceId }),
           ...(address.cursor === null ? {} : { cursor: address.cursor }),
         }),

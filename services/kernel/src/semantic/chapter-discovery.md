@@ -31,6 +31,28 @@ establishes the holder. Use the [shared placement rule](../../../../packages/com
 with that holder’s current memberships. Only one exact qualifier can select a repeated placement.
 Duplicate, mistyped or unknown qualifiers cannot act as implicit links.
 
+## From a published reading to its Chapter
+
+Use `exactReading` on a hosted search to find the first verified placement in directory order.
+Supply `occurrenceId`, one of `targetPostId` and `targetDocumentId`, `targetRevisionId`, `targetSha256`
+and the selected `language` when present. Omission means the body has no selected language.
+[Content](../content/chapter-discovery.ts) checks the holder's current association and access to that
+release and body on every request. A historical release can still qualify. Ordinary hosted browsing
+uses the current publication.
+
+[Match the exact selection](chapter-discovery-match.ts) before choosing a preferred link. Two occurrences
+can cite the same Post at the same revision, even on one placement. Return the first verified match
+immediately with `next = null`. Only an exhausted search can return an empty final page.
+
+The [Web reader](../../../../apps/web/src/books/reader/chapter-record.ts) can first verify a return hint
+or probe two entries at the hosted ordinal. The 21st hosted item might be printed as 100 or be third in
+a tie. Either can fall outside the first twenty hosted results. The fallback uses the same four windows
+of twelve placements per request and retains one cursor, with no accumulated results. Traversing n
+placements takes O(n) candidate visits plus indexed seeks. A transient failure retries the same step.
+[Reader navigation](../../../../apps/web/tests/hosted-book-chapter-record.test.ts) and
+[native publication](../../test/content/hosted-chapter-releases.test.ts) cover sparse preparation,
+duplicate occurrences, release changes and withdrawal.
+
 ## Match rules
 
 Combine the supplied dimensions on the same placement. Search the localized title after Unicode compatibility
@@ -93,7 +115,7 @@ fit within 360 characters each. The frontier with its optional resume ID and thr
 uses under 1,024 bytes. Up to 22 supporting locators use at most 64 base64url characters each plus
 21 separators (1,429 bytes). Both keys together fit the existing 3,072-byte limit independently
 of compression or repeated identifiers. Resumption rereads the
-evidence under current disclosure. A failed or expired cursor requires a fresh search.
+evidence under current disclosure. An invalid or expired cursor requires a fresh search.
 
 For HTTP 200 each returned facet has an independent continuation. Request that field alone with its
 original size and text, or advance multiple fields together. A combined request shares a twenty-choice

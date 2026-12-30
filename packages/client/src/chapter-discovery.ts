@@ -8,11 +8,19 @@ import type {
 import type { KernelClient } from './index.ts';
 export type {
   ChapterQuery,
+  ExactChapterReading,
   ChapterFacetQuery,
   ChapterFacetPage,
   ChapterSearchPage,
   ChapterPreparing,
 } from '@rezics/composition/chapter-discovery';
+
+/** Retain the HTTP outcome for callers that can resume after a transient failure. */
+export function requestChapterSearch(client: KernelClient, id: string, query: ChapterQuery, signal: AbortSignal) {
+  return client
+    .subjects({ id })
+    .chapters.$search.post(query, { fetch: { signal, cache: 'no-store', redirect: 'manual' } });
+}
 
 export async function searchChapters(
   client: KernelClient,
@@ -20,9 +28,7 @@ export async function searchChapters(
   query: ChapterQuery,
   signal: AbortSignal,
 ): Promise<ChapterSearchPage | ChapterPreparing | null> {
-  const result = await client
-    .subjects({ id })
-    .chapters.$search.post(query, { fetch: { signal, cache: 'no-store', redirect: 'manual' } });
+  const result = await requestChapterSearch(client, id, query, signal);
   return result.data;
 }
 

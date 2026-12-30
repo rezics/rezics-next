@@ -37,9 +37,10 @@ type Visit = {
   chapters: Map<string, Promise<Saved | null>>;
   labelsUnavailable?: boolean;
 };
-let saved: Visit | undefined;
+let saved: (Visit & { clearedRevisions: Map<string, string> }) | undefined;
 
-function begin(visit: Visit) {
+function begin(initial: Visit) {
+  const visit = { ...initial, clearedRevisions: new Map<string, string>() };
   saved = visit;
   return () => {
     if (saved === visit) saved = undefined;
@@ -241,7 +242,7 @@ const write: NonNullable<FakeRoute['story']> = async ({ request }) => {
   if (!visit) return;
   const { subjectId, expectedRevision, ...address } = (await request.json()) as CheckpointAddress & {
     subjectId: string;
-    expectedRevision: string | null;
+    expectedRevision: string;
   };
   const observed = visit.chapters.get(subjectId);
   if (!observed) return;
@@ -250,12 +251,13 @@ const write: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const source = clear ? null : await resolveChapter(subjectId, address, request);
   if (
     current(request) !== visit ||
-    expectedRevision !== (prior?.revision ?? null) ||
+    (clear && !prior) ||
+    expectedRevision !== (prior?.revision ?? visit.clearedRevisions.get(subjectId) ?? '0') ||
     observed !== visit.chapters.get(subjectId)
   )
     return { status: 409, code: 'conflict' };
   if (clear) {
-    visit.revision++;
+    visit.clearedRevisions.set(subjectId, String(++visit.revision));
     visit.chapters.set(subjectId, Promise.resolve(null));
     return { status: 200, subjectId, cleared: true };
   }
@@ -270,6 +272,7 @@ const write: NonNullable<FakeRoute['story']> = async ({ request }) => {
     return { status: 404, code: 'not_found' };
   const { metadata } = source;
   const revision = String(++visit.revision);
+  visit.clearedRevisions.delete(subjectId);
   visit.chapters.set(
     subjectId,
     Promise.resolve({ subjectId, revision, address, activityAt: new Date().toISOString(), metadata }),
@@ -308,7 +311,8 @@ export const routes: FakeRoute[] = [
       const subjectId = new URL(request.url).searchParams.get('subjectId');
       if (!visit || !subjectId || !visit.chapters.has(subjectId)) return readStressCheckpoint(request);
       const checkpoint = await visit.chapters.get(subjectId);
-      if (!checkpoint) return { status: 200, state: 'none', subjectId };
+      if (!checkpoint)
+        return { status: 200, state: 'none', subjectId, revision: visit.clearedRevisions.get(subjectId) ?? '0' };
       const { activityAt: _, ...item } = currentCheckpoint(checkpoint);
       return { status: 200, __responseBody: { state: 'saved', ...item } };
     },

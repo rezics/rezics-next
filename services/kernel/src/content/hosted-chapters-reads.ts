@@ -703,6 +703,9 @@ async function page(
   )
     throw new InvalidHostedStructureError();
   const around = query.mode === 'children' && 'around' in input ? input.around : undefined;
+  const outlineWindow = query.mode === 'children' && 'outlineWindow' in input ? input.outlineWindow : undefined;
+  if (outlineWindow === 'last' && (around !== undefined || input.cursor !== undefined))
+    throw new InvalidHostedStructureError();
   if (around !== undefined && (input.cursor !== undefined || routeOf(around) !== route))
     throw new InvalidHostedStructureError();
   const limit = input.limit ?? HOSTED_PAGE_LIMIT;
@@ -729,6 +732,7 @@ async function page(
       occurrenceId: query.occurrenceId,
       cursorAfter: cursor?.after ?? null,
       ...(around !== undefined ? { around } : {}),
+      ...(outlineWindow === 'last' ? { last: true } : {}),
       limit,
     });
   });
@@ -752,7 +756,7 @@ async function page(
   );
   const start = mapped.value.placements[0]?.position ?? 0;
   const previous =
-    query.mode === 'children' && 'outlineWindow' in input && input.outlineWindow === '1' && start > 0
+    outlineWindow && start > 0
       ? {
           previousCursor:
             start <= limit

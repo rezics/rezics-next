@@ -348,7 +348,7 @@ nativeTest(
       fixture.member.libraryHostedReading.metadata.get({ query: { subjectId: fixture.subjectId } }),
     ]);
     expect(checkpoint.status, 'The member can read private checkpoint metadata').toBe(200);
-    expect(checkpoint.data).toEqual({ state: 'none', subjectId: fixture.subjectId });
+    expect(checkpoint.data).toEqual({ state: 'none', subjectId: fixture.subjectId, revision: '0' });
     expect(directPost.status, 'The source remains private outside its Book').toBe(404);
     expect(contents.status).toBe(200);
     expect(contents.data?.items).toContainEqual(

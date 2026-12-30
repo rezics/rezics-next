@@ -1,16 +1,13 @@
 import {
   BOOK_ANCESTOR_LIMIT,
   BOOK_CONTENTS_LIMIT,
-  BOOK_CURSOR_LIMIT,
-  bookAddressWithinBounds,
   bookPageMatches,
-  samePublication,
   type BookChapterPage,
   type BookContentsAddress,
   type BookOccurrence,
   type HostedBookSource,
 } from './source';
-import { sameBookLanguagePreference } from './languages';
+import { createBookTitleSearch } from '@rezics/reader';
 
 type Parent = string | null;
 type Window = { cursor: string | null; around?: string };
@@ -255,47 +252,6 @@ export function createReadingTree(
     publish();
   }
 
-  /** Walk only metadata for providers without a title index. Pause after a bounded number of sparse windows. */
-  async function* search(text: string, signal: AbortSignal) {
-    if (source.searchContents) {
-      let cursor: string | null = null;
-      do {
-        const result = await source.searchContents({ address: chapter.address, locale, text, cursor }, signal);
-        if (!live || !current() || signal.aborted) return;
-        if (
-          result.rows.length > BOOK_CONTENTS_LIMIT ||
-          (result.nextCursor !== null &&
-            (!result.nextCursor || result.nextCursor.length > BOOK_CURSOR_LIMIT || result.nextCursor === cursor))
-        )
-          throw new Error('Invalid chapter search window');
-        yield result.rows.filter(
-          (row) =>
-            'chapter' in row &&
-            row.occurrenceId === row.chapter.selection.occurrenceId &&
-            bookAddressWithinBounds(row.chapter) &&
-            samePublication(row.chapter.publication, chapter.address.publication) &&
-            sameBookLanguagePreference(row.chapter.languagePreference, chapter.address.languagePreference),
-        );
-        cursor = result.nextCursor;
-      } while (cursor !== null);
-      return;
-    }
-    const needle = text.normalize('NFKC').toLocaleLowerCase(locale);
-    const pending: { parent: Parent; cursor: string | null; depth: number }[] = [
-      { parent: null, cursor: null, depth: 0 },
-    ];
-    while (pending.length && !signal.aborted) {
-      const item = pending.pop()!;
-      const page = await read(item.parent, { cursor: item.cursor }, signal);
-      if (page.continuation.state === 'more') pending.push({ ...item, cursor: page.continuation.cursor });
-      if (item.depth < BOOK_ANCESTOR_LIMIT)
-        for (const row of [...page.rows].reverse())
-          if ('contents' in row) pending.push({ parent: row.occurrenceId, cursor: null, depth: item.depth + 1 });
-      yield page.rows.filter(
-        (row) => 'chapter' in row && row.title.normalize('NFKC').toLocaleLowerCase(locale).includes(needle),
-      );
-    }
-  }
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -315,7 +271,9 @@ export function createReadingTree(
     },
     locate,
     load,
-    search,
+    search(text: string) {
+      return createBookTitleSearch(source, chapter.address, locale, text, () => live && current());
+    },
     toggle(row: BookOccurrence) {
       if (!('contents' in row)) return;
       const branch = branches.get(row.occurrenceId);

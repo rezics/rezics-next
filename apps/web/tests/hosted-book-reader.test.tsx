@@ -1433,6 +1433,37 @@ test('interactive reading returns only to the exact local chapter and its origin
   expect(() => parsePlaySearch({})).toThrow();
 });
 
+test('chapter comments resume the title lookup at its last confirmed native cursor', async () => {
+  const book = createIllustrativeHostedBook('multiple-pages');
+  const cursors: (string | undefined)[] = [];
+  const visits: string[] = [];
+  await mount(book.source, await book.chapter(), {
+    destinations: {
+      bookHref: undefined,
+      lookupScope: 'current edition',
+      navigate: (href) => visits.push(href),
+      chapter: async (_page, signal, cursor) => {
+        signal.throwIfAborted();
+        cursors.push(cursor);
+        if (!cursor) return { state: 'preparing', next: 'first sparse window' };
+        if (cursor === 'first sparse window') return { state: 'preparing', next: 'second sparse window' };
+        if (cursors.length === 3) return { state: 'unavailable' };
+        return { state: 'ready', href: '/record', commentsHref: '/record/discussion' };
+      },
+    },
+  });
+  const body = await waitForChapter('The keeper opened the eastern shutters.');
+  expect(cursors).toEqual([]);
+  await click(host.querySelector<HTMLButtonElement>('[data-chapter-action="heading"]')!);
+  expect(host.textContent).toContain(m.book_reader_navigation_unavailable());
+  expect(host.querySelector('article')).toBe(body);
+  expect(visits).toEqual([]);
+  await click(host.querySelector<HTMLElement>('[data-slot="chapter-tools"] summary')!);
+  await click(button(m.book_reader_chapter_comments()));
+  expect(cursors).toEqual([undefined, 'first sparse window', 'second sparse window', 'second sparse window']);
+  expect(visits).toEqual(['/record/discussion']);
+});
+
 test('the chapter footer owns the only contents trigger and exact chapter links, while the toolbar keeps local adjustments', async () => {
   const { hostedBookAddressHref } = await import('../src/books/reader/address');
   const book = createIllustrativeHostedBook('multiple-pages');
@@ -2243,7 +2274,7 @@ test('native checkpoints use body-free metadata for observation and CAS readback
       target: { threadId: ids.thread, ...exact },
     },
   };
-  let response: unknown = { state: 'none', subjectId };
+  let response: unknown = { state: 'none', subjectId, revision: '0' };
   const requests: Request[] = [];
   const native = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
@@ -2260,7 +2291,7 @@ test('native checkpoints use body-free metadata for observation and CAS readback
       }
       if (request.method === 'PUT') return Response.json({ subjectId, revision: '2', address });
       if (request.method === 'POST') {
-        response = { state: 'none', subjectId };
+        response = { state: 'none', subjectId, revision: '3' };
         return Response.json({ subjectId, cleared: true });
       }
       throw new Error(`Unexpected checkpoint request: ${request.method} ${url.pathname}`);
@@ -2281,7 +2312,7 @@ test('native checkpoints use body-free metadata for observation and CAS readback
   };
   expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual({
     state: 'ready',
-    value: { state: 'none', subjectId },
+    value: { state: 'none', subjectId, revision: '0' },
   });
   expectMetadataReads(1);
   response = saved;
@@ -2325,20 +2356,23 @@ test('native checkpoints use body-free metadata for observation and CAS readback
     'clear-key',
     signal,
   );
-  expect(cleared).toEqual({ state: 'ready', value: { state: 'none', subjectId } });
+  expect(cleared).toEqual({ state: 'ready', value: { state: 'none', subjectId, revision: '3' } });
   const clear = requests.find((request) => request.method === 'POST')!;
   expect(new URL(clear.url).pathname).toBe('/v1/libraryHostedReading:clear');
   expect(clear.headers.get('idempotency-key')).toBe('"clear-key"');
   expect(await clear.json()).toEqual({ subjectId, expectedRevision: '2' });
   expectMetadataReads(6);
+  expect(await writeHostedCheckpoint(native, 'Bearer member', command, 'save-same-key', signal)).toEqual({
+    state: 'applied',
+  });
   response = {
     ...saved,
     metadata: { ...saved.metadata, target: { ...saved.metadata.target, revisionId: ids.currentRelease } },
   };
   expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual({ state: 'unavailable' });
-  expectMetadataReads(7);
+  expectMetadataReads(8);
   // A second reader device can write the identical address before the original receipt is replayed.
-  response = { ...saved, revision: '3' };
+  response = { ...saved, revision: '4' };
   expect(await writeHostedCheckpoint(native, 'Bearer member', command, 'save-same-key', signal)).toEqual({
     state: 'applied',
   });
@@ -2538,7 +2572,7 @@ test('checkpoint save and restore use the authored anchor in a code-only chapter
     await act(async () => book.replace());
     await settle();
     await act(async () =>
-      complete({ state: 'ready', csrfToken: 'csrf', value: { state: 'none', subjectId: ids.post } }),
+      complete({ state: 'ready', csrfToken: 'csrf', value: { state: 'none', subjectId: ids.post, revision: '2' } }),
     );
     expect(host.textContent).not.toContain(m.book_reader_checkpoint_title());
   } finally {

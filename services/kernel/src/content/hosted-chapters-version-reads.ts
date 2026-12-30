@@ -36,6 +36,7 @@ export type HostedVersionedPageQuery = Readonly<{
   occurrenceId: string | null;
   cursorAfter: number | null;
   around?: string;
+  last?: true;
   limit: number;
 }>;
 
@@ -220,6 +221,7 @@ async function pageChildren(
   const afterNodeId = after === null ? undefined : await continuationNode(siblings, after);
   const page = await readHostedVersionChildrenPage(siblings, {
     limit: query.limit,
+    ...(query.last ? { last: true } : {}),
     ...(afterNodeId === undefined ? {} : { afterNodeId }),
   });
   const window = page.candidates.slice(0, query.limit);

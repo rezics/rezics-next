@@ -1056,8 +1056,9 @@ export function HostedBookVisitView({
           ? {
               destinations: {
                 bookHref,
+                lookupScope: JSON.stringify([readingScope, subjectId, workReturn]),
                 navigate,
-                chapter: async (page: BookChapterPage, signal: AbortSignal) => {
+                chapter: async (page: BookChapterPage, signal: AbortSignal, cursor?: string) => {
                   const { resolveReaderChapter } = await import('./native-chapter-record');
                   signal.throwIfAborted();
                   return resolveReaderChapter({
@@ -1066,6 +1067,7 @@ export function HostedBookVisitView({
                       subjectId: subjectId ?? null,
                       chapter: hostedChapterNumber(page) ?? null,
                       workReturn: workReturn ?? null,
+                      ...(cursor && { cursor }),
                       locale,
                       viewer,
                     },

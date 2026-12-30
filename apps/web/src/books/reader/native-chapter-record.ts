@@ -20,12 +20,13 @@ const input = v.strictObject({
   subjectId: v.nullable(hostedId),
   chapter: v.nullable(v.pipe(v.number(), v.safeInteger(), v.minValue(1))),
   workReturn: v.nullable(v.pipe(v.string(), v.maxLength(32768))),
+  cursor: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
   locale: v.picklist(locales),
   viewer: hostedBookViewerSchema,
 });
 const unavailable = { state: 'unavailable' } as const;
 
-export const resolveReaderChapter = createServerFn({ method: 'GET' })
+export const resolveReaderChapter = createServerFn({ method: 'POST' })
   .validator((value: unknown): ChapterRecordInput & { viewer: HostedBookViewer } => v.parse(input, value))
   .handler(async ({ data }): Promise<ChapterRecordResult> => {
     const request = getRequest();
