@@ -27,6 +27,7 @@ psqlq() { psql -XqAt -v ON_ERROR_STOP=1 -d "$1" "${@:2}"; }
  AND NOT EXISTS(SELECT FROM access.main_authority_decision)
  AND NOT EXISTS(SELECT FROM access.main_authority_delivery)
  AND NOT EXISTS(SELECT FROM access.main_erasure_dispatch)
+ AND NOT EXISTS(SELECT FROM access.main_auth_closure_retry)
  AND NOT EXISTS(SELECT FROM access.main_erasure_receiving)
  AND NOT EXISTS(SELECT FROM access.main_erasure_evidence)
  AND NOT EXISTS(SELECT FROM access.main_lifecycle_checkpoint)
@@ -46,7 +47,7 @@ catalog="SELECT table_schema||'.'||table_name, string_agg(column_name,',' ORDER 
  AND is_generated = 'NEVER' AND table_name NOT IN ('agent_identity_recovery','main_erasure_receiving') GROUP BY 1 ORDER BY 1"
 psqlq kernel -c "$catalog" > original
 psqlq platform -c "$catalog" > expected
-grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.(agent_identity_reversal_settlement|main_authority_delivery|main_erasure_dispatch|main_lifecycle_checkpoint))\|' original > selected
+grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.(agent_identity_reversal_settlement|main_authority_delivery|main_auth_closure_retry|main_erasure_dispatch|main_lifecycle_checkpoint))\|' original > selected
 cmp -s expected selected || { echo 'Unexpected platform schema, transfer refused' >&2; exit 1; }
 printf '%s\n' 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' > capture
 printf '%s\n' 'BEGIN;' 'LOCK TABLE platform_control.installation IN ACCESS EXCLUSIVE MODE;' \

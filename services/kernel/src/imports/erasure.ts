@@ -3,7 +3,7 @@ import { acknowledgeErasure } from '../access/erasure.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
 import { partitionOf, routeOf } from '../route/contract.ts';
-import type { WorkModule } from '../work/registry.ts';
+import { startPageService, type WorkModule } from '../work/registry.ts';
 import admit from './erasure-admit.sql';
 import claim from './erasure-claim.sql';
 import verify from './erasure-verify.sql';
@@ -82,28 +82,10 @@ export const importsWorkModule: WorkModule = {
         run: (event) => admitImportsErasure(context.pool, event),
       },
     ]);
-    context.addService(() => {
-      let stopped = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let running: Promise<void>;
-      const tick = () => {
-        running = advanceImportsErasure(context.pool)
-          .catch(() => {
-            console.error('imports_erasure_retry');
-            return false;
-          })
-          .then((active) => {
-            if (!stopped) timer = setTimeout(tick, active ? 25 : 500);
-          });
-      };
-      tick();
-      return {
-        async stop() {
-          stopped = true;
-          if (timer) clearTimeout(timer);
-          await running;
-        },
-      };
-    });
+    context.addService(() =>
+      startPageService(context.pool, { consumer: 'imports_erasure', activeMs: 25, idleMs: 500 }, () =>
+        advanceImportsErasure(context.pool),
+      ),
+    );
   },
 };
