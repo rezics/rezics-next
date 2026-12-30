@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -51,15 +52,14 @@ export function Discussions({
     <section className="stack">
       <p>Only the Subject and forum identifiers are sent. Connect checks the source address on this device.</p>
       {share && (
-        <details>
-          <summary>Share a passage with a discussion</summary>
+        <DisclosureSection label="Share a passage with a discussion">
           <p>
             Review the quote and address. Paste this as the opening of your post and replace “My reading” with your own
             comment. Your private annotation stays here.
           </p>
           <Textarea aria-label="Public passage" readOnly value={share} />
           <CopyText text={share} label="Copy opening" />
-        </details>
+        </DisclosureSection>
       )}
       {quote && !share && (
         <p>For an opening that can be matched in a discussion preview, choose a shorter passage or source address.</p>

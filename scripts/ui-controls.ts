@@ -45,7 +45,10 @@ function overrides(token: string, wraps: boolean): boolean {
 export function controlFindings(file: string, source: string): Finding[] {
   const styles = !file.startsWith('packages/ui/src/shadcn/') && !/\.stories\.tsx?$/.test(file);
   const htmlSelect = /<\s*select\b/.test(source);
-  if (!htmlSelect && !source.includes('shadcn/native-select') && !(styles && source.includes('shadcn/'))) return [];
+  const disclosure =
+    file !== 'packages/ui/src/patterns/native-disclosure.tsx' && /<\s*(?:details|summary)\b/.test(source);
+  if (!htmlSelect && !disclosure && !source.includes('shadcn/native-select') && !(styles && source.includes('shadcn/')))
+    return [];
   const parsed = parseSync(file, source);
   if (parsed.errors.length) throw new Error(`${file}: ${parsed.errors[0]!.message}`);
   const program = parsed.program;
@@ -83,7 +86,7 @@ export function controlFindings(file: string, source: string): Finding[] {
       }
     }
   }
-  if (!imports.size && !htmlSelect) return findings;
+  if (!imports.size && !htmlSelect && !disclosure) return findings;
 
   const visited = new Set<Node>();
   function inspect(root: Node, control?: string) {
@@ -139,8 +142,38 @@ export function controlFindings(file: string, source: string): Finding[] {
   }
 
   new Visitor({
+    JSXElement(node) {
+      const tag = node.openingElement.name;
+      if (!disclosure || tag.type !== 'JSXIdentifier' || tag.name !== 'details') return;
+      // A composed or conditional trigger can supply the summary. Plain body content leaves the browser's default.
+      const first = node.children.find((child) =>
+        child.type === 'JSXText'
+          ? child.value.trim()
+          : child.type !== 'JSXExpressionContainer' || child.expression.type !== 'JSXEmptyExpression',
+      );
+      if (
+        !first ||
+        first.type === 'JSXText' ||
+        (first.type === 'JSXElement' &&
+          first.openingElement.name.type === 'JSXIdentifier' &&
+          /^(?!summary$)[a-z]/.test(first.openingElement.name.name))
+      ) {
+        findings.push({
+          control: 'disclosure',
+          token: '<details>',
+          line: source.slice(0, node.start).split('\n').length,
+        });
+      }
+    },
     JSXOpeningElement(node) {
       if (node.name.type !== 'JSXIdentifier') return;
+      if (disclosure && node.name.name === 'summary') {
+        findings.push({
+          control: 'disclosure',
+          token: '<summary>',
+          line: source.slice(0, node.start).split('\n').length,
+        });
+      }
       if (node.name.name === 'select' && !(fallback && node.start >= fallback.start && node.end <= fallback.end)) {
         findings.push({ control: 'select', token: '<select>', line: source.slice(0, node.start).split('\n').length });
       }
@@ -225,7 +258,11 @@ function review(root: string, base: string | undefined) {
     if (!current.length) continue;
     const before = previous ? controlFindings(previous, git(root, ['show', `${base}:${previous}`])) : [];
     for (const { control, token, line } of newFindings(before, current)) {
-      if (control === 'select') {
+      if (control === 'disclosure') {
+        console.error(
+          `${file}:${line}: ${token} exposes a browser disclosure. Run bun run guide disclosure for shared controls.`,
+        );
+      } else if (control === 'select') {
         console.error(
           `${file}:${line}: ${token} requires a browser fallback. Run bun run guide select for the shared choices.`,
         );

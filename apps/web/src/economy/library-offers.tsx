@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext, useId, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -95,12 +96,12 @@ function Offers({
   const offerPage = query.isSuccess && query.fetchStatus === 'idle' ? query.data : null;
   const title = subjects ? m.library_asset_offers() : m.library_asset_licenses();
   return (
-    <details
-      className="min-w-0 space-y-3 border-y py-3"
+    <DisclosureSection
+      label={title}
+      className="border-y"
       open={expanded}
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer text-sm font-medium">{title}</summary>
       {expanded && (
         <div className="space-y-3 text-sm">
           <div className="flex flex-wrap items-center gap-3">
@@ -139,6 +140,6 @@ function Offers({
           )}
         </div>
       )}
-    </details>
+    </DisclosureSection>
   );
 }

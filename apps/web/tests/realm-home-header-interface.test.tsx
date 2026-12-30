@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { expect, mock, test } from 'bun:test';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -320,7 +321,7 @@ test('same-Realm headers have independent associations and supplied children', a
         realm={page.realm}
         participation={
           <details>
-            <summary>First supplied participation</summary>
+            <NativeDisclosureSummary>First supplied participation</NativeDisclosureSummary>
             <p>First local note</p>
           </details>
         }
@@ -330,7 +331,7 @@ test('same-Realm headers have independent associations and supplied children', a
           realm={page.realm}
           participation={
             <details>
-              <summary>Second supplied participation</summary>
+              <NativeDisclosureSummary>Second supplied participation</NativeDisclosureSummary>
               <p>Second local note</p>
             </details>
           }

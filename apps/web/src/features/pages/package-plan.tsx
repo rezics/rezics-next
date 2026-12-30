@@ -400,12 +400,15 @@ function Planner({
             </p>
           ))}
           {plan.result.skipped.length > 0 && (
-            <details>
-              <summary>
-                {m.package_plan_skipped({}, o)} ({plan.result.skipped.length})
-              </summary>
+            <NativeDisclosure
+              label={
+                <>
+                  {m.package_plan_skipped({}, o)} ({plan.result.skipped.length})
+                </>
+              }
+            >
               <ul>{plan.result.skipped.map(issue)}</ul>
-            </details>
+            </NativeDisclosure>
           )}
           {(plan.incomplete.length > 0 || plan.unavailable > 0) && <p>{m.package_plan_partial({}, o)}</p>}
           {lock && !project && <p role="alert">{m.package_project_failed({}, o)}</p>}

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, type ComponentProps, type ReactNode 
 import { cn } from '../utils';
 
 type NativeDisclosureProps = ComponentProps<'details'> & { label: ReactNode };
+type DisclosureSectionProps = NativeDisclosureProps & { hint?: ReactNode };
 
 type DisclosureLabelsProps = { moreLabel: string; lessLabel: ReactNode };
 
@@ -64,29 +65,42 @@ export function NativeTextDisclosure({
       {preview == null ? null : <div data-disclosure-preview>{preview}</div>}
       <details
         ref={details}
-        className="mt-1"
+        className="open:flex open:flex-col"
         open={open}
         onToggle={onOpenChange ? (event) => onOpenChange(event.currentTarget.open) : undefined}
       >
         <NativeDisclosureSummary
-          className="text-sm font-medium text-primary"
+          className="order-last mt-1 text-sm font-medium text-primary"
           moreLabel={moreLabel}
           lessLabel={lessLabel}
         />
-        <div className="mt-2 min-w-0">{children}</div>
+        <div className="min-w-0">{children}</div>
       </details>
     </div>
   );
 }
 
-/** Inline disclosure that can be opened by the browser before the page hydrates. */
+/** Optional supporting information next to the passage or field it explains. */
 export function NativeDisclosure({ label, children, className, ...props }: NativeDisclosureProps) {
   return (
-    <details {...props} data-slot="native-disclosure" className={cn('group/disclosure min-w-0 text-sm', className)}>
-      <NativeDisclosureSummary className="min-h-9 py-2 font-medium">{label}</NativeDisclosureSummary>
-      <div className="min-w-0 border-t py-3 [overflow-wrap:anywhere] motion-safe:group-open/disclosure:animate-in motion-safe:group-open/disclosure:fade-in">
-        {children}
-      </div>
+    <details {...props} data-slot="native-disclosure" className={cn('min-w-0 text-sm', className)}>
+      <NativeDisclosureSummary className="min-h-8 w-fit max-w-full py-1 font-medium">{label}</NativeDisclosureSummary>
+      <div className="min-w-0 pt-1 pb-2 [overflow-wrap:anywhere]">{children}</div>
+    </details>
+  );
+}
+
+/** An independent titled section. Keep the current value or item count visible when closed. */
+export function DisclosureSection({ label, hint, children, className, ...props }: DisclosureSectionProps) {
+  return (
+    <details {...props} data-slot="disclosure-section" className={cn('min-w-0', className)}>
+      <NativeDisclosureSummary className="min-h-11 gap-3 py-2 text-start">
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+          <span className="min-w-0 text-base leading-6 font-medium">{label}</span>
+          {hint == null ? null : <span className="min-w-0 text-sm text-muted-foreground">{hint}</span>}
+        </span>
+      </NativeDisclosureSummary>
+      <div className="min-w-0 pt-1 pb-4 [overflow-wrap:anywhere]">{children}</div>
     </details>
   );
 }

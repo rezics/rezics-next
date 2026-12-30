@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -117,10 +118,7 @@ export function useConnectionForm(
       {saving ? (
         destination
       ) : (
-        <details className="remote-edit">
-          <summary>Change destination for this tab</summary>
-          {destination}
-        </details>
+        <NativeDisclosure label="Change destination for this tab">{destination}</NativeDisclosure>
       )}
       {protocol.username && (!saving || available || initial?.username) && (
         <Label className="grid min-w-0 gap-2 leading-snug">

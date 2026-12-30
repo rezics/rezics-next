@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@rezics/ui/shadcn/carousel';
 import {
@@ -120,14 +121,11 @@ export function BookChapterActivity({
               <div className="min-w-0">
                 <ClientOnly
                   fallback={
-                    <details>
-                      <summary>
-                        Ch. {chapter.number} · {chapter.title}
-                      </summary>
+                    <DisclosureSection label={chapter.title} hint={<>Ch. {chapter.number}</>}>
                       {chapter.text.map((paragraph) => (
                         <p key={paragraph}>{paragraph}</p>
                       ))}
-                    </details>
+                    </DisclosureSection>
                   }
                 >
                   <Dialog>

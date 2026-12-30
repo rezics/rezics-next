@@ -42,6 +42,19 @@ same selected audio and caption settings. It stops when that match is uncertain.
 requires a new choice. An approved time link can open near the requested moment on a supported
 provider. The outbound page may continue past the cited end. Private resume times stay off its URL.
 
+## Watch a cut
+
+Select the cover to start playback. Choose a cut or source below the picture to compare versions,
+filter by language or captions, or open a file on this device. Closing the picker keeps the current video.
+
+In the [REZICS player](../../../apps/web/src/video/player/README.md), point or drag on the timeline
+to preview a moment. Open the chapter name or list icon to jump. Select the captions icon to toggle the
+last subtitle track. Open **Playback settings** to change speed and choose among the available picture,
+audio and subtitle tracks. A browser that manages quality itself may offer only automatic playback.
+
+On the standalone page, the bookmark captures a private time for [Continue watching](../../products/personal/progress.md#continue-watching-a-video).
+Open **Share or cite a moment** to adjust a separate time, copy a link or start a citation where available.
+
 ## Add hosting to an existing work
 
 1. Open [Studio → Videos](../../../apps/web/src/studio/video/README.md). A private draft can wait

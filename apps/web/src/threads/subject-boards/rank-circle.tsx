@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -29,10 +30,7 @@ function Evidence({
   if (!second) {
     const count = sources.filter(({ positions }) => positions.get(first)?.level != null).length;
     return (
-      <details>
-        <summary className="min-h-11 cursor-pointer py-3 font-medium">
-          {m.rank_circle_placed({ count, total: sources.length })}
-        </summary>
+      <DisclosureSection label={m.rank_circle_placed({ count, total: sources.length })}>
         <ul className="divide-y border-y">
           {sources.map((source) => (
             <li key={source.id} className="py-2">
@@ -44,7 +42,7 @@ function Evidence({
             </li>
           ))}
         </ul>
-      </details>
+      </DisclosureSection>
     );
   }
   const totals = pairTotals(sources, first, second);

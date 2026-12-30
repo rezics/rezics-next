@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { LibraryRailItem } from '@rezics/ui/library-rail';
 import { ListFilter } from 'lucide-react';
@@ -13,10 +14,12 @@ export function ShelfFilters({ library, saved }: { library: LibraryState; saved:
   const applied = (!saved.identifying && library.device !== 'all') || saved.filters.length > 0;
   return (
     <details className="shelf-filters">
-      <summary data-applied={applied}>
-        <ListFilter aria-hidden="true" />
-        Filter items
-      </summary>
+      <NativeDisclosureSummary data-applied={applied}>
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <ListFilter aria-hidden="true" />
+          Filter items
+        </span>
+      </NativeDisclosureSummary>
       {saved.controls}
       {!saved.identifying && (
         <ChoiceField<DeviceFilter>

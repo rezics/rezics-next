@@ -60,13 +60,7 @@
 .video-studio :is(time, progress) {
   font-variant-numeric: tabular-nums;
 }
-.video-studio summary {
-  padding-block: 0.625rem;
-  border-block-start: 1px solid var(--border);
-  cursor: pointer;
-  font-weight: 600;
-}
-.video-studio [tabindex='-1'] {
+.video-studio :is([tabindex='-1'], [data-slot='native-disclosure-summary']) {
   scroll-margin-block-start: 6rem;
 }
 .video-studio :is([role='alert'], .video-warning) {

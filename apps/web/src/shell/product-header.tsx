@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Menu } from '@rezics/ui/menu';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -102,7 +103,7 @@ export function ProductHeader({ product, locale, address }: { product: ProductId
       />
       <noscript>
         <details>
-          <summary className="ui-menu-row">{directory}</summary>
+          <NativeDisclosureSummary className="ui-menu-row">{directory}</NativeDisclosureSummary>
           <nav aria-label={directory} className="absolute inset-x-0 top-full border-b bg-background p-2">
             {exits}
             <a href={`/${locale}/search`} className="ui-menu-row">

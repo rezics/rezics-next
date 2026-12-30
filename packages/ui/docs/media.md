@@ -56,14 +56,14 @@ The content-owned `NativeDocumentImage` keeps its wrapper where derivative failu
 Use `Gallery` from `@rezics/ui/gallery` for explicitly selected images and independently identified works.
 The caller provides the permitted entries, localized labels, image renderer and `renderWork`. A labeled
 [ChoiceField](controls.md#fixed-choices) and Previous/Next buttons move within the permitted entries.
-Only the current entry mounts its reader. The layout stacks media and controls on phones and places
-the controls beside the media on wider screens. Review `Media/Gallery` in Storybook.
+Only the current entry mounts its reader. Single entries and mixed video sequences use the full content width.
+Multi-image selectors can sit beside the media on wide screens. Review `Media/Gallery` in Storybook.
 
 For a mixed preview, set `navigation="filmstrip"` and supply `renderThumbnail`. Numbered tiles stand in for withheld
 or failed images. Video tiles use a play symbol and make no provider request. The strip keeps a draggable horizontal
 scrollbar visible while it overflows. Arrow keys, Home and End select media and bring the active tile into view.
 An optional `captionAction` links to the complete gallery. Renderers that handle image inspection can supply
-`closeInspector` and `expandVideo`, use the shared `DialogTrigger` and portal the current image, credit or recovery
+`closeInspector`, use the shared `DialogTrigger` and portal the current image, credit or recovery
 controls into `inspection.panel` when mounted. The dialog and the filmstrip follow the same mixed sequence.
 Closing returns focus to the opener or the current thumbnail if the selection changed.
 
@@ -77,7 +77,9 @@ Set `finite` on the stage and dialog to stop at the first and last item, as in
 [post photo previews](../../../apps/web/src/threads/reading.md#post-photo-previews).
 
 The caller owns [source selection and consent](../../../apps/web/src/features/catalogue/subject-gallery/README.md#choose-a-source).
-Supply `expandVideo` only for an active video. The gallery moves the existing reader into the expanded
+With `closeInspector`, the third argument to `renderWork` provides `onExpand` and `expanded` on video entries.
+Bind the active player's theater control to that callback. A provider frame can place its trigger in the caption.
+Fullscreen belongs to the video. The gallery moves the existing reader into the expanded
 panel so the same element and track selection follow the reader. Browsers with state-preserving DOM moves
 also keep an embedded browsing context connected. Selection changes retire the previous reader.
 

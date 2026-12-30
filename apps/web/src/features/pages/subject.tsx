@@ -7,7 +7,7 @@ import { relationDefinitions } from '../../subject/relations';
 import { SubjectStreamDirectory, selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { videoSource } from '../../video/passage';
-import { VideoOverview } from '../catalogue/subject-gallery/reading';
+import { VideoDiscussion, VideoOverview, videoTools, videoType } from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { isAssetShelf } from '../../library/asset-shelf';
 import { AssetDiscovery, AssetLead, AssetOverview, assetDetail, projectAsset } from './asset-overview';
@@ -2174,10 +2174,24 @@ export function SubjectPage({
     detailTop && geographyZone && read && isAssetShelf(read.subject.type)
       ? assetDetail(assetReading, viewHref('gallery'), () => select('overview'))
       : undefined;
+  const video =
+    overview &&
+    !framed &&
+    read &&
+    !page.account &&
+    !read.account &&
+    videoSource(read.subject.type) &&
+    read.subject.context === factsContext
+      ? { subject: read.subject, locale, reader: publicationReader, realm: realm ?? factsRealm }
+      : undefined;
+  const watch = detailTop && !bookTop && video?.subject.type === videoType && video;
   const detailLead =
     detailTop && read && !bookTop
       ? {
           family,
+          video: watch
+            ? (caption: ReactNode, menu: ReactNode) => <VideoOverview {...watch} caption={caption} menu={menu} />
+            : undefined,
           asset: zoneAsset,
           inspection:
             chapterOverview ||
@@ -2211,15 +2225,17 @@ export function SubjectPage({
               bookActions={bookActions}
               showFollow={!peopleFamily}
               extraEntries={
-                claimable
-                  ? [
-                      {
-                        type: 'link',
-                        label: m.agentclaim_claim({}, { locale: locale as never }),
-                        href: `/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`,
-                      },
-                    ]
-                  : []
+                watch
+                  ? videoTools(watch)
+                  : claimable
+                    ? [
+                        {
+                          type: 'link',
+                          label: m.agentclaim_claim({}, { locale: locale as never }),
+                          href: `/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`,
+                        },
+                      ]
+                    : []
               }
               id={read.subject.id}
               canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
@@ -2930,20 +2946,8 @@ export function SubjectPage({
             link={ContextLink}
           />
         ) : null}
-        {overview &&
-        !framed &&
-        read &&
-        !page.account &&
-        !read.account &&
-        videoSource(read.subject.type) &&
-        read.subject.context === factsContext ? (
-          <VideoOverview
-            subject={read.subject}
-            locale={locale}
-            reader={publicationReader}
-            realm={realm ?? factsRealm}
-          />
-        ) : null}
+        {video && !watch && <VideoOverview {...video} />}
+        {video && video.subject.type === videoType && <VideoDiscussion {...video} />}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>
             <AlbumTrackOverview
@@ -3368,11 +3372,13 @@ export function SubjectPage({
                     })}
                   >
                     <div
-                      data-shell-layout={software || gameOverview ? 'wide' : undefined}
-                      data-shell-navigation={software ? 'drawer' : undefined}
+                      data-video-theater={watch ? '' : undefined}
+                      data-shell-layout={software || gameOverview || watch ? 'wide' : undefined}
+                      data-shell-navigation={software || watch ? 'drawer' : undefined}
                       data-software-layout={software ? '' : undefined}
                       className={cn(
                         'flex w-full flex-col gap-8',
+                        watch && 'mx-auto max-w-[71rem] px-3 has-[[data-theater]]:max-w-none sm:px-6 sm:pt-5',
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >

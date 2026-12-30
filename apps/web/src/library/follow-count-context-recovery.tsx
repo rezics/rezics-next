@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { CatalogueField } from './library-identity-fields';
@@ -143,23 +144,24 @@ function OwnedTarget({
       {page === null && (
         <p role="status">{type === 'realm' ? m.home_realm_unavailable() : m.library_collections_unavailable()}</p>
       )}
-      <details className="space-y-2" open={pasted ? true : undefined}>
-        <summary className="cursor-pointer py-2 font-medium">{m.library_follow_count_context_link()}</summary>
-        <Input
-          type="text"
-          aria-label={m.library_follow_count_context_link()}
-          value={pasted}
-          autoComplete="off"
-          dir="ltr"
-          onChange={(event) => {
-            paste(event.currentTarget.value);
-            select('');
-          }}
-          aria-invalid={!!pasted && !value}
-          pattern={pasted && !value ? '^$' : undefined}
-        />
-        {pasted && !value && <p role="alert">{m.rwcountfix_id()}</p>}
-      </details>
+      <NativeDisclosure label={m.library_follow_count_context_link()} open={pasted ? true : undefined}>
+        <div className="space-y-2">
+          <Input
+            type="text"
+            aria-label={m.library_follow_count_context_link()}
+            value={pasted}
+            autoComplete="off"
+            dir="ltr"
+            onChange={(event) => {
+              paste(event.currentTarget.value);
+              select('');
+            }}
+            aria-invalid={!!pasted && !value}
+            pattern={pasted && !value ? '^$' : undefined}
+          />
+          {pasted && !value && <p role="alert">{m.rwcountfix_id()}</p>}
+        </div>
+      </NativeDisclosure>
       <input type="hidden" name="targetId" value={value} />
     </div>
   );

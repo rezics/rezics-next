@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useId, useState, type ReactNode } from 'react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { pickText } from '@rezics/composition';
@@ -178,12 +179,9 @@ export function GameReleaseRequirements({
                             {statement.rezics.release !== digest ? (
                               <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                             ) : null}
-                            <details className="min-w-0 space-y-2 text-sm">
-                              <summary className="cursor-pointer rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-ring">
-                                {m.game_reader_evidence({}, o)}
-                              </summary>
+                            <NativeDisclosure label={m.game_reader_evidence({}, o)}>
                               <ReleaseStatementEvidence statement={statement} read={evidenceRead} locale={locale} />
-                            </details>
+                            </NativeDisclosure>
                           </div>
                         ))}
                       </div>

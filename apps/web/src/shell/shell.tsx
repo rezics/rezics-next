@@ -173,13 +173,11 @@ function GlobalNavigationLinks({
         className="group/utilities has-[a[aria-current=page]]:[&>summary]:font-semibold has-[a[aria-current=page]]:[&:not([open])>summary]:bg-sidebar-accent"
         data-shell-utilities
       >
-        <summary
-          className={cn(shellNavigationLinkClass, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}
-        >
+        <NativeDisclosureSummary className={shellNavigationLinkClass}>
           <Ellipsis aria-hidden className="size-4" />
           {m.disclosure_more()}
           <ChevronDown aria-hidden className="ms-auto size-4 -rotate-90 group-open/utilities:rotate-0" />
-        </summary>
+        </NativeDisclosureSummary>
         <SidebarMenu className="ps-2">{links('utilities')}</SidebarMenu>
       </details>
       {scriptFree && <SideNav items={[]} pathname={visit.pathname} showFollowing={false} />}

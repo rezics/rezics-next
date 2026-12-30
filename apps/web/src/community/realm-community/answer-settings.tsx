@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -166,10 +167,9 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
     </section>
   );
   return global ? (
-    <details className="mb-2 text-sm">
-      <summary className="ui-touch-target w-fit cursor-pointer font-medium">{label}</summary>
+    <NativeDisclosure label={label} className="mb-2">
       {editor}
-    </details>
+    </NativeDisclosure>
   ) : (
     <div className="mt-4 border-t">{editor}</div>
   );

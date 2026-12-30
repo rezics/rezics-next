@@ -8,7 +8,8 @@ and [the shared Gallery](../../../../../../packages/ui/docs/media.md#gallery).
 
 ## Place a video
 
-Choose **Add a video** in the Global gallery, including an empty gallery. The relation editor checks the
+Choose **Add a video** in the Global gallery. On a video, open **More actions** beside the work title
+for Studio, placement changes and additions. Empty galleries offer the action directly. The relation editor checks the
 holder and released target type again. Select an existing Video work, enter the role, caption, credit
 and position, then review the proposal. **Edit placement** reopens the exact target and optional
 part key for comparison. A selected candidate can have normal or preferred rank. Keep a repeated
@@ -23,6 +24,17 @@ A cover comes from the catalogue. After reveal the selected stream can show its 
 poster. A provider choice or local file never borrows another source’s image.
 
 ## Choose a source
+
+An independent Video work puts the admitted cover and Play target first. Its title, credits and
+current source follow the picture. Ratings, Library, details and cited Posts follow the watch area.
+Movie and Episode overviews keep their own lead. External destinations show their provider and explicit
+action. Without poster access a hosted stream uses the same Play target on a neutral surface.
+
+Open the source button for other releases, verified destinations and eligible device playback.
+The [source picker](../../../video/source-picker.tsx) keeps its cursor and filters separate from playback.
+Dismissal discards the preview. Choosing Play commits the new source and language preferences.
+Use each source’s menu for additional actions such as copying its pinned URL or correcting a cited
+destination. Quality, track changes and chapter navigation stay in the player.
 
 The [shared player](../../../video/view.tsx) serves Video works, Movie and Episode main features,
 gallery appearances and document references. A linked Post sends its thread, post, revision

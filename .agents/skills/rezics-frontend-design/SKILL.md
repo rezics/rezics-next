@@ -29,6 +29,10 @@ to keep the journey, evidence and next observation available to the next session
   [owner's guidance](../../../docs/design/README.md#shared-interface-components) and a real
   caller. Check what survives dismissal and what happens on activation. Change shared behavior once,
   revisit a different caller and correct misleading examples in the [inventory](../../../docs/development/storybook/preview.md#agent-access).
+- Keep short facts and common actions visible. Run `bun run guide disclosure` before
+  [expanding in place](../../../docs/design/components.md#expanding-in-place). Reuse section, compact
+  or excerpt controls. Avoid raw `summary` and custom markers. Check the next target after opening.
+  Keep playback controls in the player.
 - For a consequential layout choice, render distinct structures with identical records. Explain which task
   gets easier or harder in each. Try removing a group or moving a decision to its own step. Keep important
   consequences and uncertain information visible. A new border or theme alone rarely resolves a hierarchy issue.

@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -93,8 +94,7 @@ export function TeamPurchasePicker({
     );
   return (
     <div className="min-w-0 space-y-2">
-      <details open={exact ? true : undefined}>
-        <summary className="cursor-pointer py-2 font-medium">{m.library_team_order()}</summary>
+      <NativeDisclosure label={m.library_team_order()} open={exact ? true : undefined}>
         <div className="flex min-w-0 items-center gap-2">
           <Input
             aria-label={m.library_team_order()}
@@ -129,7 +129,7 @@ export function TeamPurchasePicker({
             {m.collection_workbench_clear_selection()}
           </Button>
         )}
-      </details>
+      </NativeDisclosure>
       {page.isPending ? (
         <p role="status">{m.library_collections_preparing()}</p>
       ) : page.isError ? (

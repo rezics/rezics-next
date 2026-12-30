@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -95,12 +96,14 @@ export function TargetFields({
                   <ResourceIdentifier value={repositoryId} />
                 </div>
               ) : (
-                <details className="text-sm" onToggle={(event) => select(event.currentTarget.open)}>
-                  <summary className="cursor-pointer py-2 font-medium">
-                    {m.library_resource_repository()} · {relativePath}
-                  </summary>
+                <DisclosureSection
+                  label={m.library_resource_repository()}
+                  hint={relativePath}
+                  className="text-sm"
+                  onToggle={(event) => select(event.currentTarget.open)}
+                >
                   {selecting && <ExistingRepository access={access} scope={scope} id={repositoryId} />}
-                </details>
+                </DisclosureSection>
               )}
             </div>
           )}

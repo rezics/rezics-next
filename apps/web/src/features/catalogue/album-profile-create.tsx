@@ -14,7 +14,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { AnchoredDisclosure } from '../anchored-disclosure';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -1456,7 +1456,9 @@ function AlbumInitialField({
             <Details className="space-y-2">
               {artist && (
                 <>
-                  <summary className="ui-control cursor-pointer text-sm">{m.relation_credit_details({}, o)}</summary>
+                  <NativeDisclosureSummary className="ui-control text-sm">
+                    {m.relation_credit_details({}, o)}
+                  </NativeDisclosureSummary>
                   <p className="text-sm text-muted-foreground">
                     <DefinitionMeaning values={definition.labels} locale={locale} /> ·{' '}
                     <DefinitionMeaning values={definition.descriptions} locale={locale} />

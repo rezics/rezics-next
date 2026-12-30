@@ -66,14 +66,15 @@
     }
     button,
     select,
-    summary,
     label {
       cursor: pointer;
     }
     section {
       margin-top: 12px;
     }
-    details {
+    #warnings {
+      max-height: 25vh;
+      overflow: auto;
       margin: 14px 4%;
       color: #803818;
       overflow-wrap: anywhere;
@@ -137,10 +138,10 @@
       <label><input type="checkbox" id="hide-rounds" /> Blind comparison</label>
     </section>
   </header>
-  <details id="warnings">
-    <summary></summary>
+  <aside id="warnings" aria-labelledby="warning-count">
+    <strong id="warning-count"></strong>
     <ul></ul>
-  </details>
+  </aside>
   <p id="empty">Add a round with a capture.json receipt and refresh this review.</p>
   <main aria-live="polite"></main>
   <script type="application/json" id="data"><!-- REVIEW_DATA --></script>
@@ -153,7 +154,7 @@
       main = document.querySelector('main');
     $('heading').textContent = ' / ' + journey;
     $('warnings').hidden = !issues.length;
-    document.querySelector('summary').textContent =
+    $('warning-count').textContent =
       issues.length + (issues.length === 1 ? ' capture notice' : ' capture notices');
     for (const issue of issues) {
       const li = document.createElement('li');

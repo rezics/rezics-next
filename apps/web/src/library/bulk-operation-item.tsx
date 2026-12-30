@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { IdentifierDetail } from '../resource-identifier';
 import { resourceKindLabel } from '../shell/resource-href';
@@ -90,8 +91,8 @@ export function OperationItem({
   const reason = reasonLabel(outcome);
   return (
     <details className="min-w-0 text-sm">
-      <summary className="ui-control cursor-pointer py-3" id={labelId}>
-        <span className="inline-flex w-[calc(100%-1.5rem)] items-baseline gap-3 align-top">
+      <NativeDisclosureSummary className="ui-control py-3" id={labelId}>
+        <span className="inline-flex min-w-0 flex-1 items-baseline gap-3 align-top">
           <span className={'w-2/5 shrink-0 font-medium tabular-nums wrap-anywhere'}>
             {title ?? <OutcomeTitle outcome={outcome} />}
           </span>
@@ -102,7 +103,7 @@ export function OperationItem({
             {reason && <span className="text-muted-foreground">{reason}</span>}
           </span>
         </span>
-      </summary>
+      </NativeDisclosureSummary>
       <div className="space-y-1 pb-3 pl-4 text-muted-foreground">
         <dl className="grid min-w-0 gap-2 sm:grid-cols-2">
           <IdentifierDetail

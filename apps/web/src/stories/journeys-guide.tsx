@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { journeyPath, managerId } from '../../../../scripts/storybook/journeys';
 import { catalogueQuery, restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
@@ -54,9 +55,9 @@ export function JourneyGuide({ topic }: { topic?: string }) {
         <nav data-catalogue-links="" className="catalogue-journeys" aria-label="Reader tasks">
           {results.map(({ id, title, task, steps, capacity, owner, url, expected, access }, index) => (
             <details key={id} data-journey={title} open={index === 0 || results.length <= 3}>
-              <summary>
+              <NativeDisclosureSummary className="min-h-12 justify-between py-2">
                 <h2>{title}</h2>
-              </summary>
+              </NativeDisclosureSummary>
               <p>
                 <strong>{access}</strong> · {task}
               </p>

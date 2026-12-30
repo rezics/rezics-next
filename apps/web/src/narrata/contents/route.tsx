@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { cn } from '@rezics/ui/utils';
@@ -303,15 +304,15 @@ function MoreChoices({
           from && (from === 25 ? 'justify-self-end' : 'justify-self-start'),
         )}
       >
-        <summary
+        <NativeDisclosureSummary
           className={cn(
             focus,
-            'flex min-h-11 cursor-pointer items-center justify-center gap-1 text-center text-xs text-muted-foreground hover:text-foreground',
+            'flex min-h-11 items-center justify-center gap-1 text-center text-xs text-muted-foreground hover:text-foreground',
           )}
         >
           {view.copy.more} ({choices.length}){' '}
           <ChevronDown aria-hidden className="size-4 shrink-0 group-open:rotate-180" />
-        </summary>
+        </NativeDisclosureSummary>
         <ul id={list} className="grid justify-items-center gap-2">
           {choices.slice(0, limit).map((choice) => (
             <li key={choice.id} className="grid w-full justify-items-center gap-1 text-center text-xs wrap-anywhere">

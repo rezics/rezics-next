@@ -958,12 +958,23 @@ export const GalleryCorrection: Story = {
     },
   },
 };
+// Reader admission can replace the initial gallery before the first image is available.
+function admittedGallery(canvas: HTMLElement) {
+  return waitFor(
+    () => {
+      const region = within(canvas).getByRole('region', { name: m.subject_gallery() });
+      expect(within(region).getByRole('button', { name: m.document_image_inspect() })).toBeVisible();
+      return region;
+    },
+    { timeout: 15_000 },
+  );
+}
+
 export const GalleryNavigation: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
-    const region = await within(canvasElement).findByRole('region', { name: m.subject_gallery() }, { timeout: 15_000 });
+    const region = await admittedGallery(canvasElement);
     const gallery = within(region);
-    await gallery.findByRole('button', { name: m.document_image_inspect() }, { timeout: 15_000 });
     const strip = within(gallery.getByRole('group', { name: m.subject_gallery_choose() }));
     await waitFor(() => expect(region.querySelector('[data-slot="scroll-area-thumb"]')).toBeVisible());
     const first = strip.getByRole('button', { name: '1. ' + gameGallery[0]!.title });
@@ -973,7 +984,11 @@ export const GalleryNavigation: Story = {
       const player = within(container);
       await expect(await player.findByRole('link', { name: 'Harbour Lights · Launch trailer' })).toBeVisible();
       await expect(container.querySelector('iframe')).toBeNull();
-      await userEvent.click(await player.findByRole('button', { name: m.video_player_youtube() }));
+      await userEvent.click(await player.findByRole('button', { name: m.document_video_choose() }));
+      const sources = within(
+        await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.document_video_choose() }),
+      );
+      await userEvent.click(await sources.findByRole('button', { name: m.video_player_youtube() }));
       await waitFor(async () => {
         const src = container.querySelector('iframe')?.src;
         await expect(src).toContain('https://www.youtube-nocookie.com/embed/');
@@ -1017,6 +1032,27 @@ export const GalleryNavigation: Story = {
     await waitFor(() => expect(strip.getByRole('button', { name: '3. ' + second })).toHaveFocus());
   },
 };
+export const ReturnToTrailer: Story = {
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const wait = { timeout: 15_000 };
+    const gallery = within(await admittedGallery(canvasElement));
+    const strip = within(gallery.getByRole('group', { name: m.subject_gallery_choose() }));
+    await userEvent.click(strip.getAllByRole('button')[1]!);
+    const name = 'Harbour Lights · Launch trailer';
+    await gallery.findByRole('button', { name: m.video_player_play() }, wait);
+    await userEvent.click(await gallery.findByRole('link', { name }, wait));
+    await page.findByRole('heading', { name, level: 1 }, wait);
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => {
+      const returned = within(page.getByRole('region', { name: m.subject_gallery() }));
+      expect(returned.getByRole('button', { name: m.video_player_play() })).toBeVisible();
+      expect(returned.getByRole('link', { name })).toHaveFocus();
+    }, wait);
+  },
+};
+
 export const Requirements: Story = { args: { view: 'requirements' } };
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
 export const GameRelease: Story = {

@@ -1,3 +1,4 @@
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -44,8 +45,7 @@ export function Answer({
     <section className="answer">
       {history.length > 1 && (
         <>
-          <details>
-            <summary>Earlier questions and answers ({history.length - 1})</summary>
+          <NativeDisclosure label={<>Earlier questions and answers ({history.length - 1})</>}>
             {history.slice(0, -1).map((turn, index) => (
               <div key={index}>
                 {turn.questions.map((q, i) => (
@@ -58,7 +58,7 @@ export function Answer({
                 </pre>
               </div>
             ))}
-          </details>
+          </NativeDisclosure>
           <p dir="auto">
             <strong>{questions[0]}</strong>
           </p>
@@ -89,10 +89,10 @@ export function Answer({
       )}
       {sources.map((source, i) => (
         <details key={source.documentId}>
-          <summary>
+          <NativeDisclosureSummary>
             <strong>[{i + 1}]</strong> <bdi>{source.url}</bdi>
-            {used.has(i + 1) && <span>Referenced</span>}
-          </summary>
+            {used.has(i + 1) && <span className="reference-status">Referenced</span>}
+          </NativeDisclosureSummary>
           <pre className="agent-excerpt" dir="auto">
             {source.text}
           </pre>
