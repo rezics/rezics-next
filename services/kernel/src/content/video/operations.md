@@ -144,7 +144,7 @@ can be number 129. Never infer completion from one page or from a local upload c
 
 Send a fresh quoted `Idempotency-Key` for each change, including `reserve`. Keep the exact input
 and key together until the outcome is known. The Web client's option takes the unquoted value.
-`start` spends one upload unit. Reservations and transport confirmations each spend one
+`start` spends one `video_upload` unit. Reservations and transport confirmations each spend one
 `video_part` unit. Other changes spend one write unit. Honor `Retry-After` on rate or availability errors.
 
 Use the [Kernel problem contract](../../../docs/http.md#http-contract). On a lost response or
@@ -154,9 +154,19 @@ Stop on denied authority. Restart a stale cursor from the first page.
 
 ## Capacity and recovery
 
+Each reserved part counts once on its package owner's account. Confirmation measures physical
+bytes. Reaching ready converts the reservation to owned bytes. Generated playlists contribute only
+to physical storage. Publications, references and repeated playback leave the package charge unchanged.
+A delegated creator receives contribution credit. Review and publication require an account and a
+principal independent of both the owner and that creator. A warning or observation policy keeps these
+measurements without blocking a reservation. Pending-work limits and package bounds remain active.
+Playback admission counts the full encoded size of each authorized playlist or part, including preview,
+poster and private master access. This estimates authorized traffic. Subsequent edge checks, ranges,
+cache hits or an interrupted response can change the number of bytes actually transferred.
+
 | Operation | Bounds and continuation |
 | --- | --- |
-| Draft and transfer | At most eight pending submissions per owner. Drafts expire after seven days. Starting production opens a one-day transfer window. Each submission has at most 64 tracks, six hours, 32,768 parts and 64 GiB. Each part is at most 16 MiB. The account limit is 512 GiB in reserved bytes. |
+| Draft and transfer | At most eight pending submissions per owner. Drafts expire after seven days. Starting production opens a one-day transfer window. Each submission has at most 64 tracks, six hours, 32,768 parts and 64 GiB. Each part is at most 16 MiB. The default `video` policy enforces 512 GiB of owned plus reserved bytes per account. |
 | Inventory | Seek at most 129 rows after the saved part index and track. Return 128 and a cursor when more remain. |
 | Studio | The owner's queue uses their account home. Staff reads require complete placement coverage. Seek 13 rows and check 12. Each package has at most 64 historical publications. The upper bound on one page is 768 releases. |
 | Source selection | Seek the current featured release once per audience on the first page. Add up to 13 ordinary releases by descending ID. Check at most 12 across both groups. Read and close against current work authority. Summaries admit eight distinct target positions per call, processed two at a time. |

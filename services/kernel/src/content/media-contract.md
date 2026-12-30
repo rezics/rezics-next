@@ -3,6 +3,34 @@
 Locate [the uploader’s record](own-media.ts), then check the claim, parent and current reader before
 [download](media-download.ts). Possession of a media ID grants no access.
 
+## Storage attribution
+
+A reservation with a known length counts as staged capacity. Completion moves the measured original to
+staged physical storage. Publication adds the actual bytes of at most twelve derivatives. The first effective
+claim records one file and its original length against the owning resource. An image that appears in successive
+revisions of the same resource still occupies one binding. Image policies support observation and warnings.
+
+| Native action | Storage owner | Resource |
+| --- | --- | --- |
+| Claim a post image | Current post author | Post |
+| Claim a manuscript image | Book author | Catalogue, including chapters |
+| Claim a Knowledge image | Notebook owner | Document |
+| Select a profile image | Account | Profile |
+| Claim a Realm icon or banner | Realm | Realm |
+| Claim a Zone avatar or header | Zone | Zone |
+| Adopt a Wiki image or gallery entry in Global | Platform | Subject |
+
+The [native projection](../../db/content/schema.sql) updates each image binding, resource total and owner
+total in the same transaction. The independent post and book counts include text-only resources, including
+drafts. A chapter belongs to its book. A soft deletion hides the resource's logical usage until restoration,
+while physical storage stays measurable. Ownership changes move the resource total once regardless of
+revision count. Permanent image erasure keeps measured bytes in staging until prefix deletion succeeds.
+
+A Wiki proposal reserves its native reference against collection. Global adoption of an accepted selection
+establishes shared custody and one separate contribution for the uploader. Replacement preserves historical
+custody. Contributor erasure drops the personal credit and retains the adopted image. Read and moderation
+decisions continue to use the original source, publication, rights and access checks.
+
 ## Private uploader inventory
 
 Authenticated `GET /v1/media?cursor=...` returns the current account's own bounded history. The person identity
@@ -28,7 +56,8 @@ descriptors. Actual media type is null because the native media row stores the d
 a separately sniffed type. A read action names `media.authorize_download` and only lists stored `original` or actual
 variant slots; `recheckAtUse` is true because the existing transport repeats current media, container, source and
 Access checks before returning any storage key. Remove names the existing `media.erase` command only when its
-current owner authority is allowed. Resume appears only for live browser post-image reservations with a readable
+current owner authority is allowed. Prior uploaders cannot remove adopted Wiki assets, claimed Zone images
+or images on another account's post using their reservation grant. Resume appears only for live browser post-image reservations with a readable
 container and creation time less than 24 hours ago, retains the original reservation and requires the original file
 for the current Web transport. A rejected image stays rejected and only
 offers `media.create` as its retry action with `choose-new-file` guidance. No rejection reason, reservation request
@@ -342,9 +371,10 @@ Post-image request and response shapes are unchanged.
 Avatar reservation uses the existing media reservation work with the account in place of the thread or post
 container. It adds no statement, keeps the same bound and uses the existing media reservation growth check.
 
-Access stores the selected media id on the account and calls `checkAvatarMedia(client, mediaId, accountId)`
-inside its set-avatar command. The port checks availability, purpose and container with one primary-key read
-in the account's partition. `readAvatarSummaries(client, ids)` accepts 1–256 input ids, deduplicates them and
+Access stores the selected media id on the account and calls `claimAvatarMedia(client, mediaId, accountId)`
+inside its set-avatar command. The port checks availability, purpose and container and claims the exact row
+in the account's partition. Selection prevents unclaimed collection. Replacing or clearing the presentation
+retains the account's original until explicit media or account erasure. `readAvatarSummaries(client, ids)` accepts 1–256 input ids, deduplicates them and
 returns a map with one statement per media partition. Each available avatar has the cover summary shape with
 `credit: null`. Unknown, unavailable and non-avatar IDs map to null. An account upload has no source credit.
 

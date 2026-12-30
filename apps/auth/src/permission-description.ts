@@ -3,6 +3,67 @@ import { m } from './paraglide/messages.js';
 // Keep grant administration distinct from the corresponding hosted media operation.
 const hostedMediaPermissions = [
   [
+    'drive:read',
+    'gate:drive_read',
+    m.auth_permission_description_drive_read,
+    m.auth_permission_description_drive_read_detail,
+  ],
+  [
+    'drive:write',
+    'gate:drive_write',
+    m.auth_permission_description_drive_write,
+    m.auth_permission_description_drive_write_detail,
+  ],
+  [
+    'drive:upload',
+    'gate:drive_upload',
+    m.auth_permission_description_drive_upload,
+    m.auth_permission_description_drive_upload_detail,
+  ],
+  [
+    'drive:share',
+    'gate:drive_share',
+    m.auth_permission_description_drive_share,
+    m.auth_permission_description_drive_share_detail,
+  ],
+  [
+    'drive:publish',
+    'gate:drive_publish',
+    m.auth_permission_description_drive_publish,
+    m.auth_permission_description_drive_publish_detail,
+  ],
+  [
+    'drive:transfer',
+    'gate:drive_transfer',
+    m.auth_permission_description_drive_transfer,
+    m.auth_permission_description_drive_transfer_detail,
+  ],
+  [
+    'drive:review',
+    'gate:drive_review',
+    m.auth_permission_description_drive_review,
+    m.auth_permission_description_drive_review_detail,
+  ],
+  [
+    'drive:admin',
+    'gate:drive_admin',
+    m.auth_permission_description_drive_admin,
+    m.auth_permission_description_drive_admin_detail,
+  ],
+  [
+    'drive:download',
+    'gate:drive_download',
+    m.auth_permission_description_drive_download,
+    m.auth_permission_description_drive_download_detail,
+  ],
+  [
+    'drive:anonymous',
+    'gate:drive_anonymous',
+    m.auth_permission_description_drive_anonymous,
+    m.auth_permission_description_drive_anonymous_detail,
+  ],
+
+  [
     'music:review',
     'gate:music_review',
     m.auth_permission_description_music_review,

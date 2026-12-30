@@ -78,10 +78,11 @@ The retention inventory follows.
 | `content.post` and `content.revision` | Erase every available post not both available and published; clear its title when it opens a thread. Erase every non-head revision body and search text for retained posts. | A published, available post, its current revision and author id remain public; Accounts renders the author as `{ id, state, kind }`. | Authored-items page under the closed fence. |
 | [`content.discussion_link`](discussion-links.md#permanent-erasure) | Retire both directions of every incident pair in Realm pages of at most 100 when the opening or author is permanently erased. | Retain manager decision history. Reversible hiding preserves the existing pair. | Authored items including late delivery, or Post purge. |
 | `content.thread` | Clear the title and review-live state when its opening post is erased. | A thread whose opening post remains published and available is retained with that post. | Authored-items page under the closed fence. |
-| `content.media` and stored objects | Erase uploader media not attached to retained public content and delete every stored object before removing its upload locator. | Media on an available, published post stays with that post; a permanent native Realm claim stays with its Realm revisions. | Uploads page; object deletion is the delivery proof. |
-| Hosted music | [Delete one submission](music/erase.sql) and its chunks per step. Clear contributor, reviewer and principal links on other owners' music. | Another owner's reviewed outcome survives removal of a reviewer. | [Video phase](#video-phase) and [custody proof](video/erasure-proof.sql). |
+| `content.media` and stored objects | Erase personal uploads and delete each stored object before removing its upload locator. | Retain media of published or transferred posts, retained Knowledge publications, Realm and Zone claims and adopted Wiki images. | Uploads page; object deletion is the delivery proof. |
+| Drive | [Dispose](files/erase.sql) owned projects and versions. Remove recipient offers, contribution and reviewer identities, change cursors and the account's policy overrides. | A completed transfer remains with the recipient. Pending transfers are closed and private objects must finish retirement. |
+| Hosted music | [Delete one submission](music/erase.sql) and queue its chunks for deletion per step. Clear contributor, reviewer and principal links on other owners' music. | Another owner's reviewed outcome survives removal of a reviewer. | [Video phase](#video-phase) and [custody proof](video/erasure-proof.sql). |
 | Hosted video submissions, releases and private masters | [Stop delivery, detach the uploader and erase draft data](video/erasure.ts). The job removes release, object and evidence pages and holds an account locator until it finishes. | A retired package ID and independently admitted cut may remain. Catalogue evidence, appearances and other owners' packages have their own lifecycles. | [Video phase](#video-phase), before upload delivery proof. |
-| Video quota, reviewer and decision roles | Delete the quota. Clear the current reviewer, private decision text and each matching actor or delegating principal on package and work records. | An unrelated owner's approval outcome survives. The most recent review revision determines whose delegated reason to remove. | Indexed owner and role pages, followed by [empty-store proof](video/erasure-proof.sql). |
+| Video usage, contributor, reviewer and decision roles | Move physical cleanup to staging and remove the owner charge. Clear the contributor, current reviewer, private decision text and each matching actor or delegating principal on package and work records. | An unrelated owner's approval outcome survives. The most recent review revision determines whose delegated reason to remove. | Indexed owner and role pages, followed by [empty-store proof](video/erasure-proof.sql). |
 | Authored fields | Clear body and mark erased unless the anonymous reader is served the field. | Fields served to anonymous readers remain as public contributions. | Uploads page. |
 | `content.report` | Clear reporter identity, evidence text and the rule reference. Keep the report and its decision. | No account attribution, evidence text or rule reference is retained. | Reporter-locator page. |
 | `content.moderation_decision` | Clear the decider. Clear statements outside the exception window. | Statements of reasons from the previous 183 days remain for the affected person's complaint and are purged at each decision's expiry. | Moderation-locator page and expiry purge. |
@@ -99,7 +100,7 @@ every bounded phase found no data; otherwise it is `erased`. A recent moderation
 `content.moderation_decision.statement` exception with the complaint purpose and exact expiry. Retained statements
 move from the party locator to `content.account_erasure_statement`, an account-partition expiry key that also handles
 late effects without recreating an erasure locator. The participant proves its author, report, party, reaction and
-source-version seeks empty, verifies remaining upload entries are retained public media, permanent Realm assets or fields, then acknowledges.
+source-version seeks empty, verifies remaining upload entries are retained shared assets, publications or fields, then acknowledges.
 One phase step adds constant progress reads and writes beyond the phase's own work; retaining a statement adds one
 account-partition expiry-key write.
 
@@ -121,6 +122,12 @@ Resume only the current phase and cursor. A pending result cannot authorize a la
 
 ### Video phase
 
+[Drive](files/README.md) uses the current terminal step and placement witness. Drain one owned node or
+one version at a time. Each step releases up to 64 links or chunks, or scrubs up to 64 role references.
+Process children before their project. Rejected or cancelled transfers leave the sender's file in place.
+Remove change records in pages of 128. The [final proof](video/erasure-proof.sql) checks the remaining
+account references and pending provider deletes before completion.
+
 The same phase drains [music](music/operations.md) owner IDs, one file and up to 171 chunks per
 command. Each [music role scan](music/roles.sql) reads at most 12 keys per contributor, reviewer
 or reviewer-principal index. [Clear only matching roles](music/scrub.sql) on the owning partition.
@@ -132,7 +139,7 @@ the owner link to the [purge job](video/erasure-wait.sql). This protects a retry
 before advancing participant progress. Before removing objects, the job separately [removes the package
 directory and up to 64 releases](video/forget-releases.sql) on the work's partition.
 
-The [role walk](video/erasure-roles.sql) first selects at most 12 keys per package reviewer, actor and
+The [role walk](video/erasure-roles.sql) first selects at most 12 keys per package contributor, reviewer, actor and
 principal index. Once those ranges are empty, it selects up to 12 actor and 12 principal keys for work
 decisions. Release the account connection before grouping the keys by destination partition. Each command
 checks the same terminal step and current partition coverage, then locks its rows in ID order.
@@ -145,7 +152,7 @@ without a hosted package. Other parties' identities and the effective publicatio
 
 Removal consumes each selected key, so a retry resumes at the first remaining key. With incomplete
 partition coverage or a [cleanup job](video/worker.ts) still linked, the next step waits a minute.
-Every page has one 120-second database deadline. [Video proof](video/erasure-proof.sql) checks all twelve
+Every page has one 120-second database deadline. [Video proof](video/erasure-proof.sql) checks the
 account-leading indexes before advancing, before delivery acknowledgement and during final Content proof.
 If coverage lapses at delivery, [retry the last upload page](../../test/content/account-erasure.test.ts)
 with the same cursor. Access may have committed the acknowledgement before progress advanced, which
@@ -198,14 +205,22 @@ the shared-history acknowledgement.
 
 ### Delivery
 
-The `delivery` participant covers image, video and music custody. Image responses use `private, no-cache`.
+The `delivery` participant covers images, video, music and private object custody. Image responses use `private, no-cache`.
 An erased image's `content.account_upload` locator remains until `purgeObject` returns, including for late
-uploads. Retained public images and permanently claimed Realm assets keep their objects. Each uploads page
-touches at most 50 locators. An already-erased image key adds one idempotent prefix delete.
+uploads. Each uploads page touches at most 50 locators. The native media lock serializes the retention
+decision with claims, Wiki adoption and publication. A retained [shared image](media-contract.md#storage-attribution)
+keeps its objects. The account loses its Wiki contribution credit even if adoption or upload delivery arrived
+late. For an import, the locator repair effect resolves the uploader from the exact native media ID.
 
-Music removes its submission and all chunks in one transaction. Protected music and video responses use `private, no-store`. Current authorization precedes every internal byte-cache
+Each erased image adds an idempotent prefix delete. The first confirmed deletion of a measured object sets
+`storage_purged` and emits `com.rezics.content.media.purged.v1` in a maintenance command. A failed deletion
+or confirmation retains the physical usage until retry. Collection removes the binding with the native row.
+
+Music removes its submission and queues all chunks in one transaction. Native save metadata
+removal queues the same [provider cleanup](files/object-worker.ts). Each account-linked object
+keeps the proof pending until removal succeeds, including a lost or interrupted upload. Protected music and video responses use `private, no-store`. Current authorization precedes every internal byte-cache
 lookup. A nonempty package's purge job remains linked through writer expiry, the internal cache lifetime,
 a second storage sweep and database cleanup. A worker failure leaves this proof pending. Delivery acknowledges
-`none` only when the participant found no image locator, reserved video part or music submission. Otherwise the
+`none` only when the participant found no image locator, reserved video part, music submission or private object. Otherwise the
 acknowledgement is `erased` after all proof paths complete. Copies already delivered to a device are
 outside platform custody.

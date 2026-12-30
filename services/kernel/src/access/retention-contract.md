@@ -80,6 +80,8 @@ introduces no separate approval history or owner store.
 - [Private save storage](../private-files/README.md) binds each archive to the acting account. After the
   account fence, native erasure removes `access.private_file_chunk`, `access.private_file` and
   `access.private_file_identity` in indexed pages. Removal includes partial transfers and spent IDs.
+  Chunk deletion queues private object removal. The [Content delivery proof](../content/video/erasure-proof.sql)
+  waits until the provider has confirmed removal.
 
 - `access.account`, subject profile: [the barrier](lifecycle-fence.sql) clears handle, name, avatars, biography,
   links, birth date, content preferences, suspension reason, registration and own operator/controller fields;

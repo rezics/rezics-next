@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { CommandUnavailableError, runCommand } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { MediaId } from './model.ts';
+import { purgeObject } from './erasure-job.ts';
 import type { MediaStorage } from './media-storage.ts';
 import type { MediaVariant } from './media.ts';
 import type { MediaEventData } from './media-events.ts';
@@ -202,6 +203,6 @@ export async function processImage(pool: Pool, storage: MediaStorage, mediaId: M
   // an exception nor a partially successful delete can restore a processable row
   // or lose cleanup work. Retries also purge already-rejected objects; the normal
   // purge/collection workers can independently finish the durable pending work.
-  if (purge) await storage.deletePrefix(`m/${mediaId}/`);
+  if (purge) await purgeObject(pool, storage, mediaId);
   return result;
 }

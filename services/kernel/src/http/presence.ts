@@ -47,7 +47,6 @@ function detail(verb: string, update = false, transient = true) {
           'x-rate-limit': defineRateLimit({ family: transient ? 'presence' : 'write', units: 1 }),
         }
       : {}),
-    ...(!update && transient ? { 'x-read-only': true } : {}),
     security: [{ bearerAuth: [] }],
   };
 }

@@ -3,13 +3,14 @@ import { limit, orderBy, sql, where } from 'reylo';
 import type { CommandTransaction } from '../../command/command.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import type { AccountActor } from '../../request/access.ts';
-import { requireHostedMedia } from '../video/authority.ts';
+import { fetchChunk, recordDownload } from '../files/objects.ts';
+import { independentContributor, requireHostedMedia } from '../video/authority.ts';
 import { epoch, query, read, videoCoverage } from '../video/database.ts';
 import { continuation, destination } from '../video/locator.ts';
 import { invalid, missing, route, type RequestContext, type VideoDependencies } from '../video/model.ts';
 import { readMusic } from './authority.ts';
 import { changeMusic } from './commands.ts';
-import { getSubmission, independent, present, presentRelease, readChunks, type Submission } from './database.ts';
+import { getSubmission, present, presentRelease, readChunks, type Submission } from './database.ts';
 import list from './list.sql';
 import resolve from './resolve.sql';
 
@@ -56,7 +57,7 @@ async function queue(
     });
   return readMusic(deps, actor, deadline, async (db, select) => {
     const { entries, next } = await scan(db);
-    const candidates = entries.filter((item) => !review || independent(actor, item));
+    const candidates = entries.filter((item) => !review || independentContributor(actor, item));
     const visible = await select(candidates);
     return { items: candidates.filter((item) => visible.has(item)).map(present), next };
   });
@@ -88,15 +89,23 @@ async function readAudio(
   { id, index, preview }: MusicRequest['read'],
   deadline: number,
 ): Promise<MusicResponse['read']> {
-  await requireHostedMedia(deps, actor, preview ? 'music:review' : 'music:view', deadline);
-  return readMusic(deps, actor, deadline, async (db, select) => {
-    const item = await getSubmission(db, id);
-    if (preview ? item.state !== 'pending' || !independent(actor, item) : item.state !== 'published') missing();
-    if (index >= item.next_index || !(await select([item])).has(item)) missing();
-    const chunk = (await readChunks(db, id, index, 1))[0];
-    if (!chunk || chunk.part_index !== index) missing();
-    return { index, sha256: item.draft.sha256, base64: chunk.bytes.toString('base64') };
-  });
+  async function admitted() {
+    await requireHostedMedia(deps, actor, preview ? 'music:review' : 'music:view', deadline);
+    return readMusic(deps, actor, deadline, async (db, select) => {
+      const item = await getSubmission(db, id);
+      if (preview ? item.state !== 'pending' || !independentContributor(actor, item) : item.state !== 'published')
+        missing();
+      if (index >= item.next_index || !(await select([item])).has(item)) missing();
+      const chunk = (await readChunks(db, id, index, 1))[0];
+      if (!chunk || chunk.part_index !== index) missing();
+      return { chunk, sha256: item.draft.sha256 };
+    });
+  }
+  const { chunk, sha256 } = await admitted();
+  const bytes = await fetchChunk(deps.fileStore, chunk);
+  if ((await admitted()).chunk.id !== chunk.id) missing();
+  await recordDownload(deps.pool, 'music', id, bytes.byteLength, deadline);
+  return { index, sha256, base64: Buffer.from(bytes).toString('base64') };
 }
 
 export function runMusicOperation<K extends keyof MusicRequest>(

@@ -129,6 +129,12 @@ Already issued tokens keep their ordinary lifetime and Access checks. Use native
 immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
 Use the existing client reduction workflow before applying a smaller Website scope set.
 
+## Drive permissions
+
+Website consent includes the installed Drive actions. The [Drive grant pairs](../kernel/src/access/gates/README.md#drive)
+control the audience independently. Keep publisher, reviewer, quota administration and guest distribution
+separate when provisioning production accounts.
+
 ## Hosted music permissions
 
 The Website receives the installed `music:upload`, `music:review` and `music:view` actions.

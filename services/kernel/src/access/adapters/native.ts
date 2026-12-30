@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { cappedDeadlineFor } from '../../request/deadline.ts';
-import { checkAvatarMedia, readAvatarSummaries } from '../../content/access-capabilities.ts';
+import { claimAvatarMedia, readAvatarSummaries } from '../../content/access-capabilities.ts';
 import { applyRealmClaimApproval, lockRealmClaimApprovalSource } from '../../community/access-capabilities.ts';
 import { accountAgentId, accountAgentsForSubjects } from '../../semantic/agents.ts';
 import { readPublicSubject } from '../../semantic/public-subject-facts.ts';
@@ -39,8 +39,8 @@ function asPool(pool: AccessPool): Pool {
   return pool as Pool;
 }
 
-function asClient(client: AccessQueryClient): Parameters<typeof checkAvatarMedia>[0] {
-  return client as Parameters<typeof checkAvatarMedia>[0];
+function asClient(client: AccessQueryClient): Parameters<typeof claimAvatarMedia>[0] {
+  return client as Parameters<typeof claimAvatarMedia>[0];
 }
 
 function declarationOf(value: unknown): AccessWorkDeclaration | null {
@@ -132,8 +132,8 @@ export function createNativeAccessPorts(
   };
   return {
     avatar: {
-      checkAvatarMedia(client, mediaId, accountId) {
-        return checkAvatarMedia(asClient(client), mediaId, accountId);
+      claimAvatarMedia(client, mediaId, accountId) {
+        return claimAvatarMedia(asClient(client), mediaId, accountId);
       },
       async readAvatarSummaries(client, ids) {
         return readAvatarSummaries(asClient(client), ids);

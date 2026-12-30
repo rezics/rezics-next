@@ -7,6 +7,7 @@ import {
   ChartNoAxesColumn,
   FilePenLine,
   Film,
+  HardDrive,
   Music2,
   History,
   LayoutDashboard,
@@ -89,6 +90,9 @@ export function CreatorCenter({
   creatingBook?: boolean;
   children: ReactNode;
 }) {
+  const drive = useOperation({
+    anyOf: ['drive.read', 'drive.download', 'drive.transfer', 'drive.upload', 'drive.review', 'drive.admin'],
+  });
   const music = useOperation({ anyOf: ['music.upload', 'music.review'] });
   const destinations = [
     ['overview', LayoutDashboard, {}],
@@ -137,6 +141,14 @@ export function CreatorCenter({
               >
                 <Music2 aria-hidden="true" className="size-4 shrink-0" />
                 <span className="min-w-0 wrap-anywhere">{m.studio_music_title()}</span>
+              </Link>
+            </SidebarMenuItem>
+          )}
+          {drive && (
+            <SidebarMenuItem>
+              <Link preload={false} to="/drive" className={shellNavigationLinkClass}>
+                <HardDrive aria-hidden="true" className="size-4 shrink-0" />
+                {m.drive_title()}
               </Link>
             </SidebarMenuItem>
           )}

@@ -14,6 +14,7 @@ import type { VideoAuthorityAction } from './authority.ts';
 import { runVideoOperation, type VideoDependencies } from './operations.ts';
 import { authority, cacheControl, commandHeaders, hostedMediaFailures, success } from '../hosted-media-http.ts';
 import { videoSchemas } from './schemas.ts';
+import { quotaError } from '../files/objects.ts';
 import { VideoObjectConflict, VideoStorageError } from './storage/index.ts';
 
 type Verb = keyof VideoOperationRequest;
@@ -58,7 +59,7 @@ function failure(error: unknown): never {
   if (error instanceof VideoObjectConflict) throw new ProblemError('conflict');
   if (error instanceof VideoStorageError)
     throw new ProblemError('dependency_unavailable', { headers: { 'retry-after': '1' } });
-  throw error;
+  quotaError(error);
 }
 
 export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDependencies) {
@@ -104,7 +105,8 @@ export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
   }
 
   function write<K extends Exclude<Verb, Read>>(verb: K, action: VideoAuthorityAction, summary: string) {
-    const family = verb === 'start' ? 'upload' : verb === 'reserve' || verb === 'confirm' ? 'video_part' : 'write';
+    const family =
+      verb === 'start' ? 'video_upload' : verb === 'reserve' || verb === 'confirm' ? 'video_part' : 'write';
     const options = {
       headers: commandHeaders(),
       body: strictContentSchema(videoRequests[verb]),

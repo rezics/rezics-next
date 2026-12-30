@@ -7,6 +7,7 @@ import type { ContentEditionConsentReader } from './edition-sale-native.ts';
 
 /** Trusted server composition only; domain time comes from the kernel clock. */
 export type ContentRuntime = Readonly<{
+  fileStore?: import('./files/objects.ts').FileStore;
   videoStorage?: Pick<import('./video/storage/index.ts').VideoStorage, 'head'>;
   fetchConfig?: MediaImportFetchConfig;
   /** Trusted deployment composition selects enabled kinds before the ordinary write pipeline. */

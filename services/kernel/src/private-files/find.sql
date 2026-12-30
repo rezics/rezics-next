@@ -1,0 +1,5 @@
+SELECT snapshot_id AS "snapshotId", profile_id AS "profileId", kind, world_id AS "worldId",
+       parent_id AS "parentId", size_bytes AS bytes, sha256, created_at AS "createdAt",
+       state, next_chunk AS "nextChunk", generation
+FROM access.private_file
+WHERE route=:route::integer AND account_id=:id::uuid AND snapshot_id=:snapshot::uuid;

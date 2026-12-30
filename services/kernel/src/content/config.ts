@@ -1,3 +1,4 @@
+import { createFileStore } from './files/object-store.ts';
 import { createVideoStorage } from './video/storage/index.ts';
 import { readStorage } from './work-config.ts';
 import { isIP } from 'node:net';
@@ -55,10 +56,10 @@ function turnstile(env: Environment) {
   return createTurnstileVerifier({ secret, hostname, action: 'report' });
 }
 
-/** The HTTP host can inspect a completed video slot without exposing a bucket client to routes. */
+/** The HTTP host inspects video slots and stages private file parts through bounded ports. */
 export function readContentConfig(env: Environment): ContentRuntime {
   const storage = readStorage(env);
-  const video = storage ? { videoStorage: createVideoStorage(storage) } : {};
+  const video = storage ? { videoStorage: createVideoStorage(storage), fileStore: createFileStore(storage) } : {};
   const anonymousVerifier = turnstile(env);
   const verifier = anonymousVerifier === undefined ? {} : { anonymousVerifier };
   const consent = readContentEditionConsent(env);

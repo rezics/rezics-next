@@ -10,6 +10,7 @@ import {
 import { deadlineFor } from '../../request/deadline.ts';
 import { partitionOf } from '../../route/route.ts';
 import { markAccountErasureFound } from '../account-erasure-progress.ts';
+import eraseDrive from '../files/erase.sql';
 import eraseMusic from '../music/erase.sql';
 import musicRoles from '../music/roles.sql';
 import scrubMusic from '../music/scrub.sql';
@@ -17,7 +18,6 @@ import { getCustody, query } from './database.ts';
 import lock from './erasure-lock.sql';
 import owned from './erasure-owned.sql';
 import proof from './erasure-proof.sql';
-import quota from './erasure-quota.sql';
 import roles from './erasure-roles.sql';
 import scrub from './erasure-scrub.sql';
 import scrubWork from './erasure-scrub-work.sql';
@@ -68,14 +68,23 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
   const owner = { account, route: route(account) };
   const deadline = deadlineFor(120_000);
   const home = { maintenance: true as const, partition: partitionOf(owner.route), deadline };
-  const check = async (tx: CommandTransaction) => {
-    const root = (await query<{ ready: boolean }>(tx)(current, { ...owner, step: String(step) })).rows[0];
+  const check = async (tx: CommandTransaction, home = false) => {
+    const root = (await query<{ ready: boolean; has_objects: boolean }>(tx)(current, { ...owner, step: String(step) }))
+      .rows[0];
     if (!root) throw new Error('Video erasure requires the current terminal account step');
+    if (home && root.has_objects) await markAccountErasureFound(tx, account, 'delivery');
     return root.ready;
   };
   try {
     const { value } = await runCommand<Page | Role[]>(pool, home, async (tx, { time }) => {
-      const covered = await check(tx);
+      const covered = await check(tx, true);
+      if (
+        covered &&
+        (await query<{ more: boolean }>(tx)(eraseDrive, { account, at: authoritativeTimeValue(time) })).rows[0]?.more
+      ) {
+        await markAccountErasureFound(tx, account, 'delivery');
+        return { value: more, events: [{ type: 'com.rezics.content.drive.changed.v1', subject: account, data: {} }] };
+      }
       const deleted = (await query<{ id: string }>(tx)(eraseMusic, owner)).rows[0];
       if (deleted) {
         await markAccountErasureFound(tx, account, 'delivery');
@@ -105,10 +114,9 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
         await markAccountErasureFound(tx, account, 'content');
         return noEffect(parties.map(({ id }) => ({ id, revision: null, work: false, music: true })));
       }
-      const removed = await query(tx)(quota, { account });
       const links = (await query<Role>(tx)(roles, { account })).rows;
       // A retry after a successful foreign write must not report an empty account.
-      if (removed.rowCount || links.length) await markAccountErasureFound(tx, account, 'content');
+      if (links.length) await markAccountErasureFound(tx, account, 'content');
       if (links.length) return noEffect(links);
       return noEffect((await videoErasureComplete(tx, account)) ? done : pending);
     });

@@ -237,7 +237,7 @@ freeze assignments or public identity state.
 - The existing account profile patch accepts `links` alongside `displayName` and `biography`; `[]` clears links.
   There are at most 5 links, with labels of 1–64 characters and absolute `https:` URLs of at most 2048 characters,
   without credentials.
-- `avatar: <media id> | null` sets or clears the reference. Content's `checkAvatarMedia` checks available avatar media
+- `avatar: <media id> | null` sets or clears the reference. Content's `claimAvatarMedia` claims available avatar media
   uploaded by that account, by primary key in the account partition, inside the same command. Invalid media answers
   `invalid_request` and the whole patch writes nothing. Clearing the reference does not erase Content's media object.
 - `publicViews: { posts?: boolean, reviews?: boolean, collections?: boolean, realms?: boolean }` merges only the
@@ -255,7 +255,7 @@ freeze assignments or public identity state.
   A missing, expired or ordinarily pending claim stops after the first read.
   An active profile reads the selected subject's label and type through Semantic's bounded one-id batch reads. An avatar
   adds one `readAvatarSummaries` statement in the account's partition. An avatar patch adds one
-  `checkAvatarMedia` primary key read to the existing patch statements.
+  `claimAvatarMedia` primary key claim to the existing patch statements. A first claim also records the file and its derivatives.
 - Bound: constant rows and statements; logarithmic blocks in accounts, handle claims and media.
 - Growth checks: [`test/access/growth-account-handle-read.test.ts`](../../test/access/growth-account-handle-read.test.ts) covers current profiles;
   [`test/access/growth-handle-retirement.test.ts`](../../test/access/growth-handle-retirement.test.ts) covers former-handle reads, rename and deletion at

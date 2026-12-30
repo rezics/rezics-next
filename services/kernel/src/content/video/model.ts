@@ -18,6 +18,7 @@ import { routeOf } from '../../route/route.ts';
 
 export type VideoDependencies = VideoAuthorityDependencies & {
   tokens: KeyRing;
+  fileStore?: import('../files/objects.ts').FileStore | undefined;
   /** A request-local filter for offers. Object requests still need the host's own territory check. */
   territoryHint?: string | null;
   storage: Pick<VideoStorage, 'head'> | undefined;
@@ -28,6 +29,7 @@ export type Submission = {
   id: string;
   route: number;
   owner_id: string | null;
+  contributor_principal: string | null;
   subject_id: string | null;
   timeline_id: string;
   draft: VideoDraft;

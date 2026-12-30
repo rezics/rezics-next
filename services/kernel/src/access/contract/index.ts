@@ -76,7 +76,7 @@ export type {
   LockedRealmClaim,
   NativeErasureCoordinatorPort,
   OriginalWorkPort,
-  QualifyAvatarInput,
+  ClaimAvatarInput,
   RealmAdministrationPort,
   RealmClaimApprovalResult,
   RealmCommandTransaction,

@@ -937,3 +937,19 @@ export function formatSize(bytes: number): string {
   const unit = bytes <= 0 ? 0 : Math.max(0, Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))));
   return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(bytes / 1024 ** unit)} ${units[unit]}`;
 }
+
+export function formatSaveUsage({
+  usedBytes,
+  reservedBytes,
+  quotaBytes,
+}: {
+  usedBytes: number;
+  reservedBytes: number;
+  quotaBytes: number | null;
+}) {
+  return [
+    formatSize(usedBytes) + ' used',
+    ...(reservedBytes ? [formatSize(reservedBytes) + ' reserved'] : []),
+    ...(quotaBytes === null ? [] : [formatSize(quotaBytes) + ' limit']),
+  ].join(' · ');
+}

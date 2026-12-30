@@ -9,6 +9,7 @@ import {
   runCommand,
   type CommandAuthorization,
 } from '../command/command.ts';
+import { fetchChunk, quotaError, recordDownload, stageChunk, type FileStore } from '../content/files/objects.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
@@ -28,6 +29,8 @@ import {
   declareFileHistory,
   completeFile,
   downloadChunk,
+  findFile,
+  prepareChunk,
   listFiles,
   retireFile,
   uploadChunk,
@@ -40,7 +43,7 @@ const files = '/v1/accounts/:accountId/private-files';
 const file = `${files}/:snapshotId`;
 const chunks = `${file}/chunks/:chunkIndex`;
 
-type Config = { pool: Pool; clock: () => Date; routeKey: Uint8Array };
+type Config = { pool: Pool; clock: () => Date; routeKey: Uint8Array; fileStore: FileStore | undefined };
 type ReadContext = {
   actor: Actor;
   params: { accountId: string };
@@ -68,7 +71,7 @@ function detail(verb: Operation | 'list' | 'download') {
     ...(write
       ? {
           'x-body-limit': verb === 'upload' ? 700_000 : 2048,
-          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          'x-rate-limit': defineRateLimit({ family: verb === 'upload' ? 'save_part' : 'write', units: 1 }),
         }
       : {}),
   };
@@ -113,33 +116,35 @@ async function write(
   const digest = createHmac('sha256', config.routeKey)
     .update(requestDigest(`private_file.${verb}`, actor, { params: ctx.params, input }))
     .digest();
-  const outcome = await ctx.admission.run('normal', ctx.job, () =>
-    runCommand(
-      config.pool,
-      {
-        partition: partitionOf(owner.route),
-        clock: config.clock,
-        deadline: ctx.job.deadline,
-        authorization,
-        ...principalCommandIdentity(actor),
-        receipt: {
-          kind: 'access.private_file.change',
-          key: idempotencyKeyOf(ctx.headers[IDEMPOTENCY_HEADER]),
-          digest,
+  const outcome = await ctx.admission
+    .run('normal', ctx.job, () =>
+      runCommand(
+        config.pool,
+        {
+          partition: partitionOf(owner.route),
+          clock: config.clock,
+          deadline: ctx.job.deadline,
+          authorization,
+          ...principalCommandIdentity(actor),
+          receipt: {
+            kind: 'access.private_file.change',
+            key: idempotencyKeyOf(ctx.headers[IDEMPOTENCY_HEADER]),
+            digest,
+          },
         },
-      },
-      async (db, { time }) => {
-        await shareAccount(db, owner.id);
-        const effect = await action(db, owner, authoritativeTimeValue(time));
-        const value = { done: effect !== 'more' };
-        if (effect === 'unchanged') {
-          await declareFileHistory(db, owner, false);
-          return noEffect(value);
-        }
-        return { value, events: [{ type: 'com.rezics.access.private-file.changed.v1', data: {} }] };
-      },
-    ),
-  );
+        async (db, { time }) => {
+          await shareAccount(db, owner.id);
+          const effect = await action(db, owner, authoritativeTimeValue(time));
+          const value = { done: effect !== 'more' };
+          if (effect === 'unchanged') {
+            await declareFileHistory(db, owner, false);
+            return noEffect(value);
+          }
+          return { value, events: [{ type: 'com.rezics.access.private-file.changed.v1', data: {} }] };
+        },
+      ),
+    )
+    .catch(quotaError);
   ctx.session.record(outcome);
   return outcome.value;
 }
@@ -147,8 +152,7 @@ async function write(
 // Recheck the same write authority and report current progress even on a replay.
 // Command receipts retain only the acknowledgement, never file data or metadata.
 async function current(config: Config, ctx: WriteContext, snapshotId: string) {
-  const { snapshots } = await read(config, ctx, listFiles);
-  const file = snapshots.find((entry) => entry.snapshotId === snapshotId);
+  const file = await read(config, ctx, (db, owner) => findFile(db, owner, snapshotId));
   if (!file || file.state === 'deleting') throw new ProblemError('not_found');
   return file;
 }
@@ -189,12 +193,15 @@ export function privateFileRoutes(app: ReturnType<typeof createApp>, config: Con
       files,
       {
         params: ownerParams,
+        query: t.Object({ before: t.Optional(t.String({ pattern: '^[1-9][0-9]{0,9}$' })) }, closed),
         detail: detail('list'),
         response: { 200: inventory, ...failures },
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        return read(config, ctx, listFiles);
+        const before = Number(ctx.query.before ?? 2147483647);
+        if (before > 2147483647) throw new ProblemError('invalid_request');
+        return read(config, ctx, (db, owner) => listFiles(db, owner, before));
       },
     )
     .post(
@@ -208,7 +215,9 @@ export function privateFileRoutes(app: ReturnType<typeof createApp>, config: Con
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        await write(config, ctx, 'begin', ctx.body, (db, owner, now) => beginFile(db, owner, ctx.body, now));
+        await write(config, ctx, 'begin', ctx.body, (db, owner, now) =>
+          beginFile(db, owner, ctx.body, now, !!config.fileStore),
+        );
         return current(config, ctx, ctx.body.snapshotId);
       },
     )
@@ -224,8 +233,15 @@ export function privateFileRoutes(app: ReturnType<typeof createApp>, config: Con
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
         const { snapshotId, chunkIndex } = ctx.params;
+        const index = indexOf(chunkIndex);
+        const bytes = await read(config, ctx, (db, owner) => prepareChunk(db, owner, snapshotId, index, ctx.body));
+        const held =
+          bytes &&
+          (await ctx.admission.run('normal', ctx.job, () =>
+            stageChunk(config.pool, config.fileStore, ctx.params.accountId, bytes, ctx.job.deadline),
+          ));
         return write(config, ctx, 'upload', ctx.body, (db, owner) =>
-          uploadChunk(db, owner, snapshotId, indexOf(chunkIndex), ctx.body),
+          uploadChunk(db, owner, snapshotId, index, ctx.body, held),
         );
       },
     )
@@ -239,7 +255,15 @@ export function privateFileRoutes(app: ReturnType<typeof createApp>, config: Con
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
         const { snapshotId, chunkIndex } = ctx.params;
-        return read(config, ctx, (db, owner) => downloadChunk(db, owner, snapshotId, indexOf(chunkIndex)));
+        const index = indexOf(chunkIndex);
+        const admitted = () => read(config, ctx, (db, owner) => downloadChunk(db, owner, snapshotId, index));
+        const part = await admitted();
+        const bytes = await ctx.admission.run('normal', ctx.job, () => fetchChunk(config.fileStore, part));
+        if ((await admitted()).id !== part.id) throw new ProblemError('not_found');
+        await ctx.admission.run('normal', ctx.job, () =>
+          recordDownload(config.pool, 'save', ctx.params.accountId, bytes.byteLength, ctx.job.deadline),
+        );
+        return { base64: Buffer.from(bytes).toString('base64'), sha256: part.sha256 };
       },
     )
     .post(

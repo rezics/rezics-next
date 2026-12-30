@@ -121,6 +121,18 @@ test('a manuscript image cannot cross principals, books on the same route, or si
   expect(reservation.outcome).toBe('denied');
   const image = await upload(a.catalogueId);
   const second = await upload(b.catalogueId);
+  const { system } = currentMediaUploadScenario();
+  const { pool } = system.database;
+  const inventory = async () =>
+    (
+      await pool.query(
+        `SELECT i.resources AS books,COALESCE(u.files,0) AS files
+         FROM content.file_inventory i LEFT JOIN content.file_usage u USING(owner_kind,owner_id,category,stripe)
+         WHERE i.owner_kind='account' AND i.owner_id=$1 AND i.category='book' AND i.stripe=0`,
+        [system.actors.author.actor.accountId],
+      )
+    ).rows;
+  expect(await inventory()).toEqual([{ books: '2', files: '0' }]);
   const original = { ...image, variant: 'original' };
   expect((await download(original, undefined, 'author')).status).toBe(200);
   expect((await download(original, undefined, 'other')).status).toBe(404);
@@ -140,6 +152,8 @@ test('a manuscript image cannot cross principals, books on the same route, or si
   const first = await create();
   expect(first.status, JSON.stringify(first.value)).toBe(201);
   expect((await create()).value).toEqual(first.value);
+  // Repeated references, a new chapter and a receipt replay keep one file on the book.
+  expect(await inventory()).toEqual([{ books: '2', files: '1' }]);
   expect((await call('POST', chapters(a.catalogueId), input(image.id))).status).toBe(409);
   expect((await download(image, first.value, 'other')).status).toBe(404);
   expect((await download(image, first.value, 'author')).status).toBe(200);
@@ -156,7 +170,6 @@ test('a manuscript image cannot cross principals, books on the same route, or si
   expect((await download(image, first.value, 'author')).status).toBe(404);
   expect((await download(original, first.value, 'author')).status).toBe(404);
 
-  const { pool } = currentMediaUploadScenario().system.database;
   const partition = partitionOf(routeOf(image.id)!);
   const request = await pool.query<CloudEvent>(
     `SELECT '1.0' AS specversion,id,'urn:rezics:log:'||partition_no||'.'||epoch AS source,type,subject,
@@ -177,6 +190,7 @@ test('a manuscript image cannot cross principals, books on the same route, or si
     [partition, image.id],
   );
   expect(purges.rows).toEqual([{ data: { mediaId: image.id, containerId: a.catalogueId } }]);
+  expect(await inventory()).toEqual([{ books: '2', files: '0' }]);
   expect((await driver.inspect()).media.find((row) => row.id === image.id)?.erased).toBe(true);
   expect((await download({ ...second, variant: 'original' }, undefined, 'author')).status).toBe(200);
 });

@@ -3130,6 +3130,8 @@ CREATE TABLE access.private_file (
     state text NOT NULL,
     next_chunk integer DEFAULT 0 NOT NULL,
     hash_state bytea,
+    generation integer NOT NULL CHECK (generation > 0),
+    storage_id uuid NOT NULL DEFAULT gen_random_uuid(),
     CONSTRAINT private_file_check CHECK (((next_chunk >= 0) AND (next_chunk <= ((size_bytes + 524287) / 524288)))),
     CONSTRAINT private_file_check1 CHECK (((world_id IS NOT NULL) = (kind = 'minecraft-world'::text))),
     CONSTRAINT private_file_check2 CHECK ((parent_id IS DISTINCT FROM snapshot_id)),
@@ -3144,19 +3146,21 @@ CREATE TABLE access.private_file (
     CONSTRAINT private_file_pkey PRIMARY KEY (route, account_id, snapshot_id)
 );
 
+CREATE UNIQUE INDEX private_file_order ON access.private_file(route,account_id,generation);
+CREATE INDEX private_file_expiry ON access.private_file((route >> 4),created_at,account_id,snapshot_id)
+WHERE state IN ('uploading','deleting');
+
 CREATE TABLE access.private_file_chunk (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     snapshot_id uuid NOT NULL,
     chunk_index integer NOT NULL,
     sha256 text NOT NULL,
-    payload bytea NOT NULL,
+    object_id uuid NOT NULL UNIQUE,
     CONSTRAINT private_file_chunk_chunk_index_check CHECK ((chunk_index BETWEEN 0 AND 4095)),
-    CONSTRAINT private_file_chunk_payload_check CHECK ((octet_length(payload) BETWEEN 1 AND 524288)),
     CONSTRAINT private_file_chunk_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT private_file_chunk_pkey PRIMARY KEY (route, account_id, snapshot_id, chunk_index)
 );
-ALTER TABLE ONLY access.private_file_chunk ALTER COLUMN payload SET STORAGE EXTERNAL;
 
 CREATE TABLE access.private_file_identity (
     route integer NOT NULL,

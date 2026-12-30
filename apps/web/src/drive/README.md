@@ -1,0 +1,62 @@
+# Drive on the website
+
+Enter Drive from the account menu or Studio. My uploaded media links to Storage when the viewer can read
+their own files. The [private route](../routes/drive.tsx) uses the signed-in actor, including a represented
+organization. The account's session and current [grants](../../../../services/kernel/src/access/gates/README.md#drive)
+determine the visible actions. Removing an entry point leaves Kernel authorization in force for every call.
+
+## Addresses and actions
+
+| Locale-relative address | What the visitor can do |
+| --- | --- |
+| `/drive` | Browse folders, search by name prefix, upload, or create a project at the root by choosing its type. A project has its own search and trash. |
+| `/drive?folder={id}` | Enter a folder or project. Open its details to rename, move or transfer eligible items. Move the children out before moving an occupied folder. |
+| `/drive?item={id}` | Inspect the item and previously issued links. Each retained version has its own download, share and publication controls. |
+| `/drive?view=uploads` | Resume a reservation with the original file or cancel it. |
+| `/drive?view=trash` | Restore a recoverable item. Restoration leaves its former links revoked. |
+| `/drive?view=sent` | Revoke a delivery or cancel an ownership offer. |
+| `/drive?view=received` | Download a share or inspect the sender and storage impact before accepting or declining ownership. |
+| `/drive?view=published` | Browse approved releases with download access. |
+| `/drive?link={id}` | Resolve an account share or release after sign-in. |
+| `/files/{linkId}` | Resolve one approved release authorized for guest downloads. Even signed-in visits use the guest delivery contract. |
+| `/drive?view=review` | Inspect the attribution, license, dependencies and SHA-256 for the submitted version. Read the file before deciding. |
+| `/drive?view=storage` | Read owned totals and separate contributions. Expand a category for resources with files or reservations. |
+| `/drive?view=traffic` | Inspect one UTC day of aggregate activity as an administrator. |
+
+The [storage ledger](../../../../services/kernel/src/content/files/README.md#ownership) determines whose
+storage changes. An item count can include authored books and posts with no files. The item detail list shows
+only resources with file activity. The [usage surface](usage.tsx) never sums contributions into owned totals.
+An administrator can inspect a specific account, Realm, Zone or platform. Other owners' file names stay hidden.
+In an account category, explicitly select the account override or all-accounts default, then review the target,
+mode and both ceilings before confirming. [Measurement and policy](../../../../services/kernel/src/content/files/README.md#measurement-and-policy)
+covers how existing data behaves when limits change.
+
+## Requests and recovery
+
+The [transport](transport.ts) sends same-origin POST requests through a [server function](server.ts).
+Private operations require the current session, the expected reader and its CSRF proof. Guest traffic can
+only resolve a link or read one part. Kernel gets a typed [operation](../../../../packages/operations/src/drive.ts).
+No caller supplies an upstream URL or storage key. Private state retires with the reader. Search text, upload
+sources, idempotency keys and page history stay within the visit.
+
+- A visit reads capabilities once, then the visible window. Each list read replaces a page of at most 24
+  entries. The pager retains eight previous cursors. A filtered empty page can still offer a next page.
+  After an expired cursor, return to page one. Opening a file keeps its list and keyboard position on return.
+- Focus, reconnect and manual sync check current grants. The change sequence detects movement since the last
+  snapshot. A stale sequence or backlog wider than a page causes a fresh snapshot of the visible windows.
+  The website keeps no offline replica. Use the [agent workflow](../../../../services/kernel/src/content/files/README.md#agent-workflow)
+  for a persistent client or a programmatic transfer.
+- The [transfer queue](transfers.tsx) sends one file and one part at a time through the
+  [streaming client](../../../../packages/client/src/drive.ts). Pause retains the chosen source inside this
+  visit. Once a reservation exists, the Uploads view can recover it after navigation or reload. The client
+  verifies a reselected source before continuing. Closing a paused local queue releases its chosen sources.
+  Use Cancel upload to discard the server reservation.
+- Downloads verify each part and the full SHA-256. Browsers supporting a save picker write the stream directly.
+  Without a picker, downloads up to 32 MiB use a bounded Blob. A larger file requires writable origin-private
+  storage with enough free space for the temporary file. The web client retires that file after handing the
+  download to the browser. An interrupted browser process can leave temporary storage until site data is cleared.
+- A write with an uncertain response retries the same payload under its original key while the action stays
+  mounted. After leaving the action, reopen the affected item, issued links or pending uploads to inspect
+  the current outcome. See the [operation lifecycle](../../../../services/kernel/src/content/files/README.md#operations-and-recovery).
+
+Explore [mounted examples](../../.storybook/coverage/library.md#drive-and-storage) with the shared Storybook shell.
