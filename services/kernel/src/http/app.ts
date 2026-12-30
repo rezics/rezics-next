@@ -11,6 +11,7 @@ import type { TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
 import { deriveAccess } from '../access/derived-access.ts';
 import { createAccess } from '../access/factory.ts';
+import { assertMainRoute } from '../command/main-protocol.ts';
 import { admitExposure } from '../access/gates/admission.ts';
 import { withConnection } from '../database/pool.ts';
 import { httpPoolRequests } from '../database/http-pool.ts';
@@ -352,6 +353,7 @@ export function createApp({
       const original = originalRequests.get(request) ?? request;
       const mounted = mountedFor(request, route);
       const detail = mounted?.hooks?.detail as Record<string, unknown> | undefined;
+      assertMainRoute(pool, route, detail);
       const gated = typeof detail?.['x-exposure'] === 'string' && detail['x-exposure'].startsWith('gate:');
       if (
         !gated &&

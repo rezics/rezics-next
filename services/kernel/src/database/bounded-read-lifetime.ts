@@ -113,6 +113,7 @@ function transactionStateAfter(sql = ''): 'none' | 'open' | undefined {
 
   const command = word();
   if (command === 'BEGIN' || command === 'SAVEPOINT' || command === 'RELEASE') return 'open';
+  if (command === 'PREPARE') return word() === 'TRANSACTION' ? 'none' : undefined;
   if (command === 'START') return word() === 'TRANSACTION' ? 'open' : undefined;
   if (command !== 'COMMIT' && command !== 'END' && command !== 'ROLLBACK' && command !== 'ABORT') return undefined;
   let next = word();

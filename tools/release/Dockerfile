@@ -56,10 +56,12 @@ WORKDIR /srv/rezics/services/kernel
 CMD ["bun", "src/vault-access.ts"]
 
 FROM native AS main-api
+ENV KERNEL_REQUIRE_MAIN_AUTHORITY=true
 WORKDIR /srv/rezics/services/kernel
 ENV KERNEL_HOSTNAME=0.0.0.0 KERNEL_PORT=8080
 CMD ["bun", "src/server.ts"]
 
 FROM native AS main-worker
+ENV KERNEL_REQUIRE_MAIN_AUTHORITY=true
 WORKDIR /srv/rezics/services/kernel
 CMD ["bun", "src/worker.ts"]

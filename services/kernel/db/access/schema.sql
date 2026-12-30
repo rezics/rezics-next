@@ -1986,6 +1986,61 @@ END; $$;
 
 
 --
+-- Name: guard_main_authority(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.guard_main_authority() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP<>'UPDATE' OR OLD.pending_actor IS NULL OR NEW.pending_actor IS NOT NULL
+     OR (NEW.partition_no,NEW.attempt_id,NEW.binding,NEW.outcome)
+        IS DISTINCT FROM (OLD.partition_no,OLD.attempt_id,OLD.binding,OLD.outcome) THEN
+    RAISE EXCEPTION 'Main authority decision is permanent' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: guard_main_erasure(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.guard_main_erasure() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE owner text; acknowledgement jsonb; successor jsonb;
+BEGIN
+  IF TG_OP<>'UPDATE' THEN
+    RAISE EXCEPTION 'Main erasure evidence is permanent' USING ERRCODE='23514';
+  END IF;
+  IF TG_TABLE_NAME='main_erasure_receiving' THEN
+    IF OLD.singleton OR NOT NEW.singleton THEN
+      RAISE EXCEPTION 'Main erasure enrollment is permanent' USING ERRCODE='23514';
+    END IF;
+    NEW.enrolled_at := clock_timestamp();
+    RETURN NEW;
+  END IF;
+  IF NEW.revision<=OLD.revision THEN
+    RAISE EXCEPTION 'Main erasure observation out of order' USING ERRCODE='23514';
+  END IF;
+  IF (NEW.route,NEW.account_id,NEW.version,NEW.at,NEW.receipt_id,NEW.minimum_authn_epoch,NEW.workflow_until)
+     IS DISTINCT FROM
+     (OLD.route,OLD.account_id,OLD.version,OLD.at,OLD.receipt_id,OLD.minimum_authn_epoch,OLD.workflow_until) THEN
+    RAISE EXCEPTION 'Main erasure barrier cannot change' USING ERRCODE='23514';
+  END IF;
+  FOR owner,acknowledgement IN SELECT key,value FROM jsonb_each(OLD.outcomes) LOOP
+    successor := NEW.outcomes->owner;
+    IF successor-'resolutions' IS DISTINCT FROM acknowledgement-'resolutions'
+       OR ((successor->'resolutions') @> (acknowledgement->'resolutions')) IS NOT TRUE THEN
+      RAISE EXCEPTION 'Main erasure evidence cannot regress' USING ERRCODE='23514';
+    END IF;
+  END LOOP;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: guard_membership_inverse(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -2794,6 +2849,28 @@ CREATE FUNCTION access.project_action_grant(source access.resource_grant, p_at t
     source.route,source.resource_id,source.erasure_key
   WHERE source.valid @> p_at;
 $$;
+
+
+--
+-- Name: queue_main_erasure(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.queue_main_erasure() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE owners constant text[] := ARRAY['library','commerce','content','community','semantic','search',
+                                        'imports','shared-history','delivery'];
+BEGIN
+  IF EXISTS (SELECT 1 FROM access.erasure
+             WHERE route=NEW.route AND account_id=NEW.account_id AND version=1 AND workflow_until IS NOT NULL)
+     AND (SELECT count(*) FROM access.erasure_acknowledgement
+          WHERE route=NEW.route AND account_id=NEW.account_id AND participant=ANY(owners))=cardinality(owners) THEN
+    INSERT INTO access.main_erasure_dispatch AS d(route,account_id) VALUES (NEW.route,NEW.account_id)
+    ON CONFLICT (route,account_id) DO UPDATE
+    SET revision=d.revision+1, token=excluded.token, next_attempt=LEAST(d.next_attempt,excluded.next_attempt);
+  END IF;
+  RETURN NULL;
+END $$;
 
 
 --
@@ -4615,6 +4692,99 @@ CREATE TABLE access.live_copy_transition (
 
 
 --
+-- Name: main_authority_decision; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_authority_decision (
+    partition_no integer NOT NULL,
+    attempt_id uuid NOT NULL,
+    binding text NOT NULL,
+    outcome text NOT NULL,
+    pending_actor uuid,
+    CONSTRAINT main_authority_decision_binding_check CHECK ((binding ~ '^[A-Za-z0-9_-]{43}$'::text)),
+    CONSTRAINT main_authority_decision_check CHECK (((pending_actor IS NULL) OR (outcome = 'commit'::text))),
+    CONSTRAINT main_authority_decision_outcome_check CHECK ((outcome = ANY (ARRAY['commit'::text, 'deny'::text, 'closed'::text, 'cancel'::text]))),
+    CONSTRAINT main_authority_decision_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
+
+--
+-- Name: main_authority_delivery; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_authority_delivery (
+    partition_no integer NOT NULL,
+    attempt_id uuid NOT NULL,
+    binding text NOT NULL,
+    CONSTRAINT main_authority_delivery_binding_check CHECK ((binding ~ '^[A-Za-z0-9_-]{43}$'::text)),
+    CONSTRAINT main_authority_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
+
+--
+-- Name: main_erasure_dispatch; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_erasure_dispatch (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    revision bigint DEFAULT 1 NOT NULL,
+    token uuid DEFAULT gen_random_uuid() NOT NULL,
+    next_attempt timestamp with time zone DEFAULT clock_timestamp(),
+    CONSTRAINT main_erasure_dispatch_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: main_erasure_evidence; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_erasure_evidence (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    version integer NOT NULL,
+    at timestamp with time zone NOT NULL,
+    receipt_id uuid NOT NULL,
+    minimum_authn_epoch bigint NOT NULL,
+    workflow_until bigint NOT NULL,
+    revision bigint NOT NULL,
+    late_items boolean NOT NULL,
+    outcomes jsonb NOT NULL,
+    CONSTRAINT main_erasure_evidence_minimum_authn_epoch_check CHECK ((minimum_authn_epoch > 0)),
+    CONSTRAINT main_erasure_evidence_outcomes_check CHECK (((jsonb_typeof(outcomes) = 'object'::text) AND (outcomes ?& ARRAY['library'::text, 'commerce'::text, 'content'::text, 'community'::text, 'semantic'::text, 'search'::text, 'imports'::text, 'shared-history'::text, 'delivery'::text]) AND (NOT (outcomes ?| ARRAY['access'::text, 'auth'::text])))),
+    CONSTRAINT main_erasure_evidence_revision_check CHECK ((revision > 0)),
+    CONSTRAINT main_erasure_evidence_version_check CHECK ((version = 1)),
+    CONSTRAINT main_erasure_evidence_workflow_until_check CHECK ((workflow_until > 0))
+);
+
+
+--
+-- Name: main_erasure_receiving; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_erasure_receiving (
+    partition_no integer NOT NULL,
+    singleton boolean NOT NULL,
+    enrolled_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT main_erasure_receiving_partition_no_check CHECK ((partition_no = 0))
+);
+
+
+--
+-- Name: main_lifecycle_checkpoint; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_lifecycle_checkpoint (
+    partition_no integer NOT NULL,
+    source_epoch integer NOT NULL,
+    revision bigint NOT NULL,
+    CONSTRAINT main_lifecycle_checkpoint_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT main_lifecycle_checkpoint_revision_check CHECK ((revision > 0)),
+    CONSTRAINT main_lifecycle_checkpoint_source_epoch_check CHECK ((source_epoch > 0))
+);
+
+
+--
 -- Name: membership_inverse; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -5900,6 +6070,54 @@ ALTER TABLE ONLY access.live_copy_transition
 
 
 --
+-- Name: main_authority_decision main_authority_decision_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_authority_decision
+    ADD CONSTRAINT main_authority_decision_pkey PRIMARY KEY (partition_no, attempt_id);
+
+
+--
+-- Name: main_authority_delivery main_authority_delivery_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_authority_delivery
+    ADD CONSTRAINT main_authority_delivery_pkey PRIMARY KEY (partition_no, attempt_id);
+
+
+--
+-- Name: main_erasure_dispatch main_erasure_dispatch_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_erasure_dispatch
+    ADD CONSTRAINT main_erasure_dispatch_pkey PRIMARY KEY (route, account_id);
+
+
+--
+-- Name: main_erasure_evidence main_erasure_evidence_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_erasure_evidence
+    ADD CONSTRAINT main_erasure_evidence_pkey PRIMARY KEY (route, account_id);
+
+
+--
+-- Name: main_erasure_receiving main_erasure_receiving_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_erasure_receiving
+    ADD CONSTRAINT main_erasure_receiving_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: main_lifecycle_checkpoint main_lifecycle_checkpoint_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_lifecycle_checkpoint
+    ADD CONSTRAINT main_lifecycle_checkpoint_pkey PRIMARY KEY (partition_no);
+
+
+--
 -- Name: membership_inverse membership_inverse_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -7039,6 +7257,20 @@ CREATE INDEX live_copy_transition_pending ON access.live_copy_transition USING b
 
 
 --
+-- Name: main_authority_pending; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX main_authority_pending ON access.main_authority_decision USING btree (pending_actor) WHERE (pending_actor IS NOT NULL);
+
+
+--
+-- Name: main_erasure_due; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX main_erasure_due ON access.main_erasure_dispatch USING btree (next_attempt, route, account_id) WHERE (next_attempt IS NOT NULL);
+
+
+--
 -- Name: operator_fence_page_erasure_row; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -7864,6 +8096,48 @@ CREATE TRIGGER live_copy_transition_guard BEFORE DELETE OR UPDATE ON access.live
 
 
 --
+-- Name: main_authority_decision main_authority_permanent; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER main_authority_permanent BEFORE DELETE OR UPDATE ON access.main_authority_decision FOR EACH ROW EXECUTE FUNCTION access.guard_main_authority();
+
+
+--
+-- Name: main_erasure_evidence main_erasure_evidence_permanent; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER main_erasure_evidence_permanent BEFORE DELETE OR UPDATE ON access.main_erasure_evidence FOR EACH ROW EXECUTE FUNCTION access.guard_main_erasure();
+
+
+--
+-- Name: erasure main_erasure_frontier_delivered; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER main_erasure_frontier_delivered AFTER UPDATE OF workflow_until ON access.erasure FOR EACH ROW WHEN ((new.workflow_until IS NOT NULL)) EXECUTE FUNCTION access.queue_main_erasure();
+
+
+--
+-- Name: erasure_late_item main_erasure_late_changed; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER main_erasure_late_changed AFTER INSERT OR UPDATE OF resolved_at ON access.erasure_late_item FOR EACH ROW EXECUTE FUNCTION access.queue_main_erasure();
+
+
+--
+-- Name: erasure_acknowledgement main_erasure_owner_changed; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER main_erasure_owner_changed AFTER INSERT OR UPDATE OF resolutions ON access.erasure_acknowledgement FOR EACH ROW WHEN ((new.participant <> ALL (ARRAY['access'::text, 'auth'::text]))) EXECUTE FUNCTION access.queue_main_erasure();
+
+
+--
+-- Name: main_erasure_receiving main_erasure_receiving_permanent; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER main_erasure_receiving_permanent BEFORE DELETE OR UPDATE ON access.main_erasure_receiving FOR EACH ROW EXECUTE FUNCTION access.guard_main_erasure();
+
+
+--
 -- Name: membership_inverse membership_inverse_guard; Type: TRIGGER; Schema: access; Owner: -
 --
 
@@ -8410,6 +8684,22 @@ ALTER TABLE ONLY access.live_copy_bootstrap
 
 ALTER TABLE ONLY access.live_copy_domain
     ADD CONSTRAINT live_copy_domain_partition_no_fkey FOREIGN KEY (partition_no) REFERENCES core.partition(partition_no);
+
+
+--
+-- Name: main_erasure_dispatch main_erasure_dispatch_route_account_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_erasure_dispatch
+    ADD CONSTRAINT main_erasure_dispatch_route_account_id_fkey FOREIGN KEY (route, account_id) REFERENCES access.erasure(route, account_id);
+
+
+--
+-- Name: main_erasure_evidence main_erasure_evidence_route_account_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_erasure_evidence
+    ADD CONSTRAINT main_erasure_evidence_route_account_id_fkey FOREIGN KEY (route, account_id) REFERENCES access.erasure(route, account_id);
 
 
 --

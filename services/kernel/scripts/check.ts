@@ -1119,6 +1119,9 @@ export function startPostgresContainer(
         // Each concurrent file opens several pools of up to ten connections; the default 100 runs out.
         '-c',
         `max_connections=${POSTGRES_MAX_CONNECTIONS}`,
+        // The split Main fixture exercises the native prepared-transaction path.
+        '-c',
+        'max_prepared_transactions=16',
         '-c',
         'log_line_prefix=%m [%p] [%e] ',
         ...(socketDirectory ? ['-c', `unix_socket_directories=${isolatedPostgresUnixSockets}`] : []),

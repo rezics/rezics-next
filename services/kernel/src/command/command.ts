@@ -1,3 +1,7 @@
+import { routeOf } from '../route/route.ts';
+import { mainAuthority } from './main-protocol.ts';
+import { beginMainStage, checkMainRead, finishMainStage, prepareMainStage, requireApplied } from './main-stage.ts';
+export { checkMainRead } from './main-stage.ts';
 import { writeBasisRequestedBy } from '../access/command-attribution.ts';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { hasSubjectOpening, subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
@@ -233,6 +237,8 @@ export type CommandAuthorizationMode = 'execute' | 'receipt-only';
  * authorize makes the final resource check before any receipt is read.
  */
 export type CommandAuthorization = {
+  /** Original authenticated actor of a session command admitted by the split-store protocol. */
+  readonly mainActor?: Extract<Actor, { kind: 'account' }>;
   readonly action: string;
   readonly resource: Readonly<{ route: number; id: string }>;
   prepare?(attempt: CommandAttempt): Promise<unknown>;
@@ -902,6 +908,23 @@ async function executeCommand<T>(
   const receiptDigest = options.receipt ? Buffer.from(options.receipt.digest) : null;
   const basis = options.basis ? Object.freeze({ ...options.basis }) : null;
   const authorization = options.authorization;
+  // No implicit local fallback for attributed effects on a split Main pool.
+  const authority = basis ? mainAuthority(pool) : undefined;
+  const mainActor = authority && authorization?.mainActor;
+  if (
+    authority &&
+    (!mainActor ||
+      !options.receipt ||
+      dispatch ||
+      publisher ||
+      receiptPreflight ||
+      mainActor.accountId !== basis?.actorAccountId ||
+      mainActor.clientId !== basis?.clientId ||
+      mainActor.requestedBy !== basis?.requestedBy ||
+      authorization?.resource.id !== mainActor.accountId ||
+      authorization?.resource.route !== routeOf(mainActor.accountId))
+  )
+    throw new AccessUnavailableError('overloaded');
   const compiled =
     compiledControls.getStore() === pool &&
     !publisher &&
@@ -963,6 +986,8 @@ async function executeCommand<T>(
         attemptDeadlines.set(attempt, deadline);
         evidence = await measureCommandPhase('access_prepare', () => authorization.prepare!(attempt!));
       };
+      let prepared = false;
+      if (mainActor) await checkMainRead(pool, mainActor, deadline, true);
       if (!coordinatesBirth) await prepare();
       dispatch?.checkpoint();
       const gate = await measureCommandPhase('gate_wait', () => enterCommandGate(pool, partition, deadline));
@@ -1121,6 +1146,16 @@ async function executeCommand<T>(
           attempt ??= Object.freeze({ partition, basis, time, ...(commandWork ? { commandWork } : {}) });
           attemptDeadlines.set(attempt, deadline);
           attempts.set(tx, attempt);
+          const stage = authority
+            ? await beginMainStage(
+                authority,
+                client,
+                mainActor,
+                partition,
+                options.receipt?.kind,
+                authorization?.action,
+              )
+            : undefined;
           const mode = authorization ? await authorization.authorize(tx, attempt, evidence) : 'execute';
           if (mode !== 'execute' && mode !== 'receipt-only') throw new TypeError('Invalid command authorization');
           if (options.principal?.kind === 'anonymous' && mode !== 'execute') throw authorization!.denied();
@@ -1416,9 +1451,35 @@ async function executeCommand<T>(
               epoch: row.epoch,
               through: BigInt(row.position),
             });
-          await measureCommandPhase('commit', () =>
-            dispatch ? dispatch.control('commit', () => client.query('COMMIT')) : commit(!noEffect || receipt !== null),
-          );
+          if (stage) {
+            // The full native receipt includes the HMAC key and original request digest
+            // (including the source revision). Never send a decision request before PREPARE.
+            const proposal = await prepareMainStage(client, stage, transactionId, {
+              receipt,
+              events,
+              epoch: row.epoch,
+              position: String(row.position),
+              at: authoritativeTimeValue(time),
+            });
+            prepared = true;
+            commitPending = true;
+            try {
+              const decision = await stage.authority.decide(proposal, deadline);
+              await finishMainStage(client, proposal.ticket, decision);
+              commitPending = false;
+              confirmedEffect = decision === 'commit';
+              requireApplied(decision);
+            } catch (error) {
+              if (commitPending) throw uncertainCommit(partition, error);
+              throw error;
+            }
+          } else {
+            await measureCommandPhase('commit', () =>
+              dispatch
+                ? dispatch.control('commit', () => client.query('COMMIT'))
+                : commit(!noEffect || receipt !== null),
+            );
+          }
           sealEventTypes();
           return {
             value,
@@ -1443,6 +1504,9 @@ async function executeCommand<T>(
             discardConnection(client, error);
             throw error;
           }
+          // PREPARE ended this connection's transaction. A rejected vote
+          // has already settled by ROLLBACK PREPARED.
+          if (prepared) throw error;
           if (!(error instanceof AccessUnavailableError) && classifyUnavailability(error) === 'deadline') {
             try {
               await client.query('ROLLBACK');
@@ -1479,7 +1543,11 @@ async function executeCommand<T>(
         birthReceiptChecked = true;
         continue;
       }
-      if (result) return result;
+      if (result) {
+        // A decision commits work. It never entitles a caller to see it, including on replay.
+        if (mainActor) await checkMainRead(pool, mainActor, deadline, true);
+        return result;
+      }
       // Do not keep a failed attempt's T/capability alive during operational waits.
       if (time) times.delete(time);
       await measureCommandPhase('writable_wait', () => waitForWritable(pool, partition, deadline));

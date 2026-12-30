@@ -33,6 +33,10 @@ import { readSearchConfig } from './search/config.ts';
 import { RELATION_SUBJECT_BUDGET, type SubjectExecutor } from './search/subject-placement.ts';
 import { configureReceiptKeys, readReceiptKeyRing } from './command/receipt-key.ts';
 import type { KeyRing } from './tokens/seal.ts';
+import { readMainConfig, connectMainAuthority, type MainConfig } from './composition/main-transport.ts';
+import { startMainAuthorityWorker } from './composition/main-worker.ts';
+import { bindMainAuthority } from './command/main-protocol.ts';
+import { verifyMainDatabase } from './command/main-stage.ts';
 import type { CurrentConsentReader } from './access/auth-consent.ts';
 import type { CommittedSessionRevocationWorkflow } from './access/session-revocation-work.ts';
 
@@ -70,6 +74,7 @@ function shutdownPhase(phase: string) {
 }
 
 export type WorkerConfig = {
+  mainAuthority?: MainConfig;
   databaseUrl: string;
   executorId?: string;
   poolSize: number;
@@ -128,6 +133,7 @@ function subjectWorkerConfig(
 export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
   const receiptKeys = readReceiptKeyRing(env);
   const databaseUrl = env.DATABASE_URL;
+  const mainAuthority = readMainConfig(env);
   try {
     const url = new URL(databaseUrl ?? '');
     if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || url.pathname.length < 2) {
@@ -165,6 +171,7 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
   const firstPostTrial = readFirstPostTrialConfig(env);
   return {
     databaseUrl: databaseUrl!,
+    ...(mainAuthority && { mainAuthority }),
     ...privateWorkAuth(env),
     ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     poolSize: Number(size),
@@ -290,11 +297,19 @@ export async function startWorker(
   pool.on('error', () => {});
   composeLibraryDomain({ pool });
   let client: Awaited<ReturnType<typeof createWorkClient>>;
+  let authorityWorker: ReturnType<typeof startMainAuthorityWorker> | undefined;
   try {
+    if (config.mainAuthority) {
+      await verifyMainDatabase(pool, Date.now() + 3000);
+      const service = connectMainAuthority(config.mainAuthority);
+      bindMainAuthority(pool, service);
+      authorityWorker = startMainAuthorityWorker(pool, service, config.drainOriginals);
+    }
     client = await createWorkClient(config.databaseUrl, pool, { preserveSchedules: config.drainOriginals === true });
     bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
   } catch (error) {
     content.stop();
+    await authorityWorker?.stop();
     await pool.end();
     throw error;
   }
@@ -311,6 +326,7 @@ export async function startWorker(
       try {
         content.stop();
       } finally {
+        await authorityWorker?.stop();
         await pool.end();
       }
     }
@@ -339,6 +355,7 @@ export async function startWorker(
           try {
             shutdownPhase('shutdown.content').runSync(() => content.stop());
           } finally {
+            await authorityWorker?.stop();
             await shutdownPhase('shutdown.pool').run(() => pool.end());
           }
         }

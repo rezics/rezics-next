@@ -31,6 +31,15 @@ and envelope. SQL retries do not authorize reuse of stale external evidence. `no
 wrote no domain data; it cannot hide coordination writes or registered work. Authorization finalizers are not
 a place to conceal domain mutation. Existing replay, receipt, authorization and `noEffect` semantics stay unchanged.
 
+### Split Main settlement
+
+A split Main pool accepts only the [Platform progress protocol](../../../../platform/README.md#ordering-a-progress-save-and-suspension).
+Pass the original authenticated owner as `authorization.mainActor`. The executor checks the owner
+against the receipt, attribution, exact action and account home. It keeps the entire native effect
+set under [preparation](../main-stage.ts) until Platform decides. A lost decision reply or settlement
+confirmation surfaces an uncertain command. Recovery resolves the original preparation independently.
+Reads, including replay, require a fresh disclosure check after the snapshot or commit.
+
 ### Ordinary command terminal lifetime
 
 An ordinary `runCommand` or receipt preflight keeps the original `Pool` and the earliest

@@ -1,3 +1,6 @@
+import { connectMainAuthority, readMainConfig, type MainConfig } from './composition/main-transport.ts';
+import { bindMainAuthority } from './command/main-protocol.ts';
+import { verifyMainDatabase } from './command/main-stage.ts';
 import { createLivePresenceStore } from './presence/runtime.ts';
 import { composeGeoSearch } from './composition/geo-search.ts';
 import { createWorkspace } from './library/workspace.ts';
@@ -109,6 +112,7 @@ export { createKernelCreditSearchSource, createKernelRuntimeDefaults };
 export type { KernelRuntimeDefaults, KernelRuntimeOverrides } from './composition/runtime-defaults.ts';
 
 export type ServerConfig = {
+  mainAuthority?: MainConfig;
   presenceRedisUrl?: string;
   moneyPolicy?: CommerceMoneyPolicy;
   databaseUrl: string;
@@ -163,6 +167,7 @@ export type ServerConfig = {
 
 export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const databaseUrl = required(env, 'DATABASE_URL');
+  const mainAuthority = readMainConfig(env);
   const presenceRedisUrl = env.KERNEL_PRESENCE_REDIS_URL;
   if (presenceRedisUrl !== undefined) {
     const parsed = URL.parse(presenceRedisUrl);
@@ -215,6 +220,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   return {
     databaseUrl,
+    ...(mainAuthority && { mainAuthority }),
     ...(presenceRedisUrl ? { presenceRedisUrl } : {}),
     ...budgets,
     poolAcquireTimeoutMillis,
@@ -361,6 +367,10 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   async function initialize() {
     await fillPool(healthPool);
     await fillPool(pool);
+    if (config.mainAuthority) {
+      await verifyMainDatabase(pool, Date.now() + config.poolAcquireTimeoutMillis);
+      bindMainAuthority(pool, connectMainAuthority(config.mainAuthority));
+    }
     const searchNativePorts =
       config.searchNativePorts ?? (await import('./composition/search-native.ts')).composeSearchNativePorts();
     defaults = createKernelRuntimeDefaults({

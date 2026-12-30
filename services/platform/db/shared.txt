@@ -4,3 +4,5 @@ migrations/20261225185256_shared_core_baseline.sql
 access/migrations/20261225185257_shared_access_baseline.sql
 migrations/20261225185258_shared_bindings.sql
 access/migrations/20261226115500_shared_publishing_grants.sql
+access/migrations/20261230231211_shared_main_authority.sql
+access/migrations/20261230231501_shared_main_erasure.sql

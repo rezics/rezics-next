@@ -1,0 +1,88 @@
+import type { Pool } from 'pg';
+import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
+import { finishMainStage, preparedTicket } from './main-stage.ts';
+import { isMainTicket, type MainAuthority } from './main-protocol.ts';
+import prepared from './main-in-doubt.sql';
+import delivery from './main-delivery-read.sql';
+import high from './main-delivery-high.sql';
+import remove from './main-delivery-delete.sql';
+
+const start = { partition_no: -1, attempt_id: '00000000-0000-0000-0000-000000000000' };
+
+export function hasUnsettledMain(pool: Pool, deadline: number) {
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    async (client) =>
+      !!(await prepared.run(client, { after_gid: '', through_gid: '', grace_ms: 0 })) || !!(await high.run(client, {})),
+  );
+}
+
+/** One forward seek per call, bounded by the high key at the start of the sweep.
+ * A broken ticket cannot starve another partition. A continuous new tail cannot
+ * postpone a failed ticket indefinitely. True means revisit, never proof of commit. */
+export function mainReconciliation(pool: Pool, authority: MainAuthority) {
+  let after = '';
+  let through = '';
+  let delivered = start;
+  let end: typeof start | undefined;
+  return {
+    async settle(deadline: number, isolated = false) {
+      const row = await withBoundedReadConnection(pool, deadline, (client) =>
+        prepared.run(client, { after_gid: after, through_gid: through, grace_ms: isolated ? 0 : 5000 }),
+      );
+      if (!row) {
+        after = through = '';
+        return false;
+      }
+      if (!row.gid || !row.last) throw new Error('Malformed Main recovery window');
+      through ||= row.last;
+      after = row.gid;
+      if (!row.owned) throw new Error('Main transaction belongs to another database role');
+      const ticket = preparedTicket(row.gid);
+      // resolve() durably cancels an interrupted first send. A timeout or a
+      // missing reply is never interpreted as either outcome here.
+      const decision = await authority.resolve(ticket, deadline);
+      try {
+        await withBoundedCommandConnection(pool, deadline, (client) => finishMainStage(client, ticket, decision));
+      } catch (error) {
+        // Only a competing COMMIT/ROLLBACK PREPARED may turn the observed
+        // GID into a busy or missing one. Defer to the next sweep. The API
+        // still needs COMMIT confirmation and only a visible row can ACK.
+        const code = (error as { code?: string })?.code;
+        if (code !== '42704' && code !== '55000') throw error;
+      }
+      return true;
+    },
+
+    async acknowledge(deadline: number) {
+      const row = await withBoundedReadConnection(pool, deadline, async (client) => {
+        end ??= (await high.run(client, {})) ?? undefined;
+        if (!end) return;
+        return delivery.run(client, {
+          ...delivered,
+          last_partition: end.partition_no,
+          last_attempt: end.attempt_id,
+        });
+      });
+      if (!row) {
+        delivered = start;
+        end = undefined;
+        return false;
+      }
+      delivered = { partition_no: row.partition, attempt_id: row.attemptId };
+      if (!isMainTicket(row)) throw new Error('Invalid installed Main decision');
+      await authority.delivered(row, deadline);
+      // Never retire before the Platform acknowledgement. Repeating either
+      // the acknowledgement or its cleanup after a lost response is harmless.
+      await withBoundedCommandConnection(pool, deadline, (client) =>
+        remove.run(client, {
+          partition_no: row.partition,
+          attempt_id: row.attemptId,
+          binding: row.binding,
+        }),
+      );
+      return true;
+    },
+  };
+}

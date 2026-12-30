@@ -3,8 +3,8 @@
 Platform owns the durable identity used by [Account](../../docs/capabilities/accounts/README.md), the Global governance
 bootstrap, the authoritative ledger of direct product grants and the decisions on hosted Vault entry.
 Auth owns credentials, sessions and factor evidence in its own store. The issuer mounts native Access
-commands in process. Only the authenticated private listener exposes a Vault admission decision to other
-products. A claim, a role in Main or a cached token cannot manufacture a product grant.
+commands in process. The authenticated private listener serves Vault admission and the optional
+Main protocol on separate paths with independent credentials and checkout limits. A claim, a role in Main or a cached token cannot manufacture a product grant.
 
 Account and Platform have separate release artifacts over **one** Platform authority. All mutations
 use the native Access command, including its history, partition fence, receipt and idempotency key.
@@ -38,29 +38,95 @@ Local encrypted data stays usable offline.
 
 ## Future Main admission
 
-Main remains closed. Before its first deployment, bind its resource checks to authoritative Platform
-account state, delegation and lifecycle fences. A replicated profile is insufficient for positive
-authorization. Hand off changes idempotently by partition and checkpoint, verify erasure propagation,
-and preserve the final authority check through a resource mutation. Test a Main outage and Main-only
-schema maintenance while signing in and entering Vault. Keep the issuer independent of Main availability.
+Main remains closed. The [v1 private protocol](../kernel/src/composition/main-transport.ts)
+supports isolated qualification of direct, own-account progress sessions and hosted reading
+checkpoints. It grants no other Main route or attributed command. Follow the
+[release sequence](../../tools/release/README.md#adding-main) for provider and consumer compatibility.
+The Platform host leaves Main disabled by default. Account and Vault need no Main connection.
+The [isolation case](../kernel/test/access/platform-isolation.test.ts) exercises sign-in, exchange,
+Vault entry and revocation during both a Main outage and independent schema maintenance.
+
+Use a private authenticated network and a different bearer secret from Vault. Main API and worker
+use only the Platform service origin. Main images require both the origin and secret.
+The listener mounts `POST /internal/main/authority/v1` alongside Vault with a separate pool, eight
+concurrent requests, a 512 KiB request bound for erasure evidence and a two-second deadline.
+Main checks a fresh nonce and a 32 KiB response limit. Missing, malformed or late responses withhold
+authorization. No decision contains an access token, caller key or progress value.
+
+[Access](../kernel/src/access/authenticate.ts) verifies the original issuer, client, token expiry,
+epoch and scopes. The [Platform vote](../kernel/src/access/main-authority.ts) checks the native
+active, unfenced actor and its minimum authentication epoch. A valid delegation requires the current
+assignment and principal. Progress additionally requires a direct actor, the current reading-progress
+opening or exact direct Global grant, and the original operation scope. Main's resource checks still
+run inside the native operation. A local lifecycle copy can refuse admission and cannot grant it.
+[The route and command lists](../kernel/src/command/main-protocol.ts) are deliberately finite.
 
 ### Ordering a progress save and suspension
 
-For a direct reader's scalar progress update across the two stores, the irrevocable Platform decision
-is the commit point. This is the required behavior for split admission. The current local command
-alone cannot provide it.
+1. Main runs the native serializable command, including its exact changes, History, write basis,
+   partition position, event IDs, response and receipt. A per-actor transaction lock excludes other
+   writes. Reads probe it outside their snapshots before reading and again before disclosure.
+   [PREPARE TRANSACTION](https://www.postgresql.org/docs/current/sql-prepare-transaction.html) locks
+   the invisible result before any decision request. The name binds the home and attempt UUID to a
+   digest of identity, client, expiry, epoch, operation and effects. The receipt covers the HMAC
+   storage key and original request digest including the source revision.
+2. Platform orders the decision against [suspension](../kernel/src/access/accounts-contract.md#suspend-or-reinstate-access)
+   under local row locks. Contention fails fast without recording a denial. Platform calls no other
+   service while locked. The durable decision is the commit point. If suspension wins, Main discards
+   the preparation. If commit wins, only that prepared transaction can install the result.
+   No command body is repeated by the recovery protocol.
+3. On lost reply, the [worker](../kernel/src/composition/main-worker.ts) resolves the same name.
+   If a first request was interrupted, recovery inserts a permanent cancellation under the original
+   unique key. A delayed proposal and cancellation race for one outcome. A binding mismatch stops
+   recovery. Silence or elapsed time cannot decide anything. Main acknowledges installation only
+   from a marker committed with the effects. Repeating an acknowledgement is safe.
+4. A fresh Platform check after settlement guards the original response and receipt replay.
+   Suspension can therefore withhold an already committed result. See the
+   [HTTP ordering fixture](../kernel/test/library/progress-http.test.ts) and
+   [worker races](../kernel/test/command/main-reconciliation.test.ts).
 
-1. Main must durably lock the exact result before requesting a decision. Bind the actor, client,
-   operation, idempotency key, source revision, result and effects to one attempt. Keep it invisible.
-   An intent to rerun the command later is insufficient.
-2. Platform must order that attempt's final authority check and single durable decision against
-   [suspension](../kernel/src/access/accounts-contract.md#suspend-or-reinstate-access).
-   Suspension never waits for Main. If suspension wins, reject the save and discard its preparation.
-   If commit wins, Main may finish only that locked result, once, even after a restart.
-3. Resolve a lost reply against the same decision. A timeout grants neither commit nor rollback.
-   Withhold affected reads and conflicting work while unresolved. After suspension deny access,
-   including the original response and receipt replay. Check disclosure again after local completion.
+### Storage and recovery prerequisites
 
-Exercise both orders, loss of the decision reply and duplicate recovery. Reconcile decided effects
-before completing erasure or reopening a restored store. This rule does not authorize a new effect
-after deletion, a delegated save or a positive decision based on a replica.
+Require separate writable databases with `fsync`, `full_page_writes` and `synchronous_commit` on.
+Set `max_prepared_transactions` on Main to 1–256, with enough slots for the admitted concurrent
+writers and matching failover capacity. The API and recovery worker use the same Main database
+role, which must own the preparations. Keep the `rzmain1:` namespace exclusive. Require an active
+recovery worker before admitting a writer. Main has no single-store fallback in a release image.
+
+Watch [prepared transactions](https://www.postgresql.org/docs/current/view-pg-prepared-xacts.html)
+and pending deliveries independently. The worker revisits both queues in finite sweeps. It gives live
+senders five seconds, then seeks one decision per step under a three-second deadline. A preparation
+older than thirty seconds or a large backwards clock step blocks fresh staging. Alert on that condition,
+a growing delivery backlog or a stalled lifecycle home. Keep the recovery worker running, restore
+connectivity and verify the correct issuer, timeline, role and slots. Outstanding preparations retain
+locks during a prolonged outage. Never force commit, roll back on age, drop a database or retire a
+decision to clear a queue. [Settlement](https://www.postgresql.org/docs/current/sql-commit-prepared.html)
+runs outside a transaction block.
+
+After an isolated restore, independently verify the latest WAL for both stores before calling
+[reconcileRestoredMain](../kernel/src/access/main-recovery.ts) repeatedly. Each call rechecks from
+the beginning without a clock cutoff. A pending acceptance without matching effects or an unpaired
+store with outstanding work prevents reopening. Complete settlement before replaying deletions.
+Deployment rollback preserves the decision ledger, pending deliveries and permanent enrollment.
+
+### Lifecycle and erasure
+
+[Lifecycle delivery](../kernel/src/access/main-lifecycle.ts) seeks the next 32 changes in one
+of 4096 homes by discovery revision, with one lookahead. A source epoch change restarts that home.
+The receiver compares its checkpoint and local epoch in the same transaction that projects the
+minimal account state. Each terminal row travels alone. Accepted effects awaiting installation hold
+the original tombstone back. The receiver installs the original receipt, floor, version and PostgreSQL
+timestamp including microseconds, creates the native barrier and emits one tombstone event.
+A repeated barrier cannot recreate a retired receipt. The only historical omission is a deletion
+proved complete before permanent enrollment with no unresolved late item, no remaining original
+receipt and no Main footprint. Its checkpoint advances without writing an identity.
+
+[Main evidence](../kernel/src/access/main-erasure.ts) identifies the exact barrier and all nine
+Main participants, including Main shared history. A positive observation requires the complete
+effects frontier and no earlier open locator or unresolved late item. Subsequent late work sends a
+negative observation, even while the frontier is blocked. Each resolution or late change advances the
+same account's queued revision. Older observations cannot replace newer evidence. An enrolled issuer
+retains its original receipt until transfer and checks its own Access, Auth and shared-history proofs
+independently. Unavailable evidence keeps the deletion pending. See the
+[lifecycle](../kernel/test/access/main-lifecycle.test.ts) and
+[receiving](../kernel/test/access/main-erasure.test.ts) fixtures.

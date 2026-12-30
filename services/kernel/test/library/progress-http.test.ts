@@ -5,11 +5,29 @@ import { ACCOUNT_ROLE_BITS as R, encodeLocator, HistorySealedError } from '../..
 import { createSessionCommands } from '../../src/library/sessions.ts';
 import type { Access } from '../../src/request/access.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import { migratePlatform } from '../../scripts/migrations.ts';
+import { platformMainAuthority } from '../../src/access/main-authority.ts';
+import { readMainLifecycle } from '../../src/access/main-lifecycle.ts';
+import { enableMainErasureReceiving, receiveMainErasureEvidence } from '../../src/access/main-erasure.ts';
+import suspendStatement from '../../src/access/suspension-update.sql';
+import createAssignment from '../../src/access/delegation-create.sql';
+import revokeAssignment from '../../src/access/delegation-revoke.sql';
+import { bindMainAuthority, mainTicket, type MainProposal } from '../../src/command/main-protocol.ts';
+import { mainReconciliation } from '../../src/command/main-reconciliation.ts';
+import { receiptKeyCandidates } from '../../src/command/receipt-key.ts';
+import { idempotencyKeyOf } from '../../src/http/idempotency-key.ts';
+import { preparedName } from '../../src/command/main-stage.ts';
+import { connectMainAuthority, mainAuthorityHandler } from '../../src/composition/main-transport.ts';
+import { createPool } from '../../src/database/pool.ts';
+import { openIsolatedDatabase } from '../support/isolated-database.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createKernel } from '../../src/http/kernel.ts';
-import { composeLibraryDomain } from '../../src/composition/library.ts';
+import { bindLibraryDomain, composeLibraryDomain, requireLibraryDomain } from '../../src/composition/library.ts';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { releaseDigest } from '@rezics/definitions';
@@ -53,6 +71,7 @@ let db: GrowthDatabase;
 let nativeAccess: Access;
 let issueToken: (accountId: string, requestedBy?: string) => Promise<string>;
 let app: ReturnType<typeof createKernel>;
+let buildApp: (pool: Pool) => typeof app;
 let progressTestReleaseDigest: string;
 let serial = 0;
 
@@ -64,7 +83,7 @@ async function request(
   path: string,
   body?: unknown,
   requestKey?: string,
-  context: { origin?: string; language?: string } = {},
+  context: { origin?: string; language?: string; app?: typeof app } = {},
 ) {
   const headers: Record<string, string> = {};
   const account = as === 'owner' ? owner : as === 'other' ? other : as === 'suspended' ? suspended : null;
@@ -72,7 +91,7 @@ async function request(
   if (method !== 'GET') headers['idempotency-key'] = requestKey ?? key();
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (context.language !== undefined) headers['accept-language'] = context.language;
-  const response = await app.handle(
+  const response = await (context.app ?? app).handle(
     new Request(`${context.origin ?? 'https://kernel.test'}${path}`, {
       method,
       headers,
@@ -327,22 +346,24 @@ beforeAll(async () => {
   const jwk = { ...(await exportJWK(signing.publicKey)), kid: 'progress-http', alg: 'ES256' };
   const auth = { issuer, audience, jwksUrl: `${issuer}/jwks`, fetch: async () => Response.json({ keys: [jwk] }) };
   const routeKey = new Uint8Array(32).fill(23);
-  app = createKernel({
-    pool: db.pool,
-    routeKey,
-    tokens,
-    receiptKeys: testReceiptKeys(),
-    access: (config) => createAccess({ ...config, auth }),
-    onAccessReady(access) {
-      nativeAccess = access;
-      composeLibraryDomain({ pool: db.pool, access, routeKey });
-    },
-    writeRate: {
-      async spend() {
-        return { allowed: true as const };
+  buildApp = (pool) =>
+    createKernel({
+      pool,
+      routeKey,
+      tokens,
+      receiptKeys: testReceiptKeys(),
+      access: (config) => createAccess({ ...config, auth }),
+      onAccessReady(access) {
+        if (pool === db.pool) nativeAccess = access;
+        composeLibraryDomain({ pool, access, routeKey });
       },
-    },
-  });
+      writeRate: {
+        async spend() {
+          return { allowed: true as const };
+        },
+      },
+    });
+  app = buildApp(db.pool);
 
   for (const [accountId, state] of [
     [owner, 'active'],
@@ -1159,3 +1180,335 @@ test('owner discovery request cost stays bounded as a private library grows to 4
   });
   expect(Math.max(small!.sqlBlocks, medium!.sqlBlocks, large!.sqlBlocks) - small!.sqlBlocks).toBeLessThanOrEqual(32);
 });
+
+const deadline = () => Date.now() + 10_000;
+
+async function decisions(platform: Pool, { ticket }: MainProposal) {
+  return (
+    await platform.query(
+      `SELECT outcome, pending_actor FROM access.main_authority_decision
+     WHERE partition_no=$1 AND attempt_id=$2 AND binding=$3`,
+      [ticket.partition, ticket.attemptId, ticket.binding],
+    )
+  ).rows;
+}
+
+async function expectSuspensionPriority(platform: Pool, proposal: MainProposal) {
+  // Pause native suspension after updating the account, before fencing the partition.
+  const writer = await platform.connect();
+  try {
+    await writer.query('BEGIN');
+    const receipt = await suspendStatement.run(writer, {
+      route: accountRoute,
+      account_id: proposal.identity.accountId,
+      receipt_id: newId(accountRoute),
+      reason: 'Concurrent suspension',
+      transaction_id: Bun.randomUUIDv7(),
+    });
+    expect(receipt?.minimumAuthnEpoch).toBe('2');
+    await expect(platformMainAuthority(platform).decide(proposal, deadline())).rejects.toMatchObject({ code: '55P03' });
+    const partition = await writer.query(
+      'SELECT partition_no FROM core.partition WHERE partition_no=$1 FOR UPDATE NOWAIT',
+      [proposal.ticket.partition],
+    );
+    expect(partition.rowCount).toBe(1);
+    expect(await decisions(platform, proposal)).toEqual([]);
+  } finally {
+    try {
+      await writer.query('ROLLBACK');
+    } finally {
+      writer.release();
+    }
+  }
+}
+
+async function expectScalarEffects(sessionId: string, amount: string | null, records: MainProposal[]) {
+  const args = [accountRoute, sessionId];
+  const session = await db.admin.query(
+    'SELECT revision, amount::text, transaction_id FROM library.progress_session WHERE route=$1 AND session_id=$2',
+    args,
+  );
+  expect(session.rows).toHaveLength(1);
+  expect(session.rows[0]).toMatchObject({ revision: records.length + 1, amount });
+  const changes = await db.admin.query(
+    `SELECT change_no, transaction_id FROM library.progress_change
+     WHERE route=$1 AND session_id=$2 ORDER BY change_no LIMIT 3`,
+    args,
+  );
+  expect(changes.rows).toEqual(
+    records.map(({ ticket }, index) => ({
+      change_no: index + 2,
+      transaction_id: ticket.attemptId,
+    })),
+  );
+  if (records.length) {
+    expect(session.rows[0].transaction_id).toBe(records.at(-1)!.ticket.attemptId);
+    await expectRecordHistory(sessionId, [
+      { account_id: owner, roles: R.owner | R.actor | R.principal | R['acting-human'] },
+    ]);
+  }
+}
+
+test('scalar saves settle the exact prepared effects once across interruption, lost replies and suspension', async () => {
+  const saved = await start(await createSubject(), 'scalar_amount', 'minute');
+  const denied = await start(await createSubject('other'), 'scalar_amount', 'minute', {}, 'other');
+  const original = requireLibraryDomain();
+  const source = new URL(db.url);
+  source.pathname = '/template0';
+  const fixture = await openIsolatedDatabase(source);
+  const platform = createPool(fixture.url, { max: 4 });
+  const main = createPool(db.url, { max: 2 });
+  const provider = platformMainAuthority(platform);
+  try {
+    await migratePlatform(fixture.url);
+    await enableMainErasureReceiving(platform, deadline());
+    for (const account of [owner, other]) {
+      await platform.query(
+        `INSERT INTO access.account(route,account_id,kind,state,transaction_id,membership_inverse_complete)
+         VALUES ($1,$2,'actor','active',$2,true)`,
+        [accountRoute, account],
+      );
+      await installIdentityGrants(platform, GLOBAL_CONTEXT, account, ['gate:reading_progress']);
+    }
+
+    const secret = Buffer.alloc(32, 101).toString('base64url');
+    const config = { origin: 'http://platform.test', secret };
+    const handle = mainAuthorityHandler(secret, {
+      ...provider,
+      lifecycle: (request, end) => readMainLifecycle(platform, request, end),
+      erasure: (evidence, end) => receiveMainErasureEvidence(platform, evidence, end),
+    });
+    // Detached request scope, as on the private Platform host. Intercept only a
+    // single decide call. Authentication, reads, retries and recovery use the wire.
+    const outside = AsyncLocalStorage.snapshot();
+    type Timing = 'before' | 'after' | 'suspend-first' | 'save-first';
+    let interrupt: Timing | undefined;
+    let unavailable = false;
+    const captured: Partial<Record<Timing, MainProposal>> = {};
+    const unexpected: MainProposal[] = [];
+    let hookFailure: unknown;
+    const authority = connectMainAuthority(config, (req) =>
+      outside(async () => {
+        if (unavailable) return new Response(null, { status: 503 });
+        const message = (await req.clone().json()) as { method: string; input: MainProposal };
+        if (message.method !== 'decide') return handle(req);
+        const timing = interrupt;
+        interrupt = undefined;
+        const proposal = message.input;
+        if (!timing) {
+          unexpected.push(proposal);
+          return handle(req);
+        }
+        captured[timing] = proposal;
+        if (timing === 'before') throw new Error('Interrupted before the first vote');
+        try {
+          if (timing === 'suspend-first') {
+            await expectSuspensionPriority(platform, proposal);
+            await suspendAccount(platform, other);
+          }
+          const reply = await handle(req);
+          if (timing === 'save-first') await suspendAccount(platform, owner);
+          if (timing !== 'after') return reply;
+        } catch (error) {
+          hookFailure = error;
+          throw error;
+        }
+        throw new Error('Lost decision reply');
+      }),
+    );
+    bindMainAuthority(main, authority);
+    const context = { app: buildApp(main) };
+    const path = '/v1/progressSessions/' + saved.id;
+    const firstKey = key();
+    const save = (amount = '7') =>
+      request('owner', 'POST', path + ':record', { revision: 1, amount }, firstKey, context);
+    const read = () => request('owner', 'GET', path, undefined, undefined, context);
+    const recovery = () => mainReconciliation(main, connectMainAuthority(config, handle));
+    const settle = () => recovery().settle(deadline(), true);
+    const acknowledge = () => recovery().acknowledge(deadline());
+    const retry = connectMainAuthority(config, handle);
+    const prepared = async () =>
+      (await db.admin.query('SELECT gid FROM pg_prepared_xacts WHERE database=current_database() ORDER BY gid')).rows;
+    const receipts = async ({ ticket, identity, operation }: MainProposal, header: string) => {
+      const candidates = receiptKeyCandidates(
+        testReceiptKeys(),
+        operation,
+        { kind: 'account', id: identity.accountId },
+        idempotencyKeyOf(header),
+      );
+      const result = await db.admin.query(
+        `SELECT transaction_id FROM core.receipt
+         WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+           AND command_kind=$3 AND idempotency_key=ANY($4::text[])`,
+        [ticket.partition, identity.accountId, operation, candidates],
+      );
+      return result.rows;
+    };
+
+    // The local opening remains active throughout. Neither it nor an
+    // earlier positive response can cover a private outage or revocation.
+    expectStatus(await read(), 200);
+    unavailable = true;
+    expectStatus(await read(), 503);
+    expectStatus(await save(), 503);
+    unavailable = false;
+    await platform.query(
+      `UPDATE access.resource_grant SET valid=tstzrange(NULL, clock_timestamp(), '[)')
+       WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action='gate:reading_progress'`,
+      [GLOBAL_CONTEXT, owner],
+    );
+    expect((await read()).body.code).toBe('platform_closed');
+    expect((await save()).body.code).toBe('platform_closed');
+    await platform.query(
+      `UPDATE access.resource_grant SET valid='(,)'::tstzrange
+       WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action='gate:reading_progress'`,
+      [GLOBAL_CONTEXT, owner],
+    );
+    const unsupported = await request(
+      'owner',
+      'POST',
+      '/v1/subjects',
+      {
+        type: PROGRESS_TEST_TYPE,
+        labels: { en: 'Outside Main v1' },
+      },
+      key(),
+      context,
+    );
+    expect(unsupported.body.code).toBe('platform_closed');
+    expect(await prepared()).toEqual([]);
+    interrupt = 'before';
+    const interrupted = await save();
+    expectStatus(interrupted, 500);
+    expect(interrupted.body.effect_status).toBe('unknown');
+    const canceled = captured.before!;
+    expect(await prepared()).toEqual([{ gid: preparedName(canceled.ticket) }]);
+    expect(await decisions(platform, canceled)).toEqual([]);
+    expect(await settle()).toBe(true);
+    expect(await settle()).toBe(false);
+    expect(await decisions(platform, canceled)).toEqual([{ outcome: 'cancel', pending_actor: null }]);
+    expect(await retry.decide(canceled, deadline())).toBe('cancel');
+
+    // Authentication sees a live assignment only on the native issuer.
+    // Its existence never authorizes a delegated progress save.
+    const assignment = { route: accountRoute, principal_id: other, request_id: newId(accountRoute), authn_epoch: 1 };
+    await createAssignment.run(platform, {
+      ...assignment,
+      transaction_id: Bun.randomUUIDv7(),
+      actor_id: owner,
+      valid: '(,)',
+    });
+    const delegated = { ...canceled.identity, requestedBy: `urn:rezics:request:${other}:${assignment.request_id}` };
+    expect(await retry.current(delegated, false, deadline())).toBe('allow');
+    expect(await retry.current(delegated, true, deadline())).toBe('deny');
+    await revokeAssignment.run(platform, { ...assignment, at: new Date().toISOString() });
+    expect(await retry.current(delegated, false, deadline())).toBe('deny');
+    expect(await acknowledge()).toBe(false);
+    expect(await receipts(canceled, firstKey)).toEqual([]);
+    await expectScalarEffects(saved.id, null, []);
+
+    interrupt = 'after';
+    const lost = await save();
+    expectStatus(lost, 500);
+    expect(lost.body.effect_status).toBe('unknown');
+    const committed = captured.after!;
+    expect(committed.ticket.attemptId).not.toBe(canceled.ticket.attemptId);
+    expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: owner }]);
+    expect(await prepared()).toEqual([{ gid: preparedName(committed.ticket) }]);
+    expect(await receipts(committed, firstKey)).toEqual([]);
+    await expectScalarEffects(saved.id, null, []);
+    for (const blocked of [
+      await read(),
+      await request('owner', 'POST', path + ':record', { revision: 1, amount: '8' }, key(), context),
+    ]) {
+      expectStatus(blocked, 503);
+      expect(blocked.body.code).toBe('transaction_retry_exhausted');
+      expect(blocked.body.progressSession).toBeUndefined();
+    }
+
+    expect(await settle()).toBe(true);
+    expect(await settle()).toBe(false);
+    expect(await prepared()).toEqual([]);
+    await expectScalarEffects(saved.id, '7', [committed]);
+    expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: owner }]);
+    expect(await acknowledge()).toBe(true);
+    expect(await acknowledge()).toBe(false);
+    await retry.delivered(committed.ticket, deadline());
+    expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: null }]);
+    // A different, internally consistent binding cannot borrow a prior attempt's decision.
+    const effects = Buffer.alloc(32, 42).toString('base64url');
+    const ticket = mainTicket(committed.ticket.attemptId, committed.identity, committed.operation, effects);
+    await expect(retry.decide({ ...committed, ticket, effects }, deadline())).rejects.toMatchObject({
+      reason: 'overloaded',
+    });
+    const replay = await save();
+    expectStatus(replay, 200);
+    expect(replay.body.progressSession).toMatchObject({ id: saved.id, revision: 2, amount: '7' });
+    const conflict = await save('8');
+    expectStatus(conflict, 422);
+    expect(conflict.body.code).toBe('idempotency_conflict');
+    expect(await receipts(committed, firstKey)).toEqual([{ transaction_id: committed.ticket.attemptId }]);
+    await expectScalarEffects(saved.id, '7', [committed]);
+
+    // Platform commits, then suspends before Main receives its vote. The
+    // original effect must land, but disclosure and receipt replay are fresh.
+    interrupt = 'save-first';
+    const nextKey = key();
+    const next = () => request('owner', 'POST', path + ':record', { revision: 2, amount: '9' }, nextKey, context);
+    const applied = await next();
+    if (hookFailure) throw hookFailure;
+    expectStatus(applied, 401);
+    expect(applied.body.effect_status).toBe('applied');
+    const winner = captured['save-first']!;
+    expect(await receipts(winner, nextKey)).toEqual([{ transaction_id: winner.ticket.attemptId }]);
+    expect(await decisions(platform, winner)).toEqual([{ outcome: 'commit', pending_actor: owner }]);
+    expect(await acknowledge()).toBe(true);
+    expect(await retry.resolve(winner.ticket, deadline())).toBe('commit');
+    for (const refused of [applied, await read(), await next(), await save()]) {
+      expectStatus(refused, 401);
+      expect(refused.body.code).toBe('invalid_credentials');
+      expect(refused.body.progressSession).toBeUndefined();
+    }
+    await expectScalarEffects(saved.id, '9', [committed, winner]);
+
+    interrupt = 'suspend-first';
+    const deniedKey = key();
+    const attempt = () =>
+      request(
+        'other',
+        'POST',
+        '/v1/progressSessions/' + denied.id + ':record',
+        { revision: 1, amount: '5' },
+        deniedKey,
+        context,
+      );
+    const refused = await attempt();
+    if (hookFailure) throw hookFailure;
+    expectStatus(refused, 401);
+    expect(refused.body.effect_status).toBe('not_applied');
+    const loser = captured['suspend-first']!;
+    expect(await decisions(platform, loser)).toEqual([{ outcome: 'deny', pending_actor: null }]);
+    expect(await prepared()).toEqual([]);
+    expect(await acknowledge()).toBe(false);
+    expect(await receipts(loser, deniedKey)).toEqual([]);
+    expectStatus(await attempt(), 401);
+    expect(unexpected).toEqual([]);
+    await expectScalarEffects(denied.id, null, []);
+    const local = await db.admin.query(
+      'SELECT state FROM access.account WHERE route=$1 AND account_id=ANY($2::uuid[])',
+      [accountRoute, [owner, other]],
+    );
+    expect(local.rows).toEqual([{ state: 'active' }, { state: 'active' }]);
+  } finally {
+    bindLibraryDomain(original);
+    // A failed assertion can leave one prepared transaction. PostgreSQL
+    // cannot drop its database until that transaction has been settled.
+    await closeDatabaseResources(
+      () => mainReconciliation(db.admin, provider).settle(deadline(), true),
+      () => mainReconciliation(db.admin, provider).acknowledge(deadline()),
+      () => main.end(),
+      () => platform.end(),
+      () => fixture.close(),
+    );
+  }
+}, 120_000);

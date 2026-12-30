@@ -2,6 +2,7 @@ import { decodeLibraryProfilePin, sameLibraryProfilePin } from './profile-pin.ts
 import { applyJournalPatch, sameJournalValues, recordedProgressValues } from '@rezics/progress';
 import type { Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
+import { checkMainRead } from '../command/command.ts';
 import { readAccount, deadlineClient, within } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import {
@@ -661,7 +662,8 @@ export function createSessionCommands(config: Dependencies) {
   ): Promise<T> {
     const owner = account(actor, action);
     const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
-    return consumeSessionWork('snapshot', sessionSnapshotWork(owner.accountId), () =>
+    await checkMainRead(pool, owner, deadline, true);
+    const result = await consumeSessionWork('snapshot', sessionSnapshotWork(owner.accountId), () =>
       withBoundedReadOnlyTransaction(
         pool,
         deadline,
@@ -672,6 +674,8 @@ export function createSessionCommands(config: Dependencies) {
         boundedSessionReadOptions(),
       ),
     );
+    await checkMainRead(pool, owner, deadline, true);
+    return result;
   }
 
   const readSession = (actor: Actor, sessionId: string) => {

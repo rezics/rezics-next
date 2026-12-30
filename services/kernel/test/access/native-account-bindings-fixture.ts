@@ -49,6 +49,7 @@ export async function nativeFixture(
     database: { url: string; container?: string; close(): void | Promise<void> };
     privateKey: JWK & { kid: string };
     actions?: ReadonlyMap<string, { anonymous: boolean }>;
+    vaultSessionSecret?: string;
   },
 ) {
   configureTestReceiptKeys(pool);
@@ -110,6 +111,10 @@ export async function nativeFixture(
       audience: 'https://ordinary.api.test',
       secret: 'ordinary-native-persistent-auth-secret-32-bytes',
       signing: { activeKid: privateKey!.kid, privateKeys: [privateKey!] },
+      ...(existing?.vaultSessionSecret && {
+        vaultSessionSecret: existing.vaultSessionSecret,
+        installedWebClients: { vault: true, website: false },
+      }),
       trustedAccess: bindings.trustedAccess,
       access: bindings.workflowPorts,
       accountOperations: bindings.accountOperations,

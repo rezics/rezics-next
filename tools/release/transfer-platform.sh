@@ -12,12 +12,24 @@ psqlq() { psql -XqAt -v ON_ERROR_STOP=1 -d "$1" "${@:2}"; }
 [[ $(psqlq postgres -c "SELECT count(*) FROM pg_database WHERE datname IN ('kernel','platform') AND datconnlimit=0") == 2 ]]
 [[ $(psqlq postgres -c "SELECT count(*) FROM pg_stat_activity WHERE datname IN ('kernel','platform') AND backend_type='client backend'") == 0 ]]
 [[ $(psqlq platform -c "SELECT count(*) FROM platform_control.installation WHERE singleton AND transferred_at IS NULL") == 1 ]]
-[[ $(psqlq platform -c 'SELECT NOT EXISTS(SELECT FROM access.account) AND NOT EXISTS(SELECT FROM core.receipt)') == t ]]
+[[ $(psqlq postgres -c "SELECT NOT EXISTS(SELECT FROM pg_prepared_xacts
+ WHERE database IN ('kernel','platform') AND gid LIKE 'rzmain1:%')") == t ]]
+[[ $(psqlq platform -c 'SELECT NOT EXISTS(SELECT FROM access.account)
+ AND NOT EXISTS(SELECT FROM access.main_authority_decision)
+ AND NOT EXISTS(SELECT FROM access.main_erasure_evidence)
+ AND EXISTS(SELECT FROM access.main_erasure_receiving WHERE partition_no=0 AND NOT singleton)
+ AND NOT EXISTS(SELECT FROM core.receipt)') == t ]]
 [[ $(psqlq kernel -c "SELECT count(*) FROM semantic.context WHERE kind <> 'global'") == 0 ]]
 [[ $(psqlq kernel -c "SELECT count(*) FROM access.governance_bootstrap") == 1 ]]
 # Never discard unsettled Main work or an agent identity reversal.
 [[ $(psqlq kernel -c 'SELECT NOT EXISTS(SELECT FROM access.agent_identity_recovery)
  AND NOT EXISTS(SELECT FROM access.agent_identity_reversal_settlement)
+ AND NOT EXISTS(SELECT FROM access.main_authority_decision)
+ AND NOT EXISTS(SELECT FROM access.main_authority_delivery)
+ AND NOT EXISTS(SELECT FROM access.main_erasure_dispatch)
+ AND NOT EXISTS(SELECT FROM access.main_erasure_receiving)
+ AND NOT EXISTS(SELECT FROM access.main_erasure_evidence)
+ AND NOT EXISTS(SELECT FROM access.main_lifecycle_checkpoint)
  AND NOT EXISTS(SELECT FROM core.agent_identity_recovery_inventory)
  AND NOT EXISTS(SELECT FROM core.subject_subscription_v1)
  AND NOT EXISTS(SELECT FROM core.subject_cleanup_v1)
@@ -26,14 +38,15 @@ psqlq() { psql -XqAt -v ON_ERROR_STOP=1 -d "$1" "${@:2}"; }
 
 # Compare column names and types before generating any COPY statement. The one legacy
 # recovery table has three extra Main columns and was required to be empty above.
+# Keep the Platform-only enrollment lock in its initial, disabled state.
 catalog="SELECT table_schema||'.'||table_name, string_agg(column_name,',' ORDER BY column_name),
  string_agg(udt_name,',' ORDER BY column_name)
  FROM information_schema.columns c JOIN pg_tables t ON c.table_schema=t.schemaname AND c.table_name=t.tablename
  WHERE table_schema IN ('access','core','editorial','application_data')
- AND is_generated = 'NEVER' AND table_name <> 'agent_identity_recovery' GROUP BY 1 ORDER BY 1"
+ AND is_generated = 'NEVER' AND table_name NOT IN ('agent_identity_recovery','main_erasure_receiving') GROUP BY 1 ORDER BY 1"
 psqlq kernel -c "$catalog" > original
 psqlq platform -c "$catalog" > expected
-grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.agent_identity_reversal_settlement)\|' original > selected
+grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.(agent_identity_reversal_settlement|main_authority_delivery|main_erasure_dispatch|main_lifecycle_checkpoint))\|' original > selected
 cmp -s expected selected || { echo 'Unexpected platform schema, transfer refused' >&2; exit 1; }
 printf '%s\n' 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' > capture
 printf '%s\n' 'BEGIN;' 'LOCK TABLE platform_control.installation IN ACCESS EXCLUSIVE MODE;' \
