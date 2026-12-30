@@ -20,7 +20,7 @@ import {
   createOrganizationMembershipPageAccess,
   type OrganizationMembershipPageAccess,
 } from './organization-membership-page-source.ts';
-import { createAuthHistoryProofBindings } from './shared-history-auth.ts';
+import { createAuthHistoryProofBindings, verifyPublishedAuthReceivingClosure } from './shared-history-auth.ts';
 import { accessClock, installAccessClock } from './access-clock.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import type {
@@ -452,8 +452,19 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
       readAssignment(pool, requestedBy, assignedActorId, accessClock(access)),
   };
   bindAuthErasureAcknowledgement(trustedAccess, {
-    acknowledgeAccountErasure: (accountId, outcome) =>
-      acknowledgeErasure({ pool }, { accountId, participant: 'auth', outcome }).then(() => undefined),
+    async acknowledgeAccountErasure(publication, outcome, deadline) {
+      await acknowledgeErasure(
+        {
+          pool,
+          deadline,
+          async verify(tx) {
+            if (!(await verifyPublishedAuthReceivingClosure(tx, publication)))
+              throw new Error('Auth receiving evidence changed before acknowledgement');
+          },
+        },
+        { accountId: publication.source.accountId, participant: 'auth', outcome },
+      );
+    },
   });
   const workflowPorts: AccountWorkflowPorts<LifecycleRequest> = authWorkflowBoundary({
     readOriginalLifecycleResult: (input: OriginalLifecycleRequest) =>

@@ -110,12 +110,14 @@ if (import.meta.main) {
         const main = createPool(DATABASE_URL, { max: CONCURRENCY, connectionTimeoutMillis: DEADLINE_MS });
         mainPool = main;
         const { platformMainAuthority, verifyPlatformDecisions } = await import('./access/main-authority.ts');
+        const { readMainAuthClosure } = await import('./access/main-auth-closure.ts');
         const { readMainLifecycle } = await import('./access/main-lifecycle.ts');
         const { receiveMainErasureEvidence, enableMainErasureReceiving } = await import('./access/main-erasure.ts');
         await verifyPlatformDecisions(main, Date.now() + DEADLINE_MS);
         await enableMainErasureReceiving(main, Date.now() + DEADLINE_MS);
         service = {
           ...platformMainAuthority(main),
+          authClosure: (request, deadline) => readMainAuthClosure(main, request, deadline),
           lifecycle: (request, deadline) => readMainLifecycle(main, request, deadline),
           erasure: (evidence, deadline) => receiveMainErasureEvidence(main, evidence, deadline),
         };

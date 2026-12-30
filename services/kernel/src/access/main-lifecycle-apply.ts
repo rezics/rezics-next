@@ -27,6 +27,7 @@ import project from './main-lifecycle-project.sql';
 import received from './main-lifecycle-received.sql';
 import tombstone from './main-lifecycle-tombstone.sql';
 import erasure from './lifecycle-erasure.sql';
+import queueAuth from './main-auth-closure-enqueue.sql';
 
 async function installed(client: CommandTransaction, row: MainLifecyclePage['rows'][number]) {
   const original = row.erasure;
@@ -158,6 +159,7 @@ export async function receiveMainLifecycle(pool: Pool, partition: number, read: 
           // fence is ambiguous. Never acknowledge such a checkpoint.
           await tx.query('SET CONSTRAINTS access.auth_erasure_producer IMMEDIATE');
           if (!(await installed(tx, row))) throw new CommandUnavailableError('fenced', partition);
+          await queueAuth.run(tx, { route: original.route, account_id: accountId });
           if (kind !== 'organization') continue;
         }
         events.push({ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } });

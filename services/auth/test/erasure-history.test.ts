@@ -5,6 +5,7 @@ import type { AuthErasureSource } from '@rezics/auth-contract';
 import { nativeFixture, password, scopes } from './support/erasure-native.ts';
 import { COPY_TABLES, copiesAbsent, createCopyWriter, eraseCopy } from '../src/erasure-copy.ts';
 import { erasureHistoryPage, publishErasureProofs } from '../src/erasure-history.ts';
+import { authErasureAcknowledgement, type AuthErasureAcknowledgement } from '../src/kernel-access.ts';
 import { nativeErasurePage, startNativeErasure } from '../src/erasure-native.ts';
 import { randomUUID } from 'node:crypto';
 import { failNativeQueries } from './support/erasure-native.ts';
@@ -17,6 +18,112 @@ async function eventually(probe: () => Promise<boolean>, timeout = 30_000) {
   while (!(await probe())) {
     if (Date.now() >= until) throw new Error('Auth shared-copy progress did not finish');
     await Bun.sleep(100);
+  }
+}
+
+/** Continue the same native deletion after the independently published copy
+ * proof. Neither the workflow nor its deleted payload can drive this retry. */
+async function retryAuthReceipt(f: Awaited<ReturnType<typeof nativeFixture>>, id: string, accountId: string) {
+  const ports = f.bindings.trustedAccess;
+  const access = authErasureAcknowledgement(ports)!;
+  const original = access.acknowledgeAccountErasure;
+  type Attempt = Parameters<AuthErasureAcknowledgement['acknowledgeAccountErasure']>;
+  let first: Attempt | undefined;
+  let lost: Attempt | undefined;
+  let stage: 'before' | 'after' | 'retry' = 'before';
+  const deadline = () => Date.now() + 5000;
+  const marker = async () =>
+    (
+      await f.pool.query<{ revision: string | null }>(
+        'SELECT acknowledged_control_revision AS revision FROM auth_erasure WHERE id=$1',
+        [id],
+      )
+    ).rows[0]!.revision;
+  const outcomes = async () =>
+    (
+      await f.kernel.query(
+        "SELECT outcome FROM access.erasure_acknowledgement WHERE account_id=$1 AND participant='auth'",
+        [accountId],
+      )
+    ).rows;
+  expect(await marker()).toBeNull();
+  expect(await outcomes()).toEqual([]);
+  const { installRestoreReceiving, installRestoreCustody } =
+    await import('../../kernel/src/access/restore-receiving.ts');
+  for (const name of ['stamp', 'receiving'])
+    await f.kernel.query(await Bun.file(new URL(`../../kernel/scripts/restore/${name}.sql`, import.meta.url)).text());
+  const accessIncarnation = (await f.kernel.query<{ id: string }>('SELECT access.auth_restore_incarnation() AS id'))
+    .rows[0]!.id;
+  const partition = Math.floor(f.routeOf(accountId)! / 16);
+  await f.kernel.query('SELECT access.initialize_auth_erasure_partition($1)', [partition]);
+  const barrier = (await ports.readAuthErasureBarrier!(accountId))!;
+  async function install(generation: string) {
+    expect(
+      await ports.invalidateAuthReceivingClosure!({ partition, restoreGeneration: generation, deadline: deadline() }),
+    ).toBe(true);
+    expect(
+      await installRestoreReceiving(f.kernel, {
+        partition,
+        generation,
+        databaseIdentity: 'native-auth',
+        receivingIncarnation: generation,
+        ownerInstallation: 'a'.repeat(64),
+        writerFence: 'b'.repeat(64),
+        accessIncarnation,
+        deadline: deadline(),
+      }),
+    ).toBe(true);
+    const control = await ports.registerAuthReceivingClosure!({ barrier, deadline: deadline() });
+    if (control.state !== 'bound') throw new Error('Missing native receiving control');
+    expect(
+      await installRestoreCustody(f.kernel, {
+        barrier,
+        binding: control.binding,
+        accessIncarnation,
+        physicalClosure: 'c'.repeat(64),
+        receivingClosure: 'd'.repeat(64),
+        deadline: deadline(),
+      }),
+    ).toBe(true);
+    return control.binding.controlRevision;
+  }
+  access.acknowledgeAccountErasure = async (...attempt) => {
+    const mode = stage;
+    if (mode === 'before') {
+      first = attempt;
+      throw new Error('Interrupted before Auth acknowledgement');
+    }
+    await original(...attempt);
+    if (mode === 'after') {
+      lost = attempt;
+      throw new Error('Lost committed Auth acknowledgement');
+    }
+  };
+  try {
+    await install(randomUUID());
+    await eventually(async () => !!first);
+    const [publication, outcome] = first!;
+    expect(publication.nativeObligationId).toBe(id);
+    expect(outcome).toBe('erased');
+    await expect(original({ ...publication, closureReceiptId: randomUUID() }, outcome, deadline())).rejects.toThrow();
+    await expect(
+      original({ ...publication, source: { ...publication.source, receiptId: randomUUID() } }, outcome, deadline()),
+    ).rejects.toThrow();
+    const revision = await install(randomUUID());
+    expect(revision).not.toBe(publication.binding.controlRevision);
+    await expect(original(publication, outcome, deadline())).rejects.toThrow();
+    expect(await outcomes()).toEqual([]);
+    stage = 'after';
+    await eventually(async () => !!lost);
+    expect(lost![0].binding.controlRevision).toBe(revision);
+    expect(await outcomes()).toEqual([{ outcome: 'erased' }]);
+    expect(await marker()).toBeNull();
+    await f.restart();
+    stage = 'retry';
+    await eventually(async () => (await marker()) === revision);
+    expect(await outcomes()).toEqual([{ outcome: 'erased' }]);
+  } finally {
+    access.acknowledgeAccountErasure = original;
   }
 }
 
@@ -192,6 +299,7 @@ test('real default deletion transfers only its discharged native source, then er
       ).rows,
     ).toEqual([{ phase: 'copies-erased' }, { phase: 'native-consumed' }]);
     expect(completionAttempts).toBeGreaterThanOrEqual(3);
+    await retryAuthReceipt(f, accepted.id, victim.accountId);
     const sdk = await DBOSClient.create({
       systemDatabaseUrl: f.fixture.url,
       systemDatabaseSchemaName: 'auth_dbos',

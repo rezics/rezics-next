@@ -2,6 +2,15 @@ import { expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
 import { migratePlatform } from '../../scripts/migrations.ts';
+import { advanceMainAuthClosure, readMainAuthClosure } from '../../src/access/main-auth-closure.ts';
+import { installRestoreCustody, installRestoreReceiving } from '../../src/access/restore-receiving.ts';
+import {
+  AUTH_RECEIVING_CLOSURE_NATIVE_GUARD,
+  createAuthHistoryProofBindings,
+  readAuthHistoryCompletion,
+  readAuthNativeConsumption,
+  readHistoricalAuthHistoryCompletion,
+} from '../../src/access/shared-history-auth.ts';
 import { platformMainAuthority } from '../../src/access/main-authority.ts';
 import {
   advanceMainErasure,
@@ -73,6 +82,163 @@ test('private erasure decoding requires every Main owner and the original retent
   expect(parseMainErasureEvidence({ ...input, revision: '0' })).toBeNull();
 });
 
+async function transferAuth(
+  platform: Pool,
+  main: Pool,
+  accountId: string,
+  receiptId: string,
+  secret: string,
+  handler: ReturnType<typeof mainAuthorityHandler>,
+) {
+  const partition = partitionOf(route);
+  const generation = crypto.randomUUID();
+  const barrier = { accountId, version: 1, at };
+  const source = { ...barrier, receiptId, continuationId: newId(route) };
+  const root = { ...barrier, route, receiptId, minimumAuthnEpoch: '2' };
+  const config = { origin: 'http://platform.test', secret };
+  const { authClosure } = connectMainAuthority(config, handler);
+  const advance = (read = authClosure) => advanceMainAuthClosure(main, read, deadline());
+  const retry = async (read = authClosure) => {
+    const due = await main.query(
+      'UPDATE access.main_auth_closure_retry SET next_attempt=statement_timestamp() WHERE route=$1 AND account_id=$2',
+      [route, accountId],
+    );
+    expect(due.rowCount).toBe(1);
+    return advance(read);
+  };
+  // One projection schedules the transfer before any owner can acknowledge.
+  // A fresh Source is initialized but cannot supply a physical binding.
+  expect(await advance()).toBe(true);
+  expect(await readAuthNativeConsumption(main, source)).toBe(false);
+  const custody = { physicalClosure: 'c'.repeat(64), receivingClosure: 'd'.repeat(64) };
+  async function control(pool: Pool) {
+    await pool.query(await Bun.file(new URL('../../scripts/restore/stamp.sql', import.meta.url)).text());
+    await pool.query(await Bun.file(new URL('../../scripts/restore/receiving.sql', import.meta.url)).text());
+    const accessIncarnation = (await pool.query('SELECT access.auth_restore_incarnation() AS id')).rows[0].id;
+    if (pool === platform) await pool.query('SELECT access.initialize_auth_erasure_partition($1)', [partition]);
+    const ports = createAuthHistoryProofBindings(pool);
+    if (pool === main)
+      await ports.invalidateAuthReceivingClosure({
+        partition,
+        restoreGeneration: crypto.randomUUID(),
+        deadline: deadline(),
+      });
+    await ports.invalidateAuthReceivingClosure({ partition, restoreGeneration: generation, deadline: deadline() });
+    expect(
+      await installRestoreReceiving(pool, {
+        partition,
+        accessIncarnation,
+        generation,
+        receivingIncarnation: generation,
+        databaseIdentity: 'split-auth',
+        ownerInstallation: 'a'.repeat(64),
+        writerFence: 'b'.repeat(64),
+        deadline: deadline(),
+      }),
+    ).toBe(true);
+    const registration = await ports.registerAuthReceivingClosure({ barrier, deadline: deadline() });
+    if (registration.state !== 'bound') throw new Error('Expected control');
+    const binding = registration.binding;
+    return {
+      binding,
+      install: () =>
+        installRestoreCustody(pool, { ...custody, accessIncarnation, binding, barrier, deadline: deadline() }),
+    };
+  }
+  const origin = await control(platform);
+  const target = await control(main);
+  expect(origin.binding.sourceGeneration).not.toBe(target.binding.sourceGeneration);
+  expect(origin.binding.controlRevision).not.toBe(target.binding.controlRevision);
+  expect(await authClosure(root, deadline())).toBeNull();
+  // Start at the Auth producer's immutable native-consumed phase. Neither
+  // store can install the independent Main custody before this transfer.
+  await platform.query(
+    `INSERT INTO access.auth_history_proof(route,account_id,phase,version,at,continuation_id,receipt_id)
+     VALUES($1,$2,'native-consumed',$3,$4,$5,$6)`,
+    [route, accountId, barrier.version, at, source.continuationId, receiptId],
+  );
+  expect(await target.install()).toBe(false);
+  const denied = connectMainAuthority({ ...config, secret: randomBytes(32).toString('base64url') }, handler);
+  await expect(denied.authClosure(root, deadline())).rejects.toThrow();
+  expect(await authClosure({ ...root, at: at.replace('123456', '123455') }, deadline())).toBeNull();
+  expect(await authClosure({ ...root, minimumAuthnEpoch: '3' }, deadline())).toBeNull();
+  expect(await authClosure({ ...root, receiptId: newId(route) }, deadline())).toBeNull();
+  await retry(async (request, end) => {
+    const report = await authClosure(request, end);
+    if (!report) throw new Error('Expected initial consumption');
+    return { ...report, receiver: { ...report.receiver, writerFence: 'e'.repeat(64) } };
+  });
+  expect(await readAuthNativeConsumption(main, source)).toBe(false);
+  await retry();
+  expect(await readAuthNativeConsumption(main, source)).toBe(true);
+  expect(await readHistoricalAuthHistoryCompletion(main, barrier)).toBe(false);
+
+  expect(await origin.install()).toBe(true);
+  const closureReceiptId = crypto.randomUUID();
+  const nativeObligationId = '9007199254740993';
+  const producer = createAuthHistoryProofBindings(platform, () => ({
+    async readClosure() {
+      return {
+        format: AUTH_RECEIVING_CLOSURE_NATIVE_GUARD,
+        source,
+        binding: origin.binding,
+        nativeObligationId,
+        closureReceiptId,
+      };
+    },
+  }));
+  await producer.recordAuthHistoryCompletion(barrier);
+  expect((await authClosure(root, deadline()))?.closure).toBeNull();
+  expect(await producer.publishAuthReceivingClosure({ barrier, nativeObligationId, deadline: deadline() })).toBe(true);
+  await retry();
+  expect(await readHistoricalAuthHistoryCompletion(main, barrier)).toBe(false);
+  expect(await target.install()).toBe(true);
+  const lost = connectMainAuthority(config, async (request) => {
+    const response = await handler(request);
+    await response.body?.cancel();
+    throw new Error('Lost Platform response');
+  });
+  await expect(retry(lost.authClosure)).rejects.toThrow();
+  expect(await readAuthHistoryCompletion(main, barrier)).toBe(false);
+  // A new claimant during the released network request prevents the older
+  // attempt from committing either its seal or its queue deletion.
+  await expect(
+    retry(async (request, end) => {
+      const result = await authClosure(request, end);
+      await main.query(
+        'UPDATE access.main_auth_closure_retry SET token=gen_random_uuid() WHERE route=$1 AND account_id=$2',
+        [route, accountId],
+      );
+      return result;
+    }),
+  ).rejects.toThrow('Main Auth retry replaced');
+  expect(await readHistoricalAuthHistoryCompletion(main, barrier)).toBe(false);
+  await retry();
+  expect(await readAuthHistoryCompletion(main, barrier)).toBe(true);
+  expect(await readHistoricalAuthHistoryCompletion(main, barrier)).toBe(true);
+  expect(await advance()).toBe(false);
+  const sealed = await main.query(
+    `SELECT control_revision, native_obligation_id, closure_receipt_id FROM access.auth_receiving_closure
+     WHERE route=$1 AND account_id=$2`,
+    [route, accountId],
+  );
+  expect(sealed.rows).toEqual([
+    {
+      control_revision: target.binding.controlRevision,
+      native_obligation_id: nativeObligationId,
+      closure_receipt_id: closureReceiptId,
+    },
+  ]);
+  expect(
+    (
+      await main.query('SELECT 1 FROM access.erasure_acknowledgement WHERE route=$1 AND account_id=$2', [
+        route,
+        accountId,
+      ])
+    ).rowCount,
+  ).toBe(0);
+}
+
 async function exercise(platform: Pool, main: Pool) {
   const accountId = newId(route);
   const receiptId = newId(route);
@@ -80,6 +246,7 @@ async function exercise(platform: Pool, main: Pool) {
   const secret = randomBytes(32).toString('base64url');
   const handler = mainAuthorityHandler(secret, {
     ...platformMainAuthority(platform),
+    authClosure: (request, end) => readMainAuthClosure(platform, request, end),
     lifecycle: (request, end) => readMainLifecycle(platform, request, end),
     erasure: (evidence, end) => receiveMainErasureEvidence(platform, evidence, end),
   });
@@ -165,6 +332,7 @@ async function exercise(platform: Pool, main: Pool) {
   // No local owner has run, including shared History. No sender can infer none.
   expect(await readMainErasureEvidence(main, initial, deadline())).toBeNull();
   expect(await advanceMainErasure(main, client.erasure, deadline())).toBe('idle');
+  await transferAuth(platform, main, accountId, receiptId, secret, handler);
   const attemptCompletion = () =>
     platform.query('UPDATE access.erasure SET completed_at=now() WHERE route=$1 AND account_id=$2', [route, accountId]);
   await expect(attemptCompletion()).rejects.toThrow('Main erasure evidence pending');
@@ -201,7 +369,7 @@ async function exercise(platform: Pool, main: Pool) {
   expect(local.rows).toEqual([{ completed_at: null, participant: null }]);
 }
 
-test('Platform binds Main evidence to the original barrier and rejects stale deliveries after a late copy', async () => {
+test('Main retries Auth transfer under independent custody and Platform rejects stale erasure evidence', async () => {
   const empty = new URL(process.env.DATABASE_URL!);
   empty.pathname = '/template0';
   const issuer = await openIsolatedDatabase(empty);

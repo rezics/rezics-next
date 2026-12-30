@@ -134,7 +134,6 @@ export { createAuthDeployment, authDeploymentConfiguration, websiteDeploymentSco
 export type { AuthDeploymentOptions, AuthDeploymentConfiguration, AuthWebsiteDeployment } from './deployment.ts';
 export {
   bindAuthErasureAcknowledgement,
-  authErasureAcknowledgement,
   bindAuthDeletionHandleRead,
   authDeletionHandleRead,
   normalizeDeletionConfirmation,

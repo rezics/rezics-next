@@ -121,6 +121,19 @@ A repeated barrier cannot recreate a retired receipt. The only historical omissi
 proved complete before permanent enrollment with no unresolved late item, no remaining original
 receipt and no Main footprint. Its checkpoint advances without writing an identity.
 
+Main also queues [Auth transfer](../kernel/src/access/main-auth-closure-dispatch.ts) in the tombstone
+transaction, before shared history can acknowledge. Each worker step claims one indexed due account
+for five seconds and initializes at most one native Source page of 48 obligations. It releases the
+Main connection before the authenticated Platform read. Both stores must have independent active
+controls for the same Auth installation. Main checks its own Source, control revision, original
+receipt, floor, version and timestamp again under lock. It can record the original native consumption
+first so the operator can establish signed custody separately on both stores.
+
+Main seals the local receipt only after Platform supplies both current closure and copy completion
+and Main verifies its own matching custody. The seal and removal of the claimed retry commit together.
+A lost response or missing proof leaves the account due again. A replaced claim cannot retire newer
+work. The worker leaves installations to the operator and issues no participant acknowledgement.
+
 [Main evidence](../kernel/src/access/main-erasure.ts) identifies the exact barrier and all nine
 Main participants, including Main shared history. A positive observation requires the complete
 effects frontier and no earlier open locator or unresolved late item. Subsequent late work sends a

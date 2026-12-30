@@ -4,6 +4,19 @@
 -- Resolve SQL function bodies after their tables and peer routines are installed.
 SET LOCAL check_function_bodies = false;
 
+-- The native Auth source transfer must run before Main's shared-history ACK.
+-- Only the Main lifecycle projection creates a retry, never a combined store.
+CREATE TABLE access.main_auth_closure_retry (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    token uuid DEFAULT gen_random_uuid() NOT NULL,
+    next_attempt timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    PRIMARY KEY (route, account_id),
+    FOREIGN KEY (route, account_id) REFERENCES access.auth_erasure_obligation (route, account_id)
+);
+
+CREATE INDEX main_auth_closure_due ON access.main_auth_closure_retry (next_attempt, route, account_id);
+
 -- Main erasure delivery. Only the nine Main owners can open this queue.
 -- Both the coordinator and acknowledgement already lock the same barrier.
 -- A new retention resolution replaces the token even during a delivery.

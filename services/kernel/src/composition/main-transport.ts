@@ -1,3 +1,8 @@
+import {
+  parseMainAuthClosure,
+  parseMainAuthClosureRequest,
+  type MainAuthClosureReader,
+} from '../access/main-auth-closure-contract.ts';
 import { parseMainErasureEvidence, type MainErasureSender } from '../access/main-erasure-contract.ts';
 import { timingSafeEqual } from 'node:crypto';
 import { parseBoundedBody } from '../http/body.ts';
@@ -28,7 +33,11 @@ const replyBytes = 32768;
 const concurrency = 8;
 const timeout = 2000;
 
-export type MainService = MainAuthority & { lifecycle: MainLifecycleReader; erasure: MainErasureSender };
+export type MainService = MainAuthority & {
+  lifecycle: MainLifecycleReader;
+  erasure: MainErasureSender;
+  authClosure: MainAuthClosureReader;
+};
 
 export function validMainSecret(value: string | undefined): value is string {
   return !!value && value.length === 43 && Buffer.from(value, 'base64url').toString('base64url') === value;
@@ -77,6 +86,11 @@ export function mainAuthorityHandler(secret: string | undefined, service: MainSe
           if (!isMainTicket(input)) return empty(400);
           await service.delivered(input, deadline);
           return reply(true);
+        case 'authClosure': {
+          const root = parseMainAuthClosureRequest(input);
+          if (!root) return empty(400);
+          return reply(await service.authClosure(root, deadline));
+        }
         case 'erasure': {
           const evidence = parseMainErasureEvidence(input);
           if (!evidence) return empty(400);
@@ -181,6 +195,10 @@ export function connectMainAuthority(
     resolve: async (ticket, deadline) => decision(await call('resolve', ticket, deadline)),
     async delivered(ticket, deadline) {
       if ((await call('delivered', ticket, deadline)) !== true) invalid();
+    },
+    async authClosure(request, deadline) {
+      const result = await call('authClosure', request, deadline);
+      return result === null ? null : (parseMainAuthClosure(result, request) ?? invalid());
     },
     async erasure(evidence, deadline) {
       if ((await call('erasure', evidence, deadline)) !== true) invalid();

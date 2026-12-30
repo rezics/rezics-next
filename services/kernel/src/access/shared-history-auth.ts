@@ -1,10 +1,11 @@
 import type { AuthErasureBarrier, AuthErasureSource, AuthErasureProofPorts } from '@rezics/auth-contract';
 import type { Pool, PoolClient } from 'pg';
-import type { CommandTransaction } from '../command/command.ts';
+import { hasLiveCommandTransaction, type CommandTransaction } from '../command/command.ts';
 import type {
   AuthReceivingBinding,
   AuthReceivingClosurePorts,
   AuthReceivingClosureProducer,
+  AuthReceivingClosurePublication,
   CurrentAuthReceivingClosure,
 } from '@rezics/auth-contract';
 import { discardConnection, withConnection } from '../database/pool.ts';
@@ -19,6 +20,8 @@ import readCustody from './shared-history-auth-custody.sql';
 import readRoot from './shared-history-auth-root.sql';
 import sealClosure from './shared-history-auth-seal.sql';
 import restoreCustody from './restore-custody.sql';
+import type { MainAuthClosure, MainAuthClosureRequest } from './main-auth-closure-contract.ts';
+import readConsumed from './main-auth-closure-consumed.sql';
 
 export const AUTH_RECEIVING_CLOSURE_READ_BUDGET_MS = 5_000;
 
@@ -210,7 +213,7 @@ export async function readAuthNativeConsumption(
  * Kernel producer/minimizer closure is also a separate prerequisite.
  */
 export async function readHistoricalAuthHistoryCompletion(
-  pool: Pool | PoolClient,
+  pool: CommandTransaction,
   expected: AuthErasureBarrier,
 ): Promise<boolean> {
   shape(expected, false);
@@ -524,6 +527,134 @@ function createReceivingBindings(
   return ports;
 }
 
+function authInstallation(binding: AuthReceivingBinding): MainAuthClosure['receiver'] {
+  const { databaseIdentity, receivingIncarnation, restoreGeneration, ownerInstallation, writerFence } = binding;
+  return { databaseIdentity, receivingIncarnation, restoreGeneration, ownerInstallation, writerFence };
+}
+
+async function sealedAuthTransfer(tx: PoolClient, expected: AuthErasureBarrier) {
+  const receipt = await currentReceipt(tx, expected);
+  if (
+    !receipt ||
+    !uuid(receipt.closureReceiptId) ||
+    !uuid(receipt.continuationId) ||
+    !uuid(receipt.sourceReceiptId) ||
+    !(await readHistoricalAuthHistoryCompletion(tx, expected))
+  )
+    return null;
+  const root = await receivingRoot(tx, expected);
+  const custody = await receivingCustody(tx, expected, receipt.binding);
+  if (!root || root.receiptId !== receipt.sourceReceiptId || !custody) return null;
+  return { receipt, custody, root };
+}
+
+async function sealTransferredAuthClosure(
+  tx: PoolClient,
+  receipt: Receipt,
+  custody: { physicalClosure: string; receivingClosure: string },
+) {
+  await writeHistoryProof(tx, receipt.barrier, null);
+  if (
+    !(await readHistoricalAuthHistoryCompletion(tx, receipt.barrier)) ||
+    !(await sealReceivingClosure(tx, receipt, custody))
+  )
+    throw deny();
+}
+
+/** A signed custody installation needs the original consumption on each store
+ * first. Only the separately locked, current seal can release copy completion. */
+export function readLiveAuthTransfer(
+  platform: Pool,
+  root: MainAuthClosureRequest,
+  deadline: number,
+): Promise<MainAuthClosure | null> {
+  const expected = receivingBarrier(root);
+  const partition = partitionOf(root.route);
+  return receivingTransaction(platform, deadline, async (tx) => {
+    const source = await receivingSource(tx, partition);
+    if (!source) return null;
+    const binding = await receivingBinding(tx, partition);
+    if (
+      !binding ||
+      binding.sourceGeneration !== source.generation ||
+      binding.sourceEpoch !== source.source_epoch ||
+      binding.sourceOwner !== source.source_owner
+    )
+      return null;
+    const original = await receivingRoot(tx, expected);
+    if (!original || original.receiptId !== root.receiptId || original.minimumAuthnEpoch !== root.minimumAuthnEpoch)
+      return null;
+    const native = await readConsumed.run(tx, {
+      route: root.route,
+      account_id: root.accountId,
+      version: root.version,
+      at: root.at,
+      receipt_id: root.receiptId,
+    });
+    if (!native?.continuationId) return null;
+    const transfer = await sealedAuthTransfer(tx, expected);
+    if (
+      transfer &&
+      (!same(transfer.receipt.binding, binding) || transfer.receipt.continuationId !== native.continuationId)
+    )
+      throw deny();
+    return {
+      root,
+      receiver: authInstallation(binding),
+      continuationId: native.continuationId,
+      closure: transfer
+        ? {
+            nativeObligationId: transfer.receipt.nativeObligationId,
+            closureReceiptId: transfer.receipt.closureReceiptId,
+            ...transfer.custody,
+          }
+        : null,
+    };
+  });
+}
+
+/** Called inside the Main retry transaction, after releasing the Platform read.
+ * Never installs a physical owner or custody. A pending result may commit only
+ * the exact early consumption needed for independent Main custody admission. */
+export async function receiveLiveAuthTransfer(
+  tx: PoolClient,
+  binding: AuthReceivingBinding,
+  transfer: MainAuthClosure,
+) {
+  const { root, continuationId, closure } = transfer;
+  const expected = receivingBarrier(root);
+  if (
+    binding.partition !== partitionOf(root.route) ||
+    !same(authInstallation(binding), transfer.receiver) ||
+    !(await lockReceivingBinding(tx, binding))
+  )
+    return false;
+  const original = await receivingRoot(tx, expected);
+  if (!original || original.receiptId !== root.receiptId || original.minimumAuthnEpoch !== root.minimumAuthnEpoch)
+    return false;
+  const consumed = { ...expected, continuationId, receiptId: root.receiptId };
+  await writeHistoryProof(tx, expected, consumed);
+  if (!(await readAuthNativeConsumption(tx, consumed))) throw deny();
+  if (!closure) return false;
+  const custody = await receivingCustody(tx, expected, binding);
+  if (!custody) return false;
+  if (custody.physicalClosure !== closure.physicalClosure || custody.receivingClosure !== closure.receivingClosure)
+    throw deny();
+  await sealTransferredAuthClosure(
+    tx,
+    {
+      barrier: expected,
+      binding,
+      nativeObligationId: closure.nativeObligationId,
+      closureReceiptId: closure.closureReceiptId,
+      continuationId,
+      sourceReceiptId: root.receiptId,
+    },
+    custody,
+  );
+  return true;
+}
+
 /** Recovery only. The operator holds one independently verified writer fence across both
  * installations. Release Platform before taking any Main locks. Each Source owns its
  * own generation, epoch, node and control revision. Only the Auth installation is shared.
@@ -557,32 +688,17 @@ export async function mirrorRestoredAuthClosure(
       BigInt(nativeObligationId) > 9223372036854775807n ||
       origin.partition !== partitionOf(route) ||
       target.partition !== origin.partition ||
-      target.databaseIdentity !== origin.databaseIdentity ||
-      target.receivingIncarnation !== origin.receivingIncarnation ||
-      target.restoreGeneration !== origin.restoreGeneration ||
-      target.ownerInstallation !== origin.ownerInstallation ||
-      target.writerFence !== origin.writerFence
+      !same(authInstallation(target), authInstallation(origin))
     )
       return false;
 
-    const transfer = await receivingTransaction(platform, deadline, async (tx) => {
-      const receipt = await currentReceipt(tx, expected);
-      if (
-        !receipt ||
-        !same(receipt.binding, origin) ||
-        receipt.nativeObligationId !== nativeObligationId ||
-        !uuid(receipt.closureReceiptId) ||
-        !uuid(receipt.continuationId) ||
-        !uuid(receipt.sourceReceiptId) ||
-        !(await readHistoricalAuthHistoryCompletion(tx, expected))
-      )
-        return null;
-      const root = await receivingRoot(tx, expected);
-      const custody = await receivingCustody(tx, expected, origin);
-      if (!root || root.receiptId !== receipt.sourceReceiptId || !custody) return null;
-      return { receipt, custody, root };
-    });
-    if (!transfer) return false;
+    const transfer = await receivingTransaction(platform, deadline, (tx) => sealedAuthTransfer(tx, expected));
+    if (
+      !transfer ||
+      !same(transfer.receipt.binding, origin) ||
+      transfer.receipt.nativeObligationId !== nativeObligationId
+    )
+      return false;
 
     const { custody, root, receipt } = transfer;
     const local: Receipt = { ...receipt, binding: target };
@@ -604,12 +720,7 @@ export async function mirrorRestoredAuthClosure(
         receiving_closure: custody.receivingClosure,
       });
       if (!installed?.installed) throw deny();
-      await writeHistoryProof(tx, expected, null);
-      if (
-        !(await readHistoricalAuthHistoryCompletion(tx, expected)) ||
-        !(await sealReceivingClosure(tx, local, custody))
-      )
-        throw deny();
+      await sealTransferredAuthClosure(tx, local, custody);
       return true;
     });
     if (!written) return false;
@@ -660,6 +771,31 @@ export async function verifyCurrentAuthReceivingClosure(
     ?.xid;
   return xid === live && current !== null && same(current, issued);
 }
+/** A normal Auth ACK must refer to the exact receipt observed by Auth. The
+ * current control and custody stay locked until this ACK command commits. */
+export async function verifyPublishedAuthReceivingClosure(
+  tx: CommandTransaction,
+  publication: AuthReceivingClosurePublication,
+): Promise<boolean> {
+  if (!hasLiveCommandTransaction(tx) || publication.format !== AUTH_RECEIVING_CLOSURE_NATIVE_GUARD) return false;
+  const { source, binding, nativeObligationId, closureReceiptId } = publication;
+  shape(source, true);
+  const barrier = receivingBarrier(source);
+  const current = await currentReceipt(tx, barrier);
+  return (
+    current !== null &&
+    same(current, {
+      barrier,
+      binding,
+      nativeObligationId,
+      closureReceiptId,
+      continuationId: source.continuationId,
+      sourceReceiptId: source.receiptId,
+    }) &&
+    (await readHistoricalAuthHistoryCompletion(tx, barrier))
+  );
+}
+
 /** Current semantics intentionally exclude legacy unbound copies-erased rows. */
 export async function readAuthHistoryCompletion(pool: Pool, expected: AuthErasureBarrier): Promise<boolean> {
   const deadline = cappedDeadlineFor(AUTH_RECEIVING_CLOSURE_READ_BUDGET_MS);

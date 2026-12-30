@@ -7,6 +7,8 @@ import { NATIVE_PHASE_END, nativePhaseComplete } from './erasure-phases.ts';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
 import { createAuthSdkRetirementInvocation } from './sdk-retirement-fence.ts';
 import { copyTransaction, completeCopy, eraseCopy } from './erasure-copy.ts';
+import { acknowledgePublishedErasure } from './erasure-acknowledgement.ts';
+import { authErasureAcknowledgement } from './kernel-access.ts';
 
 type Progress = {
   id: string;
@@ -22,6 +24,7 @@ type Progress = {
   source_published_at: Date | null;
   copies_completed_at: Date | null;
   copies_published_at: Date | null;
+  acknowledged_control_revision: string | null;
   native_completed_at: Date | null;
   native_role_version: number;
   native_phase_version: number;
@@ -204,21 +207,45 @@ export async function publishErasureProofs(database: Pool, ports: TrustedAccessP
   }
   // Current receiving publication is independently pending. Its unavailable
   // owner/home cannot hold the original discharged-source transfer hostage.
+  if (row.acknowledged_control_revision) return 1;
   const receivingDeadline = Date.now() + 5000;
-  await beginAuthReceivingClosure(database, ports, id, receivingDeadline).catch(() => false);
-  if (ports.publishAuthReceivingClosure)
-    await ports
-      .publishAuthReceivingClosure({ barrier: root, nativeObligationId: id, deadline: receivingDeadline })
-      .catch(() => false);
+  const bound = await beginAuthReceivingClosure(database, ports, id, receivingDeadline).catch(() => false);
+  if (!bound) return 1;
+  const current = await ports
+    .publishAuthReceivingClosure?.({ barrier: root, nativeObligationId: id, deadline: receivingDeadline })
+    .catch(() => false);
+  if (current && (historyCovered || row.copies_published_at))
+    await acknowledgePublishedErasure(database, ports, id, root, receivingDeadline);
   return 1;
 }
+
+/** Use the earlier publication or last attempt as the queue position. A costly
+ * erasure may have more native revisions than every newly arrived account. */
+async function retryPublishedErasure(database: Pool, ports: TrustedAccessPorts) {
+  if (!authErasureAcknowledgement(ports) || !ports.publishAuthReceivingClosure) return 0;
+  const row = (
+    await database.query<{ id: string }>(
+      `UPDATE auth_erasure SET acknowledgement_attempted_at=clock_timestamp() WHERE id=(
+         SELECT id FROM auth_erasure
+         WHERE original_native_id IS NULL AND source_route IS NULL
+           AND copies_published_at IS NOT NULL AND acknowledged_control_revision IS NULL
+         ORDER BY COALESCE(acknowledgement_attempted_at,copies_published_at),id LIMIT 1 FOR UPDATE SKIP LOCKED
+       ) RETURNING id`,
+    )
+  ).rows[0];
+  if (!row) return 0;
+  // A missing receipt or an uncertain reply leaves the same durable key due.
+  return publishErasureProofs(database, ports, row.id).catch(() => 0);
+}
+
 export async function redriveErasureHistory(database: Pool, ports: TrustedAccessPorts): Promise<number> {
+  const retried = await retryPublishedErasure(database, ports);
   const row = (
     await database.query<{ id: string }>(`SELECT id FROM auth_erasure
     WHERE original_native_id IS NULL AND source_route IS NULL AND copies_published_at IS NULL
     ORDER BY revision,id LIMIT 1`)
   ).rows[0];
-  if (!row) return 0;
+  if (!row) return retried;
   await database.query('UPDATE auth_erasure SET revision=revision+1 WHERE id=$1', [row.id]);
   // Publish the discharged source before any later copy/consumer work. Neither
   // a live copy nor a failed final submission holds this phase hostage.

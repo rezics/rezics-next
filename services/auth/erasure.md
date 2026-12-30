@@ -258,13 +258,26 @@ The kernel sees only the immutable technical tuples through the fixed Auth-only
 binding. Auth imports shared types from `@rezics/auth-contract`, never kernel
 runtime modules or a kernel pool. Local completion and submission progress live
 outside DBOS, so final purge, executor loss and lost replies cannot erase them.
-Neither proof phase is an Auth or shared-history participant acknowledgement. See the
-[deletion owner](../../docs/capabilities/accounts/deletion.md#access-and-auth-participants) for independent participant obligations.
+The [terminal Auth step](src/erasure-acknowledgement.ts) runs after local history publication.
+Under the native writer fences it reads the current receipt, deployment coverage, original
+source and consent cutoff, remaining roles and persisted applicability. It releases Auth
+before calling Access. The Access acknowledgement transaction locks the same current
+receipt, binding, original source, physical and receiving custody and verifies the historical
+copy proof. The immutable initial inventory and subsequent discoveries determine
+`erased` or `none`. The absence of a user row cannot establish `none`.
+
+The ordinary maintenance turn takes one indexed, rotating retry from previously published
+native obligations independently of its copy page. Existing publications enter this queue
+on upgrade. Order by first publication, then by the most recent attempt for a retried item.
+The number of native pages already completed never lowers its priority. A successful Access commit records `acknowledged_control_revision` against the
+local receiving receipt. A crash before that write retries the same obligation through
+Access's idempotent acknowledgement. Imported obligations keep their [restore path](restore.md).
+See the [deletion owner](../../docs/capabilities/accounts/deletion.md#access-and-auth-participants)
+for independent participant obligations.
 
 ## What can still block erasure
 
-This composition has **no terminal Auth erasure acknowledgement**. Its final state
-remains pending, including after native work and the original consent cutoff:
+Auth acknowledgement stays pending when any required owner cannot prove completion.
 
 - Kernel shared history requires independent producer and minimization evidence after
   consuming the separate Auth-local completion fact. Neither Auth phase waits for the
@@ -299,5 +312,7 @@ remains pending, including after native work and the original consent cutoff:
   [Restore admission](restore.md) still requires actual receiving adapters and independent proof
   of physical readiness. A callback cannot establish provider deletion or restore safety.
 
-The native marker deliberately has no `erased`, `none` or acknowledged outcome.
-A missing native user cannot change persisted applicability to `none`. Elapsed credential lifetime cannot complete erasure.
+The five indexed roles of `auth_recovery_copy_source` retain their original delivery
+identities while provider custody is unknown. A single such role blocks acknowledgement
+even after receiving installation. With no known delivery, independent physical coverage
+is still required. Elapsed credential lifetime cannot complete erasure.

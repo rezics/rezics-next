@@ -1,9 +1,15 @@
+import type { AuthReceivingClosurePublication } from '@rezics/auth-contract';
+
 /** Auth-side kernel Access ports for terminal account erasure.
  * Access implements acknowledgement; Auth never imports kernel modules.
  * The trusted Access object is the binding key, not a request field.
  */
 export type AuthErasureAcknowledgement = {
-  acknowledgeAccountErasure(accountId: string, outcome: 'erased' | 'none'): Promise<void>;
+  acknowledgeAccountErasure(
+    publication: AuthReceivingClosurePublication,
+    outcome: 'erased' | 'none',
+    deadline: number,
+  ): Promise<void>;
 };
 
 export type AuthDeletionHandleRead = {

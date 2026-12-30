@@ -4510,6 +4510,8 @@ CREATE TABLE public.auth_erasure (
     source_route integer,
     original_native_id text,
     recovery_copy_pending text DEFAULT 'recovery-copy-coverage'::text NOT NULL,
+    acknowledged_control_revision bigint,
+    acknowledgement_attempted_at timestamp with time zone,
     CONSTRAINT auth_erasure_after_key_check CHECK ((octet_length(after_key) <= 1024)),
     CONSTRAINT auth_erasure_barrier_check CHECK ((barrier >= 0)),
     CONSTRAINT auth_erasure_client_id_check CHECK ((octet_length(client_id) <= 1024)),
@@ -6909,6 +6911,13 @@ CREATE UNIQUE INDEX auth_email_change_address_reservation ON public.auth_email_c
 --
 
 CREATE INDEX auth_email_change_maintenance ON public.auth_email_change USING btree (account_id) WHERE ((state = ANY (ARRAY['applying'::text, 'applied'::text])) OR ((state = 'complete'::text) AND (notice_status = 'pending'::text)));
+
+
+--
+-- Name: auth_erasure_ack_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_erasure_ack_pending ON public.auth_erasure USING btree (COALESCE(acknowledgement_attempted_at, copies_published_at), id) WHERE ((original_native_id IS NULL) AND (source_route IS NULL) AND (copies_published_at IS NOT NULL) AND (acknowledged_control_revision IS NULL));
 
 
 --
@@ -9768,6 +9777,14 @@ ALTER TABLE ONLY public.auth_email_change_delivery
 
 ALTER TABLE ONLY public.auth_erased_client
     ADD CONSTRAINT auth_erased_client_obligation_id_fkey FOREIGN KEY (obligation_id) REFERENCES public.auth_erasure(id);
+
+
+--
+-- Name: auth_erasure auth_erasure_ack_receipt; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_erasure
+    ADD CONSTRAINT auth_erasure_ack_receipt FOREIGN KEY (id, acknowledged_control_revision) REFERENCES public.auth_receiving_work(obligation_id, control_revision);
 
 
 --

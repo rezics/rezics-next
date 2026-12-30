@@ -10,6 +10,7 @@ import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { migratePlatform } from '../../scripts/migrations.ts';
+import { readMainAuthClosure } from '../../src/access/main-auth-closure.ts';
 import { platformMainAuthority } from '../../src/access/main-authority.ts';
 import { readMainLifecycle } from '../../src/access/main-lifecycle.ts';
 import { enableMainErasureReceiving, receiveMainErasureEvidence } from '../../src/access/main-erasure.ts';
@@ -1275,6 +1276,7 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     const config = { origin: 'http://platform.test', secret };
     const handle = mainAuthorityHandler(secret, {
       ...provider,
+      authClosure: (request, end) => readMainAuthClosure(platform, request, end),
       lifecycle: (request, end) => readMainLifecycle(platform, request, end),
       erasure: (evidence, end) => receiveMainErasureEvidence(platform, evidence, end),
     });
