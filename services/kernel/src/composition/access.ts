@@ -1,6 +1,5 @@
 import type { Pool } from 'pg';
 import { createAccessApplication } from '../access/application/index.ts';
-import { acknowledgeErasure } from '../access/erasure.ts';
 import { bindAccessApplication, tryAccessApplication } from '../access/adapters/bind.ts';
 import { createNativeAccessPorts } from '../access/adapters/native.ts';
 import type { AccessApplication } from '../access/contract/index.ts';
@@ -21,7 +20,7 @@ export function composeAccessApplication(): AccessApplication {
   resolveIdentityAdapterRuntime();
   composed = bindAccessApplication(
     createAccessApplication(
-      createNativeAccessPorts(acknowledgeErasure, {
+      createNativeAccessPorts({
         resolveCollectionKindRawNative: resolveCollectionKindRawInput,
         historyOriginalLibraryDeclaration: () => IDENTITY_HISTORY_ORIGINAL_LIBRARY_DECLARATION,
         collectionKindPreparationNativeWork(input) {

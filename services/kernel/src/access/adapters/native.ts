@@ -50,13 +50,7 @@ function declarationOf(value: unknown): AccessWorkDeclaration | null {
 }
 
 /** Native Access ports. Composition roots bind these; applications never import this module. */
-export function createNativeAccessPorts(
-  acknowledgeErasure: (
-    deps: { pool: Pool },
-    input: { accountId: string; participant: 'access'; outcome: 'erased' },
-  ) => Promise<unknown>,
-  bindings: NativeAccessBindings,
-): AccessApplicationPorts {
+export function createNativeAccessPorts(bindings: NativeAccessBindings): AccessApplicationPorts {
   const identity: IdentitySemanticPort = {
     accountAgentId: (accountId) => accountAgentId(accountId),
     accountAgentsForSubjects(client, subjects) {
@@ -166,11 +160,6 @@ export function createNativeAccessPorts(
       },
     },
     searchErasure: { observeAccountErasureSearch: bindings.observeAccountErasureSearch },
-    nativeErasure: {
-      acknowledgeCompletion(pool, accountId) {
-        return acknowledgeErasure({ pool: asPool(pool) }, { accountId, participant: 'access', outcome: 'erased' });
-      },
-    },
     collectionPolicy: createCollectionPolicyPorts(),
     clock: () => new Date(),
   };

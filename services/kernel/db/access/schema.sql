@@ -4322,6 +4322,8 @@ CREATE TABLE access.erasure (
     workflow_until bigint,
     auth_obligation_indexed boolean DEFAULT false NOT NULL,
     dispatch_turn bigint DEFAULT 0 NOT NULL,
+    native_due timestamp with time zone DEFAULT statement_timestamp(),
+    coordinator_due timestamp with time zone DEFAULT statement_timestamp(),
     CONSTRAINT erasure_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT erasure_check1 CHECK (((completed_at IS NULL) OR (completed_at >= at))),
     CONSTRAINT erasure_dispatch_turn_check CHECK ((dispatch_turn >= 0)),
@@ -6961,6 +6963,13 @@ CREATE INDEX erasure_continuation_reservation ON access.committed_continuation U
 
 
 --
+-- Name: erasure_coordinator_due; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_coordinator_due ON access.erasure USING btree (coordinator_due, route, account_id) WHERE (coordinator_due IS NOT NULL);
+
+
+--
 -- Name: erasure_credential_floor_receipt_account_id; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -7028,6 +7037,13 @@ CREATE INDEX erasure_late_item_by_locator ON access.erasure_late_item USING btre
 --
 
 CREATE INDEX erasure_late_item_open ON access.erasure_late_item USING btree (route, account_id, participant) WHERE (resolved_at IS NULL);
+
+
+--
+-- Name: erasure_late_open_by_event; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_late_open_by_event ON access.erasure_late_item USING btree (participant, locator, route, account_id) WHERE (resolved_at IS NULL);
 
 
 --
@@ -7140,6 +7156,13 @@ CREATE INDEX erasure_membership_inverse_terminal_account_id ON access.membership
 --
 
 CREATE INDEX erasure_membership_inverse_terminal_group_id ON access.membership_inverse_terminal USING btree (group_id, route, account_id, kind, reservation_id);
+
+
+--
+-- Name: erasure_native_due; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_native_due ON access.erasure USING btree (native_due, route, account_id) WHERE (native_due IS NOT NULL);
 
 
 --

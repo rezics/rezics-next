@@ -87,7 +87,7 @@ all applicable artifacts are minimized or removed, and registered locator effect
 coordinator's open locator-work rule. It reports `erased` if any artifact ever applied; `none` is valid only after
 complete sealed coverage and proof that zero artifacts applied. Missing coverage, pending effects, an incomplete
 page or failed removal keeps acknowledgement pending and erasure incomplete; none is never inferred from an empty
-page or a missing DBOS row. The native gate in `acknowledgeErasure` rejects shared-history acknowledgement without matching complete coverage, registry and committed Auth copies proof. Local Access acknowledgement is that command; pending shared-history custody stays a distinct participant until its sealed locator coverage is complete. Aggregate completion remains unavailable as described below.
+page or a missing DBOS row. The native gate in `acknowledgeErasure` rejects shared-history acknowledgement without matching complete coverage, registry and committed Auth copies proof. Local Access acknowledgement is that command; pending shared-history custody stays a distinct participant until its sealed locator coverage is complete. The aggregate remains pending for any unproven producer or external custody requirement.
 
 Live-copy discovery seal and inventory minimize bind Work and History on the actual Pool through [`erasure-operational-client.ts`](erasure-operational-client.ts) before any operational evaluation, then probe `access.live_copy_domain` against `core.partition` node, epoch and write state. Missing lineage throws `LiveCopyPendingError` (`Live copy domain requires native lineage reconciliation before activation`) and does not activate the home. Epoch rotation without that admission is refused; native fixtures fence `write_state` when they need a temporarily unavailable home. Tests install native History at the composition root and bind command-history evidence on fixture-authorized subject commands; agent-verification reversal composes default Work on the actual Pool and launches the identity executor in a child process. Access never imports composition.
 
@@ -145,7 +145,11 @@ participant or store. Like acknowledgement, it runs as the platform and restores
 
 ## Coordinate cleanup after the tombstone
 
-The tombstone starts the terminal `access.erasure` workflow. A coordinator step, a new acknowledgement
+The original erasure insert enrolls both Access duties. Standalone Platform claims one
+due page by index with a 30-second recovery lease and rechecks the lease on release.
+A missing native ACK leaves its own work due. Coordination keeps polling the effects
+frontier and the original terminal record until completion. Main effects admit the
+terminal `access.erasure` workflow and native progress in their own commit. A coordinator step, a new acknowledgement
 and a changed late resolution all take the same account lock. They can set `completedAt` only after every
 participant has acknowledged, every late item is resolved, the effects frontier has passed and the open
 locator index has no entry through `workflow_until`. The last participant or late resolution can complete
@@ -158,7 +162,8 @@ safety check still pays the global locator cut in case an earlier opening become
 A failed locator remains charged through explicit resolution. A due time never proves delivery.
 
 The coordinator and native worker each have a `dispatch_turn` counter on their existing account-home row.
-The first job keeps its original ID. Posting a successor locks that same row, checks the exact predecessor,
+Each workflow ID and argument contains only the random native progress ID. The
+account identity is resolved inside the executing step and never returned in its result. Posting a successor locks that same row, checks the exact predecessor,
 increments the counter and admits `:turn:<n>` to the same maintenance queue in one PostgreSQL transaction.
 An aborted admission restores the old owner. A lost commit response cannot post twice. Redelivery targets
 the current ID with `return-existing`. A stale predecessor releases its seat without superseding the current

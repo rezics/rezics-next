@@ -1,3 +1,4 @@
+import { advanceDueErasure } from '../../src/access/erasure-dispatch.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import {
@@ -25,6 +26,52 @@ async function until(check: () => Promise<boolean>, stage: string) {
   throw new Error('Access erasure did not reach ' + stage);
 }
 
+test('a root is due before relay, a lost native lease rotates to another account and resumes without an executor', async () => {
+  const f = await accountErasureFixture();
+  try {
+    const first = await f.person();
+    const second = await f.person();
+    await f.tombstone(first);
+    await f.tombstone(second);
+    const pool = f.db.pool;
+    const read = async (accountId: string) =>
+      (
+        await pool.query<{
+          native: boolean;
+          coordinator: boolean;
+          progress_id: string | null;
+          phase: number | null;
+        }>(
+          `SELECT e.native_due<=now() AS native, e.coordinator_due<=now() AS coordinator,p.progress_id,p.phase
+         FROM access.erasure e LEFT JOIN access.erasure_native_progress p USING(route,account_id,version)
+         WHERE e.route=$1 AND e.account_id=$2`,
+          [routeOf(accountId), accountId],
+        )
+      ).rows[0];
+    expect(await read(first.accountId)).toMatchObject({ native: true, coordinator: true });
+    // Emulate a dead owner after its claim, before opening any progress.
+    await pool.query("UPDATE access.erasure SET native_due=now()+interval '1 hour' WHERE route=$1 AND account_id=$2", [
+      routeOf(first.accountId),
+      first.accountId,
+    ]);
+    expect(await advanceDueErasure(pool, 'native')).toBe(true);
+    const committed = await read(second.accountId);
+    expect(committed?.phase).toBeGreaterThan(0);
+    expect(committed?.progress_id).not.toBe(second.accountId);
+    expect(await advanceDueErasure(pool, 'coordinator')).toBe(true);
+    expect((await read(first.accountId))?.coordinator).toBe(false);
+    await pool.query("UPDATE access.erasure SET native_due=now()-interval '1 hour' WHERE route=$1 AND account_id=$2", [
+      routeOf(first.accountId),
+      first.accountId,
+    ]);
+    expect(await advanceDueErasure(pool, 'native')).toBe(true);
+    expect((await read(first.accountId))?.phase).toBeGreaterThan(0);
+    expect((await read(second.accountId))?.progress_id).toBe(committed?.progress_id);
+  } finally {
+    await f.close();
+  }
+}, 180000);
+
 test('the current Access owner survives a failed post, a lost response and replay of the stale parent', async () => {
   const f = await accountErasureFixture();
   let worker: Awaited<ReturnType<typeof accountErasureWorker>> | undefined;
@@ -37,7 +84,6 @@ test('the current Access owner survives a failed post, a lost response and repla
     await openLocatorWork(f.db.pool, [{ workflow_id: locator, effect: 'semantic_erasure_locator' }]);
     const deleted = await f.tombstone(person);
     const account = [routeOf(person.accountId), person.accountId];
-    const root = 'erasure:' + person.accountId;
     const observed = async () => {
       const {
         rows: [row],
@@ -52,18 +98,18 @@ test('the current Access owner survives a failed post, a lost response and repla
       }>(
         `SELECT e.dispatch_turn::integer AS turn,e.workflow_until IS NOT NULL AS has_cut,
           (SELECT (w.delay_until_epoch_ms-w.created_at)::integer FROM dbos.workflow_status w
-           WHERE w.workflow_uuid=$3||':turn:'||e.dispatch_turn AND w.queue_name='maintenance'
+           WHERE w.workflow_uuid=('erasure:'||p.progress_id::text)||':turn:'||e.dispatch_turn AND w.queue_name='maintenance'
                AND w.name='access.erasure' AND w.status='DELAYED') AS delay,
-          EXISTS(SELECT FROM dbos.workflow_status w WHERE w.workflow_uuid=$3||':turn:1'
+          EXISTS(SELECT FROM dbos.workflow_status w WHERE w.workflow_uuid=('erasure:'||p.progress_id::text)||':turn:1'
              AND w.name='access.erasure' AND w.queue_name='maintenance') AS committed,
-          EXISTS(SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=$3 AND o.function_name='access.erasure.post'
+          EXISTS(SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=('erasure:'||p.progress_id::text) AND o.function_name='access.erasure.post'
             AND o.error IS NULL) AS recorded,
-          EXISTS(SELECT FROM dbos.workflow_status old WHERE old.workflow_uuid=$3 AND old.status='SUCCESS') AS released,
-          EXISTS(SELECT FROM dbos.workflow_status tail WHERE tail.workflow_uuid=$3||':turn:'||e.dispatch_turn
+          EXISTS(SELECT FROM dbos.workflow_status old WHERE old.workflow_uuid=('erasure:'||p.progress_id::text) AND old.status='SUCCESS') AS released,
+          EXISTS(SELECT FROM dbos.workflow_status tail WHERE tail.workflow_uuid=('erasure:'||p.progress_id::text)||':turn:'||e.dispatch_turn
             AND tail.name='access.erasure' AND tail.queue_name='maintenance'
             AND tail.status IN ('PENDING','ENQUEUED','DELAYED')) AS current
-       FROM access.erasure e WHERE e.route=$1 AND e.account_id=$2 AND e.version=1 AND e.completed_at IS NULL`,
-        [...account, root],
+       FROM access.erasure e JOIN access.erasure_native_progress p USING(route,account_id,version) WHERE e.route=$1 AND e.account_id=$2 AND e.version=1 AND e.completed_at IS NULL`,
+        account,
       );
       return row!;
     };

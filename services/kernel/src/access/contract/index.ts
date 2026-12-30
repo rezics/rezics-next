@@ -74,7 +74,6 @@ export type {
   KindAudienceLocator,
   KindAudiencePlan,
   LockedRealmClaim,
-  NativeErasureCoordinatorPort,
   OriginalWorkPort,
   ClaimAvatarInput,
   RealmAdministrationPort,

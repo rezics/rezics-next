@@ -8,3 +8,4 @@ access/migrations/20261230231211_shared_main_authority.sql
 access/migrations/20261230231241_shared_restore_receiving.sql
 access/migrations/20261230231501_shared_main_erasure.sql
 migrations/20261230231511_shared_erasure_history.sql
+access/migrations/20261230231518_shared_erasure_due.sql

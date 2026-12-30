@@ -221,8 +221,9 @@ test('the default Kernel Work erasure locator stays open after relay delivery un
       });
       const coordinator = await waitFor('the real Accounts erasure coordinator', async () => {
         const { rows } = await pool.query<{ name: string }>(
-          'SELECT name FROM dbos.workflow_status WHERE workflow_uuid=$1',
-          [`erasure:${accountId}`],
+          `SELECT w.name FROM access.erasure_native_progress p JOIN dbos.workflow_status w
+           ON w.workflow_uuid='erasure:'||p.progress_id::text WHERE p.route=$1 AND p.account_id=$2`,
+          [routeOf(accountId), accountId],
         );
         return rows[0] ?? null;
       });

@@ -36,7 +36,8 @@ import {
 } from './erasure-native-stores.ts';
 import { LifecycleDeniedError } from './lifecycle-20261025094010-command.ts';
 import { discoverErasurePage, ERASURE_DISCOVERY_ROLES, type ErasureDiscoveryPage } from './erasure-progress.ts';
-import { accessApplication } from './adapters/bind.ts';
+import { platformExcludedGroup, platformNativeInventory } from './erasure-platform.ts';
+import { acknowledgeErasure } from './erasure.ts';
 import realmOwnershipCustody from './realm-ownership-erasure-custody.sql';
 
 /** Delivered native groups only. The rest of the inventory is explicitly pending.
@@ -101,21 +102,40 @@ async function transaction<T>(pool: Pool, body: (tx: PoolClient) => Promise<T>):
 
 /** Permanent PostgreSQL identity, created before enqueue; nothing personal goes into a workflow argument. */
 export async function openNativeErasure(pool: Pool, accountId: string): Promise<string> {
+  return transaction(pool, (tx) => openNativeErasureInTransaction(tx, accountId));
+}
+
+export async function openNativeErasureInTransaction(tx: PoolClient, accountId: string): Promise<string> {
   const route = routeOf(accountId);
   allow(route !== null);
-  return transaction(pool, async (tx) => {
-    const obligation = await tx.query('SELECT 1 FROM access.erasure WHERE route=$1 AND account_id=$2', [
-      route,
-      accountId,
-    ]);
-    allow(obligation.rowCount === 1);
-    const row = await tx.query<{ progress_id: string }>(
-      `INSERT INTO access.erasure_native_progress(route,account_id,progress_id) VALUES($1,$2,$3)
+  const obligation = await tx.query(
+    'SELECT 1 FROM access.erasure WHERE route=$1 AND account_id=$2 AND version=1 FOR UPDATE',
+    [route, accountId],
+  );
+  allow(obligation.rowCount === 1);
+  const row = await tx.query<{ progress_id: string }>(
+    `INSERT INTO access.erasure_native_progress(route,account_id,progress_id) VALUES($1,$2,$3)
        ON CONFLICT(route,account_id) DO UPDATE SET account_id=excluded.account_id RETURNING progress_id`,
-      [route, accountId, newId(route)],
-    );
-    return row.rows[0]!.progress_id;
-  });
+    [route, accountId, newId(route)],
+  );
+  return row.rows[0]!.progress_id;
+}
+
+export async function verifyNativeErasureCompletion(tx: Pick<PoolClient, 'query'>, accountId: string): Promise<void> {
+  const route = routeOf(accountId);
+  allow(route !== null);
+  const ready = await tx.query<{ platform: boolean }>(
+    `SELECT to_regclass('platform_control.installation') IS NOT NULL AS platform
+     FROM access.erasure_native_progress p JOIN access.erasure e USING(route,account_id,version)
+     WHERE p.route=$1 AND p.account_id=$2 AND p.phase=$3 AND p.native_complete_at IS NOT NULL
+       AND NOT EXISTS (SELECT FROM access.erasure_native_blocked b WHERE b.progress_id=p.progress_id)
+       AND NOT EXISTS (SELECT FROM access.erasure_late_item l WHERE l.route=$1 AND l.account_id=$2
+                       AND l.participant='access' AND l.resolved_at IS NULL)
+     FOR SHARE OF p,e`,
+    [route, accountId, NATIVE_ERASURE_GROUPS().length],
+  );
+  if (!ready.rows[0] || (ready.rows[0].platform && !(await platformNativeInventory(tx, route, accountId))))
+    throw new Error('Native Access erasure evidence changed');
 }
 
 /** One discovery page and one committed mutation/checkpoint transaction. Discovery's
@@ -137,8 +157,10 @@ async function advancePage(
   chargeCopy?: () => void,
 ): Promise<NativeErasureResult> {
   const initial = await withConnection(pool, (tx) =>
-    tx.query<Progress>(
-      'SELECT route,account_id,progress_id,phase,page,retry_phase FROM access.erasure_native_progress WHERE progress_id=$1',
+    tx.query<Progress & { platform: boolean }>(
+      `SELECT route,account_id,progress_id,phase,page,retry_phase,
+        to_regclass('platform_control.installation') IS NOT NULL AS platform
+       FROM access.erasure_native_progress WHERE progress_id=$1`,
       [progressId],
     ),
   );
@@ -174,7 +196,10 @@ async function advancePage(
           [progressId, groups.length],
         );
       });
-      await accessApplication().ports.nativeErasure.acknowledgeCompletion(pool, expected.account_id);
+      await acknowledgeErasure(
+        { pool, verify: (tx) => verifyNativeErasureCompletion(tx, expected.account_id) },
+        { accountId: expected.account_id, participant: 'access', outcome: 'erased' },
+      );
       return 'pending-shared-custody';
     }
     expected = { ...anchor, ...blocked, retry: true };
@@ -204,6 +229,24 @@ async function advancePage(
     }
     return current;
   };
+  if (anchor.platform && platformExcludedGroup(store)) {
+    return transaction(pool, async (tx) => {
+      const locked = await lockCurrentPage(tx);
+      if (!locked) return 'advanced';
+      if (!(await platformNativeInventory(tx, anchor.route, anchor.account_id))) return 'pending-native-consumer';
+      if (expected.retry) {
+        await tx.query('DELETE FROM access.erasure_native_blocked WHERE progress_id=$1 AND phase=$2', [
+          progressId,
+          expected.phase,
+        ]);
+      } else {
+        await tx.query('UPDATE access.erasure_native_progress SET phase=phase+1,page=0 WHERE progress_id=$1', [
+          progressId,
+        ]);
+      }
+      return 'advanced';
+    });
+  }
   if (store === 'live_copy_inventory' || store === 'live_copy_business_inventory') chargeCopy?.();
   let page: ErasureDiscoveryPage;
   try {
@@ -628,9 +671,15 @@ export function registerNativeErasureWork(context: WorkContext): void {
     },
     { name: 'access.erasure.native' },
   );
-  context.addEffects([
+  if (!context.addNativeEffects) throw new Error('Access native erasure requires transactional admission');
+  context.addNativeEffects([
     {
       name: 'account_erasure_native',
+      delivery: 'native',
+      async admit(tx, event) {
+        const { accountId } = event.data as { accountId: string };
+        await turns.admit(tx, await openNativeErasureInTransaction(tx, accountId));
+      },
       types: ['com.rezics.access.account-tombstoned.v1'],
       async run(event) {
         const { accountId } = event.data as { accountId: string };
