@@ -1,10 +1,11 @@
 # Screen reading, preparation and return
 
 `ScreenProfileOverview` is the ordinary Movie, TVSeries, TVSeason and Episode caller. It owns one current
-profile/native episode window; `visit/owner.ts` owns bounded navigation and keyboard return. The native
-`actions.ts` / `read.ts` operands are Subject, Type, locale, Context and opaque cursor. Display preferences
-do not authorize or parameterize a native read. An admitted membership can render the cover supplied on its exact
-native summary. The reader's suitability setting applies to the cover and adds no native read.
+profile and its episode window. `visit/owner.ts` owns bounded navigation and keyboard return. The native
+`actions.ts` / `read.ts` operands are Subject, Type, locale, Context, opaque cursor and an optional exact parent window.
+Display preferences do not authorize or parameterize a native read. An admitted membership can render the
+cover supplied on its exact native summary. The reader's suitability setting applies to the cover and adds
+no native read.
 Episodes and seasons lead into the cast. Cast links open the corresponding actor or voice
 credits for visible roles. Principal production rows also open their own Credits stream.
 A window containing only seasons uses a poster grid. A long season offers five-episode ranges only
@@ -13,6 +14,16 @@ uses the returned positions and switches locally. Specials, missing numbers, mix
 entries and gaps retain native order and literal positions. Those lists initially show six entries and
 expand in place. Native continuation stays available independently. An empty continuation describes this
 page only. An admitted Contents view supplies the full-list link with the same Realm and return address.
+
+[Parent navigation](nearby.tsx) shows up to five nearby episodes from one page in the original parent
+order. [The parent](parent.ts) must be a disclosed, active membership of the current subject, with the
+same statement and target as any admitted route hint. The source cursor stays with that parent and
+Context. The server emits only identifiers, titles, language, published position and spoiler threshold
+for this preview. Qualifiers, covers and evidence remain in the full list. A direct visit can preview a
+parent’s first window when one placement is disclosed and no supplied count contradicts it. This never
+implies an exhaustive list of parents. The preview requires the exact current occurrence in that window.
+[Screen reading](../../../../../../docs/capabilities/catalogue/screen.md#watch-an-episode-and-choose-another)
+covers the visible choices and the recovery path.
 
 The ordinary Subject caller supplies the committed public address, including locale and fragment.
 Screen cursor and selection changes keep one reading while a new Subject loader result arrives.

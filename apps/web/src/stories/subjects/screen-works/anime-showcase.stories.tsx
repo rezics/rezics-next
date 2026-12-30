@@ -33,7 +33,15 @@ import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../page';
 
-type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
+type Entry =
+  | 'series'
+  | 'film'
+  | 'season'
+  | 'episode'
+  | 'direct-episode'
+  | 'later-window'
+  | 'sparse-season'
+  | 'progress';
 
 /** Direct entries use the same membership ids and one-hop return addresses as a manual visit. */
 function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
@@ -61,6 +69,7 @@ function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
     seasonUrl.searchParams.set('screenCursor', 'anime:schema:isPartOf:20');
     return `${seasonUrl.pathname}${seasonUrl.search}#screen-episode-list`;
   }
+  if (entry === 'direct-episode') return subjectViewHref(identity(animeEpisodes[9]!.id), locale, view, query);
   if (entry === 'episode') {
     const episode = animeEpisodes[20]!;
     const statement = episode.statements['schema:isPartOf']![0]!;
@@ -688,6 +697,42 @@ export const SeasonEpisodePositions: Story = {
   },
 };
 export const Episode: Story = { render: () => <AnimeStory entry="episode" /> };
+export const DirectEpisode: Story = {
+  name: 'Episode from a shared link',
+  render: () => <AnimeStory entry="direct-episode" member={false} />,
+};
+export const ChooseNearbyEpisode: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <AnimeStory entry="episode" member={false} />,
+  async play({ canvas, userEvent }) {
+    const name = (index: number) => animeSummary(animeEpisodes[index]!.id, getLocale()).label.value;
+    const picker = () =>
+      canvas.findByRole('navigation', { name: m.screen_episode_reader_episodes_title() }, { timeout: 15000 });
+    const first = await picker();
+    await expect(first.querySelector('[aria-current="page"]')).toHaveTextContent(name(20));
+    const other = within(first).getByRole('link', { name: new RegExp(name(21)) });
+    other.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(
+      async () => {
+        const current = await picker();
+        await expect(current.querySelector('[aria-current="page"]')).toHaveTextContent(name(21));
+        const season = within(current).getByRole('link', { name: m.screen_episode_reader_season_ratings() });
+        await expect(season.getAttribute('href')).toContain('/subjects/' + animeSeasons[0]!.id + '/');
+        await expect(season.getAttribute('href')).toContain('/reviews');
+      },
+      { timeout: 15000 },
+    );
+    const back = within(await picker()).getByRole('link', { name: m.screen_episode_reader_return() });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const restored = (await canvas.findByRole('link', { name: name(21), exact: true }, { timeout: 15000 })).closest(
+      'li',
+    );
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(restored).toHaveAttribute('aria-current', 'true');
+  },
+};
 export const LaterEpisodeWindow: Story = { name: 'Later episodes', render: () => <AnimeStory entry="later-window" /> };
 export const SparseSeason: Story = {
   render: () => <AnimeStory entry="sparse-season" />,
