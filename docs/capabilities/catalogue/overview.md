@@ -7,13 +7,13 @@ description, the exact edition or a source without losing their place.
 
 ## Reading-first Overview
 
-Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
-artwork, linked contributors and a few identifying facts. Omit a visible About heading before the synopsis.
-Offer an optional one-sentence Summary beside every title or name in the catalogue editor. Each language
-has its own `description` term of up to 250 characters. Select it independently of the title using the same
-language preferences. Show that sentence once with the identity, in its actual language, including when a
-longer Description or a selected About post exists. Omit a missing Summary. Keep language and version choices,
-spoiler controls and unavailable-document recovery with the longer passage.
+Lead with one title, admitted artwork, linked contributors and a few identifying facts.
+Offer an optional one-sentence Summary beside the title or name in the catalogue editor. Each
+language has a `description` term of up to 250 characters. Choose it independently of the title
+using the same language preferences. Show it once with the identity, in its actual language.
+The [Description and About post](text.md#long-introductions) can appear alongside it. Omit missing
+fields. Leave the About heading for the article. Keep language and version choices, spoiler controls
+and retry with the longer passage.
 Expand long text in place. A short tag or credit list uses More and Less at its end. When the complete list
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
 classification, corrections, sources, activity history and private purchase records reachable from the page.
