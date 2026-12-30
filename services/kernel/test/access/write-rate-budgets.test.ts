@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { RATE_LIMIT_V1, families, principalClasses, rateLimitBudgets } from '../../src/access/write-rate-budgets.ts';
 
-test('versioned class family budgets preserve every applicable legacy numeric limit', () => {
+test('versioned principal budgets reserve a separate window for presence', () => {
   expect(principalClasses).toEqual(['anonymous', 'new-account', 'member', 'trusted', 'service']);
   expect(families).toEqual([
     'write',
     'upload',
     'video_part',
+    'presence',
     'video_upload',
     'music_upload',
     'music_part',
@@ -24,6 +25,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 10, seconds: 60 },
       upload: { maximum: 1, seconds: 86400 },
       video_part: { maximum: 1, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       video_upload: { maximum: 1, seconds: 86400 },
       music_upload: { maximum: 1, seconds: 86400 },
       music_part: { maximum: 1, seconds: 60 },
@@ -40,6 +42,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 30, seconds: 60 },
       upload: { maximum: 5, seconds: 86400 },
       video_part: { maximum: 480, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       video_upload: { maximum: 5, seconds: 86400 },
       music_upload: { maximum: 5, seconds: 86400 },
       music_part: { maximum: 480, seconds: 60 },
@@ -56,6 +59,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 120, seconds: 60 },
       upload: { maximum: 30, seconds: 86400 },
       video_part: { maximum: 1200, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       video_upload: { maximum: 30, seconds: 86400 },
       music_upload: { maximum: 30, seconds: 86400 },
       music_part: { maximum: 1200, seconds: 60 },
@@ -72,6 +76,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 600, seconds: 60 },
       upload: { maximum: 100, seconds: 86400 },
       video_part: { maximum: 3600, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       video_upload: { maximum: 100, seconds: 86400 },
       music_upload: { maximum: 100, seconds: 86400 },
       music_part: { maximum: 3600, seconds: 60 },
@@ -88,6 +93,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 6000, seconds: 60 },
       upload: { maximum: 10000, seconds: 86400 },
       video_part: { maximum: 12000, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       video_upload: { maximum: 10000, seconds: 86400 },
       music_upload: { maximum: 10000, seconds: 86400 },
       music_part: { maximum: 12000, seconds: 60 },

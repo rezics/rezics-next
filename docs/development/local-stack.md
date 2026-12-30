@@ -17,7 +17,7 @@ installation also works. The integrated startup runner supplies this PATH and a 
 mounted Auth composition tests. Its native/browser acceptance clears the compiler URL before the fresh checkout
 runs `dev:infra`, so the generated Kernel `.env` remains the native stack's database input.
 
-`dev:infra` starts persistent PostgreSQL and OpenSearch, migrates Kernel and a separate `rezics_auth` database,
+`dev:infra` starts persistent PostgreSQL and OpenSearch plus disposable Redis, migrates Kernel and a separate `rezics_auth` database,
 creates development keys, configures the Web worker, supplies Content's exact source-host list to Kernel's API, and
 configures the shared content worker's storage. It can be repeated. Identical generated configuration is not rewritten, so repeating setup
 while app servers run does not trigger configuration reloads. An interrupted setup can be repeated too.
@@ -37,6 +37,7 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 | Kernel API                   | http://127.0.0.1:4100  |
 | Kernel background worker     | No HTTP listener       |
 | PostgreSQL                   | 127.0.0.1:54329        |
+| Presence Redis               | 127.0.0.1:56379        |
 | OpenSearch                   | http://127.0.0.1:59200 |
 
 ## Connect REZICS Library locally
@@ -62,7 +63,7 @@ on first use. Use one mode at a time because they share the same application por
 The managed dashboard is at `http://127.0.0.1:18891`. Get its sign-in URL with
 `task --silent dev:aspire:login`. **Resources** shows Web, Auth pages, Kernel, and Native Auth with
 its owned Kernel worker. AppHost can restart these processes individually. Native Auth and the worker
-share a resource because the host owns the worker's private IPC binding. PostgreSQL and OpenSearch
+share a resource because the host owns the worker's private IPC binding. PostgreSQL, OpenSearch and Redis
 are listed with their existing endpoints. The `dev:infra` task owns those containers and their storage.
 The Web health check renders `/en` once at startup and after observed downtime. Recurring probes use
 `/_local/health`. Kernel probes use its reserved `/health` lane.
@@ -147,7 +148,7 @@ task dev:reset
 ```
 
 This explicitly deletes the configured local PostgreSQL container and volume, including both development databases,
-then migrates fresh databases. When the fixed local media root is selected, it also removes only
+then migrates fresh databases. It also replaces the disposable Presence Redis container. When the fixed local media root is selected, it also removes only
 `.temp/local-stack/content-media`; it never deletes an R2 bucket or other files under `.temp/local-stack`. It keeps
 generated keys and the OpenSearch volume, and allocates a fresh local search
 namespace so generations in the deleted database cannot collide with retained indices. Ordinary setup preserves that
@@ -155,6 +156,12 @@ namespace. It retires the active local importer journals under
 `.temp/local-stack/seed-archives/`, preserving their contents while the next seed starts without old native UUIDs. Re-run `task dev`; the persona and
 public-read openings are rebuilt. This command is destructive: use it only for your own development stack, never a
 shared database. It never prunes Docker. Normal `dev:infra` never resets data automatically.
+
+[Presence](../../services/kernel/src/presence/redis.md) runs in memory with a 64 MiB Redis data limit.
+`KERNEL_PRESENCE_REDIS_CONTAINER` and `KERNEL_PRESENCE_REDIS_PORT` select the container and loopback port.
+Setup writes `KERNEL_PRESENCE_REDIS_URL` to the Kernel environment and preserves the endpoint on repeat setup.
+Run `bun run --cwd services/kernel presence:redis down` to remove only this development Redis.
+Rerun `task dev:infra` to restore it. Signed-in activity reappears as clients renew.
 
 Individual commands are `dev:web`, `dev:auth` (pages), `dev:auth:host`, `dev:kernel` and `dev:worker`. Complete sign-in
 needs the full stack. PostgreSQL and search ports can be changed with `KERNEL_DATABASE_PORT` and `KERNEL_SEARCH_PORT`;

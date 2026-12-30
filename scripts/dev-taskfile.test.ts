@@ -16,7 +16,7 @@ test('the bundled Task lists commands, groups focused files and reloads the firs
       join(bin, 'bun'),
       String.raw`#!/bin/sh
 case "$*" in
-  'run --cwd services/kernel db up'|'run --cwd services/kernel search up'|'services/auth/scripts/dev-stack.ts setup')
+  'run --cwd services/kernel db up'|'run --cwd services/kernel presence:redis up'|'run --cwd services/kernel search up'|'services/auth/scripts/dev-stack.ts setup')
     exit 0 ;;
   'services/auth/scripts/dev-stack.ts persona')
     printf '%s\n' 'REZICS_TEST_SEED_ENV=ready' > .temp/local-stack/seed.env ;;

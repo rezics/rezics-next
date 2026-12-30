@@ -27,6 +27,9 @@ import { Trash2Icon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { useContinuousReplies } from './continuous-replies';
 import { ThreadTailEntry } from './thread-tail-entry';
+import { useThreadWake } from '../presence';
+import { ThreadViewers, WritingPresence } from '../presence/indicators';
+import { NewReply } from './live-discussion';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { currentPollDirectoryViewer, usePollDirectoryAdmission } from '../community/realm-community/polls-admission';
 import { m } from '../paraglide/messages.js';
@@ -788,6 +791,29 @@ export function ThreadReading({
       ? receipt.postId
       : undefined;
   const createdRow = createdId ? replyParents.get(createdId) : undefined;
+  const liveThread =
+    pageCurrent && observationMatches && signedInViewer && thread.firstPost.availability === 'available'
+      ? thread.id
+      : null;
+  const [latest, setLatest] = useState<{ visit: object; postId: string }>();
+  const showBesideEditor = replyExpanded && (phone || !!replyTarget.parentId);
+  const fresh = useThreadWake(liveThread, (postId) => {
+    if (isPageCallbackCurrent() && observation.snapshot() === sessionRevision) setLatest({ visit: writeVisit, postId });
+  });
+  const liveDiscussion = liveThread && (
+    <>
+      <WritingPresence topic={{ kind: 'thread.replying', threadId: liveThread }} announce={replyExpanded} />
+      {latest?.visit === writeVisit &&
+        latest.postId === fresh &&
+        latest.postId !== createdId &&
+        !replyParents.has(latest.postId) && (
+          <NewReply
+            href={readingHref(undefined, latest.postId)}
+            current={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
+          />
+        )}
+    </>
+  );
   // View retains the reader's way back, including when opened in a separate tab.
   // Copy only shares the public locator, never a list cursor or other visit coordinates.
   const sentReply =
@@ -1047,6 +1073,9 @@ export function ThreadReading({
     >
       <div className="min-h-0 min-w-0 overflow-y-clip">
         <div className="py-2">
+          {showBesideEditor && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 empty:hidden">{liveDiscussion}</div>
+          )}
           {replyLock.locked ? <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p> : null}
           <SlowModePortProvider port={publicationSlowMode}>
             <ThreadReplyComposer
@@ -1203,6 +1232,12 @@ export function ThreadReading({
               commentHeader={commentHeader}
               replyComposer={{
                 docked: phone && !!(replyTrigger || (replyExpanded && currentPersonal && pageCurrent)),
+                activity: liveThread && (
+                  <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 empty:hidden">
+                    <ThreadViewers threadId={liveThread} />
+                    {!showBesideEditor && liveDiscussion}
+                  </div>
+                ),
                 parentId: replyTarget.parentId,
                 expanded: replyExpanded && Boolean(currentPersonal),
                 trigger: replyTrigger,

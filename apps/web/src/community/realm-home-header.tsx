@@ -86,6 +86,7 @@ function RealmHeading({
 /** Present the Realm identity with the actions for its current visit. */
 export function RealmHomeHeader({
   realm,
+  presence,
   participation,
   renderName,
   current = false,
@@ -95,6 +96,7 @@ export function RealmHomeHeader({
   showRules = true,
 }: {
   realm: RealmHome;
+  presence?: ReactNode;
   participation?: ReactNode;
   current?: boolean;
   renderName?: ((name: string) => ReactNode) | undefined;
@@ -152,6 +154,7 @@ export function RealmHomeHeader({
             ) : null}
             <div className="flex min-w-0 flex-wrap items-center gap-x-3">
               <CommunityMemberCount members={community?.members} />
+              {presence}
               {about}
               {management}
             </div>

@@ -32,12 +32,14 @@ export function NativeAccountsProvider({
   PublishedProfile,
   AccountStaffLinks,
   PublishingSettings,
+  PresenceSettings,
   children,
 }: {
   profileHref: AccountsCapability['profileHref'];
   PublishedProfile: NonNullable<AccountsCapability['PublishedProfile']>;
   AccountStaffLinks: NonNullable<AccountsCapability['AccountStaffLinks']>;
   PublishingSettings: NonNullable<AccountsCapability['PublishingSettings']>;
+  PresenceSettings: NonNullable<AccountsCapability['PresenceSettings']>;
   children: ReactNode;
 }) {
   const client = useContext(QueryClientContext);
@@ -56,12 +58,22 @@ export function NativeAccountsProvider({
       PublishedProfile,
       AccountStaffLinks,
       PublishingSettings,
+      PresenceSettings,
       readActions,
       readDetail,
       loadRename,
       refreshSession,
     }),
-    [client, session, profileHref, PublishedProfile, AccountStaffLinks, PublishingSettings, refreshSession],
+    [
+      client,
+      session,
+      profileHref,
+      PublishedProfile,
+      AccountStaffLinks,
+      PublishingSettings,
+      PresenceSettings,
+      refreshSession,
+    ],
   );
   return <AccountsProvider value={value}>{children}</AccountsProvider>;
 }

@@ -1,0 +1,32 @@
+# A private, disposable Redis for one environment's Main API replicas. No product upgrade owns its lifetime.
+services:
+  presence:
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    restart: unless-stopped
+    env_file:
+      - path: ${REZICS_PROFILE:?Set the absolute private profile directory}/presence.env
+        format: raw
+    tmpfs:
+      - /data
+    mem_limit: 512m
+    memswap_limit: 512m
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$PRESENCE_PASSWORD" in ''|*[!a-zA-Z0-9_-]*) exit 2 ;; esac
+        test "$${#PRESENCE_PASSWORD}" -ge 43
+        umask 077
+        digest="$$(printf '%s' "$$PRESENCE_PASSWORD" | sha256sum | cut -d ' ' -f 1)"
+        unset PRESENCE_PASSWORD
+        printf 'user default off\nuser presence on #%s ~rezics:presence:* &rezics:presence:changed -@all +ping +hello +client|setinfo +time +get +set +incr +pexpire +pttl +zadd +zscore +zcount +zrange +zrangebyscore +zrevrangebyscore +zrem +evalsha +eval +publish +subscribe +unsubscribe\n' "$$digest" > /data/users.acl
+        chown redis:redis /data/users.acl
+        exec docker-entrypoint.sh redis-server --aclfile /data/users.acl --save '' --appendonly no --maxmemory 320mb --maxmemory-policy noeviction --lazyfree-lazy-expire yes
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$PRESENCE_PASSWORD" redis-cli --user presence -e ping | grep -qx PONG']
+      interval: 5s
+      retries: 12
+networks:
+  default:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}

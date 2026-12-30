@@ -52,6 +52,7 @@ the Website session without repeating the submission. Compare the first two resu
 | apps/web/src/routes/settings.tsx | Retry the initial session read and open Account | Member | apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#RetryInitialSession |
 | apps/web/src/routes/settings.tsx | Inspect the sign-in redirect back to Notifications (guard preview) | Guest | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedOut |
 | apps/web/src/routes/settings.tsx | Read current preferences | Member | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedIn |
+| apps/web/src/routes/settings.tsx | Pause activity sharing and restore the previous privacy choices | Member | apps/web/src/stories/account/preferences/saved-defaults.stories.tsx#OnlineStatus |
 | apps/web/src/routes/settings.tsx | Clear an empty section search and focus Notifications | Member | apps/web/src/stories/account/settings/settings-page.stories.tsx#SectionFinder |
 | apps/web/src/routes/settings.tsx | Read a long publishing access list with another page | Grant owner | apps/web/src/stories/account/settings/publishing.stories.tsx#LongList |
 | apps/web/src/routes/settings.tsx | Retry a delayed read while keeping an unsaved profile edit | Member | apps/web/src/stories/account/settings/settings-availability.stories.tsx#ResumeReading |

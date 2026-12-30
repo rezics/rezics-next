@@ -28,6 +28,16 @@ for the reply entry and its expanded editor. Keep the focused editor, target and
 changes. Guests use the same entry and resolve sign-in on activation. The [reply context](reply-context.md#bounded-page-branches) owns targeting,
 cancellation and draft retention. Honor reduced motion and preserve focus through the transition.
 
+The signed-in reader shows an anonymous viewer count and a summary of people replying. When the editor
+expands, the summary follows the editor. The [Post indicators](live-discussion.tsx) only observe expanded
+rows near the viewport. Each reply can show who is answering it and each Post can show who is editing it.
+The [composer](composer.tsx) starts a transient activity on a document edit, or a title change for a
+published opening. Focusing the editor, restoring a draft and selecting an author remain silent.
+
+A new visible reply after the initial snapshot offers **View new reply**. The link opens the current
+Post locator in a new tab. The reader retains the draft, parent, scroll position and editor history.
+A Post already in the loaded replies or confirmed by this editor needs no additional prompt.
+
 `ConversationBranches` owns sorting, branch controls and loaded-post navigation. Sort siblings locally by Best, Newest or Oldest when all replies fit in one response.
 For longer discussions, Oldest uses the original native order and Newest requests the reverse order
 from Kernel. Changing order starts from the selected end with the same publication return. Protect

@@ -9,7 +9,7 @@ hosted text. The example.org reference is a fixture marker.
 
 ## Start an isolated copy
 
-Start at the repository root in a clean shell. Choose six unused consecutive loopback ports and keep the
+Start at the repository root in a clean shell. Choose seven unused consecutive loopback ports and keep the
 printed directory. This fixed export has separate identities, local configuration and persistent stores.
 Keep its generated keys private. Leave memory available for the cold Web process.
 
@@ -36,6 +36,7 @@ export REZICS_LOCAL_STACK_NATIVE_ORIGIN=http://127.0.0.1:$((base+2))
 export REZICS_LOCAL_STACK_KERNEL_ORIGIN=http://127.0.0.1:$((base+3))
 export KERNEL_DATABASE_CONTAINER=$name-pg KERNEL_DATABASE_VOLUME=$name-pg KERNEL_DATABASE_PORT=$((base+4))
 export KERNEL_SEARCH_CONTAINER=$name-os KERNEL_SEARCH_VOLUME=$name-os KERNEL_SEARCH_PORT=$((base+5))
+export KERNEL_PRESENCE_REDIS_CONTAINER=$name-presence KERNEL_PRESENCE_REDIS_PORT=$((base+6))
 ENV
 . ./.pilot.env
 node_modules/.bin/task dev
@@ -87,7 +88,7 @@ for (const name of ["work", "namesake", "edition", "both", "neither"])
 ## Pause and resume
 
 Stop the foreground task with Ctrl+C. In the export with `.pilot.env` loaded, run
-`docker stop "$KERNEL_DATABASE_CONTAINER" "$KERNEL_SEARCH_CONTAINER"`. Keep the export and volumes.
+`docker stop "$KERNEL_DATABASE_CONTAINER" "$KERNEL_SEARCH_CONTAINER" "$KERNEL_PRESENCE_REDIS_CONTAINER"`. Keep the export and volumes.
 Resume there with `. ./.pilot.env` and `node_modules/.bin/task dev`, then reopen the saved guest links.
 After an interrupted preparation, reuse the same export and command keys. A stale edit or changed public
 selection needs inspection. Never substitute a newer candidate to force the old correction through.

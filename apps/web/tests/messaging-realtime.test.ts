@@ -267,3 +267,30 @@ test('recovers the full history window when a backward refresh races forward cat
     cache.clear();
   }
 });
+
+test('a Presence hint skips waiting only, retaining the applied cursor through a dropped connection', async () => {
+  const controller = new AbortController();
+  const reads: Parameters<Driver['read']>[0][] = [];
+  const replies = [ready('first'), ready('second'), ready('third', [message('new')])];
+  let connected = true;
+  await followMessagingDelivery({
+    signal: controller.signal,
+    waitForMessage: async () => {
+      const wake = connected;
+      connected = false;
+      return wake;
+    },
+    read: async (input) => {
+      reads.push(input);
+      return replies.shift() ?? { kind: 'denied' };
+    },
+    apply: () => true,
+    closed: () => controller.abort(),
+  });
+  expect(reads).toEqual([
+    { after: null, wait: false },
+    { after: 'first', wait: false },
+    { after: 'second', wait: false },
+    { after: 'third', wait: true },
+  ]);
+});

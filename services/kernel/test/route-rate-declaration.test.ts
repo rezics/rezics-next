@@ -22,6 +22,7 @@ test('trusted route metadata snapshots and freezes a serializable family and cos
     'write',
     'upload',
     'video_part',
+    'presence',
     'video_upload',
     'music_upload',
     'music_part',

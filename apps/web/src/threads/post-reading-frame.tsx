@@ -9,6 +9,7 @@ export function PostReadingFrame({
   itemRef,
   byline,
   actions,
+  presence,
   context,
   children,
 }: {
@@ -16,6 +17,7 @@ export function PostReadingFrame({
   itemRef?: Ref<HTMLLIElement>;
   byline: ReactNode;
   actions: ReactNode;
+  presence?: ReactNode;
   context?: ReactNode;
   children: ReactNode;
 }) {
@@ -48,6 +50,7 @@ export function PostReadingFrame({
         >
           {actions}
         </div>
+        {presence}
       </ContentItemFrame>
     </li>
   );

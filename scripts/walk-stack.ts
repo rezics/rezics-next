@@ -20,13 +20,13 @@ export {
 
 export const WALK_STACKS_DEFAULT = 6;
 const WALK_STACKS_MAXIMUM = 1000;
-/** Each slot owns ten loopback ports from here, below the ephemeral range; a stack uses six of them. */
+/** Each slot owns ten loopback ports from here, below the ephemeral range; a stack uses seven of them. */
 const PORT_BASE = 20_000;
 const PORTS_PER_SLOT = 10;
 /** A waiting start repeats its position at least this often. */
 const POSITION_INTERVAL_MS = 10_000;
 
-export type WalkNames = { prefix: string; database: string; search: string };
+export type WalkNames = { prefix: string; database: string; search: string; presence: string };
 export type WalkPorts = {
   web: number;
   issuer: number;
@@ -34,6 +34,7 @@ export type WalkPorts = {
   kernel: number;
   database: number;
   search: number;
+  presence: number;
 };
 
 /** Routes the reviewed Bangumi person:1916 and VNDB s224 claims to partition 692 in a fresh catalogue walk. */
@@ -63,7 +64,7 @@ export function walkStackNames(task: string, index: number): WalkNames {
   if (!Number.isInteger(index) || index < 1)
     throw new Error(`walk stack slot must be a positive integer, received ${index}`);
   const prefix = `rezics-walk-${task}-${index}`;
-  return { prefix, database: `${prefix}-database`, search: `${prefix}-search` };
+  return { prefix, database: `${prefix}-database`, search: `${prefix}-search`, presence: `${prefix}-presence` };
 }
 
 export function walkStackLogPath(root: string, id: string): string {
@@ -72,7 +73,15 @@ export function walkStackLogPath(root: string, id: string): string {
 
 export function walkStackPorts(index: number): WalkPorts {
   const base = PORT_BASE + PORTS_PER_SLOT * index;
-  return { web: base, issuer: base + 1, native: base + 2, kernel: base + 3, database: base + 4, search: base + 5 };
+  return {
+    web: base,
+    issuer: base + 1,
+    native: base + 2,
+    kernel: base + 3,
+    database: base + 4,
+    search: base + 5,
+    presence: base + 6,
+  };
 }
 
 /** First Web compile can exceed a short poll; aborting that request prevents Vite from listening. */
@@ -536,6 +545,9 @@ export function walkStackEnvironment(
     KERNEL_DATABASE_CONTAINER: names.database,
     KERNEL_DATABASE_VOLUME: names.database,
     KERNEL_DATABASE_PORT: String(ports.database),
+    KERNEL_PRESENCE_REDIS_CONTAINER: names.presence,
+    KERNEL_PRESENCE_REDIS_PORT: String(ports.presence),
+    KERNEL_PRESENCE_REDIS_URL: `redis://127.0.0.1:${ports.presence}`,
     KERNEL_SEARCH_CONTAINER: names.search,
     KERNEL_SEARCH_VOLUME: names.search,
     KERNEL_SEARCH_PORT: String(ports.search),

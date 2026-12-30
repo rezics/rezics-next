@@ -25,6 +25,8 @@ follow a group identified only by ID to see that case. In ConflictingAddress and
 `r/readers-realm` resolves to a different ID. Check the original ID in the header and the member’s
 destination for starting a thread.
 Both entry paths share the [home and reading choices](#realm-by-address).
+Compare the anonymous activity count with the membership total in
+apps/web/src/stories/realms/appearance/realm-home-presentation.stories.tsx#ActiveHere.
 
 Compare ForwardedLink and UnknownId. The same reader gets the same missing page. Check the account
 in Settings and use Back to return to the exact link. ReopenForwardedLink also visits the directory

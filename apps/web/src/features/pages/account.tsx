@@ -4,6 +4,7 @@ import { collectionItemCount } from '../../shell/collection-item-count';
 import { useOperation } from '../../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { AccountPresence } from '../../presence/indicators';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Cover, CoverCreditLine } from '@rezics/ui/cover';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
@@ -270,6 +271,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
             data-slot="agent-secondary"
             className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm empty:hidden"
           >
+            {profile.kind === 'actor' && !profile.automated && <AccountPresence accountId={profile.id} />}
             {profile.verified && profile.subject && (
               <p className="inline-flex min-w-0 items-center gap-1.5 font-medium" data-slot="agent-verified">
                 <BadgeCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />

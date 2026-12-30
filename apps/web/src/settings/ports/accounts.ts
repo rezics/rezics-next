@@ -24,6 +24,7 @@ export interface AccountSessionSource {
 export interface AccountsCapability {
   readonly AccountStaffLinks?: ComponentType<{ accountId: string }>;
   readonly PublishingSettings?: ComponentType<{ owner: SettingsSessionOwner; fragment: string }>;
+  readonly PresenceSettings?: ComponentType<{ accountId: string }>;
   readonly PublishedProfile?: ComponentType<{ accountId: string; handle: string | null }>;
   readonly session: AccountSession;
   readonly sessionSource: AccountSessionSource | undefined;

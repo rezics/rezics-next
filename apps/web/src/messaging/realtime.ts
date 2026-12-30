@@ -25,6 +25,7 @@ type DeliveryReader = {
   read(input: DeliveryRead, signal: AbortSignal): Promise<DeliveryResult>;
   apply(input: MessagingDeliveryUpdate, signal: AbortSignal): boolean | void | Promise<boolean | void>;
   closed(kind: 'closed' | 'denied'): void;
+  waitForMessage?(signal: AbortSignal): Promise<boolean>;
   observeNotifications?(enabled: boolean): void;
   notify?(change: MessageChange): void;
 };
@@ -53,6 +54,7 @@ export async function followMessagingDelivery({
   apply,
   closed,
   observeNotifications,
+  waitForMessage,
   notify,
   signal,
 }: DeliveryReader): Promise<void> {
@@ -74,7 +76,9 @@ export async function followMessagingDelivery({
     const startedAt = performance.now();
     let result: DeliveryResult;
     try {
-      result = await read({ after, wait }, signal);
+      const woken = wait && waitForMessage && (await waitForMessage(signal));
+      if (signal.aborted) return;
+      result = await read({ after, wait: wait && !woken }, signal);
     } catch {
       result = { kind: 'unavailable' };
     }

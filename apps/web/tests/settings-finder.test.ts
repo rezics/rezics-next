@@ -45,6 +45,14 @@ test('unavailable sections and personal-only actions supply no additional search
   expect(matchingSections(limited, m.settings_account_heading(), managed).has('account')).toBe(true);
 });
 
+test('presence privacy stays discoverable without reading preferences or a Collection inventory', () => {
+  const sections = settingsSections({ notifications: false, collections: false, verification: false, presence: true });
+  const scope = { personal: true, shelf: false, presence: true };
+  expect(matchingSections(sections, m.presence_invisible(), scope).get('privacy')).toBe(m.presence_invisible());
+  expect(matchingSections(sections, m.settings_privacy_text(), scope).has('privacy')).toBe(false);
+  expect(matchingSections(full, m.presence_invisible(), personal).has('privacy')).toBe(false);
+});
+
 test('browser game saves lead only to an admitted personal Account panel', () => {
   const label = m.settings_game_save_heading();
   expect(matchingSections(full, label, personal).has('account')).toBe(false);

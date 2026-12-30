@@ -15,6 +15,7 @@ import {
   savedAudience,
 } from '../../../kernel/fake/favorite-defaults';
 import { storyViewerId } from '../../../kernel/fake/identities';
+import { discussionReaderId } from '../../../kernel/fake/thread-reading-page';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
 import {
   setCollectionStoryMode,
@@ -25,6 +26,7 @@ import { readCollectionPage } from '../../../library/collections/collection-quer
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { subject } from '../../../kernel/recorded/subject.json';
 import { PageStory, type PageStoryContext } from '../../page';
+import { PresencePreview } from '../../../presence';
 
 const meta = {
   title: 'Account/Preferences/Saved defaults',
@@ -101,6 +103,14 @@ function render(path: string, fixture = fromPublic, accountId: string = storyVie
 }
 
 export const Privacy: Story = { render: () => render('/settings#privacy', fromPrivate, settingsCurator) };
+
+export const OnlineStatus: Story = {
+  render: () => (
+    <PresencePreview entries={[]}>
+      {render('/settings#privacy', () => prepare(false, false, discussionReaderId), discussionReaderId)}
+    </PresencePreview>
+  ),
+};
 
 export const FollowDefault: Story = {
   tags: ['interaction'],

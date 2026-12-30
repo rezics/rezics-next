@@ -9,7 +9,7 @@ import type { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
 import type { QueryClient } from '@tanstack/react-query';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { getRequest, getResponseStatus, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useSyncExternalStore, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { env } from 'cloudflare:workers';
 import { PreferencesScript } from '../shell/preferences-script';
 import { nativeSearchComposition, retireNativeSearchComposition } from '../search/header-search/native-entry';
@@ -20,7 +20,8 @@ import { ClosedErrorPage, ClosedPage } from '../shell/closed.tsx';
 import { errorPageHead, moduleLoadFailure, routeFailure } from '../shell/error-state';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import { anonymousReadMode, type ReadCredentialMode } from '../reader/lifetime/contract.ts';
-import { ReaderNavigationContext, useReaderNavigationHost, useSession } from '../session';
+import { PresenceProvider } from '../presence';
+import { browserObservation, ReaderNavigationContext, useReaderNavigationHost, useSession } from '../session';
 import { pageHead, pageLinks, type PagePaths } from '../shell/head.ts';
 import { validatePublicOrigin } from '../shell/origin.ts';
 import '../styles.css';
@@ -43,6 +44,7 @@ import { createPerformanceAmbient } from '../session/performance-ambient';
 
 import { MusicDockProvider } from '../music/dock';
 
+const noReader = () => undefined;
 const performanceAmbient = createPerformanceAmbient();
 
 const preserveErrorResponse = createIsomorphicFn()
@@ -182,7 +184,13 @@ export function Root({ children }: { children: ReactNode }) {
   const locale = getLocale();
   router.options.context.buyerHistory?.observeLocale(locale);
   const options = { locale };
-  const { state: session, subject: reader } = useSession();
+  const { state: session, subject: reader, csrfToken } = useSession();
+  const observer = browserObservation(queryClient);
+  const identity = useSyncExternalStore(observer.subscribe, observer.getSnapshot, noReader);
+  const current = useCallback(
+    () => identity?.state === 'signed-in' && observer.getSnapshot() === identity,
+    [observer, identity],
+  );
   const platformClosed = useRouterState({
     select: (state) => state.matches.some((match) => match.status === 'error' && isPlatformClosedError(match.error)),
   });
@@ -266,7 +274,17 @@ export function Root({ children }: { children: ReactNode }) {
         </div>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: clientLoadRecovery }} />
         <LocaleProvider locale={locale}>
-          <ApplicationShell>{platformClosed ? <ClosedPage /> : children}</ApplicationShell>
+          <PresenceProvider
+            subject={
+              !platformClosed && identity?.state === 'signed-in' && reader && identity.observation.subject === reader
+                ? reader
+                : null
+            }
+            csrfToken={csrfToken}
+            current={current}
+          >
+            <ApplicationShell>{platformClosed ? <ClosedPage /> : children}</ApplicationShell>
+          </PresenceProvider>
         </LocaleProvider>
         <Scripts />
       </body>

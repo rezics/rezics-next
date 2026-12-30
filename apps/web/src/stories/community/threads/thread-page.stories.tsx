@@ -1,5 +1,7 @@
 import { openConversationTool } from '../post-details-interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ReactNode } from 'react';
+import { PresencePreview } from '../../../presence';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -27,6 +29,7 @@ import {
   discussionReaderId,
   largeConversationThread,
   largeThreadReplyCount,
+  savedDiscussionPostId,
   missingDiscussionId,
   questionReplies,
   questionThread,
@@ -766,6 +769,65 @@ export const LargeConversation: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-conversation-part="reply"]')).toHaveLength(conversationPageSize),
     );
+  },
+};
+
+// Deliver a fresh locator after the first keystroke, without relying on timers or a live connection.
+function ReplyArrival({ children }: { children: ReactNode }) {
+  const [arrived, setArrived] = useState(false);
+  const threadId = largeConversationThread.id;
+  return (
+    <PresencePreview
+      entries={[
+        {
+          topic: { kind: 'thread.viewing', threadId },
+          value: {
+            users: [],
+            count: 9,
+            ...(arrived
+              ? { latestPostId: savedDiscussionPostId, latestPostAt: '2026-11-30T12:23:00.000Z' }
+              : { latestPostId: null }),
+          },
+        },
+        {
+          topic: { kind: 'thread.replying', threadId },
+          value: { users: [{ accountId: '01930000-0000-7001-8000-000000000002', name: 'Muna' }] },
+        },
+      ]}
+    >
+      <div
+        className="contents"
+        onInputCapture={(event) => {
+          if (event.target instanceof HTMLElement && event.target.isContentEditable) setArrived(true);
+        }}
+      >
+        {children}
+      </div>
+    </PresencePreview>
+  );
+}
+
+export const NewReplyDuringDraft: Story = {
+  tags: ['interaction'],
+  args: returningReader('empty'),
+  parameters: favoriteControls,
+  render: (args) => (
+    <ReplyArrival>
+      <PageStory {...args} previewNewTabs={largeReplyTab} />
+    </ReplyArrival>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.thread_reply_placeholder() }));
+    const editor = await mountedReplyEditor(canvas);
+    await waitFor(() => expect(editor).toHaveFocus());
+    const draft = 'I kept the library copy.';
+    await userEvent.keyboard(draft);
+    const link = await canvas.findByRole('link', { name: (name) => name.startsWith(m.presence_new_reply()) });
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link.getAttribute('href')).toContain('#post-' + savedDiscussionPostId);
+    await expect(editor).toHaveFocus();
+    await expect(editor).toHaveTextContent(draft);
   },
 };
 

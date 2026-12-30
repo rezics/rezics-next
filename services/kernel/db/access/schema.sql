@@ -3331,15 +3331,18 @@ CREATE TABLE access.account_preferences (
     notifications jsonb DEFAULT '{}'::jsonb NOT NULL,
     editor jsonb DEFAULT '{}'::jsonb NOT NULL,
     sidebar jsonb,
+    presence jsonb,
+    presence_version bigint DEFAULT 0 NOT NULL,
     CONSTRAINT account_preferences_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_preferences_editor_check CHECK (((jsonb_typeof(editor) = 'object'::text) AND (octet_length((editor)::text) <= 16384))),
     CONSTRAINT account_preferences_notifications_check CHECK (((jsonb_typeof(notifications) = 'object'::text) AND (octet_length((notifications)::text) <= 2048))),
+    CONSTRAINT account_preferences_presence_check CHECK ((((presence_version = 0) AND (presence IS NULL)) OR ((presence_version > 0) AND (presence IS NOT NULL) AND (jsonb_typeof(presence) = 'object'::text) AND (octet_length((presence)::text) <= 4096)))),
     CONSTRAINT account_preferences_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT account_preferences_shelf_check CHECK (((jsonb_typeof(shelf) = 'object'::text) AND (octet_length((shelf)::text) <= 16384))),
     CONSTRAINT account_preferences_sidebar_check CHECK (((jsonb_typeof(sidebar) = 'object'::text) AND (octet_length((sidebar)::text) <= 65536))),
     CONSTRAINT account_preferences_spoiler_level_check CHECK (((spoiler_level >= 0) AND (spoiler_level <= 2))),
     CONSTRAINT account_preferences_suitability_check CHECK ((suitability = ANY (ARRAY['blur'::text, 'show'::text]))),
-    CONSTRAINT account_preferences_version_check CHECK ((version > 0))
+    CONSTRAINT account_preferences_version_check CHECK (((version > 0) OR ((version = 0) AND (presence_version > 0))))
 );
 
 

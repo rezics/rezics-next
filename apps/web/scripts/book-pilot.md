@@ -9,9 +9,9 @@ It makes the lookup ambiguous on purpose. Keep the deployed services, shared dat
 
 ## Create a private instance
 
-Start in the repository root with six unused consecutive loopback ports. Change the first port if needed.
+Start in the repository root with seven unused consecutive loopback ports. Change the first port if needed.
 Keep the printed directory for the second terminal. The source export isolates local configuration,
-media and development identities. Both stores use dedicated persistent volumes.
+media and development identities. PostgreSQL and OpenSearch use dedicated volumes. Redis runs in memory.
 The static export disables Vite file watchers. Reserve enough memory for a cold development Web process.
 Leave the development environment file and account keys in this private export.
 
@@ -37,6 +37,7 @@ export REZICS_LOCAL_STACK_NATIVE_ORIGIN=http://127.0.0.1:$((base+2))
 export REZICS_LOCAL_STACK_KERNEL_ORIGIN=http://127.0.0.1:$((base+3))
 export KERNEL_DATABASE_CONTAINER=$name-pg KERNEL_DATABASE_VOLUME=$name-pg KERNEL_DATABASE_PORT=$((base+4))
 export KERNEL_SEARCH_CONTAINER=$name-os KERNEL_SEARCH_VOLUME=$name-os KERNEL_SEARCH_PORT=$((base+5))
+export KERNEL_PRESENCE_REDIS_CONTAINER=$name-presence KERNEL_PRESENCE_REDIS_PORT=$((base+6))
 ENV
 . ./.pilot.env
 REZICS_ASPIRE_MANAGED=1 node_modules/.bin/task dev
@@ -44,7 +45,7 @@ REZICS_ASPIRE_MANAGED=1 node_modules/.bin/task dev
 
 Wait for `stack: web ready`. In a second terminal change to the printed export directory.
 The writer uses the stack's own development account through the ordinary Subject and Post clients.
-The pilot checks both local stores and origins. Its development author client requests
+The pilot checks its local stores and origins. Its development author client requests
 `thread:read` so it can load the receipt for its own private draft. It issues Book-scoped permission
 for each revision, declares the body language and publishes the selected chapters. Keep all local
 account and service files private.

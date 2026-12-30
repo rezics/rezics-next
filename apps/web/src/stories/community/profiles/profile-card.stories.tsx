@@ -14,6 +14,8 @@ import {
   authorBanner,
 } from '../../../kernel/fixtures/profile-artwork';
 import { m } from '../../../paraglide/messages.js';
+import { PresencePreview } from '../../../presence';
+import { AccountPresence } from '../../../presence/indicators';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { accountHref } from '../../../subject/subject-href';
 
@@ -101,6 +103,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Complete: Story = {};
+export const RecentlyActive: Story = {
+  render: (args) => (
+    <PresencePreview
+      entries={[{ topic: { kind: 'account', accountId: meta.args.id }, value: { users: [], recent: true } }]}
+    >
+      {meta.render({ ...args, status: <AccountPresence accountId={meta.args.id} /> })}
+    </PresencePreview>
+  ),
+};
 export const MultipleCrops: Story = {
   args: profileImages({
     id: meta.args.id,

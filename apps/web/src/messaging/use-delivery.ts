@@ -1,3 +1,4 @@
+import { useMessageWait } from '../presence';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { followMessagingDelivery, type MessagingDeliveryUpdate } from './realtime';
 import type { browserMessagingDeliveryPort } from './realtime-port';
@@ -27,6 +28,7 @@ export function useMessagingDelivery({
   subscribeRetirement?: ((retire: () => void) => () => void) | undefined;
   notificationTitle: string;
 }) {
+  const waitForMessage = useMessageWait();
   const active = useRef<Visit | null>(null);
   const [notification, setNotification] = useState<NotificationState | null>(null);
 
@@ -40,6 +42,7 @@ export function useMessagingDelivery({
     const currentPreference = () => !visit.saving && readRevision === visit.notificationRevision;
     void followMessagingDelivery({
       signal: controller.signal,
+      ...(waitForMessage ? { waitForMessage } : {}),
       read(input, signal) {
         readRevision = visit.notificationRevision;
         return port.read(input, signal);
@@ -70,7 +73,7 @@ export function useMessagingDelivery({
       controller.abort();
       if (active.current?.controller === controller) active.current = null;
     };
-  }, [apply, closed, notificationTitle, port, subscribeRetirement]);
+  }, [apply, closed, notificationTitle, port, subscribeRetirement, waitForMessage]);
 
   const updateNotifications = useCallback(
     async (enabled: boolean): Promise<PreferenceResult> => {

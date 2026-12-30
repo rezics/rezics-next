@@ -25,6 +25,7 @@ export const readProfilePreview = createServerFn({ method: 'GET', strict: false 
       bio: profile.bio,
       avatar: profile.avatar,
       organization: profile.kind === 'organization',
+      automated: profile.automated,
       subject: profile.subject?.id,
       verifiedAs: profile.verified ? profile.subject?.label : undefined,
     };

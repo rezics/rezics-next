@@ -50,12 +50,14 @@ export function settingsSections({
   notifications,
   collections,
   recordDefaults,
+  presence,
   verification,
   readingState,
 }: {
   notifications: boolean;
   collections: boolean;
   recordDefaults?: boolean;
+  presence?: boolean;
   verification: boolean;
   readingState?: 'closed' | 'preparing' | 'unavailable' | undefined;
 }): SettingsSection[] {
@@ -76,7 +78,9 @@ export function settingsSections({
     { id: 'watches', label: m.settings_watches_heading() },
     { id: 'profile', label: m.settings_profile_heading() },
     { id: 'public-activity', label: m.settings_public_activity_heading() },
-    ...(collections || recordDefaults ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }] : []),
+    ...(collections || recordDefaults || presence
+      ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }]
+      : []),
     { id: 'account', label: m.settings_account_heading() },
     { id: 'publishing', label: m.publishing_heading() },
     ...(verification ? [{ id: 'verification' as const, label: m.settings_verification_heading() }] : []),

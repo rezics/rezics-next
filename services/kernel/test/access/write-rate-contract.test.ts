@@ -28,7 +28,7 @@ async function bulk(limiter: WriteRateLimiter, commands: (() => void)[]): Promis
 test('write rate contract supports atomic multi-command spend without per-command side effects', async () => {
   expectTypeOf<Parameters<WriteRateLimiter['spend']>['length']>().toEqualTypeOf<2 | 3>();
   expectTypeOf<Parameters<WriteRateLimiter['spend']>[2]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<keyof WriteRateContext>().toEqualTypeOf<'pool' | 'actor' | 'deadline'>();
+  expectTypeOf<keyof WriteRateContext>().toEqualTypeOf<'pool' | 'actor' | 'deadline' | 'presence'>();
   const effects: string[] = [];
   const commands = Array.from({ length: 100 }, () => () => effects.push('command'));
   for (const decision of [{ allowed: true }, { allowed: false, retryAfter: 12 }] as const) {
@@ -60,6 +60,7 @@ test('missing rate implementation fails closed', async () => {
     'write',
     'upload',
     'video_part',
+    'presence',
     'video_upload',
     'music_upload',
     'music_part',

@@ -8,6 +8,7 @@ export const RATE_LIMIT_FAMILIES = Object.freeze([
   'write',
   'upload',
   'video_part',
+  'presence',
   'video_upload',
   'music_upload',
   'music_part',

@@ -5,6 +5,7 @@
   "scripts": {
     "db": "bun scripts/database.ts",
     "search": "bun scripts/search.ts",
+    "presence:redis": "bun scripts/presence-redis.ts",
     "start": "bun src/server.ts",
     "worker": "bun src/worker.ts",
     "dev": "bun --watch src/server.ts",

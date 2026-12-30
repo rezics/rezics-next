@@ -45,6 +45,9 @@ only a reference in the shared index.
 | [Drive](../../../services/kernel/src/content/files/trash.ts) and [private files](../../../services/kernel/src/private-files/trash.ts) | Files, folders, versions and registered private snapshots. Keep withdrawn data outside object garbage collection. |
 | [App data](../../../services/kernel/src/application-data/trash.ts), [Footprint](../../../services/kernel/src/footprint/trash.ts) and [requests](../../../services/kernel/src/openings/trash.ts) | Synced records and namespaces, game saves, activity and standing requests. Keep app and device permissions intact. |
 
+Drive releases active file and byte quota on withdrawal and checks capacity again on restore.
+Private snapshots keep their slot and bytes reserved. Clearing Trash has no additional quota effect.
+
 The recovery unit is a saved resource. Editing a field, changing a vote or leaving a group does not
 withdraw the whole resource. Caches, derived indexes, unused authentication challenges, unfinished
 transfer buffers with no saved source and unsaved local drafts have separate lifetimes. A cleanup
@@ -80,7 +83,7 @@ authority. Erasure of the referenced content requires a separate authorized comm
 [Container removal and binding fences](../../../services/kernel/src/community/docs/erasure.md#realm-removal-and-binding-fences) ·
 [Content identity, publication and routed presentation](../../architecture/scale.md#content-identity-publication-and-routed-presentation)
 
-## Content author thread erasure
+## Withdraw your own posts from a thread
 
 The author's batch operation moves eligible posts in one thread to Trash in bounded steps.
 Recheck each post and stop on revocation. Progress exposes processed posts, moved posts and steps.

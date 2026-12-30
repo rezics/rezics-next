@@ -1,3 +1,4 @@
+import { useDeliveryWake } from '../presence';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useInboxAmbient } from './adapters/ambient-view.tsx';
@@ -43,6 +44,9 @@ export function useInboxUnreadCount(refreshOnReturn = false) {
   const { viewer } = useInboxViewer();
   const query = useQuery(unreadCountQueryFor(viewer, now, refreshOnReturn));
   const current = viewer?.isCurrent() ? viewer : null;
+  useDeliveryWake('inbox', () => {
+    if (current?.isCurrent() && !unreadCountFetchBlocked(current, now())) void query.refetch({ cancelRefetch: false });
+  });
   return { ...query, data: current ? query.data : undefined, viewer: current };
 }
 

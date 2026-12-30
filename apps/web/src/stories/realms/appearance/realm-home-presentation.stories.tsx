@@ -3,6 +3,8 @@ import { expect, within } from 'storybook/test';
 import { useQuery } from '@tanstack/react-query';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { RealmHomeHeader } from '../../../community/realm-home-header';
+import { PresencePreview } from '../../../presence';
+import { RealmPresence } from '../../../presence/indicators';
 import { RealmMembership } from '../../../community/realm-membership';
 import { loadRealmPage } from '../../../community/realm-page-model';
 import { RealmPage } from '../../../session/community-application';
@@ -95,6 +97,7 @@ function Home({ state }: { state: SourceState }) {
   return (
     <RealmHomeHeader
       realm={realm}
+      presence={<RealmPresence realmId={realm.id} />}
       participation={<RealmMembership realm={realm} returnTo={`/${getLocale()}${appearancePath}`} />}
     />
   );
@@ -116,6 +119,15 @@ const example = (state: SourceState) => (
 );
 
 export const Available: Story = { render: () => example('available') };
+export const ActiveHere: Story = {
+  render: () => (
+    <PresencePreview
+      entries={[{ topic: { kind: 'realm.active', realmId: available.realmId }, value: { users: [], count: 127 } }]}
+    >
+      {example('available')}
+    </PresencePreview>
+  ),
+};
 export const WithoutImages: Story = { render: () => example('no-images') };
 export const OptionalUnavailable: Story = { render: () => example('optional-unavailable') };
 export const SourceUnavailable: Story = { render: () => example('unavailable') };

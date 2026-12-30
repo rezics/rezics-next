@@ -388,6 +388,12 @@
     align-self: center;
     row-gap: 0;
     max-inline-size: 45cqi;
+
+    /* The sort selector's container query contributes no intrinsic width to this grid. */
+    &:has([data-slot='sort-selector']) {
+      min-inline-size: min(12rem, 45cqi);
+      padding-inline-start: 0.5rem;
+    }
   }
 }
 

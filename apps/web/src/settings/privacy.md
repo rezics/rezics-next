@@ -1,4 +1,4 @@
-# Set Collection privacy and reading defaults
+# Set activity and Collection privacy and reading defaults
 
 [Settings](README.md)
 
@@ -6,6 +6,18 @@ Choose between changing a single Collection, setting defaults for future views
 and changing how sensitive material is displayed. A default cannot retroactively
 publish an existing record. The [Library](../library/README.md) owns membership
 and the interpretation of a saved view.
+
+## Online status and activity
+
+Open **Settings → Privacy** to manage the signed-in account's [Presence controls](../accounts/presence.tsx).
+Mutual follows can see the account online or recently active by default. Replying, editing, private typing and
+anonymous participation in Realm and discussion counts each have an independent switch. Invisible mode pauses
+all five without overwriting the saved choices. Hidden accounts cannot see each other's named activity.
+
+Each change saves immediately against the last confirmed version. If the server cannot confirm the change,
+reload before choosing again. The private list accepts up to 64 people. The picker resolves one exact
+account at a time. A single bounded public identity read supplies the list labels. Each entry remains
+removable by its disclosed account ID when its public label is unavailable.
 
 ## Collection privacy
 
@@ -17,7 +29,7 @@ An uncertain request keeps its original input and key. During recovery, show the
 alongside the request and any newer draft. The title opens the collection, and Back can focus the same
 admitted link in the freshly loaded owner window. The shared URL carries no account or draft state.
 
-The Privacy section is available when record preferences or the collection inventory are admitted.
+Presence, record preferences and the Collection inventory each make Privacy available independently.
 Record defaults have a separate Save and departure decision. A default applies to a future action.
 For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
 does not update any future default. From Privacy, open earlier public records

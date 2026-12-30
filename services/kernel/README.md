@@ -2,7 +2,7 @@
 
 Kernel serves the main REZICS product API and runs its background work. Its modules share PostgreSQL,
 request authorization, command receipts and a durable work runtime. Start with the API and database to inspect
-the service. Add a worker for queued operations, Auth for sign-in and OpenSearch for indexed discovery.
+the service. Add a worker for queued operations, Auth for sign-in, Redis for live activity and OpenSearch for indexed discovery.
 
 [Product model](../../docs/products/model.md) · [Module dependencies](#product-modules) · [Operating guides](#commands) · [Configuration](#environment)
 · [Growth checks](#growth-checks) · [Cost by operation](#cost)
@@ -19,10 +19,12 @@ Use a clean shell so an exported database URL or key ring cannot override the ge
 bun install --frozen-lockfile
 cd services/kernel
 bun run db up
+bun run presence:redis up
 bun run dev
 ```
 
 `db up` starts local PostgreSQL on loopback port 54329, migrates it and writes `services/kernel/.env`.
+`presence:redis up` supplies the disposable [Presence store](src/presence/redis.md) on loopback port 56379.
 Keep the generated route, session, receipt, write-rate and rating keys stable. Store operator-supplied
 development credentials in the primary checkout's `.temp/.vault/`. Never commit either set.
 
@@ -39,7 +41,8 @@ no signed-in user or local showcase. Product routes still enforce [exposure and 
 
 For queued work, run `bun run --cwd services/kernel worker` from the root in a separate terminal.
 Wait for `Worker ready`. Stop the processes with Ctrl-C and run `bun run db down` in this workspace
-to stop PostgreSQL without deleting data. For seeded journeys, local credentials, Auth callbacks,
+to stop PostgreSQL without deleting data. Use `bun run presence:redis down` to discard local activity.
+For seeded journeys, local credentials, Auth callbacks,
 media and Web together, use the [local stack](../../docs/development/local-stack.md).
 If the checkout cannot start local containers, use the [managed development options](../../docs/development/local-stack.md#development-modes).
 The direct and integrated stacks can share ports and volumes.
@@ -155,6 +158,12 @@ to its derivation and evidence.
 - `KERNEL_RECEIPT_KEYS` is a [separate permanent ring](docs/commands.md#receipt-storage-configuration).
   Share it across every replica, worker and direct command caller. Keep each version until all its
   receipts have been re-keyed. Never reuse sealing keys.
+
+### Live activity
+
+Set `KERNEL_PRESENCE_REDIS_URL` to the private `redis://` or `rediss://` endpoint shared by the HTTP
+listeners. Omit it to run without [Presence storage](src/presence/redis.md). The health endpoint reports
+the availability of the core API independently of Redis. [Hosted setup](../../tools/release/README.md#presence)
 
 ### Writes, identity and workers
 

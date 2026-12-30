@@ -43,6 +43,7 @@ import {
 } from 'react';
 import { lookupPostMention } from './mentions';
 import { m } from '../paraglide/messages.js';
+import { useTransientActivity } from '../presence';
 import { getLocale } from '../paraglide/runtime.js';
 import type { CurrentPost, EditFailure, RevisedPost, WriteFailure } from './actions';
 import { checkDraftMediaStates, type DraftMediaState } from './media-state';
@@ -936,6 +937,23 @@ function PostComposerContent<T, Context = undefined>({
     commandContext,
   );
   const writingAdmitted = opening?.admitted ?? canSubmit;
+  const replying = useTransientActivity(
+    containerId &&
+      replyTargetId !== undefined &&
+      !opening &&
+      accountPreferencesActive &&
+      !suspendedReply &&
+      canSubmit &&
+      canStart &&
+      !submitting &&
+      !replyIntent.current.unresolved &&
+      !acknowledged &&
+      !publishing.blocked &&
+      !publishing.author.publishingAs &&
+      lifetime.current()
+      ? { kind: 'thread.replying', threadId: containerId, ...(replyTargetId ? { parentId: replyTargetId } : {}) }
+      : null,
+  );
   const ready =
     editorReady &&
     !publishing.blocked &&
@@ -1050,6 +1068,8 @@ function PostComposerContent<T, Context = undefined>({
   }
   function snapshotPending() {
     if (!lifetime.current() || publishingSnapshot.current) return;
+    // The editor reports actual document edits here. Restoring a draft uses updateBody directly.
+    replying.touch();
     snapshotPhaseRef.current = 'pending';
     rawEditorWork.current = null;
     setSnapshotPhase('pending');
@@ -1268,7 +1288,9 @@ function PostComposerContent<T, Context = undefined>({
     invalidateWriting();
     bodyRef.current = next;
     setBody(next);
-    setBodyCanSend(hasDocumentContent(next));
+    const hasContent = hasDocumentContent(next);
+    setBodyCanSend(hasContent);
+    if (!hasContent) replying.stop();
     pruneCopiedImages(next);
     queueForeignImages(next);
     queueMicrotask(() => {
@@ -1443,6 +1465,7 @@ function PostComposerContent<T, Context = undefined>({
     const original = delivery;
     // Acquire synchronously before callbacks or a promise can dispatch the same request again.
     submittingRef.current = true;
+    replying.stop();
     replyIntent.current.settle(false);
     writing?.cancel();
     setSubmitting(true);
@@ -2012,6 +2035,7 @@ export function postEditFailureText(failure: EditFailure): string {
 }
 
 type InlinePostEditorProps = {
+  publishedPostId?: string;
   renderBodyPreview?: (body: DocumentSnapshot) => ReactNode;
   destination?: string | undefined;
   bodyLabel?: string;
@@ -2071,6 +2095,7 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 }
 
 function InlinePostEditorContent({
+  publishedPostId,
   renderBodyPreview,
   bodyLabel: customBodyLabel,
   submitLabel,
@@ -2142,6 +2167,11 @@ function InlinePostEditorContent({
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
   const selectionLocked = submitting || editIntent.current.unresolved || Boolean(acknowledged);
+  const editing = useTransientActivity(
+    publishedPostId && !ownDraftContext && !selectionLocked && lifetime.current()
+      ? { kind: 'post.editing', threadId: containerId, postId: publishedPostId }
+      : null,
+  );
   useLayoutEffect(() => {
     onSelectionLock?.(selectionLocked);
   }, [onSelectionLock, selectionLocked]);
@@ -2298,6 +2328,7 @@ function InlinePostEditorContent({
 
   function snapshotPending() {
     if (!lifetime.current() || publishingSnapshot.current) return;
+    if (inspectionAdmission?.current()) editing.touch();
     snapshotPhaseRef.current = 'pending';
     setSnapshotPhase('pending');
     invalidateInspection();
@@ -2503,6 +2534,7 @@ function InlinePostEditorContent({
     if (!delivery || delivery.credential !== sessionCsrfToken() || delivery.locale !== getLocale()) return;
     const original = delivery;
     submittingRef.current = true;
+    editing.stop();
     editIntent.current.settle(false);
     setSubmitting(true);
     setFailure(null);
@@ -2704,6 +2736,7 @@ function InlinePostEditorContent({
               onChange={(event) => {
                 if (!lifetime.current()) return;
                 const next = event.currentTarget.value;
+                if (inspectionAdmission?.current()) editing.touch();
                 titleRef.current = next;
                 setTitle(next);
                 invalidateInspection();

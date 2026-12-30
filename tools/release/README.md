@@ -252,6 +252,30 @@ in the retained environment. Verify the
 [search indexes](../../services/kernel/docs/search.md#rebuilding-the-search-index) and confirm a reader
 can find a known book, open an available chapter and return to it from their Library.
 
+### Presence
+
+Give all Main API replicas in one environment the same private `KERNEL_PRESENCE_REDIS_URL` in
+`main-api.env`. Keep this value out of Web, worker and Account bindings. Use a dedicated standalone
+Redis primary with scripting, sorted sets, Pub/Sub and `noeviction`. Disable disk persistence.
+Use TLS (`rediss://`) outside the local private Docker network.
+[Storage model and capacity](../../services/kernel/src/presence/redis.md)
+
+For a local primary on the existing staging network, set a new random 32-byte base64url password
+without padding in the private profile's `presence.env` as `PRESENCE_PASSWORD`. Set the Main API value
+to `redis://presence:<password>@presence:6379` with the same credential. Keep both files mode 0600.
+The [Compose service](presence.yaml) restricts the user to Presence keys, commands and the wake channel.
+It publishes no host ports. On the Docker host with the staging `REZICS_PROFILE` set, run
+
+```sh
+docker compose --project-name rezics-staging --file tools/release/presence.yaml up --wait
+```
+
+Use the production project and a separate profile and credential there. Size memory for active scopes
+and cleanup headroom. A full instance rejects new activity. After a restart, verify two signed-in clients
+can see an authorized reply indicator and that withdrawing it clears the other screen. During rollback,
+remove the endpoint from all Main API replicas before retiring this service. The stored privacy preferences
+survive. Never copy activity between environments or restore it with the databases.
+
 ### Optional Telegram contributions
 
 Follow the [provider and bot setup](../../services/bot/README.md#allow-claims-across-groups).

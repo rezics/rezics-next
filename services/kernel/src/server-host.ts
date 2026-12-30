@@ -1,3 +1,4 @@
+import { createLivePresenceStore } from './presence/runtime.ts';
 import { composeGeoSearch } from './composition/geo-search.ts';
 import { createWorkspace } from './library/workspace.ts';
 import { createGeoProjection, readGeoServiceConfig, type GeoServiceConfig } from './composition/geo-transport.ts';
@@ -108,6 +109,7 @@ export { createKernelCreditSearchSource, createKernelRuntimeDefaults };
 export type { KernelRuntimeDefaults, KernelRuntimeOverrides } from './composition/runtime-defaults.ts';
 
 export type ServerConfig = {
+  presenceRedisUrl?: string;
   moneyPolicy?: CommerceMoneyPolicy;
   databaseUrl: string;
   httpPermits?: number;
@@ -161,6 +163,12 @@ export type ServerConfig = {
 
 export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const databaseUrl = required(env, 'DATABASE_URL');
+  const presenceRedisUrl = env.KERNEL_PRESENCE_REDIS_URL;
+  if (presenceRedisUrl !== undefined) {
+    const parsed = URL.parse(presenceRedisUrl);
+    if (!parsed || !['redis:', 'rediss:'].includes(parsed.protocol) || !parsed.hostname)
+      throw new ConfigError('KERNEL_PRESENCE_REDIS_URL');
+  }
   const poolAcquireTimeoutMillis = readPoolAcquireTimeoutMillis(env);
   const budgets = readHttpBudgets(env);
   const routeKey = decodeKey(required(env, 'KERNEL_ROUTE_KEY'), 'KERNEL_ROUTE_KEY', 32);
@@ -207,6 +215,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   return {
     databaseUrl,
+    ...(presenceRedisUrl ? { presenceRedisUrl } : {}),
     ...budgets,
     poolAcquireTimeoutMillis,
     ...address,
@@ -326,6 +335,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   let app: Pick<Kernel, 'fetch'> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
+  let presence: ReturnType<typeof createLivePresenceStore> | undefined;
   let workClient: ReturnType<typeof createWorkClient> | undefined;
   type NativeAuthorErasureWorkflows = NonNullable<ContentRuntime['workflows']>;
   let contentWorkflows: Promise<NativeAuthorErasureWorkflows> | undefined;
@@ -451,7 +461,10 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           .createFirstPostTrialComposition(config.firstPostTrial)
           .view(pool)
       : undefined;
+    if (config.presenceRedisUrl && (!listener?.placement || listener.placement === 'entry'))
+      presence = createLivePresenceStore(config.presenceRedisUrl, config.databaseUrl);
     const dependencies: KernelDependencies = {
+      ...(presence ? { presence } : {}),
       workClient: kernelWorkClient,
       ...(geoSpatial ? { geoSpatial } : {}),
       ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
@@ -654,6 +667,8 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             new URL(request.url).pathname === '/v1/inference/run'
           )
             transport.timeout(request, 40);
+          if (presence && request.method === 'POST' && new URL(request.url).pathname === '/v1/presence/stream')
+            transport.timeout(request, 25);
           return handle(request, transport.requestIP(request)?.address);
         },
       });
@@ -696,6 +711,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         try {
           // Stop accepting requests but let active handlers finish before their
           // database clients are closed below.
+          presence?.close();
           await server?.stop(false);
           await Promise.all([...activeRequests]);
         } finally {

@@ -14,6 +14,10 @@ through its forward pages. The change feed can replay the newest 512 positions. 
 cursor becomes invalid after key retirement, renew the feed cursor and reload the inbox and history through the
 native endpoints. A request with `hasMore: true` can resume immediately.
 
+On the Website, a healthy [Presence stream](../presence/README.md) wakes a nonwaiting change read.
+The client also checks the cursor after 15 quiet seconds to recover missed hints and worker commits.
+A disconnected stream returns to the native wait below. Only an applied page advances the cursor.
+
 `wait=true` registers before the first read so a local commit during that snapshot can wake an empty poll.
 After a confirmed HTTP mutation commit, the web process wakes only the accounts whose feed rows were appended.
 The append returns up to 32 recipients for an ordinary HTTP mutation. A worker batch can cover 64 conversations

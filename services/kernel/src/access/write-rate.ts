@@ -12,7 +12,12 @@ import { rateIdentity } from './write-rate-identity.ts';
 
 export type WriteRateFamily = import('./write-rate-budgets.ts').RateLimitFamily;
 export type AccountRateClass = 'anonymous' | 'new-account' | 'member' | 'trusted' | 'service';
-export type WriteRateContext = { pool: Pool; actor: Actor; deadline: number };
+export type WriteRateContext = {
+  pool: Pool;
+  actor: Actor;
+  deadline: number;
+  presence?: { spend(accountId: string, maximum: number, seconds: number): Promise<number> };
+};
 /** retryAfter is the delay in seconds before retrying a refused spend. */
 export type WriteRateDecision = { allowed: true } | { allowed: false; retryAfter: number };
 
@@ -76,6 +81,12 @@ export function createWriteRateLimiter(config: WriteRateConfig = {}): DurableWri
       try {
         if (!secret) throw new WriteRateUnavailableError();
         const identity = rateIdentity(context, secret);
+        if (family === 'presence') {
+          if (!context.presence || !identity.accountId || units !== 1) throw new WriteRateUnavailableError();
+          const budget = budgets[identity.rateClass].presence;
+          const retryAfter = await context.presence.spend(identity.accountId, budget.maximum, budget.seconds);
+          return retryAfter === 0 ? { allowed: true } : { allowed: false, retryAfter };
+        }
         return await spendPoolWriteRateCounter(context.pool, identity.deadline, {
           route: identity.route,
           identityDigest: identity.identityDigest,

@@ -9,6 +9,7 @@ import { Pool } from 'pg';
 import { root } from '../scripts/dev-stack.ts';
 import { StackFixtureLifetime, waitForFixtureResponse, type StackFixtureChild } from '../scripts/dev-stack-lifetime.ts';
 import { admitWalkStack, walkStackEnvironment } from '../../../scripts/walk-stack.ts';
+import { exerciseRedisPresence } from '../../kernel/test/presence/redis-stack.ts';
 import { signInBrowser } from '../../../scripts/page-data-check.ts';
 
 // Exercise the documented commands in a fresh retained-source copy. Never reset a developer's stack.
@@ -41,6 +42,7 @@ test('fresh checkout starts native loopback Auth and signs a person into and out
       ? [[goTask, 'dev:infra']]
       : [
           [bun, 'run', '--cwd', 'services/kernel', 'db', 'up'],
+          [bun, 'run', '--cwd', 'services/kernel', 'presence:redis', 'up'],
           [bun, 'run', '--cwd', 'services/kernel', 'search', 'up'],
           [bun, 'services/auth/scripts/dev-stack.ts', 'setup'],
         ];
@@ -48,6 +50,7 @@ test('fresh checkout starts native loopback Auth and signs a person into and out
     const selected = walkStackEnvironment(`auth-${suffix}`, slot.index!);
     const database = selected.KERNEL_DATABASE_CONTAINER!;
     const search = selected.KERNEL_SEARCH_CONTAINER!;
+    const presence = selected.KERNEL_PRESENCE_REDIS_CONTAINER!;
     const origins = {
       web: selected.REZICS_LOCAL_STACK_WEB_ORIGIN!,
       issuer: selected.REZICS_LOCAL_STACK_ISSUER_ORIGIN!,
@@ -67,6 +70,7 @@ test('fresh checkout starts native loopback Auth and signs a person into and out
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=1792 --max-semi-space-size=4`.trim(),
       // Fresh setup must read the database it just provisioned, without an inherited compiler URL or SQL cache.
       DATABASE_URL: undefined,
+      KERNEL_PRESENCE_REDIS_URL: undefined,
       REYLO_CONFIG: undefined,
       // The Taskfile prepends the checkout's dependency binaries to PATH; the Bun fallback needs the same lookup.
       PATH: [resolve(checkout, 'node_modules/.bin'), process.env.PATH].filter(Boolean).join(':'),
@@ -120,6 +124,8 @@ test('fresh checkout starts native loopback Auth and signs a person into and out
         .at(-1)!;
       expect(port).toBe(selected.KERNEL_DATABASE_PORT!);
       expect(new URL(kernelDatabaseUrl).port).toBe(port);
+      expect(kernelEnv.split('\n')).toContain('KERNEL_PRESENCE_REDIS_URL=' + selected.KERNEL_PRESENCE_REDIS_URL);
+      await exerciseRedisPresence(selected.KERNEL_PRESENCE_REDIS_URL!);
       const preparedDirectory = resolve(checkout, '.temp/local-stack/native-website');
       const prepared = await readdir(preparedDirectory);
       expect(prepared).toHaveLength(1);
@@ -237,7 +243,7 @@ test('fresh checkout starts native loopback Auth and signs a person into and out
       const cleanupCommand = (name: string, args: string[]) => cleanup.command(name, args, { cwd: root, env });
       try {
         // Exact admitted names only. Listing first also distinguishes absence from an inspect/daemon failure.
-        for (const name of [database, search]) {
+        for (const name of [database, search, presence]) {
           await settle(async () => {
             const containers = await cleanupCommand('container-inspect', [
               'docker',

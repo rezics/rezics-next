@@ -1,4 +1,5 @@
 import { companionPath } from '@rezics/account-sync/identity';
+import { presenceResponse } from './presence/bridge.server';
 import { companionRequest } from './account-sync/companion.server';
 import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
@@ -439,6 +440,9 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean, context
   if (request.method === 'GET') {
     const callback = telegramCallback(url);
     if (callback) return callback;
+  }
+  if (url.pathname.startsWith('/api/presence/')) {
+    return presenceResponse(request, env as Partial<SessionEnv> & { KERNEL_ORIGIN?: string });
   }
   const nativeStorage = await nativeMediaStorageRequest(request);
   if (nativeStorage) return nativeStorage;

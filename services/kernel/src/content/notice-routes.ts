@@ -31,6 +31,7 @@ import {
 } from './conversation-mute.ts';
 
 export type Dependencies = {
+  inboxChanged?(accountId: string): void;
   pool: import('pg').Pool;
   access: Access;
   tokens: KeyRing;
@@ -546,6 +547,7 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
               accountId,
             );
             await markNoticesSeen(dependencies.pool, accountId, body.through, dependencies.clock());
+            dependencies.inboxChanged?.(accountId);
           });
         } catch (error) {
           if (error instanceof RangeError) throw new ProblemError('not_found');
@@ -591,6 +593,7 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
               accountId,
             );
             await acknowledgeNotice(dependencies.pool, accountId, noticeId, dependencies.clock());
+            dependencies.inboxChanged?.(accountId);
           });
         } catch (error) {
           if (error instanceof RangeError) throw new ProblemError('not_found');

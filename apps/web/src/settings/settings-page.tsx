@@ -412,7 +412,7 @@ function SettingsSections({
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
   const { PageHeading } = useSettingsShell();
-  const { PublishingSettings } = useAccounts();
+  const { PublishingSettings, PresenceSettings } = useAccounts();
   const drafts = useSettingsNavigationOwner();
   const hydrated = useSettingsHydrated();
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
@@ -468,6 +468,7 @@ function SettingsSections({
     notifications: 'preferences' in page,
     collections: collectionsAdmitted,
     recordDefaults: 'preferences' in page,
+    presence: !!PresenceSettings,
     verification: !!verificationAccountId,
     readingState: 'preferences' in page ? undefined : page.state,
   });
@@ -684,6 +685,7 @@ function SettingsSections({
     ),
     privacy: (
       <div className="space-y-6">
+        {PresenceSettings && owner.isCurrent() && <PresenceSettings key={page.accountId} accountId={page.accountId} />}
         {'preferences' in page && (
           <RecordDefaults
             initial={page.preferences}
@@ -814,6 +816,7 @@ function SettingsSections({
               scope={{
                 personal: managedTarget === undefined && !managedSelectionUnavailable,
                 shelf: 'preferences' in page,
+                presence: !!PresenceSettings,
                 notificationKinds: 'preferences' in page ? (page.page?.kinds.map(({ kind }) => kind) ?? []) : [],
                 inventory: collectionsAdmitted,
                 gameSaves: gameSavesAdmitted && owner.isCurrent(),

@@ -15898,6 +15898,126 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
       };
     };
+    "presence": {
+      "heartbeat": {
+        "post": { // presence.heartbeat
+          body: { clientId: string; sequence: number; activities: ({ kind: 'realm.active'; realmId: string; } | { kind: 'thread.viewing'; threadId: string; } | { kind: 'thread.replying'; threadId: string; parentId?: string; } | { kind: 'post.editing'; threadId: string; postId: string; } | { kind: 'conversation.typing'; conversationId: string; membershipId: string; } | { kind: 'online'; })[]; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { ok: true; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "leave": {
+        "post": { // presence.leave
+          body: { clientId: string; sequence: number; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { ok: true; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "preferences": {
+        "get": { // presence.read_preferences
+          body: unknown;
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { version: number; value: { visibility: 'everyone' | 'mutual' | 'nobody'; replying: boolean; editing: boolean; typing: boolean; statistics: boolean; invisible: boolean; hiddenAccountIds: string[]; }; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+        "put": { // presence.set_preferences
+          body: { version: number; value: { visibility: 'everyone' | 'mutual' | 'nobody'; replying: boolean; editing: boolean; typing: boolean; statistics: boolean; invisible: boolean; hiddenAccountIds: string[]; }; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { version: number; value: { visibility: 'everyone' | 'mutual' | 'nobody'; replying: boolean; editing: boolean; typing: boolean; statistics: boolean; invisible: boolean; hiddenAccountIds: string[]; }; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "snapshot": {
+        "post": { // presence.snapshot
+          body: { topics: ({ kind: 'realm.active'; realmId: string; } | { kind: 'thread.viewing'; threadId: string; } | { kind: 'thread.replying'; threadId: string; parentId?: string; } | { kind: 'post.editing'; threadId: string; postId: string; } | { kind: 'conversation.typing'; conversationId: string; membershipId: string; } | { kind: 'account'; accountId: string; })[]; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { views: ({ users: { accountId: string; name: string; }[]; count?: number; online?: boolean; recent?: boolean; latestPostId?: string | null; latestPostAt?: string; } | null)[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "stream": {
+        "post": { // presence.stream
+          body: { topics: ({ kind: 'account'; accountId: string; } | { kind: 'realm.active'; realmId: string; } | { kind: 'thread.viewing'; threadId: string; } | { kind: 'thread.replying'; threadId: string; parentId?: string; } | { kind: 'post.editing'; threadId: string; postId: string; } | { kind: 'conversation.typing'; conversationId: string; membershipId: string; })[]; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: string;
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+    };
     "presentation": {
       "active": {
         "get": { // presentation.read_active

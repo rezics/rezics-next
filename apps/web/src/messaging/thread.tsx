@@ -13,6 +13,8 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { useTransientActivity } from '../presence';
+import { AccountPresence, WritingPresence } from '../presence/indicators';
 import type { MessagingCompositions } from './composition';
 import { ChatHistory, MessagingComposer } from './conversation';
 import { ConversationName } from './identity';
@@ -100,6 +102,15 @@ function ActiveConversation({
   const [readTarget, setReadTarget] = useState<string | null>(null);
   const [accessCheck, setAccessCheck] = useState<'pending' | 'unavailable' | null>(null);
   const accessPending = useRef(false);
+  const typing =
+    !accessCheck && conversation.canSend && history.first?.kind === 'ready'
+      ? { kind: 'conversation.typing' as const, conversationId, membershipId: conversation.membershipId }
+      : null;
+  const activity = useTransientActivity(typing);
+  const peer =
+    conversation.kind === 'direct' && typing
+      ? conversation.members?.find((member) => member.membership === 'active' && member.accountId !== viewerAccountId)
+      : undefined;
 
   useEffect(() => {
     if (historyClosed) closed();
@@ -203,9 +214,12 @@ function ActiveConversation({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-2">
-        <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
-          <ConversationName conversation={conversation} />
-        </h1>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
+            <ConversationName conversation={conversation} />
+          </h1>
+          {peer && <AccountPresence accountId={peer.accountId} />}
+        </div>
         {conversation.kind === 'group' ? (
           <MessagingGroup
             conversation={conversation}
@@ -241,6 +255,7 @@ function ActiveConversation({
         }}
         onReadThrough={atLatest ? setReadTarget : undefined}
       />
+      {typing && <WritingPresence topic={typing} announce />}
       {conversation.canSend === false ? (
         <p role="status" className="border-t py-3 text-sm text-muted-foreground">
           {m.messaging_page_read_only()}
@@ -248,8 +263,13 @@ function ActiveConversation({
       ) : (
         <MessagingComposer
           body={historyReady ? outbox.draft : ''}
-          onBodyChange={outbox.setDraft}
+          onBodyChange={(body) => {
+            outbox.setDraft(body);
+            if (maySend && body.trim()) activity.touch();
+            else activity.stop();
+          }}
           onSend={(body) => {
+            activity.stop();
             if (maySend) void outbox.send(body).then(refreshAfterSend);
           }}
           disabled={!maySend}

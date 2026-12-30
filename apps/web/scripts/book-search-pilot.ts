@@ -35,6 +35,7 @@ async function clients() {
     !loopback.test(web) ||
     env.KERNEL_DATABASE_CONTAINER !== name + '-pg' ||
     env.KERNEL_DATABASE_VOLUME !== name + '-pg' ||
+    env.KERNEL_PRESENCE_REDIS_CONTAINER !== name + '-presence' ||
     env.KERNEL_SEARCH_CONTAINER !== name + '-os' ||
     env.KERNEL_SEARCH_VOLUME !== name + '-os'
   )
@@ -52,6 +53,7 @@ async function clients() {
     database?.hostname !== '127.0.0.1' ||
     database.port !== env.KERNEL_DATABASE_PORT ||
     local.OPENSEARCH_URL !== 'http://127.0.0.1:' + env.KERNEL_SEARCH_PORT ||
+    local.KERNEL_PRESENCE_REDIS_URL !== 'redis://127.0.0.1:' + env.KERNEL_PRESENCE_REDIS_PORT ||
     !kernel ||
     !loopback.test(kernel) ||
     kernel !== env.REZICS_LOCAL_STACK_KERNEL_ORIGIN ||
@@ -64,7 +66,7 @@ async function clients() {
     !client ||
     seed.REZICS_DEV_PERSONA_ACCOUNT_KEY !== accountKeyPath
   )
-    throw new PilotError('The development persona and both stores must belong to this loopback stack');
+    throw new PilotError('The development persona and all stores must belong to this loopback stack');
 
   const guest = createKernelClient(kernel);
   const active = received('active definitions', await guest.definitions.active.get());

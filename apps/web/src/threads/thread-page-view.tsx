@@ -41,6 +41,7 @@ import type { ReactionKind } from '@rezics/ui/reactions';
 import { undoToast } from '@rezics/ui/undo-toast';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingFrame } from './post-reading-frame';
+import { PostPresence } from './live-discussion';
 import { ReplySubjects } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { rememberTranslation } from './post-languages';
@@ -1722,6 +1723,16 @@ export function ThreadReadingPost({
       anchorId={anchorId}
       itemRef={itemElement}
       byline={identity}
+      presence={
+        signedIn && personalReady && composedViewerCurrent && !titleReadbackCurrent ? (
+          <PostPresence
+            threadId={post.threadId}
+            postId={post.id}
+            opening={target.kind === 'thread'}
+            row={itemElement}
+          />
+        ) : null
+      }
       actions={
         <PostInspection
           postId={post.id}
@@ -1992,6 +2003,7 @@ export function ThreadReadingPost({
             />
           ) : null}
           <InlinePostEditor
+            publishedPostId={post.id}
             destination={threadTitle ?? undefined}
             reviewScope={editSubjectIds === undefined ? reviewScope : undefined}
             openingLinks={openingLinks}

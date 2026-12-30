@@ -10,6 +10,7 @@ export type SectionSearchScope = {
   shelf: boolean;
   gameSaves?: boolean;
   inventory?: boolean;
+  presence?: boolean;
   notificationKinds?: readonly PreferencePageKind['kind'][];
 };
 
@@ -70,6 +71,17 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
       ];
     case 'privacy':
       return [
+        ...(scope.presence
+          ? [
+              m.presence_privacy(),
+              m.presence_invisible(),
+              m.presence_show_replying(),
+              m.presence_show_editing(),
+              m.presence_show_typing(),
+              m.presence_statistics(),
+              m.presence_exceptions(),
+            ]
+          : []),
         ...(scope.shelf
           ? [
               m.library_record_defaults(),
@@ -82,7 +94,7 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
               m.library_collection_new(),
             ]
           : []),
-        m.settings_privacy_visibility_label(),
+        ...(scope.inventory || scope.shelf ? [m.settings_privacy_visibility_label()] : []),
         ...(scope.inventory ? [m.library_collections_heading(), m.settings_privacy_text()] : []),
       ];
     case 'account':
