@@ -2,7 +2,9 @@ import { BookInterests } from '../../feeds/book-discovery';
 import type { SiteZone } from '../../zones/site-entry';
 import { BooksZoneBar } from './zone-bar';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { ClientOnly, type AnyRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { ChevronRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -12,12 +14,43 @@ import { m } from '../../paraglide/messages.js';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
-import { BookSample, useCatalogueLinks } from './book-sample';
+import { bookCatalogueHref, bookCatalogueRequest, bookTypeHref } from './address';
 import { useBookLookup, type BookLookup } from './isbn-intake-view';
 import { catalogueIsbn } from './isbn-intake';
-import { bookDiscoveryHref } from '../../search/search-params';
+import { discoverySearchParams, type SearchLoaderDeps } from '../../search/search-params';
 import type { BookCatalogueChoice } from './model';
 import { BookShelfLink, bookLinkClass } from './shelf-link';
+
+const CatalogueResults = lazy(async () => ({ default: (await import('../../search/search-visit')).CatalogueResults }));
+
+/** Restore a type link only when the same catalogue destination is still available. */
+function useCatalogueLinks(router?: AnyRouter) {
+  const visit = router?.state.location.publicHref;
+  const ref = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!router || !list) return;
+    restoreHistoryReturnFocus(router, 'browse-by-type', list, undefined, (key) =>
+      Array.from(list.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) => link.getAttribute('href') === key),
+    );
+  }, [router, visit]);
+  return {
+    ref,
+    onClick(event: MouseEvent<HTMLUListElement>) {
+      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
+      const href = link && link.getAttribute('href');
+      if (
+        !router ||
+        !link ||
+        !href ||
+        !rememberHistoryReturnFocus(router, 'browse-by-type', event, undefined, { link, key: href })
+      )
+        return;
+      event.preventDefault();
+      void router.navigate({ href });
+    },
+  };
+}
 
 const bookKinds = {
   'schema:Book': { label: m.work_franchise_kind_book, hint: m.books_catalogue_work_hint, Icon: BookOpen },
@@ -36,28 +69,42 @@ function BookSearch({
   locale,
   choices,
   guest,
-  sample,
+  request,
   ...lookup
-}: { locale: Locale; choices: readonly NamedChoice[]; guest: boolean; sample: boolean } & BookLookup) {
+}: {
+  locale: Locale;
+  choices: readonly NamedChoice[];
+  guest: boolean;
+  request: SearchLoaderDeps | undefined;
+} & BookLookup) {
   const queryId = useId();
   const typeId = useId();
   const options = { locale };
   const queryField = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState(choices[0]?.type);
+  const [kind, setKind] = useState(choices.find((choice) => choice.type === request?.type)?.type ?? choices[0]?.type);
+  const fields = useMemo(
+    () => (request ? [...discoverySearchParams({ ...request, type: undefined, cursor: undefined })] : []),
+    [request],
+  );
+  const fixedType = fields.some(([key]) => key !== 'language');
+  const selectable = fixedType ? choices.filter((choice) => choice.type === kind) : choices;
   const selectedLabel = choices.find((choice) => choice.type === kind)?.label;
-  const [draftKind, setDraftKind] = useState<'empty' | 'title' | 'isbn'>(lookup.initialIsbn ? 'isbn' : 'empty');
+  const [isbnDraft, setIsbnDraft] = useState(!!lookup.initialIsbn);
   const { query, edit, submit, results } = useBookLookup({ ...lookup, locale, guest, titles: !!kind });
   const onDraftChange = useCallback(
     (draft: string, input: HTMLInputElement | null) => {
-      setDraftKind(lookup.readIsbn && catalogueIsbn(draft) !== undefined ? 'isbn' : draft.trim() ? 'title' : 'empty');
+      setIsbnDraft(!!lookup.readIsbn && catalogueIsbn(draft) !== undefined);
       edit(input ? draft : null);
     },
     [lookup.readIsbn, edit],
   );
-  const isbnOnly = !kind || draftKind === 'isbn';
+  const isbnOnly = !kind || isbnDraft;
+  // Empty catalogue submissions open Search with the applied filters. Clearing an ISBN stays in Books.
+  const handledByLookup = useCallback((text: string) => (!request || !!text) && submit(text), [request, submit]);
+  const catalogue = request && !isbnOnly ? (kind === request.type ? true : ('draft' as const)) : false;
   const scopeLabel = isbnOnly
     ? 'ISBN'
-    : kind === 'schema:BookSeries'
+    : !request && kind === 'schema:BookSeries'
       ? m.manga_reader_series({}, options)
       : selectedLabel!;
   const label = !kind
@@ -72,21 +119,23 @@ function BookSearch({
           label: isbnOnly ? label : m.book_curate_search({}, { locale }),
           scopeLabel,
           query,
-          compactPlaceholder: label,
+          catalogue,
+          compactPlaceholder: catalogue ? `${scopeLabel} · ${label}` : label,
           spellCheck: false,
-          conditions: isbnOnly
-            ? []
-            : choices
-                .filter((choice) => choice.type !== kind)
-                .map((choice) => ({
-                  id: choice.type,
-                  label: choice.label,
-                  active: false,
-                  onSelect: () => setKind(choice.type),
-                })),
+          conditions:
+            isbnOnly || fixedType
+              ? []
+              : choices
+                  .filter((choice) => choice.type !== kind)
+                  .map((choice) => ({
+                    id: choice.type,
+                    label: choice.label,
+                    active: false,
+                    onSelect: () => setKind(choice.type),
+                  })),
           onDraftChange,
           onSubmit(text: string) {
-            if (submit(text)) return;
+            if (handledByLookup(text)) return;
             const field = queryField.current;
             if (!field) return;
             field.value = text;
@@ -94,7 +143,7 @@ function BookSearch({
           },
         },
       }),
-      [locale, label, scopeLabel, choices, kind, isbnOnly, query, submit, onDraftChange],
+      [locale, label, scopeLabel, choices, kind, isbnOnly, fixedType, catalogue, query, handledByLookup, onDraftChange],
     ),
   );
   useLayoutEffect(() => {
@@ -107,7 +156,8 @@ function BookSearch({
         method="get"
         data-slot="book-catalogue-search"
         onSubmit={(event) => {
-          if (!event.currentTarget.hidden && submit(queryField.current?.value.trim() ?? '')) event.preventDefault();
+          if (!event.currentTarget.hidden && handledByLookup(queryField.current?.value.trim() ?? ''))
+            event.preventDefault();
         }}
         hidden={inHeader}
         className={
@@ -116,6 +166,9 @@ function BookSearch({
             : 'col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3'
         }
       >
+        {fields.map(([key, value], index) => (
+          <input key={index} type="hidden" name={key} value={value} />
+        ))}
         {inHeader ? (
           <>
             <input type="hidden" name="q" ref={queryField} />
@@ -143,7 +196,7 @@ function BookSearch({
                   onValueChange={(value) => {
                     if (value) setKind(value);
                   }}
-                  items={choices.map((choice) => ({
+                  items={selectable.map((choice) => ({
                     value: choice.type,
                     label: <span lang={choice.language ?? undefined}>{choice.label}</span>,
                   }))}
@@ -153,7 +206,7 @@ function BookSearch({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {choices.map((choice) => (
+                      {selectable.map((choice) => (
                         <SelectItem key={choice.type} value={choice.type}>
                           <span lang={choice.language ?? undefined}>{choice.label}</span>
                         </SelectItem>
@@ -171,60 +224,49 @@ function BookSearch({
         )}
       </form>
       {results}
-      {sample && kind === 'schema:Book' && !lookup.initialIsbn && (
-        <BookSample
-          locale={locale}
-          label={selectedLabel!}
-          visible={draftKind === 'empty' && !query.trim() && !results}
-        />
-      )}
     </>
   );
 }
 
-function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
+function TypeLink({
+  locale,
+  choice,
+  request,
+}: {
+  locale: string;
+  choice: NamedChoice;
+  request?: SearchLoaderDeps | undefined;
+}) {
   const options = { locale: locale as never };
   const { Icon, hint } = bookKinds[choice.type];
   const label = (
-    <bdi className="block first-letter:uppercase" lang={choice.language ?? undefined}>
+    <bdi className="min-w-0 wrap-anywhere first-letter:uppercase" lang={choice.language ?? undefined}>
       {choice.label}
     </bdi>
   );
   return (
-    <li
-      className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 py-4 sm:gap-x-4"
-      data-book-type={choice.type}
-    >
-      <span className="row-span-2 grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground">
-        <Icon className="size-5" strokeWidth={1.6} aria-hidden="true" />
-      </span>
-      <h2 className="min-w-0 font-semibold wrap-anywhere">
-        {choice.state === 'ready' ? (
-          <a
-            className="group flex items-center hover:underline justify-between gap-3 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
-            href={bookDiscoveryHref(locale, choice.type)}
-          >
-            {label}
-            <span className="flex shrink-0 items-center text-muted-foreground">
-              <ChevronRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-              <span className="sr-only"> — {m.library_browse({}, options)}</span>
-            </span>
-          </a>
-        ) : (
-          label
-        )}
-      </h2>
-      <div className="col-start-2 mt-0.5 min-w-0">
-        {choice.state === 'ready' ? (
-          <p className="text-sm text-muted-foreground">{hint({}, options)}</p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
+    <li className="min-w-0 max-w-full" data-book-type={choice.type}>
+      {choice.state === 'ready' ? (
+        <a
+          className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+          href={bookTypeHref(locale, choice.type, request)}
+          aria-current={choice.type === request?.type ? 'page' : undefined}
+          title={hint({}, options)}
+        >
+          <Icon className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+          {label}
+          <span className="sr-only"> — {hint({}, options)}</span>
+        </a>
+      ) : (
+        <div className="px-3 text-sm text-muted-foreground">
+          {label}
+          <p className="text-xs">
             {choice.state === 'missing'
               ? m.books_catalogue_missing({}, options)
               : m.books_catalogue_unavailable({}, options)}
           </p>
-        )}
-      </div>
+        </div>
+      )}
     </li>
   );
 }
@@ -233,17 +275,17 @@ export function BookCataloguePage({
   locale,
   choices,
   host,
-  catalogue = false,
+  search,
   ...lookup
 }: {
   locale: string;
   choices: readonly BookCatalogueChoice[];
   host?: SiteZone;
-  catalogue?: boolean;
+  search?: Record<string, unknown>;
 } & BookLookup) {
   const options = { locale: locale as never };
   const session = useSession();
-  const navigation = useCatalogueLinks('browse-by-type');
+  const navigation = useCatalogueLinks(lookup.router);
   const named = choices.map((choice): NamedChoice =>
     choice.label && choice.label !== choice.type
       ? { ...choice, label: choice.label }
@@ -252,9 +294,15 @@ export function BookCataloguePage({
   const ready = named.filter((choice) => choice.state === 'ready');
   const searchLocale = locales.find((candidate) => candidate === locale);
   const builtin = host?.kind === 'builtin' && ready.some(({ type }) => type === 'schema:Book');
+  const catalogue = host?.kind === 'builtin' && search?.view === 'catalogue' && !lookup.initialIsbn;
   const discover = builtin && !catalogue && !lookup.initialIsbn;
+  const readLocation = (input: Record<string, unknown>) => bookCatalogueRequest(input, choices);
+  const request = catalogue ? readLocation(search) : undefined;
+  const unavailable = choices.some(
+    (choice) => choice.type === (search?.type ?? 'schema:Book') && choice.state !== 'ready',
+  );
   return (
-    <section className="@container/catalogue mx-auto min-w-0 max-w-5xl space-y-3" data-slot="book-catalogue">
+    <section className="mx-auto min-w-0 max-w-[60rem] space-y-3" data-slot="book-catalogue">
       <PageHeading className="text-2xl sm:text-3xl">{m.rw_home_books({}, options)}</PageHeading>
       {host?.kind === 'unavailable' && (
         <div role="status" className="space-y-2">
@@ -270,13 +318,18 @@ export function BookCataloguePage({
         </a>
       )}
       {builtin && <BooksZoneBar builtin catalogue={!discover} />}
-      <div className="grid min-w-0 items-start gap-3 @min-[42rem]/catalogue:has-[[data-slot=book-catalogue-sample]]:grid-cols-[minmax(0,1.7fr)_minmax(16rem,1fr)] @min-[42rem]/catalogue:gap-x-8">
+      <div className="grid min-w-0 items-start gap-3">
         {searchLocale && (ready.length > 0 || lookup.readIsbn) && (
           <BookSearch
-            key={JSON.stringify([ready.map(({ type }) => type), lookup.initialIsbn])}
+            key={JSON.stringify([
+              ready.map(({ type }) => type),
+              lookup.initialIsbn,
+              request?.type,
+              request && lookup.router?.state.location.state.__TSR_key,
+            ])}
             locale={searchLocale}
             choices={ready}
-            sample={!discover}
+            request={request}
             guest={session.state === 'signed-out'}
             {...lookup}
           />
@@ -286,18 +339,38 @@ export function BookCataloguePage({
           <ul
             {...navigation}
             id="book-catalogue-types"
-            className="min-w-0 scroll-mt-20 divide-y border-y"
+            className="flex min-w-0 scroll-mt-20 flex-wrap items-center gap-1"
             data-slot="book-catalogue-types"
             aria-label={m.books_catalogue_title({}, options)}
           >
             {named.map((choice) => (
-              <TypeRow key={choice.type} locale={locale} choice={choice} />
+              <TypeLink key={choice.type} locale={locale} choice={choice} request={request} />
             ))}
           </ul>
         )}
       </div>
+      {catalogue && !request && !unavailable && ready.length > 0 && (
+        <div role="status" className="space-y-2">
+          <p>{m.search_input_recovery_title({}, options)}</p>
+          <a href={bookTypeHref(locale, ready[0]!.type)} className={bookLinkClass}>
+            {m.search_input_restart_request({}, options)}
+          </a>
+        </div>
+      )}
+      {request && lookup.router && (
+        <ClientOnly>
+          <Suspense>
+            <CatalogueResults
+              request={request}
+              readLocation={readLocation}
+              hrefForState={(state) => bookCatalogueHref(locale, state, choices)}
+              heading={false}
+            />
+          </Suspense>
+        </ClientOnly>
+      )}
       {choices.some((choice) => choice.state === 'unavailable') && (
-        <a className={bookLinkClass} href={`/${locale}/books`}>
+        <a className={bookLinkClass} href={lookup.router?.state.location.publicHref ?? `/${locale}/books`}>
           {m.books_catalogue_retry({}, options)}
         </a>
       )}

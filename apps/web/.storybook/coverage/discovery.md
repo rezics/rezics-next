@@ -6,14 +6,15 @@ Check discovery, authoring, search results, Home and curation. [Coverage map](RE
 
 The built-in catalogue opens at `/books?view=catalogue`. The [Books loader](../../src/routes/books.tsx)
 redirects ordinary visits to a configured Books Zone when present. A direct ISBN lookup stays on the
-identifier path. Search runs on its own page. Entries here identify story states at phone390 and
+identifier path. Filters update the catalogue. Submitting a title opens Search with those filters. Entries here identify story states at phone390 and
 desktop1280. Browser observations and native acceptance are recorded separately.
 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/books.tsx | Start from the catalogue search box and sample titles | anonymous | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#PublicEntry |
+| apps/web/src/routes/books.tsx | Browse the full catalogue and switch between books, series and editions | anonymous | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#PublicEntry |
+| apps/web/src/routes/books.tsx | Search by title from a filtered catalogue | anonymous | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#LongBooks, apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#FilteredTitleReturn (interaction) |
 | apps/web/src/routes/books.tsx | Reach the personal shelf link | member | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#MemberShelfHandoff |
-| apps/web/src/routes/books.tsx | Browse by type while the sample is unavailable | anonymous | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#SampleUnavailable |
+| apps/web/src/routes/books.tsx | Switch type when results are unavailable | anonymous | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#CatalogueUnavailable |
 | apps/web/src/routes/search.tsx | Browse the exact Book type | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#CompleteBookList |
 | apps/web/src/routes/search.tsx | Continue from a sparse Book page | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#Sparse |
 | apps/web/src/routes/search.tsx | Find retry on an unavailable Book continuation | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#UnavailableRecovery |

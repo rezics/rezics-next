@@ -1,24 +1,29 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
+import { bookCharacterFilter } from '@rezics/filter';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
-import { selectBookListReview } from '../../../kernel/fake/a-collection-review';
+import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
-import { PageStory } from '../../page';
+import { PageStory, type PageStoryContext } from '../../page';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { BookListVisit } from '../../book/book-list-visit';
+import { reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
+import { almanacCatalogue } from '../../discover/search/glass-almanac';
+import { BookListVisit, browseBooks } from '../../book/book-list-visit';
 
 const meta = {
   title: 'Book/Catalogue',
   id: 'pages-books-catalogue',
   parameters: {
     layout: 'fullscreen',
+    admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'],
     docs: {
       description: {
         component:
-          'The Book catalogue opens the application Search, Subject and Library routes in the same preview. Book results use the shared public-domain classics with sourced artwork. The personal shelf uses recorded Library responses.',
+          'Browse books, series and editions in the public catalogue. Select a length or tag, then use the header to search by title with those filters. The classics have no recorded character counts. Invented titles cover each length and tag.',
       },
     },
   },
@@ -26,8 +31,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const publicBooks = { catalogue: [...browseBooks.catalogue, ...almanacCatalogue, ...reviewLiterary] };
+const titles = '[data-search-results] a[data-slot="list-row-link"]';
+
 export const PublicEntry: Story = {
-  render: () => <BookListVisit key={getLocale()} />,
+  render: () => <BookListVisit key={getLocale()} scenario={publicBooks} />,
   play: async ({ canvas, canvasElement }) => {
     const input = await canvas.findByRole('searchbox', {
       name: m.book_curate_search(),
@@ -41,26 +49,85 @@ export const PublicEntry: Story = {
     ).toHaveAttribute('href', `/${getLocale()}/library`);
     await expect(form).toHaveAttribute('action', `/${getLocale()}/search`);
     await expect(new FormData(form).get('type')).toBe('schema:Book');
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('[data-slot="book-catalogue-sample"] a')).toHaveLength(3),
-    );
-  },
-};
-export const OneBook: Story = {
-  render: () => <BookListVisit key={getLocale()} scenario="sparse" />,
-  play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('[data-slot="book-catalogue-sample"] a')).toHaveLength(1),
-    );
+    await waitFor(() => expect(canvasElement.querySelectorAll(titles).length).toBeGreaterThan(3));
   },
 };
 
-export const SampleUnavailable: Story = {
+export const LongBooks: Story = {
+  name: 'Browse long books before searching by title',
+  render: () => (
+    <BookListVisit
+      key={getLocale()}
+      path={
+        '/books?' +
+        new URLSearchParams({
+          view: 'catalogue',
+          type: 'schema:Book',
+          condition: JSON.stringify(bookCharacterFilter(['1m-plus'])),
+        })
+      }
+      scenario={publicBooks}
+    />
+  ),
+};
+
+let catalogueVisit: PageStoryContext | undefined;
+function rememberVisit(visit: PageStoryContext) {
+  catalogueVisit = visit;
+  return () => {
+    if (catalogueVisit === visit) catalogueVisit = undefined;
+  };
+}
+
+const pageTwo = new URLSearchParams({
+  view: 'catalogue',
+  type: 'schema:Book',
+  condition: JSON.stringify(bookCharacterFilter(['100k-200k', '500k-1m', '1m-plus'])),
+  cursor: bookReviewCursor,
+});
+
+export const FilteredTitleReturn: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
+  render: () => <BookListVisit path={'/books?' + pageTwo} scenario={publicBooks} onReady={rememberVisit} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const links = () => [...canvasElement.querySelectorAll<HTMLAnchorElement>(titles)].map((link) => link.href);
+    await waitFor(() => expect(links()).toHaveLength(2));
+    const { router } = catalogueVisit!;
+    const origin = router.state.location.publicHref;
+    const original = links();
+    const field = await canvas.findByRole('searchbox', { name: m.book_curate_search() });
+    await userEvent.click(field);
+    await userEvent.paste('Glass Almanac');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(links()).toHaveLength(4));
+    const destination = new URL(router.state.location.publicHref, window.location.href);
+    expect(destination.pathname).toBe(`/${getLocale()}/search`);
+    expect(destination.searchParams.get('q')).toBe('Glass Almanac');
+    expect(destination.searchParams.get('type')).toBe('schema:Book');
+    expect(destination.searchParams.get('condition')).toBe(pageTwo.get('condition'));
+    expect(destination.searchParams.has('view')).toBe(false);
+    expect(destination.searchParams.has('cursor')).toBe(false);
+    router.history.back();
+    await waitFor(() => {
+      expect(router.state.location.publicHref).toBe(origin);
+      expect(links()).toEqual(original);
+    });
+  },
+};
+
+export const OneBook: Story = {
+  render: () => <BookListVisit key={getLocale()} scenario="sparse" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(titles)).toHaveLength(1));
+  },
+};
+
+export const CatalogueUnavailable: Story = {
   render: () => <BookListVisit key={getLocale()} scenario="unavailable" />,
   play: async ({ canvasElement }) => {
     await waitFor(() => {
       expect(canvasElement.querySelectorAll('[data-slot="book-catalogue-types"] a')).toHaveLength(3);
-      expect(canvasElement.querySelector('[data-slot="book-catalogue-sample"]')).toBeNull();
+      expect(canvasElement.querySelector('[data-search-recovery="unavailable"]')).toBeVisible();
     });
   },
 };
@@ -100,7 +167,7 @@ export const CompareEditions: Story = {
     await userEvent.keyboard('{Enter}');
     const rows = await canvas.findAllByRole('button', { name: (name) => name.startsWith(m.changes_current()) });
     await expect(rows).toHaveLength(2);
-    await expect(canvasElement.querySelector('[data-slot="book-catalogue-sample"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-search-results]')).toBeNull();
     for (const row of rows) await userEvent.click(row);
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-isbn-edition] dl')).toHaveLength(2));
     for (const edition of [bookEditions[2]!, bookEditions[3]!]) {

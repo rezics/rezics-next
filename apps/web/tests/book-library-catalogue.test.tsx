@@ -56,7 +56,6 @@ const {
 } = await import('@tanstack/react-router');
 const { BookCataloguePage } = await import('../src/books/catalogue/page');
 const { bookCatalogueTypes, readBookCatalogue } = await import('../src/books/catalogue/model');
-const { bookDiscoveryHref } = await import('../src/search/search-params');
 const { deLocalizeUrl, getLocale, locales, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 const { bindPreviewNavigation } = await import('../src/stories/support/preview-navigation');
@@ -182,15 +181,15 @@ test('entry resolves exactly three released Types, preserves partial metadata an
   expect(reads).toEqual(bookCatalogueTypes.map((type) => `ja:${type}`));
   client.setQueryData(['session'], viewer('A'));
   await render(<BookCataloguePage {...data} />);
-  expect(host.querySelector('[data-book-type="schema:Book"] h2 bdi')?.getAttribute('lang')).toBe('ja');
-  expect(host.querySelector('[data-book-type="schema:Book"] h2 bdi')?.textContent).toBe('港');
+  expect(host.querySelector('[data-book-type="schema:Book"] bdi')?.getAttribute('lang')).toBe('ja');
+  expect(host.querySelector('[data-book-type="schema:Book"] bdi')?.textContent).toBe('港');
   for (const type of ['schema:BookSeries', 'bf:Instance'])
     expect(host.querySelector(`[data-book-type="${type}"] a`)).toBeNull();
   expect(host.querySelector('a[href="/ja/books"]')?.textContent).toBe(m.books_catalogue_retry({}, { locale: 'ja' }));
   expect(host.querySelector('form')?.getAttribute('action')).toBe('/ja/search');
   expect(host.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Book');
   expect(host.querySelector('[data-book-type="schema:Book"] a')?.getAttribute('href')).toBe(
-    bookDiscoveryHref('ja', 'schema:Book'),
+    '/ja/books?view=catalogue&type=schema%3ABook',
   );
   expect(host.querySelector('[data-slot="book-catalogue-personal"] a[href*="type=schema"]')).not.toBeNull();
   await render(
@@ -538,10 +537,10 @@ test('search precedes the type list, rows keep one browse action, and personal d
   expect(types.compareDocumentPosition(personal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
   expect(search.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Book');
   const book = types.querySelector('[data-book-type="schema:Book"]')!;
-  expect(book.querySelector('h2 a')?.textContent).toContain(long);
-  expect(book.querySelector('p')?.textContent).toBe(m.books_catalogue_work_hint({}, { locale: 'ja' }));
+  expect(book.querySelector('a')?.textContent).toContain(long);
+  expect(book.querySelector('a')?.getAttribute('title')).toBe(m.books_catalogue_work_hint({}, { locale: 'ja' }));
   expect([...book.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
-    bookDiscoveryHref('ja', 'schema:Book'),
+    '/ja/books?view=catalogue&type=schema%3ABook',
   ]);
   expect(types.querySelector('[data-book-type="schema:BookSeries"]')?.textContent).toContain(
     m.books_catalogue_missing({}, { locale: 'ja' }),
@@ -568,7 +567,14 @@ test.each(locales)(
   async (locale) => {
     setLocale(locale, { reload: false });
     client.setQueryData(['session'], viewer('A'));
-    await render(<BookCataloguePage locale={locale} choices={readyChoices} host={{ kind: 'builtin' }} catalogue />);
+    await render(
+      <BookCataloguePage
+        locale={locale}
+        choices={readyChoices}
+        host={{ kind: 'builtin' }}
+        search={{ view: 'catalogue' }}
+      />,
+    );
     const nav = host.querySelector('[data-slot="book-catalogue"] nav')!;
     expect(nav.getAttribute('aria-label')).toBe(m.rw_home_books({}, { locale }));
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(m.books_discovery_catalogue({}, { locale }));
@@ -585,7 +591,9 @@ test.each(locales)(
       expect(row.querySelector('bdi')?.lang).toBe(locale);
       expect(row.querySelector('bdi')?.textContent).not.toBe(type);
       const browse = [...row.querySelectorAll<HTMLAnchorElement>('a')];
-      expect(browse.map((link) => link.getAttribute('href'))).toEqual([bookDiscoveryHref(locale, type)]);
+      expect(browse.map((link) => link.getAttribute('href'))).toEqual([
+        `/${locale}/books?view=catalogue&type=${encodeURIComponent(type)}`,
+      ]);
       expect(browse[0]!.target).toBe('');
       const shelf = personal.find((link) => link.getAttribute('href') === shelfHref(locale, { type }))!;
       expect(shelf.target).toBe('');

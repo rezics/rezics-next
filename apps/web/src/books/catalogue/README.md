@@ -28,9 +28,8 @@ always checks the current public introduction. Compare Book IDs when excerpts ar
 or no visible text is available. Closing the dialog keeps the catalogue selection.
 Scoped queries, tags, length conditions and exact Edition lookups retain their own semantics.
 
-A visitor can open a work directly from the cover, title or author area. Back restores focus to that same
-link if it is still present. Each ready type has one Browse link spanning the row. The supplied name
-keeps its own language inside the localized action.
+Visitors open a work from the result and a creator from the credit. Back restores the originating link
+when it is still present. Each ready type has a link with its own localized name and hint.
 Guests get one Library link that explains sign-in. While session status is unknown the link uses the
 private Library label. Signed-in readers can open each ready shelf and Continue, even when only Continue
 is available.
@@ -46,7 +45,7 @@ the clear-filter action, the originating shelf and its current permissions.
 ## Discovery and reading
 
 **Discover** opens on `/{locale}/books` and uses the same predicate for each shelf's preview,
-saved feed and destination. [Phrase searches and the catalogue sample](../../../../../docs/capabilities/catalogue/book-discovery.md#visiting-the-books-zone)
+saved feed and destination. [Phrase searches and All books](../../../../../docs/capabilities/catalogue/book-discovery.md#visiting-the-books-zone)
 work without tags. Only **All books** sends the visit’s UTC day in `bookPreviewDay`, with no explicit
 sort. Keep that day in the preview cache key and on every continuation. Search chooses a daily
 starting point when available and otherwise uses title order. The Web sample spreads picks across
@@ -60,23 +59,22 @@ owns the return and focus. **Back to Books** returns to that visit. A direct cha
 opening without a more specific return offers **Books** at `/{locale}/books`. Copying the reading
 link leaves the Discover selection and personal checkpoint behind.
 
-**Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
-the complete list of types with one Search preview of up to three Books in the supplied order.
-The preview needs the current Book frame, an empty field, an admitted work summary and
-a readable title. Its cards use the supplied covers and author facts. Changing type, typing
-or starting an ISBN lookup removes the preview. The type links stay usable if it fails.
-Discover and Catalogue never load both sets of previews for the same view.
+**Catalogue** opens on `/{locale}/books?view=catalogue`, initially showing Books. A reader can
+browse, filter, order and page through Books, Series and Editions without leaving that route.
+The [catalogue address](address.ts) uses Search's parser and serializer. A switch to a different
+type keeps the display languages and starts its first page without predicates from the old type.
+An unsupported type or invalid predicate offers recovery instead of silently broadening the list.
+The type links remain usable when the results fail.
 
-Browse uses `discoverySearchHref`. The search form submits `q` and the selected released `type`
-to the same localized Search route. Search owns admission, ranking, disclosure, pages, recovery
-and destination return. The applied type already names an exact list. Individual results keep
-the type for a mixed list, a different type or a repeated title.
-
-The header has one **Title or ISBN** field. For titles the chip shows the selected type. The expanded
-header offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
-submits the query and exact type. Without a mounted header the same form supplies the
-input and selector. Replacing the ready set resets the selection. ISBN lookup remains available when
-none of the Type frames can be read.
+The [shared results view](../../search/search-visit.tsx) owns admission, ranking, disclosure,
+filtering, pagination, recovery and result return. Only the current view reads results.
+The header's **Title or ISBN** field keeps the title editable while the underlying list stays visible.
+The open composer shows the active type and applied criteria outside the field. Submitting with
+or without a title sends `q`, the released `type` and committed conditions to Search using GET. It omits
+the directory's `view` and cursor. Back returns to the exact catalogue page. The header offers
+alternate types only when the switch would keep the conditions. The fallback form supplies a
+title field and selector when the header cannot mount. ISBN lookup remains available when none
+of the Type frames can be read.
 
 Books and the Encyclopedia use [one identifier rule](isbn-intake.ts) for ISBN-10, ISBN-13, labelled
 numbers and Open Library ISBN links. A title such as *1984* stays a title. The chip identifies an exact
@@ -160,8 +158,8 @@ union of private rows.
 ## Capability and integration boundaries
 
 The built-in entry performs three finite definition metadata reads in parallel. Discover uses one
-count-free facet batch and up to three native windows for the visible shelves. Catalogue uses a
-single public Search preview without private state, facets, per-work queries or continuation.
+count-free facet batch and up to three native windows for the visible shelves. Catalogue reads one bounded
+Search window at a time, with the same facet admission and opaque continuation as Search.
 A signed-in checkpoint preview uses the Library’s current-session read. An ISBN submission or return
 bookmark adds one bounded native lookup. Following a destination uses its installed Search or Library application
 and transport. Preview rows stay out of persistent storage and history state.
@@ -177,8 +175,9 @@ signed-in choices, filtered lists, an empty shelf, saved chapter return and a wi
 `feeds-book-interests--guest-without-facets` and `--without-facets` use only titles and synopses for
 their selection. `--pin-literal-search` exercises the compact save, pin and unpin controls by keyboard.
 The **Book → Catalogue** stories use the actual application router.
-`pages-books-catalogue--public-entry` opens `/books?view=catalogue` and `--member-shelf-handoff` presents the signed-in shelf handoff.
-The preview follows the entry's links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.
+`pages-books-catalogue--public-entry` opens `/books?view=catalogue` with classics and invented titles.
+`--long-books` starts with a character filter and `--member-shelf-handoff` presents the signed-in shelf links.
+The preview follows links and GET forms in its mounted router. Invented titles include Series and Editions.
 [Book catalogue stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
 
 In **Discover → Search → Book Results**, `discover-search-book-results--complete-book-list` opens the global Book results.

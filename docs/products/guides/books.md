@@ -26,6 +26,16 @@ partner](../../capabilities/library/reading-matches.md) on the work.
 In the sample shelf, [check which edition was bought and left unread](https://storybook.rezics.com/?path=/story/books-choice--my-shelf).
 Follow the [recommendation](../../journeys/discovery.md#try-pick-a-book-with-your-own-model) to see what happens when the search stops early.
 
+## Browse before choosing a title
+
+In **Books → Catalogue**, choose books, series or editions. Pick a length or a tag
+in the sidebar. On a phone, open **Filters** and confirm your choices. Use **Advanced**
+to enter an exact character range.
+
+[Try the catalogue with a million-character minimum](https://storybook.rezics.com/?path=/story/pages-books-catalogue--long-books).
+Click the search field to check the applied filters, then enter “Glass Almanac”.
+Search keeps those filters. Use Back to return to the list you started from.
+
 ## Find books by title, language or ISBN
 
 1. Open **Books** and [search by title or ISBN](../knowledge/search.md). An ISBN can take

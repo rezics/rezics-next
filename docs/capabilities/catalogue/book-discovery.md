@@ -129,8 +129,11 @@ rename must preserve all four [Web](../../../apps/web/src/kernel/fixtures/classi
 
 ## Visiting the Books Zone
 
-**Catalogue** pairs type links with one preview of up to three Books when the field is empty.
-Preview failure leaves the links usable. **Title or ISBN** separates title search from
+**Catalogue** lets readers browse the released Books, Series or Editions and refine results
+on the same page. The [catalogue address](../../../apps/web/src/books/catalogue/address.ts)
+retains the chosen type, filters, order, languages and page. The type links remain available
+during recovery. A title submission opens Search with the applied conditions and starts at the
+first result. Back restores the catalogue visit. **Title or ISBN** separates title search from
 [ISBN lookup](../../../apps/web/src/books/catalogue/README.md#native-isbn-returns). Direct ISBN links
 work on either host. Only a fresh submission with one complete match can auto-open an Edition.
 Back rechecks and lists the matches. See [Books for readers](../../products/guides/books.md).

@@ -113,7 +113,10 @@ export function captureSearchResultReturn(
   const document = anchor.ownerDocument;
   const eligible = anchor.dataset.authorResult
     ? ['/search/realm-author', `/${locale}/search/realm-author`].includes(origin.pathname)
-    : isGeneralSearchPath(origin.pathname);
+    : isGeneralSearchPath(origin.pathname) ||
+      (['/books', `/${locale}/books`].includes(origin.pathname.replace(/\/$/u, '')) &&
+        origin.search.view === 'catalogue' &&
+        origin.search.isbn === undefined);
   if (!origin.state.__TSR_key || !eligible) return;
   const identity = resultIdentity(anchor, locale);
   if (!identity) return;

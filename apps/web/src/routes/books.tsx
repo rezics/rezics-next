@@ -7,11 +7,13 @@ import { getLocale } from '../paraglide/runtime.js';
 export const Route = createFileRoute('/books')({
   // Keep the blocking loader inline and load the Books server function only on a visit.
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
+  staticData: { publicCache: false, readingWindowSearch: /^cursor$/ },
   preload: false,
   shouldReload: true,
-  validateSearch: (search): { isbn?: string; view?: 'catalogue' } => {
-    const isbn = typeof search.isbn === 'string' && normalizeBookIsbn(search.isbn);
-    return isbn ? { isbn } : search.view === 'catalogue' ? { view: 'catalogue' } : {};
+  validateSearch: ({ isbn: value, ...search }): { isbn?: string; view?: 'catalogue' } => {
+    const isbn = typeof value === 'string' && normalizeBookIsbn(value);
+    if (isbn) return { isbn };
+    return search.view === 'catalogue' && value === undefined ? { ...search, view: 'catalogue' } : {};
   },
   loaderDeps: ({ search }) => ({ lookup: !!search.isbn }),
   loader: {
@@ -41,7 +43,7 @@ export const Route = createFileRoute('/books')({
   component: () => (
     <BookCataloguePage
       {...Route.useLoaderData()}
-      catalogue={Route.useSearch().view === 'catalogue'}
+      search={Route.useSearch()}
       readIsbn={readBookIsbn}
       initialIsbn={Route.useSearch().isbn}
       router={useRouter()}

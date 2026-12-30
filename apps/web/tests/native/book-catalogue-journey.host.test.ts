@@ -438,22 +438,20 @@ async function runBookCatalogueJourney(): Promise<void> {
       type,
       address: `${new URL(shelf.url()).pathname}${new URL(shelf.url()).search}`,
     });
-    const previewStart = type === types.at(-1) ? (await stack.sampleKernelRequests()).length : undefined;
+    const catalogueStart = type === types.at(-1) ? (await stack.sampleKernelRequests()).length : undefined;
     await shelf.goBack({ waitUntil: 'domcontentloaded' });
     await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
-    if (previewStart !== undefined) {
-      // On Back the empty Catalogue runs its own three-card Search. Both fixture Works fit in that window.
-      const preview = books.locator('[data-slot="book-catalogue-sample"]');
+    if (catalogueStart !== undefined) {
       for (const work of [subjects.book, subjects.namesake]) {
-        const card = preview.locator(`a[href^="${subjectPathPrefix(work.id)}"]`);
+        const card = exactSearchLink(books, work.id);
         await browserExpect(card).toBeVisible({ timeout: 20_000 });
-        await browserExpect(card).toHaveText(work.label);
+        await browserExpect(card).toContainText(work.label);
       }
       const reads = (await stack.sampleKernelRequests())
-        .slice(previewStart)
+        .slice(catalogueStart)
         .filter(({ fixtureRequest, url }) => !fixtureRequest && url === '/v1/subjects:search')
         .map(({ responseStatus }) => ({ responseStatus }));
-      stage('Books Catalogue preview on Back', { reads });
+      stage('Books Catalogue on Back', { reads });
     }
   }
 
@@ -597,14 +595,22 @@ async function runBookCatalogueJourney(): Promise<void> {
     const href = await browse.getAttribute('href');
     expect(href).toBeTruthy();
     const browseAddress = new URL(href!, stack.web);
-    expect(browseAddress.pathname).toBe('/en/search');
+    expect(browseAddress.pathname).toBe('/en/books');
+    expect(browseAddress.searchParams.get('view')).toBe('catalogue');
     expect(browseAddress.searchParams.getAll('type')).toEqual([type]);
     await followBookLink(books, browse, `released-type browse ${type}`);
     const browsePage = books;
-    assertSearchAddress(browsePage.url(), stack.web, type);
-    // A fresh typed GET through the Browse destination keeps the HTTP check at the document boundary.
-    browseAddress.searchParams.set('q', marker);
-    const queryResponse = await browsePage.goto(browseAddress.href, { waitUntil: 'domcontentloaded' });
+    await browserExpect(browse).toHaveAttribute('aria-current', 'page');
+    await browserExpect(browsePage.locator(searchResultsSelector)).toBeVisible();
+    // Submit the title through the current catalogue's header to exercise the real GET and Back.
+    const input = browsePage.locator('[data-header-search] form').getByRole('searchbox');
+    await input.fill(marker);
+    const [queryResponse] = await Promise.all([
+      browsePage.waitForResponse(
+        (response) => response.request().isNavigationRequest() && new URL(response.url()).pathname === '/en/search',
+      ),
+      input.press('Enter'),
+    ]);
     if (queryResponse?.status() !== 200)
       throw new Error(`canonical Search for ${type} expected HTTP 200, received ${queryResponse?.status() ?? 'none'}`);
     await pageReady(browsePage, `canonical Search for ${type}`);
