@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { RedisClient } from 'bun';
-import { actorLifetimeMs } from './redis-state.ts';
+import { actorLifetimeMs } from './redis-bounds.ts';
 
 // Use the server clock for every score, read boundary and expiry. Pass every accessed key explicitly.
 export const presenceTopic = 'rezics:presence:changed';

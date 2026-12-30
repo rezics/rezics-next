@@ -3207,6 +3207,7 @@
         "apps/web/src/features/pages/agent-page.ts"
       ],
       "allowedDependencies": [
+        "web-presence",
         "index-analytics",
         "browser-reader-lifetime",
         "operations-resource",
