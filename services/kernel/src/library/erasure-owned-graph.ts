@@ -25,8 +25,10 @@ import nativeCapture from './erasure-owned-native-source-capture.sql';
 import { purgeReadingFeedback } from './reading-feedback.ts';
 import nativeFences from './erasure-owned-native-source-fence.sql';
 import bulkTarget from './erasure-owned-bulk-target.sql';
+import bulkOperation from './erasure-owned-bulk-operation.sql';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
 import {
+  bulkErasurePosition,
   prepareCollectionBulkHistoryDispositions,
   verifyCollectionBulkHistoryDispositions,
 } from './collection-bulk-history-consumer.ts';
@@ -99,6 +101,7 @@ export const OWNED_PHASES = [
   'resource',
   'resource_head',
   'private_withdrawal',
+  'bulk_operation',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -126,6 +129,8 @@ function childQueries(): {
 type Kind =
   | keyof ReturnType<typeof ownedQueries>
   | keyof ReturnType<typeof childQueries>
+  | 'bulk_target'
+  | 'bulk_operation'
   | 'native_source_capture'
   | 'sessions'
   | 'collections'
@@ -161,6 +166,7 @@ export type OwnedGraphPage = {
   nativeHoldBlocked?: boolean;
   pendingCollection?: string;
   hasMore?: boolean;
+  bulkAfter?: string;
 };
 type OwnedParent = { id: string; everPublic?: boolean; retain?: boolean };
 
@@ -179,6 +185,8 @@ export async function purgeOwnedGraphPage(
   if (
     after !== null &&
     kind !== 'native_source_capture' &&
+    kind !== 'bulk_target' &&
+    kind !== 'bulk_operation' &&
     kind !== 'collection_kind_consent_consumer' &&
     requireRoute(after) !== route
   )
@@ -199,7 +207,7 @@ export async function purgeOwnedGraphPage(
   // Target-home work is completed before the account-home command opens. The returned
   // capabilities are rechecked under the source row locks before the cleanup SQL uses keys.
   const bulkHistoryDispositions =
-    kind === 'bulk_target' ? await prepareCollectionBulkHistoryDispositions(pool, route, accountId) : [];
+    kind === 'bulk_target' ? await prepareCollectionBulkHistoryDispositions(pool, route, accountId, after) : [];
   const result = await runCommand<OwnedGraphPage>(
     pool,
     {
@@ -225,6 +233,39 @@ export async function purgeOwnedGraphPage(
     },
     async (tx): Promise<CommandResult<OwnedGraphPage>> => {
       const args = { route, account_id: accountId, after_id: after };
+      if (kind === 'bulk_target' || kind === 'bulk_operation') {
+        const cursor = bulkErasurePosition(route, after);
+        const page =
+          kind === 'bulk_target'
+            ? await bulkTarget.run(tx, {
+                route,
+                account_id: accountId,
+                ...cursor,
+                settled: JSON.stringify(
+                  await verifyCollectionBulkHistoryDispositions(tx, route, accountId, bulkHistoryDispositions),
+                ),
+              })
+            : await bulkOperation.run(tx, { route, account_id: accountId, after_operation: cursor.after_operation });
+        const last = page.at(-1);
+        const removed = page.filter((row) => row.removed).length;
+        const value = {
+          kind,
+          removed,
+          parent: null,
+          retain: false,
+          blocked: removed !== page.length,
+          ...(page.length === 100 && last
+            ? { bulkAfter: `${last.operationId}:${'ordinal' in last ? last.ordinal : 0}` }
+            : {}),
+        };
+        if (!removed) return noEffect(value);
+        return {
+          value,
+          events: [
+            { type: 'com.rezics.library.account-graph.purged.v1', subject: accountId, data: { accountId, kind, removed } },
+          ],
+        };
+      }
       if (kind === 'reading_feedback') {
         const page = await purgeReadingFeedback(tx, route, accountId);
         // Deleting owner facts advances the native source fence. Clear it after the last page.
@@ -639,33 +680,10 @@ export async function purgeOwnedGraphPage(
             const control = await ownedQueries().owner_index_control.run(tx, args);
             removed = (scopes.rowCount ?? 0) + (Array.isArray(control) ? control.length : control == null ? 0 : 1);
           }
-        } else if (kind === 'bulk_target') {
-          const settled = await verifyCollectionBulkHistoryDispositions(tx, route, accountId, bulkHistoryDispositions);
-          removed = (
-            await bulkTarget.run(tx, {
-              route,
-              account_id: accountId,
-              settled: JSON.stringify(settled),
-            })
-          ).length;
         } else {
           // Bulk targets require verified dispositions; the remaining statements share the owner input.
           const ownerResult = await ownedQueries()[kind].run(tx, args);
           removed = Array.isArray(ownerResult) ? ownerResult.length : ownerResult == null ? 0 : 1;
-        }
-        if (kind === 'bulk_target' && removed < 100) {
-          // Keep the installed Accounts phase and its 100-row budget, disposing empty roots too.
-          const roots = await tx.query(
-            `WITH keys AS MATERIALIZED (
-            SELECT operation_id FROM library.bulk_operation WHERE route=$1 AND account_id=$2
-              ORDER BY operation_id LIMIT $3)
-            DELETE FROM library.bulk_operation AS operation USING keys WHERE operation.route=$1
-              AND operation.account_id=$2 AND operation.operation_id=keys.operation_id
-              AND NOT EXISTS (SELECT 1 FROM library.bulk_target WHERE route=$1
-                AND operation_id=operation.operation_id ORDER BY ordinal LIMIT 1)`,
-            [route, accountId, 100 - removed],
-          );
-          removed += roots.rowCount ?? 0;
         }
         // The final writer barrier itself advances the native account fence. Dispose controls AFTER it.
         if (kind === 'fact_source_head') {

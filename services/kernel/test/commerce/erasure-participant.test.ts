@@ -8,7 +8,6 @@ import { readErasureStatus, resolveRetention } from '../../src/access/erasure.ts
 import { createCommerceCommands } from '../../src/commerce/commands.ts';
 import {
   advanceCommerceErasure,
-  commerceErasureWorkflowId,
   COMMERCE_CUSTODY_BLOCKER,
   FINANCIAL_ERASURE_BLOCKER,
   NATIVE_TEST_ORDER_RETENTION_FIELDS,
@@ -67,6 +66,21 @@ async function waitUntil<T>(read: () => Promise<T>, accept: (value: T) => boolea
     if (Date.now() > deadline) throw new Error(`Timed out: ${JSON.stringify(value)}`);
     await Bun.sleep(25);
   }
+}
+
+// This fixture deliberately leaves the independent History and Access consumers unsubscribed.
+async function awaitCommercePage(pool: Parameters<typeof readErasureStatus>[0], accountId: string, phase: string) {
+  return waitUntil(
+    async () =>
+      (
+        await pool.query<{ phase: string; blocker: string | null }>(
+          'SELECT phase,blocker FROM commerce.erasure_progress WHERE route=$1 AND account_id=$2',
+          [routeOf(accountId), accountId],
+        )
+      ).rows[0],
+    (progress) => progress?.phase === phase,
+    WORKFLOW_WAIT_MS,
+  );
 }
 
 setDefaultTimeout(540_000);
@@ -184,18 +198,8 @@ describe('native genuine-order retention', () => {
   async function erase(persona: { accountId: string; bearer: string }) {
     const barrier = await deletePersona({ version: 1, pool, auth: accountDeletionRuntime(native).auth }, persona);
     await awaitTombstone(persona.accountId);
-    const id = commerceErasureWorkflowId(persona.accountId);
-    const seen = await waitUntil(
-      async () => ({
-        workflow: (await client.getWorkflow(id)) ?? null,
-        output: worker?.output.slice(-2000) ?? '',
-        errors: worker?.errors.slice(-2000) ?? '',
-      }),
-      (row) => row.workflow !== null,
-      WORKFLOW_WAIT_MS,
-    );
-    await finishWorkflow(id, () => client.retrieveWorkflow(id).getResult());
-    return { ...barrier, workflow: seen.workflow };
+    await awaitCommercePage(pool, persona.accountId, 'pending');
+    return barrier;
   }
   async function event(type: string, sessionId: string) {
     return postSignedEvent(await provider.fake.event(type, sessionId));
@@ -422,7 +426,6 @@ describe('native genuine-order retention', () => {
     const held = provider.delayRead();
     const latePaidSigned = await provider.fake.event('checkout.session.completed', secondNative.checkoutSessionId!);
     const latePaid = await postSignedEvent(latePaidSigned);
-    const buyerErasureId = commerceErasureWorkflowId(buyer.accountId);
     await held.captured;
     const purgeBarrier = await pool.connect();
     try {
@@ -445,11 +448,6 @@ describe('native genuine-order retention', () => {
           .status,
       ).toBe(401);
       await purgeBarrier.query('ROLLBACK');
-      await waitUntil(
-        () => client.getWorkflow(buyerErasureId),
-        (row) => row !== null && row !== undefined,
-        WORKFLOW_WAIT_MS,
-      );
       await waitUntil(
         async () => (await commerceOutcome(buyer.accountId)) ?? null,
         (row) => row?.outcome === 'erased' && row.retained.length === 1 && row.retained[0]?.resolvedAt === null,
@@ -571,7 +569,7 @@ describe('native genuine-order retention', () => {
     const purgedBeforeResolve = await readErasureStatus(pool, buyer.accountId);
     expect(purgedBeforeResolve?.participants.commerce?.retained[0]?.resolvedAt).toBeNull();
     await startCommerceWorker();
-    await finish(buyerErasureId);
+    await awaitCommercePage(pool, buyer.accountId, 'pending');
     expect(await inspectNativeRetainedOrder(pool, first.id)).toBeNull();
     expect(await inspectNativeRetainedOrder(pool, second.id)).toBeNull();
     const resolvedStatus = await readErasureStatus(pool, buyer.accountId);
@@ -649,28 +647,19 @@ describe('native genuine-order retention', () => {
     ).toEqual([]);
     expect(await advanceCommerceErasure(pool, buyer.accountId)).toBe('pending');
     expect((await commerceOutcome(buyer.accountId))?.retained[0]?.resolvedAt).toBe(resolvedAt);
-    await client.enqueue(
-      {
-        workflowName: 'commerce.eraseAccount',
-        queueName: 'workflows',
-        workflowID: commerceErasureWorkflowId(unused.accountId),
-        workflowIDReusePolicy: 'return-existing',
-      },
-      unused.accountId,
-    );
-    expect((await client.getWorkflow(commerceErasureWorkflowId(unused.accountId)))?.status).toBe('SUCCESS');
+    // Restart recovers the original pending participant without restoring a private SDK input.
+    expect(await advanceCommerceErasure(pool, unused.accountId)).toBe('pending');
     expect(await commerceOutcome(unused.accountId)).toEqual({ outcome: 'pending', retained: [] });
   }, 540_000);
 });
 
-describe('historical operator commerce custody', () => {
+describe('historical operator commerce custody with Stripe unconfigured', () => {
   const pool = { current: null as Awaited<ReturnType<typeof nativeFixture>>['pool'] | null };
   let auth: Awaited<ReturnType<typeof nativeFixture>>;
   let kernel: TestKernel;
   let personas: Awaited<ReturnType<typeof createPersonas>>;
   let worker: Awaited<ReturnType<typeof startCommerceErasureWorker>> | undefined;
   let client: Awaited<ReturnType<typeof createWorkClient>>;
-  let provider: ReturnType<typeof startWorkStripe>;
 
   beforeAll(async () => {
     const kernelPool = createPool(process.env.DATABASE_URL!);
@@ -678,7 +667,6 @@ describe('historical operator commerce custody', () => {
     await bootstrapRelease(kernelPool, bundledRelease);
     auth = await nativeFixture(kernelPool);
     client = await createWorkClient(process.env.DATABASE_URL!);
-    provider = startWorkStripe();
     const service = auth.host.service;
     kernel = testKernel({
       pool: kernelPool,
@@ -688,11 +676,6 @@ describe('historical operator commerce custody', () => {
     personas = await createPersonas(kernel, { version: 1, pool: kernelPool, auth });
     worker = await startCommerceErasureWorker(kernelPool, client, {
       DATABASE_URL: process.env.DATABASE_URL!,
-      STRIPE_SECRET_KEY: 'sk_test_erasure',
-      STRIPE_MANAGED_PAYMENTS: 'false',
-      STRIPE_API_HOST: `http://127.0.0.1:${provider.port}`,
-      CHECKOUT_SUCCESS_URL: 'https://example.test/success',
-      CHECKOUT_CANCEL_URL: 'https://example.test/cancel',
       KERNEL_ROUTE_KEY: encodeNativeRouteKey(testRouteKey()),
       KERNEL_SESSION_KEYS: encodeNativeKeyRing(testTokens()),
       KERNEL_WORKER_POOL_SIZE: '10',
@@ -707,7 +690,6 @@ describe('historical operator commerce custody', () => {
       await worker?.close();
     } finally {
       await client?.close();
-      provider?.stop();
       await auth?.close();
       await pool.current?.end();
     }
@@ -719,13 +701,7 @@ describe('historical operator commerce custody', () => {
     await drainTombstone(kernelPool, personas.software.accountId, { deadlineMs: EFFECTS_DRAIN_MS });
     const barrier = await deletePersona({ version: 1, pool: kernelPool, auth }, personas.operator);
     await drainTombstone(kernelPool, personas.operator.accountId, { deadlineMs: EFFECTS_DRAIN_MS });
-    const id = commerceErasureWorkflowId(personas.operator.accountId);
-    await waitUntil(
-      () => client.getWorkflow(id),
-      (row) => row !== null && row !== undefined,
-      WORKFLOW_WAIT_MS,
-    );
-    await client.retrieveWorkflow(id).getResult();
+    await awaitCommercePage(kernelPool, personas.operator.accountId, 'pending');
     expect((await readErasureStatus(kernelPool, personas.operator.accountId))?.participants.commerce).toEqual({
       outcome: 'pending',
       retained: [],

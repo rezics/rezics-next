@@ -5,21 +5,18 @@ import Stripe from 'stripe';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../src/database/pool.ts';
-import { EFFECTS_CONSUMER, type Effect } from '../src/events/effects.ts';
+import { EFFECTS_CONSUMER } from '../src/events/effects.ts';
 import { effectWorkflowId } from '../src/events/effect-workflow-id.ts';
 import type { Envelope } from '../src/events/log.ts';
 import { createContext, contextTarget } from '../src/semantic/context.ts';
 import { bootstrapRelease } from '../src/semantic/definitions.ts';
 import { createSubject, subjectTarget } from '../src/semantic/subject.ts';
 import { readConfig, startServer } from '../src/server.ts';
-import { createStripePort } from '../src/commerce/stripe.ts';
-import { createCommerceWork } from '../src/commerce/work.ts';
 import type { AccountActor } from '../src/request/access.ts';
 import { readWorkerConfig, startWorker } from '../src/worker.ts';
 import { createWorkClient } from '../src/work/client.ts';
 import { WORK_QUEUES } from '../src/work/queues.ts';
 import type { WorkContext, WorkModule } from '../src/work/registry.ts';
-import { startWorkStripe } from './commerce/support/work-stripe.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -242,54 +239,6 @@ test('the HTTP server launches no work executor and runs no relay', async () => 
     await queueClient.close();
   }
 }, 30_000);
-
-test('commerce registers its effects through the work context', async () => {
-  const effects: Effect[] = [];
-  const workflowNames: string[] = [];
-  const registerStep = spyOn(DBOS, 'registerStep').mockImplementation(((fn: unknown) => fn) as never);
-  const registerWorkflow = spyOn(DBOS, 'registerWorkflow').mockImplementation(((
-    fn: unknown,
-    options: { name?: string },
-  ) => {
-    if (options.name) workflowNames.push(options.name);
-    return fn;
-  }) as never);
-  const transport = startWorkStripe();
-  const stripe = createStripePort({
-    apiKey: 'sk_test_work',
-    managedPayments: false,
-    host: '127.0.0.1',
-    port: transport.port,
-    protocol: 'http',
-    maxNetworkRetries: 0,
-    clock: () => new Date('2000-01-01T00:00:00Z'),
-  });
-  const context = {
-    pool,
-    queues: WORK_QUEUES,
-    client: { enqueue: async () => {} },
-    env: {},
-    addEffects(items: Effect[]) {
-      effects.push(...items);
-    },
-  } as unknown as WorkContext;
-  try {
-    await createCommerceWork({
-      stripe,
-      checkout: { successUrl: 'https://example.test/success', cancelUrl: 'https://example.test/cancel' },
-    }).register(context);
-    expect(effects.map((effect) => effect.name)).toEqual(['commerce_royalty', 'commerce_reconcile_order']);
-    expect(effects.map((effect) => effect.types)).toEqual([
-      ['com.rezics.commerce.transactions.recorded.v1'],
-      ['com.rezics.commerce.order.created.v1'],
-    ]);
-    expect(workflowNames).not.toContain('effect');
-  } finally {
-    transport.stop();
-    registerStep.mockRestore();
-    registerWorkflow.mockRestore();
-  }
-});
 
 test('effect workflows run on the partitioned effects queue', () => {
   expect(WORK_QUEUES.effects).toMatchObject({ partitionConcurrency: 1 });

@@ -66,6 +66,7 @@ type Job = {
   barrier_id: string;
   barrier_version: number;
   barrier_at: string;
+  deferred_original: string | null;
   scan_partition: number;
   verify_partition: number;
   scan_type: HistoryArtifactType | null;
@@ -173,18 +174,25 @@ export async function advanceSharedHistory(
       } else {
         const partition = job.scan_partition;
         const native = (
-          await tx.query('SELECT epoch,write_state FROM core.partition WHERE partition_no=$1 FOR SHARE', [partition])
+          await tx.query('SELECT epoch,write_state,moved_to FROM core.partition WHERE partition_no=$1 FOR SHARE', [
+            partition,
+          ])
         ).rows[0];
-        if (!native || native.write_state !== 'active') {
+        if (!native || native.write_state !== 'active' || native.moved_to !== null) {
           await tx.query(
             "UPDATE core.history_progress SET state='pending',proof=NULL WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND store_kind='kernel' AND partition_no=$3",
             [job.account_route, job.account_id, partition],
           );
           // Retrying this native home is necessary; a moved/unavailable home is never skipped.
           answer = result('more', 'partition-unavailable');
-          await tx.query("UPDATE core.preference_history_job SET next_run=now()+interval '1 second' WHERE job_id=$1", [
-            jobId,
-          ]);
+          // Only this locked, pre-dispatch branch can record a no-effect successor.
+          // An uncertain commit cannot manufacture it in a catch or lease-expiry path.
+          await tx.query(
+            `UPDATE core.preference_history_job
+             SET deferred_original=COALESCE($2::uuid,deferred_original),next_run=now()+interval '1 second'
+             WHERE job_id=$1`,
+            [jobId, selection?.originalId ?? null],
+          );
         } else {
           await sealHistoryAccount(tx, partition, job.account_route, job.account_id);
           await tx.query(
@@ -482,6 +490,7 @@ export async function advanceSharedHistory(
           if (
             !current ||
             current.phase !== job.phase ||
+            current.deferred_original !== job.deferred_original ||
             current.scan_partition !== job.scan_partition ||
             current.verify_partition !== job.verify_partition ||
             current.registry_digest !== job.registry_digest ||
@@ -612,6 +621,7 @@ async function continueRecoveryReceiving(
       if (
         !current ||
         current.phase !== selected.job.phase ||
+        current.deferred_original !== selected.job.deferred_original ||
         current.scan_partition !== selected.job.scan_partition ||
         current.verify_partition !== selected.job.verify_partition ||
         current.scan_type !== selected.job.scan_type ||

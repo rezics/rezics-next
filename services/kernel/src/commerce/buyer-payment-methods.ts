@@ -88,10 +88,10 @@ export type BuyerPaymentMethodList = {
   setup: { id: string; state: 'pending' | 'recovery_required' } | null;
 };
 
-function changed<T>(profileRevision: string, value: T): CommandResult<T> {
+function changed<T>(value: T): CommandResult<T> {
   return {
     value,
-    events: [{ type: 'com.rezics.commerce.payment_profile.updated.v1', subject: profileRevision, data: {} }],
+    events: [{ type: 'com.rezics.commerce.payment_profile.updated.v1', data: {} }],
   };
 }
 
@@ -172,7 +172,8 @@ const removingView = (id: string): BuyerPaymentMethod => ({
 /** Stripe owns card details. All persistent commands consume exact private buyer-home journal locators. */
 export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { pool: Pool; clock: () => Date }) {
   const { pool, provider, clock, providerNamespace } = options;
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(providerNamespace)) throw new TypeError('Invalid payment profile provider namespace');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(providerNamespace))
+    throw new TypeError('Invalid payment profile provider namespace');
 
   function keyFor(actor: AccountActor): BuyerKey {
     const route = routeOf(actor.accountId);
@@ -187,7 +188,8 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
 
   function expired(profile: Profile | null, setup: Setup): boolean {
     if (setup.state !== 'pending' || setup.setupIntentId !== null) return false;
-    if (profile?.customerId === null && profile.firstAttemptAt !== null && !canRetry(profile.firstAttemptAt)) return true;
+    if (profile?.customerId === null && profile.firstAttemptAt !== null && !canRetry(profile.firstAttemptAt))
+      return true;
     return setup.firstAttemptAt !== null && !canRetry(setup.firstAttemptAt);
   }
 
@@ -292,7 +294,12 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
     });
   }
 
-  async function adoptCustomer(context: BuyerPaymentMethodContext, key: BuyerKey, profile: Profile, customerId: string) {
+  async function adoptCustomer(
+    context: BuyerPaymentMethodContext,
+    key: BuyerKey,
+    profile: Profile,
+    customerId: string,
+  ) {
     return write(context, key, async (tx) => {
       const current = required(await readProfile.run(tx, key));
       if (current.profileRevision !== profile.profileRevision) throw unavailable();
@@ -303,7 +310,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
         profile_revision: current.profileRevision,
         customer_id: customerId,
       });
-      return changed(current.profileRevision, changedRow<Profile>(updated));
+      return changed(changedRow<Profile>(updated));
     });
   }
 
@@ -358,7 +365,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
         setup_intent_id: observation.setupIntentId,
         state: observation.status,
       });
-      return changed(current.profileRevision, changedRow<Setup>(finished));
+      return changed(changedRow<Setup>(finished));
     });
     return setupView(result);
   }
@@ -383,7 +390,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
           profile_revision: current.profileRevision,
           first_attempt_at: at,
         });
-        return changed(current.profileRevision, changedRow<Profile>(started));
+        return changed(changedRow<Profile>(started));
       });
     }
     if (profile.customerId === null) {
@@ -403,7 +410,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
         if (!current) throw new ProblemError('not_found');
         if (current.state !== 'pending' || current.firstAttemptAt !== null) return noEffect(current);
         const started = await startProviderSetup.run(tx, { ...key, setup_id: setupId, first_attempt_at: at });
-        return changed(current.profileRevision, changedRow<Setup>(started));
+        return changed(changedRow<Setup>(started));
       });
     }
     if (setup.state !== 'pending') return setupView(setup);
@@ -423,12 +430,14 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
           setup_id: setupId,
           setup_intent_id: created.setupIntentId,
         });
-        return changed(current.profileRevision, changedRow<Setup>(recorded));
+        return changed(changedRow<Setup>(recorded));
       });
     }
     if (setup.state !== 'pending') return setupView(setup);
     const setupIntentId = required(setup.setupIntentId);
-    const observed = await callProvider(context, () => provider.observePaymentProfileSetup({ ...address, setupIntentId }));
+    const observed = await callProvider(context, () =>
+      provider.observePaymentProfileSetup({ ...address, setupIntentId }),
+    );
     return finishObservedSetup(context, key, setup, profile, observed, includeSecret);
   }
 
@@ -456,7 +465,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
           consented_at: at,
         }),
       );
-      return changed(profile.profileRevision, setup.id);
+      return changed(setup.id);
     });
     return advance(context, key, id, true);
   }
@@ -471,7 +480,10 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
     return advance(context, key, ownId(key, setupId), false);
   }
 
-  async function remove(context: BuyerPaymentMethodContext, methodId: string): Promise<{ id: string; state: 'removed' }> {
+  async function remove(
+    context: BuyerPaymentMethodContext,
+    methodId: string,
+  ): Promise<{ id: string; state: 'removed' }> {
     const key = keyFor(context.actor);
     const locator = { ...key, method_id: ownId(key, methodId) };
     const admission = await write<{ profile: Profile; method: Method } | null>(context, key, async (tx) => {
@@ -481,7 +493,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
       const profile = required(await readProfile.run(tx, key));
       if (method.state === 'removing') return noEffect({ profile, method });
       const removing = changedRow<Method>(await startRemoval.run(tx, locator));
-      return changed(profile.profileRevision, { profile, method: removing });
+      return changed({ profile, method: removing });
     });
     if (admission) {
       const { profile, method } = admission;
@@ -492,7 +504,7 @@ export function createBuyerPaymentMethods(options: BuyerPaymentMethodsRail & { p
         if (!current) throw new ProblemError('not_found');
         if (current.state === 'removed') return noEffect(null);
         changedRow(await finishRemoval.run(tx, { ...locator, payment_method_id: address.paymentMethodId }));
-        return changed(profile.profileRevision, null);
+        return changed(null);
       });
     }
     return { id: methodId, state: 'removed' };

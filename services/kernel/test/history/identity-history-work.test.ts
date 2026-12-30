@@ -292,6 +292,7 @@ function originalPosition(): SelectedHistoryPosition {
     barrier_version: 1,
     barrier_at: new Date().toISOString(),
     phase: 'scan',
+    deferred_original: null,
     scan_partition: 0,
     verify_partition: 0,
     scan_type: 'durable-work/v1',
@@ -306,6 +307,7 @@ test('Original position includes the exact native home, account barrier, registr
   const bound = historyOriginalPosition(position);
   expect(bound.scan_locator).toBe('0103');
   for (const change of [
+    { deferred_original: randomUUID() },
     { scan_partition: 1 },
     { verify_partition: 1 },
     { phase: 'verify' as const },
@@ -317,6 +319,7 @@ test('Original position includes the exact native home, account barrier, registr
   }
   for (const change of [
     { partition_no: 0 },
+    { deferred_original: 'bad' },
     { barrier_id: randomUUID() },
     { scan_partition: 4097 },
     { scan_locator: Buffer.alloc(257) },

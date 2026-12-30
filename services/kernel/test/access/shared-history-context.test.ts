@@ -156,6 +156,41 @@ test('A failed native History dispatch rejects replay and foreign handles withou
     }),
   ).rejects.toThrow('already-dispatched');
   const { advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
+  // The next account can be admitted at its own active home while a foreign home is fenced.
+  await f.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=0");
+  try {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const started = (await f.admin.query('SELECT clock_timestamp()::text AS at')).rows[0]!.at;
+      expect(await withSelectedHistoryOriginal(deps, (id) => advanceSharedHistory(deps, id))).toEqual({
+        state: 'more',
+        gap: 'partition-unavailable',
+      });
+      const proof = await f.admin.query(
+        `SELECT j.scan_partition, o.advanced, a.local_entered, a.child_entered,
+                o.spent=o.allowance AS paid, a.next_binding=o.binding ||
+                  jsonb_build_object('deferred_original',o.original_id) AS successor,
+                j.next_run >= $2::timestamptz + interval '1 second' AS deferred
+         FROM core.preference_history_job j
+         JOIN core.identity_history_original o ON j.deferred_original=o.original_id AND o.job_id=j.job_id
+         JOIN core.identity_history_allocation a USING(original_id) WHERE j.job_id=$1`,
+        [otherJob, started],
+      );
+      expect(proof.rows).toEqual([
+        {
+          scan_partition: 0,
+          advanced: true,
+          local_entered: true,
+          child_entered: false,
+          paid: true,
+          successor: true,
+          deferred: true,
+        },
+      ]);
+      await f.admin.query("UPDATE core.preference_history_job SET next_run='-infinity' WHERE job_id=$1", [otherJob]);
+    }
+  } finally {
+    await f.admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=0");
+  }
   const result = await withSelectedHistoryOriginal(deps, async (selected) => {
     expect(selected).toBe(otherJob);
     return advanceSharedHistory(deps, selected);
