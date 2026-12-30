@@ -31,7 +31,7 @@ reader and browser network profile for each comparison. These two suites own sep
 - [Continue](./hosted-book-resume.host.test.ts) saves an exact block and returns from a fresh phone tab
   and a new desktop session. Charge each finish to its original browser request, including finishes
   after the following click. Prove the viewer, position, selected chapter and layout independently.
-  Desktop also follows All contents and verifies that its exact link excludes the private position.
+  Desktop also opens Contents and verifies that the active chapter link excludes the private position.
 - [Linked reading](./linked-reading.host.test.ts) creates a cited public Character and related work before a
   Realm adopts the existing identity. It follows the citation, appearances, work and cast into a related
   discussion. It checks an exact reply, earlier parent, adjacent page and Back, then a member's set, change

@@ -124,8 +124,16 @@ test('only the admitted online chapter can submit or recover its exact report un
     const node = await waitFor(find);
     await act(async () => node.click());
   };
+  const openTools = async () => {
+    const tools = await waitFor(() => host.querySelector<HTMLDetailsElement>('[data-slot="chapter-tools"]'));
+    if (!tools.open) await click(() => tools.querySelector('summary') ?? undefined);
+  };
+  const chapterAction = (label: string) => control(label, '[data-slot="reading-actions"] button');
+  const expectNoChapterActions = () => {
+    expect(host.querySelector('[data-slot="reading-actions"] :is(button, a)')).toBeNull();
+  };
   const submit = async (checkNote = false) => {
-    await click(() => control(m.report_more()));
+    await openTools();
     if (checkNote) {
       const note = await waitFor(() => control(m.book_reader_chapter_note(), 'a'));
       const url = new URL(note.getAttribute('href')!, 'https://example.org');
@@ -136,7 +144,7 @@ test('only the admitted online chapter can submit or recover its exact report un
         selection,
       });
     }
-    await click(() => control(m.report_chapter_title(), '[role=menuitem]'));
+    await click(() => chapterAction(m.report_chapter_title()));
     await click(() =>
       [...document.querySelectorAll<HTMLElement>('[role=radio]')].find(
         (radio) =>
@@ -149,22 +157,22 @@ test('only the admitted online chapter can submit or recover its exact report un
   const retry = () => control(m.editorial_retry(), '[data-slot="report-recovery"] button');
   try {
     await mount('offline-public');
-    expect(control(m.report_more())).toBeUndefined();
+    expectNoChapterActions();
     await mount('anonymous', selection, true);
-    expect(control(m.report_more())).toBeUndefined();
+    expectNoChapterActions();
     await mount('anonymous', {
       ...selection,
       body: { postId: body.documentId, revisionId: body.revisionId, sha256: body.sha256 },
     });
-    await click(() => control(m.report_more()));
-    await waitFor(() => control(m.report_copy(), '[role=menuitem]'));
+    await openTools();
+    await waitFor(() => chapterAction(m.report_copy()));
     expect(control(m.book_reader_chapter_note(), 'a')).toBeUndefined();
-    expect(control(m.report_chapter_title(), '[role=menuitem]')).toBeUndefined();
-    expect(control(m.report_action(), '[role=menuitem]')).toBeUndefined();
+    expect(chapterAction(m.report_chapter_title())).toBeUndefined();
+    expect(chapterAction(m.report_action())).toBeUndefined();
     await mount('anonymous', selection, false, 'fr');
-    expect(control(m.report_more())).toBeUndefined();
+    expectNoChapterActions();
     await mount('session');
-    expect(control(m.report_more())).toBeUndefined();
+    expectNoChapterActions();
 
     await mount('anonymous');
     await submit();
@@ -199,7 +207,7 @@ test('only the admitted online chapter can submit or recover its exact report un
     await act(async () => {
       client.setQueryData(['session'], signedIn);
     });
-    expect(control(m.report_more())).toBeUndefined();
+    expectNoChapterActions();
     await mount('session');
     const viewer = browserObservation(client).getSnapshot();
     if (viewer.state !== 'signed-in') throw new Error('Missing reader session');
@@ -230,7 +238,7 @@ test('only the admitted online chapter can submit or recover its exact report un
       client.setQueryData(['session'], anonymous);
     });
     expect(retry()).toBeUndefined();
-    expect(control(m.report_more())).toBeUndefined();
+    expectNoChapterActions();
     expect(calls).toHaveLength(4);
   } finally {
     await act(async () => root.unmount());

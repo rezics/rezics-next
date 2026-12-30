@@ -45,7 +45,7 @@ export function dismissOtherReadingPanel(event: SyntheticEvent<HTMLElement>) {
   const panel = root.querySelector<HTMLDetailsElement>(
     ':scope > [data-reading-bar] :is(details[name], [data-slot=checkpoint-panel])[open]',
   );
-  if (panel && !panel.contains(target) && !target.closest('[data-open-outline]')) panel.open = false;
+  if (panel && !panel.contains(target)) panel.open = false;
 }
 
 /** Fit the focused control or a new receipt inside Tools without scrolling the chapter. */

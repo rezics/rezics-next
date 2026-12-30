@@ -115,16 +115,14 @@ html:has([data-slot='chapter-window']) {
   flex-wrap: nowrap;
   transition: opacity 0.15s ease;
 }
+[data-reading-bar][data-pinned='true']:has([data-slot='passage-return']) {
+  flex-wrap: wrap;
+}
 [data-reading-bar][data-pinned='true'] > :first-child a span {
   position: absolute;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-[data-reading-bar] > [data-slot='chapter-outline'] > [data-reader-panel] {
-  width: min(24rem, 94vw);
-  max-height: calc(100dvh - 100% - 3.75rem - env(safe-area-inset-bottom));
-  border-radius: 0 0 var(--radius-lg) 0;
 }
 [data-slot='chapter-footer'] {
   position: fixed;
@@ -182,7 +180,7 @@ html:has([data-slot='chapter-window']) {
 [data-slot='hosted-book-reader'][data-mobile-tools='hidden']:not(
     :has(
       [data-reading-bar] :is(details[open], :focus),
-      [data-slot='chapter-footer'] :focus-visible,
+      [data-slot='chapter-footer'] :focus,
       [data-reading-pending='true'],
       [data-slot='passage-return']
     )

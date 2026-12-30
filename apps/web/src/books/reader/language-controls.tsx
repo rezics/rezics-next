@@ -1,8 +1,8 @@
 import { languageName } from '../../subject/language';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ReadingToolView } from './reading-tools';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Check, ChevronDown, Languages } from 'lucide-react';
+import { Check, Languages } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { bookPreferredLanguages, type BookLanguageSource } from './languages';
 import { createBookLanguageVisit } from './language-state';
@@ -45,33 +45,29 @@ export function BookLanguageControls({
     bookPreferredLanguages(typeof navigator === 'undefined' ? [] : navigator.languages);
   const busy = state.state === 'loading' || state.state === 'selecting';
   return (
-    <details
+    <ReadingToolView
+      label={m.book_reader_language_heading({}, options)}
+      icon={Languages}
+      locale={locale}
+      hint={
+        page.language ? (
+          <bdi className="max-w-[45%] truncate font-normal text-muted-foreground" title={reading}>
+            {name(page.language)}
+          </bdi>
+        ) : null
+      }
       key={JSON.stringify(page.address)}
       data-slot="book-language-controls"
       data-reading-pending={state.state === 'selecting'}
-      className="group/languages min-w-0 open:pb-3"
       onToggle={(event) => {
         if (event.currentTarget.open && state.state === 'idle') void visit.load(null);
       }}
     >
-      <NativeDisclosureSummary
-        title={m.book_reader_language_heading({}, options)}
-        className="ui-control-sm flex min-w-8 w-fit items-center gap-2 px-2 text-sm font-medium no-underline hover:bg-muted"
-      >
-        <Languages aria-hidden="true" className="size-4 shrink-0" />
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-start">
-          <span>{m.book_reader_language_heading({}, options)}</span>
-          {differentChoice ? (
-            <span className="min-w-0 font-normal">
-              {reading} · {m.arc_language_preferred({ language: name(differentChoice) }, options)}
-            </span>
-          ) : (
-            <bdi className="min-w-0 font-normal text-muted-foreground">{reading}</bdi>
-          )}
-        </span>
-        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/languages:rotate-180" />
-      </NativeDisclosureSummary>
-      <div className="min-w-0 space-y-3 border-t px-2 pt-3 wrap-anywhere" aria-busy={busy}>
+      <div className="min-w-0 space-y-3 wrap-anywhere" aria-busy={busy}>
+        <p className="font-medium">
+          {reading}
+          {differentChoice && <> · {m.arc_language_preferred({ language: name(differentChoice) }, options)}</>}
+        </p>
         {differentChoice ? (
           <p className="text-sm text-muted-foreground">
             {m.arc_language_chapters({ language: name(differentChoice) }, options)}
@@ -157,6 +153,6 @@ export function BookLanguageControls({
         ) : null}
         <p className="text-sm text-muted-foreground">{m.book_reader_language_help({}, options)}</p>
       </div>
-    </details>
+    </ReadingToolView>
   );
 }

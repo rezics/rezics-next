@@ -205,20 +205,22 @@ nativeTest(
       .evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
     if (!selectedBlock) throw new Error('The second quotation needs a stable reading block');
     const admittedHref = page.url();
-    const tools = panel.locator('[data-slot="chapter-tools"] > summary');
-    const device = panel
-      .locator('details[data-bookmarks]')
-      .filter({ has: page.getByText('Device bookmarks', { exact: true }) });
-    await tools.click();
-    await device.locator('summary').first().click();
-    await device.getByRole('textbox', { name: 'Bookmark name' }).fill('Original evening quote');
-    await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
-    await device.getByRole('button', { name: 'Find matches' }).click();
-    const choices = device.getByRole('button', { name: 'Save this occurrence' });
+    const places = panel.locator('[data-slot="checkpoint-panel"]');
+    const summary = places.locator(':scope > summary');
+    const add = places.getByRole('button', { name: 'Add current position', exact: true });
+    const source = places.locator('[data-slot="bookmark-source"]');
+    const filter = places.getByRole('combobox', { name: 'Filter bookmarks', exact: true });
+    await summary.press('Enter');
+    await add.click();
+    await source.selectOption('device');
+    await places.getByRole('textbox', { name: 'Bookmark name' }).fill('Original evening quote');
+    await places.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
+    await places.getByRole('button', { name: 'Find matches' }).click();
+    const choices = places.getByRole('button', { name: 'Save this occurrence' });
     await choices.nth(1).waitFor();
     expect(await choices.count()).toBe(2);
     await choices.nth(1).click();
-    const savedQuotation = device.getByRole('button', { name: 'Original evening quote', exact: true });
+    const savedQuotation = places.getByRole('button', { name: 'Original evening quote', exact: true });
     await savedQuotation.waitFor();
     await page.evaluate(() => document.getSelection()?.removeAllRanges());
     await savedQuotation.click();
@@ -244,17 +246,14 @@ nativeTest(
     expect(initial.status, 'Installed Library list for the signed-in fixture member').toBe(200);
     expect(await initial.json()).toEqual({ state: 'ready', rows: [] });
 
-    const account = panel
-      .locator('details[data-bookmarks]')
-      .filter({ has: page.getByText('Account bookmarks', { exact: true }) });
-    const summary = account.locator('summary').first();
-    const name = account.getByRole('textbox', { name: 'Bookmark name' });
-    const save = account.getByRole('button', { name: 'Save this passage' });
+    const name = places.getByRole('textbox', { name: 'Bookmark name' });
+    const save = places.getByRole('button', { name: 'Save this passage' });
     const stored: SavedPassage[] = [];
 
     async function openAccount() {
-      if (!(await tools.evaluate((element) => element.parentElement?.hasAttribute('open')))) await tools.click();
-      if (!(await account.evaluate((details) => (details as HTMLDetailsElement).open))) await summary.click();
+      await summary.press('Enter');
+      if ((await add.getAttribute('aria-expanded')) !== 'true') await add.click();
+      await source.selectOption('account');
       try {
         await name.waitFor({ timeout: 12_000 });
       } catch (cause) {
@@ -268,7 +267,7 @@ nativeTest(
             authenticated: access?.authenticated,
             authorized: access?.authorized,
           }));
-        const observed = await account.evaluate((element) => ({
+        const observed = await places.evaluate((element) => ({
           open: (element as HTMLDetailsElement).open,
           busy: element.querySelector('[aria-busy]')?.getAttribute('aria-busy'),
           status: element.querySelector('[role="status"]')?.textContent?.trim() ?? null,
@@ -286,7 +285,7 @@ nativeTest(
       const passage = article.getByText(paragraphs[index]!, { exact: true });
       const blockId = await passage.evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
       if (!blockId) throw new Error('The authored passage needs a stable reading block');
-      // Tools captures the visible passage before expanding over the text.
+      // Capture the visible passage before the bookmarks panel expands over the text.
       await passage.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await passage.evaluate((element) => {
         const frame = document.querySelector('[data-slot="reading-position"]')!;
@@ -304,7 +303,7 @@ nativeTest(
         }),
       ).toBe(true);
       await openAccount();
-      await account
+      await places
         .locator('[data-slot="bookmark-passage"]')
         .filter({ hasText: 'Harbor marker ' + (index + 1) + '.' })
         .waitFor();
@@ -316,9 +315,21 @@ nativeTest(
         }),
       ).toBe(true);
       await save.click();
-      await account.getByRole('button', { name: label, exact: true }).waitFor();
+      await places.getByRole('button', { name: label, exact: true }).waitFor();
+      if (!stored.length) {
+        // Filtering changes only the shared list. Each place stays with the source that saved it.
+        const rows = places.locator('[data-slot="bookmark-list"]');
+        await rows.getByText('This device', { exact: true }).waitFor();
+        await rows.getByText('Account', { exact: true }).waitFor();
+        await filter.selectOption('account');
+        expect(await savedQuotation.count()).toBe(0);
+        await filter.selectOption('device');
+        await savedQuotation.waitFor();
+        expect(await rows.getByRole('button', { name: label, exact: true }).count()).toBe(0);
+        await filter.selectOption('all');
+      }
       stored.push({ name: label, blockId });
-      await tools.click();
+      await summary.press('Enter');
     }
     expect(stored[0]!.blockId).not.toBe(stored[1]!.blockId);
     const owner = await stack.kernel(path, {}, 'bob');
@@ -340,8 +351,8 @@ nativeTest(
     expect(await other.json()).toEqual({ state: 'ready', rows: [] });
 
     for (const entry of stored) {
-      await openAccount();
-      await account.getByRole('button', { name: entry.name, exact: true }).click();
+      await summary.press('Enter');
+      await places.getByRole('button', { name: entry.name, exact: true }).click();
       await page.waitForFunction(
         (blockId) => document.activeElement?.getAttribute('data-block-id') === blockId,
         entry.blockId,
@@ -422,10 +433,8 @@ nativeTest(
       );
       if (!blockId) throw new Error('The two quotation occurrences need the same stable paragraph');
 
-      const device = page
-        .locator('details[data-bookmarks]')
-        .filter({ has: page.getByText('Device bookmarks', { exact: true }) });
-      const summary = device.locator('summary').first();
+      const device = page.locator('[data-slot="checkpoint-panel"]');
+      const summary = device.locator(':scope > summary');
       const bookmark = 'Second evening quote';
       const saved = device.getByRole('button', { name: bookmark, exact: true });
       const clearSelection = () => page.evaluate(() => document.getSelection()?.removeAllRanges());
@@ -471,9 +480,9 @@ nativeTest(
         }
       };
 
-      const tools = page.locator('[data-slot="chapter-tools"] > summary');
-      await tap(tools);
       await tap(summary);
+      await tap(device.getByRole('button', { name: 'Add current position', exact: true }));
+      await device.locator('[data-slot="bookmark-source"]').selectOption('device');
       await device.getByRole('textbox', { name: 'Bookmark name' }).fill(bookmark);
       await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
       await tap(device.getByRole('button', { name: 'Find matches', exact: true }));
@@ -491,7 +500,7 @@ nativeTest(
       console.info('CI-READ-01 same-paragraph second range and focus verified by touch');
 
       const nextLink = page
-        .getByRole('navigation', { name: 'Chapter navigation', exact: true })
+        .locator('[data-slot="chapter-footer"] [data-slot="chapter-steps"]')
         .getByRole('link', { name: /^Next chapter\b/ });
       await enter(nextLink);
       await page.waitForURL((url) => url.searchParams.get('occurrence') === next.occurrenceId);
@@ -499,8 +508,7 @@ nativeTest(
       expect(new URL(page.url()).searchParams.get('bodyRevision')).toBe(next.post.revisionId);
       expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('');
 
-      await enter(tools);
-      if (!(await device.evaluate((element) => (element as HTMLDetailsElement).open))) await enter(summary);
+      await enter(summary);
       await saved.waitFor();
       await enter(saved);
       await page.waitForURL((url) => url.searchParams.get('occurrence') === fixture.occurrenceId);

@@ -72,17 +72,13 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
   const chapter = 'Fare paid in shells';
   const bookmark = 'A corrected list';
   const tools = phone.locator('[data-slot="chapter-tools"] > summary');
-  const bookmarks = phone.locator('details[data-bookmarks]').filter({
-    has: phone.getByText('Account bookmarks', { exact: true }),
-  });
+  const bookmarks = phone.locator('[data-slot="checkpoint-panel"]');
+  const summary = bookmarks.locator(':scope > summary');
   const name = bookmarks.getByRole('textbox', { name: 'Bookmark name', exact: true });
-  const account = async () => {
-    await tools.click();
-    await bookmarks.locator('summary').first().click();
-    await name.waitFor();
-  };
   const returnToStory = async () => {
-    await phone.getByRole('link', { name: 'Interactive reading', exact: true }).click();
+    const story = phone.getByRole('link', { name: 'Interactive reading', exact: true });
+    if (!(await story.isVisible())) await tools.press('Enter');
+    await story.click();
     await heading(phone, 'A pair of boots').waitFor();
     await phone.getByText('Visit 11', { exact: true }).waitFor();
   };
@@ -109,7 +105,7 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
     await phone.getByRole('link', { name: 'Read chapter · ' + chapter, exact: true }).click();
     await heading(phone, chapter).waitFor();
     const passage = phone.locator('article [data-block-id="petition-proof"]');
-    // Tools captures the first visible paragraph before its panel covers the story.
+    // Capture the first visible paragraph before the bookmarks panel covers the story.
     const visible = await passage.evaluate((element) => {
       element.scrollIntoView({ block: 'center', behavior: 'instant' });
       const edge = document.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect().bottom + 16;
@@ -118,7 +114,8 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
     });
     expect(visible).toBe(true);
     const online = await phone.evaluate(() => navigator.onLine);
-    await account();
+    await summary.press('Enter');
+    await bookmarks.getByRole('button', { name: 'Add current position', exact: true }).click();
     await bookmarks
       .locator('[data-slot="bookmark-passage"]')
       .filter({ hasText: /^At dawn a hundred copies/ })
@@ -126,11 +123,11 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
     await name.fill(bookmark);
     await bookmarks.getByRole('button', { name: 'Save this passage', exact: true }).click();
     await bookmarks.getByText('Bookmark saved · ' + bookmark, { exact: true }).waitFor();
-    await tools.click();
+    await summary.press('Enter');
     await returnToStory();
     await phone.getByRole('link', { name: 'Read full chapter', exact: true }).click();
     await heading(phone, 'A pair of boots').waitFor();
-    await account();
+    await summary.press('Enter');
     await bookmarks.getByRole('button', { name: bookmark, exact: true }).click();
     await heading(phone, chapter).waitFor();
     await phone.locator('article [data-block-id="petition-proof"]:focus').waitFor();

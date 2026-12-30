@@ -110,6 +110,12 @@ a one-based rank over all Parts. It locates the reader without claiming completi
   most `limit` target slots. [Index and disclosure work](books-contract.md#bound-outline-navigation)
   also includes tree paths and snapshot checks. Advance exclusively from the last consumed raw position.
   Do not refill denied slots. Keep following `nextCursor` through empty sparse pages.
+- To reveal a particular child, pass its occurrence ID as `around` without `cursor`. Seek its
+  sibling rank in the selected revision and return the aligned page containing it. Use `outlineWindow=1`
+  to request a backward step. An absent `previousCursor` means the page is first. A null value
+  requests the first page without a cursor, keeping the same explicit revision. Otherwise pass
+  the returned token as `cursor` with the same parent and limit. Both directions use the same
+  disclosure checks and binding rules.
 - [Page bindings](hosted-chapters-cursor.ts) include catalogue, original selector, mode,
   parent or origin, direction, limit, language preferences, viewer, client, delegation,
   authentication epoch and scopes. Retain the selected revision, partition epoch and

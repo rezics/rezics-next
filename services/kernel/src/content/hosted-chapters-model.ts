@@ -165,6 +165,8 @@ export class HostedOwnerInventoryUnavailableError extends Error {
 export type HostedChildrenInput = HostedReadSelection &
   Readonly<{
     parentId?: string;
+    around?: string;
+    outlineWindow?: '1';
     limit?: number;
     cursor?: string;
   }>;
@@ -179,6 +181,7 @@ export type HostedPageView = HostedRevisionView &
   Readonly<{
     items: readonly HostedOccurrenceView[];
     originChapter?: number;
+    previousCursor?: string | null;
     nextCursor: string | null;
   }>;
 export type HostedByline = Readonly<{ subjectId?: string; label: string }>;

@@ -1,8 +1,9 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { Check } from 'lucide-react';
-import { useContext, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { CheckCheck, CircleCheck, RotateCw } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AccountSync, syncChanged, useSyncEnabled } from '../../account-sync';
 import type { BookChapterAddress } from '../../books/reader/source';
 import { m } from '../../paraglide/messages.js';
@@ -42,6 +43,11 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
   const [pending, setPending] = useState(false);
   const { publication, selection } = address;
   const description = useId();
+  const [command, setCommand] = useState<HTMLElement | null>(null);
+  const locateCommand = useCallback((section: HTMLDivElement | null) => {
+    if (section)
+      setCommand(section.closest('[data-reader-panel]')?.querySelector<HTMLElement>('[data-reader-mark]') ?? null);
+  }, []);
   const scope = useMemo(
     () => chapterMarkScope(viewer, subjectId, publication.id, selection.bodyLanguage),
     [viewer, subjectId, publication.id, selection.bodyLanguage],
@@ -123,53 +129,59 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
   if (!mark) return null;
   const step = router && client && readingOrderStep(router, client, locale, viewer, subjectId);
   const currentPick = step && step.opened;
+  const Icon = stale || retry ? RotateCw : mark === 'read' ? CheckCheck : CircleCheck;
+  const notice = pending
+    ? m.gapedition_checking({}, options)
+    : stale
+      ? m.readmark_stale({}, options)
+      : mark === 'storage'
+        ? m.chapterqueue_storage({}, options)
+        : mark === 'unavailable'
+          ? m.readmark_unavailable({}, options)
+          : mark === 'changed'
+            ? m.chapterqueue_changed({}, options)
+            : null;
+  const action = (
+    <>
+      <Button
+        type="button"
+        variant={command ? 'ghost' : 'outline'}
+        className={command ? 'reading-tool-row' : 'ui-control h-auto max-w-full whitespace-normal'}
+        aria-describedby={notice ? `${description} ${description}-status` : description}
+        aria-disabled={pending}
+        aria-pressed={retry || stale ? undefined : mark === 'read'}
+        onClick={act}
+      >
+        <Icon aria-hidden />
+        {stale
+          ? m.book_reader_checkpoint_recover_current({}, options)
+          : retry
+            ? m.readmark_retry({}, options)
+            : mark === 'read'
+              ? m.readmark_undo({}, options)
+              : m.readmark_action({}, options)}
+      </Button>
+      {notice && (
+        <p id={`${description}-status`} className="px-2 pb-1 text-sm text-muted-foreground" role="status">
+          {notice}
+        </p>
+      )}
+    </>
+  );
   return (
     <>
-      <div
-        className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm wrap-anywhere"
-        data-reading-pending={pending}
-      >
+      <div ref={locateCommand} className="grid min-w-0 gap-2 text-sm wrap-anywhere" data-reading-pending={pending}>
+        {/* Keep one mark owner. Only its command belongs in the primary tools list. */}
+        {command ? createPortal(action, command) : action}
         <div id={description} className="grid min-w-0 gap-0.5">
           <bdi className="font-medium">{title}</bdi>
-          <span role="status" className="text-muted-foreground">
-            {pending ? (
-              m.gapedition_checking({}, options)
-            ) : stale ? (
-              m.readmark_stale({}, options)
-            ) : mark === 'storage' ? (
-              m.chapterqueue_storage({}, options)
-            ) : mark === 'unavailable' ? (
-              m.readmark_unavailable({}, options)
-            ) : (
-              <>
-                {mark === 'changed' && <strong>{m.chapterqueue_changed({}, options)} · </strong>}
-                {enabled ? syncedReadingCopy[locale].reader : m.readmark_hint({}, options)}
-              </>
-            )}
-          </span>
-        </div>
-        <Button
-          variant={mark === 'read' ? 'secondary' : 'outline'}
-          className="ui-control h-auto max-w-full whitespace-normal"
-          aria-describedby={description}
-          aria-disabled={pending}
-          aria-pressed={retry || stale ? undefined : mark === 'read'}
-          onClick={act}
-        >
-          {stale ? (
-            m.book_reader_checkpoint_recover_current({}, options)
-          ) : retry ? (
-            m.readmark_retry({}, options)
-          ) : mark === 'read' ? (
-            <>
-              <Check aria-hidden />
-              {m.readmark_undo({}, options)}
-            </>
-          ) : (
-            m.readmark_action({}, options)
+          {!stale && !retry && (
+            <span className="text-muted-foreground">
+              {enabled ? syncedReadingCopy[locale].reader : m.readmark_hint({}, options)}
+            </span>
           )}
-        </Button>
-        <div className="min-w-0 basis-full empty:hidden">
+        </div>
+        <div className="min-w-0 empty:hidden">
           <AccountSync adapter={adapter} onApplied={received} />
         </div>
       </div>

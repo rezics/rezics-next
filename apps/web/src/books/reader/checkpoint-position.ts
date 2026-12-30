@@ -173,7 +173,7 @@ export function createCheckpointPosition(
     target?: DOMRect,
   ) => {
     const viewport = anchor.ownerDocument.defaultView!;
-    const tools = controls?.closest<HTMLDetailsElement>('details[data-slot="chapter-tools"]');
+    const tools = controls?.closest<HTMLDetailsElement>('details[data-slot="checkpoint-panel"]');
     if (tools && focus && closeTools) {
       const offset = top - anchor.getBoundingClientRect().top;
       tools.open = false;

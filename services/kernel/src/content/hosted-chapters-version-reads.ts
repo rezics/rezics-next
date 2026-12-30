@@ -35,6 +35,7 @@ export type HostedVersionedPageQuery = Readonly<{
   parentId: string | null;
   occurrenceId: string | null;
   cursorAfter: number | null;
+  around?: string;
   limit: number;
 }>;
 
@@ -208,7 +209,15 @@ async function pageChildren(
   }
   const siblingRoot = await readHostedVersionSiblingRoot(client, snapshot, query.parentId);
   const siblings = siblingPageIndex(access.sibling, siblingRoot?.rootNodeId ?? null);
-  const afterNodeId = query.cursorAfter === null ? undefined : await continuationNode(siblings, query.cursorAfter);
+  let after = query.cursorAfter;
+  if (query.around !== undefined) {
+    // The sibling tree is ranked at this revision. Seeking never walks preceding chapters.
+    const rank = await rankVersionedOutlineSequenceNode(access.sibling, siblings.rootId, query.around);
+    if (rank === null) throw new ContentNotFoundError();
+    const start = Math.floor(wireRank(rank) / query.limit) * query.limit;
+    after = start === 0 ? null : start - 1;
+  }
+  const afterNodeId = after === null ? undefined : await continuationNode(siblings, after);
   const page = await readHostedVersionChildrenPage(siblings, {
     limit: query.limit,
     ...(afterNodeId === undefined ? {} : { afterNodeId }),

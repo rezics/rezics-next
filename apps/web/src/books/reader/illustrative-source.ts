@@ -323,8 +323,20 @@ export function createIllustrativeHostedBook(
         return { state: 'ready', value: query.revisionId === ids.release ? release : current };
       },
       async children(_id, query) {
+        if (query.outlineWindow && !extended) {
+          const items = occurrences
+            .filter((row) => row.parentId === (query.parentId ?? null))
+            .sort((a, b) => a.position - b.position);
+          return { state: 'ready', value: { ...release, items, nextCursor: null } };
+        }
         if (extended && query.parentId === ids.nested) {
-          const frontier = query.cursor ? chapterCursors.indexOf(query.cursor) : -1;
+          const target = query.around ? extended.findIndex((row) => row.occurrenceId === query.around) : -1;
+          const frontier =
+            target >= 0
+              ? Math.floor(target / HOSTED_BOOK_PAGE_LIMIT) - 1
+              : query.cursor
+                ? chapterCursors.indexOf(query.cursor)
+                : -1;
           if (query.cursor && frontier === -1) return { state: 'unavailable' };
           const start = (frontier + 1) * HOSTED_BOOK_PAGE_LIMIT;
           return {
@@ -332,6 +344,7 @@ export function createIllustrativeHostedBook(
             value: {
               ...release,
               items: extended.slice(start, start + HOSTED_BOOK_PAGE_LIMIT),
+              ...(query.outlineWindow && frontier >= 0 ? { previousCursor: chapterCursors[frontier - 1] ?? null } : {}),
               nextCursor: chapterCursors[frontier + 1] ?? null,
             },
           };

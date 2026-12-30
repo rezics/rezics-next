@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode, Ref } from 'react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EllipsisIcon, FlagIcon, LinkIcon, LoaderCircleIcon } from 'lucide-react';
 import {
   AlertDialog,
@@ -97,6 +97,67 @@ export function ContentActionTrigger({
   );
 }
 
+/** A host with an open command list can present the same admitted actions without a second menu. */
+export const ContentActionLayout = createContext<'menu' | 'inline'>('menu');
+
+type FlatEntry = Exclude<MenuEntry, { type: 'radio' | 'submenu' }>;
+
+function InlineContentActions({
+  title,
+  entries,
+  triggerRef,
+}: {
+  title: string;
+  entries: FlatEntry[];
+  triggerRef: Ref<HTMLButtonElement> | undefined;
+}) {
+  // A dialog, copy failure or confirmation returns focus to the command that opened it.
+  const [opener, setOpener] = useState<number | null>(null);
+  return (
+    <div role="group" aria-label={title} data-slot="content-action-list">
+      {entries.map((entry, index) => {
+        if (entry.type === 'separator') return <hr key={index} className="my-1" />;
+        const label = (
+          <>
+            {entry.icon}
+            <span>{entry.label}</span>
+          </>
+        );
+        const row =
+          'ui-menu-row flex min-w-0 w-full items-center justify-start gap-2 rounded-md px-2 py-2 text-start text-sm hover:bg-muted';
+        return entry.type === 'link' ? (
+          <a
+            key={index}
+            className={row}
+            href={entry.disabled ? undefined : entry.href}
+            aria-disabled={entry.disabled}
+            aria-current={entry.current}
+          >
+            {label}
+          </a>
+        ) : (
+          <Button
+            key={index}
+            className={row}
+            type="button"
+            variant={entry.type === 'destructive' ? 'destructive' : 'ghost'}
+            disabled={entry.disabled}
+            aria-current={entry.current}
+            ref={index === opener ? triggerRef : undefined}
+            onFocus={() => setOpener(index)}
+            onClick={() => {
+              setOpener(index);
+              entry.onSelect();
+            }}
+          >
+            {label}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ContentActionMenu({
   title,
   contentTitle,
@@ -113,6 +174,13 @@ export function ContentActionMenu({
   closeOnNavigation?: boolean;
   backLabel?: string;
 }) {
+  const layout = useContext(ContentActionLayout);
+  if (
+    layout === 'inline' &&
+    entries.every((entry): entry is FlatEntry => entry.type !== 'radio' && entry.type !== 'submenu')
+  ) {
+    return <InlineContentActions title={title} entries={entries} triggerRef={triggerRef} />;
+  }
   return (
     <Menu
       title={title}

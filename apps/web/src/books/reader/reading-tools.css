@@ -1,0 +1,104 @@
+/* One compact command list. Returning from a view keeps the original control in the tab order. */
+[data-slot='chapter-tools'] > .reading-tools {
+  --reader-limit: 78dvh;
+  max-inline-size: min(19rem, 100% - 1rem);
+  margin: 0.25rem 0.5rem 0;
+  padding: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.reading-tools {
+  &:has(> [data-reader-view][open], > [data-searching='true']) {
+    max-inline-size: min(26rem, 100% - 1rem);
+  }
+
+  &:has(> [data-reader-view][open]) > :not([data-reader-view][open]),
+  &:has(> [data-searching='true']) > :not([data-searching='true']),
+  & [data-searching='true'] > button,
+  & [data-reader-view]:not([open]) .tool-back,
+  & [data-reader-view][open] :is(.tool-next, .tool-icon),
+  & > [data-slot='reading-progress-tools']:not([open]):not(:has(> div > div:not(:empty))),
+  & > [data-slot='reading-downloads']:not([open]):not(:has(> div :is(a, button, summary, [role]))),
+  & > :is([data-slot='reading-links'], [data-slot='reading-actions']):not(:has(button, a, [role])) {
+    display: none;
+  }
+
+  & > :is([data-slot='reading-links'], [data-slot='reading-actions']) {
+    margin-block-start: 0.25rem;
+    border-block-start: 1px solid var(--border);
+    padding-block-start: 0.25rem;
+  }
+
+  & [data-slot='reading-links'] > div,
+  & [data-slot='reading-downloads'] [data-book-reader-tools] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  &
+    :where(
+      .reading-tool-row,
+      [data-slot='reading-links'] :is(a, button),
+      [data-slot='content-action-list'] > :is(a, button),
+      [data-slot='reading-downloads'] [data-book-reader-tools] > :is(a, button)
+    ) {
+    display: flex;
+    inline-size: 100%;
+    block-size: auto;
+    min-block-size: 2.75rem;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0.625rem;
+    color: var(--foreground);
+    font-weight: 500;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      background: var(--muted);
+    }
+
+    & > svg {
+      flex-shrink: 0;
+      width: 1.0625rem;
+      height: 1.0625rem;
+      color: var(--muted-foreground);
+    }
+
+    & > svg.tool-next {
+      width: 0.9375rem;
+    }
+
+    &[aria-pressed='true'] > svg {
+      color: var(--foreground);
+    }
+  }
+
+  & [data-reader-view][open] > summary {
+    position: sticky;
+    inset-block-start: -0.375rem;
+    z-index: 1;
+    border-block-end: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--popover);
+  }
+
+  & [data-slot='reading-progress-tools'] > div {
+    display: grid;
+    gap: 1rem;
+  }
+
+  & [data-slot='reading-publication'] [data-book-reader-tools] {
+    padding-block: 0;
+  }
+
+  & [data-slot='content-action-feedback'] {
+    padding: 0.5rem;
+  }
+}

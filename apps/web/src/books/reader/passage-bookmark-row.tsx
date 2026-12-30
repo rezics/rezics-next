@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpen, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import type { BookmarkSource } from './checkpoint-group';
+import type { ReaderPassagePosition } from './checkpoint-position';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +19,9 @@ import type { Locale } from '../../paraglide/runtime.js';
 /** A tap beside Open must not immediately delete a named place. */
 export function PassageBookmarkRow({
   name,
+  source,
+  heading,
+  passage,
   saved,
   locale,
   busy,
@@ -26,6 +31,11 @@ export function PassageBookmarkRow({
   elsewhere,
 }: {
   name: string;
+  source?: BookmarkSource;
+  heading?: string;
+  passage?:
+    | { position: ReaderPassagePosition; target: Parameters<ReaderPassagePosition['passageText']>[0] }
+    | undefined;
   saved: boolean;
   locale: Locale;
   busy: boolean;
@@ -41,10 +51,30 @@ export function PassageBookmarkRow({
   useLayoutEffect(() => {
     if (saved) revealReadingTool(row.current);
   }, [saved]);
+  const [excerpt, setExcerpt] = useState<string | null>(null);
+  const position = passage?.position;
+  const target = passage?.target;
+  useLayoutEffect(() => {
+    // Only mounted rows may read a spoiler-safe preview from the active chapter.
+    setExcerpt(position && target ? position.passageText(target) : null);
+  }, [position, target]);
+  const sourceLabel =
+    source === 'account'
+      ? m.book_reader_bookmarks_account({}, { locale })
+      : source === 'device'
+        ? m.book_reader_bookmarks_device({}, { locale })
+        : undefined;
+  const chapter = elsewhere
+    ? source === 'account'
+      ? m.arc_passage_elsewhere({}, { locale })
+      : m.book_reader_checkpoint_other_chapter({}, { locale })
+    : heading;
+  const edition = retained ? m.book_reader_quotation_retained({}, { locale }) : undefined;
+  const description = [sourceLabel, chapter, edition].filter(Boolean).join(' · ');
   const label = m.book_reader_bookmarks_remove({ name }, { locale });
 
   return (
-    <li ref={row} className="min-w-0 py-0.5">
+    <li ref={row} data-source={source} className="min-w-0 py-0.5">
       {saved && (
         <p role="status" className="text-sm font-medium wrap-anywhere">
           {m.book_reader_bookmark_saved({ name }, { locale })}
@@ -55,19 +85,28 @@ export function PassageBookmarkRow({
           type="button"
           variant="ghost"
           size="sm"
-          className="ui-control-sm min-w-0 grow flex-wrap justify-start text-start text-primary"
+          className="ui-control-sm h-auto min-h-11 min-w-0 flex-1 flex-col items-stretch gap-1 rounded-md px-2 py-2 text-start whitespace-normal"
+          aria-label={name}
+          aria-description={description || undefined}
           disabled={busy}
           onClick={open}
         >
-          <bdi className="min-w-0 whitespace-normal wrap-anywhere">{name}</bdi>
-          {elsewhere ? (
-            <BookOpen aria-hidden="true" className="size-4 shrink-0" />
-          ) : (
-            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 rtl:-scale-x-100" />
+          <span className="flex min-w-0 items-baseline justify-between gap-2">
+            <bdi className="min-w-0 wrap-anywhere">{name}</bdi>
+            {sourceLabel && <span className="shrink-0 text-xs font-normal text-muted-foreground">{sourceLabel}</span>}
+          </span>
+          {(chapter || excerpt) && (
+            <span className="line-clamp-2 text-xs leading-relaxed font-normal text-muted-foreground wrap-anywhere">
+              <bdi>{chapter}</bdi>
+              {excerpt && (
+                <>
+                  {' '}
+                  · <bdi>{excerpt}</bdi>
+                </>
+              )}
+            </span>
           )}
-          {retained && (
-            <span className="text-xs text-muted-foreground">{m.book_reader_quotation_retained({}, { locale })}</span>
-          )}
+          {edition && <span className="text-xs text-muted-foreground">{edition}</span>}
         </Button>
         <AlertDialog
           open={confirming}
@@ -82,8 +121,9 @@ export function PassageBookmarkRow({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="ui-touch-target shrink-0 text-muted-foreground"
+                className="ui-touch-target size-11 shrink-0 text-muted-foreground"
                 aria-label={label}
+                aria-description={description || undefined}
                 disabled={busy}
               />
             }
@@ -99,6 +139,7 @@ export function PassageBookmarkRow({
             }}
           >
             <AlertDialogTitle className="wrap-anywhere">{label}</AlertDialogTitle>
+            {description && <p className="text-sm text-muted-foreground wrap-anywhere">{description}</p>}
             <AlertDialogFooter>
               <AlertDialogCancel ref={cancel} className="ui-control">
                 {m.action_cancel({}, { locale })}

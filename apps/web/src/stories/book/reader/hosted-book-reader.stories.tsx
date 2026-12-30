@@ -490,10 +490,8 @@ async function nestedJourney({
   await userEvent.click(first);
   await canvas.findByRole('heading', { level: 1, name: 'Dawn / 黎明' });
   await expect(canvas.getByRole('article')).toHaveTextContent('The keeper opened the eastern shutters.');
-  await userEvent.click(canvas.getByRole('link', { name: m.book_reader_contents() }));
-  await expect(
-    await canvas.findByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn / 黎明` }),
-  ).toHaveAttribute('aria-current', 'location');
+  const outline = await openReaderPanel(canvasElement, 'chapter-outline');
+  await waitFor(() => expect(outline.querySelector('[aria-current="location"]')).toHaveTextContent('Dawn / 黎明'));
 }
 
 async function failedPage({
@@ -583,7 +581,7 @@ export const ReadingChapter: Story = {
       'Dawn, an echo / 再読',
     );
     await userEvent.click(savedPanel.querySelector('summary')!);
-    const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
+    const contents = canvas.getByRole('button', { name: m.book_reader_contents() });
     const footer = contents.closest<HTMLElement>('[data-slot="chapter-footer"]')!;
     await expect(await within(footer).findByRole('slider', { name: m.book_reader_chapter_position() })).toBeVisible();
     await expect(
@@ -608,14 +606,13 @@ async function openBookmarksAt(canvasElement: HTMLElement, fragment: string, dev
   await new Promise<void>((resolve) => viewport.requestAnimationFrame(() => resolve()));
   const top = canvasElement.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect().bottom;
   viewport.scrollBy({ top: paragraph.getBoundingClientRect().top - top - 24, behavior: 'instant' });
-  const tools = await summaryFor(canvasElement, m.book_reader_tools());
-  await openReaderPanel(canvasElement, 'chapter-tools');
-  const summary = await summaryFor(
-    canvasElement,
-    device ? m.book_reader_bookmarks_device_only() : m.book_reader_bookmarks(),
-  );
-  await userEvent.click(summary);
-  const panel = within(summary.parentElement!);
+  const drawer = await openReaderPanel(canvasElement, 'checkpoint-panel');
+  const tools = drawer.querySelector('summary')!;
+  const panel = within(drawer);
+  const add = await panel.findByRole('button', { name: m.book_reader_bookmarks_add_here() });
+  if (add.getAttribute('aria-expanded') !== 'true') await userEvent.click(add);
+  const source = drawer.querySelector<HTMLSelectElement>('[data-slot="bookmark-source"]');
+  if (source) await userEvent.selectOptions(source, device ? 'device' : 'account');
   await waitFor(() =>
     expect(panel.getByText(fragment, { exact: false, selector: '[data-slot="bookmark-passage"]' })).toBeVisible(),
   );
@@ -637,8 +634,9 @@ export const PassageBookmarks: Story = {
     const canvas = within(canvasElement);
     const { panel } = await saveNamedPassage(canvasElement);
     await waitFor(() => expect(panel.getByText(m.book_reader_bookmark_saved({ name: savedPlace }))).toBeVisible());
-    await openReaderPanel(canvasElement, 'chapter-tools');
-    await userEvent.click(canvas.getByText(m.book_reader_next()).closest('a')!);
+    const next = canvas.getByText(m.book_reader_next()).closest('a')!;
+    next.focus({ preventScroll: true });
+    await userEvent.click(next);
     await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' });
     const reading = 'The narrow stair';
     const elsewhere = await openBookmarksAt(canvasElement, reading);
@@ -657,7 +655,7 @@ export const PassageBookmarks: Story = {
   },
 };
 
-/** A child disclosure alone never changes the opening block. Close the outer Tools between paragraphs. */
+/** Reopening Bookmarks on another paragraph must preserve the draft and its original block. */
 export const InterruptedPassageDraft: Story = {
   name: 'Interaction · finish a bookmark after moving within the chapter',
   tags: ['!dev', 'interaction'],
@@ -721,19 +719,10 @@ export const ChapterReadingTools: Story = {
     await expect(article).toHaveTextContent('Before leaving');
     const tools = await summaryFor(canvasElement, m.book_reader_tools());
     await expect(tools.parentElement).not.toHaveAttribute('open');
-    const checkpoint = canvasElement.querySelector<HTMLElement>('[data-slot="chapter-checkpoint"]')!;
-    const outline = canvasElement.querySelector<HTMLElement>('[data-slot="chapter-outline"] > summary')!;
-    const positions = () =>
-      [outline, checkpoint, tools, article].map((element) => {
-        const { x, y, width } = element.getBoundingClientRect();
-        return [x, y, width].map(Math.round);
-      });
-    const before = positions();
-    await openReaderPanel(canvasElement, 'chapter-outline');
-    await expect(positions()).toEqual(before);
-    await userEvent.click(tools);
-    await expect(outline.parentElement).not.toHaveAttribute('open');
-    await expect(positions()).toEqual(before);
+    await expect(canvasElement.querySelectorAll('[data-open-outline]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-slot="chapter-title"]')).toHaveTextContent('Dawn / 黎明');
+    await expect(canvasElement.querySelector('[data-slot="chapter-title"] :is(a,button,summary)')).toBeNull();
+    await openReaderPanel(canvasElement, 'chapter-tools');
     const find = canvas.getByRole('button', { name: m.reader_find_open() });
     await expect(find).toBeVisible();
     find.focus();
@@ -747,36 +736,8 @@ export const ChapterReadingTools: Story = {
     await expect(article.querySelector('[data-chapter-find-current]')).toBeNull();
     await expect(canvas.getByRole('button', { name: m.book_reader_work_discussion() })).toBeVisible();
 
-    const settings = await summaryFor(canvasElement, m.book_reader_display_settings());
     const language = await summaryFor(canvasElement, m.book_reader_language_heading());
-    const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
-    const device = await summaryFor(canvasElement, m.book_reader_bookmarks_device_only());
     const progress = await summaryFor(canvasElement, m.book_reader_library_progress());
-    for (const summary of [settings, language, account, device, progress]) {
-      await expect(summary).toBeVisible();
-      await expect(summary).toHaveAttribute('data-slot', 'native-disclosure-summary');
-      await expect(summary.parentElement).not.toHaveAttribute('open');
-    }
-
-    await userEvent.click(account);
-    const accountPanel = within(account.parentElement!);
-    const empty = await accountPanel.findByText(m.book_reader_bookmarks_empty());
-    await waitFor(() => expect(accountPanel.getByText(m.rw_reader_account_scope())).toBeVisible());
-    await waitFor(() => expect(empty).toBeVisible());
-    await userEvent.click(account);
-    await expect(account.parentElement).not.toHaveAttribute('open');
-
-    await userEvent.click(device);
-    await waitFor(() => expect(within(device.parentElement!).getByText(m.rw_reader_device_scope())).toBeVisible());
-    const draft = within(device.parentElement!).getByRole('textbox', { name: m.book_reader_bookmarks_name() });
-    await userEvent.type(draft, 'Light across the notebook');
-    await userEvent.keyboard('{Escape}');
-    await expect(device).toHaveFocus();
-    await expect(draft).not.toBeVisible();
-    await userEvent.click(device);
-    await expect(draft).toHaveValue('Light across the notebook');
-    await userEvent.click(device);
-
     await userEvent.click(language);
     await expect(await within(language.parentElement!).findByText('Les volets de l’observatoire')).toBeVisible();
     await userEvent.click(language);
@@ -802,14 +763,9 @@ export const IndependentToolRecovery: Story = {
     await expect(canvas.getByText(m.book_reader_checkpoint_withheld())).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="checkpoint-resume"]')).toBeNull();
     await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_details() })).toBeEnabled();
-    await openReaderPanel(canvasElement, 'chapter-tools');
-    const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
-    await userEvent.click(account);
-    const accountPanel = within(account.parentElement!);
-    const unavailable = await accountPanel.findByText(m.feed_action_unavailable());
-    await waitFor(() => expect(unavailable).toBeVisible());
-    await userEvent.click(account);
+    await waitFor(() => expect(canvas.getByText(m.feed_action_unavailable())).toBeVisible());
     await expect(shortChapter).toBeVisible();
+    await openReaderPanel(canvasElement, 'chapter-tools');
     const language = await summaryFor(canvasElement, m.book_reader_language_heading());
     await userEvent.click(language);
     const panel = within(language.parentElement!);
@@ -982,11 +938,11 @@ async function pageRoundTrip({
   await expect(canvas.getByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn / 黎明` })).toBeVisible();
   await userEvent.click(chapter);
   await canvas.findByRole('article');
-  await expect(
-    canvas.getByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn, an echo / 再読` }),
-  ).toHaveAttribute('aria-current', 'location');
-  await userEvent.click(canvas.getByRole('link', { name: m.book_reader_contents() }));
-  await expect(canvas.getByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn / 黎明` })).toBeVisible();
+  const outline = await openReaderPanel(canvasElement, 'chapter-outline');
+  await waitFor(() =>
+    expect(outline.querySelector('[aria-current="location"]')).toHaveTextContent('Dawn, an echo / 再読'),
+  );
+  await expect(await within(outline).findByText('Dawn / 黎明')).toBeVisible();
 }
 
 export const MultipleContentsPages: Story = { args: { state: 'multiple-pages' }, play: pageRoundTrip };

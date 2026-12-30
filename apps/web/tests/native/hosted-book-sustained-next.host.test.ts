@@ -572,11 +572,8 @@ async function settled(page: Page, f: Fixture, chapter: Chapter, version: string
     return blocks.length === wanted.length && blocks.every((node, i) =>
       !!node.getAttribute('data-block-id') && node.textContent?.trim() === wanted[i]);
   }, chapter.paragraphs));
-  requireProof(await page.locator('[data-slot="hosted-book-reader"] nav').evaluateAll((navs, ids) =>
-    navs.some((nav) => {
-      const values = [...nav.querySelectorAll('a')].map((link) => new URL(link.href).searchParams.get('parent')).filter(Boolean);
-      return values.length === ids.length && ids.every((id, index) => id === values[index]);
-    }), f.parts.map((part) => part.occurrenceId)));
+  requireProof(await page.locator('[data-open-outline]').count() === 1);
+  requireProof((await page.locator('[data-slot="chapter-title"]').innerText()).includes(chapter.title));
   if (chapter.language)
     requireProof(await page.locator('[lang="' + chapter.language + '"]').filter({ hasText: chapter.paragraphs[0]! }).count() > 0);
 }
@@ -602,11 +599,9 @@ async function turn(
   let elapsed: number | null = null;
   try {
     let click: Locator | undefined;
-    if (action !== 'back' && action !== 'forward') {
+    if (action === 'language') {
       const tools = page.locator('[data-slot="chapter-tools"]');
       if ((await tools.getAttribute('open')) === null) await tools.locator(':scope > summary').press('Enter');
-    }
-    if (action === 'language') {
       const panel = page.locator('[data-slot="book-language-controls"]');
       const summary = panel.locator('summary');
       if (!(await summary.evaluate((e) => e.parentElement?.hasAttribute('open')))) await summary.click();
@@ -614,6 +609,7 @@ async function turn(
       await click.waitFor();
     } else if (action !== 'back' && action !== 'forward') {
       click = anchor(page, action);
+      await click.focus();
       const href = await click.getAttribute('href');
       requireProof(href && f.exact(href, chapter, version));
     }

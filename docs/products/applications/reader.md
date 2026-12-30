@@ -13,8 +13,8 @@ a print book even when there is no text online. Choose **Read** or **Read online
 where available to open the published text. You can also follow a direct publication
 link before the book has a catalogue entry.
 
-Choose a release and use **Contents** to find a chapter. Open **Tools** to change
-the display, search inside the chapter or switch to an available translation.
+Choose a release and use **Contents** to find a chapter. Open **Aa** to change
+the display. Use **Tools** to search within the chapter or switch to an available translation.
 A chapter can appear twice in a book. Each place has its own neighbours.
 
 In **Search chapters**, try a character or tag to find recorded appearances.
@@ -29,7 +29,9 @@ between continuous scrolling and page turns. The reader keeps your place as the 
 - Scroll up or down to read straight across a chapter break.
 - In page turns, tap the edges, swipe sideways or use the arrow keys. Turning back from a
   chapter opening takes you to the previous chapter's last page. On wide screens you can show two pages.
-- Open **Contents** to pick a chapter. Drag the slider to move within it. You can hide progress in **Aa**.
+- Open **Contents** in the bottom bar. Expand a volume or search for a chapter title.
+  **Locate current chapter** takes the list back to the highlighted chapter without moving your reading position.
+- Drag the slider to move within the chapter. You can hide progress in **Aa**.
 
 ## Switch layouts between books
 
@@ -49,13 +51,13 @@ Choose **Use this browser’s layout** to review and copy those differences.
 - **To resume later**, sign in, open the bookmark icon and choose **Save position** when reading from a
   linked work. **Continue reading** returns to that place in that release and
   language. Each work has one saved position, so check before replacing it.
-- **To keep several passages**, sign in and open **Tools** → **Account bookmarks** at the paragraph.
-  Check the excerpt, name it and choose **Save this passage**.
-  If you close Tools while naming a bookmark and reopen
+- **To keep several passages**, sign in and open **Bookmarks** → **Add current position** at the paragraph.
+  Choose an account or device, check the excerpt, name it and choose **Save this passage**.
+  If you close Bookmarks while naming a bookmark and reopen
   it farther down the chapter, the original passage stays selected. Choose the other excerpt to
   switch. Open a saved name to return to its paragraph. You can keep up to 32 account bookmarks
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
-- **To return to the exact words**, open [**Tools → Quotation sync**](../../../apps/web/src/books/reader/progress.md#passage-bookmarks)
+- **To return to the exact words**, open [**Bookmarks → Sync settings → Quotation sync**](../../../apps/web/src/books/reader/progress.md#passage-bookmarks)
   in the original chapter. Use **Preview match** and **Copy for sync** to include
   one named selection. [Quotation bookmarks](../../capabilities/accounts/device-sync.md)
   syncs these chosen copies by default. The selection uses a range and a digest. The quotation stays in the book.

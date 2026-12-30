@@ -53,6 +53,8 @@ export const nativeBookChapterAddressSchema = v.pipe(
   ),
 );
 const request = v.strictObject({
+  around: v.exactOptional(hostedId),
+  outlineWindow: v.exactOptional(v.literal(true)),
   address: v.variant('kind', [
     nativeBookChapterAddressSchema,
     v.strictObject({
@@ -95,9 +97,10 @@ type HostedBookWireResult =
       state: 'ready';
       page:
         | BookContentsPage
-        | (Omit<BookChapterPage, 'body'> & ChapterOrder & {
-            body: Pick<BookDocument, 'document'> & { images?: readonly DocumentImagePresentation[] };
-          });
+        | (Omit<BookChapterPage, 'body'> &
+            ChapterOrder & {
+              body: Pick<BookDocument, 'document'> & { images?: readonly DocumentImagePresentation[] };
+            });
     };
 
 /** A private BFF observation. Expected browser identity can only narrow the actually prepared viewer. */

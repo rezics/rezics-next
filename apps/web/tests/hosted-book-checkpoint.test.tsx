@@ -21,6 +21,7 @@ mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { HostedBookCheckpoint } = await import('../src/books/reader/checkpoint');
+const { ReadingBookmarks } = await import('../src/books/reader/reading-bookmarks');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 
@@ -96,7 +97,15 @@ let props: HostedBookCheckpointProps;
 async function render(patch: Partial<HostedBookCheckpointProps> = {}, strict = false) {
   props = { ...props, ...patch };
   await act(async () => {
-    const component = <HostedBookCheckpoint {...props} />;
+    const component = (
+      <ReadingBookmarks
+        groupName="reading"
+        locale={props.locale}
+        beforeOpen={() => {}}
+        checkpoint={<HostedBookCheckpoint {...props} />}
+        bookmarks={null}
+      />
+    );
     root!.render(strict ? <StrictMode>{component}</StrictMode> : component);
   });
 }
@@ -122,7 +131,7 @@ async function mount(transport: CheckpointTransport, strict = false) {
   };
   await render({}, strict);
   const trigger = host.querySelector<HTMLElement>('[data-slot="checkpoint-panel"] > summary')!;
-  expect(trigger.getAttribute('aria-label')).toBe(m.book_reader_checkpoint_title());
+  expect(trigger.getAttribute('aria-label')).toBe(m.book_reader_bookmarks_title());
   await click(trigger);
 }
 function button(label: string) {

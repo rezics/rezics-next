@@ -76,6 +76,8 @@ export type BookChapterPage = PageBase &
     title: string;
     language: string | null;
     currentLocationUnavailable?: true;
+    /** An earlier edition can have a different path from the current placement. */
+    releaseParentOccurrenceId?: string | null;
     direction: 'ltr' | 'rtl' | 'auto';
     body: BookDocument;
     /** Only the exact admitted original chapter carries its saved licence and optional references. */
@@ -91,6 +93,8 @@ export type BookContentsPage = PageBase &
     address: BookContentsAddress;
     title: string;
     rows: readonly BookOccurrence[];
+    /** A previous sibling window. Null requests the first page, omission means no earlier window. */
+    previousCursor?: string | null;
     /** Empty/sparse rows may still have a continuation. The cursor is opaque. */
     continuation: Readonly<{ state: 'more'; cursor: string }> | Readonly<{ state: 'end' | 'unavailable' }>;
     /** Exact selected body remains selectable when its occurrence has moved out of this level. */
@@ -105,6 +109,9 @@ export type BookReadResult =
   | Readonly<{ state: 'denied' | 'not-found' | 'unavailable' | 'changed' }>;
 export type BookReadRequest = Readonly<{
   address: BookAddress;
+  /** Seek a single sibling by its occurrence. A cursor instead continues a previous window. */
+  around?: string;
+  outlineWindow?: true;
   locale: string;
   limit: typeof BOOK_CONTENTS_LIMIT;
   ancestorLimit: typeof BOOK_ANCESTOR_LIMIT;
@@ -120,6 +127,11 @@ export type BookSourceObservation = Readonly<{
 }>;
 export type HostedBookSource = Readonly<{
   languages?: BookLanguageSource;
+  /** Optional title index for sources that support direct chapter discovery. */
+  searchContents?: (
+    request: { address: BookChapterAddress; locale: string; text: string; cursor: string | null },
+    signal: AbortSignal,
+  ) => Promise<{ rows: readonly BookOccurrence[]; nextCursor: string | null }>;
   getSnapshot: () => BookSourceObservation;
   subscribe: (retired: () => void) => () => void;
   /** One bounded native observation, including exact body, context and neighbours. No hydration loop. */
@@ -249,6 +261,13 @@ export function bookPageMatches(request: BookReadRequest, page: BookPage): boole
         (validChapter(step.address) && step.address.selection.occurrenceId !== page.address.selection.occurrenceId),
     );
   }
+  if (
+    page.previousCursor != null &&
+    (!page.previousCursor ||
+      page.previousCursor.length > BOOK_CURSOR_LIMIT ||
+      page.previousCursor === page.address.cursor)
+  )
+    return false;
   if (page.rows.length > BOOK_CONTENTS_LIMIT || !validContents(page.address)) return false;
   if (
     page.continuation.state === 'more' &&

@@ -543,15 +543,13 @@ nativeTest(
         let followMs: number | undefined;
         if (follow) {
           browser.active = browser.follow;
-          await resumed.locator('[data-slot="chapter-outline"] > summary').press('Enter');
           await resumed.evaluate(() => {
             document.addEventListener('click', () => performance.mark('j4-follow-activation'), { once: true, capture: true });
           });
           const from = performance.now();
           try {
-            const reader = resumed.locator('[data-slot="hosted-book-reader"]');
-            await reader.getByRole('link', { name: 'All contents', exact: true }).click();
-            const row = reader
+            await resumed.locator('[data-open-outline]').press('Enter');
+            const row = resumed.locator('[data-slot="chapter-outline"]')
               .locator(`[data-occurrence="${fixture.occurrenceId}"] a[href*="view=chapter"]`)
               .filter({ hasText: chapterTitle });
             await row.waitFor();
@@ -559,7 +557,7 @@ nativeTest(
             const href = await row.getAttribute('href');
             const destination = href ? new URL(href, location) : undefined;
             followed =
-              location.pathname === chapterAddress.pathname && location.searchParams.get('view') === 'contents' &&
+              location.pathname === chapterAddress.pathname && location.searchParams.get('view') === 'chapter' &&
               destination?.pathname === chapterAddress.pathname &&
               destination.searchParams.get('subject') === fixture.subjectId &&
               destination.searchParams.get('bodyLanguage') === chapterAddress.searchParams.get('bodyLanguage') &&
