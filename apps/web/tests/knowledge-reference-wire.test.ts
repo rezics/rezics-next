@@ -58,6 +58,7 @@ function dto(draft = problem()) {
       canonicalBytes: Buffer.from(source).toString('base64'),
       sha256: createHash('sha256').update(source).digest('hex'),
       sourceSha256: createHash('sha256').update(source).digest('hex'),
+      projectionSha256: 'c'.repeat(64),
       references: draft.references,
       provenance: null,
       subjectId: notebookId,

@@ -13,7 +13,7 @@ cross-surface scenarios, implementation sequence and proof obligations. It adds 
 | Private knowledge resources               | Product contract adopted for this capability                  | Existing authored fields require subject/candidate binding; posts/reviews are not independent knowledge documents | No new notebook journey demonstrated             | Native notebook/document authority, revisions, indexes and ordinary generated API                         |
 | Ordered nested documents                  | Product contract adopted for this capability                  | Collection occurrences are precedent, not a notebook implementation                                               | No integrated primary outline demonstrated       | Atomic moves, bounded height/order maintenance, keyboard navigation and subtree lifecycle                 |
 | Public/private composition                | Existing Access plus this audience contract                   | Existing per-resource checks and page preparation                                                                 | Existing subject composition is a host           | Same-endpoint or coordinated reads under exact viewer, anonymous preview and cache isolation              |
-| Public association discovery              | Existing filtered-list and source contracts                   | No accepted new knowledge-publication Source                                                                      | No accepted new contribution list                | Native source publication, delayed index removal, sparse useful pages, retained completion                |
+| Public association discovery              | Existing filtered-list and source contracts                   | Search association index with current anonymous Content checks                                                    | Public Subject contribution list                 | Native source publication, delayed index removal, sparse useful pages, retained completion                |
 | Local database/schema                     | Later-version requirement                                     | Context custom relation terms only                                                                                | Catalogue editor is not a local database builder | Scalar types, stable fields, schema migration, filter/index admission and views                           |
 | Rich math/collaboration                   | Later-version requirements                                    | Snapshot/block format is a foundation                                                                             | No math/coediting completeness asserted          | Renderer/source fidelity, security/accessibility; separately CRDT/sync/erasure proof                      |
 
@@ -73,9 +73,11 @@ Each scenario includes native API observations first, then the browser where use
 1. A saves private revisions, then previews and publishes one selected analysis associated with the Character.
    The public URL and subject contribution directory lead to the selected revision. A private parent, alternate
    ending and future draft remain absent from public body, breadcrumbs, child indicators, metadata and export.
-   Web's public contribution discovery consumer mounts on a readable Subject, opens that exact published revision
-   and returns to the same bounded Subject visit; personal notebooks keep their independent entry. Native physical
-   proof of the list remains Search's.
+   In [W38](../../../apps/web/tests/native/knowledge-journey.host.test.ts), start with first-public grants and
+   general Search closed. A signed-out reader opens the public Subject overview, finds the analysis, visits the
+   exact citation and can return to the Subject. A second account copies it into an owned notebook. Check a
+   general Search refusal. Pause indexing before withdrawal and recheck the old page, continuation and link.
+   Restore the trashed document and confirm it stays unpublished. Personal notebooks keep their independent entry.
 2. Editing the working draft changes the author's view only. Updating publication preserves previously selected
    revisions as exact citations in the current publication generation. An unselected intermediate revision remains
    unreadable to B even if its identifier is known.
@@ -156,8 +158,12 @@ disclose results. [Native backlink scenario](../../../services/kernel/test/conte
 4. Merge/unmerge the attached Subjects. Documents and primary trees keep their IDs, cardinality, working revisions
    and private provenance. The current subject destination can change only through the admitted Semantic resolver;
    unresolved mapping is unavailable, not guessed identity or a scan of all originals.
-5. Copy one document: body content survives; document/block IDs are new; exact references and provenance preserve
-   their explicit meaning. Changing the copy does not change its source. The copy starts private.
+5. Copy one document. Body content survives with new document and block IDs. Exact references and provenance
+   preserve their explicit meaning. Changing the copy does not change its source. The copy starts private.
+   Withdraw and reselect the same revision. A fresh copy pinned to the first publication must fail until the
+   reader reviews the second. A revision-only copy can succeed. Withhold a reference without changing the
+   publication and check that the prior review also fails. Replay a committed command after withdrawal and
+   recover its original receipt without copying again.
 
 Web transfer acceptance uses `knowledge-transfer-wire.test.ts`, `knowledge-transfer.test.ts` and
 `knowledge-transfer-mounted.test.tsx` alongside the existing reader/private/navigation suites. Verify exact
@@ -195,11 +201,13 @@ or population of private attachment stores. Public equivalence tests compare dat
 pagination semantics for states differing only in never-public private resources; they do not promise constant
 network timing under shared server load.
 
-Stage more than the foreground candidate limit of withdrawn public associations before a readable one, with the
-indexer paused. A native retained plan eventually returns a useful page or proved exhaustion for its captured
-association observation after finite source mutation stops. A capped sample is never an exact total or exhaustive
-empty response. Preparation failure stays failure/unavailable, not permanent successful preparing with no progress.
-Unacknowledged publication indexing may delay discovery but cannot delay source withdrawal.
+On one Subject with 21 current contributions, finish 257 independent visits of 20 then one before expiry.
+Repeat with abandoned first pages. Each new visit can continue. Stage more than the foreground candidate limit
+of withdrawn associations before a readable one, with indexing paused. Keep advancing across the lifetime of
+the initial cursor. Lose a reply and retry its input. Verify progress across timestamp ties, fresh checks on
+carried candidates, reader and Subject binding, and useful completion or proved exhaustion for the captured cut
+after finite mutation stops. A capped sample cannot prove exhaustion. An unavailable source keeps its retry
+path. Unacknowledged publication indexing may delay discovery but cannot delay source withdrawal.
 
 ## Native cost evidence
 

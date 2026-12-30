@@ -3,7 +3,12 @@ import type { Actor } from '../request/access.ts';
 import type { ReadContext } from './model.ts';
 import { writeKnowledgeDocument } from './knowledge-commands.ts';
 import { readKnowledgePrivateDocument, readKnowledgePublicDocument } from './knowledge-reads.ts';
-import { KnowledgeNotFoundError, type KnowledgeCommandContext, type KnowledgeDependencies } from './knowledge-model.ts';
+import {
+  KnowledgeCopySourceChangedError,
+  KnowledgeNotFoundError,
+  type KnowledgeCommandContext,
+  type KnowledgeDependencies,
+} from './knowledge-model.ts';
 import { contextualizeKnowledgeCopyMedia } from './knowledge-media-membership.ts';
 import {
   canonicalKnowledgeJson,
@@ -14,8 +19,24 @@ import {
   type KnowledgeProvenance,
 } from './knowledge-portable.ts';
 
+type PublicSource =
+  | Readonly<{
+      representation: 'public';
+      documentId: string;
+      revisionId: string;
+      expectedPublicationId: string;
+      expectedProjectionSha256: string;
+    }>
+  | Readonly<{
+      representation: 'public';
+      documentId: string;
+      revisionId?: string;
+      expectedPublicationId?: never;
+      expectedProjectionSha256?: never;
+    }>;
+
 export type KnowledgeSourceSelection =
-  | Readonly<{ representation: 'public'; documentId: string; revisionId: string }>
+  | (PublicSource & Readonly<{ revisionId: string }>)
   | Readonly<{
       representation: 'authoring';
       accountId: string;
@@ -32,7 +53,7 @@ export type KnowledgeCopyInput = Readonly<{
 /** No implicit owner upgrade: even an author using the public address gets the public representation. */
 export async function exportKnowledgeDocument(
   deps: KnowledgeDependencies,
-  source: KnowledgeSourceSelection | Readonly<{ representation: 'public'; documentId: string; revisionId?: string }>,
+  source: KnowledgeSourceSelection | PublicSource,
   context: ReadContext,
 ) {
   source = structuredClone(source);
@@ -53,6 +74,14 @@ export async function exportKnowledgeDocument(
           context,
         );
   const document = result.value.document;
+  if (
+    source.representation === 'public' &&
+    (source.expectedPublicationId !== undefined || source.expectedProjectionSha256 !== undefined) &&
+    (!('projectionSha256' in document) ||
+      document.publicationId !== source.expectedPublicationId ||
+      document.projectionSha256 !== source.expectedProjectionSha256)
+  )
+    throw new KnowledgeCopySourceChangedError();
   const snapshot = parseDocument(JSON.parse(Buffer.from(document.canonicalBytes, 'base64').toString('utf8')));
   const canonical = serializeDocument(snapshot);
   const identity = {
@@ -98,8 +127,8 @@ export async function copyKnowledgeDocument(
   input = structuredClone(input);
   context = { ...context };
   if (actor.kind !== 'account') throw new KnowledgeNotFoundError();
-  // Source is selected per command attempt before opening the destination transaction. The request pins
-  // an exact revision, so a retry can never substitute a newer live publication or a hidden head.
+  // A committed receipt wins before prepare. Each fresh attempt checks the requested revision
+  // and any reviewed public disclosure before opening the destination transaction.
   return writeKnowledgeDocument(deps, actor, notebookId, input, context, {
     kind: 'content.knowledge.document.copy',
     receiptInput: input,

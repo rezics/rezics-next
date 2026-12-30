@@ -227,9 +227,15 @@ target content, public grants or child documents. The copy starts private in the
 
 Native export uses canonical JSON only. Owner export requires an explicit revision ID.
 Public export and copy use the same current publication disclosure as the public reader, even for the author.
-Copy requests pin an exact revision and use the
-destination notebook's existing account authority, structure CAS and receipt transaction. The versioned reference
-component is `rezics.knowledge.reference` version `1`, with only `{referenceId}` in its opaque payload; the revision
+Copy requests pin an exact revision and use the destination notebook's existing account authority, structure CAS
+and receipt transaction. Revision-only reuse can follow an explicit reselection after withdrawal. When the reader
+chooses a particular public disclosure, copy must also bind the reviewed publication ID and projection digest.
+Recheck both against current disclosure before copying. This includes references and public provenance that can
+change independently of the body. A mismatch requires a new review even if the revision is unchanged. A committed
+copy keeps its original receipt. See the [Content contract](../../../services/kernel/src/content/knowledge-contract.md)
+for the wire fields and digest definition.
+
+The versioned reference component is `rezics.knowledge.reference` version `1`, with only `{referenceId}` in its opaque payload. The revision
 stores the finite-role typed manifest separately. Missing targets become unavailable markers without target IDs.
 Block IDs, component IDs, reference IDs, manifest source anchors and local `#block` links are regenerated on copy;
 external exact locators and unrelated opaque payloads are preserved. Provenance retains the original permitted
@@ -261,8 +267,9 @@ Target disclosure performs bounded metadata-only checks one hop away. It never f
 follows their outgoing references. A stored block-ID projection derived from canonical Document child nodes
 checks exact block selections. A missing block is unavailable and never falls back to a nearby block.
 
-Decision: Web transfer pins the admitted public or saved authoring revision. An unsaved editor must save first;
-public actions retain the public representation even for the author. An owner can select a history row or either
+Web transfer pins the publication and disclosure shown in the reader or the saved authoring revision. An unsaved
+editor must save first. Public actions retain the public representation even for the author. An owner can select
+a history row or either
 side of a saved comparison in the same transfer panel. Selecting a source changes no draft, save basis or
 publication. The panel identifies the document and revision before the owner requests export or reviews a copy.
 The selection survives closing history. Losing that source requires an explicit choice to use the current saved

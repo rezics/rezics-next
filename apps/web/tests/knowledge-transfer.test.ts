@@ -4,7 +4,13 @@ import type { KnowledgeCopyIntent, KnowledgeCopyResult } from '../src/knowledge/
 import type { KnowledgeNavigationRequest } from '../src/knowledge/navigation-read';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const source = { representation: 'public' as const, documentId: id(1), revisionId: id(2) };
+const source = {
+  representation: 'public' as const,
+  documentId: id(1),
+  revisionId: id(2),
+  expectedPublicationId: id(3),
+  expectedProjectionSha256: 'c'.repeat(64),
+};
 const notebook = {
   notebookId: id(10),
   subjectId: id(4),
@@ -27,7 +33,7 @@ const receipt = {
   structureRevisionId: id(14),
 };
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-function fixture(copy?: KnowledgeTransferOperations['copy']) {
+function fixture(copy?: KnowledgeTransferOperations['copy'], onSourceLost?: () => void) {
   const reads: KnowledgeNavigationRequest[] = [],
     commands: KnowledgeCopyIntent[] = [],
     saves: string[] = [];
@@ -72,15 +78,21 @@ function fixture(copy?: KnowledgeTransferOperations['copy']) {
       };
     },
   };
-  const visit = new KnowledgeTransferVisit(source, operations, (bytes) => ({
-    save: () => {
-      saves.push(bytes);
-      if (saves.length === 1) throw new Error('Browser refused download');
-    },
-    dispose: () => {
-      disposed++;
-    },
-  }));
+  const visit = new KnowledgeTransferVisit(
+    source,
+    operations,
+    (bytes) => ({
+      save: () => {
+        saves.push(bytes);
+        if (saves.length === 1) throw new Error('Browser refused download');
+      },
+      dispose: () => {
+        disposed++;
+      },
+    }),
+    null,
+    onSourceLost,
+  );
   visit.connect();
   return {
     visit,
@@ -152,6 +164,30 @@ test('destination uses replacing pages with opaque cursors, explicit parent read
   expect(f.commands[1]).toBe(intent);
   expect(Object.isFrozen(intent)).toBe(true);
   expect(Object.isFrozen(intent.source)).toBe(true);
+});
+
+test('a changed publication drops the old review and download and requires a fresh visit', async () => {
+  let lost = 0;
+  const f = fixture(
+    async () => ({ state: 'source-changed' }),
+    () => {
+      lost++;
+    },
+  );
+  await f.visit.exportFresh();
+  await f.visit.openCopy();
+  f.visit.chooseNotebook(notebook);
+  await flush();
+  f.visit.review();
+  f.visit.confirm();
+  await flush();
+  expect(f.commands[0]?.source).toEqual(source);
+  expect(f.visit.snapshot()).toMatchObject({ retired: true, reviewed: false, notebook: null, receipt: null });
+  expect(lost).toBe(1);
+  expect(f.disposed()).toBe(1);
+  f.visit.retryCopy();
+  f.visit.confirm();
+  expect(f.commands).toHaveLength(1);
 });
 
 test('structure conflict retains choices but requires fresh destination review and a new command key', async () => {

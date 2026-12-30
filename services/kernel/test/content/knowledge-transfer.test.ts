@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun
 import { fromPlainText, normalizeDocument, serializeDocument } from '@rezics/document';
 import {
   canonicalKnowledgeJson,
+  knowledgeDigest,
   KNOWLEDGE_REFERENCE_DEFINITION,
   parseKnowledgeExport,
 } from '../../src/content/knowledge-portable.ts';
@@ -289,6 +290,11 @@ test('exact owner export/copy and anonymous publication export share permitted s
   ).toBe(422);
 
   // Target withdrawal changes only the permitted projection, never the immutable selected source.
+  const readPath = `/v1/knowledge/documents/${source.documentId}?revisionId=${source.revisionId}`;
+  const reviewed = (await fixture.call('GET', readPath, undefined, { anonymous: true })).value.document;
+  const { canonicalBytes, projectionSha256, ...disclosed } = reviewed;
+  expect(knowledgeDigest(Buffer.from(canonicalBytes, 'base64'))).toBe(disclosed.sha256);
+  expect(projectionSha256).toBe(knowledgeDigest(canonicalKnowledgeJson(disclosed)));
   await fixture.command(
     `/v1/knowledge/documents/${target.documentId}/publication:select`,
     {
@@ -307,14 +313,42 @@ test('exact owner export/copy and anonymous publication export share permitted s
   expect(projected.sha256).not.toBe(publicEnvelope.sha256);
   expect((await fixture.call('GET', ownPath)).value).toEqual(authoring);
 
+  const refreshed = (await fixture.call('GET', readPath, undefined, { anonymous: true })).value.document;
+  expect(refreshed.publicationId).toBe(reviewed.publicationId);
+  expect(refreshed.sourceSha256).toBe(reviewed.sourceSha256);
+  expect(refreshed.projectionSha256).not.toBe(projectionSha256);
+  const revision = { representation: 'public', documentId: source.documentId, revisionId: source.revisionId };
   const publicCopyInput = {
-    source: { representation: 'public', documentId: source.documentId, revisionId: source.revisionId },
+    source: {
+      ...revision,
+      expectedPublicationId: refreshed.publicationId,
+      expectedProjectionSha256: refreshed.projectionSha256,
+    },
     expectedStructureRevisionId: copied.structureRevisionId,
     parentPlacementId: copied.placementId,
   };
+  for (const partial of [
+    { expectedPublicationId: refreshed.publicationId },
+    { expectedProjectionSha256: refreshed.projectionSha256 },
+  ]) {
+    expect(
+      (await fixture.call('POST', copyPath, { ...publicCopyInput, source: { ...revision, ...partial } })).status,
+    ).toBe(400);
+  }
+  const changed = await fixture.call('POST', copyPath, {
+    ...publicCopyInput,
+    source: { ...publicCopyInput.source, expectedProjectionSha256: projectionSha256 },
+  });
+  expect(changed).toMatchObject({
+    status: 412,
+    value: { code: 'precondition_failed', reason: 'source_changed', effect_status: 'not_applied' },
+  });
   const publicCopyKey = crypto.randomUUID();
   const publicCopyResult = await fixture.call('POST', copyPath, publicCopyInput, { key: publicCopyKey });
   expect(publicCopyResult.status, JSON.stringify(publicCopyResult.value)).toBe(201);
+  expect(
+    (await fixture.call('POST', copyPath, { ...publicCopyInput, source: revision }, { key: publicCopyKey })).status,
+  ).toBe(422);
   const publicCopy = publicCopyResult.value;
   const publicCopyRead = await fixture.call('GET', ownDocument(destination.notebookId, publicCopy.documentId));
   expect(publicCopyRead.value.document.references[0].target).toBeNull();
@@ -374,6 +408,65 @@ test('exact owner export/copy and anonymous publication export share permitted s
     expect((await fixture.call('POST', copyPath, publicCopyInput, { key: publicCopyKey })).status).toBe(404);
   } finally {
     unavailableSource.mockRestore();
+  }
+});
+
+test('reselecting the same revision requires a new exact review while a revision-only copy follows the selection', async () => {
+  const { subject } = await fixture.command('/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Reselected publications' },
+  });
+  const notebook = await fixture.command('/v1/knowledge/notebooks', { subjectId: subject.id, title: 'Notes' });
+  const path = `/v1/knowledge/notebooks/${notebook.notebookId}/documents`;
+  const source = await fixture.command(path, {
+    ...input('One revision'),
+    expectedStructureRevisionId: notebook.structureRevisionId,
+    parentPlacementId: null,
+  });
+  const revision = { representation: 'public', documentId: source.documentId, revisionId: source.revisionId };
+  const select = async () => {
+    const publication = await fixture.selectKnowledgePublication(notebook.notebookId, source.documentId, {
+      expectedHeadRevisionId: source.revisionId,
+      expectedPublicationId: null,
+      revisionId: source.revisionId,
+    });
+    const read = await fixture.call(
+      'GET',
+      `/v1/knowledge/documents/${source.documentId}?revisionId=${source.revisionId}`,
+      undefined,
+      { anonymous: true },
+    );
+    expect(read.value.document.publicationId).toBe(publication.publicationId);
+    return {
+      ...revision,
+      expectedPublicationId: publication.publicationId,
+      expectedProjectionSha256: read.value.document.projectionSha256,
+    };
+  };
+  const first = await select();
+  await fixture.command(
+    `/v1/knowledge/documents/${source.documentId}/publication:select`,
+    { expectedHeadRevisionId: source.revisionId, expectedPublicationId: first.expectedPublicationId, revisionId: null },
+    200,
+  );
+  const second = await select();
+  expect(second.expectedPublicationId).not.toBe(first.expectedPublicationId);
+  const destination = { expectedStructureRevisionId: source.structureRevisionId, parentPlacementId: null };
+  for (const stale of [first, { ...second, expectedPublicationId: first.expectedPublicationId }]) {
+    expect(await fixture.call('POST', `${path}:copy`, { ...destination, source: stale })).toMatchObject({
+      status: 412,
+      value: { reason: 'source_changed', effect_status: 'not_applied' },
+    });
+  }
+  const byRevision = await fixture.command(`${path}:copy`, { ...destination, source: revision });
+  const exact = await fixture.command(`${path}:copy`, {
+    source: second,
+    parentPlacementId: null,
+    expectedStructureRevisionId: byRevision.structureRevisionId,
+  });
+  for (const copy of [byRevision, exact]) {
+    const read = await fixture.call('GET', ownDocument(notebook.notebookId, copy.documentId));
+    expect(read.value.document.provenance.publicationId).toBe(second.expectedPublicationId);
   }
 });
 

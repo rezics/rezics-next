@@ -17,6 +17,7 @@ export const knowledgeLicence = 'CC-BY-SA-4.0';
 export const knowledgePublishedAt = '2026-10-30T12:00:00.000Z';
 export const knowledgeSha256 = 'a'.repeat(64);
 export const knowledgeSourceSha256 = 'b'.repeat(64);
+export const knowledgeProjectionSha256 = 'c'.repeat(64);
 
 export const knowledgeLiveRequest: KnowledgeReadRequest = {
   documentId: knowledgeDocumentId,
@@ -62,6 +63,7 @@ export function knowledgePublicDto(overrides: Record<string, unknown> = {}): { d
       references: [],
       sha256: knowledgeSha256,
       sourceSha256: knowledgeSourceSha256,
+      projectionSha256: knowledgeProjectionSha256,
       licence: knowledgeLicence,
       subjectIds: [knowledgeSubjectId],
       publicationId: knowledgePublicationId,
@@ -88,6 +90,7 @@ export function knowledgeAdmitted(overrides: Partial<KnowledgePublicDocument> = 
     references: [],
     sha256: knowledgeSha256,
     sourceSha256: knowledgeSourceSha256,
+    projectionSha256: knowledgeProjectionSha256,
     ...overrides,
   };
 }

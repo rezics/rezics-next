@@ -293,7 +293,13 @@ export function KnowledgeDocumentCaller({
           return (
             <KnowledgeTransferCaller
               key={`${document.documentId}:${document.revisionId}`}
-              source={{ representation: 'public', documentId: document.documentId, revisionId: document.revisionId }}
+              source={{
+                representation: 'public',
+                documentId: document.documentId,
+                revisionId: document.revisionId,
+                expectedPublicationId: document.publicationId,
+                expectedProjectionSha256: document.projectionSha256,
+              }}
               title={document.title}
               publicPreview={{
                 licence: document.licence,

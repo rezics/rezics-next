@@ -13,6 +13,7 @@ import {
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const publicSource: KnowledgeTransferSource = { representation: 'public', documentId: id(1), revisionId: id(2) };
+const reviewed = { ...publicSource, expectedPublicationId: id(3), expectedProjectionSha256: 'd'.repeat(64) };
 const ownSource: KnowledgeTransferSource = {
   ...publicSource,
   representation: 'authoring',
@@ -81,9 +82,15 @@ test('generated public and owner export each make one exact no-store GET and pre
 
 test('HTTP boundary accepts only the exact closed source union and native envelope limits', () => {
   expect(parseKnowledgeTransferSource(publicSource)).toEqual(publicSource);
+  expect(parseKnowledgeTransferSource(reviewed)).toEqual(reviewed);
   expect(parseKnowledgeTransferSource(ownSource)).toEqual(ownSource);
   for (const input of [
     { ...publicSource, accountId: id(99) },
+    { ...publicSource, expectedPublicationId: id(3) },
+    { ...publicSource, expectedProjectionSha256: reviewed.expectedProjectionSha256 },
+    { ...reviewed, expectedProjectionSha256: 'invalid' },
+    { ...reviewed, expectedPublicationId: '' },
+    { ...ownSource, expectedPublicationId: id(3), expectedProjectionSha256: reviewed.expectedProjectionSha256 },
     { ...publicSource, revisionId: 'live' },
     { ...ownSource, notebookId: '' },
     { documentId: id(1) },
@@ -143,7 +150,7 @@ test('copy sends the exact native union/CAS once and separately reads the indepe
     }) as typeof fetch,
   });
   const intent = sealKnowledgeCopy({
-    source: publicSource,
+    source: reviewed,
     notebookId: id(10),
     expectedStructureRevisionId: id(20),
     parentPlacementId: id(21),
@@ -152,7 +159,7 @@ test('copy sends the exact native union/CAS once and separately reads the indepe
   expect(await copyKnowledgeTransfer(client, intent, 'Bearer original')).toEqual({ state: 'acknowledged', receipt });
   expect(calls).toHaveLength(1);
   expect(await calls[0]!.json()).toEqual({
-    source: publicSource,
+    source: reviewed,
     expectedStructureRevisionId: id(20),
     parentPlacementId: id(21),
   });
@@ -167,4 +174,26 @@ test('copy sends the exact native union/CAS once and separately reads the indepe
   expect(calls).toHaveLength(2);
   expect(new URL(calls[1]!.url).searchParams.get('revisionId')).toBe(id(12));
   expect(calls[1]!.cache).toBe('no-store');
+});
+
+test('only a confirmed source precondition failure invalidates public copy review', async () => {
+  const intent = sealKnowledgeCopy({
+    source: reviewed,
+    notebookId: id(10),
+    expectedStructureRevisionId: id(20),
+    parentPlacementId: null,
+    binding: { viewer: id(99), csrfToken: 'csrf', credential: 'captured' },
+  });
+  for (const reason of [undefined, 'source_changed']) {
+    const client = createKernelClient('https://kernel.test', {
+      fetch: (async () =>
+        Response.json(
+          { code: 'precondition_failed', reason, effect_status: 'not_applied' },
+          { status: 412 },
+        )) as typeof fetch,
+    });
+    expect(await copyKnowledgeTransfer(client, intent, 'Bearer original')).toEqual({
+      state: reason ? 'source-changed' : 'conflict',
+    });
+  }
 });

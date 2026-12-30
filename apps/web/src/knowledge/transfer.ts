@@ -26,7 +26,7 @@ export type KnowledgeTransferFailure = { state: 'denied' | 'not-found' | 'unavai
 export type KnowledgeExportResult = { state: 'ready'; bytes: string } | KnowledgeTransferFailure;
 export type KnowledgeCopyResult =
   | { state: 'acknowledged'; receipt: KnowledgeDocumentReceipt }
-  | { state: 'conflict' | 'uncertain' }
+  | { state: 'conflict' | 'uncertain' | 'source-changed' }
   | KnowledgeTransferFailure;
 export type KnowledgeCopyReadback =
   | { state: 'ready'; head: KnowledgePrivateHead; provenance: NonNullable<ReturnType<typeof parseProvenance>> | null }
@@ -60,12 +60,22 @@ function parseProvenance(value: unknown) {
 /** HTTP source union: no head/live shortcut, extra account operand or implicit representation upgrade. */
 export function parseKnowledgeTransferSource(value: unknown) {
   if (!record(value) || !isKnowledgeId(value.documentId) || !isKnowledgeId(value.revisionId)) return null;
-  if (value.representation === 'public' && closed(value, ['representation', 'documentId', 'revisionId']))
-    return {
-      representation: 'public',
-      documentId: value.documentId,
-      revisionId: value.revisionId,
-    } satisfies NativeCopy['source'];
+  if (value.representation === 'public') {
+    const revision = { representation: 'public', documentId: value.documentId, revisionId: value.revisionId } as const;
+    const keys = Object.keys(revision);
+    if (closed(value, keys)) return revision satisfies NativeCopy['source'];
+    if (
+      isKnowledgeId(value.expectedPublicationId) &&
+      digest(value.expectedProjectionSha256) &&
+      closed(value, [...keys, 'expectedPublicationId', 'expectedProjectionSha256'])
+    )
+      return {
+        ...revision,
+        expectedPublicationId: value.expectedPublicationId,
+        expectedProjectionSha256: value.expectedProjectionSha256,
+      } satisfies NativeCopy['source'];
+    return null;
+  }
   if (
     value.representation === 'authoring' &&
     isKnowledgeId(value.accountId) &&
@@ -181,6 +191,16 @@ export async function copyKnowledgeTransfer(
     { headers, fetch: fetchOptions },
   );
   if (!result.response || result.status >= 500) return { state: 'uncertain' };
+  if (result.status === 412 && 'expectedPublicationId' in intent.source) {
+    const problem = record(result.error) && result.error.value;
+    if (
+      record(problem) &&
+      problem.code === 'precondition_failed' &&
+      problem.reason === 'source_changed' &&
+      problem.effect_status === 'not_applied'
+    )
+      return { state: 'source-changed' };
+  }
   if (result.status === 412 || result.status === 409) return { state: 'conflict' };
   if (result.error || (result.status !== 201 && result.status !== 200)) return failure(result.status);
   const receipt = result.data;

@@ -1,19 +1,21 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import { rezicsAgent } from '../src/agent/index.ts';
+import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
+import { AgentError, rezicsAgent } from '../src/agent/index.ts';
+import { json } from './recording-client.ts';
 
 const origin = 'https://kernel.test';
-const accountId = crypto.randomUUID();
-const notebookId = crypto.randomUUID();
-const documentId = crypto.randomUUID();
-const revisionId = crypto.randomUUID();
-const publicationId = crypto.randomUUID();
+const accountId = Bun.randomUUIDv7();
+const notebookId = Bun.randomUUIDv7();
+const documentId = Bun.randomUUIDv7();
+const revisionId = Bun.randomUUIDv7();
+const publicationId = Bun.randomUUIDv7();
 const content = {
   title: 'How far is the wall?',
   markdown: '## Distance\n\nUse half the **round trip**.',
   licence: 'CC-BY-4.0',
-  subjectIds: [crypto.randomUUID()],
+  subjectIds: [Bun.randomUUIDv7()],
   citations: [
     {
       id: 'echo',
@@ -29,6 +31,127 @@ const content = {
   ],
 };
 const select = { documentId, revisionId, expectedHeadRevisionId: revisionId, expectedPublicationId: null };
+
+test('an anonymous reader follows preparation and opens only the discovered publication and source digest', async () => {
+  const subjectId = content.subjectIds[0]!;
+  const selection = { documentId, revisionId, publicationId, sha256: 'b'.repeat(64) };
+  const summary = {
+    ...selection,
+    subjectId,
+    title: content.title,
+    language: null,
+    licence: content.licence,
+    publishedAt: '2026-01-01T00:00:00.000Z',
+  };
+  const wire = Buffer.from(serializeDocument(fromPlainText('Disclosed wording')));
+  const selected = {
+    ...summary,
+    subjectIds: [subjectId],
+    authorId: null,
+    provenance: null,
+    references: [],
+    sourceSha256: selection.sha256,
+    sha256: createHash('sha256').update(wire).digest('hex'),
+    projectionSha256: 'd'.repeat(64),
+    canonicalBytes: wire.toString('base64'),
+  };
+  const next = 'opaque_cursor-1';
+  const requests: Request[] = [];
+  let document = selected;
+  const agent = rezicsAgent({
+    origin,
+    topics: ['knowledge'],
+    fetch: (async (input, init) => {
+      requests.push(new Request(input, init));
+      if (requests.length === 1) return json(202, { state: 'preparing', next });
+      if (requests.length === 2) return json(200, { state: 'ready', documents: [summary], next: null });
+      return json(200, { document });
+    }) as typeof fetch,
+  });
+  const first = (await agent.call('knowledge_discover', { subjectId })) as { next: string };
+  expect(first).toEqual({ state: 'preparing', next });
+  expect(await agent.call('knowledge_discover', { subjectId, cursor: first.next })).toEqual({
+    state: 'ready',
+    documents: [summary],
+    next: null,
+  });
+  const continued = new URL(requests[1]!.url);
+  expect(continued.pathname).toBe('/v1/subjects/' + subjectId + '/knowledgeDocuments');
+  expect(Object.fromEntries(continued.searchParams)).toEqual({ limit: '20', cursor: next });
+  await expect(agent.call('knowledge_get', { documentId, revisionId, publicationId })).rejects.toThrow('sha256');
+  expect(requests).toHaveLength(2);
+  expect(await agent.call('knowledge_get', selection)).toMatchObject({
+    document: { publicationId, sourceSha256: selection.sha256, projectionSha256: selected.projectionSha256 },
+  });
+  expect(requests[2]!.url).toBe(origin + '/v1/knowledge/documents/' + documentId + '?revisionId=' + revisionId);
+  document = { ...selected, sourceSha256: selected.sha256 };
+  await expect(agent.call('knowledge_get', selection)).rejects.toThrow('digest');
+  document = { ...selected, projectionSha256: 'invalid' };
+  await expect(agent.call('knowledge_get', selection)).rejects.toThrow();
+  document = { ...selected, publicationId: Bun.randomUUIDv7() };
+  await expect(agent.call('knowledge_get', selection)).rejects.toThrow('publication');
+  for (const address of [{ documentId, revisionId }, { documentId }])
+    expect(await agent.call('knowledge_get', address)).toMatchObject({
+      document: { revisionId, publicationId: document.publicationId },
+    });
+  expect(requests.at(-1)!.url).toBe(origin + '/v1/knowledge/documents/' + documentId);
+  expect(requests.every((request) => !request.headers.has('authorization'))).toBe(true);
+});
+
+test('a confirmed draft copy keeps its exact source and destination on retry and stops on 412', async () => {
+  const key = crypto.randomUUID();
+  const selection = {
+    documentId,
+    revisionId,
+    expectedPublicationId: publicationId,
+    expectedProjectionSha256: 'd'.repeat(64),
+  };
+  const placement = { parentPlacementId: Bun.randomUUIDv7(), expectedStructureRevisionId: Bun.randomUUIDv7() };
+  const input = { key, notebookId, ...selection, ...placement, copyConfirmed: true };
+  const receipt = {
+    notebookId,
+    documentId: Bun.randomUUIDv7(),
+    revisionId: Bun.randomUUIDv7(),
+    placementId: Bun.randomUUIDv7(),
+    structureRevisionId: Bun.randomUUIDv7(),
+  };
+  const requests: Request[] = [];
+  const fetcher = (async (request, init) => {
+    requests.push(new Request(request, init));
+    if (requests.length === 1) throw new Error('Lost reply');
+    if (requests.length === 2) return json(201, { ...receipt, notebookId: Bun.randomUUIDv7() });
+    if (requests.length === 3) return json(201, receipt);
+    return json(412, {
+      ...PROBLEMS.precondition_failed,
+      code: 'precondition_failed',
+      type: PROBLEM_TYPE_BASE + 'precondition_failed',
+      effect_status: 'not_applied',
+      request_id: crypto.randomUUID(),
+    });
+  }) as typeof fetch;
+  const options = { origin, accountId, token: 'test-only', topics: ['knowledge'] as const, fetch: fetcher };
+  const agent = rezicsAgent({ ...options, access: 'draft' });
+  await expect(rezicsAgent(options).call('knowledge_copy', input)).rejects.toThrow('disabled');
+  await expect(agent.call('knowledge_copy', { ...input, copyConfirmed: false })).rejects.toThrow();
+  await expect(agent.call('knowledge_copy', { ...input, expectedPublicationId: null })).rejects.toThrow();
+  await expect(agent.call('knowledge_copy', { ...input, expectedProjectionSha256: 'invalid' })).rejects.toThrow();
+  expect(requests).toHaveLength(0);
+  await expect(agent.call('knowledge_copy', input)).rejects.toThrow('original key');
+  await expect(agent.call('knowledge_copy', input)).rejects.toThrow('receipt');
+  expect(await agent.call('knowledge_copy', input)).toEqual(receipt);
+  expect(requests).toHaveLength(3);
+  for (const request of requests) {
+    expect(request.method).toBe('POST');
+    expect(request.url).toBe(origin + '/v1/knowledge/notebooks/' + notebookId + '/documents:copy');
+    expect(request.headers.get('authorization')).toBe('Bearer test-only');
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+    expect(await request.json()).toEqual({ source: { representation: 'public', ...selection }, ...placement });
+  }
+  const stale = await agent.call('knowledge_copy', { ...input, key: crypto.randomUUID() }).catch((error) => error);
+  expect(stale).toBeInstanceOf(AgentError);
+  expect(stale.toJSON()).toMatchObject({ status: 412, effect_status: 'not_applied', next: 'review_state' });
+  expect(requests).toHaveLength(4);
+});
 
 test('a retried Markdown draft sends the same bytes and keeps each public turn locator outside the authored body', async () => {
   const requests: Request[] = [];

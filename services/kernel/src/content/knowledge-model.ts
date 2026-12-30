@@ -91,6 +91,7 @@ export type KnowledgeDocumentView = Readonly<{
 export type KnowledgePublicDocumentView = Omit<KnowledgeDocumentView, 'notebookId' | 'publicationId'> &
   Readonly<{
     sourceSha256: string;
+    projectionSha256: string;
     publicationId: string;
     subjectId: string;
     publishedAt: string;
@@ -108,6 +109,13 @@ export class KnowledgeNotebookSharedError extends Error {
   constructor() {
     super('Knowledge notebook has a collaborator grant');
     this.name = 'KnowledgeNotebookSharedError';
+  }
+}
+
+export class KnowledgeCopySourceChangedError extends Error {
+  constructor() {
+    super('The public Knowledge disclosure changed after review');
+    this.name = 'KnowledgeCopySourceChangedError';
   }
 }
 
