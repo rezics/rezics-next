@@ -152,6 +152,11 @@ the job past an unfinished admission. Workflow completion does not establish phy
 [Selected local copies](../history/docs/family-coverage.md#retire-a-selected-local-copy) retain their
 own due obligations and separate attempt budgets after the original advances.
 
+When a foreign home is unavailable before any artifact dispatch, the locked selection binds
+the spent original's transaction ID to the unchanged scan cursor. Progress, that one successor
+and a one-second backoff commit together. Settlement preserves the backoff. The next attempt
+pays a new allowance and rechecks that home. No timeout or lost response creates a successor.
+
 The local History selection prepays up to three serializable attempts, including the progress
 write and rollback. Only a server-confirmed serialization failure or deadlock, followed by a
 completed rollback, can start another attempt. Each validates the locked position, registry,

@@ -64,6 +64,7 @@ export type SelectedHistoryPosition = Readonly<{
   barrier_version: number;
   barrier_at: string;
   phase: 'scan' | 'verify' | 'pending' | 'complete';
+  deferred_original: string | null;
   scan_partition: number;
   verify_partition: number;
   scan_type: string | null;
@@ -87,6 +88,7 @@ export function historyOriginalPosition(job: SelectedHistoryPosition): Binding {
     typeof job.barrier_at !== 'string' ||
     Buffer.byteLength(job.barrier_at) > 128 ||
     !['scan', 'verify'].includes(job.phase) ||
+    (job.deferred_original !== null && !UUID.test(job.deferred_original)) ||
     ![job.scan_partition, job.verify_partition].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 4096) ||
     (job.scan_type === null) !== (job.scan_locator === null) ||
     (job.scan_type !== null && !['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1'].includes(job.scan_type)) ||
@@ -106,6 +108,7 @@ export function historyOriginalPosition(job: SelectedHistoryPosition): Binding {
     barrier_version: job.barrier_version,
     barrier_at: job.barrier_at,
     phase: job.phase,
+    deferred_original: job.deferred_original,
     scan_partition: job.scan_partition,
     verify_partition: job.verify_partition,
     scan_type: job.scan_type,
@@ -294,7 +297,7 @@ export async function withSelectedHistoryOriginal<T>(
     const job = (
       await tx.query<SelectedHistoryPosition>(
         `SELECT job_id,partition_no,account_route,account_id,barrier_id,barrier_version,barrier_at,
-        phase,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
+        phase,deferred_original,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
        FROM core.preference_history_job WHERE job_id=$1 AND partition_no=$2
          AND phase IN ('scan','verify') AND next_run<=now() FOR UPDATE SKIP LOCKED`,
         [candidate.job_id, candidate.partition_no],
@@ -438,7 +441,7 @@ export async function consumeSelectedHistoryOriginal(
         frame,
         tx,
         `SELECT job_id,partition_no,account_route,account_id,barrier_id,barrier_version,barrier_at,
-        phase,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
+        phase,deferred_original,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
        FROM core.preference_history_job WHERE job_id=$1 FOR SHARE`,
         [jobId],
       )
@@ -492,7 +495,7 @@ async function settleSelectedHistoryOriginal(
         frame,
         tx,
         `SELECT job_id,partition_no,account_route,account_id,barrier_id,barrier_version,barrier_at,
-        phase,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
+        phase,deferred_original,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
        FROM core.preference_history_job WHERE job_id=$1 FOR UPDATE`,
         [jobId],
       )
@@ -513,7 +516,8 @@ async function settleSelectedHistoryOriginal(
       !!job &&
       recorded?.next_binding != null &&
       canonicalize(positionAfterExecution(job)) === canonicalize(recorded.next_binding);
-    if (advanced)
+    // A verified unavailable home has its own backoff. Settlement must not make it due immediately.
+    if (advanced && job.deferred_original !== frame.originalId)
       await originalQuery(
         frame,
         tx,
@@ -612,7 +616,7 @@ export async function recordSelectedHistoryOriginalProgress(
       frame,
       tx,
       `SELECT job_id,partition_no,account_route,account_id,barrier_id,barrier_version,barrier_at,
-      phase,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
+      phase,deferred_original,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
      FROM core.preference_history_job WHERE job_id=$1 FOR UPDATE`,
       [jobId],
     )
@@ -621,6 +625,14 @@ export async function recordSelectedHistoryOriginalProgress(
   if (!job) throw new IdentityOriginalUnavailable('identity-history-original-selected-position-changed');
   const next = positionAfterExecution(job);
   if (!sameOriginalIdentity(next, frame.binding))
+    throw new IdentityOriginalUnavailable('identity-history-original-selected-position-changed');
+  if (
+    next.deferred_original !== frame.binding.deferred_original &&
+    (next.deferred_original !== frame.originalId ||
+      frame.childEntered ||
+      frame.binding.phase !== 'scan' ||
+      canonicalize({ ...next, deferred_original: frame.binding.deferred_original }) !== canonicalize(frame.binding))
+  )
     throw new IdentityOriginalUnavailable('identity-history-original-selected-position-changed');
   if (canonicalize(next) === canonicalize(frame.binding)) return;
   const changed = await originalQuery(
@@ -741,7 +753,7 @@ async function validateTransferPosition(
       frame,
       tx,
       `SELECT job_id,partition_no,account_route,account_id,barrier_id,barrier_version,barrier_at,
-      phase,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
+      phase,deferred_original,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
      FROM core.preference_history_job WHERE job_id=$1 FOR SHARE`,
       [frame.binding.job_id],
     )
