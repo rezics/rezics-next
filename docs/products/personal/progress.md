@@ -71,13 +71,14 @@ Check that the [saved passage](../../journeys/discovery.md#try-read-ahead-withou
 ## Continue watching a video
 
 Sign in and open the video on its own page. Once the hosted player can seek
-on a verified cut, choose **Save position** at the moment you want to keep.
+on a verified cut, open the bookmark at the moment you want to keep.
+Check the displayed time and choose **Save position**.
 Saving again replaces that cut’s time. Watching a preview, following a time
 link or finishing playback leaves your position and Library status alone.
 
 In **Library → Continue → Continue watching**, choose a title. Search includes
 older pages. If the same title appears twice, compare the cut, saved time and
-duration. Open that cut and choose **Continue at** to jump to your time.
+duration. Open that cut, open the filled bookmark and choose **Continue at** to jump to your time.
 A recut has its own position. If the original is unavailable or its length
 has changed, you can keep your save or choose **Clear position** in Continue.
 

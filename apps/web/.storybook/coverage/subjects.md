@@ -10,7 +10,9 @@ A pattern demonstrates only its own controls.
 Start on the work or on a gallery entry. Storybook supplies the source list and playback grant.
 Play on REZICS loads a [text playlist](../media/video/play/storybook/master.m3u8) that selects three
 AVC renditions and stereo AAC from [Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/).
-The segments require network access. Captions and chapters are illustrative. Use Stream Failure to
+The segments require network access. The [local poster](../media/video/play/storybook/t6-1.jpg) is a JPEG
+of the [observatory fixture](../../../../packages/ui/src/stories/gallery-observatory.webp).
+Captions and chapters are illustrative. Use Stream Failure to
 exercise recovery without a provider. The game story checks that expansion keeps the selected frame.
 
 | Decision | Viewer | Story |
@@ -19,9 +21,12 @@ exercise recovery without a provider. The game story checks that expansion keeps
 | Open the trailer on its own page. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
 | Read The keeper’s first shift without a playable source. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWithoutDelivery |
 | Move from the first screenshot to the trailer with the keyboard. Select YouTube and expand the same frame. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#GalleryNavigation (interaction) |
+| Open the selected trailer on its own page and go back. Keep the trailer selected and restore focus to its title. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#ReturnToTrailer (interaction) |
 | Select the Fieldnotes walkthrough on Overview and check its address without embedding it. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#OverviewVideo (interaction) |
 | Follow the same walkthrough from Gallery and check the credit. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#GalleryVideoSelection |
 | Play a stream, change quality and seek by chapter. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
+| Send a local timed comment, change speed and seek back to it. Only this example enables comments. | anonymous | apps/web/src/stories/catalogue/presentation/video-danmaku.stories.tsx#Danmaku |
+| Preview a captions filter, close the source picker and reopen it with all options intact. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#PreviewSourceFilters (interaction) |
 | Choose an external option after a simulated stream failure. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#StreamFailure |
 | See that a withdrawn source no longer opens. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#RemovedBeforeOpening |
 | Check the new statement before opening a replacement link. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#ReplacedWatchStatement |

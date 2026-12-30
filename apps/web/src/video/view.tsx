@@ -1,10 +1,12 @@
 import type { VideoPlayback, VideoRequest, VideoResolution } from '@rezics/definitions/video';
 import { YouTubePlayer } from '@rezics/ui/gallery';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, GalleryHorizontal, MonitorPlay } from 'lucide-react';
+import { lazy, type ReactNode, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSession } from '../session/query';
-import { videoHref, videoTime } from './links';
+import { videoTime } from './links';
 import {
   equivalentStream,
   resolveVideo,
@@ -14,13 +16,17 @@ import {
   type VideoRequirements,
 } from './resolve';
 import {
-  DeviceChoice,
-  LanguageSelection,
+  accessChanged,
+  Outbound,
+  providerName,
+  readPage,
+  type Admission,
   playbackTarget,
-  SourceAction,
+  SourceStage,
   VideoReaderContext,
   type ViewProps,
 } from './sources';
+import { SourcePicker } from './source-picker';
 import { videoPoster, type PlaybackFault } from './engine';
 
 const Stream = lazy(async () => ({ default: (await import('./stream')).Stream }));
@@ -33,14 +39,7 @@ type Player =
       playback: VideoPlayback;
       restore?: SelectedTracks | undefined;
     };
-type Admission = { delivery: VideoResolution; cursor?: string };
 type Cue = { timelineId: string; seconds: number };
-const pageSize = 12;
-
-function requestFault(error: unknown): PlaybackFault {
-  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
-  return typeof status === 'number' && [401, 403, 404, 409, 410].includes(status) ? 'access' : 'media';
-}
 
 function useVisit(incarnation: unknown) {
   const session = useSession();
@@ -75,6 +74,42 @@ function useVisit(incarnation: unknown) {
   };
 }
 
+export function VideoCaption({
+  caption,
+  captionAction,
+  credit,
+  children,
+}: Pick<ViewProps, 'caption' | 'captionAction'> & { credit?: string | undefined; children?: ReactNode }) {
+  if (!caption && !captionAction && !credit && !children) return null;
+  return (
+    <div data-slot="video-caption" className="flex min-w-0 flex-wrap items-start justify-between gap-x-5 gap-y-3">
+      {(caption || credit) && (
+        <div className="grid min-w-0 flex-1 basis-72 gap-1">
+          {caption}
+          {credit && (
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              <bdi>{credit}</bdi>
+            </p>
+          )}
+        </div>
+      )}
+      <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden [&_[data-slot=content-action-trigger]]:rounded-full [&_[data-slot=content-action-trigger]]:bg-muted">
+        {children}
+        {captionAction}
+      </div>
+    </div>
+  );
+}
+
+function Status({ view, children }: { view: ViewProps; children: ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-3 [&>button]:justify-self-start">
+      {children}
+      <VideoCaption caption={view.caption} captionAction={view.captionAction} />
+    </div>
+  );
+}
+
 export function VideoView(props: ViewProps) {
   const { visit, admitted, checking } = useVisit(props.incarnation);
   const { locale, conceal, screen, spoilerLevel, requirements, showPoster } = props;
@@ -90,17 +125,19 @@ export function VideoView(props: ViewProps) {
   ]);
   if (!admitted)
     return screen ? null : (
-      <p role="status">
-        {checking
-          ? m.subject_gallery_loading({}, { locale: locale as never })
-          : m.own_media_container_unavailable({}, { locale: locale as never })}
-      </p>
+      <Status view={props}>
+        <p role="status">
+          {checking
+            ? m.subject_gallery_loading({}, { locale: locale as never })
+            : m.own_media_container_unavailable({}, { locale: locale as never })}
+        </p>
+      </Status>
     );
   return <Viewer key={key} {...props} />;
 }
 
 function Viewer(props: ViewProps) {
-  const { title, locale, occurrence, reference, screen, expandable, standaloneHref, realm } = props;
+  const { title, locale, reference, screen, onExpand, expanded, standaloneHref, realm } = props;
   const o = { locale: locale as never };
   const client = useContext(VideoReaderContext);
   const target = playbackTarget(props);
@@ -111,7 +148,8 @@ function Viewer(props: ViewProps) {
   const [revealed, setRevealed] = useState(!props.conceal);
   const [page, setPage] = useState<Admission | null>();
   const [pending, setPending] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const [choosing, setChoosing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState<Player>();
   const [starting, setStarting] = useState<string>();
   const [file, setFile] = useState<File>();
@@ -150,14 +188,15 @@ function Viewer(props: ViewProps) {
     const signal = controller.signal;
     setPending(true);
     try {
-      const delivery = await client.resolve({ ...selection, ...(cursor && { cursor }) }, { signal });
+      const next = await readPage(client, selection, signal, cursor);
       if (signal.aborted) return;
-      if (!Array.isArray(delivery.sources) || !Array.isArray(delivery.watch) || typeof delivery.blocked !== 'boolean')
-        throw new Error('Invalid video resolution');
       const provider = active?.option;
-      if (delivery.blocked || (!cursor && provider?.mode === 'youtube' && !sameDestination(provider, delivery))) stop();
-      setPage({ delivery, ...(cursor && { cursor }) });
-      setOffset(0);
+      if (
+        next.delivery.blocked ||
+        (!cursor && provider?.mode === 'youtube' && !sameDestination(provider, next.delivery))
+      )
+        stop();
+      setPage(next);
     } catch {
       if (signal.aborted) return;
       stop();
@@ -178,16 +217,11 @@ function Viewer(props: ViewProps) {
       request.current?.abort();
     };
   }, [client, revealed]);
-  const expandedId = active || file ? occurrence?.statementId : undefined;
-  useLayoutEffect(() => {
-    expandable?.(expandedId);
-    return () => expandable?.(undefined);
-  }, [expandedId, expandable]);
   useLayoutEffect(() => {
     const root = focus.current;
-    if (root && (active || fault) && document.activeElement === document.body)
-      (root.querySelector<HTMLElement>('video,iframe') ?? root).focus({ preventScroll: true });
-  }, [active, fault]);
+    if (root && (active || file || fault) && document.activeElement === document.body)
+      (root.querySelector<HTMLElement>('[data-slot="video-player"],iframe') ?? root).focus({ preventScroll: true });
+  }, [active, file, fault]);
 
   const choices = useMemo(
     () =>
@@ -222,46 +256,45 @@ function Viewer(props: ViewProps) {
   const pinned = !!(reference.timelineId || sourceId);
   if (!revealed)
     return (
-      <Button type="button" variant="outline" className="ui-control" onClick={() => setRevealed(true)}>
-        {m.video_player_show({}, o)}
-      </Button>
+      <Status view={props}>
+        <Button type="button" variant="outline" className="ui-control" onClick={() => setRevealed(true)}>
+          {m.video_player_show({}, o)}
+        </Button>
+      </Status>
     );
-  if (page === undefined) return screen && !pinned ? null : loading;
+  if (page === undefined) return screen && !pinned ? null : <Status view={props}>{loading}</Status>;
   if (page === null)
     return (
-      <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
-        {m.video_player_read_failed({}, o)}
-        {retry}
-      </div>
+      <Status view={props}>
+        <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
+          {m.video_player_read_failed({}, o)}
+          {retry}
+        </div>
+      </Status>
     );
 
   const { delivery, cursor } = page;
   if (!choices || choices.restricted)
     return screen && !pinned ? null : (
-      <p role="status" className="text-sm">
-        {m.video_player_withheld({}, o)}
-      </p>
+      <Status view={props}>
+        <p role="status" className="text-sm">
+          {m.video_player_withheld({}, o)}
+        </p>
+      </Status>
     );
   if (screen && !pinned && !cursor && !delivery.nextCursor && !choices.options.length) return null;
   const eligible = choices.options.filter(choices.meetsRequirements);
-  if (active && !eligible.some((option) => option.key === active.option.key)) eligible.unshift(active.option);
-  const selected = active?.option ?? choices.selected;
-  const sourceCounts = new Map<string, number>();
-  const groups = eligible.map((option) => {
-    const host = option.mode === 'stream' ? 'REZICS' : option.host;
-    const n = (sourceCounts.get(host) ?? 0) + 1;
-    sourceCounts.set(host, n);
-    return { option, host, n };
-  });
-  const index = groups.findIndex(({ option }) => option.key === selected?.key);
-  if (index > 0) groups.unshift(...groups.splice(index, 1));
-
-  const startIndex = offset < groups.length ? offset : 0;
-  const moreChoices = startIndex + pageSize < groups.length;
+  const selected = active?.option ?? choices.selected ?? eligible[0];
+  const canChoose = !!(
+    cursor ||
+    delivery.nextCursor ||
+    eligible.length > 1 ||
+    (choices.local && !screen) ||
+    (!props.requirements && (preferences.audio || preferences.subtitles || preferences.captions)) ||
+    (selected && ((standaloneHref && !sourceId) || (selected.mode !== 'stream' && props.correction)))
+  );
   const poster =
-    !active && !file && !starting && !startIndex && props.showPoster !== false && selected?.mode === 'stream'
-      ? videoPoster(selected.source.posterUrl)
-      : undefined;
+    props.showPoster !== false && selected?.mode === 'stream' ? videoPoster(selected.source.posterUrl) : undefined;
 
   function failure(option: VideoOption, reason: PlaybackFault, tracks?: SelectedTracks | null) {
     stop();
@@ -275,6 +308,7 @@ function Viewer(props: ViewProps) {
     }
     setFault(reason);
     if (reason === 'access') {
+      setChoosing(false);
       setPage(undefined);
       void load();
     }
@@ -284,7 +318,7 @@ function Viewer(props: ViewProps) {
       reference,
       delivery,
       manual: option.key,
-      requirements: { ...preferences, sourceId: option.choice.statement },
+      requirements: { ...props.requirements, sourceId: option.choice.statement },
     }).selected;
     if (
       admitted &&
@@ -304,7 +338,7 @@ function Viewer(props: ViewProps) {
       if (admitted) return admitted;
     } catch (error) {
       if (signal.aborted) return;
-      if (requestFault(error) !== 'access') throw error;
+      if (!accessChanged(error)) throw error;
     }
     failure(option, 'access');
   }
@@ -340,7 +374,7 @@ function Viewer(props: ViewProps) {
       setStarting(undefined);
     } catch (error) {
       if (signal.aborted) return;
-      failure(option, requestFault(error));
+      failure(option, accessChanged(error) ? 'access' : 'media');
     }
   }
 
@@ -356,32 +390,90 @@ function Viewer(props: ViewProps) {
       setShownCue({ timelineId: option.timelineId, seconds: Math.floor(seconds) });
     }
   }
-  function filter(next: VideoRequirements) {
-    stop();
-    setPreferences(next);
-    setOffset(0);
-    setFault(undefined);
-    setManual(undefined);
+  function play(option: VideoOption, next: Admission, filters: VideoRequirements) {
+    if (option.key === starting) return;
+    setChoosing(false);
+    setPage(next);
+    setPreferences(filters);
+    attempted.current.clear();
+    fallback.current = !manual && option.key === choices?.selected?.key && !sourceId;
+    setManual(option.key);
+    void start(option);
   }
+  const provider = file ? m.asset_media_local({}, o) : selected ? providerName(selected) : m.subject_sources({}, o);
+  const label = m.document_video_choose({}, o);
+  const renderCaption = (actions?: ReactNode, credit?: string) => (
+    <VideoCaption caption={props.caption} captionAction={props.captionAction} credit={credit}>
+      {canChoose && (
+        <Button
+          type="button"
+          ref={trigger}
+          variant="ghost"
+          className="ui-control h-10 max-w-full gap-2 rounded-full bg-muted px-3.5"
+          aria-haspopup="dialog"
+          aria-expanded={choosing}
+          aria-label={label}
+          title={label}
+          onClick={() => setChoosing(true)}
+        >
+          <MonitorPlay className="size-4" aria-hidden />
+          <bdi className="max-w-40 truncate">{provider}</bdi>
+          <ChevronDown className="size-4" aria-hidden />
+        </Button>
+      )}
+      {actions}
+      {!canChoose && active?.option.mode === 'youtube' && (
+        <Outbound
+          option={active.option}
+          reference={reference}
+          ordinal=""
+          locale={locale}
+          primary={false}
+          authorize={authorizeDestination}
+        />
+      )}
+      {active?.option.mode === 'youtube' && onExpand && (
+        <Button
+          type="button"
+          size="icon-lg"
+          variant="ghost"
+          className="ui-control rounded-full bg-muted"
+          aria-label={expanded ? m.video_player_exit_theater({}, o) : m.subject_gallery_expand({}, o)}
+          onClick={onExpand}
+        >
+          <GalleryHorizontal aria-hidden />
+        </Button>
+      )}
+    </VideoCaption>
+  );
   return (
     <div data-slot="video-playback" className="grid min-w-0 gap-3">
       {pinned && (
-        <p className="text-sm font-medium">
-          {sourceId
-            ? m.video_player_fixed({}, o)
-            : reference.packageRevisionId
-              ? m.video_player_package({}, o)
-              : m.video_player_cut({}, o)}
-          {reference.startMs !== undefined && (
-            <span dir="ltr" className="ms-2 tabular-nums">
-              {videoTime(reference.startMs)}
-              {reference.endMs !== undefined && ' – ' + videoTime(reference.endMs)}
-            </span>
+        <div className="flex flex-wrap items-center gap-x-4 text-sm font-medium">
+          <span>
+            {sourceId
+              ? m.video_player_fixed({}, o)
+              : reference.packageRevisionId
+                ? m.video_player_package({}, o)
+                : m.video_player_cut({}, o)}
+            {reference.startMs !== undefined && (
+              <span dir="ltr" className="ms-2 tabular-nums">
+                {videoTime(reference.startMs)}
+                {reference.endMs !== undefined && ' – ' + videoTime(reference.endMs)}
+              </span>
+            )}
+          </span>
+          {standaloneHref && (
+            <a
+              className="ui-control inline-flex items-center text-destination underline underline-offset-4"
+              href={standaloneHref}
+            >
+              {m.video_player_follow({}, o)}
+            </a>
           )}
-        </p>
+        </div>
       )}
-      <div ref={focus} tabIndex={-1} className="min-w-0 empty:hidden">
-        {starting && loading}
+      <div ref={focus} data-slot="video-activation" tabIndex={-1} className="grid min-w-0 gap-4">
         {fault && (
           <p role="status" className="text-sm">
             {fault === 'access'
@@ -391,7 +483,52 @@ function Viewer(props: ViewProps) {
                 : m.subject_gallery_failed({}, o)}
           </p>
         )}
-        <Suspense fallback={loading}>
+        {!active &&
+          !file &&
+          (selected ? (
+            <SourceStage
+              key={selected.key}
+              option={selected}
+              reference={reference}
+              locale={locale}
+              retry={!!fault && manual === selected.key}
+              busy={!!starting}
+              poster={poster}
+              posterRetry={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control mt-2"
+                  disabled={pending}
+                  onClick={() => {
+                    retryingPoster.current = focus.current;
+                    void load(cursor);
+                  }}
+                >
+                  {m.video_player_poster_retry({}, o)}
+                </Button>
+              }
+              resume={resumePoint(reference, selected, shownCue)}
+              authorize={authorizeDestination}
+              play={() => play(selected, page, preferences)}
+            />
+          ) : (
+            <p role="status" className="text-sm text-muted-foreground">
+              {choices.options.length || cursor || delivery.nextCursor
+                ? m.video_player_no_match({}, o)
+                : pinned
+                  ? m.video_player_cut_missing({}, o)
+                  : m.subject_gallery_no_playback({}, o)}
+            </p>
+          ))}
+        <Suspense
+          fallback={
+            <>
+              {loading}
+              {active && 'playback' in active && renderCaption()}
+            </>
+          }
+        >
           {active &&
             ('playback' in active ? (
               <Stream
@@ -401,6 +538,9 @@ function Viewer(props: ViewProps) {
                 title={title}
                 locale={locale}
                 start={active.start}
+                onExpand={onExpand}
+                expanded={expanded}
+                renderCaption={renderCaption}
                 range={
                   reference.endMs === undefined ? undefined : { startMs: reference.startMs!, endMs: reference.endMs }
                 }
@@ -433,6 +573,9 @@ function Viewer(props: ViewProps) {
           {file && (
             <LocalVideo
               file={file}
+              locale={locale}
+              onExpand={onExpand}
+              expanded={expanded}
               title={title}
               onFault={() => {
                 stop();
@@ -441,129 +584,53 @@ function Viewer(props: ViewProps) {
             />
           )}
         </Suspense>
+        {(!active || !('playback' in active)) && renderCaption()}
       </div>
-      {!eligible.length && !file && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {choices.options.length || cursor || delivery.nextCursor
-            ? m.video_player_no_match({}, o)
-            : pinned
-              ? m.video_player_cut_missing({}, o)
-              : m.subject_gallery_no_playback({}, o)}
-        </p>
-      )}
-      {!!groups.length && (
-        <ul
-          key={String(cursor) + ':' + startIndex}
-          className={
-            'min-w-0 divide-y overflow-y-auto overscroll-contain ' +
-            (poster ? 'max-h-[max(85dvh,32rem)]' : 'max-h-[min(50dvh,24rem)]')
-          }
+      {canChoose && (
+        <ResponsiveDialog
+          open={choosing}
+          onOpenChange={setChoosing}
+          title={label}
+          description={null}
+          closeLabel={m.conversation_close({}, o)}
+          finalFocus={() => trigger.current ?? focus.current ?? false}
         >
-          {groups.slice(startIndex, startIndex + pageSize).map(({ option, host, n }) => (
-            <li className="min-w-0 py-2 first:pt-0 last:pb-0" key={option.key}>
-              <SourceAction
-                option={option}
-                reference={reference}
-                locale={locale}
-                primary={!file && !active && selected === option}
-                poster={selected === option ? poster : undefined}
-                posterRetry={
-                  poster &&
-                  selected === option && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="ui-control"
-                      disabled={pending}
-                      onClick={(event) => {
-                        retryingPoster.current = event.currentTarget.closest('li');
-                        void load(cursor);
-                      }}
-                    >
-                      {m.video_player_poster_retry({}, o)}
-                    </Button>
-                  )
-                }
-                active={active?.option.key === option.key}
-                retry={!!fault && manual === option.key}
-                ordinal={(sourceCounts.get(host) ?? 0) > 1 ? ' · ' + n : ''}
-                resume={resumePoint(reference, option, shownCue)}
-                different={!!shownCue && shownCue.timelineId !== option.timelineId}
-                correction={props.correction}
-                authorize={authorizeDestination}
-                pin={
-                  standaloneHref && !sourceId
-                    ? videoHref(
-                        standaloneHref,
-                        reference,
-                        option.mode === 'stream' ? option.source.publicationId : option.choice.statement,
-                      )
-                    : undefined
-                }
-                play={() => {
-                  if (option.key === starting) return;
-                  setOffset(0);
-                  attempted.current.clear();
-                  fallback.current = !manual && option === choices.selected && !sourceId;
-                  setManual(option.key);
-                  void start(option);
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      {(cursor || delivery.nextCursor || startIndex > 0 || moreChoices) && (
-        <div className="flex flex-wrap gap-3">
-          {(cursor || startIndex > 0) && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              className="ui-control"
-              onClick={() => (cursor ? void load() : setOffset(0))}
-            >
-              {m.video_player_first({}, o)}
-            </Button>
+          {choosing && (
+            <SourcePicker
+              selection={selection}
+              initial={page}
+              preferences={preferences}
+              selected={selected}
+              active={!!active}
+              failed={!!fault}
+              file={file}
+              cue={shownCue}
+              authorize={authorizeDestination}
+              reference={reference}
+              locale={locale}
+              standaloneHref={standaloneHref}
+              correction={props.correction}
+              requirements={props.requirements}
+              screen={screen}
+              withdrawn={() => {
+                stop();
+                setChoosing(false);
+                setPage(undefined);
+                setFault('access');
+                void load();
+              }}
+              play={play}
+              choose={(value) => {
+                stop();
+                setChoosing(false);
+                setManual(undefined);
+                setPreferences(props.requirements ?? {});
+                setFile(value);
+                setFault(undefined);
+              }}
+            />
           )}
-          {(moreChoices || delivery.nextCursor) && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              className="ui-control"
-              onClick={() =>
-                moreChoices ? setOffset(startIndex + pageSize) : void load(delivery.nextCursor ?? undefined)
-              }
-            >
-              {m.video_player_more({}, o)}
-            </Button>
-          )}
-        </div>
-      )}
-      {!props.requirements &&
-        (choices.options.length > 1 || !!preferences.audio || !!preferences.subtitles || preferences.captions) && (
-          <LanguageSelection locale={locale} options={choices.options} value={preferences} onChange={filter} />
-        )}
-      {choices.local && !screen && (
-        <DeviceChoice
-          locale={locale}
-          file={file}
-          choose={(value) => {
-            stop();
-            setManual(undefined);
-            setFile(value);
-            setFault(undefined);
-          }}
-        />
-      )}
-      {pinned && standaloneHref && (
-        <a
-          className="ui-control inline-flex items-center justify-self-start text-sm text-destination underline underline-offset-4"
-          href={standaloneHref}
-        >
-          {m.video_player_follow({}, o)}
-        </a>
+        </ResponsiveDialog>
       )}
     </div>
   );

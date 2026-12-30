@@ -127,6 +127,7 @@ type Options = {
   detailLead?:
     | {
         family: string;
+        video?: ((caption: ReactNode, menu: ReactNode) => ReactNode) | undefined;
         eventPlaces?: ReactNode;
         inspection?: ReactNode;
         asset?: { media: ReactNode; inspector: ReactNode; preview: ReactNode } | undefined;
@@ -641,11 +642,13 @@ function subjectHeader(
           lang={label.lang}
           className={cn(
             'font-sans font-semibold leading-tight tracking-tight text-balance wrap-anywhere',
-            detail.asset
-              ? 'text-2xl'
-              : title.length > 50
-                ? 'text-xl sm:text-3xl lg:text-4xl'
-                : 'text-[1.75rem] sm:text-4xl lg:text-[2.5rem]',
+            detail.video
+              ? 'text-xl sm:text-2xl'
+              : detail.asset
+                ? 'text-2xl'
+                : title.length > 50
+                  ? 'text-xl sm:text-3xl lg:text-4xl'
+                  : 'text-[1.75rem] sm:text-4xl lg:text-[2.5rem]',
           )}
         >
           {title}
@@ -673,6 +676,39 @@ function subjectHeader(
     const credit = creators.length > 0 && (
       <CreatorByline creators={creators} locale={options.locale} creditsHref={detail.creditsHref} />
     );
+    if (detail.video)
+      return (
+        <div id="subject-identity" data-slot="subject-header" data-detail-lead="" className="grid min-w-0 gap-5">
+          {detail.video(
+            <div data-slot="subject-identity" className="grid min-w-0 gap-1.5">
+              {heading}
+              {designation}
+              {credit}
+              {facts.length > 0 && (
+                <div className="text-sm text-muted-foreground">
+                  <MetaLine items={facts} />
+                </div>
+              )}
+            </div>,
+            detail.menu,
+          )}
+          <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
+            <div data-slot="subject-description" className="min-w-0 space-y-3">
+              {rating}
+              {introduction}
+              {detail.summary}
+              {detail.tags}
+              {detail.workPublication}
+              {detail.destinations}
+              {additionalNames}
+              {detail.audience}
+            </div>
+            <div data-slot="subject-primary-actions" className="grid min-w-0 gap-2">
+              {actions}
+            </div>
+          </div>
+        </div>
+      );
     if (detail.asset)
       return (
         <AssetDetailLayout

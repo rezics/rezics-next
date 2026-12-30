@@ -61,6 +61,7 @@ const nestedCommonJsIncludes = [
   '@puckeditor/core > object-hash',
   '@puckeditor/core > xss',
   '@rezics/distribution > semver',
+  '@videojs/react > react-compiler-runtime',
 ] as const;
 
 /**
