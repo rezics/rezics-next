@@ -97,7 +97,10 @@ test('live and exact public reads admit the supplied canonical body once with an
   expect(new URL(calls[0]!.url).searchParams.get('revisionId')).toBeNull();
 
   const exact = await readKnowledgePublicDocument(client, knowledgeExactRequest);
-  expect(exact).toMatchObject({ state: 'ready', document: { subjectIds: dto.document.subjectIds } });
+  expect(exact).toMatchObject({
+    state: 'ready',
+    document: { subjectIds: dto.document.subjectIds, projectionSha256: dto.document.projectionSha256 },
+  });
   expect(calls).toHaveLength(2);
   expect(new URL(calls[1]!.url).searchParams.get('revisionId')).toBe(knowledgeRevisionId);
   expect(knowledgeLiveHref('en', knowledgeDocumentId)).toBe(`/en/knowledge/documents/${knowledgeDocumentId}`);
@@ -144,6 +147,8 @@ test('native outcome states and malformed HTTP stay unavailable at the exact add
     knowledgePublicDto({ sha256: 'gg' }),
     knowledgePublicDto({ sourceSha256: undefined }),
     knowledgePublicDto({ sourceSha256: 'gg' }),
+    knowledgePublicDto({ projectionSha256: undefined }),
+    knowledgePublicDto({ projectionSha256: 'invalid' }),
     knowledgePublicDto({ title: '' }),
     knowledgePublicDto({ language: 1 }),
     knowledgePublicDto({ authorId: 'Anonymous' }),

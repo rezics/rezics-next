@@ -297,7 +297,8 @@ export function KnowledgePublicDocumentSchema() {
         document: t.Object(
           {
             ...byteDocument(),
-            sourceSha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
+            sourceSha256: sha256,
+            projectionSha256: sha256,
             publicationId: UUID,
             subjectId: UUID,
             publishedAt: t.String({ format: 'date-time' }),
@@ -376,6 +377,16 @@ export const KnowledgeOutlineSchema = t.Object(
 
 export const KnowledgeOwnerExportQuerySchema = t.Object({ revisionId: UUID }, { additionalProperties: false });
 export const KnowledgeSourceSelectionSchema = t.Union([
+  t.Object(
+    {
+      representation: t.Literal('public'),
+      documentId: UUID,
+      revisionId: UUID,
+      expectedPublicationId: UUID,
+      expectedProjectionSha256: sha256,
+    },
+    { additionalProperties: false },
+  ),
   t.Object(
     { representation: t.Literal('public'), documentId: UUID, revisionId: UUID },
     { additionalProperties: false },

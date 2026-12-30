@@ -341,13 +341,17 @@ export class KnowledgeTransferVisit {
       return;
     }
     if (!this.current(generation)) return;
-    // Copy refusal can come from the private destination; only source-only reads can withdraw public content.
+    // An ordinary refusal can come from the private destination. Only a confirmed source change
+    // invalidates the public review and its download.
     if (result.state === 'acknowledged') {
       this.intent = null;
       this.publish({ receipt: result.receipt, copyState: 'readback', reviewed: false });
       await this.readCopied();
     } else if (result.state === 'uncertain') this.publish({ copyState: 'uncertain' });
-    else if (result.state === 'conflict') {
+    else if (result.state === 'source-changed') {
+      this.retire();
+      this.onSourceLost();
+    } else if (result.state === 'conflict') {
       this.intent = null;
       this.publish({ copyState: 'conflict', reviewed: false });
     } else if (!this.lost(result.state)) {

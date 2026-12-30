@@ -35,6 +35,7 @@ import { ContentNotFoundError as ReadNotFoundError } from './reads.ts';
 import { DocumentTooLargeError, InvalidDocumentError } from './document.ts';
 import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import {
+  KnowledgeCopySourceChangedError,
   KnowledgeInvalidCursorError,
   KnowledgeInvalidInputError,
   KnowledgeNotebookSharedError,
@@ -203,6 +204,8 @@ export async function operation<T>(run: () => Promise<T>): Promise<T> {
       throw new ProblemError('forbidden');
     if (error instanceof KnowledgeNotebookSharedError)
       throw new ProblemError('precondition_failed', { extensions: { reason: 'notebook_shared' } });
+    if (error instanceof KnowledgeCopySourceChangedError)
+      throw new ProblemError('precondition_failed', { extensions: { reason: 'source_changed' } });
     if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');
     throw error;
   }
@@ -939,9 +942,12 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
         response: {
           201: withHeaders(strictContentSchema(KnowledgeCommandResponseSchema), responseHeaders),
           ...failures(),
+          412: problemSchema('precondition_failed', { reason: t.Optional(t.Literal('source_changed')) }),
         },
         detail: {
           operationId: 'knowledge_document.copy',
+          description:
+            'Copy one revision. To pin the public disclosure reviewed by the reader, send both expectedPublicationId and expectedProjectionSha256 from the public read. A changed selection requires fresh review. Committed retries return the original receipt.',
           'x-exposure': 'public',
           'x-action': 'account:update',
           'x-rate-limit': writeRate(),

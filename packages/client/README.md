@@ -84,6 +84,17 @@ through `rezics_destinations` and viewer-specific discovery through `rezics_oper
 `rezics_operation`. Use the [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md)
 for continuations and recovery.
 
+With `topics: ['knowledge']`, pass a `knowledge_discover` row's `documentId`, `revisionId`, `publicationId`
+and `sha256` to `knowledge_get` to check that exact publication. The row digest matches `document.sourceSha256`.
+The separate `document.sha256` verifies the disclosed body. Follow the
+[Knowledge guide](../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md#copy-a-reviewed-publication)
+for reader confirmation and recovery with the draft tool `knowledge_copy`.
+
+For direct calls to `client.knowledge.notebooks({ id }).documents.$copy.post`, include `expectedPublicationId`
+and `expectedProjectionSha256` together in the public `source`, using `publicationId` and `projectionSha256`
+from the reviewed public read. Keep `expectedStructureRevisionId` and `parentPlacementId` at the top level.
+Omitting both source preconditions selects a revision and can accept its republication after withdrawal.
+
 Use `topics: ['library']` with an account and token for [Continue](../../docs/capabilities/library/continue.md) and
 [Books by work and Read next](../../docs/capabilities/library/reading-shelf.md).
 

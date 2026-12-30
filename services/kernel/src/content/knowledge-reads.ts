@@ -1,6 +1,7 @@
 import { parseDocument, serializeDocument } from '@rezics/document';
 import { projectKnowledgePublicBody, projectKnowledgePublicProvenance } from './knowledge-disclosure.ts';
 import {
+  canonicalKnowledgeJson,
   knowledgeDigest,
   knowledgeProvenanceOrNull,
   type KnowledgeReference,
@@ -57,27 +58,36 @@ function route(id: string): number {
   return value;
 }
 
-function baseDocument(row: {
+function documentMetadata(row: {
   document_id: string;
   revision_id: string;
   title: string;
   language: string | null;
-  canonical_bytes: Buffer;
-  body_sha256: Buffer;
   licence: string;
   subject_ids: string[];
-  reference_manifest: readonly KnowledgeReference[];
-  copy_provenance: KnowledgeProvenance | null;
 }) {
   return {
     documentId: row.document_id,
     revisionId: row.revision_id,
     title: row.title,
     language: row.language,
-    canonicalBytes: row.canonical_bytes.toString('base64'),
-    sha256: row.body_sha256.toString('hex'),
     licence: row.licence,
     subjectIds: [...row.subject_ids],
+  };
+}
+
+function baseDocument(
+  row: Parameters<typeof documentMetadata>[0] & {
+    canonical_bytes: Buffer;
+    body_sha256: Buffer;
+    reference_manifest: readonly KnowledgeReference[];
+    copy_provenance: KnowledgeProvenance | null;
+  },
+) {
+  return {
+    ...documentMetadata(row),
+    canonicalBytes: row.canonical_bytes.toString('base64'),
+    sha256: row.body_sha256.toString('hex'),
     references: [...row.reference_manifest],
     provenance: knowledgeProvenanceOrNull(row.copy_provenance),
   };
@@ -187,20 +197,25 @@ export async function readKnowledgePublicDocument(
     !(await visible())
   )
     throw new KnowledgeNotFoundError();
+  // Reference and provenance disclosure can change even when the visible body stays identical.
+  // Bind those fields together with the body digest, without hashing another copy of the body.
+  const disclosure = {
+    ...documentMetadata(final.value),
+    sha256: knowledgeDigest(canonical),
+    sourceSha256: final.value.publication_sha256.toString('hex'),
+    references: [...projection.references],
+    provenance,
+    publicationId: final.value.publication_id,
+    subjectId: final.value.subject_id,
+    publishedAt: final.value.published_at.toISOString(),
+    // Account erasure can retain an eligible selected revision without exposing an account identity.
+    authorId: null,
+  };
   const value = {
     document: {
-      ...baseDocument(final.value),
+      ...disclosure,
+      projectionSha256: knowledgeDigest(canonicalKnowledgeJson(disclosure)),
       canonicalBytes: Buffer.from(canonical).toString('base64'),
-      sha256: knowledgeDigest(canonical),
-      sourceSha256: final.value.publication_sha256.toString('hex'),
-      references: [...projection.references],
-      provenance,
-      publicationId: final.value.publication_id,
-      subjectId: final.value.subject_id,
-      publishedAt: final.value.published_at.toISOString(),
-      // The first loop deliberately publishes deidentified attribution. Account erasure can therefore
-      // retain an eligible selected revision without exposing an account identity through this read.
-      authorId: null,
     },
   };
   const anchors: AnchoredPosition[] = [initial.anchor, final.anchor, current.anchor];

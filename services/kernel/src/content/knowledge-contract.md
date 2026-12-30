@@ -326,11 +326,21 @@ upgrades a public request to owner bytes. Both use `private, no-store` and recor
 The wrapper and Document have independent validators; the wrapper digest excludes only its own `sha256` field.
 Its selection digest names the actual exported Document representation, including any disclosure redaction.
 
-`POST /v1/knowledge/notebooks/{id}/documents:copy` accepts an exact `source` selector, an expected destination
-structure revision and a nullable parent placement. It shares the create transaction, account update authority,
-ancestry bound, structure CAS and registered document-created event. The stable receipt digest binds the destination
-notebook and original request, including the selected source revision; concurrent same-key delivery creates one
-private document and returns one result. No source grants, child documents or sibling content are copied.
+`GET /v1/knowledge/documents/{id}` supplies `document.projectionSha256` for a reviewed copy. It hashes the RFC 8785
+JSON of that public document excluding `canonicalBytes` and `projectionSha256`. The included `sha256` covers the
+disclosed canonical bytes. `sourceSha256` identifies the immutable source. The projection also binds the publication,
+licence, attribution, Subject identities, disclosed references and provenance.
+
+`POST /v1/knowledge/notebooks/{id}/documents:copy` takes an exact source revision, an expected destination structure
+revision and a nullable parent placement. A public `source` may add `expectedPublicationId` and
+`expectedProjectionSha256` together from the reviewed read. Omitting both permits reselection of that revision.
+Each new attempt reads the public projection again. A missing source remains concealed. A different publication
+or disclosure returns 412 with `reason: source_changed` before destination insertion. A destination structure
+conflict has no such reason. Copy shares the create transaction, account update authority, ancestry bound and
+registered document-created event. The receipt binds the destination and original request including both source
+preconditions. Replay under current destination authority recovers a committed result before reading the source,
+even after withdrawal. Concurrent same-key delivery creates one private document. No source grants, child
+documents or sibling content are copied.
 
 Revision-owned `reference_manifest` and `copy_provenance` accompany canonical Document bytes. An immutable generated
 `block_ids` projection, derived only through Document child nodes, proves exact block existence without loading a target body. The registered

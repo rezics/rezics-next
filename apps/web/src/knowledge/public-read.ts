@@ -56,6 +56,8 @@ export type KnowledgePublicDocument = {
   sha256: string;
   /** Immutable raw-source digest used by exact citations, independent of disclosure projection. */
   sourceSha256: string;
+  /** Public copy precondition covering the body, references, provenance and publication metadata. */
+  projectionSha256: string;
   provenance?: KnowledgePublicProvenance;
   source?: string;
 };
@@ -224,6 +226,7 @@ export function admitKnowledgePublicResponse(
   const published = publishedAt(document.publishedAt);
   const sha256 = document.sha256;
   const sourceSha256 = document.sourceSha256;
+  const projectionSha256 = document.projectionSha256;
   const subjectIds = uuidList(document.subjectIds);
   const authorId = document.authorId;
   if (
@@ -243,6 +246,8 @@ export function admitKnowledgePublicResponse(
     !sha256Pattern.test(sha256) ||
     typeof sourceSha256 !== 'string' ||
     !sha256Pattern.test(sourceSha256) ||
+    typeof projectionSha256 !== 'string' ||
+    !sha256Pattern.test(projectionSha256) ||
     !subjectIds ||
     (authorId !== null && !knowledgeId(authorId)) ||
     typeof document.canonicalBytes !== 'string'
@@ -277,6 +282,7 @@ export function admitKnowledgePublicResponse(
       references,
       sha256,
       sourceSha256,
+      projectionSha256,
       ...(provenance === null ? {} : { provenance }),
       source: new TextDecoder().decode(Uint8Array.from(atob(document.canonicalBytes), (code) => code.charCodeAt(0))),
     },

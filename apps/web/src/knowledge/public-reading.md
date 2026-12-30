@@ -706,10 +706,14 @@ a changed citation body also clears its inspected preview. The editor keeps its 
 manifest and original save basis. Opening either version in a new tab leaves the comparison in place.
 Closing the pair drops its public text. A later comparison reads again.
 
-Exact reuse keeps public reading independent of its private destination. Copy refusal can mean destination
-permission or absence, so it retires the transfer controls without claiming the public source disappeared. A
-source-only export refusal may retire that source reading. Session/current-reader fences still close all old
-transfer controls and their retained bytes.
+Every public copy, including one started from a live URL, carries the displayed `publicationId` and
+`projectionSha256` as `expectedPublicationId` and `expectedProjectionSha256`. A 412 with `source_changed`
+retires the source reading, review and retained download. Read again at the original address and confirm
+a new copy. An exact citation stays closed if the same revision was republished under another publication.
+A destination structure conflict only calls for a fresh placement review. A generic denial or absence could
+describe the private destination, so it retires the transfer controls without claiming the public source
+disappeared. A source-only export refusal may retire that source reading. Session or reader replacement
+closes all old transfer controls and their retained bytes.
 
 The transfer visit follows both digests, the publication, the admitted references and the public source
 attribution. A fresh public export compares that same selection with the canonical envelope before downloading.
