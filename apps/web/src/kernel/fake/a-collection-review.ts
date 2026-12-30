@@ -100,7 +100,7 @@ export type BookListScenario =
   | 'unavailable'
   | 'large'
   | { editions: readonly ReviewItem[] }
-  | { catalogue: readonly ReviewItem[] }
+  | { catalogue: readonly ReviewItem[]; searchOnly?: boolean }
   | {
       collection: 'books';
       accountId: string;
@@ -114,6 +114,11 @@ export type BookListScenario =
 let activeBookList: BookListScenario | undefined;
 let directory: 'sample' | 'many' | 'preparing' | undefined;
 const failures = new Set<string>();
+
+// A linked Work catalogue can reuse Search while retaining its full Subject and reader fixtures.
+function hasSubjectFixture() {
+  return typeof activeBookList === 'object' && 'catalogue' in activeBookList && activeBookList.searchOnly;
+}
 
 // An isolated catalogue supplies its own identities and has no generated rating data.
 function selectedCatalogue() {
@@ -1015,6 +1020,7 @@ function reviewEntry(id: string) {
 
 /** The same released composition and Subject envelope as production; empty sections stay explicitly empty. */
 const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
+  if (hasSubjectFixture()) return;
   const input = (await request.json()) as {
     target: { subject?: string; view?: View };
     languages?: string[];
@@ -1163,6 +1169,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/subjects\/([^/]+)$/,
     story: ({ match, request }) => {
       const id = match![1]!;
+      if (hasSubjectFixture()) return;
       const read = reviewSubjectRead(
         id,
         localeOf(request),
@@ -1176,7 +1183,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/libraryEntries\/([^/]+)$/,
     story: ({ match, request }) =>
-      reviewEntry(match![1]!)
+      !hasSubjectFixture() && reviewEntry(match![1]!)
         ? { status: request.headers.has('authorization') ? 404 : 401, code: 'not_found' }
         : undefined,
   },
