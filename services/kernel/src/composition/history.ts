@@ -65,6 +65,7 @@ import {
   readAgentIdentitySDKWriterState,
   readAgentIdentitySourceHandoff,
   readHistoryOwnerCoverage,
+  verifyHistoryOwnerCoverage,
   readHistoryReceivingReceipt,
   receiveOperationalWorkDestination,
   recordAgentIdentityWorkSource,
@@ -119,6 +120,7 @@ export function nativeHistoryComposition(): HistoryComposition {
   return {
     ...commandHistory,
     readHistoryOwnerCoverage,
+    verifyHistoryOwnerCoverage,
     verifyHistoryReceivingReceipt,
     recordHistoryReceivingProof,
     historyDeadline,

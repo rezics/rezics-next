@@ -31,6 +31,7 @@ export function registerCommunityPollHistoryConsumers(history: HistoryRegistry):
     name: ballot,
     artifactType: 'command-receipt/v1',
     version: 1,
+    selectedReceiver: 'account-copy/v1',
     async readiness(_tx, artifact, barrier) {
       const { locator } = artifact;
       const voter = enrolledVoter(artifact, barrier);
@@ -46,6 +47,7 @@ export function registerCommunityPollHistoryConsumers(history: HistoryRegistry):
     name: ballotChanged,
     artifactType: 'outbox-event/v1',
     version: 1,
+    selectedReceiver: 'account-copy/v1',
     async readiness(_tx, artifact, barrier) {
       return artifact.locator.artifactType === 'outbox-event/v1' && enrolledVoter(artifact, barrier)
         ? { ready: true }

@@ -1385,6 +1385,8 @@ async function executeCommand<T>(
               storageKey: receipt.key as string,
               position: BigInt(row.position),
             });
+          else if (!options.receipt && !noEffect && events.length)
+            await recordCommandHistory(tx, { position: BigInt(row.position) });
           if (dispatch)
             await dispatch.control('finalize', () => finalizeCommandRecordSources(tx, BigInt(row.position)));
           else await finalizeCommandRecordSources(tx, BigInt(row.position));

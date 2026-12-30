@@ -15,7 +15,6 @@ export const sharedHistoryWorkModule: WorkModule = {
     registerHistoryFamilyCoverage(context);
   },
 };
-export { sharedHistoryWorkModule as preferenceHistoryWorkModule };
 
 /** The default worker's actual selected caller, independently of Source callback allocation. */
 export function advanceSelectedHistoryOriginal(

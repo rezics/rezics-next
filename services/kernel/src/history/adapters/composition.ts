@@ -11,6 +11,7 @@ export function registerLibraryBulkReceiptConsumer(input: Readonly<{ history: Hi
     name: LIBRARY_BULK_TARGET_HISTORY_OWNER,
     artifactType: 'command-receipt/v1',
     version: 1,
+    selectedReceiver: 'account-copy/v1',
     async readiness(tx, artifact, barrier) {
       return libraryBulkReceiptReadiness(tx as CommandTransaction, artifact, barrier);
     },

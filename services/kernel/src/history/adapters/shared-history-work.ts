@@ -1,3 +1,5 @@
+import { advanceDueAccountCopy } from './account-copy-work.ts';
+import { advanceHistoryAcknowledgement } from './shared-history.ts';
 import { pollHistoryWork } from './poll-work.ts';
 import type { WorkModule } from '../../work/registry.ts';
 import { verifyAgentIdentityRecoveryArtifactReadiness } from '../application/identity.ts';
@@ -49,6 +51,7 @@ export const sharedHistoryWorkModule: WorkModule = {
       name: 'library.entry.retention.purge',
       artifactType: 'command-receipt/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       async readiness() {
         return { ready: true };
       },
@@ -57,6 +60,7 @@ export const sharedHistoryWorkModule: WorkModule = {
       name: 'access.account.preferences',
       artifactType: 'command-receipt/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       async readiness() {
         return { ready: true };
       },
@@ -119,12 +123,22 @@ export const sharedHistoryWorkModule: WorkModule = {
         [digest, JSON.stringify(history.gaps())],
       );
       const generation = registration.rows[0]!.generation;
+      const copies = pollHistoryWork(async () => {
+        const due = await context.pool.query(
+          "SELECT FROM core.local_history_work WHERE receiver='account-copy' AND next_attempt<=now() LIMIT 1",
+        );
+        return due.rows.length > 0 && advanceDueAccountCopy(context.pool, history, context.clock);
+      }, 'shared_history_copy_retry');
+      const acknowledgement = pollHistoryWork(
+        () => advanceHistoryAcknowledgement(context.pool, history),
+        'shared_history_acknowledgement_retry',
+      );
       let contextHome = -1;
       let preferResource = true;
       // Only scheduling information stays in memory. Every pending occurrence remains in its native index on restart.
       const contextCursors = new Map<number, ContextRoleOccurrence>();
       const contextRetryAt = new Map<number, number>();
-      return pollHistoryWork(async () => {
+      const selection = pollHistoryWork(async () => {
         const candidate = await readNextPendingContextRoleHome(context.pool, contextHome);
         contextHome = candidate?.home ?? -1;
         let contextAdvanced = false;
@@ -154,7 +168,7 @@ export const sharedHistoryWorkModule: WorkModule = {
           `WITH reopened AS (UPDATE core.preference_history_job SET phase='scan',scan_partition=0,verify_partition=0,
                scan_type=NULL,scan_locator=NULL,gap=NULL,registry_digest=$1,registry_generation=$2,next_run=now()
                WHERE job_id=(SELECT job_id FROM core.preference_history_job
-                 WHERE registry_generation<$2 ORDER BY registry_generation,job_id LIMIT 1
+                 WHERE registry_generation<$2 AND acknowledged_at IS NULL ORDER BY registry_generation,job_id LIMIT 1
                  FOR UPDATE SKIP LOCKED) RETURNING 1)
                SELECT EXISTS (SELECT FROM reopened) AS reopened,
                  EXISTS (SELECT FROM core.local_history_work WHERE receiver='semantic-link' AND next_attempt <= now()) AS link_due,
@@ -177,6 +191,11 @@ export const sharedHistoryWorkModule: WorkModule = {
         });
         return contextAdvanced || rows[0]!.reopened || localAdvanced || selected !== null;
       }, 'shared_history_retry');
+      return {
+        async stop() {
+          await Promise.all([selection.stop(), copies.stop(), acknowledgement.stop()]);
+        },
+      };
     });
   },
 };

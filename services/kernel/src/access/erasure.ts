@@ -28,6 +28,7 @@ import resolveLate from './erasure-late-resolve.sql';
 import snapshotFrontier from './erasure-frontier-snapshot.sql';
 import deliverFrontier from './erasure-frontier-delivered.sql';
 import pendingLocator from './erasure-frontier-work.sql';
+import { lockSharedHistoryProof } from './erasure-history.ts';
 import { ERASURE_PARTICIPANTS } from './contract/erasure.ts';
 export { ERASURE_PARTICIPANTS, ERASURE_PARTICIPANT_VERSION } from './contract/erasure.ts';
 /** Owners register every effect that writes cross-partition erasure locators here. */
@@ -160,10 +161,7 @@ async function settle(
   return (Array.isArray(completed) ? completed.length > 0 : completed !== null) ? 'complete' : 'owners';
 }
 
-const accessIdentity = {
-  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
-  basis: { clientId: 'internal-access', requestedBy: null },
-} as const;
+const progressEvent = () => ({ type: 'com.rezics.access.erasure-progressed.v1', data: {} });
 
 /** Internal platform work, called only after the owner's final purge transaction commits.
  * The acknowledgement itself is the permanent idempotency record, independent of receipts and DBOS history.
@@ -188,7 +186,7 @@ export async function acknowledgeErasure(
       partition: partitionOf(route),
       clock: deps.clock,
       ...(deps.deadline === undefined ? {} : { deadline: deps.deadline }),
-      ...(participant === 'shared-history' ? { maintenance: true as const } : accessIdentity),
+      maintenance: true,
     },
     async (tx, { time }) => {
       const key = { route, account_id: accountId };
@@ -197,24 +195,23 @@ export async function acknowledgeErasure(
       if (retained.some((entry) => new Date(entry.expiresAt).getTime() <= new Date(record.at).getTime()))
         throw new LifecycleDeniedError();
       if (participant === 'shared-history') {
-        const proof = await tx.query(
-          `SELECT j.applicable FROM core.preference_history_job j
-          JOIN core.history_registry r ON r.singleton AND r.digest=j.registry_digest AND r.gaps='[]'::jsonb
-          WHERE j.account_route=$1 AND j.account_id=$2 AND j.barrier_id=$2 AND j.phase='complete'
-            AND j.barrier_version=$3 AND j.barrier_at=$4 AND j.partition_no=$5 FOR SHARE OF j,r`,
-          [route, accountId, record.version, record.at, partitionOf(route)],
+        const proof = await lockSharedHistoryProof(
+          tx,
+          {
+            accountId,
+            accountRoute: route,
+            version: record.version,
+            at: record.at,
+          },
+          'complete',
         );
-        const current = await tx.query<{ closure: unknown | null }>(
-          'SELECT access.lock_current_auth_receiving_closure($1,$2,$3,$4) AS closure',
-          [route, accountId, record.version, record.at],
-        );
-        if (
-          !current.rows[0]?.closure ||
-          !proof.rows.length ||
-          retained.length ||
-          outcome !== (proof.rows[0].applicable ? 'erased' : 'none')
-        )
+        if (proof.state !== 'complete' || retained.length || outcome !== proof.outcome)
           throw new SharedHistoryIncompleteError();
+        await tx.query(
+          `UPDATE core.preference_history_job SET acknowledged_at=statement_timestamp()
+            WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND acknowledged_at IS NULL`,
+          [route, accountId],
+        );
       }
       await deps.verify?.(tx);
       const rows = await acknowledge.run(tx, { ...key, participant, outcome, retained: jsonParameter(retained) });
@@ -229,7 +226,7 @@ export async function acknowledgeErasure(
         events:
           participant === 'shared-history'
             ? [{ type: 'com.rezics.history.erasure-acknowledged.v1', data: { version: record.version, outcome } }]
-            : [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+            : [progressEvent()],
       };
     },
   );
@@ -248,7 +245,7 @@ export async function resolveRetention(
     {
       partition: partitionOf(route),
       clock: deps.clock,
-      ...accessIdentity,
+      maintenance: true,
     },
     async (tx, { time }) => {
       const rows = await resolve.run(tx, {
@@ -264,7 +261,7 @@ export async function resolveRetention(
       if (!row.changed) return noEffect(value);
       return {
         value,
-        events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+        events: [progressEvent()],
       };
     },
   );
@@ -313,12 +310,12 @@ export async function readErasureStatus(client: AccessClient, accountId: string)
     }),
   );
   return {
-    state: row.completedAt === null ? 'pending' : outstanding ? 'retention-outstanding' : 'complete',
+    state: row.completedAt === null || row.lateItems ? 'pending' : outstanding ? 'retention-outstanding' : 'complete',
     version: row.version,
     at: new Date(row.at).toISOString(),
     participants: recorded,
     outstanding: { lateItems: row.lateItems, effectsFrontier },
-    completedAt: row.completedAt === null ? null : new Date(row.completedAt).toISOString(),
+    completedAt: row.completedAt === null || row.lateItems ? null : new Date(row.completedAt).toISOString(),
   };
 }
 
@@ -352,7 +349,7 @@ export async function resolveLateErasureItem(deps: { pool: Pool; clock?: () => D
     {
       partition: partitionOf(key.route),
       clock: deps.clock,
-      ...accessIdentity,
+      maintenance: true,
     },
     async (tx, { time }) => {
       // Exact account/item predicates remain indexed before fresh participant tables have planner statistics.
@@ -368,13 +365,7 @@ export async function resolveLateErasureItem(deps: { pool: Pool; clock?: () => D
         await settle(tx, key, record.version, record.workflowUntil, authoritativeTimeValue(time));
       return {
         value: input,
-        events: [
-          {
-            type: 'com.rezics.access.account-updated.v1',
-            subject: input.accountId,
-            data: { accountId: input.accountId },
-          },
-        ],
+        events: [progressEvent()],
       };
     },
   );
@@ -392,12 +383,16 @@ async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accou
     {
       partition: partitionOf(key.route),
       clock: deps.clock,
-      ...accessIdentity,
+      maintenance: true,
     },
     async (tx, { time }) => {
       const record = await lock.run(tx, key);
       if (!record) throw new LifecycleDeniedError();
-      if (record.completedAt !== null) return noEffect('complete' as const);
+      if (record.completedAt !== null) {
+        const observed = await status.run(tx, key);
+        if (!observed) throw new LifecycleDeniedError();
+        return noEffect(observed.lateItems ? ('owners' as const) : ('complete' as const));
+      }
       let changed = false;
       if (record.frontier === null) {
         await snapshotFrontier.run(tx, key);
@@ -411,7 +406,7 @@ async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accou
       if (!changed && state !== 'complete') return noEffect(state);
       return {
         value: state,
-        events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+        events: [progressEvent()],
       };
     },
   );

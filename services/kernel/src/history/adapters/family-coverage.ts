@@ -55,7 +55,7 @@ export async function installHistoryFamilyDefinitions(
 }
 
 type Step = { progress: HistoryFamilyProgress; checkpointed: boolean };
-const needsReceivingCommand = Symbol('family receiving command');
+type ReceivingCommand = Readonly<{ partition: number }>;
 
 /** Owner input is native enrollment, not a callback: every current/former producer, each
  * configured physical home, original erasure root, source cut/version, and a sealed role prefix.
@@ -65,28 +65,28 @@ export async function advanceHistoryFamilyCoverage(
   barrier: HistoryBarrier,
   family: HistoryProducerFamily,
 ): Promise<HistoryFamilyProgress> {
-  const first = await withConnection<HistoryFamilyProgress | typeof needsReceivingCommand>(deps.pool, async (tx) => {
+  const first = await withConnection<HistoryFamilyProgress | ReceivingCommand>(deps.pool, async (tx) => {
     await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
     try {
       await tx.query("SET LOCAL statement_timeout='2s'");
       await tx.query("SET LOCAL lock_timeout='200ms'");
       const next = await advanceLocked(tx, barrier, family);
-      await tx.query(next === needsReceivingCommand ? 'ROLLBACK' : 'COMMIT');
-      return next === needsReceivingCommand ? next : next.progress;
+      await tx.query('partition' in next ? 'ROLLBACK' : 'COMMIT');
+      return 'partition' in next ? next : next.progress;
     } catch (error) {
       await tx.query('ROLLBACK');
       throw error;
     }
   });
-  if (first !== needsReceivingCommand) return first;
+  if (!('partition' in first)) return first;
   // A plain cursor cannot authorize receiving. Release it before admission
   // and reread the root, fence, inventory, current page and custody together.
   const result = await runCommand(
     deps.pool,
-    { maintenance: true, partition: partitionOf(barrier.accountRoute), deadline: Date.now() + 2_000 },
+    { maintenance: true, partition: first.partition, deadline: Date.now() + 2_000 },
     async (tx) => {
       const next = await advanceLocked(tx, barrier, family);
-      if (next === needsReceivingCommand) throw new TypeError('History receiving command unavailable');
+      if ('partition' in next) throw new TypeError('History receiving command unavailable');
       if (!next.checkpointed) return noEffect(next.progress);
       // A receiving watch or a pending checkpoint is a durable change, even
       // when the caller has no account payload to disclose.
@@ -100,7 +100,7 @@ async function advanceLocked(
   tx: CommandTransaction,
   barrier: HistoryBarrier,
   family: HistoryProducerFamily,
-): Promise<Step | typeof needsReceivingCommand> {
+): Promise<Step | ReceivingCommand> {
   const domain = (
     await tx.query<{ generation: string }>(
       'SELECT generation FROM core.history_family_domain WHERE singleton FOR SHARE',
@@ -176,7 +176,7 @@ async function advanceLocked(
   } else if (job.phase === 'pending') answer = { state: 'pending', gap: job.gap! };
   else {
     const next = await segment(tx, barrier, family, definition, job);
-    if (next === needsReceivingCommand) return next;
+    if ('partition' in next) return next;
     answer = next;
   }
   // Our own seal changes have the same native invalidation as any other writer. Only this
@@ -201,7 +201,7 @@ async function segment(
   family: HistoryProducerFamily,
   definition: { digest: string; sources: HistoryFamilySource[] },
   job: Progress,
-): Promise<HistoryFamilyProgress | typeof needsReceivingCommand> {
+): Promise<HistoryFamilyProgress | ReceivingCommand> {
   const key = [family, barrier.accountRoute, barrier.accountId];
   const home = (
     await tx.query<{ partition_no: number; epoch: number; write_state: string }>(
@@ -273,8 +273,8 @@ async function segment(
       ],
     )
   ).rows;
-  if (page.length && home.partition_no === partitionOf(barrier.accountRoute) && !hasLiveCommandTransaction(tx))
-    return needsReceivingCommand;
+  if (page.length && !hasLiveCommandTransaction(tx)) return { partition: home.partition_no };
+  let applicable = false;
   for (const row of page) {
     const locator = decodeLocator(row.artifact_type, row.locator);
     const producer =
@@ -310,6 +310,7 @@ async function segment(
       if (foreign.length === 1) continue;
       return { state: 'pending', gap: `${family}:${row.artifact_type}:native-producer-unresolved` };
     }
+    applicable = true;
     const roles = (
       await tx.query<{ account_route: number; account_id: string; roles: number }>(
         `SELECT account_route,account_id,roles FROM core.history_locator WHERE partition_no=$1 AND artifact_type=$2 AND locator=$3
@@ -334,15 +335,15 @@ async function segment(
   const last = page.at(-1);
   if (last && page.length === HISTORY_FAMILY_PAGE) {
     await tx.query(
-      `UPDATE core.history_family_coverage SET current_partition=$4,artifact_type=$5,locator=$6
+      `UPDATE core.history_family_coverage SET current_partition=$4,artifact_type=$5,locator=$6,applicable=applicable OR $7
        WHERE family=$1 AND account_route=$2 AND account_id=$3`,
-      [...key, home.partition_no, last.artifact_type, last.locator],
+      [...key, home.partition_no, last.artifact_type, last.locator, applicable],
     );
   } else {
     await tx.query(
-      `UPDATE core.history_family_coverage SET partition_cursor=$4,current_partition=NULL,artifact_type=NULL,locator=NULL
+      `UPDATE core.history_family_coverage SET partition_cursor=$4,current_partition=NULL,artifact_type=NULL,locator=NULL,applicable=applicable OR $5
        WHERE family=$1 AND account_route=$2 AND account_id=$3`,
-      [...key, home.partition_no],
+      [...key, home.partition_no, applicable],
     );
   }
   return { state: 'more' };

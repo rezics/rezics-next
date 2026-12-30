@@ -24,7 +24,7 @@ export type HistoryReceivingReceipt = { readonly [receivingReceipt]: true };
 
 export type HistoryOwnerCoverageResult =
   | Readonly<{ state: 'pending'; gaps: readonly string[] }>
-  | Readonly<{ state: 'complete'; coverage: HistoryOwnerCoverage }>;
+  | Readonly<{ state: 'complete'; coverage: HistoryOwnerCoverage; applicable: boolean }>;
 
 export type ZoneHistoryConsumerObservation =
   | Readonly<{ state: 'pending'; gap: string }>

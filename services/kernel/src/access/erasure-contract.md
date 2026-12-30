@@ -118,8 +118,15 @@ Every listed owner registers an effect, including an owner with no per-account d
 has committed, the owner calls `acknowledgeErasure({ pool }, { accountId, participant, outcome })` in a separate
 command transaction in the account's partition: `erased` attests to actual cleanup and `none` attests that no data
 applies. This mechanical work runs as the platform and restores no initiator. Shared history emits
-`com.rezics.history.erasure-acknowledged.v1` with the protocol version and outcome. Other participants emit the
-existing `account-updated` event. Dispatch success is not completion.
+`com.rezics.history.erasure-acknowledged.v1` with the protocol version and outcome. Other participants, resolutions and coordinator progress emit only
+`com.rezics.access.erasure-progressed.v1` with an empty body. Emitting an account identifier at this step
+would create a fresh copy after custody closure.
+
+When Platform enrolls Main, the first completion also requires the same version and original timestamp in the
+Main receipt, the eight Main business owners, both shared-history proofs, Platform Access and Platform Auth.
+Local business rows cannot stand in for a missing delivery. An unresolved late item at either site makes the
+managed status pending and hides the completion timestamp until the item is resolved. The original completion
+timestamp remains immutable.
 
 Only `erased` may name optional `retained` exceptions, at most 16, each with `store`, `fields`, `purpose` and
 `expiresAt: Date`. A store is one identifier or two identifiers separated by one dot; each component matches

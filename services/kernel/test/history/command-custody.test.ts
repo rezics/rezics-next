@@ -13,14 +13,12 @@ import { receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { decodeLocator } from '../../src/history/contract/locator.ts';
 import { ACCOUNT_ROLE_BITS as R } from '../../src/history/contract/contracts.ts';
 import { COMMAND_HISTORY_COVERAGE, declareCommandHistory } from '../../src/history/adapters/record.ts';
-import { advancePreferenceHistory } from '../../src/history/adapters/receipt.ts';
+import { accountCopyFixture } from './account-copy-fixture.ts';
 import { guardHistoryAccounts, sealHistoryAccount } from '../../src/history/adapters/gates.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { problemResponse } from '../../src/http/problem.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
-import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { projectBatch } from '../../src/events/log.ts';
 import { deletePersona } from '../support/account-deletion.ts';
@@ -37,16 +35,12 @@ import {
 import { HistorySealedError } from '../../src/history/contract/errors.ts';
 
 let f: CustodyFixture;
-let work: Awaited<ReturnType<typeof composeWork>>;
+let work: Awaited<ReturnType<typeof accountCopyFixture>>;
 let client: Awaited<ReturnType<typeof createWorkClient>>;
 beforeAll(async () => {
   f = await custodyFixture();
   client = await createWorkClient(f.db.url);
-  const module = KERNEL_WORK_MODULES.find(({ name }) => name === 'preference_history');
-  expect(module).toBeDefined();
-  // Select the actual default registration; unrelated services need unrelated configuration.
-  work = await composeWork([module!], { pool: f.db.pool, client, databaseUrl: f.db.url });
-  await work.launch();
+  work = await accountCopyFixture(f, client);
 }, 180_000);
 afterAll(async () => {
   try {
@@ -74,6 +68,7 @@ async function locators(accountId: string) {
 }
 const deliveries = new Map<string, readonly Envelope[]>();
 async function driveDefault(accountId: string, crash = false) {
+  let eventId = '';
   let jobId = '';
   const result = await projectBatch(f.db.pool, {
     partition: partitionOf(routeOf(accountId)!),
@@ -86,7 +81,7 @@ async function driveDefault(accountId: string, crash = false) {
             event.type === 'com.rezics.access.account-tombstoned.v1' &&
             (event.data as { accountId: string }).accountId === accountId
           )
-            jobId = event.id;
+            eventId = event.id;
       const db = await f.db.pool.connect();
       try {
         await db.query('BEGIN');
@@ -99,35 +94,39 @@ async function driveDefault(accountId: string, crash = false) {
         db.release();
       }
       deliveries.set(accountId, envelopes);
-      if (crash) {
-        const jobs = await f.db.admin.query('SELECT job_id FROM core.preference_history_job WHERE job_id=$1', [jobId]);
-        expect(jobs.rows).toHaveLength(1);
-        await f.db.admin.query(`CREATE FUNCTION core.custody_crash_cut() RETURNS trigger LANGUAGE plpgsql AS $$
-          BEGIN RAISE EXCEPTION 'custody-crash-cut'; END $$`);
-        await f.db.admin.query(`CREATE TRIGGER custody_crash_cut BEFORE UPDATE OF state ON core.history_locator
-          FOR EACH ROW WHEN (NEW.state='minimized') EXECUTE FUNCTION core.custody_crash_cut()`);
-        try {
-          await expect(advancePreferenceHistory(f.db.pool, jobId)).rejects.toThrow('custody-crash-cut');
-          const cut = await locators(accountId);
-          expect(cut.every((row) => row.state === 'pending')).toBe(true);
-          const source = await f.db.admin.query(
-            `SELECT response,payload_state FROM core.receipt
-            WHERE partition_no=$1 AND principal_id=$2 AND command_kind=$3`,
-            [partitionOf(routeOf(accountId)!), accountId, kind],
-          );
-          expect(source.rows.every((row) => row.payload_state === 'present' && row.response !== null)).toBe(true);
-        } finally {
-          await f.db.admin.query('DROP TRIGGER custody_crash_cut ON core.history_locator');
-          await f.db.admin.query('DROP FUNCTION core.custody_crash_cut()');
-        }
-      }
-      await work.effects.enqueue(envelopes);
     },
   });
   expect(result.status).toBe('read');
+  jobId = await work.admitted(accountId, partitionOf(routeOf(accountId)!));
+  expect(eventId).not.toBe('');
+  expect(jobId).not.toBe(eventId);
+  expect(await work.select()).toEqual({ state: 'more', gap: null });
+  if (crash) {
+    await f.db.admin.query(`CREATE FUNCTION core.custody_crash_cut() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'custody-crash-cut'; END $$`);
+    await f.db.admin.query(`CREATE TRIGGER custody_crash_cut BEFORE UPDATE OF state ON core.history_locator
+          FOR EACH ROW WHEN (NEW.state='minimized') EXECUTE FUNCTION core.custody_crash_cut()`);
+    try {
+      await expect(work.receive()).rejects.toThrow('custody-crash-cut');
+      const cut = await locators(accountId);
+      expect(cut.every((row) => row.state === 'pending')).toBe(true);
+      const source = await f.db.admin.query(
+        `SELECT response,payload_state FROM core.receipt
+            WHERE partition_no=$1 AND principal_id=$2 AND command_kind=$3`,
+        [partitionOf(routeOf(accountId)!), accountId, kind],
+      );
+      expect(source.rows.every((row) => row.payload_state === 'present' && row.response !== null)).toBe(true);
+    } finally {
+      await f.db.admin.query('DROP TRIGGER custody_crash_cut ON core.history_locator');
+      await f.db.admin.query('DROP FUNCTION core.custody_crash_cut()');
+    }
+  }
+  await f.db.admin.query('UPDATE core.local_history_work SET next_attempt=now() WHERE job_id=$1', [jobId]);
+  expect(await work.receive()).toBe(true);
+  expect(await work.select()).toEqual({ state: 'more', gap: null });
+  expect(await work.receive()).toBe(true);
   expect(jobId).not.toBe('');
-  const handle = await client.retrieveWorkflow(jobId);
-  expect(await handle.getResult()).toBe('covered-pending');
+  expect(await work.receive()).toBe(false);
   return jobId;
 }
 
@@ -553,9 +552,25 @@ test('ordinary account deletion drives the default registered receipt minimizer;
       .filter((row) => row.artifact_type === 'outbox-event/v1')
       .every((row) => row.state === 'pending'),
   ).toBe(true);
-  expect(await advancePreferenceHistory(f.db.pool, jobId)).toBe('covered-pending');
-  await work.effects.enqueue(deliveries.get(subject.accountId)!);
-  expect(await (await client.retrieveWorkflow(jobId)).getResult()).toBe('covered-pending');
+  const replay = await f.db.pool.connect();
+  try {
+    await replay.query('BEGIN');
+    await work.effects.admit!(replay, deliveries.get(subject.accountId)!);
+    await replay.query('COMMIT');
+  } catch (error) {
+    await replay.query('ROLLBACK');
+    throw error;
+  } finally {
+    replay.release();
+  }
+  expect(
+    (
+      await f.db.admin.query(
+        'SELECT job_id FROM core.preference_history_job WHERE account_route=$1 AND account_id=$2',
+        [routeOf(subject.accountId), subject.accountId],
+      )
+    ).rows,
+  ).toEqual([{ job_id: jobId }]);
   expect((await f.stored(principal, 'living-reader', p)).response).toBeNull();
   const ctx = await f.context(principal, p);
   const completion = await runCommand(
@@ -601,9 +616,10 @@ test('ordinary account deletion drives the default registered receipt minimizer;
   const status = await readErasureStatus(f.db.admin, subject.accountId);
   expect(status!.participants['shared-history']!.outcome).toBe('pending');
   const progress = await f.db.admin.query(
-    'SELECT state,proof FROM core.history_progress WHERE account_route=$1 AND account_id=$2',
-    [routeOf(subject.accountId), subject.accountId],
+    'SELECT state,proof FROM core.history_progress WHERE account_route=$1 AND account_id=$2 AND partition_no=$3',
+    [routeOf(subject.accountId), subject.accountId, p],
   );
+  expect(progress.rows).toHaveLength(1);
   expect(progress.rows.every((row) => row.state === 'pending' && row.proof === null)).toBe(true);
 }, 180_000);
 

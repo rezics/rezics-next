@@ -3,11 +3,9 @@ import { assertGrowthAccessPaths, checkGrowth } from '../support/growth.ts';
 import { custodyFixture, scope, type CustodyFixture } from './command-custody-fixture.ts';
 import { encodeLocator, decodeLocator } from '../../src/history/contract/locator.ts';
 import { partitionOf, routeOf, newId } from '../../src/route/route.ts';
-import { advancePreferenceHistory } from '../../src/history/adapters/receipt.ts';
+import { accountCopyFixture } from './account-copy-fixture.ts';
 import { CommandResultErasedError } from '../../src/command/command.ts';
 import { deletePersona } from '../support/account-deletion.ts';
-import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
-import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { projectBatch } from '../../src/events/log.ts';
 
@@ -15,23 +13,19 @@ let f: CustodyFixture;
 let actor: Awaited<ReturnType<CustodyFixture['auth']['person']>>;
 let subject: Awaited<ReturnType<CustodyFixture['auth']['person']>>;
 let unrelated: string;
-let work: Awaited<ReturnType<typeof composeWork>>;
+let work: Awaited<ReturnType<typeof accountCopyFixture>>;
 let client: Awaited<ReturnType<typeof createWorkClient>>;
-let jobId = '';
+
 let partition: number;
 const keys = new Map<string, string>();
 beforeAll(async () => {
   f = await custodyFixture();
   actor = await f.auth.person('custody-growth-actor');
   subject = await f.auth.person('custody-growth-subject');
-  partition = partitionOf(routeOf(subject.accountId)!);
+  partition = 0;
   unrelated = newId(routeOf(subject.accountId)!);
   client = await createWorkClient(f.db.url);
-  work = await composeWork([KERNEL_WORK_MODULES.find(({ name }) => name === 'preference_history')!], {
-    pool: f.db.pool,
-    client,
-    databaseUrl: f.db.url,
-  });
+  work = await accountCopyFixture(f, client);
   // Register the default admission but do not dispatch: measured units drive its actual step.
   for (let i = 0; i < 128; i++) {
     const key = `growth-minimize-${i}`;
@@ -46,7 +40,7 @@ beforeAll(async () => {
   });
   await deletePersona({ pool: f.db.pool, auth: f.auth }, subject);
   await projectBatch(f.db.pool, {
-    partition,
+    partition: partitionOf(routeOf(subject.accountId)!),
     consumer: 'custody_growth',
     envelopes: 64,
     async apply(envelopes) {
@@ -55,13 +49,6 @@ beforeAll(async () => {
         await db.query('BEGIN');
         await work.effects.admit!(db, envelopes);
         await db.query('COMMIT');
-        for (const envelope of envelopes)
-          for (const event of envelope.events)
-            if (
-              event.type === 'com.rezics.access.account-tombstoned.v1' &&
-              (event.data as { accountId: string }).accountId === subject.accountId
-            )
-              jobId = event.id;
       } catch (error) {
         await db.query('ROLLBACK');
         throw error;
@@ -70,7 +57,7 @@ beforeAll(async () => {
       }
     },
   });
-  expect(jobId).not.toBe('');
+  await work.admitted(subject.accountId, partition);
 }, 180_000);
 afterAll(async () => {
   try {
@@ -141,7 +128,8 @@ test('custody success, denial, empty, rollback, replay, exact minimization and r
     const token = `rk1.${locator.keyVersion}.${Buffer.from(locator.keyToken, 'hex').toString('base64url')}`;
     raw = keys.get(token) ?? '';
     if (!raw) {
-      expect(await advancePreferenceHistory(f.db.pool, jobId)).toBe('more');
+      expect(await work.select()).toEqual({ state: 'more', gap: null });
+      expect(await work.receive()).toBe(true);
       await prepare();
     }
   };
@@ -196,7 +184,8 @@ test('custody success, denial, empty, rollback, replay, exact minimization and r
         ),
       ).rejects.toThrow('growth-rollback');
       expect((await f.preferences.setPreferences(await f.context(actor), replayInput)).replayed).toBe(true);
-      expect(await advancePreferenceHistory(f.db.pool, jobId)).toBe('more');
+      expect(await work.select()).toEqual({ state: 'more', gap: null });
+      expect(await work.receive()).toBe(true);
       // The production step opens a new connection and reloads its native cursor for every unit.
       await expect(f.command(actor, raw, scope(subject), undefined, partition)).rejects.toBeInstanceOf(
         CommandResultErasedError,
@@ -227,7 +216,8 @@ test('custody success, denial, empty, rollback, replay, exact minimization and r
         ),
       ).rejects.toThrow();
       await f.preferences.setPreferences(await f.context(actor), replayInput);
-      await advancePreferenceHistory(f.db.pool, jobId);
+      expect(await work.select()).toEqual({ state: 'more', gap: null });
+      expect(await work.receive()).toBe(true);
       await expect(f.command(actor, raw, scope(subject), undefined, partition)).rejects.toBeInstanceOf(
         CommandResultErasedError,
       );

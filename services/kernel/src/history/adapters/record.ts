@@ -109,7 +109,7 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
   ]),
   complete: false,
 });
-type Declaration = CommandHistoryScopes & { kind: CommandHistoryKind; partition: number };
+type Declaration = CommandHistoryScopes & { kind: CommandHistoryKind | undefined; partition: number };
 const declarations = new WeakMap<CommandTransaction, Declaration>();
 
 /** Native owners declare subjects/related parties before their first write. Automatic identity
@@ -144,6 +144,25 @@ export async function declareCommandHistory(
   declarations.set(tx, { kind, partition: command.partition, response, events });
 }
 
+/** A verified native command can emit outbox copies without producing a command receipt. */
+export async function declareEventHistory(tx: CommandTransaction, events: readonly HistoryScope[]): Promise<void> {
+  const command = currentCommand(tx);
+  const identity = boundCommandHistoryEvidence(tx);
+  if (!identity?.length || declarations.has(tx) || !events.length || events.length > 1000)
+    throw new TypeError('Invalid event-only history declaration');
+  const scopes = events.map((scope) =>
+    unionHistoryScope('outbox-event/v1', validateScope('outbox-event/v1', scope).accounts, identity),
+  );
+  const roles = unionHistoryScope('outbox-event/v1', ...scopes.map((scope) => scope.accounts));
+  await guardHistoryAccounts(tx, command.partition, roles.accounts);
+  declarations.set(tx, {
+    kind: undefined,
+    partition: command.partition,
+    response: { artifactType: 'command-receipt/v1', accounts: [] },
+    events: scopes,
+  });
+}
+
 export function validateCommandHistoryScope(
   tx: CommandTransaction,
   kind: string | undefined,
@@ -168,6 +187,8 @@ export function validateCommandHistoryScope(
   if (!declaration && (kind === undefined || !commandKinds().has(kind))) return;
   if (!declaration || declaration.kind !== kind || declaration.events.length !== events.length)
     throw new TypeError('Missing or mismatched command history declaration');
+  if (declaration.kind === undefined && (commandRecordSources(tx).length || hasCommandRecordSourceSet(tx)))
+    throw new TypeError('Record source serialization requires a command receipt');
   for (const event of events) classifyEvent(event.type);
 }
 
@@ -183,7 +204,7 @@ export function validateCommandHistory(
   if (!declaration && (kind === undefined || !commandKinds().has(kind))) return;
   if (!declaration || declaration.kind !== kind || declaration.events.length !== events.length)
     throw new TypeError('Missing or mismatched command history declaration');
-  for (const [index, payload] of [response, ...events].entries()) {
+  for (const [index, payload] of [kind === undefined ? null : response, ...events].entries()) {
     const json = JSON.stringify(payload);
     if (json === undefined || Buffer.byteLength(json) > MAX_HISTORY_PAYLOAD_BYTES) {
       if (index === 0 && json !== undefined) throw new HistoryReceiptTooLargeError();
@@ -196,15 +217,36 @@ export function validateCommandHistory(
  * installation must confirm its predicted position before COMMIT. */
 export async function recordCommandHistory(
   tx: CommandTransaction,
-  input: {
-    principal: { kind: 'account' | 'anonymous'; id: string };
-    kind: string;
-    storageKey: string;
-    position: bigint;
-  },
+  input:
+    | { position: bigint }
+    | {
+        principal: { kind: 'account' | 'anonymous'; id: string };
+        kind: string;
+        storageKey: string;
+        position: bigint;
+      },
 ): Promise<void> {
   const declaration = declarations.get(tx);
   if (!declaration) return;
+  if (!('kind' in input)) {
+    if (declaration.kind !== undefined) throw new TypeError('Missing declared receipt coordinates');
+    for (const [eventSeq, scope] of declaration.events.entries()) {
+      const locator = encodeLocator({
+        artifactType: 'outbox-event/v1',
+        partitionNo: declaration.partition,
+        position: input.position,
+        eventSeq,
+      });
+      await insert.run(tx, {
+        partition_no: declaration.partition,
+        artifact_type: scope.artifactType,
+        locator: Buffer.from(locator),
+        accounts: jsonParameter(scope.accounts),
+      });
+    }
+    return;
+  }
+  if (declaration.kind !== input.kind) throw new TypeError('History receipt kind changed');
   // Consume the actual receipt codec's persisted rk1 representation; never derive a second HMAC.
   const [namespace, version, mac] = input.storageKey.split('.');
   const token = Buffer.from(mac ?? '', 'base64url');

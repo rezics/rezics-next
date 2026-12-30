@@ -47,6 +47,7 @@ export function registerWatchHistoryConsumers({ history }: { history: HistoryReg
       name,
       artifactType: 'command-receipt/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       async readiness(_tx, artifact, barrier) {
         if (
           artifact.locator.artifactType !== 'command-receipt/v1' ||
@@ -65,6 +66,7 @@ export function registerWatchHistoryConsumers({ history }: { history: HistoryReg
       name,
       artifactType: 'outbox-event/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       async readiness(_tx, artifact, barrier) {
         if (artifact.locator.artifactType !== 'outbox-event/v1' || !exactOwnerAssociation(artifact, barrier))
           return { ready: false, gap: 'content-watch-owner-association-unavailable' };
@@ -152,6 +154,7 @@ function registerOwnerOnlyChange(
       name: command,
       artifactType: 'command-receipt/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       async readiness(_tx, artifact, barrier) {
         const { locator } = artifact;
         return locator.artifactType === 'command-receipt/v1' &&
@@ -168,6 +171,7 @@ function registerOwnerOnlyChange(
     name: event,
     artifactType: 'outbox-event/v1',
     version: 1,
+    selectedReceiver: 'account-copy/v1',
     async readiness(_tx, artifact, barrier) {
       return artifact.locator.artifactType === 'outbox-event/v1' && exactOwnerAssociation(artifact, barrier)
         ? { ready: true }
