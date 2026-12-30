@@ -1,5 +1,5 @@
 import { fullDateTime } from '@rezics/ui/relative-time';
-import { DocumentBody } from '../document-body';
+import { LocalizedDocumentBody } from '../editor/localized-document-body';
 import { getLocale } from '../paraglide/runtime.js';
 import type { DeviceDraft } from './device-draft';
 import { deviceDraftCopy } from './device-draft-copy';
@@ -27,10 +27,7 @@ export function DeviceDraftVersions({
       <div className="my-3 grid gap-4 md:grid-cols-2">
         {versions.map(([kind, version]) =>
           version ? (
-            <section
-              key={kind}
-              className="min-w-0 space-y-2 border-t border-border pt-3 [overflow-wrap:anywhere]"
-            >
+            <section key={kind} className="min-w-0 space-y-2 border-t border-border pt-3 [overflow-wrap:anywhere]">
               <h4 className="font-semibold">{copy[kind]}</h4>
               <p dir="auto">{version.title}</p>
               {'savedAt' in version ? (
@@ -42,7 +39,7 @@ export function DeviceDraftVersions({
                   {fullDateTime(version.savedAt, locale)}
                 </time>
               ) : null}
-              <DocumentBody locale={locale} document={version.body} />
+              <LocalizedDocumentBody locale={locale} document={version.body} />
             </section>
           ) : null,
         )}
