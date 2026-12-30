@@ -1,8 +1,4 @@
-import {
-  collectionIntroductionSchema,
-  collectionIntroductionPatchSchema,
-  type CollectionPostCheck,
-} from './collection-introduction.ts';
+import { collectionIntroductionSchemas, type CollectionPostCheck } from './collection-introduction.ts';
 import { canManageUnavailable } from './member-presentation.ts';
 import { readableMemberTargets } from './member-target.ts';
 import { destinationSchema, planSchema, presentedDestinationSchema, previewPlan } from './collection-destinations.ts';
@@ -328,7 +324,7 @@ function collectionDetailSchema() {
       favoritesSchema(),
       embedded(collectionSchema(), {
         ...curatorFields,
-        introduction: t.Optional(collectionIntroductionSchema),
+        introduction: t.Optional(collectionIntroductionSchemas().detail),
         readNext: t.Optional(t.Literal(true)),
         reading: t.Optional(readingSchema),
         copiedFrom: t.Optional(
@@ -1544,7 +1540,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               revision: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
               title: t.Optional(t.String()),
               description: t.Optional(nullableString),
-              introduction: t.Optional(collectionIntroductionPatchSchema),
+              introduction: t.Optional(collectionIntroductionSchemas().patch),
               visibility: t.Optional(visibility),
               capabilities: t.Optional(capabilitySchema()),
               presentationKind: t.Optional(nullableString),

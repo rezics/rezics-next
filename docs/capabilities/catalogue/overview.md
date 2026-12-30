@@ -7,27 +7,23 @@ description, the exact edition or a source without losing their place.
 
 ## Reading-first Overview
 
-Show what the subject is, why it matters and what the visitor can do. Use a single title, admitted
-artwork, linked contributors and a few identifying facts. Omit a visible About heading before the synopsis.
-Offer an optional one-sentence Summary beside every title or name in the catalogue editor. Each language
-has its own `description` term of up to 250 characters. Select it independently of the title using the same
-language preferences. Show that sentence once with the identity, in its actual language, including when a
-longer Description or a selected About post exists. Omit a missing Summary. Keep language and version choices,
-spoiler controls and unavailable-document recovery with the longer passage.
-Expand long text in place. A short tag or credit list uses More and Less at its end. When the complete list
-needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
-classification, corrections, sources, activity history and private purchase records reachable from the page.
+Use one title, admitted artwork, linked contributors and identifying facts. Reserve the About heading
+for the article. Offer an optional one-sentence Summary beside each title or name in the editor.
+Select this localized `description` (up to 250 characters) independently using the title's language
+preferences. Show it once by the title in its actual language, even with a [Description or selected
+About post](text.md#long-introductions). Keep language, version, spoiler controls and recovery with the longer passage.
 
-When there are several panels, Overview comes first. Follow it with the available Contents, Works or
-Appearances view, Categories for works and the admitted Relations view. Reviews has its own address,
-linked from the score and review section.
-Keep the title and actions mounted across local tab changes. Each visited panel retains its reading position
-and controls. A background refresh leaves the last successful panel visible within the same visit. Retire
-private state when its subject, reader or context changes.
+Expand text in place. End short tag and credit lists with More and Less. For grouping, filtering or
+continuation, More opens the full view. Keep classification, corrections, sources, history and private
+purchase records reachable.
 
-Only offer actions with a real destination or an admitted command. Preserve facts and unrelated controls
-during a partial failure. Keep the retry with the affected section. Never create a play, install, streaming
-or purchase destination from the type alone.
+Order available panels as Overview, Contents, Works or Appearances, Categories for works, then Relations.
+Link the score and review section to Reviews. Keep title and actions mounted across tab changes. Preserve
+each panel's reading position and controls. Keep the last successful panel visible during a refresh in the
+same visit. Retire private state on subject, reader or context change.
+
+Require a real destination or admitted command, including for playback, installs and purchases. Keep
+unaffected facts and actions visible. Retry in the failed section.
 
 Use the area immediately below the tags for the work's extent and form. Put its first publication, release
 or broadcast date on the next line, preserving the precision of the source. Use a release's own date on
@@ -59,10 +55,6 @@ the name when available. Closing the list returns to the group. Omit an unavaila
 
 ### Arrange the first screen by Type
 
-The catalogue identifies the subject. The overview chooses where to place an action. The released Library
-profile, the exact rating question and the current reader's permissions still determine availability.
-A post uses its own reading and reply surface, including when it embeds a video.
-
 - **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
   column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
@@ -73,18 +65,9 @@ A post uses its own reading and reply surface, including when it embeds a video.
   Group [reading](books.md#read-a-literary-work), the Library state selector and progress shortcut together.
   Give Collections and personal rating separate rows at both widths. Keep edition and relation links with
   the bibliography.
-- **Video.** [Choose the form](create.md#create-a-video-work) for the video itself. Start a regular video with playback,
-  title, Like, Save and discussion. Expand the description for details, reviews and the transcript when
-  available. Save leads to collections and viewing records. More opens the personal rating on Global.
-  Load the rating question and private vote on demand and keep playback mounted during the edit.
-  A single current, selected `rezics:videoForm` of `standalone` gives a video essay or one-off special
-  prominent ratings and viewing status. Missing or conflicting forms keep the regular layout. Duration,
-  hosting site, playback availability and placement in another work's gallery do not choose the form.
-- **Film, television, web shows and animation.** Present production credits, release facts, synopsis and
-  admitted media with the work. A series and a season each have their own ratings, viewing status and
-  [episode list](screen.md#screen-episode-reader-cost). An individual episode leads with viewing,
-  nearby episodes and discussion. Label the link to its parent's ratings by the actual parent level.
-  Omit the link if the parent is ambiguous. Keep the parent score on the parent page.
+- **[Video](screen.md#watch-a-video).** Lead with playback and discussion. Feature ratings on standalone works.
+- **Film, television and animation.** Show credits, release, synopsis and media. Keep cast and the
+  [episode list](screen.md#watch-an-episode-and-choose-another) easy to scan.
 - **Games and visual novels.** Put the Summary under the title. Keep the cover, studio, score, Description, tags
   and publication facts in the narrow left column. Pair Library state with progress above Collections.
   Put the mixed gallery on the right, with playing and want-to-play counts in one strip directly beneath it.

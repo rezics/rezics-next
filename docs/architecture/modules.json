@@ -1783,9 +1783,7 @@
         "services/kernel/src/semantic/viewer-actions.ts",
         "services/kernel/src/semantic/context-lifecycle.ts",
         "services/kernel/src/semantic/contribution-authorization.ts",
-        "services/kernel/src/semantic/contribution-lifecycle.ts",
-        "services/kernel/src/semantic/contribution-lifecycle-read-locator.sql",
-        "services/kernel/src/semantic/trash-context-label.sql"
+        "services/kernel/src/semantic/contribution-lifecycle.ts"
       ]
     },
     {
