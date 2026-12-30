@@ -4,23 +4,24 @@ import { ListPageCheckbox, useListSelection } from '@rezics/ui/selectable-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
+import { ViewMenu } from '@rezics/ui/view-menu';
 import {
-  ArrowUpDown,
   ArrowUpFromLine,
   ChevronDown,
   ChevronUp,
-  CirclePlus,
-  Clipboard as Paste,
+  ClipboardPaste,
   Copy,
   Ellipsis,
   FolderPlus,
-  AlignJustify,
+  LayoutGrid,
+  List,
   ListChecks,
   ListX,
+  Pencil,
+  Plus,
   RotateCcw,
   Scissors,
-  Share,
-  TextCursorInput,
+  Share2,
   Trash2,
   X,
   type LucideIcon,
@@ -54,22 +55,22 @@ function intent({ label, icon: Icon, onSelect, disabled }: Command): MenuEntry {
 }
 
 function Divider() {
-  return <span aria-hidden className="mx-0.5 hidden h-8 w-px shrink-0 bg-border/70 md:block" />;
+  return <span aria-hidden className="mx-1 hidden h-5 w-px shrink-0 bg-border md:block" />;
 }
 
 function IconCommand({ label, icon: Icon, onSelect, disabled }: Command) {
   return (
     <Button
       type="button"
-      size="icon"
+      size="icon-sm"
       variant="ghost"
       title={label}
       aria-label={label}
       disabled={disabled}
       onClick={onSelect}
-      className="ui-control-sm min-h-9 w-10 rounded-md text-foreground/80 disabled:opacity-40 md:mx-0.5 md:h-9 [&_svg]:size-[18px] [&_svg]:stroke-[1.45] [&_svg_path:last-child]:stroke-sky-600 dark:[&_svg_path:last-child]:stroke-sky-400"
+      className="ui-touch-target"
     >
-      <Icon aria-hidden className={Icon === Scissors ? '-rotate-90 [&_circle]:stroke-sky-600' : undefined} />
+      <Icon aria-hidden />
     </Button>
   );
 }
@@ -198,11 +199,17 @@ export function FileList({
         shortcut: 'c',
       });
     if (editable || can('upload'))
-      commands.push({ label: m.drive_paste(), icon: Paste, disabled: !canPaste, onSelect: paste, shortcut: 'v' });
+      commands.push({
+        label: m.drive_paste(),
+        icon: ClipboardPaste,
+        disabled: !canPaste,
+        onSelect: paste,
+        shortcut: 'v',
+      });
     if (editable)
       commands.push({
         label: m.library_label_rename(),
-        icon: TextCursorInput,
+        icon: Pencil,
         disabled: selected.length !== 1,
         onSelect: () => setPanel({ op: 'rename', nodes: selected }),
         shortcut: 'F2',
@@ -211,7 +218,7 @@ export function FileList({
     if (can('share'))
       commands.push({
         label: m.thread_reading_share(),
-        icon: Share,
+        icon: Share2,
         disabled: !hasFiles,
         onSelect: () => setPanel({ op: 'share', nodes: selected }),
         secondary: true,
@@ -282,8 +289,6 @@ export function FileList({
     : clipboard
       ? (clipboard.mode === 'cut' ? m.drive_clipboard_move : m.drive_clipboard_copy)({ count: clipboard.nodes.length })
       : null;
-  const disclosure =
-    'min-h-9 rounded-md text-[13px] font-normal md:px-2.5 [&_span_svg]:size-[18px] [&_svg]:stroke-[1.5]';
   return (
     <div
       className="min-w-0 scroll-mt-(--shell-header-height) outline-none"
@@ -298,22 +303,14 @@ export function FileList({
         {picker.input}
         <ListToolbar
           label={m.library_column_actions()}
-          className="min-h-12 gap-x-0 border-y py-1 max-md:justify-between md:gap-x-1"
+          className="border-y py-1 max-md:justify-between max-md:gap-x-0 md:py-2 lg:gap-x-2"
           filters={
             <>
               {newEntries.length > 0 && (
                 <>
                   <Menu
                     title={m.drive_create()}
-                    trigger={
-                      <ToolbarButton
-                        label={m.drive_create()}
-                        icon={<CirclePlus />}
-                        disclosure
-                        compact
-                        className={disclosure}
-                      />
-                    }
+                    trigger={<ToolbarButton label={m.drive_create()} icon={<Plus />} disclosure compact />}
                     entries={newEntries}
                   />
                   <Divider />
@@ -334,14 +331,9 @@ export function FileList({
           }
           sort={
             <SortMenu
-              icon={<ArrowUpDown />}
               label={m.drive_sort()}
               triggerLabel={m.drive_sort()}
               compact
-              className={
-                disclosure +
-                ' [&_span_svg_path:last-child]:stroke-sky-600 dark:[&_span_svg_path:last-child]:stroke-sky-400'
-              }
               options={options}
               value={order.sort}
               onValueChange={(value) => sort({ sort: value, direction })}
@@ -355,29 +347,15 @@ export function FileList({
             />
           }
           view={
-            <Menu
-              title={m.library_view()}
-              trigger={
-                <ToolbarButton
-                  label={m.library_view()}
-                  icon={<AlignJustify />}
-                  disclosure
-                  compact
-                  className={disclosure}
-                />
-              }
-              entries={[
-                {
-                  type: 'radio',
-                  label: m.library_view(),
-                  value: grid ? 'grid' : 'list',
-                  options: [
-                    { value: 'list', label: m.library_layout_list() },
-                    { value: 'grid', label: m.library_layout_grid() },
-                  ],
-                  onValueChange: (value) => layout(value === 'grid'),
-                },
+            <ViewMenu<'list' | 'grid'>
+              label={m.library_view()}
+              value={grid ? 'grid' : 'list'}
+              options={[
+                { value: 'list', label: m.library_layout_list(), icon: <List /> },
+                { value: 'grid', label: m.library_layout_grid(), icon: <LayoutGrid /> },
               ]}
+              onValueChange={(value) => layout(value === 'grid')}
+              compact
             />
           }
           actions={
@@ -391,10 +369,10 @@ export function FileList({
                     aria-label={m.library_more()}
                     title={m.library_more()}
                     variant="ghost"
-                    size="icon"
-                    className="ui-control-sm min-h-9 w-10 rounded-md"
+                    size="icon-sm"
+                    className="ui-touch-target"
                   >
-                    <Ellipsis aria-hidden className="size-[18px]" />
+                    <Ellipsis aria-hidden />
                   </Button>
                 }
                 entries={more}
