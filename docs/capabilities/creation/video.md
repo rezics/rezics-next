@@ -52,6 +52,19 @@ to preview a moment. Open the chapter name or list icon to jump. Select the capt
 last subtitle track. Open **Playback settings** to change speed and choose among the available picture,
 audio and subtitle tracks. A browser that manages quality itself may offer only automatic playback.
 
+Select the active tool again to close it. T widens the picture under the header or expands a gallery.
+W fills the browser window. F toggles device fullscreen. Returning from fullscreen keeps the same cut
+and playback position.
+
+Open **Chapters** or **Transcript** to read beside the picture, or below it on a phone in portrait.
+When a subtitle track is available, search the transcript, select a line to seek or switch languages
+without changing captions. Scroll to read ahead, then jump back to the current line to follow playback.
+Copy the transcript or download TXT, SRT or VTT.
+
+Select **Take screenshot** for a PNG of the current frame where the browser permits it. Open **Screenshots**
+to revisit the moment, save individual images or download several as a ZIP. Save before changing
+source or closing the player. The gallery lives only in this playback session.
+
 On the standalone page, the bookmark captures a private time for [Continue watching](../../products/personal/progress.md#continue-watching-a-video).
 Open **Share or cite a moment** to adjust a separate time, copy a link or start a citation where available.
 

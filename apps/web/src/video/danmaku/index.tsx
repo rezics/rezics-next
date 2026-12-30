@@ -84,12 +84,19 @@ function useTrack({ playback }: VideoExtensionProps) {
 function Layer(props: VideoExtensionProps) {
   const track = useTrack(props);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const visible = usePlayer((state) => state.controlsVisible);
   const { size, density, area, enabled, opacity } = track?.preferences ?? {};
   const comments = track?.comments;
   useLayoutEffect(() => {
     if (!canvas.current || !enabled || !size || !density || !area || !comments) return;
-    return attachDanmaku(canvas.current, props.video, comments, { size, density, area });
-  }, [props.video, enabled, comments, size, density, area]);
+    const controls = visible
+      ? {
+          upper: Array.from(props.host.querySelectorAll<HTMLElement>(`.${styles.title}, .${styles.tools}`)),
+          center: props.host.querySelector<HTMLElement>(`.${styles.center} > button:nth-child(2)`),
+        }
+      : undefined;
+    return attachDanmaku(canvas.current, props.video, comments, { size, density, area }, controls);
+  }, [props.video, props.host, visible, enabled, comments, size, density, area]);
   return enabled ? (
     <canvas
       ref={canvas}
@@ -130,19 +137,23 @@ function DanmakuControls({
   const ready = !!draft.trim() && preferences.enabled && canSend;
   return (
     <>
-      <button
-        type="button"
-        className={styles.button}
-        data-active={preferences.enabled ? '' : undefined}
-        aria-label={labels.title}
-        aria-haspopup="dialog"
-        aria-expanded={open}
+      <PlayerPanel
         title={labels.title}
-        onClick={() => setOpen(true)}
+        host={host}
+        open={open}
+        onOpen={() => setOpen(true)}
+        onClose={() => setOpen(false)}
+        trigger={
+          <button
+            type="button"
+            className={styles.button}
+            data-active={preferences.enabled ? '' : undefined}
+            aria-label={labels.title}
+          >
+            <Icon aria-hidden />
+          </button>
+        }
       >
-        <Icon aria-hidden />
-      </button>
-      <PlayerPanel title={labels.title} host={host} open={open} onClose={() => setOpen(false)}>
         <div className="grid gap-2 px-2 pb-2 text-sm font-medium text-white">
           <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 pe-1">
             {labels.show}

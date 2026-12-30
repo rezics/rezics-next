@@ -1,11 +1,9 @@
 import type { VideoPlayback } from '@rezics/definitions/video';
-import { chaptersTrack, Slider, Time, TimeSlider, useActiveTextCues, useCreateTextTrack } from '@videojs/react';
+import { chaptersTrack, Slider, Time, TimeSlider, useCreateTextTrack } from '@videojs/react';
 import { usePlayer } from '@videojs/react/video';
-import { ChevronRight, ListVideo } from 'lucide-react';
 import { useMemo, useState, type PointerEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { videoTime } from '../links';
-import { PlayerPanel } from './panel';
 import styles from './player.module.css';
 
 export type Clip = { startMs: number; endMs: number };
@@ -18,51 +16,6 @@ export function previewUrl(playback: VideoPlayback, ms: number) {
 }
 
 type Props = { playback?: VideoPlayback | undefined; range?: Clip | undefined; locale: string };
-
-export function ChapterMenu({ host, playback, locale, video }: Props & { host: HTMLElement; video: HTMLVideoElement }) {
-  const [open, setOpen] = useState(false);
-  const [current] = useActiveTextCues(chaptersTrack);
-  const chapters = playback?.chapters;
-  if (!chapters?.length) return null;
-  const title = m.video_player_chapters({}, { locale: locale as never });
-  return (
-    <>
-      <button
-        type="button"
-        title={title}
-        aria-label={title}
-        aria-description={current?.text}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        className={styles.chapterButton}
-        onClick={() => setOpen(true)}
-      >
-        <ListVideo />
-        <bdi>{current?.text || title}</bdi>
-        <ChevronRight className={styles.arrow} />
-      </button>
-      <PlayerPanel title={title} open={open} onClose={() => setOpen(false)} host={host} align="start">
-        {chapters.map(({ title, startMs }) => (
-          <button
-            key={startMs}
-            type="button"
-            className={styles.option}
-            aria-current={current?.startTime === startMs / 1000}
-            onClick={() => {
-              video.currentTime = startMs / 1000;
-              setOpen(false);
-            }}
-          >
-            <span dir="ltr" className={styles.timestamp}>
-              {videoTime(startMs)}
-            </span>
-            <bdi>{title}</bdi>
-          </button>
-        ))}
-      </PlayerPanel>
-    </>
-  );
-}
 
 function Chapters({ playback }: { playback: VideoPlayback }) {
   const cues = useMemo(
