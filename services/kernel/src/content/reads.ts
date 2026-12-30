@@ -4975,6 +4975,7 @@ export async function prepareSubjectIntroductions(
   const { value: initial } = await round();
   if (!initial.passed.size) return;
   return {
+    readable: new Set(refs.filter((ref) => initial.passed.has(publicationKey(ref))).map((ref) => ref.subjectId)),
     async current() {
       const { value } = await round(initial.passed);
       return new Set(value.introductions.map(({ subjectId }) => subjectId));

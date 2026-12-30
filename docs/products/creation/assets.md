@@ -169,6 +169,20 @@ counts too. Use the printer's preview to check the cut line and your drawing
 app to make changes. The measurement leaves your files alone and can miss
 stray marks inside the outer edges.
 
+## Share an audio version
+
+A recording identifies a take. The asset version identifies the specific file, terms and
+loop settings you can use. Under [Open music](../guides/music-and-screen.md#find-music-for-a-new-scene),
+start from either entry and check the version before downloading. A file on your device or
+a catalogue link alone cannot authorize delivery.
+
+For a new version in **Studio → Music**, enter the public source, license, attribution
+and a citation. Each selected file gets a recording, an asset and a version. Give the file a
+descriptive title, optional scene summary and applicable tags. Enter beats per minute when
+known. To repeat only part of a file, choose **Loop** and enter both source frame numbers.
+The first frame is included and the end is excluded. Leave both empty for whole-file repeat.
+Previously catalogued versions must already identify their exact source recording.
+
 ## Repeat a phrase
 
 Open **Browse by type → Asset tools → Audio player** or `/catalogue/tools?tool=audio`.

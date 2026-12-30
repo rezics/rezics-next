@@ -23,9 +23,7 @@ const people = ['00000000-0000-7000-8000-123400000091', '00000000-0000-7000-8000
 const operations = createOperationCatalogue([...LIBRARY_OPERATION_DECLARATIONS, ...FEED_OPERATION_DECLARATIONS]);
 const mounted = new Map([
   ...scopes.map((action) => [action, { anonymous: false }] as const),
-  ...[...declaredAccountActions()].filter(
-    ([action]) => action.startsWith('video:') || action.startsWith('gate:video_'),
-  ),
+  ...[...declaredAccountActions()].filter(([action]) => /^(?:video:|music:|gate:video_|gate:music_)/.test(action)),
   ['library_resource:read', { anonymous: false }] as const,
   ['library_resource:write', { anonymous: false }] as const,
   ['game_save:read', { anonymous: false }] as const,
@@ -69,6 +67,11 @@ test('website first authorization materializes standing consent before code issu
   expect(full.scopes).toEqual(expect.arrayContaining(['rating:vote', 'library_entry:list', 'collection:update']));
   expect(full.scopes).toEqual(expect.arrayContaining(['game_save:read', 'game_save:write']));
   expect(full.scopes).toEqual(expect.arrayContaining(['library_resource:read', 'library_resource:write']));
+  expect(full.scopes.filter((scope) => scope.startsWith('music:') || scope.startsWith('gate:music_'))).toEqual([
+    'music:review',
+    'music:upload',
+    'music:view',
+  ]);
   expect(full.scopes.filter((scope) => scope.startsWith('video:') || scope.startsWith('gate:video_'))).toEqual([
     'video:master',
     'video:moderate',

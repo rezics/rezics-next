@@ -5,6 +5,10 @@ types:
   rezics:PackageRelease: "versión de paquete"
   rezics:GameElement: "elemento de juego"
 properties:
+  rezics:sourceRecording: "Grabación de origen"
+  rezics:bpm: "Tempo (BPM)"
+  rezics:loopStartFrame: "Primer fotograma del bucle"
+  rezics:loopEndFrame: "Fin del bucle (excluido)"
   rezics:elementVariantOf: "Variante del elemento"
   rezics:usesElement: "Usa el elemento"
   rezics:assetKind: "Tipo de recurso"
@@ -85,6 +89,7 @@ properties:
   rezics:elementCharacter: "Personaje asociado"
   rezics:partOfElement: "Parte del elemento de juego"
 inverseProperties:
+  rezics:sourceRecording: "Versiones del recurso con esta grabación"
   rezics:elementVariantOf: "Variantes del elemento"
   rezics:usesElement: "Elementos que lo usan"
   rezics:assetUsedIn: "Recursos usados"
@@ -122,6 +127,10 @@ typeDescriptions:
   rezics:PackageRelease: "Una versión publicada del paquete con su propio contenido y dependencias."
   rezics:GameElement: "Un objeto, habilidad o mecánica del juego que puede tener varias representaciones visuales o sonoras."
 propertyDescriptions:
+  rezics:sourceRecording: "La grabación concreta incluida en esta versión del recurso de audio."
+  rezics:bpm: "Pulsaciones por minuto de esta versión. La fuente puede indicar un intervalo."
+  rezics:loopStartFrame: "Primer fotograma de audio de cada repetición, contado desde cero a la frecuencia de muestreo original."
+  rezics:loopEndFrame: "Primer fotograma de audio tras el bucle, contado desde cero a la frecuencia de muestreo original."
   rezics:assetKind: "Elige el tipo principal y usa etiquetas para los detalles."
   rezics:packageKind: "La forma principal de distribución, por ejemplo un mod o un paquete de recursos."
   rezics:elementKind: "La función del elemento en el juego, como equipamiento o misión."

@@ -10,6 +10,7 @@ import {
   currentDiscoveryPrimaryCandidates,
   type SubjectHomePositionObservation,
 } from '../../src/search/discovery-current.ts';
+import { searchSubjectAbout } from '../../src/search/about-search.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
 import { compareDiscoveryTuple } from '../../src/search/discovery-query.ts';
 import type { SearchSortValue } from '../../src/search/cursor.ts';
@@ -1443,4 +1444,101 @@ test('mixed title results refill past earlier Editions and retain unrelated name
   expect(second.next).toBeNull();
   expect(probes).toEqual([[id(8)]]);
   expect(consumed).toEqual([5, 2, 3]);
+});
+
+test('About binds sparse raw progress to the request and drops a withdrawn pin before serving the selected page', async () => {
+  const numbers = Array.from({ length: 18 }, (_, i) => 18 - i);
+  const mounted = registry(numbers.map((n) => book(n)));
+  const { config, consumed } = mixedWindows(
+    numbers.map((n) => ({ ...hit(n), sort: [id(n), 'schema:Book', 'semantic:' + id(n)] })),
+  );
+  const discovery = createDiscoverySearch({
+    ...config,
+    resolve: async () => ({ registry: mounted, release: bundledRelease, digest: bundledDigest }),
+  });
+  const prepare: Parameters<typeof searchSubjectAbout>[1] = async ({ ids, match, languages }) => {
+    expect(languages).toEqual(['zh-Hans']);
+    const matches = new Map<string, { postId: string; revisionId: string; language: string; excerpt: string }>();
+    for (const key of ids) {
+      const excerpt = match(key === id(1) ? 'Ｍｉｓｔ' : key <= id(3) ? '海边晚霞' : '港口');
+      if (excerpt) matches.set(key, { postId: id(50), revisionId: id(51), language: 'zh', excerpt });
+    }
+    if (!matches.size) return;
+    return {
+      ids: new Set(matches.keys()),
+      async finish() {
+        matches.delete(id(2));
+        return matches;
+      },
+    };
+  };
+  const run = (cursor?: string, text = '晚霞 mist') =>
+    searchSubjectAbout(discovery, prepare, { ...context, deadline: Date.now() + 30_000 }, 'anonymous', {
+      language: 'zh-Hans',
+      limit: 2,
+      text,
+      ...(cursor && { cursor }),
+    });
+  const opening = await run();
+  expect(opening).toEqual({ hits: [], nextCursor: expect.any(String) });
+  expect(consumed).toEqual([5, 5, 5]);
+  await expect(run(opening.nextCursor!, '港口')).rejects.toMatchObject({ code: 'invalid_request' });
+  const second = await run(opening.nextCursor!);
+  expect(second.hits).toEqual([
+    {
+      subjectId: id(3),
+      title: 'Book 3',
+      type: 'schema:Book',
+      language: 'zh',
+      excerpt: '海边晚霞',
+      postId: id(50),
+      revisionId: id(51),
+      matchedBy: 'about',
+    },
+  ]);
+  expect(second.nextCursor).toBeTruthy();
+  const last = await run(second.nextCursor!);
+  expect(last.hits).toMatchObject([{ subjectId: id(1), excerpt: 'Mist' }]);
+  expect(last.nextCursor).toBeNull();
+  expect(consumed).toEqual([5, 5, 5, 2, 1]);
+});
+
+test('About catalogue and soft matches preserve hard eligibility, do not require a placement and carry no pin', async () => {
+  const aliases = [{ language: 'fr', value: 'Brume' }];
+  const rows = [
+    book(1, { aliases }),
+    book(2, { type: 'schema:Movie' }),
+    book(3, { type: 'schema:Movie', visibility: 'hidden' }),
+    book(4, { type: 'schema:Person', aliases }),
+    book(5),
+  ];
+  const mounted = registry(rows);
+  const { config } = mixedWindows(
+    rows.map((row, index) => ({
+      ...hit(index + 1),
+      key: { owner: 'semantic', kind: row.type, route: routeOf(row.id)!, id: row.id },
+      sort: [row.id, row.type, 'semantic:' + row.id],
+    })),
+  );
+  const discovery = createDiscoverySearch({
+    ...config,
+    resolve: async () => ({ registry: mounted, release: bundledRelease, digest: bundledDigest }),
+  });
+  const filter = { type: { in: ['schema:Movie', 'schema:Book'] } };
+  const run = (text?: string) =>
+    searchSubjectAbout(discovery, async () => undefined, { ...context, deadline: Date.now() + 30_000 }, 'anonymous', {
+      filter,
+      ...(text && { text, includeNames: true, alternativeFilter: { type: { in: ['schema:Movie'] } } }),
+    });
+  const result = await run('brume');
+  expect(result.hits.map(({ subjectId, matchedBy }) => [subjectId, matchedBy])).toEqual([
+    [id(1), 'name'],
+    [id(2), 'alternativeFilter'],
+  ]);
+  expect(result.hits[0]).toMatchObject({ excerpt: 'Brume', language: 'fr' });
+  for (const row of result.hits) {
+    expect(row).not.toHaveProperty('revisionId');
+    expect(row).not.toHaveProperty('postId');
+  }
+  expect((await run()).hits.map(({ subjectId }) => subjectId)).toEqual([id(1), id(2), id(5)]);
 });

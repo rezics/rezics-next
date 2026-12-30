@@ -12,7 +12,7 @@ import type { AccountActor, Actor } from '../../request/access.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { activeContentActors } from '../access-port.ts';
-import { canReadVideoTarget, canVideo, readVideoTarget, requireVideo, showVideoPosters } from './authority.ts';
+import { canReadVideoTarget, canVideo, readVideoTarget, requireHostedMedia, showVideoPosters } from './authority.ts';
 import { epoch, query, read, readDirectory, requireServingHomes } from './database.ts';
 import { continuation, destination } from './locator.ts';
 import { missing, type Policy, type Release, type Submission, type VideoDependencies } from './model.ts';
@@ -80,7 +80,7 @@ export async function videoWorkPolicy(
   input: VideoRequest['policy'],
   deadline: number,
 ): Promise<VideoResponse['policy']> {
-  await requireVideo(deps, actor, 'video:moderate', deadline);
+  await requireHostedMedia(deps, actor, 'video:moderate', deadline);
   if (!(await canReadVideoTarget(deps, actor, input, deadline))) missing();
   const work = await read(deps.pool, deadline, (db) => policy(db, input.subjectId));
   return { subjectId: input.subjectId, workSuspended: work.work_suspended, workRevision: work.work_revision };
@@ -243,7 +243,7 @@ export async function videoSummaries(
   input: VideoRequest['summaries'],
   deadline: number,
 ): Promise<VideoResponse['summaries']> {
-  await requireVideo(deps, actor, 'video:view', deadline);
+  await requireHostedMedia(deps, actor, 'video:view', deadline);
   const mode = (await showVideoPosters(deps, actor, deadline)) ? 'poster' : 'duration';
   const items: VideoResponse['summaries']['items'] = [];
   const one = async (target: VideoTarget) => {

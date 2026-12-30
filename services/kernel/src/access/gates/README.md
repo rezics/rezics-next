@@ -88,9 +88,25 @@ Ordinary grant commands issue Geo gate grants to individual active accounts on t
 assign them through its existing delegation authority. A platform opening, a wildcard, a resource role, or a
 group grant confers no Geo admission. In-process Geo call sites use the same gate for every protected result.
 
+### Hosted music
+
+The [three music actions](../contract/hosted-media.ts) use independent gates. Each represented
+account needs a direct, current Global gate grant plus the corresponding Global action. A client
+also needs the exact action scope. Installing a client, opening an unrelated product, permission
+wildcards and group membership leave these individual gates closed.
+
+| Client scope and Global action | Direct Global gate | Request |
+| --- | --- | --- |
+| `music:upload` | `gate:music_upload` | Submit a pinned file and its rights evidence or withdraw an owned file |
+| `music:review` | `gate:music_review` | Preview and independently publish or reject a pending digest |
+| `music:view` | `gate:music_view` | Resolve, play or download a currently approved release |
+
+[Content](../../content/music/operations.md) checks the queue or part purpose on every shared
+read. Catalogue access and About Post search operate independently of access to hosted files.
+
 ### Hosted video
 
-The [six video permissions](../contract/video.ts) start closed. A caller needs the exact action in the
+The [six video permissions](../contract/hosted-media.ts) start closed. A caller needs the exact action in the
 current client scope and on the seeded Global Context. The same account also needs a direct, current
 identity grant for the matching gate on Global. A distinct delegation principal needs its own gate and
 action authority. Access checks the assignment, account state and denials at the same operation time.

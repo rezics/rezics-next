@@ -134,6 +134,7 @@ export type {
   KnowledgeStructureHistoryInput,
 } from './knowledge-model.ts';
 
+export { prepareAboutText } from './adapters/about-text.ts';
 export { createKnowledgeDiscoverySource } from './knowledge-discovery.ts';
 export type {
   KnowledgeDiscoveryCandidate,

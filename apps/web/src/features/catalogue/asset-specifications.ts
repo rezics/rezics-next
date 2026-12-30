@@ -6,7 +6,17 @@ const motion = ['frameRate', 'frameCount', 'clipDuration', 'loopMode'];
 const sheet = ['spriteColumns', 'spriteRows'];
 const surface = ['textureChannel', 'textureCompression', 'shadingModel', 'renderPipeline', 'shaderLanguage'];
 const effect = ['maxParticles', 'particleLifetime', 'emissionRate', 'simulationSpace', 'blendMode'];
-const audio = ['sampleRate', 'audioChannels', 'bitDepth', 'clipDuration', 'audioCodec', 'loopMode'];
+const audio = [
+  'sampleRate',
+  'audioChannels',
+  'bitDepth',
+  'clipDuration',
+  'audioCodec',
+  'bpm',
+  'loopMode',
+  'loopStartFrame',
+  'loopEndFrame',
+];
 const typography = ['fontFamily', 'fontWeight'];
 const environment = ['projectionMode', 'renderPipeline'];
 const byKind = new Map<string, string[]>([

@@ -5,8 +5,10 @@
   "license": "AGPL-3.0-only",
   "exports": {
     ".": "./src/index.ts",
+    "./music": "./src/music.ts",
     "./protocol": "./src/protocol.ts",
     "./inference": "./src/inference.ts",
+    "./subject-choice": "./src/subject-choice.ts",
     "./reading-choice": "./src/reading-choice.ts",
     "./account-sync": "./src/account-sync.ts",
     "./problem": "./src/problem.ts",

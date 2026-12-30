@@ -108,6 +108,7 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.conversation.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.content.music.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.video.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.benchmark.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.benchmark.reconciled.v1': Type.Object({}, { additionalProperties: false }),

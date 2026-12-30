@@ -43,7 +43,7 @@ web article. A descriptive page uses `wdt:P973`. Either page can include `schema
 `schema:sameAs`. These destinations are independent of a store listing or a reference URL.
 
 Every bundled Type accepts an editorial note. A type may expose up to 104 properties. CreativeAsset
-and AssetVersion currently use 99 each, including work uses and both gallery relationships.
+uses 100 and AssetVersion uses 104, including the [four recording fields](software.md#record-an-audio-version).
 [Facet and release limits](authoring.md#inheritance-and-limits) apply independently.
 
 ## Public classification and genuine measurements

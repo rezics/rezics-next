@@ -1279,6 +1279,8 @@ export function createDefaultDiscoverySearch(
         bookListOpening = value;
       });
       return readAdmittedDiscoveryPage(read, async (page) => {
+        // About emits a narrow public DTO. There are no private viewer facts or related cards to assemble.
+        if (context.aboutSearch) return { page, viewerCurrent: true };
         try {
           const reviews = await prepareSearchReviewContexts({ ...config, tokens: config.keys }, page, context);
           const opening = bookListOpening;

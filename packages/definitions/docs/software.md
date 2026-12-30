@@ -201,3 +201,30 @@ Search matches direct assignments. Follow the base version for defaults and file
 
 For file-wide facts, URL-specific attributes and the limits of a checksum match, see
 [Catalogue files and release groups](works.md#catalogue-files-and-release-groups).
+
+### Record an audio version
+
+Use a `schema:MusicRecording` for one recorded performance. An edit, loop or alternate mix delivered
+as a reusable file has a `rezics:AssetVersion` with `rezics:assetKind` set to `audio`,
+`rezics:assetSubtype` set to `music` and `rezics:sourceRecording` pointing to that performance.
+The inverse `rezics:recordingAssetVersion` finds those versions from the recording. Use the selected
+version's own provenance, permission and credit. Cite the source of each measurement.
+
+| Version fact | Example | Meaning |
+| --- | --- | --- |
+| `rezics:bpm` | `+78.5` in `https://rezics.com/vocab/beatsPerMinute` | Positive tempo, including fractional beats per minute |
+| `rezics:sampleRate` | `+48000` in `https://rezics.com/vocab/hertz` | Audio sample frames per second |
+| `rezics:loopMode` | `loop` or `once` | Explicit playback intent |
+| `rezics:loopStartFrame` | `+24000` in unit `1` | First frame in the repeat, counted from zero |
+| `rezics:loopEndFrame` | `+96000` in unit `1` | First frame after the repeat |
+
+The example repeats the passage from 0.5 seconds up to 2 seconds. Count each multichannel
+frame once. Both frame numbers are exact integers at the source sample rate. For a marked passage,
+supply the pair in increasing order within the source duration. For a full-file repeat, use
+`loop` without endpoints. The `once` mode disallows endpoints. Leave unknown facts absent.
+The delivery service checks the pair against the particular audio upload.
+
+Use [shared Concepts](../../operations/subject-choice.md#install-scene-concepts) for moods,
+instrumentation and similar descriptions. The selected About article can describe a whole scene,
+such as the first quiet moment after a battle. Classify each applicable Subject directly. A
+recording's tags and commentary do not establish facts about a particular version's loop or license.

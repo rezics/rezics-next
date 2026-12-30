@@ -264,6 +264,7 @@ export function admitDiscoveryRequest(
   registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
   release: FilterRelease,
   outsideFocus = false,
+  filterPointer: '/filter' | '/alternativeFilter' = '/filter',
 ) {
   if (request.representation !== 'discovery-v1') invalid('/representation');
   if (request.kindCursor !== undefined) invalid('/kindCursor');
@@ -304,7 +305,7 @@ export function admitDiscoveryRequest(
   } catch (error) {
     if (error instanceof FilterError)
       throw new ProblemError(error.problem, {
-        errors: error.errors.map(({ pointer, code }) => ({ pointer: `/filter${pointer}`, code })),
+        errors: error.errors.map(({ pointer, code }) => ({ pointer: `${filterPointer}${pointer}`, code })),
       });
     throw error;
   }
@@ -337,7 +338,7 @@ export function admitDiscoveryRequest(
   if (sort !== 'id' && sort !== 'name' && sort !== 'relevance' && !taggedRating) unsupported('/sort');
   if (sort === 'relevance' && !text) unsupported('/sort');
   if ((text || filter) && !(text && positiveText(text)) && !(filter && positiveDiscoveryFilter(filter)))
-    unsupported(text ? '/text' : '/filter');
+    unsupported(text ? '/text' : filterPointer);
   // A signed Home position partitions an already admitted population using
   // the same positive expression on both sides. No caller supplies a negation.
   if (outsideFocus) {
@@ -394,7 +395,10 @@ export function admitDiscoveryRequest(
 }
 
 /** Classify the opt-in grammar at the existing gate; the legacy parser must never see kind.in. */
-export function requiresAdvancedDiscoverySearch(request: MixedDiscoveryRequest): boolean {
+export function requiresAdvancedDiscoverySearch(
+  request: MixedDiscoveryRequest,
+  filterPointer: '/filter' | '/alternativeFilter' = '/filter',
+): boolean {
   try {
     const text = request.text === undefined ? undefined : admitText(request.text);
     const filter = request.filter === undefined ? undefined : parseDiscoveryFilter(request.filter);
@@ -416,7 +420,7 @@ export function requiresAdvancedDiscoverySearch(request: MixedDiscoveryRequest):
   } catch (error) {
     if (error instanceof FilterError)
       throw new ProblemError(error.problem, {
-        errors: error.errors.map(({ pointer, code }) => ({ pointer: `/filter${pointer}`, code })),
+        errors: error.errors.map(({ pointer, code }) => ({ pointer: `${filterPointer}${pointer}`, code })),
       });
     throw error;
   }

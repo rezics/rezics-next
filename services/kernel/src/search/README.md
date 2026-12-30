@@ -36,6 +36,7 @@ and [the cost of a complete visit](../../../../docs/capabilities/search/filtered
 | Order by rating                            | [Global phases](docs/rating-order.md) or [native Realm traversal](realm-rating-native.md)                                              |
 | Find a work, edition or name               | [Work context and credits](docs/works-and-credits.md), [releases](release-search.md) and [Characters and People](character-person.md)  |
 | Browse a selected source                   | [Find Collections](collection-discovery.md), [Concepts](concept-browse.md), [Realms](realm-discovery.md) and [Reviews](review-discovery.md) |
+| Find Subjects by public About text         | [Selected About posts](docs/documents.md#search-within-selected-about-posts)                                                           |
 | List current Subject documents             | [Knowledge selections and text coverage](docs/documents.md)                                                                            |
 | Search a profile, share or revisit a query | [Contributions, sharing, history and trends](docs/profile-and-history.md)                                                              |
 

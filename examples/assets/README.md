@@ -7,6 +7,7 @@ with the [asset types](../../packages/definitions/catalogue/asset.yaml) active a
 
 | Task | Guide |
 | --- | --- |
+| Choose playable music by scene or submit a recording | [Open music](#find-music-for-a-scene) |
 | Prepare drafts from local models, textures, audio and effects | [Intake](../../packages/distribution/INTAKE.md) · [Blender](blender/README.md) |
 | Find external listings or sellers | [Fab](../../packages/distribution/FAB.md) |
 | Submit files, publish a sale, quote a collection or resume delivery | [Test shop](SHOP.md) |
@@ -238,3 +239,76 @@ at most 60 seconds each, 300 seconds total per side, to millisecond precision. F
 decodes to stereo 16-bit PCM at 48 kHz. Playback copies omit source metadata. Keep
 the originals for editing, channel inspection, citation and device checks. An interrupted
 write can leave a partial new folder. Retry in a fresh folder.
+
+## Find music for a scene
+
+Run [music.ts](music.ts) from the workspace root. Start with a short literal request or a
+reviewable plan. These preparation commands run offline.
+
+```sh
+bun --no-env-file examples/assets/music.ts plan --request '黄昏，教堂，温暖，无人声，可循环' > .temp/plan.json
+bun --no-env-file examples/assets/music.ts plan --request "$SCENE" --prompt
+bun --no-env-file examples/assets/music.ts plan --request "$SCENE" --ticket "$TICKET" --reply .temp/reply.json > .temp/proposed.json
+```
+
+For a longer scene the second command prints a prompt and fresh ticket. Send the visible
+prompt to a model only with the reader's permission. Save its complete JSON reply and use
+the third command with the original ticket and request. Review the result before searching.
+For the first example the relevant conditions are a confirmed instrumental arrangement and
+a loop, with dusk, church and warmth as preferences. Check any unresolved exclusions.
+[Install the reviewed vocabulary](../../packages/operations/subject-choice.md#install-scene-concepts)
+before requiring exact Concept matches.
+
+Set `REZICS_ORIGIN` to the trusted Kernel origin, using HTTPS or loopback HTTP without a
+trailing slash. About and catalogue search are anonymous. Music commands also require
+`REZICS_ACCESS_TOKEN` in the environment and the corresponding feature access. Use
+`account:read` and the indicated music permission. Include `context:read` and
+`subject:read` for checks on the exact Global recording and version during creation,
+submission, review, resolution, reading and listing.
+
+```sh
+bun --no-env-file examples/assets/music.ts search --scope about --language zh-Hans --request '教堂，黄昏'
+bun --no-env-file examples/assets/music.ts search --scope catalogue --request 'rainy night, farewell'
+bun --no-env-file examples/assets/music.ts search --scope music --language zh-Hans --plan .temp/plan.json > .temp/page.json
+bun --no-env-file examples/assets/music.ts rank --request "$SCENE" --page .temp/page.json
+bun --no-env-file examples/assets/music.ts rank --request "$SCENE" --page .temp/page.json --ticket "$RANK_TICKET" --reply .temp/order.json
+```
+
+The About search returns matches from selected articles. Catalogue also searches names.
+Music keeps only available recordings. Pass `nextCursor` as `--cursor` with unchanged
+operands, including after an empty window. A null cursor ends the search. Optional ranking
+sends nothing itself. Share only the printed prompt if authorized. Keep its original page
+and request for applying the answer. The ticket and complete order must match this round.
+
+With `music:view`, select one `hits[].release` or browse `list` directly. Pin its version,
+release ID and digest. The download verifies the whole file and writes a new ZIP with
+the original audio, credits, license and machine-readable manifest. Check third-party
+rights before use and retain the credits and license notice.
+
+```sh
+bun --no-env-file examples/assets/music.ts list --queue published
+bun --no-env-file examples/assets/music.ts download --version "$VERSION" --id "$RELEASE" --sha256 "$SHA256" --output .temp/track.zip
+```
+
+### Submit a recording
+
+Prepare the [recording and version](../../packages/definitions/docs/software.md#record-an-audio-version)
+in the catalogue. Check each against the source. Save a JSON draft with exactly
+`recordingId`, `versionId`, `title`, `attribution`, `source`, `license` and `mediaType`.
+Use trimmed single-line text for the title (up to 160 characters), attribution and source
+(up to 512 each). Include public provenance and any applicable generation terms. The accepted license codes are
+`CC0-1.0` and `CC-BY-4.0`. Supply a WAV (`audio/wav`) or MP3 (`audio/mpeg`) up to 64 MiB.
+
+```sh
+bun --no-env-file examples/assets/music.ts inspect --file "$FILE"
+bun --no-env-file examples/assets/music.ts upload --file "$FILE" --sha256 "$SHA256" --draft .temp/draft.json --key "$UPLOAD_KEY" --confirm-rights
+bun --no-env-file examples/assets/music.ts list --queue mine
+bun --no-env-file examples/assets/music.ts withdraw --id "$SUBMISSION" --key "$WITHDRAW_KEY"
+```
+
+Inspect computes the digest locally. Upload with `music:upload` only after the owner has
+authorized publication of these exact bytes and confirmed the public grant, attribution
+and provenance. Use a fresh key per decision. Retry an uncertain transfer with its original
+account, file, metadata, digest and key. Submission goes to review. Use `--queue review`
+only with `music:review`. Queue windows return `next` for `--cursor`. Withdraw only on an
+explicit decision for that submission and use a separate key.

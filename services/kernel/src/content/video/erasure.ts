@@ -10,6 +10,9 @@ import {
 import { deadlineFor } from '../../request/deadline.ts';
 import { partitionOf } from '../../route/route.ts';
 import { markAccountErasureFound } from '../account-erasure-progress.ts';
+import eraseMusic from '../music/erase.sql';
+import musicRoles from '../music/roles.sql';
+import scrubMusic from '../music/scrub.sql';
 import { getCustody, query } from './database.ts';
 import lock from './erasure-lock.sql';
 import owned from './erasure-owned.sql';
@@ -23,8 +26,8 @@ import wait from './erasure-wait.sql';
 import { retireVideo } from './lifecycle.ts';
 import { route } from './model.ts';
 
-type Role = { id: string; revision: number | null; work: boolean };
-type Batch = { packages: Map<string, Set<number>>; work: Set<string> };
+type Role = { id: string; revision: number | null; work: boolean; music?: boolean };
+type Batch = { packages: Map<string, Set<number>>; work: Set<string>; music: Set<string> };
 type Page = { more: boolean; pending: boolean };
 const pending: Page = { more: true, pending: true };
 const more: Page = { more: true, pending: false };
@@ -40,10 +43,15 @@ export async function videoErasureComplete(db: CommandTransaction, account: stri
 
 function batches(rows: readonly Role[]) {
   const homes = new Map<number, Batch>();
-  for (const { id, revision, work } of rows) {
+  for (const { id, revision, work, music } of rows) {
     const partition = partitionOf(route(id));
-    const batch = homes.get(partition) ?? { packages: new Map<string, Set<number>>(), work: new Set<string>() };
-    if (work) batch.work.add(id);
+    const batch = homes.get(partition) ?? {
+      packages: new Map<string, Set<number>>(),
+      work: new Set<string>(),
+      music: new Set<string>(),
+    };
+    if (music) batch.music.add(id);
+    else if (work) batch.work.add(id);
     else {
       const revisions = batch.packages.get(id) ?? new Set<number>();
       if (revision !== null) revisions.add(revision);
@@ -68,6 +76,14 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
   try {
     const { value } = await runCommand<Page | Role[]>(pool, home, async (tx, { time }) => {
       const covered = await check(tx);
+      const deleted = (await query<{ id: string }>(tx)(eraseMusic, owner)).rows[0];
+      if (deleted) {
+        await markAccountErasureFound(tx, account, 'delivery');
+        return {
+          value: more,
+          events: [{ type: 'com.rezics.content.music.changed.v1', subject: deleted.id, data: {} }],
+        };
+      }
       const targets = (await query<{ id: string }>(tx)(owned, owner)).rows;
       if (targets.length > 0) {
         const at = new Date(authoritativeTimeValue(time)).toISOString();
@@ -84,6 +100,11 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
         return { value: more, events: targets.map(({ id }) => changed(id)) };
       }
       if (!covered) return noEffect(pending);
+      const parties = (await query<{ id: string }>(tx)(musicRoles, { account })).rows;
+      if (parties.length) {
+        await markAccountErasureFound(tx, account, 'content');
+        return noEffect(parties.map(({ id }) => ({ id, revision: null, work: false, music: true })));
+      }
       const removed = await query(tx)(quota, { account });
       const links = (await query<Role>(tx)(roles, { account })).rows;
       // A retry after a successful foreign write must not report an empty account.
@@ -93,7 +114,7 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
     });
     if (!Array.isArray(value)) return value;
 
-    for (const [partition, { packages, work }] of batches(value)) {
+    for (const [partition, { packages, work, music }] of batches(value)) {
       const result = await runCommand(pool, { ...home, partition }, async (tx) => {
         if (!(await check(tx))) return noEffect(false);
         const events: CommandEvent[] = [];
@@ -104,6 +125,11 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
           const revisions = [...packages.get(id)!];
           const cleared = await query<{ changed: boolean }>(tx)(scrub, { ...target, account, revisions });
           if (cleared.rows[0]?.changed) events.push(changed(id));
+        }
+        if (music.size) {
+          const cleared = await query<{ id: string }>(tx)(scrubMusic, { ids: [...music], account });
+          for (const { id } of cleared.rows)
+            events.push({ type: 'com.rezics.content.music.changed.v1', subject: id, data: {} });
         }
         if (work.size) {
           const cleared = await query<{ id: string; subject_id: string }>(tx)(scrubWork, { ids: [...work], account });

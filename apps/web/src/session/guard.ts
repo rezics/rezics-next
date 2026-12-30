@@ -18,7 +18,7 @@ export type SessionAccess = {
 
 const signedInPaths = [
   /^\/collections\/[^/]+\/publish(?:\/|$)/,
-  /^\/(?:drafts|insights|operations|studio)(?:\/|$)/,
+  /^\/(?:drafts|insights|music|operations|studio)(?:\/|$)/,
   /^\/moderation\/(?:cases|reports|decisions|workbench|publication-signals)(?:\/|$)/,
   /^\/discussions\/new\/[^/]+\/?$/,
   /^\/subjects\/[^/]+\/publish\/[^/]+\/[^/]+\/?$/,

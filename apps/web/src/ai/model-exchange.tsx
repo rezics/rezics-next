@@ -144,12 +144,12 @@ export function ModelExchange({
   accept,
   acceptHosted,
 }: {
-  task: InferenceTask;
+  task: InferenceTask | { purpose: 'personal'; prompt: string };
   constraint: object;
   accept: (answer: string) => boolean;
   acceptHosted?: (answer: string) => boolean;
 }) {
-  const prompt = inferencePrompt(task);
+  const prompt = task.purpose === 'personal' ? task.prompt : inferencePrompt(task);
   const feed = task.purpose === 'feed_tuning';
   const [reply, setReply] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -226,12 +226,22 @@ export function ModelExchange({
             </Button>
           )}
           <a
-            href={feed ? '/agents/skills/rezics-feeds/SKILL.md' : '/agents/skills/rezics-reading/SKILL.md'}
+            href={
+              task.purpose === 'personal'
+                ? '/agents/skills/rezics-subjects/SKILL.md'
+                : feed
+                  ? '/agents/skills/rezics-feeds/SKILL.md'
+                  : '/agents/skills/rezics-reading/SKILL.md'
+            }
             target="_blank"
             rel="noopener noreferrer"
             className="ui-touch-target inline-flex min-h-9 min-w-0 items-center gap-1 underline underline-offset-4"
           >
-            {feed ? m.ai_exchange_agent_feed() : m.ai_exchange_agent_reading()}
+            {task.purpose === 'personal'
+              ? m.open_music_agent()
+              : feed
+                ? m.ai_exchange_agent_feed()
+                : m.ai_exchange_agent_reading()}
             <ExternalLink aria-hidden className="size-3.5 shrink-0" />
             <span className="sr-only"> {m.catalogue_context_new_tab()}</span>
           </a>
@@ -272,7 +282,7 @@ export function ModelExchange({
       <div className="min-w-0 border-t pt-3">
         <BrowserAction prompt={prompt} accept={accept} responseConstraint={constraint} />
       </div>
-      <HostedAction task={task} accept={acceptHosted ?? accept} />
+      {task.purpose !== 'personal' && <HostedAction task={task} accept={acceptHosted ?? accept} />}
     </div>
   );
 }

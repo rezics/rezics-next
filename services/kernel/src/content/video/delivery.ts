@@ -10,7 +10,7 @@ import {
 import type { AccountActor } from '../../request/access.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { isActiveKnowledgeAccount } from '../access-port.ts';
-import { canReadVideoTarget, requireVideo } from './authority.ts';
+import { canReadVideoTarget, requireHostedMedia } from './authority.ts';
 import { epoch, getSubmission, query, read } from './database.ts';
 import { destination } from './locator.ts';
 import {
@@ -69,7 +69,7 @@ async function admitted<T>(
 ) {
   const kind = intent.kind;
   const action = kind === 'watch' ? 'video:view' : kind === 'preview' ? 'video:review' : 'video:master';
-  await requireVideo(deps, actor, action, deadline);
+  await requireHostedMedia(deps, actor, action, deadline);
   let id: string;
   let point: Parameters<typeof canReadVideoTarget>[2];
   if (intent.kind === 'watch') {

@@ -24,7 +24,7 @@ import {
   readExplicitExposureGrant,
   readExposure,
   requiresExplicitExposureGrant,
-  videoExposureScope,
+  hostedMediaExposureScope,
 } from './catalogue.ts';
 import { parseExposure } from './declaration.ts';
 
@@ -65,8 +65,8 @@ export function exposureClientScope(
   operationId?: string,
 ): boolean {
   if (actor.kind !== 'account' || !actor.scopes.includes(action)) return false;
-  const videoScope = group && videoExposureScope(group);
-  if (videoScope) return action === videoScope;
+  const hostedMediaScope = group && hostedMediaExposureScope(group);
+  if (hostedMediaScope) return action === hostedMediaScope;
   if (group === 'application_data') return applicationDataClient(actor, action, operationId);
   if (action === 'library_resource:read' || action === 'library_resource:write')
     return (

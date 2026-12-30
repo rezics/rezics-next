@@ -493,6 +493,7 @@
         "@rezics/progress": "workspace:*",
         "@rezics/search-text": "workspace:*",
         "elysia": "2.0.0-rc.13",
+        "fflate": "0.8.4",
         "jose": "6.3.1",
         "typebox": "1.4.13",
       },

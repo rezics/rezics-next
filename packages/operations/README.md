@@ -14,6 +14,8 @@ The adapter reads the remaining operations from the native mounts directly.
 | Entry                         | Use                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `@rezics/operations`          | Immutable descriptors, catalogue, rate declarations and protocol headers |
+| `@rezics/operations/subject-choice` | [Plan, classify and rank Subject searches](subject-choice.md) |
+| `@rezics/operations/music` | Audio submission, release and verified transfer contracts |
 | `@rezics/operations/protocol` | Session and idempotency header names and exact Library exposure markers  |
 | `@rezics/operations/problem`  | Problem codes, wire documents and possible command effects               |
 | `@rezics/operations/entries`  | Web product paths and stable Desktop workspace keys for navigation       |

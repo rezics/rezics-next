@@ -13661,6 +13661,188 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
       };
     };
+    "music": {
+      "create": {
+        "post": { // music.create
+          body: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; rightsConfirmed: true; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; id: string; duration: number; sampleRate: number; channels: number; loopMode?: 'loop' | 'once'; bpm?: number; loopStartFrame?: number; loopEndFrame?: number; state: 'pending' | 'published' | 'rejected' | 'uploading' | 'withdrawn'; nextIndex: number; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "list": {
+        "post": { // music.list
+          body: { queue: 'mine' | 'published' | 'review'; cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; id: string; duration: number; sampleRate: number; channels: number; loopMode?: 'loop' | 'once'; bpm?: number; loopStartFrame?: number; loopEndFrame?: number; state: 'pending' | 'published' | 'rejected' | 'uploading' | 'withdrawn'; nextIndex: number; }[]; next: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "read": {
+        "post": { // music.read
+          body: { id: string; index: number; preview?: boolean; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { index: number; base64: string; sha256: string; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "resolve": {
+        "post": { // music.resolve
+          body: { recordingIds?: string[]; versionIds?: string[]; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; id: string; duration: number; sampleRate: number; channels: number; loopMode?: 'loop' | 'once'; bpm?: number; loopStartFrame?: number; loopEndFrame?: number; }[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "review": {
+        "post": { // music.review
+          body: { id: string; sha256: string; approve: boolean; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; id: string; duration: number; sampleRate: number; channels: number; loopMode?: 'loop' | 'once'; bpm?: number; loopStartFrame?: number; loopEndFrame?: number; state: 'pending' | 'published' | 'rejected' | 'uploading' | 'withdrawn'; nextIndex: number; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "submit": {
+        "post": { // music.submit
+          body: { id: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; id: string; duration: number; sampleRate: number; channels: number; loopMode?: 'loop' | 'once'; bpm?: number; loopStartFrame?: number; loopEndFrame?: number; state: 'pending' | 'published' | 'rejected' | 'uploading' | 'withdrawn'; nextIndex: number; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "upload": {
+        "post": { // music.upload
+          body: { id: string; index: number; base64: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; id: string; duration: number; sampleRate: number; channels: number; loopMode?: 'loop' | 'once'; bpm?: number; loopStartFrame?: number; loopEndFrame?: number; state: 'pending' | 'published' | 'rejected' | 'uploading' | 'withdrawn'; nextIndex: number; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "withdraw": {
+        "post": { // music.withdraw
+          body: { id: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { recordingId: string; versionId: string; title: string; attribution: string; source: string; license: 'CC-BY-4.0' | 'CC0-1.0'; byteCount: number; sha256: string; mediaType: 'audio/mpeg' | 'audio/wav'; id: string; duration: number; sampleRate: number; channels: number; loopMode?: 'loop' | 'once'; bpm?: number; loopStartFrame?: number; loopEndFrame?: number; state: 'pending' | 'published' | 'rejected' | 'uploading' | 'withdrawn'; nextIndex: number; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+    };
     "offers": {
       "get": { // offer.list
         body: unknown;
@@ -19258,6 +19440,26 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             409: ProblemDocument<'search_restart_required'>;
             413: ProblemDocument<'content_too_large'>;
             422: (ProblemDocument<'unsupported_query'> & { "textDiagnostic"?: { reason: 'byte_limit' | 'depth_limit' | 'empty_phrase' | 'expected_operand' | 'leaf_limit' | 'negated_operand' | 'phrase_token_limit' | 'unclosed_group' | 'unclosed_phrase' | 'unexpected_close' | 'unsupported_escape'; unit: 'utf16'; start: number; end: number; codePointStart: number; codePointEnd: number; byteOffset: number; }; }) | ProblemDocument<'geo_cohort_limit'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'semantic_not_ready'> | ProblemDocument<'index_not_ready'> | ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'>;
+          };
+          error: never;
+        };
+      };
+      "$searchAbout": {
+        "post": { // subject.search_about
+          body: { text?: string; includeNames?: boolean; filter?: any; alternativeFilter?: any; language?: string; limit?: number; cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { hits: { subjectId: string; type: string; title: string; excerpt: string; language: string; postId?: string; revisionId?: string; matchedBy: 'about' | 'alternativeFilter' | 'filter' | 'name'; }[]; nextCursor: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'search_restart_required'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'unsupported_query'>;
             500: ProblemDocument<'internal_error'>;
             503: ProblemDocument<'semantic_not_ready'> | ProblemDocument<'index_not_ready'> | ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'>;
           };

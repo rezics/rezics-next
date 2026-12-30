@@ -2,6 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowDown, ArrowRight } from 'lucide-react';
+import { CatalogueAudio } from '../../music/catalogue';
 import { SubjectShopEntry } from '../../economy/subject-shop-entry';
 import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
@@ -435,6 +436,11 @@ export function AssetLead({
   );
   return (
     <div data-slot="asset-lead" className="min-w-0 space-y-2 text-sm lg:pb-2">
+      {asset &&
+        !inspected &&
+        !reading.readerPreferencesPending &&
+        kind === 'audio' &&
+        reading.subject.type === 'rezics:AssetVersion' && <CatalogueAudio versionId={reading.subject.id} />}
       {!inspected && (facts.length > 0 || asset) && (
         <div className="min-w-0 font-medium wrap-anywhere">
           {facts.map(({ property, rows, kind, label }, index) => (

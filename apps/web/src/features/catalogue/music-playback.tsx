@@ -1,3 +1,5 @@
+import { CatalogueAudio } from '../../music/catalogue';
+import { useDock } from '../../music/dock';
 import { AnchoredDisclosure } from '../anchored-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Play, Repeat, SkipBack, SkipForward, X } from 'lucide-react';
@@ -120,6 +122,7 @@ function Player({
   playlist: boolean;
 }) {
   const o = { locale: locale as never };
+  const dock = useDock();
   const [local, setLocal] = useState(new Map<string, File>());
   const [current, setCurrent] = useState<QueueEntry>();
   const [failed, setFailed] = useState(false);
@@ -145,6 +148,7 @@ function Player({
     const next = queue[position];
     const element = audio.current;
     if (!next || !element) return;
+    dock?.close();
     release(element);
     const request = {
       source: typeof next.audio === 'string' ? next.audio : URL.createObjectURL(next.audio),
@@ -181,6 +185,9 @@ function Player({
       release(element);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (dock?.current) audio.current?.pause();
+  }, [dock?.current]);
   function choose(recording: string, file?: File) {
     if (current?.recording === recording) {
       release(audio.current!);
@@ -195,6 +202,7 @@ function Player({
   return (
     <PlaybackContext.Provider value={{ queue, play, locale }}>
       <div data-slot="music-playback" className="min-w-0 space-y-2">
+        <CatalogueAudio tracks={tracks} />
         <div className="relative flex flex-wrap items-center gap-x-4 gap-y-1">
           {!!queue.length && (
             <Button type="button" className="ui-control rounded-full" onClick={() => play(0)}>
@@ -286,7 +294,10 @@ function Player({
                 if (index + 1 < queue.length) play(index + 1);
                 else if (repeat) play(0);
               }}
-              onPlaying={() => setFailed(false)}
+              onPlaying={() => {
+                dock?.close();
+                setFailed(false);
+              }}
               onError={() => {
                 if (active.current) setFailed(true);
               }}

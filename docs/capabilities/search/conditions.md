@@ -139,6 +139,21 @@ reserve Enter and Escape for the editor, including `isComposing` and key code 22
 complete draft after composition. Replacing the request or locale retires language drafts.
 Correcting or removing malformed shared input resets the hit cursor.
 
+## Search introductions
+
+Use **Search introductions** or `POST /v1/subjects:searchAbout` to search text in a
+selected public `rezics:aboutPost` revision. Submit the preferred language and up to 24
+whitespace-separated literal alternatives. The result links to the exact revision when
+the post supplies the evidence. Set `includeNames` to also consider catalogue text.
+A `filter` always applies. An `alternativeFilter` expands the text match to include
+matching catalogue conditions. Normal advanced admission applies to both filters.
+
+Keep every operand unchanged when following `nextCursor`, including on an empty page.
+The [native reader](../../../services/kernel/src/search/docs/documents.md#search-within-selected-about-posts)
+rechecks current publication, selection and visibility before returning an excerpt.
+The [scene picker](../catalogue/music.md#find-and-deliver-open-music) consumes this same API.
+No model is required for literal search.
+
 ## Text and order
 
 [Text admission](../../../services/kernel/src/search/text.ts) distinguishes omission from empty

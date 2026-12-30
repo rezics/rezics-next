@@ -24,7 +24,7 @@ import {
   type VideoDependencies,
 } from './model.ts';
 import { assertOwner, checkCapacity, checkPart, requireTransfer } from './rules.ts';
-import { canReadVideoScope, requireVideo } from './authority.ts';
+import { canReadVideoScope, requireHostedMedia } from './authority.ts';
 import reserve from './reserve.sql';
 import charge from './charge.sql';
 import quota from './quota.sql';
@@ -91,13 +91,13 @@ async function uploadRead<T>(
   fn: (db: CommandTransaction, s: Submission) => Promise<T>,
   active = true,
 ) {
-  await requireVideo(deps, actor, 'video:upload', deadline);
+  await requireHostedMedia(deps, actor, 'video:upload', deadline);
   const s = await read(deps.pool, deadline, (db) => getSubmission(db, id));
   assertOwner(s, actor.accountId);
   if (s.state === 'erased') missing();
   if (active) requireTransfer(s, deps.clock().getTime());
   if (!(await canReadVideoScope(deps, actor, s.draft, deadline))) missing();
-  if (s.plan?.tracks.some((t) => t.kind === 'master')) await requireVideo(deps, actor, 'video:master', deadline);
+  if (s.plan?.tracks.some((t) => t.kind === 'master')) await requireHostedMedia(deps, actor, 'video:master', deadline);
   return read(deps.pool, deadline, async (db) => {
     const latest = await getSubmission(db, id);
     if (latest.revision !== s.revision || latest.owner_id !== s.owner_id) conflict();

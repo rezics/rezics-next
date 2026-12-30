@@ -6,6 +6,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { parseSearch, stringifySearch } from '../router-search';
 import { useAdvancedSearch } from './advanced-admission';
+import { Exposure } from '../kernel/exposure';
+import { ShellPathLink } from '../shell/path-link';
 import { useSession } from '../session/query';
 import { searchSessionOwner } from './search-session-owner';
 import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
@@ -121,6 +123,22 @@ function VisitResults(props: ResultsProps) {
   const requiresReader = searchRequiresCurrentReader(request);
   return (
     <div data-search-page>
+      <div className="flex flex-wrap justify-end gap-x-4 text-sm text-primary">
+        <Exposure operation="subject.search_about">
+          <ShellPathLink
+            className="ui-touch-target underline"
+            path="/search/about"
+            href={'/' + locale + '/search/about'}
+          >
+            {m.search_about_title()}
+          </ShellPathLink>
+        </Exposure>
+        <Exposure operation="music.view">
+          <ShellPathLink className="ui-touch-target underline" path="/music" href={'/' + locale + '/music'}>
+            {m.open_music_title()}
+          </ShellPathLink>
+        </Exposure>
+      </div>
       {requiresReader && reader === null ? (
         <SearchResultsView
           query={request.query}

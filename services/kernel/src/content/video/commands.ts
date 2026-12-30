@@ -24,8 +24,8 @@ import {
   canReadVideoScope,
   canReadVideoTarget,
   readVideoTarget,
-  requireVideo,
-  videoAuthorization,
+  requireHostedMedia,
+  hostedMediaAuthorization,
   type VideoAuthorityAction,
 } from './authority.ts';
 import { epoch, getSubmission, query, read, requireVideoHomes } from './database.ts';
@@ -304,7 +304,7 @@ async function validateSelection(
   const draft = cmd.op === 'create' ? cmd.input : cmd.op === 'edit' ? cmd.input.draft : prior?.draft;
   if (!draft || !draft.rights) return false;
   if (cmd.op !== 'appeal' && draft.rights.retainMaster && actions[cmd.op] === 'video:upload')
-    await requireVideo(deps, actor, 'video:master', deadline, time);
+    await requireHostedMedia(deps, actor, 'video:master', deadline, time);
   if ((cmd.op === 'create' || cmd.op === 'edit') && draft.timelineId)
     return admitsCut(deps, actor, draft, prior, deadline, time);
   if (cmd.op === 'publish') {
@@ -336,7 +336,7 @@ export async function changeVideo(
   const kind = 'content.video.' + cmd.op;
   const action = actions[cmd.op];
   let snapshot: Submission | undefined;
-  const authorization = videoAuthorization(deps, actor, action, partition, ctx.deadline, async (time) => {
+  const authorization = hostedMediaAuthorization(deps, actor, action, partition, ctx.deadline, async (time) => {
     if (id) {
       snapshot = await read(deps.pool, ctx.deadline, (db) => getSubmission(db, id));
       if (actions[cmd.op] === 'video:upload') assertOwner(snapshot, actor.accountId);

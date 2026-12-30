@@ -313,6 +313,31 @@ and no live handle remains, restart from the first page. Unfinished positions ex
 after five minutes idle and native cursors after 15 minutes at most. After expiry, eviction,
 denial or a lost session, discard the handle. Reopen without a cursor only under current access.
 
+## Find Subjects by About text
+
+The Subjects agent tool `subject_search_about` and the [typed client](src/about-search.ts)
+share one [Search operation](../../services/kernel/src/search/docs/documents.md#search-within-selected-about-posts).
+Choose short alternatives from the reader’s request. Search matches the currently selected
+public About revision in the preferred language with ordinary fallback.
+
+```ts
+import { searchSubjectAbout } from '@rezics/client/about-search';
+
+const input = {
+  text: 'harbour dusk 晚霞',
+  language: 'zh-Hans',
+  filter: { type: { in: ['schema:Book'] } },
+  includeNames: true,
+};
+const page = await searchSubjectAbout(client, input, signal);
+```
+
+Repeat the same input with `cursor: page.nextCursor` while the reader wants more results.
+An empty window can still have a continuation. Null ends the visit. Keep Post citations
+with their exact `revisionId`. Use `matchedBy` to distinguish About, catalogue and condition
+matches. Omit `includeNames` and `alternativeFilter` for About text alone. Omit text to browse
+a positive filter. A failed query throws `AboutSearchError` with its HTTP status.
+
 ## Find a reply about one edition
 
 Use the Subject ID of the edition. A work and its translations can have different

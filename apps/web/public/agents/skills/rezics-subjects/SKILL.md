@@ -22,6 +22,49 @@ An alias, a page slug or a vendor identifier alone cannot establish identity.
 3. Give the user the chosen UUID, label, Type and the evidence that distinguishes it. If uncertain,
    keep the original text, describe the ambiguity and leave the link open.
 
+### Find a scene or an open recording
+
+Use `subject_search_about` for descriptive phrases in selected About articles. Add
+`includeNames: true` to include names, aliases and descriptions. Try short alternatives
+in the language of the catalogue. A request for “a warm reunion in a church at dusk,
+loopable and without vocals” gives scene cues and two requirements. Search the scene
+words as alternatives. Keep the loop and instrumental arrangement as hard conditions.
+
+Resolve instrumental through `subject_facets` or `subject_inspect`. Verify the Concept's
+scheme and substitute its UUID below. Require explicit support. Wordless singing still
+has vocals. Use `alternativeFilter` for preferred Concepts that can match in place of
+the text. Keep the required `filter` in every request.
+
+```json
+{
+  "text": "church dusk reunion",
+  "language": "en",
+  "filter": {
+    "and": [
+      { "type": { "in": ["rezics:AssetVersion"] } },
+      { "statement": { "property": "rezics:assetKind", "in": ["audio"] } },
+      { "statement": { "property": "rezics:assetSubtype", "in": ["music"] } },
+      { "statement": { "property": "rezics:loopMode", "in": ["loop"] } },
+      { "statement": { "property": "schema:keywords", "in": ["<instrumental-concept>"] } }
+    ]
+  }
+}
+```
+
+Use the returned Subject IDs, excerpt and available Post and revision IDs as evidence.
+Keep the operands fixed and pass `nextCursor` as `cursor`, even after an empty window.
+When the cursor is null the current search is exhausted. For general scene queries consider
+`schema:MusicRecording` too. Check the selected version's `rezics:sourceRecording` and
+its own facts. A match alone cannot establish access or permission to reuse a recording.
+
+With a local REZICS checkout and authorized music account, use `examples/assets/music.ts`
+from the workspace root. Follow `examples/assets/README.md` for the commands. The
+`search --scope music` result joins the current approved releases. Select one exact
+version, release ID and digest for `download`. Preserve the license, credits and provenance.
+For model-assisted planning or ranking, disclose the prompt before sharing it, retain the
+ticket and review the proposal. Keep account credentials and publication decisions local.
+Only use `upload` after authorization for the exact file and public rights declaration.
+
 ### Find a Subject by its properties
 
 A query can start with a Type, a native `filter`, or text. Use `typeId` as a shortcut for a single

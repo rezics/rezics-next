@@ -64,6 +64,7 @@ import {
 const admissionRejections = channel('rezics.http.admission.rejection');
 const searchOperations = new Set([
   'subject.search',
+  'subject.search_about',
   'subject.facets',
   'subject.search_chapters',
   'subject.chapter_facets',

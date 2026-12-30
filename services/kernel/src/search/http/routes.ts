@@ -14,6 +14,9 @@ import {
 import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
+import { searchSubjectAbout } from '../about-search.ts';
+import { prepareAboutText } from '../native-bindings.ts';
+import { aboutSearchSchemas } from './about-search.ts';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
 import { searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
@@ -337,6 +340,74 @@ export function searchRoutes<App>(
               headers: { 'retry-after': '1', 'cache-control': 'private, no-store' },
             });
           return outcome.page;
+        });
+      },
+    )
+    .post(
+      customMethod('/v1/subjects', 'searchAbout'),
+      {
+        body: aboutSearchSchemas().body,
+        response: {
+          200: aboutSearchSchemas().page,
+          400: problemSchema('invalid_request'),
+          401: unauthorized(),
+          403: problemSchema('forbidden', 'platform_closed'),
+          409: problemSchema('search_restart_required'),
+          422: problemSchema('unsupported_query'),
+          503: unavailable(),
+        },
+        detail: {
+          operationId: 'subject.search_about',
+          'x-read-only': true,
+          'x-exposure': 'gate:search',
+          'x-action': 'subject:read',
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }, {}],
+          description:
+            'Search current public About posts in the preferred language with normal fallback. Supply up to 24 whitespace-separated alternatives or omit text to browse a positive filter. The filter always applies. With text, includeNames adds catalogue names and descriptions, and alternativeFilter adds another way to match. Reuse the same request with nextCursor even after an empty page.',
+        },
+      },
+      async ({ body, authorize, admission, job, actor, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, async (permit) => {
+          if (
+            requiresAdvancedDiscoverySearch({ representation: 'discovery-v1', filter: body.filter }) ||
+            requiresAdvancedDiscoverySearch(
+              { representation: 'discovery-v1', filter: body.alternativeFilter },
+              '/alternativeFilter',
+            )
+          )
+            await admitSearchGroup(actor, job, 'search_advanced');
+          const check = await authorize(
+            {
+              ...resource(),
+              ...(includeEligibility ? { eligibility: globalReadEligibility('subject:read') } : {}),
+            },
+            permit,
+          );
+          if (
+            !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
+              deadlineError: () => new ProblemError('deadline_exceeded'),
+            }))
+          )
+            throw new ProblemError('forbidden');
+          const ownerAccess = routeAccess();
+          if (!discovery || !ownerAccess || !prepareAboutText) throw new ProblemError('index_not_ready');
+          return searchHttpExecute(body, () =>
+            searchSubjectAbout(
+              discovery,
+              (input) => prepareAboutText({ pool, routeKey, clock, access: ownerAccess }, input),
+              {
+                actor,
+                access: ownerAccess,
+                deadline: job.deadline,
+                spoilerThreshold: 0,
+                observeRelationRelease: createActiveRelationReleaseObserver(pool, job.deadline),
+              },
+              searchHttpPrincipal(actor),
+              body,
+            ),
+          );
         });
       },
     )

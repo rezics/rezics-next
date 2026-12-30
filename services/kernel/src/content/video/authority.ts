@@ -1,6 +1,10 @@
 import type { VideoOccurrence, VideoPublicationScope } from '@rezics/definitions/video';
 import type { Pool } from 'pg';
-import { VIDEO_EXPOSURE_GROUPS, type VideoAuthorityAction } from '../../access/contract/index.ts';
+import {
+  HOSTED_MEDIA_EXPOSURE_GROUPS,
+  type HostedMediaAuthorityAction,
+  type VideoAuthorityAction,
+} from '../../access/contract/index.ts';
 import {
   authoritativeTimeValue,
   releaseOperationalTime,
@@ -33,7 +37,7 @@ export type VideoAuthorityDependencies = {
   routeKey: Uint8Array;
 };
 
-async function withTime<T>(
+export async function withTime<T>(
   deps: VideoAuthorityDependencies,
   deadline: number,
   supplied: AuthoritativeTime | undefined,
@@ -48,21 +52,23 @@ async function withTime<T>(
   }
 }
 
-function inScope(actor: Actor, action: VideoAuthorityAction): actor is AccountActor {
-  return actor.kind === 'account' && Object.hasOwn(VIDEO_EXPOSURE_GROUPS, action) && actor.scopes.includes(action);
+function inScope(actor: Actor, action: HostedMediaAuthorityAction): actor is AccountActor {
+  return (
+    actor.kind === 'account' && Object.hasOwn(HOSTED_MEDIA_EXPOSURE_GROUPS, action) && actor.scopes.includes(action)
+  );
 }
 
 async function requireGate(
   access: Access,
   actor: AccountActor,
-  action: VideoAuthorityAction,
+  action: HostedMediaAuthorityAction,
   context: { pool: Pool; deadline: number; time: AuthoritativeTime },
   client?: AccessClient,
 ) {
   const admitted = await authorizeExposureGroup({
     access,
     actor,
-    group: VIDEO_EXPOSURE_GROUPS[action],
+    group: HOSTED_MEDIA_EXPOSURE_GROUPS[action],
     clientAction: action,
     context,
     at: authoritativeTimeValue(context.time),
@@ -73,10 +79,10 @@ async function requireGate(
 
 /** The gate and the independent Global operation share one native read window.
  * No application, bearer scope, catalogue claim or administrator label implies either grant. */
-export async function requireVideo(
+export async function requireHostedMedia(
   deps: VideoAuthorityDependencies,
   actor: Actor,
-  action: VideoAuthorityAction,
+  action: HostedMediaAuthorityAction,
   deadline: number,
   time?: AuthoritativeTime,
 ): Promise<void> {
@@ -137,7 +143,7 @@ export async function canVideo(
   time?: AuthoritativeTime,
 ): Promise<boolean> {
   try {
-    await requireVideo(deps, actor, action, deadline, time);
+    await requireHostedMedia(deps, actor, action, deadline, time);
     return true;
   } catch (error) {
     if (error instanceof ProblemError && (error.code === 'platform_closed' || error.code === 'forbidden')) return false;
@@ -147,10 +153,10 @@ export async function canVideo(
 
 /** Re-evaluate the exact operation, exposure and caller's current domain prerequisites
  * on every attempt, before the native executor may consult a receipt. */
-export function videoAuthorization(
+export function hostedMediaAuthorization(
   deps: VideoAuthorityDependencies,
   actor: AccountActor,
-  action: VideoAuthorityAction,
+  action: HostedMediaAuthorityAction,
   partition: number,
   deadline: number,
   validate?: (time: AuthoritativeTime) => Promise<boolean>,

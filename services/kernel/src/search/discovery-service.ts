@@ -465,7 +465,18 @@ function executeDiscoverySearch(
     const taggedScanBound = taggedWorkHitScanBound(taggedWork, admitted.limit);
     const digestRegistry = (omitted: readonly DiscoveryOmittedKind[]) =>
       discoveryRegistryDigest(registry, kindDirectory, omitted);
-    const introductions = context.feedIntroductions;
+    const about = context.aboutSearch;
+    const introductions = about ?? context.feedIntroductions;
+    const alternative =
+      about?.alternativeFilter === undefined
+        ? undefined
+        : admitDiscoveryRequest(
+            { representation: 'discovery-v1', filter: about.alternativeFilter },
+            registry,
+            release,
+            false,
+            '/alternativeFilter',
+          ).filter;
     const feedRelease = introductions ? `${digest}:${introductions.scope}` : digest;
     const binding = {
       operation: 'subjects.search.discovery-v1',
@@ -474,6 +485,9 @@ function executeDiscoverySearch(
         ...admitted.bindingRequest,
         realmObservation: realmPopulation?.observation ?? null,
         ...(introductions && { feedIntroductions: introductions.scope }),
+        ...(about && {
+          about: { terms: about.terms, includeNames: about.includeNames, alternative: alternative ?? null },
+        }),
       },
     };
     const kindBinding = { ...binding, operation: `${binding.operation}.kinds` };
@@ -600,6 +614,16 @@ function executeDiscoverySearch(
               countCandidateLimit:
                 admitted.kindCountLeaf === undefined ? 0 : Math.min(200, discoveryCandidateScanBound(admitted.limit)),
             });
+      const alternativeConcept =
+        alternative && config.prepareConceptFilter
+          ? await config.prepareConceptFilter({
+              principal,
+              request: binding.request,
+              filter: alternative,
+              limit: admitted.limit,
+              countCandidateLimit: 0,
+            })
+          : undefined;
       currentContext = {
         ...context,
         ...(conceptFilter ? { conceptFilter } : {}),
@@ -652,8 +676,10 @@ function executeDiscoverySearch(
           size: Math.min(200, 2 * admitted.limit + 1),
           pageSize: admitted.limit,
           ...(feedAfter ? { after: feedAfter } : {}),
-          ...(introductions && { feedIntroductions: introductions.scope }),
-          ...((context.feedWindow || context.publishedHomeOrder) &&
+          // Catalogue and soft-filter alternatives include Subjects without an About placement.
+          // Their population is the ordinary indexed hard filter, never a new Feed scope.
+          ...(introductions && introductions.scope !== 'all-subjects' && { feedIntroductions: introductions.scope }),
+          ...((context.feedWindow || context.publishedHomeOrder || about?.scope === 'subjects') &&
             admitted.sort === 'id' && { descendingId: true as const }),
           ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
@@ -780,7 +806,7 @@ function executeDiscoverySearch(
         ownerRead(candidates.length, () =>
           currentDiscoveryCandidates(
             registry,
-            candidates,
+            about ? candidates.filter(({ key }) => key.owner === 'semantic') : candidates,
             admitted.filter,
             release,
             {
@@ -828,11 +854,36 @@ function executeDiscoverySearch(
         );
       // Content checks current Subject candidates only, after Search has applied the reader's
       // independent disclosure, filter and realm. Keep the original current map for Search FINAL.
-      async function eligibleSubjects(current: Iterable<DiscoveryUnionHit>) {
+      async function eligibleSubjects(
+        current: ReadonlyMap<DiscoveryEngineHit, DiscoveryUnionHit>,
+        stage: 'candidates' | 'publish',
+      ) {
         if (!introductions) return;
+        if (about) {
+          // A soft condition can admit only an already disclosed hard match. Use the
+          // same native evidence and disclosure as the hard filter, including at close.
+          const matches =
+            alternative && current.size
+              ? await currentDiscoveryCandidates(
+                  registry,
+                  [...current.keys()],
+                  alternative,
+                  release,
+                  {
+                    ...context,
+                    allowDefiniteRelationNonmatches: true,
+                    ...(alternativeConcept && { conceptFilter: alternativeConcept }),
+                  },
+                  config.disclosure,
+                )
+              : undefined;
+          const ids = new Set<string>();
+          for (const { key } of matches?.values() ?? []) if (key.owner === 'semantic') ids.add(key.id);
+          return about.select([...current.values()], ids, stage);
+        }
         const ids = new Set<string>();
-        for (const { key } of current) if (key.owner === 'semantic') ids.add(key.id);
-        return ids.size ? introductions.select([...ids]) : ids;
+        for (const { key } of current.values()) if (key.owner === 'semantic') ids.add(key.id);
+        return ids.size ? context.feedIntroductions!.select([...ids]) : ids;
       }
       const checkTitleSubjects = async (rows: readonly DiscoveryEngineHit[]) => {
         const subjects = new Map<DiscoveryEngineHit, IndexedSubject>();
@@ -894,14 +945,14 @@ function executeDiscoverySearch(
         // A prior private activity may suppress a discovery. Consult that
         // bounded set only after ordinary current disclosure, never as authority.
         const recent = context.feedWindow?.recentObjects;
-        const subjects = await eligibleSubjects(current.values());
+        const subjects = await eligibleSubjects(current, 'candidates');
         const selected = selectCurrentPredicatePage(candidates, current, {
           identity: (_candidate, hit) => {
             if (!hit) return;
             const { key } = hit;
             if (key.owner === 'semantic' && grouped?.has(key.id)) return;
             if (key.owner === 'semantic' && subjects && !subjects.has(key.id)) return;
-            if (key.owner !== 'semantic' && introductions?.scope === 'subjects') return;
+            if (key.owner !== 'semantic' && introductions && introductions.scope !== 'mixed') return;
             const object = `${key.owner}:${key.id}`;
             if (!recent?.has(object)) return predicateIdentity(key);
             prior.add(object);
@@ -1400,6 +1451,18 @@ function executeDiscoverySearch(
           // A complete public pair can only finish the original signed cut.
           if (bookPublication && (!terminalBook || !exhausted)) throw new ProblemError('search_restart_required');
           const observed = bookPublication ?? currentObservation;
+          if (about && hits.length) {
+            // Content reads happen outside the Search owner snapshot. Reopen the selected
+            // Subjects before closing their exact placements. A withdrawal consumes its slot.
+            const raw = hits.map((hit) => selectedRaw.get(selectedIdentity(hit.key))!);
+            const current = await currentRows(raw);
+            const confirmed = await eligibleSubjects(current, 'publish');
+            hits.length = 0;
+            for (const candidate of raw) {
+              const hit = current.get(candidate);
+              if (hit?.key.owner === 'semantic' && confirmed?.has(hit.key.id)) hits.push(hit);
+            }
+          }
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
               hits.map((hit) => ({

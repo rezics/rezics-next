@@ -264,6 +264,25 @@ test('an asset version can be found by format and cited terms without granting r
   });
 });
 
+test('tempo and exact sample frames belong to the selected audio version', () => {
+  const check = (property: string, content: unknown) =>
+    checkStatementInput({ property: { id: 'rezics:' + property }, value: { type: 'value', content } }, bundledRelease)
+      .violations;
+  const unit = 'https://rezics.com/vocab/beatsPerMinute';
+  expect(check('bpm', { amount: '+78.5', unit })).toEqual([]);
+  expect(check('bpm', { amount: '+0', unit })).not.toHaveLength(0);
+  expect(check('bpm', { amount: '+78.5', unit: '1' })).not.toHaveLength(0);
+  expect(check('loopStartFrame', { amount: '+0', unit: '1' })).toEqual([]);
+  expect(check('loopEndFrame', { amount: '+0', unit: '1' })).not.toHaveLength(0);
+  expect(check('loopStartFrame', { amount: '+0.5', unit: '1' })).not.toHaveLength(0);
+  expect(check('loopEndFrame', { amount: '+48000', lowerBound: '+47000', unit: '1' })).not.toHaveLength(0);
+  expect(bundledRelease.properties['rezics:sourceRecording']?.targets).toEqual(['schema:MusicRecording']);
+  expect(bundledRelease.types['rezics:AssetVersion']?.facets).toEqual(
+    expect.arrayContaining(['rezics:sourceRecording', 'rezics:bpm', 'rezics:loopStartFrame', 'rezics:loopEndFrame']),
+  );
+  expect(bundledRelease.types['rezics:CreativeAsset']?.properties).not.toContain('rezics:sourceRecording');
+});
+
 test('asset measurements share native quantity and code filters while keeping distinct units', () => {
   const violations = (property: string, content: unknown) =>
     checkStatementInput({ property: { id: 'rezics:' + property }, value: { type: 'value', content } }, bundledRelease)

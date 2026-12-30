@@ -4,6 +4,43 @@
 
 The gated Subject route lists current public Knowledge selections. Full-text indexing requires a separate rights check and producer. The consumer alone exposes no search field.
 
+## Search within selected About posts
+
+`POST /v1/subjects:searchAbout` (`subject.search_about`) uses the Search gate and ordinary
+`subject:read`. Statement conditions also need advanced Search. The [agent tool and typed client](../../../../../packages/client/README.md#find-subjects-by-about-text)
+take the same operands. The response is private and uncached.
+
+- `text` admits up to 512 UTF-16 units and 24 whitespace-separated alternatives. Matching is
+  literal substring containment after Unicode NFKC, whitespace normalization and lowercasing.
+  A spoiler, inline object or paragraph edge ends the visible run. A match quotes one run.
+- `filter` accepts the public Discovery grammar and always applies. Omitting text requires a positive
+  filter and lists matching Subjects. With text, `includeNames` optionally includes display titles,
+  public aliases and short descriptions. `alternativeFilter` adds a second way to match within
+  that same hard selection. These alternatives work on Subjects with no About post.
+- `language` defaults to English. Semantic selects one current Global `rezics:aboutPost` in the
+  requested language with ordinary original-language fallback. Content checks the exact Post,
+  revision, Subject association, publication, ancestry, body digest and reader permissions.
+  Both guest and caller must see that pin. A new head cannot silently replace it.
+- `matchedBy` distinguishes About text, catalogue evidence, a soft condition and filter-only
+  browsing. A cited excerpt has `postId`, `revisionId` and its actual language. A catalogue
+  excerpt never implies a Post citation.
+
+[About search](../about-search.ts) uses the [mixed traversal](../discovery-service.ts).
+About-only searches use the indexed descending Global placement population. Name or condition
+alternatives and filter-only requests use the ordinary indexed hard predicate in ascending ID
+order. Search passes only currently disclosed Subject candidates to the [Content reader](../../content/adapters/about-text.ts)
+before consuming each raw position. It revisits selected Subjects, both filters and exact
+placements before native final disclosure. Body text stays in Content and is absent from
+index documents, retained positions and query history. This is lexical matching over live
+bodies. A complete visit may examine every indexed candidate of the chosen predicate.
+
+Each request admits 1–12 output slots, at most three windows and at most `6 × limit + 3`
+raw candidates. Body reads batch at most eight Subjects. Filter-only browsing opens prose
+only on the selected page. A withdrawal can consume a slot. Continue through short or empty
+windows with `nextCursor` until null. The authenticated Search cursor binds the reader, release,
+native frontier, hard and alternative predicates, normalized terms, name option, language and limit.
+A changed source can require a restart. No result count is inferred from this traversal.
+
 ## Current public Knowledge by Subject
 
 `GET /v1/subjects/:id/knowledgeDocuments` (`knowledge_document.discover`) lists only the original

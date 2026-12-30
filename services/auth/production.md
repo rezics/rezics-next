@@ -129,6 +129,14 @@ Already issued tokens keep their ordinary lifetime and Access checks. Use native
 immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
 Use the existing client reduction workflow before applying a smaller Website scope set.
 
+## Hosted music permissions
+
+The Website receives the installed `music:upload`, `music:review` and `music:view` actions.
+Refresh an existing consent through sign-in after updating the deployed action catalogue.
+The [music grants](../kernel/src/access/gates/README.md#hosted-music) remain closed until each
+account has its individual Global gate and action. A client that uses shared reads also needs
+`account:read`. Include `subject:read` and `context:read` for the [exact version checks](../kernel/src/content/music/operations.md).
+
 ## Hosted video permissions
 
 [Website registration](src/website-scopes.ts) takes its video scopes from the installed Kernel

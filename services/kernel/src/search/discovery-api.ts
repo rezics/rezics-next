@@ -227,6 +227,19 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   recoveryCut?: (cut: import('./recovery-cut.ts').RecoveryCut | null) => void;
   /** Content authorizes the exact anonymous default Home lane. */
   publishedHomeOrder?: true;
+  /** Current About search on the same bounded candidate traversal as Home. */
+  aboutSearch?: Readonly<{
+    scope: 'subjects' | 'all-subjects';
+    opening?: never;
+    terms: readonly string[];
+    includeNames: boolean;
+    alternativeFilter?: unknown;
+    select(
+      current: readonly DiscoveryUnionHit[],
+      alternatives: ReadonlySet<string>,
+      stage: 'candidates' | 'publish',
+    ): Promise<ReadonlySet<string>>;
+  }>;
   /** Content owns this Home-only reader check. A query hint never authorizes a placement. */
   feedIntroductions?: Readonly<{
     scope: 'subjects' | 'mixed';
@@ -277,7 +290,7 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     representation: 'discovery-v1';
     filterDocument: DiscoveryFilterDocument | undefined;
     comparator: 'mixed-public-v1';
-    /** Root of the private Home candidate population, independent of reader and ranking. */
+    /** Indexed About candidates. Catalogue alternatives use ordinary Discovery. */
     feedIntroductions?: 'subjects' | 'mixed';
     /** Internal Feed order on the same identifier index. */
     descendingId?: true;

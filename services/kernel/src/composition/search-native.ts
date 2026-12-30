@@ -8,7 +8,9 @@ import {
 import { deadlineClient } from '../access/authenticate.ts';
 import { readErasureStatus, recordLateErasureItem, resolveLateErasureItem } from '../access/erasure.ts';
 import { REALM_DISCOVERY_NATIVE_EVENTS, realmDiscoveryInvalidation } from '../community/realm-discovery.ts';
-import { createKnowledgeDiscoverySource } from '../content/index.ts';
+import { prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
+import { realmAwareContentAccess } from '../resource/content-access.ts';
+import { createKnowledgeDiscoverySource, prepareAboutText } from '../content/index.ts';
 import { createRealmSubjectSource } from '../content/realm-subject-source.ts';
 import {
   REVIEW_DISCOVERY_PAGE_LIMIT,
@@ -148,6 +150,12 @@ export function composeSearchNativePorts(): SearchNativePorts {
     createRealmSubjectSource,
     createReviewDiscoverySource,
     createKnowledgeDiscoverySource,
+    prepareAboutText: ((deps, input) =>
+      prepareAboutText(
+        { ...deps, contentAccess: realmAwareContentAccess(deps.access) },
+        { prepareListPresentationFacts },
+        input,
+      )) satisfies SearchNativePorts['prepareAboutText'],
     createSubjectSourceKeyPages,
     currentReadSnapshot,
     deadlineClient,

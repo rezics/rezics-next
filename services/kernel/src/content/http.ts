@@ -1,4 +1,5 @@
 import { BlocksSnapshotSchema, CoreSnapshotSchema, TextSnapshotSchema } from '@rezics/document';
+import { musicRoutes } from './music/routes.ts';
 import { videoRoutes } from './video/routes.ts';
 import type { VideoDependencies } from './video/operations.ts';
 import { benchmarkRoutes } from './benchmarks/routes.ts';
@@ -56,6 +57,7 @@ export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], depen
   likeRoutes(app, dependencies.content);
   mediaRoutes(app, dependencies.media);
   videoRoutes(app, dependencies.video);
+  musicRoutes(app, dependencies.video);
 }
 
 /** Each branch extends the same request host. Chaining and intersecting those
@@ -75,6 +77,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof subjectReactionRoutes> &
   ReturnType<typeof likeRoutes> &
   ReturnType<typeof mediaRoutes> &
+  ReturnType<typeof musicRoutes> &
   ReturnType<typeof videoRoutes>;
 
 export { prepareContentHttpValidators } from './routes.ts';

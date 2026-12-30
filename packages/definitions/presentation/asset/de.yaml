@@ -5,6 +5,10 @@ types:
   rezics:PackageRelease: "Paketversion"
   rezics:GameElement: "Spielelement"
 properties:
+  rezics:sourceRecording: "Quellaufnahme"
+  rezics:bpm: "Tempo (BPM)"
+  rezics:loopStartFrame: "Erster Frame der Schleife"
+  rezics:loopEndFrame: "Schleifenende (exklusiv)"
   rezics:elementVariantOf: "Variante von Spielelement"
   rezics:usesElement: "Nutzt Spielelement"
   rezics:assetKind: "Materialart"
@@ -85,6 +89,7 @@ properties:
   rezics:elementCharacter: "Zugehörige Figur"
   rezics:partOfElement: "Teil eines Spielelements"
 inverseProperties:
+  rezics:sourceRecording: "Asset-Versionen dieser Aufnahme"
   rezics:elementVariantOf: "Varianten des Spielelements"
   rezics:usesElement: "Von Spielelementen verwendet"
   rezics:assetUsedIn: "Verwendetes Material"
@@ -122,6 +127,10 @@ typeDescriptions:
   rezics:PackageRelease: "Eine veröffentlichte Paketversion mit eigenen Inhalten und Abhängigkeiten."
   rezics:GameElement: "Ein Gegenstand, eine Fähigkeit oder eine Mechanik im Spiel mit möglichen Bild- und Tondarstellungen."
 propertyDescriptions:
+  rezics:sourceRecording: "Die Aufnahme, die in dieser Version des Audio-Assets vorliegt."
+  rezics:bpm: "Schläge pro Minute für diese Version. Die Quelle kann einen Bereich angeben."
+  rezics:loopStartFrame: "Erster Sample-Frame jeder Wiederholung, bei der ursprünglichen Abtastrate ab null gezählt."
+  rezics:loopEndFrame: "Erster Sample-Frame nach der Schleife, bei der ursprünglichen Abtastrate ab null gezählt."
   rezics:assetKind: "Hauptart des Materials. Schlagwörter beschreiben weitere Merkmale."
   rezics:packageKind: "Die Art der Verteilung, etwa Mod oder Ressourcenpaket."
   rezics:elementKind: "Die Rolle im Spiel, etwa Ausrüstung oder Aufgabe."

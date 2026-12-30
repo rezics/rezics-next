@@ -1,14 +1,18 @@
 import { chooseLabel } from '@rezics/definitions/language';
 import { readNativeSpoilerLevel } from '@rezics/filter';
-import { ProblemError } from '../../http/problem-error.ts';
 import type { Actor } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
 import type { CopyWorkWorkContext, SubjectIntroduction } from '../../semantic/index.ts';
 import { FEED_PAGE_LIMIT, type FeedItem, type FeedWorkAuthor } from '../contract/index.ts';
 import { readFeedPostPhotos } from '../feed-post-photos.ts';
 import { feedIntroduction, readFeedProse } from '../feed-summary.ts';
-import { prepareSubjectIntroductions } from '../reads.ts';
-import type { FeedDependencies, FeedProducerCapabilities } from './feed-capabilities.ts';
+import {
+  languagePreferences,
+  prepareIntroductions,
+  type IntroductionCapabilities,
+  type IntroductionDependencies,
+} from './about-text.ts';
+import type { FeedProducerCapabilities } from './feed-capabilities.ts';
 import { createFeedPhotoRead } from './feed-photos.ts';
 
 type SubjectRow = Extract<FeedItem, { destination: { kind: 'subject' }; source: 'following' | 'discovery' }>;
@@ -48,53 +52,6 @@ function authorByline(id: string, context: CopyWorkWorkContext | undefined, lang
     }
   }
   return [...authors.values()];
-}
-
-type IntroductionDependencies = Pick<FeedDependencies, 'pool' | 'access' | 'routeKey' | 'clock' | 'contentAccess'>;
-type IntroductionCapabilities = Pick<FeedProducerCapabilities, 'prepareListPresentationFacts'>;
-
-function languagePreferences(languages: readonly string[]) {
-  const preferences = [
-    ...new Set(languages.filter((tag) => tag.length <= 35 && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(tag))),
-  ].slice(0, 8);
-  return preferences.length ? { languages: preferences } : {};
-}
-
-/** Keep provisional placements internal until both owners confirm the same Subject and exact Post. */
-async function prepareIntroductions(
-  deps: IntroductionDependencies,
-  capabilities: IntroductionCapabilities,
-  ids: readonly string[],
-  actor: Actor,
-  languages: readonly string[],
-  deadline: number,
-) {
-  const { pool, access, routeKey, clock } = deps;
-  const visit = await capabilities.prepareListPresentationFacts(
-    { pool, access, routeKey, actor, deadline, coLocatedHomes: true },
-    ids,
-    { recommendation: 'introductions', ...languagePreferences(languages) },
-  );
-  const pins = visit.introductions;
-  const publication =
-    pins &&
-    (await prepareSubjectIntroductions(
-      { pool, clock, access: deps.contentAccess },
-      [...pins].map(([subjectId, pin]) => ({ subjectId, ...pin })),
-      { actor, deadline },
-    ));
-  return {
-    readPosts: publication?.readPosts,
-    async finish() {
-      const [subjects, confirmed] = await Promise.all([visit.finish(), publication?.current()]);
-      if (!subjects) throw new ProblemError('semantic_not_ready');
-      const current = new Map<string, SubjectIntroduction>();
-      for (const [id, pin] of pins ?? []) {
-        if (subjects.get(id)?.id === id && confirmed?.has(id)) current.set(id, pin);
-      }
-      return current;
-    },
-  };
 }
 
 /** Filter a bounded discovery window before merging. Nothing from this read grants publication of a body. */

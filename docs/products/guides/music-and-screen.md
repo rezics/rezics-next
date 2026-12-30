@@ -8,6 +8,43 @@ the performance you heard? The [Catalogue](../knowledge/catalogue.md) can help
 you check the connection even when REZICS has no audio or video to play.
 Access to these parts of the Catalogue is still in development.
 
+## Find music for a new scene
+
+When your account has access, open **Browse by type → Open music**. Describe the scene
+in short clauses, for example “chapel at dusk, quiet unease, no vocals, loopable”.
+Choose **Filters** to edit the words, language, required tags, preferences, loop mode,
+tempo and license. Missing evidence cannot satisfy a required tag. If a tag has no
+published concept, choose whether to use it as a text preference.
+
+**Search** uses the words and selected catalogue conditions. **Suggest filters with AI**
+lets you review a prompt with your own model, then edit its suggestions before searching.
+You can also order one page of real results with your model. An empty page may still
+have a **Next** button. **Source** opens the matching introduction revision.
+
+Play one result to hear the current page in order. Switch on **Loop** for the marked
+section or the full file. Changing pages in this tab keeps the player open. Close it
+to release the recording. Open **Credit line** to check provenance and terms.
+**Download ZIP** includes the original file, credit, license link and version details.
+Keep that information if you edit the file. To document a use, find your work under
+**Credit this recording in a work**, choose the exact work and submit a sourced music
+credit through the normal review process.
+
+For other subjects, **Search introductions** starts with the public About text alone.
+You can include names and descriptions in the filters.
+
+## Share a recording
+
+In **Studio → Music**, choose up to 20 WAV or MP3 files. Use separate batches for
+different credits, licenses or sources. You can create public catalogue entries or
+supply IDs for matching [recordings and asset versions](../creation/assets.md#share-an-audio-version).
+Confirm your authority for every component, including samples and generated material.
+Submitting sends the audio to an independent reviewer.
+
+Use **My uploads** to resume with the same file or withdraw a submission.
+**Edit the scene introduction** opens the normal About proposal for the version.
+Choose a public post revision describing where the music fits, its progression and
+the intended loop. A reviewer can approve the audio independently of that proposal.
+
 ## Find the scene
 
 Start on the series and follow the season to the episode. Check the title as well as

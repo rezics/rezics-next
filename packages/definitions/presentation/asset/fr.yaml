@@ -5,6 +5,10 @@ types:
   rezics:PackageRelease: "version de paquet"
   rezics:GameElement: "élément de jeu"
 properties:
+  rezics:sourceRecording: "Enregistrement source"
+  rezics:bpm: "Tempo (BPM)"
+  rezics:loopStartFrame: "Première trame de la boucle"
+  rezics:loopEndFrame: "Fin de la boucle (exclue)"
   rezics:elementVariantOf: "Variante de l’élément"
   rezics:usesElement: "Utilise l’élément"
   rezics:assetKind: "Type de ressource"
@@ -85,6 +89,7 @@ properties:
   rezics:elementCharacter: "Personnage associé"
   rezics:partOfElement: "Partie d’un élément de jeu"
 inverseProperties:
+  rezics:sourceRecording: "Versions de la ressource avec cet enregistrement"
   rezics:elementVariantOf: "Variantes de l’élément"
   rezics:usesElement: "Éléments qui l’utilisent"
   rezics:assetUsedIn: "Ressources utilisées"
@@ -122,6 +127,10 @@ typeDescriptions:
   rezics:PackageRelease: "Une édition publiée du paquet avec son contenu et ses dépendances."
   rezics:GameElement: "Un objet, une compétence ou un mécanisme du jeu pouvant avoir plusieurs représentations visuelles ou sonores."
 propertyDescriptions:
+  rezics:sourceRecording: "Enregistrement précis fourni par cette version de la ressource audio."
+  rezics:bpm: "Battements par minute de cette version. La source peut fournir une plage de valeurs."
+  rezics:loopStartFrame: "Première trame audio de chaque répétition, comptée à partir de zéro à la fréquence d’échantillonnage d’origine."
+  rezics:loopEndFrame: "Première trame audio après la boucle, comptée à partir de zéro à la fréquence d’échantillonnage d’origine."
   rezics:assetKind: "Choisir la catégorie principale et préciser les détails à l’aide de mots-clés."
   rezics:packageKind: "La forme de distribution principale, par exemple un mod ou un pack de ressources."
   rezics:elementKind: "Le rôle de cet élément dans le jeu, par exemple un équipement ou une quête."

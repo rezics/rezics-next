@@ -8,6 +8,7 @@ to read a Library, publish a rating, change a feed, edit a queue or spend from a
 | --- | --- | --- |
 | [Pick a book](../library/reading-choice.md) | A reader's request and the supported filters | Validate a proposed plan. The reader selects the source. The SDK compares real records. |
 | Personal introduction | A reviewed request, title, languages, character count and selected public descriptive traits | Show short plain text beside the evidence. No automatic review, link, warning override or book mutation. |
+| [Find music for a scene](../catalogue/music.md#find-and-deliver-open-music) | Scene and vocabulary, or the request and numbered titles and excerpts | Review an editable plan or accept a complete permutation of one disclosed page. Use a personal model only. |
 | [Tune a feed](../../../apps/web/src/feeds/model-assist.md) | A request and up to 20 optionally selected, numbered summaries | Validate the order and draft rules. The feed still decides eligibility, and the reader decides whether to save. |
 
 The [task contracts](../../../packages/operations/src/inference.ts) and

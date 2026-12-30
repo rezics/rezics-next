@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:1e2a9ce43edfabe9e60274652fdb5f9982ba1d6acd6d85ea7b7d41e9693d86c4",
+  "digest": "sha256:0c283ca5c63fa5014a3587bb5e693915186c7ae449407b82faff31529e8aabf7",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -3695,6 +3695,7 @@
           "rezics:bitDepth",
           "rezics:blendMode",
           "rezics:boneCount",
+          "rezics:bpm",
           "rezics:clipDuration",
           "rezics:collaborationWith",
           "rezics:colorSpace",
@@ -3718,7 +3719,9 @@
           "rezics:hasFile",
           "rezics:licenseName",
           "rezics:lodLevel",
+          "rezics:loopEndFrame",
           "rezics:loopMode",
+          "rezics:loopStartFrame",
           "rezics:materialCount",
           "rezics:maxParticles",
           "rezics:meshCount",
@@ -3739,6 +3742,7 @@
           "rezics:sideStoryOf",
           "rezics:simulationSpace",
           "rezics:skinningMethod",
+          "rezics:sourceRecording",
           "rezics:spinOffOf",
           "rezics:spriteColumns",
           "rezics:spriteRows",
@@ -3786,6 +3790,9 @@
           "rezics:assetKind",
           "rezics:licenseName",
           "rezics:versionOfAsset",
+          "rezics:bpm",
+          "rezics:loopStartFrame",
+          "rezics:loopEndFrame",
           "schema:keywords",
           "schema:author",
           "schema:contributor",
@@ -3865,6 +3872,7 @@
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
+          "rezics:sourceRecording",
           "rezics:spinOffOf",
           "rezics:summaryOf",
           "rezics:usesMusic",
@@ -3887,7 +3895,7 @@
           "zh-Hans": "素材的一次具体修订，可以单独记录文件、许可和兼容性。",
           "zh-Hant": "某份素材的一次具體修訂，可分別記錄檔案、授權與相容性。"
         },
-        "cardFacetCount": 65
+        "cardFacetCount": 68
       },
       "rezics:CreativeAsset": {
         "iri": "https://rezics.com/vocab/CreativeAsset",
@@ -7026,7 +7034,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.45" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.46" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {
@@ -19135,6 +19143,169 @@
           "ko": "이 편집본과 일치한다고 확인된 공개 타임라인의 UUID입니다. 재생 권한을 부여하지 않습니다.",
           "zh-Hans": "经证据确认与此剪辑版本匹配的公开时间轴 UUID。此信息不授予播放权限。",
           "zh-Hant": "有證據顯示與此剪輯版本相符的公開時間軸 UUID。此資訊不授予播放權限。"
+        }
+      },
+      "rezics:bpm": {
+        "iri": "https://rezics.com/vocab/bpm",
+        "labels": {
+          "de": "Tempo (BPM)",
+          "en": "Tempo (BPM)",
+          "es": "Tempo (BPM)",
+          "fr": "Tempo (BPM)",
+          "ja": "テンポ（BPM）",
+          "ko": "템포(BPM)",
+          "zh-Hans": "速度（BPM）",
+          "zh-Hant": "速度（BPM）"
+        },
+        "mappings": [],
+        "datatype": "quantity",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["amount", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "amount": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" },
+            "lowerBound": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" },
+            "upperBound": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" },
+            "unit": { "enum": ["https://rezics.com/vocab/beatsPerMinute"] }
+          }
+        },
+        "units": ["https://rezics.com/vocab/beatsPerMinute"],
+        "minimum": 0,
+        "minimumExclusive": true,
+        "descriptions": {
+          "de": "Schläge pro Minute für diese Version. Die Quelle kann einen Bereich angeben.",
+          "en": "Beats per minute for this version. A source may give a range.",
+          "es": "Pulsaciones por minuto de esta versión. La fuente puede indicar un intervalo.",
+          "fr": "Battements par minute de cette version. La source peut fournir une plage de valeurs.",
+          "ja": "このバージョンの1分間の拍数。出典に範囲があれば記録できます。",
+          "ko": "이 버전의 분당 박자 수입니다. 출처에 제시된 범위도 기록할 수 있습니다.",
+          "zh-Hans": "此版本每分钟的拍数。可以按来源记录范围。",
+          "zh-Hant": "這個版本每分鐘的拍數。可依來源記錄範圍。"
+        }
+      },
+      "rezics:loopEndFrame": {
+        "iri": "https://rezics.com/vocab/loopEndFrame",
+        "labels": {
+          "de": "Schleifenende (exklusiv)",
+          "en": "Loop end frame (exclusive)",
+          "es": "Fin del bucle (excluido)",
+          "fr": "Fin de la boucle (exclue)",
+          "ja": "ループ終了フレーム（含まない）",
+          "ko": "반복 종료 프레임(제외)",
+          "zh-Hans": "循环终止帧（不含）",
+          "zh-Hant": "循環結束影格（不含）"
+        },
+        "mappings": [],
+        "datatype": "quantity",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["amount", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "amount": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "unit": { "enum": ["1"] }
+          }
+        },
+        "units": ["1"],
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "descriptions": {
+          "de": "Erster Sample-Frame nach der Schleife, bei der ursprünglichen Abtastrate ab null gezählt.",
+          "en": "First sample frame beyond the repeated passage, counted from zero at the source sample rate.",
+          "es": "Primer fotograma de audio tras el bucle, contado desde cero a la frecuencia de muestreo original.",
+          "fr": "Première trame audio après la boucle, comptée à partir de zéro à la fréquence d’échantillonnage d’origine.",
+          "ja": "繰り返し区間の直後のサンプルフレーム。元のサンプリング周波数で0から数えます。",
+          "ko": "반복 구간 바로 다음의 샘플 프레임입니다. 원본 샘플링 주파수에서 0부터 셉니다.",
+          "zh-Hans": "循环段之后的第一帧。按原始采样率从零开始计数。",
+          "zh-Hant": "循環段落之後的第一個取樣影格。依原始取樣率從零開始計數。"
+        }
+      },
+      "rezics:loopStartFrame": {
+        "iri": "https://rezics.com/vocab/loopStartFrame",
+        "labels": {
+          "de": "Erster Frame der Schleife",
+          "en": "First loop frame",
+          "es": "Primer fotograma del bucle",
+          "fr": "Première trame de la boucle",
+          "ja": "ループ開始フレーム",
+          "ko": "반복 시작 프레임",
+          "zh-Hans": "循环起始帧",
+          "zh-Hant": "循環起始影格"
+        },
+        "mappings": [],
+        "datatype": "quantity",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["amount", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "amount": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "unit": { "enum": ["1"] }
+          }
+        },
+        "units": ["1"],
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "descriptions": {
+          "de": "Erster Sample-Frame jeder Wiederholung, bei der ursprünglichen Abtastrate ab null gezählt.",
+          "en": "First sample frame to play in each repetition, counted from zero at the source sample rate.",
+          "es": "Primer fotograma de audio de cada repetición, contado desde cero a la frecuencia de muestreo original.",
+          "fr": "Première trame audio de chaque répétition, comptée à partir de zéro à la fréquence d’échantillonnage d’origine.",
+          "ja": "繰り返し再生する最初のサンプルフレーム。元のサンプリング周波数で0から数えます。",
+          "ko": "반복할 첫 번째 샘플 프레임입니다. 원본 샘플링 주파수에서 0부터 셉니다.",
+          "zh-Hans": "每次循环播放的第一帧。按原始采样率从零开始计数。",
+          "zh-Hant": "每次循環播放的第一個取樣影格。依原始取樣率從零開始計數。"
+        }
+      },
+      "rezics:sourceRecording": {
+        "iri": "https://rezics.com/vocab/sourceRecording",
+        "labels": {
+          "de": "Quellaufnahme",
+          "en": "Source recording",
+          "es": "Grabación de origen",
+          "fr": "Enregistrement source",
+          "ja": "元の録音",
+          "ko": "원본 녹음",
+          "zh-Hans": "对应录音",
+          "zh-Hant": "對應錄音"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "association",
+          "order": "name",
+          "inverse": "rezics:recordingAssetVersion",
+          "inverseLabels": {
+            "de": "Asset-Versionen dieser Aufnahme",
+            "en": "Asset versions of this recording",
+            "es": "Versiones del recurso con esta grabación",
+            "fr": "Versions de la ressource avec cet enregistrement",
+            "ja": "この録音を含む素材のバージョン",
+            "ko": "이 녹음을 포함하는 에셋 버전",
+            "zh-Hans": "包含此录音的素材版本",
+            "zh-Hant": "包含此錄音的素材版本"
+          }
+        },
+        "targets": ["schema:MusicRecording"],
+        "descriptions": {
+          "de": "Die Aufnahme, die in dieser Version des Audio-Assets vorliegt.",
+          "en": "The particular recording supplied by this version of an audio asset.",
+          "es": "La grabación concreta incluida en esta versión del recurso de audio.",
+          "fr": "Enregistrement précis fourni par cette version de la ressource audio.",
+          "ja": "このバージョンの音声素材で提供される特定の録音。",
+          "ko": "이 오디오 에셋 버전에서 제공하는 특정 녹음입니다.",
+          "zh-Hans": "此音频素材版本提供的具体录音。",
+          "zh-Hant": "這個音訊素材版本提供的特定錄音。"
         }
       }
     },

@@ -26,6 +26,7 @@ export let createNativeLibrarySourceCustody: SearchNativePorts['createNativeLibr
 export let createPublicFilterSourceBinding: SearchNativePorts['createPublicFilterSourceBinding'];
 export let createPublicIdentitySourceCapture: SearchNativePorts['createPublicIdentitySourceCapture'];
 export let createRealmSubjectSource: SearchNativePorts['createRealmSubjectSource'];
+export let prepareAboutText: SearchNativePorts['prepareAboutText'];
 export let createKnowledgeDiscoverySource: SearchNativePorts['createKnowledgeDiscoverySource'];
 export let createReviewDiscoverySource: SearchNativePorts['createReviewDiscoverySource'];
 export let createSubjectSourceKeyPages: SearchNativePorts['createSubjectSourceKeyPages'];
@@ -107,6 +108,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   createPublicFilterSourceBinding = port.createPublicFilterSourceBinding;
   createPublicIdentitySourceCapture = port.createPublicIdentitySourceCapture;
   createRealmSubjectSource = port.createRealmSubjectSource;
+  prepareAboutText = port.prepareAboutText;
   createKnowledgeDiscoverySource = port.createKnowledgeDiscoverySource;
   createReviewDiscoverySource = port.createReviewDiscoverySource;
   createSubjectSourceKeyPages = port.createSubjectSourceKeyPages;

@@ -1,23 +1,19 @@
-import { withHeaders } from '@elysia/openapi';
 import {
   VIDEO_TERRITORY_HINT,
   type VideoOperationRequest,
   type VideoOperationResponse,
 } from '@rezics/definitions/video';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
-import { Type as t, type TSchema } from 'typebox';
 import { AuthenticationError, GrantDeniedError, type AccessActor } from '../../access/contract/index.ts';
-import { AppliedCommandResponseError } from '../../command/command.ts';
 import { idempotencyKeyOf } from '../../http/idempotency-key.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { requiresNativeAdmission, type Admission, type JobContext } from '../../http/request.ts';
 import { defineRateLimit, type createApp } from '../../http/route-metadata.ts';
-import { memoizedValue } from '../../memoized.ts';
-import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import { strictContentSchema } from '../schema-validation.ts';
 import type { VideoAuthorityAction } from './authority.ts';
 import { runVideoOperation, type VideoDependencies } from './operations.ts';
-import { videoFailures, videoSchemas } from './schemas.ts';
+import { authority, cacheControl, commandHeaders, hostedMediaFailures, success } from '../hosted-media-http.ts';
+import { videoSchemas } from './schemas.ts';
 import { VideoObjectConflict, VideoStorageError } from './storage/index.ts';
 
 type Verb = keyof VideoOperationRequest;
@@ -45,32 +41,6 @@ type RequestContext<K extends Verb> = {
   set: { headers: Record<string, unknown> };
 };
 
-const cacheControl = 'private, no-store';
-function authority(action: Action) {
-  if (action === 'subject:read')
-    return {
-      'x-exposure': 'public',
-      'x-resource-types': ['semantic.subject'],
-      security: [{ bearerAuth: [] }, {}],
-    };
-  const security = [{ bearerAuth: [] }];
-  // These reads span several roles. Only the selected record, queue or verified
-  // handle tells the native operation which independent grants to check.
-  if (action === 'account:read')
-    return {
-      'x-exposure': 'public',
-      'x-account-authority': 'self',
-      'x-authority-resource-types': ['access.account'],
-      security,
-    };
-  return {
-    'x-exposure': 'gate:' + action.replace(':', '_'),
-    'x-authority-resource-types': ['semantic.context'],
-    'x-authority-resource-id': GLOBAL_CONTEXT,
-    security,
-  };
-}
-
 function detail(verb: Verb, action: Action, summary: string) {
   return {
     operationId: 'video.' + verb.replace('-', '_'),
@@ -83,24 +53,6 @@ function detail(verb: Verb, action: Action, summary: string) {
   };
 }
 
-// A bad private readback is a server failure. In particular, a successful
-// command must not turn into a 400 suggesting the caller can issue a new key.
-function success<S extends TSchema>(schema: S, write: boolean) {
-  const standard = memoizedValue(schema, () => strictContentSchema(schema)['~standard']);
-  const reply = {
-    '~standard': {
-      ...standard,
-      validate(value: unknown) {
-        const result = standard.validate(value);
-        if (!result.issues) return result;
-        const failure = new ProblemError('internal_error');
-        throw write ? new AppliedCommandResponseError(failure) : failure;
-      },
-    },
-  };
-  return withHeaders(reply, { 'cache-control': t.Literal(cacheControl) });
-}
-
 function failure(error: unknown): never {
   if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
   if (error instanceof VideoObjectConflict) throw new ProblemError('conflict');
@@ -110,8 +62,8 @@ function failure(error: unknown): never {
 }
 
 export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDependencies) {
-  const { videoRequests, videoResponses, commandHeaders } = videoSchemas();
-  const failures = videoFailures();
+  const { videoRequests, videoResponses } = videoSchemas();
+  const failures = hostedMediaFailures();
 
   function handle<K extends Verb>(verb: K, action: Action, write: boolean) {
     return async ({
@@ -154,7 +106,7 @@ export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
   function write<K extends Exclude<Verb, Read>>(verb: K, action: VideoAuthorityAction, summary: string) {
     const family = verb === 'start' ? 'upload' : verb === 'reserve' || verb === 'confirm' ? 'video_part' : 'write';
     const options = {
-      headers: commandHeaders,
+      headers: commandHeaders(),
       body: strictContentSchema(videoRequests[verb]),
       response: { 200: success(videoResponses[verb], true), ...failures.write },
       detail: { ...detail(verb, action, summary), 'x-rate-limit': defineRateLimit({ family, units: 1 }) },

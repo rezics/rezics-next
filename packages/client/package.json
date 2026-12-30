@@ -13,6 +13,10 @@
     "./reading-shelf": "./src/reading-shelf.ts",
     "./read-next": "./src/read-next.ts",
     "./book-transfer": "./src/book-transfer/index.ts",
+    "./music": "./src/music.ts",
+    "./music-library": "./src/music-library.ts",
+    "./about-search": "./src/about-search.ts",
+    "./subject-choice": "./src/subject-choice.ts",
     "./video": "./src/video.ts",
     "./distribution": "./src/distribution.ts",
     "./agent": "./src/agent/index.ts",
@@ -51,6 +55,7 @@
     "@rezics/operations": "workspace:*",
     "@rezics/progress": "workspace:*",
     "@rezics/search-text": "workspace:*",
+    "fflate": "0.8.4",
     "elysia": "2.0.0-rc.13",
     "jose": "6.3.1",
     "typebox": "1.4.13"

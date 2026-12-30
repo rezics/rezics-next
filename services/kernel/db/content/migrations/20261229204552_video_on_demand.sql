@@ -215,7 +215,45 @@ CREATE TRIGGER post_retire_videos
 AFTER UPDATE OF head_revision_id, availability, visibility, author_erased, purge_started_at ON content.post
 FOR EACH ROW EXECUTE FUNCTION content.retire_post_videos();
 
+-- A music submission and its bounded chunks share their owner's home. Neither
+-- the catalogue facts nor an accepted review give direct access to the bytes.
+CREATE TABLE content.music_submission (
+  id uuid PRIMARY KEY,
+  route integer NOT NULL CHECK (route = get_byte(uuid_send(id),10)*256 + get_byte(uuid_send(id),11)),
+  owner_id uuid NOT NULL CHECK (route = get_byte(uuid_send(owner_id),10)*256 + get_byte(uuid_send(owner_id),11)),
+  contributor_principal uuid,
+  recording_id uuid NOT NULL,
+  version_id uuid NOT NULL,
+  draft jsonb NOT NULL,
+  state text NOT NULL DEFAULT 'uploading' CHECK (state IN ('uploading','pending','published','rejected','withdrawn')),
+  next_index integer NOT NULL DEFAULT 0 CHECK (next_index BETWEEN 0 AND 171),
+  details jsonb,
+  created_at timestamptz NOT NULL,
+  reviewed_at timestamptz,
+  reviewed_by uuid,
+  reviewer_principal uuid,
+  CHECK (state NOT IN ('pending','published') OR (details IS NOT NULL AND next_index > 0)),
+  CHECK (state <> 'published' OR reviewed_at IS NOT NULL)
+);
+CREATE INDEX music_mine ON content.music_submission (owner_id,id DESC);
+CREATE INDEX music_reserved ON content.music_submission (owner_id,id) WHERE state IN ('uploading','pending','published');
+CREATE INDEX music_review ON content.music_submission (id DESC) WHERE state='pending';
+CREATE INDEX music_published ON content.music_submission (id DESC) WHERE state='published';
+CREATE INDEX music_recording ON content.music_submission (recording_id,id DESC) WHERE state='published';
+CREATE UNIQUE INDEX music_version ON content.music_submission (version_id) WHERE state='published';
+CREATE INDEX music_contributor ON content.music_submission (contributor_principal,id) WHERE contributor_principal IS NOT NULL;
+CREATE INDEX music_reviewer ON content.music_submission (reviewed_by,id) WHERE reviewed_by IS NOT NULL;
+CREATE INDEX music_principal ON content.music_submission (reviewer_principal,id) WHERE reviewer_principal IS NOT NULL;
+
+CREATE TABLE content.music_chunk (
+  submission_id uuid NOT NULL REFERENCES content.music_submission(id) ON DELETE CASCADE,
+  part_index integer NOT NULL CHECK (part_index BETWEEN 0 AND 170),
+  bytes bytea NOT NULL CHECK (octet_length(bytes) BETWEEN 1 AND 393216),
+  PRIMARY KEY (submission_id,part_index)
+);
+
 -- migrate:down
+DROP TABLE content.music_chunk, content.music_submission;
 DROP TRIGGER post_retire_videos ON content.post;
 DROP FUNCTION content.retire_post_videos();
 DROP TABLE content.post_video;

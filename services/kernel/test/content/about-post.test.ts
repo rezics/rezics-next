@@ -3,6 +3,7 @@ import { allowedWebsiteScope } from '@rezics/auth-contract';
 import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { fromPlainText, withDocumentIds } from '@rezics/document';
 import { realmAwareContentAccess } from '../../src/http/kernel.ts';
+import { prepareAboutText } from '../../src/content/adapters/about-text.ts';
 import { composeContentFeed } from '../../src/composition/content.ts';
 import {
   prepareFeedRecommendations,
@@ -153,7 +154,19 @@ test('a game release can introduce itself with a reviewed paragraph or photos fr
           throw error;
         },
       );
+    const searchBody = () =>
+      prepareAboutText(deps, capabilities, {
+        ids: [book.id, id],
+        actor: actors.author.actor,
+        languages: ['zh-Hans'],
+        deadline: Date.now() + 30_000,
+        match: (run) => (run.includes('harbour') ? run : undefined),
+      });
     const revision = { postId: first.value.post.id, revisionId: first.value.post.revisionId };
+    // Only the selected old revision supplies prose, even to the author of the current head.
+    expect([...(await (await searchBody())!.finish())]).toEqual([
+      [id, { language: 'en', ...revision, excerpt: 'A harbour guide' }],
+    ]);
     expect([...(await candidates())]).toEqual([[id, { language: 'en', ...revision }]]);
     const finish = await prepare();
     const [recommendation] = await finish!([card]);
@@ -167,7 +180,10 @@ test('a game release can introduce itself with a reviewed paragraph or photos fr
     });
     expect(await selected()).toEqual([old]);
     const inFlight = await prepare();
+    const searching = await searchBody();
     await adopt([next], 1);
+    await expect(searching!.finish()).rejects.toMatchObject({ code: 'semantic_not_ready' });
+    expect(await searchBody()).toBeUndefined();
     // Both revisions are public, yet the old recommendation lost its placement before publication.
     const [changed] = await inFlight!([card]);
     expect(changed?.summary).not.toHaveProperty('about');

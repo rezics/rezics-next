@@ -5,6 +5,10 @@ types:
   rezics:PackageRelease: "package release"
   rezics:GameElement: "game element"
 properties:
+  rezics:sourceRecording: "Source recording"
+  rezics:bpm: "Tempo (BPM)"
+  rezics:loopStartFrame: "First loop frame"
+  rezics:loopEndFrame: "Loop end frame (exclusive)"
   rezics:elementVariantOf: "Variant of element"
   rezics:usesElement: "Uses element"
   rezics:assetKind: "Asset type"
@@ -85,6 +89,7 @@ properties:
   rezics:elementCharacter: "Associated character"
   rezics:partOfElement: "Part of game element"
 inverseProperties:
+  rezics:sourceRecording: "Asset versions of this recording"
   rezics:elementVariantOf: "Element variants"
   rezics:usesElement: "Used by elements"
   rezics:assetUsedIn: "Assets used"
@@ -122,6 +127,10 @@ typeDescriptions:
   rezics:PackageRelease: "One published version of a package with its own contents and dependency declarations."
   rezics:GameElement: "A named in-game object, ability or feature that can have several visual and audio representations."
 propertyDescriptions:
+  rezics:sourceRecording: "The particular recording supplied by this version of an audio asset."
+  rezics:bpm: "Beats per minute for this version. A source may give a range."
+  rezics:loopStartFrame: "First sample frame to play in each repetition, counted from zero at the source sample rate."
+  rezics:loopEndFrame: "First sample frame beyond the repeated passage, counted from zero at the source sample rate."
   rezics:assetKind: "The primary craft or function. Use tags for finer distinctions."
   rezics:packageKind: "The primary form of the distributed unit."
   rezics:elementKind: "The role of this element within a game."

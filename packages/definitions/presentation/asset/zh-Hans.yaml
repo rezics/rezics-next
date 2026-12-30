@@ -5,6 +5,10 @@ types:
   rezics:PackageRelease: "软件包发行版"
   rezics:GameElement: "游戏元素"
 properties:
+  rezics:sourceRecording: "对应录音"
+  rezics:bpm: "速度（BPM）"
+  rezics:loopStartFrame: "循环起始帧"
+  rezics:loopEndFrame: "循环终止帧（不含）"
   rezics:elementVariantOf: "原型游戏元素"
   rezics:usesElement: "使用的游戏元素"
   rezics:assetKind: "素材类型"
@@ -85,6 +89,7 @@ properties:
   rezics:elementCharacter: "关联角色"
   rezics:partOfElement: "所属游戏元素"
 inverseProperties:
+  rezics:sourceRecording: "包含此录音的素材版本"
   rezics:elementVariantOf: "衍生游戏元素"
   rezics:usesElement: "使用此元素的游戏元素"
   rezics:assetUsedIn: "使用的素材"
@@ -122,6 +127,10 @@ typeDescriptions:
   rezics:PackageRelease: "软件包的一个发行版，记录该版的内容和依赖。"
   rezics:GameElement: "有名称的游戏对象、技能或机制，可对应多份视觉和音频素材。"
 propertyDescriptions:
+  rezics:sourceRecording: "此音频素材版本提供的具体录音。"
+  rezics:bpm: "此版本每分钟的拍数。可以按来源记录范围。"
+  rezics:loopStartFrame: "每次循环播放的第一帧。按原始采样率从零开始计数。"
+  rezics:loopEndFrame: "循环段之后的第一帧。按原始采样率从零开始计数。"
   rezics:assetKind: "选择主要类型，用标签补充用途或风格。"
   rezics:packageKind: "软件包的主要分发形式，如模组或资源包。"
   rezics:elementKind: "元素在游戏中的用途，如装备、技能或任务。"

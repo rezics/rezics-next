@@ -5745,6 +5745,47 @@ CREATE TABLE content.moderation_directory_reference (
 
 
 --
+-- Name: music_chunk; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.music_chunk (
+    submission_id uuid NOT NULL,
+    part_index integer NOT NULL,
+    bytes bytea NOT NULL,
+    CONSTRAINT music_chunk_bytes_check CHECK (((octet_length(bytes) >= 1) AND (octet_length(bytes) <= 393216))),
+    CONSTRAINT music_chunk_part_index_check CHECK (((part_index >= 0) AND (part_index <= 170)))
+);
+
+
+--
+-- Name: music_submission; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.music_submission (
+    id uuid NOT NULL,
+    route integer NOT NULL,
+    owner_id uuid NOT NULL,
+    contributor_principal uuid,
+    recording_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    draft jsonb NOT NULL,
+    state text DEFAULT 'uploading'::text NOT NULL,
+    next_index integer DEFAULT 0 NOT NULL,
+    details jsonb,
+    created_at timestamp with time zone NOT NULL,
+    reviewed_at timestamp with time zone,
+    reviewed_by uuid,
+    reviewer_principal uuid,
+    CONSTRAINT music_submission_check CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT music_submission_check1 CHECK ((route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
+    CONSTRAINT music_submission_check2 CHECK (((state <> ALL (ARRAY['pending'::text, 'published'::text])) OR ((details IS NOT NULL) AND (next_index > 0)))),
+    CONSTRAINT music_submission_check3 CHECK (((state <> 'published'::text) OR (reviewed_at IS NOT NULL))),
+    CONSTRAINT music_submission_next_index_check CHECK (((next_index >= 0) AND (next_index <= 171))),
+    CONSTRAINT music_submission_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text, 'rejected'::text, 'withdrawn'::text])))
+);
+
+
+--
 -- Name: notice; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -9122,6 +9163,22 @@ ALTER TABLE ONLY content.moderation_directory_reference
 
 
 --
+-- Name: music_chunk music_chunk_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.music_chunk
+    ADD CONSTRAINT music_chunk_pkey PRIMARY KEY (submission_id, part_index);
+
+
+--
+-- Name: music_submission music_submission_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.music_submission
+    ADD CONSTRAINT music_submission_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: notice_finalization notice_finalization_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -10951,6 +11008,69 @@ CREATE INDEX moderation_decision_board_page_idx ON content.moderation_decision_b
 --
 
 CREATE INDEX moderation_directory_reference_realm ON content.moderation_directory_reference USING btree (realm_id, route, board_id);
+
+
+--
+-- Name: music_contributor; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_contributor ON content.music_submission USING btree (contributor_principal, id) WHERE (contributor_principal IS NOT NULL);
+
+
+--
+-- Name: music_mine; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_mine ON content.music_submission USING btree (owner_id, id DESC);
+
+
+--
+-- Name: music_principal; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_principal ON content.music_submission USING btree (reviewer_principal, id) WHERE (reviewer_principal IS NOT NULL);
+
+
+--
+-- Name: music_published; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_published ON content.music_submission USING btree (id DESC) WHERE (state = 'published'::text);
+
+
+--
+-- Name: music_recording; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_recording ON content.music_submission USING btree (recording_id, id DESC) WHERE (state = 'published'::text);
+
+
+--
+-- Name: music_reserved; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_reserved ON content.music_submission USING btree (owner_id, id) WHERE (state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text]));
+
+
+--
+-- Name: music_review; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_review ON content.music_submission USING btree (id DESC) WHERE (state = 'pending'::text);
+
+
+--
+-- Name: music_reviewer; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX music_reviewer ON content.music_submission USING btree (reviewed_by, id) WHERE (reviewed_by IS NOT NULL);
+
+
+--
+-- Name: music_version; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX music_version ON content.music_submission USING btree (version_id) WHERE (state = 'published'::text);
 
 
 --
@@ -13709,6 +13829,14 @@ ALTER TABLE ONLY content.moderation_decision
 
 ALTER TABLE ONLY content.moderation_decision
     ADD CONSTRAINT moderation_decision_route_manuscript_revision_id_fkey FOREIGN KEY (route, manuscript_revision_id) REFERENCES content.manuscript_revision(route, revision_id);
+
+
+--
+-- Name: music_chunk music_chunk_submission_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.music_chunk
+    ADD CONSTRAINT music_chunk_submission_id_fkey FOREIGN KEY (submission_id) REFERENCES content.music_submission(id) ON DELETE CASCADE;
 
 
 --

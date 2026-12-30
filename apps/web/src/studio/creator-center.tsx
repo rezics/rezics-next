@@ -7,6 +7,7 @@ import {
   ChartNoAxesColumn,
   FilePenLine,
   Film,
+  Music2,
   History,
   LayoutDashboard,
   MapPinned,
@@ -31,6 +32,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { browserSessionOwner } from '../session/browser-state';
 import { resumableDrafts } from './creator-drafts';
 import { creatorEntryCopy } from './creator-entry-copy';
+import { useOperation } from '../kernel/exposure';
 import { videos } from './video/title';
 import './creator-center.css';
 
@@ -83,10 +85,11 @@ export function CreatorCenter({
   creatingBook = false,
   children,
 }: {
-  section: StudioSection | 'video';
+  section: StudioSection | 'video' | 'music';
   creatingBook?: boolean;
   children: ReactNode;
 }) {
+  const music = useOperation({ anyOf: ['music.upload', 'music.review'] });
   const destinations = [
     ['overview', LayoutDashboard, {}],
     ['works', BookOpen, { books: '1' }],
@@ -124,6 +127,19 @@ export function CreatorCenter({
               <span className="min-w-0 wrap-anywhere">{videos[getLocale()]}</span>
             </Link>
           </SidebarMenuItem>
+          {music && (
+            <SidebarMenuItem>
+              <Link
+                preload={false}
+                to="/studio/music"
+                aria-current={section === 'music' ? 'page' : undefined}
+                className={shellNavigationLinkClass}
+              >
+                <Music2 aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{m.studio_music_title()}</span>
+              </Link>
+            </SidebarMenuItem>
+          )}
           <StudioAtlasLinks />
           <SidebarMenuItem className="mt-3 border-t border-sidebar-border pt-3">
             <Link preload={false} to="/insights/studio" className={shellNavigationLinkClass}>

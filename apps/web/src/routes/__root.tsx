@@ -41,6 +41,8 @@ import { InboxAmbientProvider } from '../inbox/adapters/ambient-view.tsx';
 import { SettingsAmbientProvider } from '../settings/adapters/ambient-view.tsx';
 import { createPerformanceAmbient } from '../session/performance-ambient';
 
+import { MusicDockProvider } from '../music/dock';
+
 const performanceAmbient = createPerformanceAmbient();
 
 const preserveErrorResponse = createIsomorphicFn()
@@ -103,7 +105,9 @@ function RootRoutes() {
     <PageVisitBinding>
       <OwnVotesReturnProvider>
         <RecordDefaultsProvider>
-          <CurrentReadingOutlet />
+          <MusicDockProvider>
+            <CurrentReadingOutlet />
+          </MusicDockProvider>
         </RecordDefaultsProvider>
       </OwnVotesReturnProvider>
     </PageVisitBinding>

@@ -1,7 +1,25 @@
 import { m } from './paraglide/messages.js';
 
-// Keep grant administration distinct from the corresponding video operation.
-const videoPermissions = [
+// Keep grant administration distinct from the corresponding hosted media operation.
+const hostedMediaPermissions = [
+  [
+    'music:review',
+    'gate:music_review',
+    m.auth_permission_description_music_review,
+    m.auth_permission_description_music_review_detail,
+  ],
+  [
+    'music:upload',
+    'gate:music_upload',
+    m.auth_permission_description_music_upload,
+    m.auth_permission_description_music_upload_detail,
+  ],
+  [
+    'music:view',
+    'gate:music_view',
+    m.auth_permission_description_music_view,
+    m.auth_permission_description_music_view_detail,
+  ],
   [
     'video:view',
     'gate:video_view',
@@ -47,7 +65,7 @@ const videoPermissions = [
  * Unknown tokens (including familiar prefixes) deliberately keep the fallback.
  */
 export function permissionDescription(scope: string): { label: string; detail: string; unknown?: true } {
-  for (const [action, gate, label, detail] of videoPermissions) {
+  for (const [action, gate, label, detail] of hostedMediaPermissions) {
     if (scope === action) return { label: label(), detail: detail() };
     if (scope === gate)
       return {

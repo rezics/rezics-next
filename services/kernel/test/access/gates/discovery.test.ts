@@ -11,7 +11,7 @@ const { GEO_READ_GATE, GEO_IMPORT_GATE, GEO_MANAGE_GATE, requiresExplicitExposur
   await import('../../../src/access/gates/catalogue.ts');
 const { createMembershipInverseCommands } = await import('../../../src/access/membership-inverse.ts');
 const { actionLabelOfMountedRoute } = await import('../../../src/http/request.ts');
-const { canVideo, videoAuthorization } = await import('../../../src/content/video/authority.ts');
+const { canVideo, hostedMediaAuthorization } = await import('../../../src/content/video/authority.ts');
 const { principalCommandIdentity, runCommand } = await import('../../../src/command/command.ts');
 const { testRouteKey } = await import('../../support/test-kernel.ts');
 const { newId, routeOf } = await import('../../../src/route/route.ts');
@@ -463,7 +463,7 @@ test('review requires its own gate, scope and Global action even on replay throu
           partition: 91,
           deadline: deadline(),
           clock: deps.clock,
-          authorization: videoAuthorization(deps, delegated, action, 91, deadline(), async () => eligible),
+          authorization: hostedMediaAuthorization(deps, delegated, action, 91, deadline(), async () => eligible),
           receipt: { kind: 'test.video.review', key, digest: Buffer.alloc(32) },
         },
         async () => ({ value: { reviewed: true }, events: [{ type: 'com.rezics.fixture.reviewed.v1', data: {} }] }),
