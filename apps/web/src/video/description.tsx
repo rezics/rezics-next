@@ -84,6 +84,7 @@ export function VideoDescription({ text, language, locale, metadata, summary, de
               </button>
             </div>
             <Chapters
+              locale={locale}
               strip
               chapters={chapters}
               video={navigation.media.video}

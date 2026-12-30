@@ -258,7 +258,13 @@ export const Reprise: Story = {
 };
 export const Playlist: Story = {
   render: () => (
-    <PageStory visitor="Signed Out" path={'/collections/' + collectionReadStoryIds.playlist} audienceFixture="music" />
+    <PublicAudioContext.Provider value={previewAudio}>
+      <PageStory
+        visitor="Signed Out"
+        path={'/collections/' + collectionReadStoryIds.playlist}
+        audienceFixture="music"
+      />
+    </PublicAudioContext.Provider>
   ),
 };
 export const Compositions: Story = {

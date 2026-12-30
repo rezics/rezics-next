@@ -39,6 +39,7 @@ type Entry =
   | 'season'
   | 'episode'
   | 'direct-episode'
+  | 'video-episode'
   | 'later-window'
   | 'sparse-season'
   | 'progress';
@@ -69,6 +70,7 @@ function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
     seasonUrl.searchParams.set('screenCursor', 'anime:schema:isPartOf:20');
     return `${seasonUrl.pathname}${seasonUrl.search}#screen-episode-list`;
   }
+  if (entry === 'video-episode') return subjectViewHref(identity(animeEpisodes[11]!.id), locale, view, query);
   if (entry === 'direct-episode') return subjectViewHref(identity(animeEpisodes[9]!.id), locale, view, query);
   if (entry === 'episode') {
     const episode = animeEpisodes[20]!;
@@ -701,6 +703,10 @@ export const DirectEpisode: Story = {
   name: 'Episode from a shared link',
   render: () => <AnimeStory entry="direct-episode" member={false} />,
 };
+export const EpisodeWithVideo: Story = {
+  name: 'Episodes and chapters in the watch panel',
+  render: () => <AnimeStory entry="video-episode" member={false} />,
+};
 export const ChooseNearbyEpisode: Story = {
   tags: ['!dev', 'interaction'],
   render: () => <AnimeStory entry="episode" member={false} />,
@@ -710,20 +716,28 @@ export const ChooseNearbyEpisode: Story = {
       canvas.findByRole('navigation', { name: m.screen_episode_reader_episodes_title() }, { timeout: 15000 });
     const first = await picker();
     await expect(first.querySelector('[aria-current="page"]')).toHaveTextContent(name(20));
-    const other = within(first).getByRole('link', { name: new RegExp(name(21)) });
+    const expand = within(first).getByRole('button', { name: m.home_see_all() });
+    await userEvent.click(expand);
+    const list = await canvas.findByRole('complementary', { name: m.screen_episode_reader_episodes_title() });
+    const other = within(list).getByRole('link', { name: new RegExp(name(21)) });
     other.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(
       async () => {
         const current = await picker();
-        await expect(current.querySelector('[aria-current="page"]')).toHaveTextContent(name(21));
+        await expect(current).toBe(first);
+        await expect(other).toHaveAttribute('aria-current', 'page');
+        await expect(other).toHaveFocus();
         const season = within(current).getByRole('link', { name: m.screen_episode_reader_season_ratings() });
         await expect(season.getAttribute('href')).toContain('/subjects/' + animeSeasons[0]!.id + '/');
         await expect(season.getAttribute('href')).toContain('/reviews');
       },
       { timeout: 15000 },
     );
-    const back = within(await picker()).getByRole('link', { name: m.screen_episode_reader_return() });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(expand).toHaveFocus());
+    await expect(first.querySelector('[aria-current="page"]')).toHaveTextContent(name(21));
+    const back = within(first).getByRole('link', { name: m.screen_episode_reader_return() });
     back.focus();
     await userEvent.keyboard('{Enter}');
     const restored = (await canvas.findByRole('link', { name: name(21), exact: true }, { timeout: 15000 })).closest(

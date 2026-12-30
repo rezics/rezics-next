@@ -1,3 +1,5 @@
+import { getLocale } from '../paraglide/runtime.js';
+import { PlaylistPicker } from './playlist';
 import { useEffect, useRef, useState } from 'react';
 import { readRecording } from '@rezics/client/music-library';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -272,6 +274,13 @@ export default function Controls({
           >
             <Repeat />
           </Button>
+          <PlaylistPicker
+            items={items}
+            current={index}
+            select={(index) => play({ ...list, index })}
+            locale={getLocale()}
+            dock
+          />
           <Button size="icon" variant="ghost" className="sm:hidden" aria-label={m.music_sheet_close()} onClick={close}>
             <X />
           </Button>

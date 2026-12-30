@@ -15,10 +15,12 @@ export type WatchWork = {
   autoplay: boolean;
 };
 
+export type WatchTab = 'chapters' | 'transcript' | 'sequence';
+
 export type WatchPanel = {
   id: string;
-  tab: 'chapters' | 'transcript' | undefined;
-  show: (tab: 'chapters' | 'transcript', trigger: HTMLButtonElement) => void;
+  tab: WatchTab | undefined;
+  show: (tab: WatchTab, trigger: HTMLButtonElement) => void;
   close: (restore?: boolean) => void;
 };
 

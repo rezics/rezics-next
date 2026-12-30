@@ -17,7 +17,7 @@
   --label: #ffffff17;
 }
 .strip {
-  --item-width: clamp(9rem, 18%, 12rem);
+  --item-width: clamp(9rem, 17%, 11.5rem);
   --arrow-top: clamp(2.8rem, 5.1vw, 3.6rem);
 }
 .strip:not(:has(.thumbnail)) {
@@ -25,7 +25,7 @@
 }
 .list {
   position: relative;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -57,9 +57,13 @@
   background: black;
   border-radius: inherit;
 }
-.thumbnail :is(button, a) {
+.thumbnail:has(button, a) {
   position: relative;
   z-index: 3;
+  pointer-events: none;
+  & :is(button, a) {
+    pointer-events: auto;
+  }
 }
 .action {
   display: flex;
@@ -161,5 +165,16 @@
   }
   &[data-current] {
     background: var(--selected);
+  }
+}
+
+.list .entry:not(:has(.thumbnail)) .action {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  & .marker {
+    order: 0;
+    min-width: 2rem;
+    text-align: center;
   }
 }

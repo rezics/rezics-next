@@ -51,7 +51,13 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'picture' 'reader' 'caption' 'description';
 
-  & > :is([data-slot='video-choice'], [data-slot='watch-slot']) {
+  &
+    > :is(
+      [data-slot='video-choice'],
+      [data-slot='watch-slot'],
+      [data-slot='gallery-video'],
+      [data-slot='video-player-slot']
+    ) {
     grid-area: picture;
   }
   & > [data-slot='video-caption'] {
@@ -77,8 +83,19 @@
   scroll-margin-block: calc(var(--video-top) + 0.75rem) calc(var(--bottom-nav-height, 0px) + 1rem);
   outline: none;
 }
+.reader[data-inline] {
+  grid-area: auto;
+  contain: none;
+  height: auto;
+  max-height: min(61dvh, 35rem);
+  min-height: 9rem;
+  & .inner,
+  & .content {
+    flex-basis: auto;
+  }
+}
 @container watch (width >= 60rem) {
-  .layout > div:has(.reader) {
+  .layout > div:has([data-slot='video-activation'] > .reader) {
     max-width: 94rem;
   }
   .layout [data-slot='video-activation']:has(> .reader) {
@@ -130,6 +147,7 @@
   outline-offset: -2px;
 }
 .head > button {
+  flex: none;
   width: 36px;
   height: 36px;
   display: grid;
@@ -144,7 +162,10 @@
   height: 20px;
 }
 .tabs {
-  gap: 20px;
+  gap: 16px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
   height: 100%;
 }
 .tabs button {

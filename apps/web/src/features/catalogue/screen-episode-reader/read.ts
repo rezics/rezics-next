@@ -44,7 +44,7 @@ export type NearbyEpisode = Pick<ScreenEpisodeEntry, 'id' | 'membershipId' | 'la
   spoilerLevel: number;
 };
 
-export type EpisodeWindow = { entries: NearbyEpisode[]; next: string | null; cursor?: string };
+export type EpisodeWindow = { parentId: string; entries: NearbyEpisode[]; next: string | null; cursor?: string };
 export type ScreenProfileReaderLoad = { profile: ScreenRead; episodes?: ScreenEpisodeRead; nearby?: EpisodeWindow };
 
 type PageCount = LinkPage['count'];
@@ -228,7 +228,10 @@ export async function readScreenProfileForReader(
       ];
     });
     const cursor = input.parentWindow?.cursor;
-    return { profile, nearby: { entries: nearby, next: window.next, ...(cursor ? { cursor } : {}) } };
+    return {
+      profile,
+      nearby: { parentId: parent.id, entries: nearby, next: window.next, ...(cursor ? { cursor } : {}) },
+    };
   }
   if (input.expectedType !== 'schema:TVSeries' && input.expectedType !== 'schema:TVSeason') return { profile };
   if (!profile.ok)

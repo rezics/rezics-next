@@ -1,4 +1,4 @@
-import { MediaSequence } from '../../media/sequence';
+import { PlaylistPicker } from '../../music/playlist';
 import { CatalogueAudio } from '../../music/catalogue';
 import { useDock } from '../../music/dock';
 import { AnchoredDisclosure } from '../anchored-disclosure';
@@ -226,25 +226,7 @@ function Player({
               {m.collection_capability_repeat({}, o)}
             </Button>
           )}
-          {playlist && queue.length > 1 && (
-            <AnchoredDisclosure label={m.music_playback_playlist({}, o)} panelClassName="start-0 w-full max-w-md p-0">
-              <div className="flex max-h-[min(60dvh,30rem)] flex-col">
-                <MediaSequence
-                  slot="playback-queue"
-                  label={m.music_playback_playlist({}, o)}
-                  locale={locale}
-                  items={queue}
-                  strategy={(entry, position) => ({
-                    key: entry.occurrence,
-                    current: position === index ? true : undefined,
-                    title: entry.title,
-                    marker: position + 1,
-                    action: { select: () => play(position) },
-                  })}
-                />
-              </div>
-            </AnchoredDisclosure>
-          )}
+          {playlist && <PlaylistPicker items={queue} current={index} select={play} locale={locale} />}
           <AnchoredDisclosure label={m.music_playback_local({}, o)}>
             <p className="mb-2 max-w-prose text-sm text-muted-foreground">{m.music_playback_notice({}, o)}</p>
             <ul ref={inputs} className="max-h-64 min-w-0 divide-y overflow-y-auto overscroll-contain">

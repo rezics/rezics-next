@@ -2470,7 +2470,8 @@ export function SubjectPage({
         }}
       />
     ) : null;
-  const episodeOverview = compactWatch && presentation.layout === 'episode';
+  // Keep the parent sequence above subject-keyed detail panels. Each episode owns its discussion.
+  const episodeOverview = compactWatch && readingDomain === 'screen' && presentation.layout === 'episode';
   const screenOverview =
     readingDomain === 'screen' && read ? (
       <ScreenProfileOverview
@@ -3504,13 +3505,20 @@ export function SubjectPage({
                           <CollectionVisitLink href={collectionVisit} locale={locale} />
                         </div>
                       ) : null}
-                      {gameOverview ? (
+                      {gameOverview || episodeOverview ? (
                         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
                           <SubjectCommunityContext.Provider
                             value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
                           >
                             <SubjectCommunityVerificationContext.Provider value={verification}>
-                              {gameOverview}
+                              {episodeOverview ? (
+                                <>
+                                  {overviewHeader}
+                                  {screenOverview}
+                                </>
+                              ) : (
+                                gameOverview
+                              )}
                             </SubjectCommunityVerificationContext.Provider>
                           </SubjectCommunityContext.Provider>
                         </SubjectCommunityRefreshContext.Provider>
@@ -3538,17 +3546,6 @@ export function SubjectPage({
                         overviewHeader
                       )}
                       {page.account && accountReading}
-                      {episodeOverview && (
-                        <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
-                          <SubjectCommunityContext.Provider
-                            value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
-                          >
-                            <SubjectCommunityVerificationContext.Provider value={verification}>
-                              {screenOverview}
-                            </SubjectCommunityVerificationContext.Provider>
-                          </SubjectCommunityContext.Provider>
-                        </SubjectCommunityRefreshContext.Provider>
-                      )}
                       {!gameOverview && renderDetailPanels()}
                     </PageLayout>
                   </PageData>

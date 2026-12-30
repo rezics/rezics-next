@@ -302,16 +302,23 @@ function Viewer(props: ViewProps) {
       pendingSeek.current = undefined;
     }
   }, [video, selected?.key, fault]);
+  const stage =
+    watch &&
+    revealed &&
+    page &&
+    !choices?.restricted &&
+    (file ? 'local' : selected?.mode === 'stream' || active?.option.mode === 'youtube' ? selected?.key : undefined);
   const navigation = useWatchNavigation(
-    watch && props.description && revealed && page && !choices?.restricted && !file && selected?.mode === 'stream'
+    stage && props.description
       ? {
-          key: owner + selected.key,
-          source: selected.source,
+          key: owner + stage,
+          source: !file && selected?.mode === 'stream' ? selected.source : undefined,
           images: props.showPoster !== false,
           video: work?.video,
           playback: work?.playback,
           failed: !!fault,
           prepare(seconds) {
+            if (file || selected?.mode !== 'stream') return;
             if (work || starting) {
               if (seconds !== undefined) pendingSeek.current = { key: selected.key, seconds };
               return;
@@ -562,6 +569,7 @@ function Viewer(props: ViewProps) {
       <div
         ref={focus}
         data-slot="video-activation"
+        data-watch-stage={stage ? '' : undefined}
         tabIndex={-1}
         className={props.caption && empty && !file ? 'grid min-w-0 gap-4 pt-3 sm:pt-0' : 'grid min-w-0 gap-4'}
       >

@@ -25,6 +25,7 @@ type Props<T> = {
   label: string;
   locale: string;
   strip?: boolean;
+  visible?: boolean;
   overlay?: boolean;
   slot?: string;
 };
@@ -54,14 +55,14 @@ function Entry({ item }: { item: SequenceItem }) {
 }
 
 /** Consumers supply identity, selection and activation. The same entries can be browsed in either direction. */
-export function MediaSequence<T>({ items, strategy, strip, overlay, slot, label, locale }: Props<T>) {
+export function MediaSequence<T>({ items, strategy, strip, overlay, slot, label, locale, visible = true }: Props<T>) {
   const entries = items.map(strategy);
   const active = entries.findIndex((entry) => entry.current);
   const startIndex = useRef(Math.max(0, active));
   const [api, setApi] = useState<CarouselApi>();
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (active < 0) return;
+    if (!visible || active < 0) return;
     if (strip) {
       if (!api || api.rootNode().matches(':focus-within, :hover')) return;
       if (!api.slidesInView().includes(active)) api.scrollTo(active, true);
@@ -73,7 +74,7 @@ export function MediaSequence<T>({ items, strategy, strip, overlay, slot, label,
     const top = item.offsetTop;
     if (top < container.scrollTop || top + item.clientHeight > container.scrollTop + container.clientHeight)
       container.scrollTop = top - (container.clientHeight - item.clientHeight) / 2;
-  }, [active, api, strip]);
+  }, [active, api, strip, visible]);
   if (!strip)
     return (
       <div
@@ -110,11 +111,11 @@ export function MediaSequence<T>({ items, strategy, strip, overlay, slot, label,
       </CarouselContent>
       <CarouselPrevious
         className={arrow + ' -left-1 top-(--arrow-top) bottom-auto'}
-        aria-label={m.library_subject_continuation_previous({}, o)}
+        aria-label={m.library_workspace_previous({}, o)}
       />
       <CarouselNext
         className={arrow + ' -right-1 top-(--arrow-top) bottom-auto'}
-        aria-label={m.library_subject_continuation_next({}, o)}
+        aria-label={m.library_workspace_next({}, o)}
       />
     </Carousel>
   );

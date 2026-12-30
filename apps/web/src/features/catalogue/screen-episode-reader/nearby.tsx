@@ -1,101 +1,116 @@
-import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ListVideo, Star } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../../../media/cover-src';
 import { MediaSequence, type SequenceItem } from '../../../media/sequence';
 import { selectSequenceLink } from '../../../media/sequence-navigation';
 import { m } from '../../../paraglide/messages.js';
-import { firstCursorPage, nextCursorPage } from '../../../search/visited-pages';
+import { firstCursorPage, nextCursorPage, type CursorPage } from '../../../search/visited-pages';
 import { useSequencePanel } from '../../../video/sequence-panel';
 import type { PageLink } from '../../pages/shared';
 import { episodeType, seasonType, wholeScreenNumber } from '../screen-episode-membership.ts';
 import { useScreenReadingApplication } from '../screen-reading-application';
-import { loadScreenProfileForReader } from './actions';
-import { SCREEN_EPISODE_CURSOR, screenEpisodeSubjectHref, type ScreenEpisodeOrigin } from './navigation';
-import type { ScreenParent } from './parent';
+import {
+  SCREEN_EPISODE_CURSOR,
+  SCREEN_EPISODE_VISIT_LIMIT,
+  screenEpisodeSubjectHref,
+  type ScreenEpisodeOrigin,
+} from './navigation';
+import type { ParentWindow, ScreenParent } from './parent';
 import type { EpisodeWindow, NearbyEpisode } from './read';
 
 const control =
   'ui-touch-target min-h-10 inline-flex max-w-full items-center gap-1.5 text-sm font-medium wrap-anywhere hover:underline underline-offset-4';
-type Subject = Pick<SubjectRead['subject'], 'id' | 'type' | 'context' | 'release'>;
+type Subject = Pick<SubjectRead['subject'], 'id' | 'type'>;
 
-function useEpisodePages(subject: Subject, parent: ScreenParent, locale: string, initial: EpisodeWindow | undefined) {
-  const instance = useId();
-  const [trail, setTrail] = useState({ initial, pages: firstCursorPage(initial?.cursor) });
+/** Only opaque addresses outlive a page turn. The profile reader owns the single current body. */
+export function useEpisodePages(scope: string, address: string, origin: ParentWindow | undefined) {
+  const initial = () => ({ scope, address, pages: firstCursorPage(origin?.cursor), target: origin });
+  const [trail, setTrail] = useState(initial);
   const cursor = trail.pages.at(-1)?.cursor;
-  if (initial !== trail.initial) {
-    setTrail({ initial, pages: initial && cursor === initial.cursor ? trail.pages : firstCursorPage(initial?.cursor) });
+  if (scope !== trail.scope || address !== trail.address) {
+    const samePage = scope === trail.scope && origin && origin.id === trail.target?.id && origin.cursor === cursor;
+    setTrail(samePage ? { ...initial(), pages: trail.pages } : initial());
   }
-  const local = initial === trail.initial && cursor !== initial?.cursor;
-  const query = useQuery({
-    queryKey: ['episode-window', instance, subject.id, parent.id, parent.membershipId, cursor ?? ''],
-    enabled: local,
-    queryFn: async ({ signal }) => {
-      const { profile, nearby } = await loadScreenProfileForReader({
-        signal,
-        data: {
-          id: subject.id,
-          expectedType: episodeType,
-          locale,
-          context: subject.context,
-          parentWindow: { id: parent.id, membershipId: parent.membershipId, ...(cursor ? { cursor } : {}) },
-        },
-      });
-      if (
-        !profile.ok ||
-        !nearby ||
-        profile.public?.subject.id !== subject.id ||
-        profile.public.subject.context !== subject.context ||
-        profile.public.subject.release !== subject.release
-      )
-        throw new Error('Episode window is unavailable');
-      return nearby;
-    },
-    retry: false,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const page = local ? query.data : initial;
-  const next = page?.next ? nextCursorPage(trail.pages, page.next) : undefined;
-  const o = { locale: locale as never };
-  const previous = trail.pages.length > 1;
   return {
-    page,
-    footer: (
-      <div className="flex shrink-0 items-center justify-between gap-3 border-t px-4 text-sm empty:hidden">
-        {cursor && (
-          <button
-            type="button"
-            className={control}
-            onClick={() => setTrail({ initial, pages: previous ? trail.pages.slice(0, -1) : firstCursorPage() })}
-          >
-            {previous ? m.screen_episode_reader_previous({}, o) : m.screen_episode_reader_start({}, o)}
-          </button>
-        )}
-        {local && query.isPending && (
-          <span role="status" className="py-3">
-            {m.candidate_loading({}, o)}
-          </span>
-        )}
-        {local && query.isError && (
-          <button type="button" className={control} onClick={() => void query.refetch()}>
-            {m.status_retry({}, o)}
-          </button>
-        )}
-        {next ? (
-          <button type="button" className={control + ' ms-auto'} onClick={() => setTrail({ initial, pages: next })}>
-            {m.screen_episode_reader_continue({}, o)}
-          </button>
-        ) : page?.next ? (
-          <span role="status">{m.screen_episode_reader_cycle({}, o)}</span>
-        ) : null}
-      </div>
-    ),
+    target: trail.target,
+    browsing: cursor !== origin?.cursor,
+    pages: trail.pages,
+    reset() {
+      setTrail(initial());
+    },
+    move(parent: ScreenParent, pages: CursorPage[]) {
+      const cursor = pages.at(-1)?.cursor;
+      setTrail({
+        scope,
+        address,
+        pages: pages.slice(-SCREEN_EPISODE_VISIT_LIMIT),
+        target: { id: parent.id, membershipId: parent.membershipId, ...(cursor ? { cursor } : {}) },
+      });
+    },
   };
+}
+
+type Paging = ReturnType<typeof useEpisodePages>;
+
+function EpisodePager({
+  paging,
+  parent,
+  page,
+  locale,
+  pending,
+  retry,
+}: {
+  paging: Paging;
+  parent: ScreenParent;
+  page: EpisodeWindow | undefined;
+  locale: string;
+  pending: boolean;
+  retry: (() => void) | undefined;
+}) {
+  const { pages } = paging;
+  const cursor = pages.at(-1)?.cursor;
+  const next = page?.next ? nextCursorPage(pages, page.next) : undefined;
+  const o = { locale: locale as never };
+  const previous = pages.length > 1;
+  return (
+    <div
+      className="flex shrink-0 items-center justify-between gap-3 border-t px-4 text-sm empty:hidden"
+      onClickCapture={(event) => {
+        // The page button may disappear after a successful move.
+        event.currentTarget.closest<HTMLElement>('[data-watch-panel]')?.focus({ preventScroll: true });
+      }}
+    >
+      {cursor && (
+        <button
+          type="button"
+          className={control}
+          onClick={() => paging.move(parent, previous ? pages.slice(0, -1) : firstCursorPage())}
+        >
+          {previous ? m.screen_episode_reader_previous({}, o) : m.screen_episode_reader_start({}, o)}
+        </button>
+      )}
+      {pending && !page && (
+        <span role="status" className="py-3">
+          {m.candidate_loading({}, o)}
+        </span>
+      )}
+      {!pending && !page && retry && (
+        <button type="button" className={control} onClick={retry}>
+          {m.status_retry({}, o)}
+        </button>
+      )}
+      {next ? (
+        <button type="button" className={control + ' ms-auto'} onClick={() => paging.move(parent, next)}>
+          {m.screen_episode_reader_continue({}, o)}
+        </button>
+      ) : page?.next ? (
+        <span role="status">{m.screen_episode_reader_cycle({}, o)}</span>
+      ) : null}
+    </div>
+  );
 }
 
 export function ScreenParentNavigation({
@@ -105,7 +120,9 @@ export function ScreenParentNavigation({
   returnHref,
   back,
   nearby,
-  onSelectWindow,
+  paging,
+  pending,
+  retry,
   locale,
   readerSpoilerLevel,
   suitability,
@@ -118,7 +135,9 @@ export function ScreenParentNavigation({
   returnHref: string | undefined;
   back: ReactNode;
   nearby: EpisodeWindow | undefined;
-  onSelectWindow: ((page: EpisodeWindow) => void) | undefined;
+  paging: Paging | undefined;
+  pending: boolean;
+  retry: (() => void) | undefined;
   locale: string;
   readerSpoilerLevel: number;
   suitability: 'blur' | 'show';
@@ -139,18 +158,21 @@ export function ScreenParentNavigation({
   }
   const query = scope.size ? '?' + scope.toString() : '';
   const list = new URL(returnHref ?? parentHref + query, 'https://rezics.invalid');
-  const { page, footer } = useEpisodePages(subject, parent, locale, nearby);
   const visible = (entry: NearbyEpisode) => entry.spoilerLevel <= readerSpoilerLevel;
   const selected = (entry: NearbyEpisode) => entry.id === subject.id && entry.membershipId === parent.membershipId;
-  const preview = nearby?.entries.filter(visible) ?? [];
-  const canBrowse =
-    nearby && (preview.length > 1 || nearby.next || nearby.cursor || (preview.length && !preview.some(selected)));
+  const entries = nearby?.entries.filter(visible) ?? [];
+  const canBrowse = !!(
+    (pending && subject.type === episodeType) ||
+    paging?.browsing ||
+    (nearby && (entries.length > 1 || nearby.next || nearby.cursor || (entries.length && !entries.some(selected))))
+  );
   const panel = useSequencePanel(canBrowse ? title : undefined, locale);
-  const window = panel.open ? page : nearby;
-  if (window?.cursor) list.searchParams.set(SCREEN_EPISODE_CURSOR, window.cursor);
+  useLayoutEffect(() => {
+    if (!panel.open && paging?.browsing) paging.reset();
+  }, [panel.open, paging]);
+  if (nearby?.cursor) list.searchParams.set(SCREEN_EPISODE_CURSOR, nearby.cursor);
   else list.searchParams.delete(SCREEN_EPISODE_CURSOR);
   const parentOrigin = { pathname: list.pathname, searchStr: list.search };
-  const entries = window?.entries.filter(visible) ?? [];
   const kind =
     subject.type === episodeType ? m.screen_episode_reader_episode({}, o) : m.screen_episode_reader_season({}, o);
   const numbered = (position: string) =>
@@ -182,29 +204,28 @@ export function ScreenParentNavigation({
       action: {
         href: screenEpisodeSubjectHref(entry, label, locale, parentOrigin, hrefs),
         onClick(event) {
-          if (selected(entry) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
-            event.preventDefault();
-          else if (router && window) selectSequenceLink(router, event, () => onSelectWindow?.(window));
+          if (router) selectSequenceLink(router, event, selected(entry));
         },
       },
     };
   }
-  const strip = !!canBrowse && !panel.open && preview.some(selected);
+  const strip = canBrowse && !panel.open && entries.some(selected);
   const sequence = (
     <MediaSequence
-      key={window?.cursor ?? ''}
+      key={nearby?.cursor ?? ''}
       label={title}
       locale={locale}
       items={entries}
       strategy={episode}
       strip={!panel.open}
+      visible={panel.visible}
       slot={panel.open ? 'episode-list' : 'episode-strip'}
     />
   );
   return (
     <>
       <nav data-slot="episode-navigation" aria-label={title} className="min-w-0 space-y-2">
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:flex">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:flex md:flex-wrap">
           <h2 className="inline-flex min-w-0 max-w-full items-center gap-x-3 text-lg font-semibold leading-snug tracking-tight sm:text-xl">
             {canBrowse && !panel.open && <span className="shrink-0">{title}</span>}
             <Link
@@ -215,7 +236,7 @@ export function ScreenParentNavigation({
               <span className="truncate">{parent.label.text}</span>
             </Link>
             {!strip && parent.position && (
-              <bdi className="text-sm font-normal tracking-normal text-muted-foreground">
+              <bdi className="shrink-0 text-sm font-normal tracking-normal text-muted-foreground">
                 {numbered(parent.position)}
               </bdi>
             )}
@@ -254,12 +275,21 @@ export function ScreenParentNavigation({
           <>
             {entries.length
               ? sequence
-              : window && (
+              : nearby && (
                   <p role="status" className="flex-1 px-4 py-3 text-sm text-muted-foreground">
                     {m.screen_episode_reader_withheld({}, o)}
                   </p>
                 )}
-            {footer}
+            {paging && (
+              <EpisodePager
+                paging={paging}
+                parent={parent}
+                page={nearby}
+                locale={locale}
+                pending={pending}
+                retry={retry}
+              />
+            )}
           </>,
         )}
         {discussion && (

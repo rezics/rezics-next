@@ -47,7 +47,7 @@ import {
 import { CataloguePartEditor } from './catalogue-part-editor';
 import { ScreenPartEntry } from './work-parts-entry';
 import { ScreenEpisodeList } from './screen-episode-reader/view';
-import { ScreenParentNavigation } from './screen-episode-reader/nearby';
+import { ScreenParentNavigation, useEpisodePages } from './screen-episode-reader/nearby';
 import { screenParent } from './screen-episode-reader/parent';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
@@ -476,7 +476,7 @@ export function ScreenProfileReader({
   episodeRead,
   nearby,
   sequenceScope,
-  onSelectWindow,
+  paging,
   episodeLoading = false,
   onEpisodeRetry,
   episodeOrigin,
@@ -505,7 +505,7 @@ export function ScreenProfileReader({
   episodeRead?: ScreenEpisodeRead;
   nearby?: ScreenProfileReaderLoad['nearby'];
   sequenceScope?: string;
-  onSelectWindow?: (page: NonNullable<ScreenProfileReaderLoad['nearby']>) => void;
+  paging?: ReturnType<typeof useEpisodePages>;
   episodeLoading?: boolean;
   onEpisodeRetry?: () => void;
   episodeOrigin?: ScreenEpisodeOrigin;
@@ -832,7 +832,9 @@ export function ScreenProfileReader({
           returnHref={from?.href}
           back={back}
           nearby={nearby}
-          onSelectWindow={onSelectWindow}
+          paging={paging}
+          pending={episodeLoading}
+          retry={onEpisodeRetry}
           locale={locale}
           readerSpoilerLevel={readerSpoilerLevel}
           link={link}
@@ -1136,9 +1138,30 @@ export function ScreenProfileOverview({
   ]);
   const pageKey = JSON.stringify([profileSourceKey, fullAddress, routeGeneration]);
   const observationCurrent = () => observationStore.getSnapshot() === observation;
+  const sequenceScope = JSON.stringify([
+    publicRead.subject.context,
+    publicRead.subject.release,
+    context,
+    selectedRealm,
+    address.searchParams.get('board'),
+    viewerKey,
+    locale,
+    observation.state,
+    observation.state === 'signed-in' && [observation.observation.subject, observation.observation.id],
+  ]);
+  const paging = useEpisodePages(sequenceScope, fullAddress, parentWindow);
+  const requestedParent = paging.target;
   const query = useQuery({
-    queryKey: ['screen-profile-reader', instance, profileSourceKey, pageKey, cursorIntent.kind, episodeCursor ?? ''],
-    queryFn: async (): Promise<ScreenProfileReaderLoad> => {
+    queryKey: [
+      'screen-profile-reader',
+      instance,
+      profileSourceKey,
+      pageKey,
+      cursorIntent.kind,
+      episodeCursor ?? '',
+      requestedParent?.cursor ?? '',
+    ],
+    queryFn: async ({ signal }): Promise<ScreenProfileReaderLoad> => {
       if (cursorIntent.kind === 'invalid') {
         const profile = await loadScreenProfileFactsForReader({
           data: { id: publicRead.subject.id, ...(context ? { context } : {}) },
@@ -1146,13 +1169,14 @@ export function ScreenProfileOverview({
         return { profile, episodes: { ok: false, reason: 'stale' } };
       }
       return loadScreenProfileForReader({
+        signal,
         data: {
           id: publicRead.subject.id,
           expectedType: publicRead.subject.type,
           locale,
           ...(context ? { context } : {}),
           ...(episodeCursor !== undefined ? { cursor: episodeCursor } : {}),
-          ...(parentWindow ? { parentWindow } : {}),
+          ...(requestedParent ? { parentWindow: requestedParent } : {}),
         },
       });
     },
@@ -1179,16 +1203,6 @@ export function ScreenProfileOverview({
   const currentPublic = profile?.ok && profile.public ? profile.public : undefined;
   // Only the window can cross an episode change. Recheck the incoming Subject's own
   // membership before using the previously read summaries during its supplemental read.
-  const sequenceScope = JSON.stringify([
-    publicRead.subject.context,
-    publicRead.subject.release,
-    context,
-    selectedRealm,
-    viewerKey,
-    locale,
-    observation.state,
-    observation.state === 'signed-in' && [observation.observation.subject, observation.observation.id],
-  ]);
   const issuedWindow = useRef<
     | {
         scope: string;
@@ -1201,12 +1215,13 @@ export function ScreenProfileOverview({
   const nearby = !query.isError && !pending ? query.data?.nearby : undefined;
   const matches = windowRead?.scope === sequenceScope && publicRead.subject.type === 'schema:Episode';
   const incoming =
-    pending && matches && windowRead.window.cursor === parentWindow?.cursor
+    pending && !paging.browsing && matches && windowRead.window.cursor === parentWindow?.cursor
       ? screenParent(publicRead, windowRead.release, locale, parentWindow)
       : undefined;
   const continuing =
     incoming &&
     matches &&
+    incoming.id === windowRead.window.parentId &&
     windowRead.window.entries.some(
       (entry) =>
         entry.id === publicRead.subject.id &&
@@ -1222,7 +1237,8 @@ export function ScreenProfileOverview({
       release &&
       currentPublic.subject.id === publicRead.subject.id &&
       currentPublic.subject.context === publicRead.subject.context &&
-      currentPublic.subject.release === publicRead.subject.release
+      currentPublic.subject.release === publicRead.subject.release &&
+      releaseDigest(release) === publicRead.subject.release
     ) {
       issuedWindow.current = { scope: sequenceScope, release, window: nearby };
     } else if (!continuing) issuedWindow.current = undefined;
@@ -1404,9 +1420,7 @@ export function ScreenProfileOverview({
       onRetry={() => void query.refetch()}
       {...(episodeRead ? { episodeRead } : {})}
       sequenceScope={sequenceScope}
-      onSelectWindow={(window) => {
-        if (issuedWindow.current?.scope === sequenceScope) issuedWindow.current = { ...issuedWindow.current, window };
-      }}
+      paging={paging}
       nearby={nearby ?? continuing?.window}
       {...(query.isPending || query.isFetching ? { episodeLoading: true } : {})}
       onEpisodeRetry={() => void query.refetch()}

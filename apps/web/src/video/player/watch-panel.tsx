@@ -161,6 +161,7 @@ export function useWatchPanel(
           {available.chapters && playback?.chapters && (
             <Tabs.Panel value="chapters" className={css.content}>
               <Chapters
+                locale={locale}
                 video={video}
                 chapters={playback.chapters}
                 sheet={playback.previews[0]}

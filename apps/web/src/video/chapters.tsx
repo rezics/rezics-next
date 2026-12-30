@@ -1,13 +1,15 @@
 import { videoPreviewName, type VideoChapter, type VideoPreview } from '@rezics/definitions/video';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { videoTime } from './links';
-import css from './chapters.module.css';
+import { MediaSequence } from '../media/sequence';
+import { m } from '../paraglide/messages.js';
 
 export function chapterAt(chapters: VideoChapter[] | undefined, ms: number) {
   return chapters?.findLast((chapter) => chapter.startMs <= ms);
 }
 
 type Props = {
+  locale: string;
   chapters: VideoChapter[];
   sheet: VideoPreview | undefined;
   video: HTMLVideoElement | undefined;
@@ -24,9 +26,8 @@ function chapterImage(sheet: VideoPreview | undefined, ms: number) {
 }
 
 /** The chapter index belongs to one selected cut. Its horizontal and vertical views share one clock. */
-export function Chapters({ chapters, sheet, video, seek, strip, page, visible = true }: Props) {
+export function Chapters({ locale, chapters, sheet, video, seek, strip, page, visible = true }: Props) {
   const [active, setActive] = useState<number>();
-  const selected = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const update = () =>
       setActive(video ? chapterAt(chapters, Math.round(video.currentTime * 1000))?.startMs : undefined);
@@ -39,52 +40,36 @@ export function Chapters({ chapters, sheet, video, seek, strip, page, visible = 
       video.removeEventListener('seeking', update);
     };
   }, [chapters, video]);
-  useEffect(() => {
-    const button = selected.current;
-    const list = button?.parentElement;
-    if (!visible || !button || !list || strip || list.matches(':focus-within, :hover')) return;
-    const top = button.offsetTop;
-    if (top < list.scrollTop || top + button.clientHeight > list.scrollTop + list.clientHeight)
-      list.scrollTop = top - (list.clientHeight - button.clientHeight) / 2;
-  }, [active, strip, visible]);
   return (
-    <div
-      className={strip ? css.strip : css.list}
-      data-slot={strip ? 'chapter-strip' : 'chapter-list'}
-      data-page={page || undefined}
-    >
-      {chapters.map(({ startMs, title }) => {
-        const current = active === startMs;
+    <MediaSequence
+      items={chapters}
+      locale={locale}
+      label={m.video_player_chapters({}, { locale: locale as never })}
+      slot={strip ? 'chapter-strip' : 'chapter-list'}
+      strip={!!strip}
+      overlay={!page && !strip}
+      visible={visible}
+      strategy={({ startMs, title }) => {
         const src = chapterImage(sheet, startMs);
-        return (
-          <button
-            key={startMs}
-            ref={current ? selected : undefined}
-            className={css.chapter}
-            type="button"
-            aria-current={current ? 'time' : undefined}
-            onClick={(event) => {
-              seek(startMs / 1000);
-              if (strip)
-                event.currentTarget.closest('[data-slot="video-activation"]')?.scrollIntoView({ block: 'start' });
-            }}
-          >
-            {src && (
-              <img
-                key={src}
-                src={src}
-                loading="lazy"
-                alt=""
-                onError={(event) => {
-                  event.currentTarget.hidden = true;
-                }}
-              />
-            )}
-            <time dir="ltr">{videoTime(startMs)}</time>
-            <bdi>{title}</bdi>
-          </button>
-        );
-      })}
-    </div>
+        return {
+          key: startMs,
+          title,
+          current: active === startMs ? 'time' : undefined,
+          action: { select: () => seek(startMs / 1000) },
+          marker: <time dir="ltr">{videoTime(startMs)}</time>,
+          thumbnail: src && (
+            <img
+              key={src}
+              src={src}
+              loading="lazy"
+              alt=""
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+              }}
+            />
+          ),
+        };
+      }}
+    />
   );
 }
