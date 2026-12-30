@@ -330,7 +330,6 @@ function Rows({
           >
             <Icon
               aria-hidden
-              strokeWidth={1.65}
               className={
                 (grid ? 'size-10 ' : 'me-2.5 size-5 ') +
                 (node.kind === 'file' ? 'shrink-0 text-muted-foreground' : 'shrink-0 text-primary')

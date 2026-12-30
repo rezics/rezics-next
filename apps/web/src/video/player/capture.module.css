@@ -40,7 +40,7 @@
   align-items: center;
 }
 
-.feedback img,
+.preview,
 .seek img {
   flex: none;
   border-radius: 7px;
@@ -48,6 +48,20 @@
   aspect-ratio: 16/9;
   object-fit: contain;
   background-color: black;
+}
+
+.preview {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+}
+.preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.preview:hover {
+  outline: 1px solid #fff9;
 }
 
 .message {
@@ -219,7 +233,7 @@
     width: clamp(36px, var(--preview-gap, 104px), 252px);
     justify-content: space-between;
   }
-  .feedback img {
+  .preview {
     width: auto;
     min-width: 0;
     max-width: 56px;

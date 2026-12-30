@@ -1,6 +1,7 @@
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { consumeTrash, registerTrash, type TrashAdapter, type TrashContext, type TrashItem } from '../command/trash.ts';
+import { memoizedValue } from '../memoized.ts';
 import { pg } from '../database/pg-fragment.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from '../request/access.ts';
@@ -14,50 +15,57 @@ import { VNDB_LIMITS } from './list-import-vndb-parser.ts';
 
 // A private upload is withdrawn at its one source header. Existing rows and review
 // coordinates remain there through both stages. Only these closed identifiers enter SQL.
-const liveWindow = pg`expires_at>statement_timestamp()`;
-const providers = {
-  anilist: {
-    title: 'AniList',
-    table: pg`library.list_import_anilist`,
-    key: pg`import_id`,
-    limit: ANILIST_LIMITS.uploads,
-    available: pg`ordinal=-1`,
-    renew: pg``,
-  },
-  mal: {
-    title: 'MyAnimeList',
-    table: pg`library.list_import_mal`,
-    key: pg`id`,
-    limit: MAL_LIMITS.uploads,
-    available: liveWindow,
-    renew: pg`, expires_at=clock_timestamp()+interval '7 days', document=CASE WHEN expires_at<=clock_timestamp() THEN jsonb_set(document,'{canceled}','true') ELSE document END`,
-  },
-  vndb: {
-    title: 'VNDB',
-    table: pg`library.vndb_import`,
-    key: pg`upload_id`,
-    limit: VNDB_LIMITS.uploads,
-    available: liveWindow,
-    renew: pg`, expires_at=clock_timestamp()+interval '24 hours', state=CASE WHEN expires_at<=clock_timestamp() THEN 'cancelled' ELSE state END`,
-  },
-  bangumi: {
-    title: 'Bangumi',
-    table: pg`library.bangumi_upload`,
-    key: pg`upload_id`,
-    limit: null,
-    available: liveWindow,
-    renew: pg`, expires_at=clock_timestamp()+interval '7 days', cancelled=cancelled OR expires_at<=clock_timestamp()`,
-  },
-} as const;
-type Provider = 'anilist' | 'mal' | 'vndb' | 'bangumi';
+const providerNames = ['anilist', 'mal', 'vndb', 'bangumi'] as const;
+type Provider = (typeof providerNames)[number];
+
+function providers() {
+  return memoizedValue(providers, () => {
+    const liveWindow = pg`expires_at>statement_timestamp()`;
+    return {
+      anilist: {
+        title: 'AniList',
+        table: pg`library.list_import_anilist`,
+        key: pg`import_id`,
+        limit: ANILIST_LIMITS.uploads,
+        available: pg`ordinal=-1`,
+        renew: pg``,
+      },
+      mal: {
+        title: 'MyAnimeList',
+        table: pg`library.list_import_mal`,
+        key: pg`id`,
+        limit: MAL_LIMITS.uploads,
+        available: liveWindow,
+        renew: pg`, expires_at=clock_timestamp()+interval '7 days', document=CASE WHEN expires_at<=clock_timestamp() THEN jsonb_set(document,'{canceled}','true') ELSE document END`,
+      },
+      vndb: {
+        title: 'VNDB',
+        table: pg`library.vndb_import`,
+        key: pg`upload_id`,
+        limit: VNDB_LIMITS.uploads,
+        available: liveWindow,
+        renew: pg`, expires_at=clock_timestamp()+interval '24 hours', state=CASE WHEN expires_at<=clock_timestamp() THEN 'cancelled' ELSE state END`,
+      },
+      bangumi: {
+        title: 'Bangumi',
+        table: pg`library.bangumi_upload`,
+        key: pg`upload_id`,
+        limit: null,
+        available: liveWindow,
+        renew: pg`, expires_at=clock_timestamp()+interval '7 days', cancelled=cancelled OR expires_at<=clock_timestamp()`,
+      },
+    } as const satisfies Record<Provider, unknown>;
+  });
+}
+
 const locator = (name: Provider, item: TrashItem) =>
-  pg`route=${item.route} AND account_id=${item.ownerId}::uuid AND ${providers[name].key}=${item.id}::uuid
+  pg`route=${item.route} AND account_id=${item.ownerId}::uuid AND ${providers()[name].key}=${item.id}::uuid
     ${name === 'anilist' ? pg`AND ordinal=-1` : pg``}`;
 
 export async function withdrawImport(tx: CommandTransaction, name: Provider, ownerId: string, id: string) {
   const route = routeOf(ownerId)!;
   const item = await registerTrash(tx, { route, ownerId, kind: 'library_import_' + name, id });
-  const { table } = providers[name];
+  const { table } = providers()[name];
   const expiry = name === 'anilist' ? pg`` : pg`AND expires_at>clock_timestamp()`;
   const result = await tx.query(
     pg`UPDATE ${table} SET deletion_id=${item.deletionId}::uuid
@@ -70,7 +78,7 @@ function provider(item: TrashItem, ctx: TrashContext) {
   const name = item.kind.slice('library_import_'.length) as Provider;
   if (
     !item.kind.startsWith('library_import_') ||
-    !Object.hasOwn(providers, name) ||
+    !providerNames.includes(name) ||
     item.ownerId !== ctx.actor.accountId ||
     item.route !== routeOf(item.ownerId) ||
     ctx.actor.requestedBy !== null
@@ -102,7 +110,7 @@ async function authority(item: TrashItem, ctx: TrashContext) {
 }
 
 export const importTrash: TrashAdapter = {
-  kinds: Object.keys(providers).map((name) => 'library_import_' + name),
+  kinds: providerNames.map((name) => 'library_import_' + name),
   async preparePreview(item, ctx) {
     const name = await authority(item, ctx);
     const action =
@@ -115,14 +123,14 @@ export const importTrash: TrashAdapter = {
   async preview(tx, item, ctx) {
     const name = provider(item, ctx);
     const result = await tx.query(
-      pg`SELECT 1 FROM ${providers[name].table}
+      pg`SELECT 1 FROM ${providers()[name].table}
           WHERE ${locator(name, item)} AND deletion_id=${item.deletionId}::uuid`.compile(),
     );
-    return result.rowCount ? { title: providers[name].title, text: item.id } : null;
+    return result.rowCount ? { title: providers()[name].title, text: item.id } : null;
   },
   async restoreNative(item, ctx) {
     const name = await authority(item, ctx);
-    const { table, limit, renew } = providers[name];
+    const { table, limit, renew } = providers()[name];
     const { route, ownerId, id, deletionId } = item;
     try {
       return await createLibraryCommandRunner(ctx).ownAccount(
@@ -139,7 +147,7 @@ export const importTrash: TrashAdapter = {
             await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`library.${name}:${ownerId}`]);
             const full = await tx.query(
               pg`SELECT 1 FROM ${table} WHERE route=${route} AND account_id=${ownerId}::uuid
-             AND deletion_id IS NULL AND ${providers[name].available} LIMIT 1 OFFSET ${limit - 1}`.compile(),
+             AND deletion_id IS NULL AND ${providers()[name].available} LIMIT 1 OFFSET ${limit - 1}`.compile(),
             );
             if (full.rowCount) throw new ProblemError('conflict');
           }

@@ -8,6 +8,7 @@ import { afterAll, expect, test } from 'bun:test';
 import pg, { type Pool, type PoolClient } from 'pg';
 import type { CopyChanges, CopyDraft, EntryDraft, EntryState } from '../../src/library/entry-model.ts';
 import * as store from '../../src/library/entry-store.ts';
+import { retainEntryDeletion } from '../../src/library/entry-retention-store.ts';
 import {
   checkGrowth,
   openGrowthDatabase,
@@ -110,12 +111,14 @@ test('an entry round trip changes state only when the revision matches', async (
     expect(
       await store.updateEntryState(client, route, accountId, subjectId, 1, 'completed', context(12), storedProfilePin),
     ).toBeNull();
-    expect(await store.deleteEntry(client, route, accountId, subjectId, 1)).toBeNull();
+    const original = { route, accountId, subjectId, incarnationId: inserted.incarnationId! };
+    const withdraw = (revision: number) => retainEntryDeletion(client, { ...original, revision }, context(13, later));
+    expect(await withdraw(1)).toBeNull();
     expect(await store.readEntry(client, route, accountId, subjectId)).toEqual(updated);
 
-    expect(await store.deleteEntry(client, route, accountId, subjectId, 2)).toEqual(updated);
+    expect(await withdraw(2)).toMatchObject({ ...original, revision: 2, state: 'in_progress', deletionId: id(13) });
     expect(await store.readEntry(client, route, accountId, subjectId)).toBeNull();
-    expect(await store.deleteEntry(client, route, accountId, subjectId, 2)).toBeNull();
+    expect(await withdraw(2)).toBeNull();
   });
 });
 

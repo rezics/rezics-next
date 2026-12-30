@@ -41,6 +41,7 @@ export type ViewProps = {
   spoilerLevel?: number | undefined;
   embed?: boolean | undefined;
   conceal?: boolean | undefined;
+  watch?: boolean | undefined;
   screen?: boolean | undefined;
   requirements?: VideoRequirements | undefined;
   caption?: ReactNode;

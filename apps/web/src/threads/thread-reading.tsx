@@ -27,9 +27,8 @@ import { Trash2Icon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { useContinuousReplies } from './continuous-replies';
 import { ThreadTailEntry } from './thread-tail-entry';
-import { useThreadWake } from '../presence';
+import { usePresence } from '../presence';
 import { ThreadViewers, WritingPresence } from '../presence/indicators';
-import { NewReply } from './live-discussion';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { currentPollDirectoryViewer, usePollDirectoryAdmission } from '../community/realm-community/polls-admission';
 import { m } from '../paraglide/messages.js';
@@ -795,24 +794,13 @@ export function ThreadReading({
     pageCurrent && observationMatches && signedInViewer && thread.firstPost.availability === 'available'
       ? thread.id
       : null;
-  const [latest, setLatest] = useState<{ visit: object; postId: string }>();
+  const latestPostId = usePresence(liveThread ? { kind: 'thread.viewing', threadId: liveThread } : null)?.latestPostId;
+  const complete = !continuation && !page.posts.next && !sort;
+  const atNewest = complete || (sort === 'new' && !continuation && !linkedPost);
+  const missingLatest = atNewest && latestPostId && latestPostId !== createdId && !replyParents.has(latestPostId);
   const showBesideEditor = replyExpanded && (phone || !!replyTarget.parentId);
-  const fresh = useThreadWake(liveThread, (postId) => {
-    if (isPageCallbackCurrent() && observation.snapshot() === sessionRevision) setLatest({ visit: writeVisit, postId });
-  });
   const liveDiscussion = liveThread && (
-    <>
-      <WritingPresence topic={{ kind: 'thread.replying', threadId: liveThread }} announce={replyExpanded} />
-      {latest?.visit === writeVisit &&
-        latest.postId === fresh &&
-        latest.postId !== createdId &&
-        !replyParents.has(latest.postId) && (
-          <NewReply
-            href={readingHref(undefined, latest.postId)}
-            current={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
-          />
-        )}
-    </>
+    <WritingPresence topic={{ kind: 'thread.replying', threadId: liveThread }} announce={replyExpanded} />
   );
   // View retains the reader's way back, including when opened in a separate tab.
   // Copy only shares the public locator, never a list cursor or other visit coordinates.
@@ -1073,9 +1061,7 @@ export function ThreadReading({
     >
       <div className="min-h-0 min-w-0 overflow-y-clip">
         <div className="py-2">
-          {showBesideEditor && (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 empty:hidden">{liveDiscussion}</div>
-          )}
+          {showBesideEditor && liveDiscussion}
           {replyLock.locked ? <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p> : null}
           <SlowModePortProvider port={publicationSlowMode}>
             <ThreadReplyComposer
@@ -1245,8 +1231,16 @@ export function ThreadReading({
                 receipt: replyReceipt,
               }}
               model={branches}
-              complete={!continuation && !page.posts.next && !sort}
+              complete={complete}
               streamOrder={sort ?? 'oldest'}
+              onRefreshNewest={
+                missingLatest && !replyPending
+                  ? () => {
+                      // A failed refresh leaves the current reading and draft available for another attempt.
+                      void refreshPage().catch(() => {});
+                    }
+                  : undefined
+              }
               onStreamOrder={
                 onNavigate
                   ? (order) => onNavigate(threadCommentsHref(readingHref(undefined, undefined, order)))

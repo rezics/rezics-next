@@ -2,6 +2,7 @@ import { openConversationTool } from '../post-details-interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactNode } from 'react';
 import { PresencePreview } from '../../../presence';
+import { discussionControls, replyingSample, type DiscussionCounts } from '../../support/presence';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -29,7 +30,7 @@ import {
   discussionReaderId,
   largeConversationThread,
   largeThreadReplyCount,
-  savedDiscussionPostId,
+  globalBoardRow,
   missingDiscussionId,
   questionReplies,
   questionThread,
@@ -772,10 +773,11 @@ export const LargeConversation: Story = {
   },
 };
 
-// Deliver a fresh locator after the first keystroke, without relying on timers or a live connection.
-function ReplyArrival({ children }: { children: ReactNode }) {
+// Advance the snapshot on the first edit without relying on timers or a live connection.
+function ReplyArrival({ viewing, replying, children }: DiscussionCounts & { children: ReactNode }) {
   const [arrived, setArrived] = useState(false);
   const threadId = largeConversationThread.id;
+  const latest = arrived ? globalBoardRow(largeConversationThread).activity.latestReply : undefined;
   return (
     <PresencePreview
       entries={[
@@ -783,15 +785,13 @@ function ReplyArrival({ children }: { children: ReactNode }) {
           topic: { kind: 'thread.viewing', threadId },
           value: {
             users: [],
-            count: 9,
-            ...(arrived
-              ? { latestPostId: savedDiscussionPostId, latestPostAt: '2026-11-30T12:23:00.000Z' }
-              : { latestPostId: null }),
+            count: viewing,
+            ...(latest ? { latestPostId: latest.postId, latestPostAt: latest.at } : { latestPostId: null }),
           },
         },
         {
           topic: { kind: 'thread.replying', threadId },
-          value: { users: [{ accountId: '01930000-0000-7001-8000-000000000002', name: 'Muna' }] },
+          value: replyingSample(replying),
         },
       ]}
     >
@@ -807,13 +807,16 @@ function ReplyArrival({ children }: { children: ReactNode }) {
   );
 }
 
-export const NewReplyDuringDraft: Story = {
+const draftDiscussion = returningReader('empty');
+
+export const NewReplyDuringDraft: StoryObj<DiscussionCounts> = {
   tags: ['interaction'],
-  args: returningReader('empty'),
-  parameters: favoriteControls,
-  render: (args) => (
-    <ReplyArrival>
-      <PageStory {...args} previewNewTabs={largeReplyTab} />
+  args: { viewing: 500, replying: 128 },
+  argTypes: discussionControls,
+  parameters: { ...favoriteControls, controls: { include: ['viewing', 'replying'] } },
+  render: (counts) => (
+    <ReplyArrival {...counts}>
+      <PageStory visitor="Signed In" credentialMode="session" {...draftDiscussion} />
     </ReplyArrival>
   ),
   play: async ({ canvasElement }) => {
@@ -823,9 +826,6 @@ export const NewReplyDuringDraft: Story = {
     await waitFor(() => expect(editor).toHaveFocus());
     const draft = 'I kept the library copy.';
     await userEvent.keyboard(draft);
-    const link = await canvas.findByRole('link', { name: (name) => name.startsWith(m.presence_new_reply()) });
-    await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link.getAttribute('href')).toContain('#post-' + savedDiscussionPostId);
     await expect(editor).toHaveFocus();
     await expect(editor).toHaveTextContent(draft);
   },

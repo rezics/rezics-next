@@ -28,13 +28,19 @@ export function useViewingModes(
   host: HTMLDivElement | null,
   onExpand: (() => void) | undefined,
   expanded: boolean | undefined,
+  watch: boolean,
+  mini: boolean,
 ) {
   const [wide, setWide] = useState(false);
   const [browser, setBrowser] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
-  const canExpand = !!onExpand || !!host?.closest('[data-video-theater]');
+  const canExpand = watch || !!onExpand || !!host?.closest('[data-video-theater]');
   const from = useRef<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    // Back navigation can detach a work while browser fullscreen isolates the page.
+    if (mini) setBrowser(false);
+  }, [mini]);
   const remember = () => {
     from.current = host?.querySelector('video')?.getBoundingClientRect() ?? null;
   };

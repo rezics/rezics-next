@@ -62,6 +62,16 @@ test('native retained entry DAO preserves complete independent deletions and res
     expect((await s.readRetainedEntryDeletion(c, { ...key, deletionId: id(23) }))!.ownerWriteSeq).toBeNull();
     expect(d2!.deletionId).not.toBe(d1!.deletionId);
     expect(await s.restoreRetainedEntryDeletion(c, undo1, context(24, d1!.restoreUntil))).toBeNull();
+    expect(await s.readRetainedEntryDeletion(c, { ...key, deletionId: id(21) })).toEqual(d1);
+    expect(
+      (
+        await c.query('SELECT 1 FROM library.entry WHERE route=$1 AND account_id=$2 AND subject_id=$3', [
+          route,
+          id(1),
+          id(2),
+        ])
+      ).rows,
+    ).toEqual([]);
     const restored = await s.restoreRetainedEntryDeletion(c, undo1, context(25));
     expect(restored).not.toBeNull();
     const live = (

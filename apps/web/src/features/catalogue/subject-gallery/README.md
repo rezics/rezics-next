@@ -26,7 +26,9 @@ poster. A provider choice or local file never borrows another source’s image.
 ## Choose a source
 
 An independent Video work puts the admitted cover and Play target first. Its title, credits and
-current source follow the picture. Ratings, Library, details and cited Posts follow the watch area.
+current source follow the picture. Expand the [description](../../../video/description.tsx) to find
+**Show transcript** when the selected source has subtitles. Ratings, Library, details and cited
+Posts follow the watch area.
 Movie and Episode overviews keep their own lead. External destinations show their provider and explicit
 action. Without poster access a hosted stream uses the same Play target on a neutral surface.
 
@@ -60,7 +62,9 @@ On a standalone Video work, [theater mode](../../../video/watch-layout.tsx) exte
 to both edges below the site header. The title, source, actions and discussion keep their normal
 width and remain reachable by scrolling. Gallery expansion stays in the gallery viewer.
 
-After an explicit Play action, the server authorizes the current publication revision. The
+Play and Show transcript each require the server to authorize the current publication revision.
+An active [Video work](../../../video/player/README.md#leaving-the-picture) can remain in a miniplayer
+during site navigation. The
 [media engine](../../../video/engine.ts) attaches the authorized HLS presentation and retires it on
 expiry, selection, session or Context change. The delivery owner rechecks each resource request.
 After a bounded decoder or transport repair, an automatic selection can try one untried hosted

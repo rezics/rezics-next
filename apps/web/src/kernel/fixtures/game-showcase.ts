@@ -961,25 +961,45 @@ visualNovel.statements['rezics:gamePart'] = novelParts.map(({ id }, index) =>
     ...(index === 2 ? [gameSnak('rezics:spoilerLevel', { amount: '+2', unit: '1' })] : []),
   ]),
 );
-export const trailerDescriptionId = gameId(2091);
-const trailerDescription = fromPlainText(
-  'Follow the ferry across the bay at dusk. From the deck, watch the keeper light the lamp and the first stone steps disappear under the rising tide.',
-  'text',
-  () => gameId(2092),
-);
-const trailerDigest = bytesToHex(sha256(utf8ToBytes(serializeDocument(trailerDescription))));
+const trailer = subject(930, 'rezics:VideoWork', 'Harbour Lights · Launch trailer', [
+  gameStatement('rezics:watchUrl', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
+  gameStatement('rezics:watchUrl', 'https://north-quay.example/harbour-lights/trailer'),
+]);
+trailer.descriptions = {
+  en: 'When the last ferry fails to arrive, a new lighthouse keeper heads out into the fog.',
+  'zh-Hant': '末班渡輪遲遲沒有靠岸，新任燈塔看守人走進了濃霧。',
+  'zh-Hans': '末班渡轮迟迟没有靠岸，新任灯塔看守人走进了浓雾。',
+};
+export const trailerDocuments = new Map<string, GameDocument>();
+const trailerText = {
+  en: 'Watch the launch trailer for Harbour Lights. Mend the lamp with Iona, trace the footprints on the tidal flats and unravel the mystery of the missing crossing before the water returns.',
+  'zh-Hant':
+    '《港灣燈火》上市預告片帶你走進港灣。和伊歐娜一起修好燈塔，沿著潮間帶的腳印，在海水淹沒小徑之前找出渡輪失蹤的真相。',
+  'zh-Hans':
+    '《港湾灯火》发售预告片带你走进港湾。和伊欧娜一起修好灯塔，沿着潮间带的脚印，在海水淹没小径之前找出渡轮失踪的真相。',
+};
+trailer.statements['schema:abstract'] = Object.entries(trailerText).map(([language, text], index) => {
+  const id = gameId(2091 + index);
+  const body = fromPlainText(text, 'text', () => gameId(2095 + index));
+  const digest = bytesToHex(sha256(utf8ToBytes(serializeDocument(body))));
+  const statement = gameStatement('schema:abstract', { language, document: id, digest });
+  trailerDocuments.set(id, {
+    id,
+    body,
+    digest,
+    language,
+    subjectId: trailer.id,
+    candidateId: statement.id,
+    revision: 1,
+    author: '01a17a3a-20f5-72aa-9f14-f4cc56678188',
+    origin: 'account',
+    licence: 'CC0-1.0',
+    availability: 'available',
+  });
+  return statement;
+});
 export const gameSubjects = [
-  subject(
-    930,
-    'rezics:VideoWork',
-    'Harbour Lights · Launch trailer',
-    [
-      gameStatement('rezics:watchUrl', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
-      gameStatement('rezics:watchUrl', 'https://north-quay.example/harbour-lights/trailer'),
-      gameStatement('schema:abstract', { language: 'en', document: trailerDescriptionId, digest: trailerDigest }),
-    ],
-    'A first look at the island just before the last ferry leaves.',
-  ),
+  trailer,
   subject(931, 'rezics:VideoWork', 'Lantern turntable', [
     gameStatement('rezics:watchUrl', 'https://north-quay.example/previews/lantern'),
   ]),
@@ -1433,21 +1453,19 @@ export function gameSubjectRead(id: string, locale = 'en', context = PAGE_GLOBAL
     account: null,
   };
 }
-export function gameSynopsisDocument(id = gameSynopsisId): GameDocument {
-  const trailer = id === trailerDescriptionId;
-  const subject = trailer ? gameSubjectMap.get(gameId(930))! : primary;
+export function gameSynopsisDocument(): GameDocument {
   return {
-    id,
-    subjectId: subject.id,
-    candidateId: subject.statements['schema:abstract']![0]!.id,
+    id: gameSynopsisId,
+    subjectId: game.id,
+    candidateId: primary.statements['schema:abstract']![0]!.id,
     revision: 1,
     origin: 'account',
     author: '01a17a3a-20f5-72aa-9f14-f4cc56678188',
     licence: 'CC0-1.0',
     language: 'en',
-    digest: trailer ? trailerDigest : synopsis.digest,
+    digest: synopsis.digest,
     availability: 'available',
-    body: trailer ? trailerDescription : (synopsis.body as NonNullable<GameDocument['body']>),
+    body: synopsis.body as NonNullable<GameDocument['body']>,
   };
 }
 
@@ -1455,8 +1473,14 @@ export function gamePageSubjectRead(id: string, locale: string) {
   const read = gameSubjectRead(id, locale);
   const biography = gameProfiles.bySubject.get(id);
   if (biography) return { ...read, documents: biography };
-  if (id !== game.id && id !== gameId(930)) return read;
-  const document = gameSynopsisDocument(id === game.id ? gameSynopsisId : trailerDescriptionId);
+  if (id === trailer.id) {
+    const documents = Object.fromEntries(
+      [...trailerDocuments.values()].map((document) => [document.candidateId, document]),
+    );
+    return { ...read, documents };
+  }
+  if (id !== game.id) return read;
+  const document = gameSynopsisDocument();
   return { ...read, documents: { [document.candidateId]: document } };
 }
 

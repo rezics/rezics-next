@@ -14,7 +14,7 @@ import {
 } from './transcript-cues';
 import styles from './transcript.module.css';
 
-type Props = { video: HTMLVideoElement; playback: VideoPlayback; locale: string };
+type Props = { video: HTMLVideoElement; playback: VideoPlayback; locale: string; page?: boolean };
 
 function initialTrack({ video, playback, locale }: Props) {
   const current = Array.from(video.querySelectorAll('track')).find((node) => node.track.mode === 'showing');
@@ -90,9 +90,15 @@ export function Transcript(props: Props) {
     }
   }
   return (
-    <div className={styles.transcript} ref={root} data-interactive="" data-slot="video-transcript">
+    <div
+      className={styles.transcript}
+      ref={root}
+      data-page={props.page ? '' : undefined}
+      data-interactive=""
+      data-slot="video-transcript"
+    >
       {track && (
-        <>
+        <div className={styles.toolbar}>
           <div className={styles.search}>
             <Search aria-hidden />
             <input
@@ -216,7 +222,7 @@ export function Transcript(props: Props) {
               </Menu.Portal>
             </Menu.Root>
           </div>
-        </>
+        </div>
       )}
       {track && matches?.length ? (
         <TranscriptLines

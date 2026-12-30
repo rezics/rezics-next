@@ -5,7 +5,6 @@ export {
   useTransientActivity,
   usePresence,
   usePresencePreferences,
-  useThreadWake,
   useDeliveryWake,
   useMessageWait,
 } from './provider';

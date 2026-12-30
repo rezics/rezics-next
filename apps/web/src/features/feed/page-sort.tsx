@@ -8,6 +8,7 @@ export function PageSort<T extends PageOrder | 'title' | 'default'>({
   order,
   orders,
   onChange,
+  onOpen,
   scope,
   compact = false,
   locale = getLocale(),
@@ -15,6 +16,7 @@ export function PageSort<T extends PageOrder | 'title' | 'default'>({
   order: T;
   orders: readonly T[];
   onChange: (order: T) => void;
+  onOpen?: (() => void) | undefined;
   scope?: string;
   compact?: boolean;
   locale?: Locale;
@@ -50,6 +52,7 @@ export function PageSort<T extends PageOrder | 'title' | 'default'>({
         value={byDate?.newest ?? order}
         options={fields}
         onValueChange={onChange}
+        onOpen={onOpen}
         direction={
           byDate
             ? {

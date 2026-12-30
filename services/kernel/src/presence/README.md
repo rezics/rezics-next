@@ -62,7 +62,7 @@ renews authentication and admission. A slow consumer loses its stream after eigh
 No database checkout or admission slot lasts through an idle wait.
 
 A committed reply wakes readers of its Thread. Content supplies the latest readable contribution
-key. A change to an older key cannot announce a new reply. [Messaging](../messaging/delivery.md)
+key. Readers use it to check freshness when sorting. [Messaging](../messaging/delivery.md)
 resumes from its applied cursor. PostgreSQL delivers transactional Inbox creation signals to a
 dedicated listener connection. Acknowledgements and Messaging HTTP commits also wake other API
 processes through Redis. Reopen with a fresh snapshot after a lost wake. Keep ordinary reads,

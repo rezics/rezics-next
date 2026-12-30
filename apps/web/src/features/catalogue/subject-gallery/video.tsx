@@ -130,6 +130,7 @@ function Work(props: Props & { hash: string }) {
           realm={realm}
           context={subject.context}
           screen={screen}
+          watch={!screen}
           showPoster={reader.suitability === 'show'}
           spoilerLevel={reader.spoilerLevel}
           incarnation={JSON.stringify([incarnation, subject.release, subject.revision])}

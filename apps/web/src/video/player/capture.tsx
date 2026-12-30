@@ -69,11 +69,13 @@ function Actions({ frame, locale, failed }: { frame: Capture; locale: string; fa
 }
 
 function Feedback({
+  openGallery,
   notice,
   close,
   locale,
   failed,
 }: {
+  openGallery: () => void;
   notice: Notice;
   close: () => void;
   locale: string;
@@ -86,7 +88,7 @@ function Feedback({
   useLayoutEffect(() => {
     const card = preview.current;
     const stage = card?.parentElement;
-    const tools = stage?.querySelector('[data-capture-button]')?.parentElement;
+    const tools = stage?.querySelector('[data-video-tools]');
     if (!card || !stage || !tools || !frame) return;
     // Available tracks and optional controls change how much room remains on the top row.
     const fit = () => {
@@ -104,6 +106,7 @@ function Feedback({
     const id = window.setTimeout(close, 4200);
     return () => window.clearTimeout(id);
   }, [notice, hovered, focused, close]);
+  const gallery = m.video_player_screenshots({}, { locale: locale as never });
   const dismiss = m.video_player_close({}, { locale: locale as never });
   return (
     <div
@@ -116,7 +119,22 @@ function Feedback({
       onFocusCapture={(event) => setFocused(event.target.matches(':focus-visible'))}
       onBlurCapture={() => setFocused(false)}
     >
-      {frame ? <img src={frame.thumbnail} alt="" /> : <CameraOff />}
+      {frame ? (
+        <button
+          type="button"
+          className={styles.preview}
+          title={gallery}
+          aria-label={gallery}
+          onClick={() => {
+            close();
+            openGallery();
+          }}
+        >
+          <img src={frame.thumbnail} alt="" />
+        </button>
+      ) : (
+        <CameraOff />
+      )}
       <div className={styles.message} role="status">
         {frame ? (
           <>
@@ -144,7 +162,7 @@ function Feedback({
   );
 }
 
-export function useCaptures(video: HTMLVideoElement | undefined, title: string, locale: string) {
+export function useCaptures(video: HTMLVideoElement | undefined, title: string, locale: string, mini = false) {
   const [frames, setFrames] = useState<Capture[]>([]);
   const [notice, setNotice] = useState<Notice>();
   const [packing, setPacking] = useState(false);
@@ -152,6 +170,10 @@ export function useCaptures(video: HTMLVideoElement | undefined, title: string, 
   const o = { locale: locale as never };
   const close = useCallback(() => setNotice(undefined), []);
   const failed = () => setNotice({ text: m.video_capture_export_failed({}, o) });
+
+  useEffect(() => {
+    if (mini && notice) close();
+  }, [mini, notice, close]);
 
   useLayoutEffect(() => {
     const reset = () => {
@@ -229,7 +251,10 @@ export function useCaptures(video: HTMLVideoElement | undefined, title: string, 
         }}
       />
     ),
-    feedback: notice ? <Feedback notice={notice} close={close} locale={locale} failed={failed} /> : null,
+    feedback: (openGallery: () => void) =>
+      notice ? (
+        <Feedback openGallery={openGallery} notice={notice} close={close} locale={locale} failed={failed} />
+      ) : null,
   };
 }
 

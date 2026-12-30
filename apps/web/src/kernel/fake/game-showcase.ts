@@ -38,7 +38,7 @@ import {
   gameReleases,
   gameSynopsisDocument,
   gameSynopsisId,
-  trailerDescriptionId,
+  trailerDocuments,
   isGameShowcase,
 } from '../fixtures/game-showcase';
 import type { FakeRoute } from '../fake-modules';
@@ -918,9 +918,7 @@ export const routes: FakeRoute[] = [
     story: ({ match }) => {
       const id = match![1]!;
       const document =
-        id === gameSynopsisId || id === trailerDescriptionId
-          ? gameSynopsisDocument(id)
-          : gameProfiles.documents.get(id);
+        id === gameSynopsisId ? gameSynopsisDocument() : (trailerDocuments.get(id) ?? gameProfiles.documents.get(id));
       if (document) return { status: 200, document };
     },
   },

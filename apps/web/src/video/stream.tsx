@@ -11,6 +11,7 @@ import { CopyLink } from '../media/copy-link';
 import { m } from '../paraglide/messages.js';
 import { connectStream, playbackBase, type Controls, type PlaybackFault } from './engine';
 import { momentReference, videoHref, videoParameters, videoTime } from './links';
+import { usePictureInPicture } from './pip';
 import { PlayerFrame, type Expansion } from './player/frame';
 import { selectText, showing } from './player/settings';
 import { previewUrl, type Clip } from './player/timeline';
@@ -24,6 +25,11 @@ import {
 } from './resolve';
 
 type Props = Expansion & {
+  watch?: boolean;
+  mini?: boolean;
+  onMini?: (() => void) | undefined;
+  autoplay?: boolean;
+  onReady?: (video: HTMLVideoElement) => void;
   playback: VideoPlayback;
   title: string;
   locale: string;
@@ -45,7 +51,7 @@ type Props = Expansion & {
   onPosition?: ((seconds: number) => void) | undefined;
 };
 
-function Moments({
+export function Moments({
   playback,
   video,
   locale,
@@ -178,6 +184,7 @@ export function Stream(props: Props) {
   const callbacks = useRef(props);
   callbacks.current = props;
   const valid = !!playbackBase(playback);
+  usePictureInPicture(props.watch ? undefined : video, false);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !valid) {
@@ -189,9 +196,6 @@ export function Stream(props: Props) {
     let started = false;
     let audioTimer: number | undefined;
     let current: Controls | undefined;
-    const hidden = () => {
-      if (document.hidden && document.pictureInPictureElement !== element) element.pause();
-    };
     const fail = (reason: PlaybackFault) => {
       if (!live) return;
       live = false;
@@ -228,8 +232,9 @@ export function Stream(props: Props) {
       started = true;
       if (start > 0) element.currentTime = start;
       setVideo(element);
+      callbacks.current.onReady?.(element);
       // If user activation expired while fetching, the paused player offers its own play button.
-      if (!document.hidden) void element.play().catch(() => {});
+      if (!document.hidden && callbacks.current.autoplay !== false) void element.play().catch(() => {});
     };
     const metadata = () => {
       loaded = true;
@@ -237,7 +242,6 @@ export function Stream(props: Props) {
       queueMicrotask(ready);
     };
     element.addEventListener('loadedmetadata', metadata, { once: true });
-    document.addEventListener('visibilitychange', hidden);
     const disconnect = connectStream(
       element,
       playback,
@@ -252,7 +256,6 @@ export function Stream(props: Props) {
     return () => {
       live = false;
       window.clearTimeout(audioTimer);
-      document.removeEventListener('visibilitychange', hidden);
       element.removeEventListener('loadedmetadata', metadata);
       disconnect();
     };
@@ -263,8 +266,11 @@ export function Stream(props: Props) {
       <Moments video={video} locale={locale} standalone={standalone} playback={playback} title={title} />
     ) : null;
   return (
-    <div data-slot="video-stream" className="grid min-w-0 gap-4">
+    <div data-slot="video-stream" className={props.watch ? 'contents' : 'grid min-w-0 gap-4'}>
       <PlayerFrame
+        watch={props.watch}
+        mini={props.mini}
+        onMini={props.onMini}
         title={title}
         locale={locale}
         video={video}
@@ -324,7 +330,7 @@ export function Stream(props: Props) {
           {m.video_player_caption_failed({}, o)}
         </p>
       )}
-      {props.renderCaption ? (
+      {props.watch ? null : props.renderCaption ? (
         props.renderCaption(actions, playback.credit)
       ) : (
         <>
@@ -350,16 +356,12 @@ export function LocalVideo({
 }: Expansion & { file: File; title: string; locale: string; onFault: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [element, setElement] = useState<HTMLVideoElement>();
+  usePictureInPicture(element, false);
   useLayoutEffect(() => {
     const video = ref.current!;
     const url = URL.createObjectURL(file);
-    const hidden = () => {
-      if (document.hidden && document.pictureInPictureElement !== video) video.pause();
-    };
-    document.addEventListener('visibilitychange', hidden);
     video.src = url;
     return () => {
-      document.removeEventListener('visibilitychange', hidden);
       video.pause();
       video.removeAttribute('src');
       video.load();

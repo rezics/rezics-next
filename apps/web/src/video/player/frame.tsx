@@ -1,3 +1,4 @@
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@rezics/ui/shadcn/context-menu';
 import {
   BufferingIndicator,
   Container,
@@ -6,7 +7,6 @@ import {
   Gesture,
   Hotkey,
   MuteButton,
-  PiPButton,
   PlayButton,
   SeekButton,
   SeekIndicator,
@@ -25,7 +25,7 @@ import {
   Minimize,
   PanelsTopLeft,
   Pause,
-  PictureInPicture2,
+  PictureInPicture,
   Play,
   RectangleHorizontal,
   Rewind,
@@ -38,7 +38,8 @@ import {
 import { useContext, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { VideoExtensionContext } from '../extension';
-import { PlayerSettings, type TrackProps } from './settings';
+import { PlayerSettings, usePlayerTracks, type TrackProps } from './settings';
+import { usePlayerLayout } from './panel';
 import { useCaptures } from './capture';
 import { useViewingModes } from './modes';
 import { useWatchPanel } from './watch-panel';
@@ -46,13 +47,40 @@ import { PlayerTime, Timeline, type Clip } from './timeline';
 import styles from './player.module.css';
 
 export type Expansion = { onExpand?: (() => void) | undefined; expanded?: boolean | undefined };
-type FrameProps = Omit<TrackProps, 'video'> &
+type FrameProps = TrackProps &
   Expansion & {
-    video: HTMLVideoElement | undefined;
     title: string;
     children: ReactNode;
     range?: Clip | undefined;
+    watch?: boolean | undefined;
+    mini?: boolean | undefined;
+    onMini?: (() => void) | undefined;
   };
+
+function Stage({ watch, onMini, locale, children }: Pick<FrameProps, 'watch' | 'onMini' | 'locale' | 'children'>) {
+  if (!watch)
+    return (
+      <div className={styles.stage} data-video-stage="">
+        {children}
+      </div>
+    );
+  // Keep the stage and its media element mounted while moving into and out of the miniplayer.
+  return (
+    <ContextMenu disabled={!onMini}>
+      <ContextMenuTrigger className={styles.stage} data-video-stage="">
+        {children}
+      </ContextMenuTrigger>
+      {onMini && (
+        <ContextMenuContent className="dark" onKeyDown={(event) => event.stopPropagation()}>
+          <ContextMenuItem onClick={onMini}>
+            <PictureInPicture />
+            {m.video_player_mini({}, { locale: locale as never })}
+          </ContextMenuItem>
+        </ContextMenuContent>
+      )}
+    </ContextMenu>
+  );
+}
 
 function Bindings({ captions }: { captions: boolean }) {
   return (
@@ -122,13 +150,23 @@ function Skip({ back = false }: { back?: boolean }) {
 }
 
 export function PlayerFrame(props: FrameProps) {
-  const { playback, video, locale, title, children, controls, preferences, range, onExpand, expanded } = props;
+  const { playback, video, locale, title, children, controls, range, onExpand, expanded, watch, mini } = props;
+  const mobile = usePlayerLayout('(max-width: 767px), (pointer: coarse)');
+  const mouse = usePlayerLayout('(pointer: fine)');
+  const captions = usePlayerTracks(props);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const view = useViewingModes(host, onExpand, expanded);
+  const view = useViewingModes(host, onExpand, expanded, !!watch, !!mini);
   const extension = useContext(VideoExtensionContext);
-  const slots = extension && host && playback && video && !range ? { host, video, playback, locale } : null;
-  const captures = useCaptures(video, title, locale);
-  const reading = useWatchPanel(host, video, range ? undefined : playback, locale, captures);
+  const slots = !mini && extension && host && playback && video && !range ? { host, video, playback, locale } : null;
+  const captures = useCaptures(video, title, locale, mini);
+  const reading = useWatchPanel(
+    host,
+    mini ? undefined : video,
+    range ? undefined : playback,
+    locale,
+    captures,
+    view.browser,
+  );
   const o = { locale: locale as never };
   const theater =
     view.wide || expanded
@@ -153,19 +191,23 @@ export function PlayerFrame(props: FrameProps) {
               data-expanded={expanded || undefined}
               data-reading={reading.open || undefined}
               aria-label={title}
-              tabIndex={0}
-              onKeyDown={(event) => view.keydown(event, reading)}
+              tabIndex={mini ? -1 : 0}
+              onKeyDown={mini ? undefined : (event) => view.keydown(event, reading)}
             >
-              <div className={styles.stage} data-video-stage="">
+              <Stage
+                watch={watch}
+                locale={locale}
+                onMini={!mini && video && !reading.fullscreen && mouse ? props.onMini : undefined}
+              >
                 {children}
                 {slots && extension && <extension.Layer {...slots} />}
-                {!video && (
+                {!mini && !video && (
                   <div className={styles.loading} role="status">
                     <LoaderCircle className="animate-spin" />
                     <span className="sr-only">{m.subject_gallery_loading({}, o)}</span>
                   </div>
                 )}
-                {video && host && (
+                {!mini && video && host && (
                   <>
                     <Bindings captions={!!playback?.subtitles.length} />
                     <BufferingIndicator className={styles.waiting}>
@@ -192,21 +234,21 @@ export function PlayerFrame(props: FrameProps) {
                             <Volume />
                             <div className={styles.read}>
                               <PlayerTime range={range} />
-                              {reading.button('chapters')}
+                              {reading.chapters}
                             </div>
                             <div className={styles.right}>
-                              <div className={styles.tools}>
-                                {reading.button('screenshots')}
-                                <button
-                                  type="button"
-                                  data-capture-button=""
-                                  className={styles.button}
-                                  aria-label={m.video_player_capture({}, o)}
-                                  onClick={captures.take}
-                                >
-                                  <Camera />
-                                </button>
-                                {reading.button('transcript')}
+                              <div className={styles.tools} data-video-tools="">
+                                {!mobile && (
+                                  <button
+                                    type="button"
+                                    data-capture-button=""
+                                    className={styles.button}
+                                    aria-label={m.video_player_capture({}, o)}
+                                    onClick={captures.take}
+                                  >
+                                    <Camera />
+                                  </button>
+                                )}
                                 {slots && extension && <extension.Controls {...slots} />}
                                 <PlayerSettings
                                   host={host}
@@ -214,13 +256,14 @@ export function PlayerFrame(props: FrameProps) {
                                   playback={playback}
                                   locale={locale}
                                   controls={controls}
-                                  preferences={preferences}
+                                  captions={captions}
+                                  watch={watch}
+                                  take={mobile ? captures.take : undefined}
+                                  screenshots={captures.count ? reading.screenshots : undefined}
+                                  transcript={reading.transcript}
                                 />
                               </div>
                               <div className={styles.modes}>
-                                <PiPButton data-pip-button="" className={styles.button}>
-                                  <PictureInPicture2 />
-                                </PiPButton>
                                 {view.canExpand && (
                                   <button
                                     type="button"
@@ -254,10 +297,10 @@ export function PlayerFrame(props: FrameProps) {
                         </div>
                       </Controls.Content>
                     </Controls.Root>
-                    {captures.feedback}
+                    {captures.feedback(reading.openPreview)}
                   </>
                 )}
-              </div>
+              </Stage>
               {reading.rail}
             </Container>
           </div>
