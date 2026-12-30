@@ -36,7 +36,7 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
       const { targets } = (await request.json()) as VideoRequest['summaries'];
       const { trailerStream } = await import('../src/stories/support/video-reader');
       request.signal.throwIfAborted();
-      const { tracks, featured, label, ...summary } = trailerStream.source;
+      const { tracks, featured, label, chapters, chapterPreview, ...summary } = trailerStream.source;
       return Response.json({
         items: targets.map(({ reference }) => ({
           summary: reference.subjectId === summary.subjectId ? summary : null,

@@ -122,7 +122,7 @@ export async function requireHostedMedia(
   });
 }
 
-/** One native reader preference per summary batch. No account read means no passive image. */
+/** One native reader preference per page of passive images. No account read means no passive image. */
 export async function showVideoPosters(deps: VideoAuthorityDependencies, actor: AccountActor, deadline: number) {
   const { accountId } = actor;
   const route = routeOf(accountId);

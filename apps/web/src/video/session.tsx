@@ -1,4 +1,3 @@
-import type { VideoPlayback } from '@rezics/definitions/video';
 import { useRouter } from '@tanstack/react-router';
 import {
   createContext,
@@ -14,44 +13,13 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from '../session/query';
-import { moveSurface, type WatchBinding, type WatchSession, type WatchWork } from './watch-surface';
-
-type Media = {
-  key: string;
-  video: HTMLVideoElement | undefined;
-  playback: VideoPlayback | undefined;
-  prepare: () => void;
-  failed: boolean;
-};
-
-const MediaContext = createContext<Media | undefined>(undefined);
-const PublishContext = createContext<((value: Media | undefined) => void) | undefined>(undefined);
-export const useWatchMedia = () => useContext(MediaContext);
-
-/** Only the description of this work may read the admitted tracks. */
-export function WatchMediaProvider({ children }: { children: ReactNode }) {
-  const [media, set] = useState<Media>();
-  return (
-    <PublishContext value={set}>
-      <MediaContext value={media}>{children}</MediaContext>
-    </PublishContext>
-  );
-}
-
-export function useTranscriptSource(media: Media | undefined) {
-  const publish = useContext(PublishContext);
-  const prepare = useRef(media?.prepare);
-  prepare.current = media?.prepare;
-  const key = media?.key;
-  const video = media?.video;
-  const playback = media?.playback;
-  const failed = media?.failed;
-  useLayoutEffect(() => {
-    if (!publish || !key) return;
-    publish({ key, video, playback, failed: !!failed, prepare: () => prepare.current?.() });
-    return () => publish(undefined);
-  }, [key, publish, video, playback, failed]);
-}
+import {
+  moveSurface,
+  PlayerNavigationContext,
+  type WatchBinding,
+  type WatchSession,
+  type WatchWork,
+} from './watch-surface';
 
 type Playback = {
   current: WatchSession | undefined;
@@ -94,7 +62,9 @@ export function VideoPlaybackProvider({ children }: { children: ReactNode }) {
         <Lifetime work={current} close={close}>
           {createPortal(
             <Suspense fallback={null}>
-              <WatchPlayer work={current} ready={ready} close={close} />
+              <PlayerNavigationContext value={current.binding?.navigation}>
+                <WatchPlayer work={current} ready={ready} close={close} />
+              </PlayerNavigationContext>
             </Suspense>,
             current.host,
           )}
@@ -124,26 +94,33 @@ function Lifetime({ work, close, children }: { work: WatchSession; close: Playba
   return children;
 }
 
-export function WatchSlot({ work, onPosition, onFault }: Omit<WatchBinding, 'slot'> & { work: WatchSession }) {
+export function WatchSlot({
+  work,
+  navigation,
+  onPosition,
+  onFault,
+}: Omit<WatchBinding, 'slot'> & { work: WatchSession }) {
   const { attach } = usePlayback()!;
   const { host } = work;
+  const slotRef = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onPosition, onFault });
   callbacks.current = { onPosition, onFault };
-  const ref = useCallback(
-    (slot: HTMLDivElement | null) => {
-      if (!slot) {
-        if (host.isConnected) moveSurface(host, document.body);
-        attach(host, undefined);
-        return;
-      }
-      if (!host.isConnected) slot.append(host);
-      attach(host, {
-        slot,
-        onPosition: (seconds) => callbacks.current.onPosition(seconds),
-        onFault: (reason, tracks) => callbacks.current.onFault(reason, tracks),
-      });
+  useLayoutEffect(() => {
+    const slot = slotRef.current!;
+    if (!host.isConnected) slot.append(host);
+    attach(host, {
+      slot,
+      navigation,
+      onPosition: (seconds) => callbacks.current.onPosition(seconds),
+      onFault: (reason, tracks) => callbacks.current.onFault(reason, tracks),
+    });
+  }, [attach, host, navigation]);
+  useLayoutEffect(
+    () => () => {
+      if (host.isConnected) moveSurface(host, document.body);
+      attach(host, undefined);
     },
     [attach, host],
   );
-  return <div ref={ref} data-slot="watch-slot" className="w-full min-w-0 scroll-mt-(--video-top)" />;
+  return <div ref={slotRef} data-slot="watch-slot" className="w-full min-w-0 scroll-mt-(--video-top)" />;
 }

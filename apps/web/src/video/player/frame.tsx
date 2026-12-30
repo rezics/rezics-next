@@ -192,7 +192,7 @@ export function PlayerFrame(props: FrameProps) {
               data-reading={reading.open || undefined}
               aria-label={title}
               tabIndex={mini ? -1 : 0}
-              onKeyDown={mini ? undefined : (event) => view.keydown(event, reading)}
+              onKeyDown={mini ? undefined : (event) => view.keydown(event, reading.escape)}
             >
               <Stage
                 watch={watch}

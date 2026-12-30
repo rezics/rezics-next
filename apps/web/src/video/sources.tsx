@@ -45,6 +45,7 @@ export type ViewProps = {
   screen?: boolean | undefined;
   requirements?: VideoRequirements | undefined;
   caption?: ReactNode;
+  description?: ReactNode;
   captionAction?: ReactNode;
   onExpand?: (() => void) | undefined;
   expanded?: boolean | undefined;

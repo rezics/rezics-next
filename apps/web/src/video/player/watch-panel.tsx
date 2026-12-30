@@ -2,10 +2,10 @@ import { Tabs } from '@base-ui/react/tabs';
 import type { VideoPlayback } from '@rezics/definitions/video';
 import { chaptersTrack, useActiveTextCues } from '@videojs/react';
 import { ChevronRight, GalleryHorizontalEnd, ListVideo, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { videoTime } from '../links';
-import { previewUrl } from './timeline';
+import { Chapters } from '../chapters';
+import { PlayerNavigationContext } from '../watch-surface';
 import { Transcript } from './transcript';
 import styles from './player.module.css';
 import css from './watch-panel.module.css';
@@ -16,56 +16,6 @@ const sections = ['chapters', 'transcript', 'screenshots'] as const;
 function ChapterTitle({ fallback }: { fallback: string }) {
   const [current] = useActiveTextCues(chaptersTrack);
   return <bdi>{current?.text || fallback}</bdi>;
-}
-
-function Chapters({ video, playback }: { video: HTMLVideoElement; playback: VideoPlayback }) {
-  const [current] = useActiveTextCues(chaptersTrack);
-  const active = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const button = active.current;
-    const list = button?.parentElement;
-    if (!button || !list || list.matches(':focus-within, :hover')) return;
-    const top = button.offsetTop;
-    if (top < list.scrollTop || top + button.clientHeight > list.scrollTop + list.clientHeight)
-      list.scrollTop = top - (list.clientHeight - button.clientHeight) / 2;
-  }, [current]);
-  return (
-    <div className={css.chapters}>
-      {playback.chapters?.map(({ startMs, title }) => {
-        const selected = current?.startTime === startMs / 1000;
-        const src = previewUrl(playback, startMs);
-        return (
-          <button
-            key={startMs}
-            ref={selected ? active : undefined}
-            className={css.chapter}
-            type="button"
-            aria-current={selected || undefined}
-            onClick={() => {
-              video.currentTime = startMs / 1000;
-            }}
-          >
-            {src && (
-              <img
-                src={src}
-                loading="lazy"
-                alt=""
-                onError={(event) => {
-                  event.currentTarget.hidden = true;
-                }}
-              />
-            )}
-            <span>
-              <bdi>{title}</bdi>
-              <span dir="ltr" className={css.time}>
-                {videoTime(startMs)}
-              </span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 export function useWatchPanel(
@@ -88,9 +38,11 @@ export function useWatchPanel(
     return () => doc.removeEventListener('fullscreenchange', sync);
   }, [host]);
   const fullscreen = browser || native;
+  const bound = useContext(PlayerNavigationContext);
+  const page = !fullscreen && video ? bound : undefined;
   const transcript = fullscreen && !!playback?.subtitles.length;
   const [shown, setOpen] = useState(false);
-  const open = shown && !!video && (tab !== 'transcript' || transcript);
+  const open = shown && !!video && !page?.tab && (tab !== 'transcript' || transcript) && !(page && tab === 'chapters');
   useEffect(() => {
     if (!open && shown) setOpen(false);
   }, [open, shown]);
@@ -114,7 +66,7 @@ export function useWatchPanel(
     screenshots: m.video_player_screenshots({}, { locale: locale as never }),
   };
   const available = {
-    chapters: !!playback?.chapters?.length,
+    chapters: !page && !!playback?.chapters?.length,
     transcript,
     screenshots: captures.count > 0 || (open && tab === 'screenshots'),
   };
@@ -124,6 +76,7 @@ export function useWatchPanel(
     target?.focus({ preventScroll: true });
   };
   const show = (section: Section, trigger?: HTMLButtonElement | null, focus = true) => {
+    page?.close(false);
     opener.current = trigger ?? host?.querySelector<HTMLButtonElement>('[data-settings-button]') ?? null;
     setTab(section);
     setOpen(true);
@@ -134,16 +87,18 @@ export function useWatchPanel(
         pane.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }),
       );
   };
-  const chapters = available.chapters && (
+  const chapters = !!playback?.chapters?.length && (
     <button
       type="button"
       data-watch-button="chapters"
       className={styles.chapterButton}
       aria-label={labels.chapters}
-      aria-controls={id}
-      aria-expanded={open && tab === 'chapters'}
+      aria-controls={page ? (page.tab ? page.id : undefined) : id}
+      aria-expanded={page ? page.tab === 'chapters' : open && tab === 'chapters'}
       onClick={(event) => {
-        if (open && tab === 'chapters') close();
+        if (page?.tab === 'chapters') page.close();
+        else if (page) page.show('chapters', event.currentTarget);
+        else if (open && tab === 'chapters') close();
         else show('chapters', event.currentTarget, event.detail === 0);
       }}
     >
@@ -152,7 +107,7 @@ export function useWatchPanel(
       <ChevronRight className={styles.arrow} />
     </button>
   );
-  const rail = video && (
+  const rail = video && (!page || tab === 'screenshots') && (
     <aside
       ref={pane}
       className={css.rail}
@@ -203,9 +158,16 @@ export function useWatchPanel(
               <X />
             </button>
           </div>
-          {available.chapters && playback && (
+          {available.chapters && playback?.chapters && (
             <Tabs.Panel value="chapters" className={css.content}>
-              <Chapters video={video} playback={playback} />
+              <Chapters
+                video={video}
+                chapters={playback.chapters}
+                sheet={playback.previews[0]}
+                seek={(seconds) => {
+                  video.currentTime = seconds;
+                }}
+              />
             </Tabs.Panel>
           )}
           {available.transcript && playback && (
@@ -225,7 +187,7 @@ export function useWatchPanel(
   return {
     open,
     fullscreen,
-    close,
+    escape: page?.tab ? { open: true, close: () => page.close() } : { open, close },
     chapters,
     rail,
     transcript: transcript ? () => show('transcript') : undefined,
