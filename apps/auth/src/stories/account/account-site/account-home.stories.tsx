@@ -3,7 +3,9 @@ import { AccountHome } from '../../../account-home-view';
 import type { HomeIdentityResult, HomeIdentitySource } from '../../../account-identity';
 import { AuthButton } from '../../../button';
 import { AuthShell } from '../../../frame';
-import { readerAccount } from '../../support/auth-story';
+import { readerAccount, storyAccount } from '../../support/auth-story';
+import { AppJourney } from '../connected-applications/app-journey';
+import { ActivityExample } from '../security/activity-example';
 
 type IdentityState =
   | 'signed-in'
@@ -18,7 +20,7 @@ type HomeArgs = { identity: IdentityState };
 
 const presentAccount = {
   kind: 'ready',
-  accountId: readerAccount.account_id,
+  accountId: storyAccount,
   email: readerAccount.email,
   unreviewed: false,
 } satisfies HomeIdentityResult;
@@ -32,7 +34,8 @@ const identityResults = {
   unavailable: { kind: 'unavailable' },
 } satisfies Record<Exclude<IdentityState, 'loading' | 'recovers-on-retry'>, HomeIdentityResult>;
 
-function AccountHomeExample({ identity }: HomeArgs) {
+function AccountHomeExample({ identity: initial }: HomeArgs) {
+  const [identity, setIdentity] = useState(initial);
   const source = useMemo<HomeIdentitySource>(() => {
     if (identity === 'loading') return () => new Promise(() => {});
     if (identity === 'recovers-on-retry') {
@@ -41,10 +44,20 @@ function AccountHomeExample({ identity }: HomeArgs) {
     }
     return async () => identityResults[identity];
   }, [identity]);
-  return (
+  const home = (
     <AuthShell>
       <AccountHome source={source} />
     </AuthShell>
+  );
+  if (identity !== 'signed-in' && identity !== 'new-activity' && identity !== 'signed-out') return home;
+  return (
+    <AppJourney
+      start="/"
+      scenario={identity === 'signed-out' ? 'signedOut' : 'ready'}
+      activity={identity === 'new-activity' ? <ActivityExample onReviewed={() => setIdentity('signed-in')} /> : null}
+    >
+      {home}
+    </AppJourney>
   );
 }
 
@@ -52,7 +65,7 @@ export default {
   title: 'Account/Account Site/Account Home',
   id: 'account-site-home',
   component: AccountHome,
-  render: (args: HomeArgs) => <AccountHomeExample {...args} />,
+  render: (args: HomeArgs) => <AccountHomeExample key={args.identity} {...args} />,
   parameters: {
     docs: {
       story: { inline: false },

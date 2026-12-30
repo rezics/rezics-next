@@ -1,5 +1,5 @@
-import { AuthShell } from '../../../frame';
-import { PrivacyContactContent } from '../../../routes/privacy-contact';
+import { AppJourney } from '../connected-applications/app-journey';
+import { exampleAddress, PrivacyContactExample } from './privacy-contact-example';
 
 export default {
   title: 'Account/Account Site/Privacy Contact',
@@ -12,12 +12,12 @@ export default {
 function example(contact: string | null) {
   return {
     render: () => (
-      <AuthShell>
-        <PrivacyContactContent contact={contact} />
-      </AuthShell>
+      <AppJourney start="/privacy-contact" scenario="signedOut">
+        <PrivacyContactExample contact={contact} />
+      </AppJourney>
     ),
   };
 }
 export const PublicPreview = example(null);
-export const Email = example('mailto:privacy@example.test');
+export const Email = example(exampleAddress);
 export const Website = example('https://privacy.example.test/requests/personal-account-data-access-and-retention');

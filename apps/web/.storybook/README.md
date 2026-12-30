@@ -23,9 +23,10 @@ Use the preview locale for interface copy. Keep authored content, explicit langu
 control values intact. Scripted interactions that require a specific language can pin it in story globals.
 The UI catalogue reads editor labels from Web message files at startup. Restart it after editing those files.
 
-Privacy contact appears at the bottom of the information sidebar on Home and Realm Home. In the catalogue,
-the link opens the standalone Auth preview in a new tab. The exact asset redirect serves `/auth/privacy-contact`,
-and the preview uses Auth's unavailable state for an unconfigured contact address.
+Privacy contact appears in the information sidebar on Home and Realm Home and under **Download my data**
+in the Settings account handoff. The catalogue opens the standalone Auth preview in a new tab through
+the exact `/auth/privacy-contact` redirect. It starts with an unavailable address. **Try again** simulates
+a successful read with a reserved example address. Close the tab to resume the original selection.
 
 Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1` to exercise the Web page catalogue without requiring
 any child catalogues. Ordinary local review keeps all references enabled.

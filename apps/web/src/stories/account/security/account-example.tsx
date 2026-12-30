@@ -17,6 +17,12 @@ export function AccountHandoffPreview({ children }: { children: ReactNode }) {
       (link.origin !== 'https://auth.example.test' && !link.pathname.startsWith('/auth/'))
     )
       return;
+    // Public contact has a standalone local preview shared with Home and Realm Home.
+    if (link.getAttribute('href') === '/auth/privacy-contact') {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      return;
+    }
     event.preventDefault();
     source.current = link;
     setTarget(link.href);

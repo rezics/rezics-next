@@ -6,10 +6,13 @@ import { createPortal } from 'react-dom';
 import { developerOrganizationSelection } from '../../../developer-apps';
 import { AuthShell } from '../../../frame';
 import { AccountHome } from '../../../account-home-view';
+import { AccountData } from '../../../account-data-view';
 import { Sharing } from '../../../sharing-view';
 import { SecurityPage } from '../../../security-page';
 import { AuthStory, emptyInventory, storyAccount } from '../../support/auth-story';
 import { initial } from '../security/fixtures';
+import { ActivityExample } from '../security/activity-example';
+import { PrivacyContactExample } from '../account-site/privacy-contact-example';
 import {
   createCatalogue,
   teamPath,
@@ -34,7 +37,13 @@ function transferSecurity(accountId: string) {
   );
 }
 
-function destination(path: string, accountId: string, sharing: SharingFixture, signedOut: boolean) {
+function destination(
+  path: string,
+  accountId: string,
+  sharing: SharingFixture,
+  signedOut: boolean,
+  activity: ReactNode,
+) {
   if (accountId !== storyAccount) return path === '/security' ? transferSecurity(accountId) : null;
   if (signedOut && path === '/security')
     return (
@@ -58,23 +67,38 @@ function destination(path: string, accountId: string, sharing: SharingFixture, s
         />
       </AuthShell>
     );
-  if (path === '/data') return <PersonalData connections={sharing.rows} />;
+  if (path === '/privacy-contact') return <PrivacyContactExample />;
+  if (path === '/apps' || path.startsWith('/apps?app_id='))
+    return <DirectoryExample scenario="listings" query={path.slice(5)} />;
   if (path === '/developers' || path.startsWith('/developers?'))
     return (
       <DeveloperExample
-        scenario="ready"
+        scenario={signedOut ? 'signedOut' : 'ready'}
         organizationId={developerOrganizationSelection(path.slice('/developers'.length))}
       />
     );
+  if (path === '/activity') {
+    if (signedOut) return <ActivityExample source={async () => ({ kind: 'signedOut' })} />;
+    return activity ?? <ActivityExample initiallyReviewed />;
+  }
+  if (signedOut && path === '/data')
+    return (
+      <AuthShell>
+        <AccountData identity={async () => ({ kind: 'signed-out' })} />
+      </AuthShell>
+    );
+  if (path === '/data') return <PersonalData connections={sharing.rows} />;
   if (path === '/security') return <ConnectedExample sharing={sharing} />;
   if (path === '/sharing')
     return (
       <AuthShell>
-        <Sharing transport={sharing.transport} />
+        <Sharing
+          transport={
+            signedOut ? async () => ({ ok: false, status: 401, body: null, retryAfter: null }) : sharing.transport
+          }
+        />
       </AuthShell>
     );
-  if (path === '/apps' || path.startsWith('/apps?app_id='))
-    return <DirectoryExample scenario="listings" query={path.slice(5)} />;
   return null;
 }
 
@@ -87,12 +111,14 @@ export function AppJourney({
   children,
   accountId = storyAccount,
   sharing,
+  activity,
   scenario = 'ready',
 }: {
   start: string;
   children: ReactNode;
   accountId?: string;
   sharing?: SharingFixture;
+  activity?: ReactNode;
   scenario?: Scenario;
 }) {
   const [revision, setRevision] = useState(0);
@@ -166,14 +192,14 @@ export function AppJourney({
   function navigate(href: string, link: HTMLElement, event: { preventDefault: () => void }) {
     const [path, hash = ''] = href.split('#');
     if (!path) return;
-    const content = destination(path, accountId, connections, scenario === 'signedOut');
+    const content = destination(path, accountId, connections, scenario === 'signedOut', activity);
     if (!content) return;
     event.preventDefault();
     const index = visits.findIndex((v) => v.path === path);
     const existing = path === start ? -1 : index;
     let next: Visit[];
     if (path === start || existing >= 0) {
-      focus.current = visits[existing + 1]?.origin ?? hash;
+      focus.current = hash || (visits[existing + 1]?.origin ?? '');
       next = visits.slice(0, existing + 1);
     } else {
       const visit = { path, node: document.createElement('div'), content, origin: link };
