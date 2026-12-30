@@ -17,8 +17,8 @@ export const initialGraphCheckpoint = (): GraphCheckpoint => ({
   blockedCollection: null,
 });
 
-/** Finite workflow segment. Native page receipts and DBOS step checkpoints make
- * repeating a committed page safe; the continuation contains only fixed keys.
+/** A native checkpoint contains only fixed keys. A crash repeats a first-remaining
+ * page or reopens the same parent. Parent deletion verifies absence before advancing.
  */
 export async function runOwnedGraphSegment(
   accountId: string,
@@ -28,7 +28,7 @@ export async function runOwnedGraphSegment(
 ) {
   const cursor = { ...start };
   const stats = { pages: 0, removed: 0 };
-  while (cursor.phase < OWNED_PHASES.length && stats.pages < 100) {
+  while (cursor.phase < OWNED_PHASES.length && stats.pages < 1) {
     const phase = OWNED_PHASES[cursor.phase]!;
     if (
       cursor.blockedCollection !== null &&
@@ -100,8 +100,6 @@ export async function runOwnedGraphSegment(
       }
       continue;
     }
-    const parentDelete = kind === 'sessionDelete';
-    if (parentDelete && result.removed !== 1) throw new Error('Graph parent still has undisposed children');
     if (result.removed < 100) cursor.child++;
     if (cursor.child === children.length) {
       cursor.after = cursor.parent;

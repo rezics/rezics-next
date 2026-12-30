@@ -11,8 +11,8 @@ export const libraryWorkModule: WorkModule = {
   async register(context) {
     const { registerLibraryWork } = await import('./work.ts');
     const { registerShelfMaintenanceWork } = await import('./shelf-maintenance-runtime.ts');
-    const maintenance = await registerShelfMaintenanceWork(context);
-    registerLibraryWork(context, maintenance);
+    await registerShelfMaintenanceWork(context);
+    registerLibraryWork(context);
     const { registerFollowCountWork } = await import('./follow-count-work.ts');
     await registerFollowCountWork(context);
     await registerLabelConsolidationRetention(context);

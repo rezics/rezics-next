@@ -107,7 +107,6 @@ export async function readLibraryMergeDispatch(pool: Pool, client: WorkClient, j
 /** Trace the ordinary tombstone through the Library effect and the owned terminal work it starts. */
 export async function readLibraryErasureDispatch(pool: Pool, client: WorkClient, accountId: string) {
   const { partitionOf, routeOf } = await import('../../../src/route/route.ts');
-  const { libraryErasureWorkflowId } = await import('../../../src/library/erasure-workflow-id.ts');
   const route = routeOf(accountId)!;
   const [tombstone] = (
     await pool.query<{ workflowId: string | null }>(
@@ -130,24 +129,32 @@ export async function readLibraryErasureDispatch(pool: Pool, client: WorkClient,
     )
   ).rows;
   const effect = tombstone?.workflowId ? await client.getWorkflow(tombstone.workflowId) : null;
-  const [workflow] = await client.listWorkflows({
-    workflow_id_prefix: libraryErasureWorkflowId(accountId),
-    limit: 1,
-    sortDesc: true,
-    loadInput: false,
-    loadOutput: true,
-  });
-  for (const current of [effect, workflow])
-    if (current?.status === 'ERROR') await readLibraryWorkerResult(client, current.workflowID);
-  const steps = workflow && (await client.listWorkflowSteps(workflow.workflowID, { limit: 100 }));
-  return {
-    tombstone,
-    effect: effect?.status ?? 'absent',
-    enqueuedEffect: effect ? await readEnqueuedEffect(client, effect) : undefined,
-    workflow: workflow?.status ?? 'absent',
-    lastStep: steps?.at(-1)?.name,
-    terminalResult: workflow?.status === 'SUCCESS' ? workflow.output : undefined,
-  };
+  const [job] = (await pool.query(
+    `SELECT checkpoint->>'phase' AS phase, gap, due_at FROM library.erasure_job WHERE route=$1 AND account_id=$2`,
+    [route, accountId],
+  )).rows;
+  return { tombstone, effect: effect?.status ?? 'native', job };
+}
+
+/** Observe the receiving transaction. Neither a relay receipt nor an empty source page is an ACK. */
+export async function waitForLibraryErasure(pool: Pool, accountId: string) {
+  const { routeOf } = await import('../../../src/route/route.ts');
+  const deadline = Date.now() + 75_000;
+  for (;;) {
+    const result = (await pool.query<{
+      outcome: string | null; phase: string | null; gap: string | null; pending: boolean;
+    }>(
+      `SELECT a.outcome,j.checkpoint->>'phase' AS phase,j.gap,j.account_id IS NOT NULL AS pending
+       FROM access.erasure e LEFT JOIN library.erasure_job j USING(route,account_id)
+       LEFT JOIN access.erasure_acknowledgement a
+         ON (a.route,a.account_id,a.participant)=(e.route,e.account_id,'library')
+       WHERE e.route=$1 AND e.account_id=$2`,
+      [routeOf(accountId), accountId],
+    )).rows[0];
+    if (result?.outcome !== null && result?.outcome !== undefined && !result.pending) return result.outcome;
+    if (Date.now() >= deadline) throw new Error(`Missing native Library acknowledgement ${JSON.stringify(result)}`);
+    await Bun.sleep(50);
+  }
 }
 
 const RELAY_PROGRESS = 'Effects relay progress ';

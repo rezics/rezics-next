@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import { Pool } from 'pg';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createWorkspace } from '../../src/library/workspace.ts';
+import copiedRoles from '../../src/library/erasure-remote-probe.sql';
+import purgeRoles from '../../src/library/erasure-workspace-roles.sql';
+import issue from '../../src/library/workspace-issue.sql';
 import { workspaceChunkSize, type WorkspaceItem } from '../../src/library/workspace-contract.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('Use a migrated Kernel test database.');
@@ -135,4 +138,47 @@ test('incomplete and corrupt uploads remain private, and revocation stops an in-
   await expect(workspace.file(actor(artist), { ...read, offset: workspaceChunkSize })).rejects.toMatchObject({
     code: 'not_found',
   });
+});
+
+test('copied role disposal preserves the team record and its issued identity after the creator leaves', async () => {
+  const { workspace, admin, artist, second, ownerId, entryId, item } = await createTeam();
+  const id = { ownerId, entryId };
+  await workspace.commit(actor(admin), 'add', { op: 'add', ...id, item, seatLimit: 2 });
+  await workspace.commit(actor(admin), 'curator', { op: 'curator', ownerId, memberId: artist, allow: true });
+  for (const [index, memberId] of [artist, second].entries()) {
+    await workspace.commit(actor(admin), memberId, {
+      op: 'assign', ...id, revision: 1 + index, project: 'Main', expiresAt: null, memberId,
+    });
+  }
+  // This exercises the native page with actual writer rows. Account acknowledgement
+  // and its original tombstone are exercised through Auth by the participant fixture.
+  const tx = await pool.connect();
+  try {
+    await tx.query('BEGIN');
+    for (const accountId of [artist, admin]) {
+      const args = { route: routeOf(accountId)!, account_id: accountId };
+      await tx.query("UPDATE access.account SET state='deleted',authn_fenced=true WHERE route=$1 AND account_id=$2", [
+        args.route, accountId,
+      ]);
+      const observed = (await copiedRoles.run(tx, args)).map((row) => row.store);
+      expect(observed).toContain(accountId === artist ? 'workspace_seat' : 'workspace_record');
+      expect(observed).toContain(accountId === artist ? 'workspace_curator' : 'workspace_action');
+      expect((await purgeRoles.run(tx, args)).length).toBeGreaterThan(0);
+      expect(await purgeRoles.run(tx, args)).toEqual([]);
+      expect(await copiedRoles.run(tx, args)).toEqual([]);
+    }
+    const records = await tx.query(
+      "SELECT created_by,item->>'title' AS title FROM library.test_workspace_record WHERE owner_id=$1 AND entry_id=$2",
+      [ownerId, entryId],
+    );
+    expect(records.rows).toEqual([{ created_by: null, title: item.title }]);
+    expect((await tx.query(
+      'SELECT member_id FROM library.test_workspace_seat WHERE owner_id=$1 AND entry_id=$2',
+      [ownerId, entryId],
+    )).rows).toEqual([{ member_id: second }]);
+    expect(await issue.run(tx, { owner_id: ownerId, entry_id: entryId })).toBeNull();
+  } finally {
+    await tx.query('ROLLBACK');
+    tx.release();
+  }
 });

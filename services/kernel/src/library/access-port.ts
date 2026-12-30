@@ -88,6 +88,7 @@ import { requireLibraryAccess } from './domain-binding.ts';
 type ResourceEligibility = ReturnType<typeof NativeCreateResourcePublicEligibility>;
 
 export type LibraryAccessPorts = Readonly<{
+  acknowledgeErasure: typeof import('../access/erasure.ts').acknowledgeErasure;
   deadlineClient: typeof NativeDeadlineClient;
   within: typeof NativeWithin;
   readAccount: typeof NativeReadAccount;
@@ -144,6 +145,9 @@ export type LibraryAccessPorts = Readonly<{
   cancelLiveCopy: typeof NativeCancelLiveCopy;
   consumeLiveCopy: typeof NativeConsumeLiveCopy;
 }>;
+
+export const acknowledgeErasure: LibraryAccessPorts['acknowledgeErasure'] = (...args) =>
+  requireLibraryAccess().acknowledgeErasure(...args);
 
 export const deadlineClient: LibraryAccessPorts['deadlineClient'] = (...args) =>
   requireLibraryAccess().deadlineClient(...args);

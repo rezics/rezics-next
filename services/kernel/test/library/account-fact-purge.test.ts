@@ -3,10 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { purgeAccountFactsPage } from '../../src/library/account-fact-purge.ts';
-import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-configureTestReceiptKeys(pool);
 afterAll(() => pool.end());
 const route = 0x6c60;
 const id = (n: number) => `00000000-0000-7000-8000-6c60${n.toString(16).padStart(8, '0')}`;
@@ -55,7 +53,7 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
     `INSERT INTO library.collection(route,collection_id,curator_account_id,title,visibility,state,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$3,'Keep public contribution','public','active',1,$4,$4,$3)`,
     [route, id(40), id(1), time],
   );
-  const input = { accountId: id(1), kind: 'entry' as const, after: null, limit: 1, stepKey: randomUUID() };
+  const input = { accountId: id(1), kind: 'entry' as const, after: null, limit: 1 };
   const first = await purgeAccountFactsPage({ pool }, input);
   expect(first.value.examined).toBe(1);
   expect(first.value.removed).toBe(1);
@@ -68,13 +66,9 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
       ])
     ).rows,
   ).toEqual([{ subject_id: id(11) }]);
-  const replay = await purgeAccountFactsPage({ pool }, input);
-  expect(replay.replayed).toBe(true);
-  expect(replay.value).toEqual(first.value);
-  expect(replay.transactionId).toBe(first.transactionId);
   const second = await purgeAccountFactsPage(
     { pool },
-    { ...input, after: first.value.after, limit: 100, stepKey: randomUUID() },
+    { ...input, after: first.value.after, limit: 100 },
   );
   expect(second.value.examined).toBe(1);
   expect(second.value.removed).toBe(1);
@@ -104,7 +98,7 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
   ).toEqual([{ account_id: id(2) }]);
   const copies = await purgeAccountFactsPage(
     { pool },
-    { accountId: id(1), kind: 'copy', after: null, limit: 100, stepKey: randomUUID() },
+    { accountId: id(1), kind: 'copy', after: null, limit: 100 },
   );
   expect(copies.value.examined).toBe(1);
   expect(copies.value.removed).toBe(1);
@@ -113,14 +107,14 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
   ]);
   const follows = await purgeAccountFactsPage(
     { pool },
-    { accountId: id(1), kind: 'follow', after: null, limit: 100, stepKey: randomUUID() },
+    { accountId: id(1), kind: 'follow', after: null, limit: 100 },
   );
   expect(follows.value.examined).toBe(2);
   expect(follows.value.removed).toBe(2);
   expect((await pool.query(`SELECT account_id FROM library.follow WHERE route=$1`, [route])).rows).toEqual([
     { account_id: id(2) },
   ]);
-  const empty = await purgeAccountFactsPage({ pool }, { ...input, limit: 100, stepKey: randomUUID() });
+  const empty = await purgeAccountFactsPage({ pool }, { ...input, limit: 100 });
   expect(empty.value.examined).toBe(0);
   expect(empty.value.removed).toBe(0);
   expect(empty.value.exhausted).toBe(true);
@@ -133,12 +127,12 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
     ).rows,
   ).toEqual([{ title: 'Keep public contribution', state: 'active' }]);
   await expect(
-    purgeAccountFactsPage({ pool }, { ...input, accountId: id(2), stepKey: randomUUID() }),
+    purgeAccountFactsPage({ pool }, { ...input, accountId: id(2) }),
   ).rejects.toBeDefined();
   await expect(
-    purgeAccountFactsPage({ pool }, { ...input, accountId: id(999), stepKey: randomUUID() }),
+    purgeAccountFactsPage({ pool }, { ...input, accountId: id(999) }),
   ).rejects.toBeDefined();
-  await expect(purgeAccountFactsPage({ pool }, { ...input, limit: 101, stepKey: randomUUID() })).rejects.toBeDefined();
+  await expect(purgeAccountFactsPage({ pool }, { ...input, limit: 101 })).rejects.toBeDefined();
   expect(
     (
       await pool.query(
@@ -146,5 +140,5 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
         [id(1), id(30)],
       )
     ).rows[0].n,
-  ).toBe(1);
+  ).toBe(0);
 });

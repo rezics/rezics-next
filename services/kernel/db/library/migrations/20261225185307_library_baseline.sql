@@ -660,7 +660,7 @@ BEGIN
     END IF;
     IF OLD.curator_account_id IS NOT NULL AND NEW.curator_account_id IS NULL THEN
       UPDATE library.collection_listing_history
-      SET curator_account_id = NULL
+      SET curator_account_id = NULL, disposed = true
       WHERE route = OLD.route AND collection_id = OLD.collection_id
         AND curator_account_id = OLD.curator_account_id;
     END IF;
@@ -3246,6 +3246,7 @@ CREATE TABLE library.collection_kind_subject (
 );
 
 CREATE TABLE library.collection_listing_history (
+    disposed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     collection_id uuid NOT NULL,
     ever_public boolean NOT NULL,
@@ -4118,6 +4119,22 @@ CREATE TABLE library.entry_state_change (
     CONSTRAINT entry_state_change_revision_check CHECK ((revision BETWEEN 1 AND 2147483644)),
     CONSTRAINT entry_state_change_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT entry_state_change_pkey PRIMARY KEY (route, account_id, subject_id, incarnation_id, revision)
+);
+
+CREATE TABLE library.erasure_job (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    barrier_version integer NOT NULL,
+    barrier_at timestamp with time zone NOT NULL,
+    applicable boolean NOT NULL,
+    checkpoint jsonb NOT NULL,
+    attempt uuid,
+    due_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    gap text,
+    CONSTRAINT erasure_job_checkpoint_check CHECK ((octet_length((checkpoint)::text) <= 2048)),
+    CONSTRAINT erasure_job_gap_check CHECK ((octet_length(gap) <= 128)),
+    CONSTRAINT erasure_job_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT erasure_job_pkey PRIMARY KEY (route, account_id)
 );
 
 CREATE TABLE library.fact_source_head (
@@ -5535,6 +5552,7 @@ CREATE TABLE library.native_source_capture (
 );
 
 CREATE TABLE library.native_source_fence (
+    disposed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     kind text NOT NULL,
     owner_id uuid NOT NULL,
@@ -6583,6 +6601,12 @@ CREATE TABLE library.test_workspace_curator (
     CONSTRAINT test_workspace_curator_pkey PRIMARY KEY (owner_id, member_id)
 );
 
+CREATE TABLE library.test_workspace_issued (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    CONSTRAINT test_workspace_issued_pkey PRIMARY KEY (owner_id, entry_id)
+);
+
 CREATE TABLE library.test_workspace_record (
     deletion_id uuid,
     owner_id uuid NOT NULL,
@@ -6592,7 +6616,7 @@ CREATE TABLE library.test_workspace_record (
     catalogue jsonb,
     order_id uuid,
     seat_limit integer NOT NULL,
-    created_by uuid NOT NULL,
+    created_by uuid,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     CONSTRAINT test_workspace_record_revision_check CHECK ((revision > 0)),
     CONSTRAINT test_workspace_record_seat_limit_check CHECK ((seat_limit BETWEEN 1 AND 10000)),
@@ -7359,7 +7383,53 @@ CREATE INDEX type_preparation_pending ON library.type_preparation_progress (rout
 
 CREATE INDEX type_preparation_request ON library.type_preparation_header (route, account_id, ((binding ->> 'subjectId'::text)), ((binding ->> 'requestKey'::text)), principal_namespace, created_at DESC, preparation_id DESC);
 
-CREATE INDEX workspace_action_entry ON library.test_workspace_action (owner_id, ((receipt ->> 'entryId'::text)));
+CREATE INDEX erasure_bulk_effect ON library.bulk_effect (account_id, route, operation_id, ordinal);
+
+CREATE INDEX erasure_bulk_operation_operator ON library.bulk_operation (((initiator -> 'originalAccount'::text) ->> 'operatorAccountId'::text));
+
+CREATE INDEX erasure_bulk_operation_principal ON library.bulk_operation (split_part(((initiator -> 'actor'::text) ->> 'requestedBy'::text), ':'::text, 4));
+
+CREATE INDEX erasure_collection_listing_history ON library.collection_listing_history (route, collection_id) WHERE ((curator_account_id IS NULL) AND (NOT disposed));
+
+CREATE INDEX erasure_collection_metadata_history ON library.collection_metadata_history (route, curator_account_id, collection_id, revision);
+
+CREATE INDEX erasure_collection_metadata_history_state ON library.collection_metadata_history_state (route, curator_account_id, collection_id);
+
+CREATE INDEX erasure_collection_publication_operation_operator ON library.collection_publication_operation (((record -> 'originalAccount'::text) ->> 'operatorAccountId'::text));
+
+CREATE INDEX erasure_collection_publication_operation_principal ON library.collection_publication_operation (split_part(((record -> 'actor'::text) ->> 'requestedBy'::text), ':'::text, 4));
+
+CREATE INDEX erasure_curated_members ON library.collection_member (route, collection_id, member_id) WHERE (deletion_id IS NOT NULL);
+
+CREATE INDEX erasure_follow_count_pair ON library.follow_count_pair (account_id, route);
+
+CREATE INDEX erasure_follow_count_support ON library.follow_count_support (account_id, route);
+
+CREATE INDEX erasure_identity_epoch_foreign_follow_new_ack ON library.identity_epoch_foreign_follow_new_ack (account_id, partition_no);
+
+CREATE INDEX erasure_identity_epoch_foreign_follow_recipient ON library.identity_epoch_foreign_follow_recipient (account_id, partition_no);
+
+CREATE INDEX erasure_identity_epoch_participant_handoff ON library.identity_epoch_participant_handoff (owner_id, partition_no);
+
+CREATE INDEX erasure_job_due ON library.erasure_job (due_at, route, account_id);
+
+CREATE INDEX erasure_native_source_fence ON library.native_source_fence (route, owner_id) WHERE ((kind = 'collection'::text) AND (account_id IS NULL) AND (NOT disposed));
+
+CREATE INDEX erasure_passage_notebook_import ON library.passage_notebook_import (source_account_id, route, account_id);
+
+CREATE INDEX erasure_reading_insights_current_progress_session ON library.reading_insights_current_progress_session (route, account_id);
+
+CREATE INDEX erasure_reading_insights_current_progress_value ON library.reading_insights_current_progress_value (route, account_id);
+
+CREATE INDEX erasure_test_workspace_action ON library.test_workspace_action (actor_id, owner_id, command_key);
+
+CREATE INDEX erasure_test_workspace_curator ON library.test_workspace_curator (member_id, owner_id);
+
+CREATE INDEX erasure_test_workspace_record ON library.test_workspace_record (created_by, owner_id, entry_id);
+
+CREATE INDEX erasure_test_workspace_seat ON library.test_workspace_seat (member_id, owner_id, entry_id);
+
+CREATE INDEX erasure_type_preparation_header_principal ON library.type_preparation_header (split_part(((principal_namespace -> 'basis'::text) ->> 'requestedBy'::text), ':'::text, 4));
 
 CREATE INDEX workspace_member ON library.test_workspace_seat (owner_id, member_id, membership, entry_id);
 

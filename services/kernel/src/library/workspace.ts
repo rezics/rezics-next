@@ -3,6 +3,7 @@ import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
 import type { AssetLicenseReader } from '../commerce/asset-shop-contract.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
+import issue from './workspace-issue.sql';
 import withdraw from './trash-workspace-withdraw.sql';
 import revokeSeats from './trash-workspace-seats.sql';
 import { routeOf } from '../route/route.ts';
@@ -282,15 +283,7 @@ export function createWorkspace(pool: Pool, node: string, shop?: AssetLicenseRea
         };
       }
       validateItem(item);
-      if (
-        (
-          await tx.query(
-            "SELECT 1 FROM library.test_workspace_action WHERE owner_id=$1 AND receipt->>'entryId'=$2 AND receipt->>'op' IN ('link','add') LIMIT 1",
-            key,
-          )
-        ).rowCount
-      )
-        conflict();
+      if (!(await issue.run(tx, { owner_id: ownerId, entry_id: entryId }))) conflict();
       const room = (
         await tx.query<{ n: number; total: string }>(
           `SELECT count(*)::int AS n,

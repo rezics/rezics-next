@@ -9,7 +9,6 @@ import { syncSubjectListing } from './listing.ts';
 import { selectReadingDeclaration } from './reading-signals.ts';
 import { syncReadingTotals } from './reading-totals.ts';
 import memberSubjects from './work-member-subjects.sql';
-import type { ShelfMaintenanceOps } from './shelf-maintenance-ops-contract.ts';
 import { registerLibraryErasure } from './erasure-participant.ts';
 import { registerCollectionOrderWork } from './collection-order-work.ts';
 import { registerCollectionPublicationWork } from './collection-publication-work.ts';
@@ -19,9 +18,9 @@ const COLLECTION_LISTING_WORKFLOW = 'library.collectionListing';
 const PAGE_SIZE = 100;
 const SEGMENT_PAGES = 2;
 
-export function registerLibraryWork(context: WorkContext, maintenance?: ShelfMaintenanceOps): void {
+export function registerLibraryWork(context: WorkContext): void {
   const { pool, client, addEffects } = context;
-  registerLibraryErasure(context, maintenance);
+  registerLibraryErasure(context);
   registerCollectionPublicationWork(context);
   registerFollowActivityWork(context);
   registerCollectionOrderWork(context);

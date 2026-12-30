@@ -1,3 +1,13 @@
+import curatedDisposition from './erasure-curated-disposition.sql';
+import removeDeletedMembers from './erasure-curated-members.sql';
+import dropCurated from './erasure-curated-drop.sql';
+import clearListing from './erasure-curated-listing.sql';
+import retainCurated from './erasure-owned-collection-retain.sql';
+import retainedFence from './erasure-retained-fence.sql';
+import structureHistory from './erasure-structure-history.sql';
+import placement from './erasure-placement.sql';
+import { privatePages } from './collection-source-private-pages.ts';
+import { erasureEvent } from './erasure-event.ts';
 import { requireLibraryDomain } from './domain-binding.ts';
 import { collectionMutationApplication } from './collection-mutation.ts';
 import type { CollectionCleanupPage, CollectionRetirementEpisode } from './contract/index.ts';
@@ -28,7 +38,7 @@ function retentionNative() {
 
 /** Caller holds the current owning head and native account fence through commit.
  * Repeated first-remaining indexed pages are their own crash-safe physical frontier.
- * Public source evidence stays intact until the real Source/disposition producer is installed.
+ * Public source evidence survives until the terminal owner verifies destination disposition.
  */
 async function removeLocalPage(
   tx: CommandTransaction,
@@ -71,7 +81,7 @@ async function removeLocalPage(
     },
   });
 }
-/** Exact local seam for the existing terminal participant, inside its receipted command.
+/** Exact local seam for the existing terminal participant, inside its fenced command.
  * This never returns an Access ACK, source disposition, or global erasure certificate.
  */
 export async function purgeTerminalCollectionPage(
@@ -106,16 +116,44 @@ export async function purgeTerminalCollectionPage(
     ).rowCount
   )
     return { status: 'retained', removed: 0, custody: 'collection_source_and_destination_disposition' };
+  const args = { route, collection_id: input.collectionId, account_id: input.accountId };
+  const history = await structureHistory.run(tx, args);
+  if (history.length) return { status: 'progress', removed: history.length };
   const saved = await retentionNative().purgeSaved(tx, input);
-  if (saved) return saved;
+  if (saved) {
+    if (saved.status === 'purged') await retainedFence.run(tx, args);
+    return saved;
+  }
   parent = await executeCollectionRetentionQuery('lock', lock, tx, {
     route,
     collection_id: input.collectionId,
   });
   if (!parent) return { status: 'stale', removed: 0 };
-  return withCollectionRetentionDeclaration('terminalSharedCleanup', () =>
+  const local = await withCollectionRetentionDeclaration('terminalSharedCleanup', () =>
     removeLocalPage(tx, route, input.collectionId, input.accountId, parent, { kind: 'terminal' }),
   );
+  if (local.status !== 'retained' || !parent.publicCustody || !(await placement.run(tx, {}))) return local;
+  const curated = await curatedDisposition.run(tx, args);
+  if (!curated) return local;
+  for (const sql of privatePages) {
+    const page = await tx.query(sql, [route, input.collectionId]);
+    if (page.rowCount) return { status: 'progress', removed: page.rowCount };
+  }
+  for (const query of [metadataHistory, references, curated.retain ? removeDeletedMembers : members]) {
+    const removed = (await query.run(tx, args)).length;
+    if (removed) return { status: 'progress', removed };
+  }
+  if (await clearListing.run(tx, args)) return { status: 'progress', removed: 1 };
+  if (curated.retain) {
+    const retained = await retainCurated.run(tx, { ...args, parent_id: input.collectionId });
+    if (!retained) throw new Error('Public Collection still has undisposed personal state');
+    await retainedFence.run(tx, args);
+  } else {
+    if (!(await dropCurated.run(tx, args))) throw new Error('Formerly public Collection still has children');
+    await clearListing.run(tx, args);
+    await retireFence.run(tx, args);
+  }
+  return { status: 'purged', removed: 1 };
 }
 
 /** Reinspect the exact frozen generation after its committed successor becomes visible. */
@@ -131,13 +169,7 @@ export async function reinspectFrozenCollection(
       if (!page.removed) return noEffect(page);
       return {
         value: page,
-        events: [
-          {
-            type: 'com.rezics.library.account-graph.purged.v1',
-            subject: input.accountId,
-            data: { accountId: input.accountId, kind: 'collectionLocal', removed: page.removed },
-          },
-        ],
+        events: [erasureEvent()],
       };
     })
   ).value;

@@ -1,294 +1,285 @@
-import { libraryErasureWorkflowId } from './erasure-workflow-id.ts';
-export { libraryErasureWorkflowId } from './erasure-workflow-id.ts';
-import { purgeCollectionPublicationEpisodes } from './collection-publication-episodes.ts';
-import { admitFollowCountErasure, purgeFollowCountsPage } from './erasure-follow-counts.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
-import { Value } from 'typebox/value';
 import { ERASURE_PARTICIPANTS } from '../access/contract/erasure.ts';
-import { ACCESS_EVENTS } from './access-port.ts';
-import { noEffect, runCommand } from '../command/command.ts';
+import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
+import { jsonParameter } from '../database/json.ts';
+import { withConnection } from '../database/pool.ts';
+import type { NativeEffect } from '../events/effects.ts';
+import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
 import { partitionOf } from '../route/route.ts';
-import { createIdentityScopedObservations } from '../semantic/identity-scoped-observations.ts';
-import { withIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import type { WorkContext } from '../work/registry.ts';
-import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
+import { acknowledgeErasure } from './access-port.ts';
 import { purgeAccountFactsPage } from './account-fact-purge.ts';
 import { requireRoute, workStepDeadline } from './collection-command-work.ts';
-import scope from './erasure-scope.sql';
-import probe from './erasure-probe.sql';
-import { purgeOwnedGraphPage } from './erasure-owned-graph.ts';
+import { purgeCollectionPublicationEpisodes } from './collection-publication-episodes.ts';
+import { erasureEvent } from './erasure-event.ts';
+import { admitFollowCountErasure, purgeFollowCountsPage } from './erasure-follow-counts.ts';
+import { advanceErasureGraphPage } from './erasure-graph-page.ts';
 import { initialGraphCheckpoint, runOwnedGraphSegment, type GraphCheckpoint } from './erasure-owned-work.ts';
-import { advanceFrozenCollection } from './collection-source-work.ts';
-import { builtinCollectionId } from './builtin-identity.ts';
 import { releaseForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard-release.ts';
-
-import type { ShelfMaintenanceOps } from './shelf-maintenance-ops-contract.ts';
+import admit from './erasure-admit.sql';
+import assessments from './erasure-assessments.sql';
+import claim from './erasure-claim.sql';
+import closure from './erasure-closure.sql';
+import entryHistory from './erasure-entry-history.sql';
+import finish from './erasure-finish.sql';
+import lock from './erasure-lock.sql';
+import maintenanceRoots from './erasure-maintenance-roots.sql';
+import maintenanceScratch from './erasure-maintenance-scratch.sql';
+import placement from './erasure-placement.sql';
+import probe from './erasure-probe.sql';
+import copied from './erasure-remote-probe.sql';
+import save from './erasure-save.sql';
+import scope from './erasure-scope.sql';
+import shelfComplete from './erasure-shelf-complete.sql';
+import shelfSeal from './erasure-shelf-seal.sql';
+import statistics from './erasure-statistics.sql';
+import statisticsRoots from './erasure-statistics-roots.sql';
+import workspaceChildren from './erasure-workspace-children.sql';
+import workspaceOwner from './erasure-workspace-owner.sql';
+import workspaceRoles from './erasure-workspace-roles.sql';
+import tombstone from './shelf-maintenance-tombstone.sql';
 
 const TOMBSTONED = 'com.rezics.access.account-tombstoned.v1';
-const WORKFLOW = 'library.accountErasure';
+const facts = ['entry', 'copy', 'follow', 'geo_subscription'] as const;
+const phases = [
+  'inspect', 'guard', 'counts', 'publication', 'entryHistory', 'facts', 'graph',
+  'workspaceChildren', 'workspaceOwner', 'workspaceRoles', 'maintenanceScratch',
+  'maintenanceRoots', 'statistics', 'assessments', 'statisticsRoots', 'verify',
+] as const;
+type Checkpoint = {
+  phase: (typeof phases)[number];
+  factKind: number;
+  graph: GraphCheckpoint;
+};
+const initial = (): Checkpoint => ({ phase: 'inspect', factKind: 0, graph: initialGraphCheckpoint() });
+type Job = {
+  route: number;
+  accountId: string;
+  version: number;
+  at: string;
+  applicable: boolean;
+  attempt: string;
+  checkpoint: Checkpoint;
+};
 
-// These gaps apply even when every indexed native root is absent. Never turn a
-// missing producer/locator/minimizer into an attestation that no data applies.
-const BLOCKERS = Object.freeze([
-  'native_source_fence: historical unattributed Collection controls have no provable owner after parent/capture removal; no global scan or guessed backfill',
-  'native_source_hold: deferred release wakeup and foreign Source/destination disposition custody are not delivered',
-  'identity_epoch_participant_work/identity_epoch_participant_scope/identity_epoch_participant_handoff/identity_epoch_source_basis/owner_identity_scope/owner_identity_candidate: exact Source/receiving/control closure and minimizer custody remain pending',
-  'bulk_effect: target-home effects have no account-home producer locator or late-disposition fence',
-  'collection_listing_history: pre-migration history with no exact surviving curator header remains unattributed; no global scan or guessed backfill',
-  'shared receipt/outbox/write_basis/work payloads: no exact Library producer custody/minimizer handoff',
-  'listing effects: no account-home locator fence or committed late-item disposition',
-  'collection_publication_operation: foreign operator/principal locators, receiving SDK and shared Core history minimizer custody remain pending',
-  'members_preparation: native headers/results/original associations drain locally; later Source currentness, SDK restoration/retirement and independent physical closure have no completion authority',
-  'logs/caches/exports/replicas/backups: no complete Library custody inventory',
-]);
+const admitLibraryErasure: NativeEffect['admit'] = async (client, event) => {
+  const match = /^urn:rezics:log:([0-9]+)\.([1-9][0-9]*)$/.exec(event.source);
+  if (event.type !== TOMBSTONED || !event.subject || !match || !/^[0-9]{19}$/.test(event.sequence))
+    throw new TypeError('Invalid Library tombstone envelope');
+  const route = requireRoute(event.subject);
+  const key = { route, account_id: event.subject };
+  if (
+    Number(match[1]) !== partitionOf(route) ||
+    !(await tombstone.run(client, {
+      ...key,
+      partition: partitionOf(route),
+      position: BigInt(event.sequence),
+      event_id: event.id,
+      event_epoch: Number(match[2]),
+      data: jsonParameter(event.data),
+      time: event.time,
+    }))
+  ) throw new Error('Library erasure requires the committed original tombstone');
+  const current = await scope.run(client, key);
+  if (current?.version !== 1 || !ERASURE_PARTICIPANTS[1].includes('library'))
+    throw new Error('Unsupported Library erasure participant version');
+  if (current.outcome !== null) return;
+  await admitFollowCountErasure(client, event);
+  await admit.run(client, { ...key, checkpoint: jsonParameter(initial()), applicable: false });
+};
 
-/** Default terminal cleanup of indexed local stores.
- * Shared/foreign custody still has no complete-proof path; this module cannot ACK.
- * See erasure-participant.md for every remaining producer and cleanup obligation.
- */
-export function registerLibraryErasure(context: WorkContext, maintenance?: ShelfMaintenanceOps): void {
-  const { pool, client, addEffects } = context;
-  const inspect = DBOS.registerStep(
-    async (accountId: string) => {
-      const route = requireRoute(accountId);
-      const observed = (
-        await runCommand(
-          pool,
-          { maintenance: true, partition: partitionOf(route), deadline: workStepDeadline() },
-          async (tx) => {
-            const current = await scope.run(tx, { route, account_id: accountId });
-            if (!current) throw new Error('Library erasure requires the committed current account tombstone');
-            if (current.version !== 1 || !ERASURE_PARTICIPANTS[1].includes('library'))
-              throw new Error('Unsupported Library erasure participant version');
-            if (current.outcome !== null && current.outcome !== 'none' && current.outcome !== 'erased')
-              throw new Error('Invalid immutable Library erasure acknowledgement');
-            const remaining = current.outcome === null ? await probe.run(tx, { route, account_id: accountId }) : [];
-            return noEffect({ outcome: current.outcome, remainingStores: remaining.map((row) => row.store) });
-          },
-        )
-      ).value;
-      return {
-        ...observed,
-        writerGuard:
-          observed.outcome === null
-            ? await releaseForeignLibrarySourceWriterGuard(context, accountId, 'erasure')
-            : 'absent',
-      };
-    },
-    { name: 'library.inspectErasure', ...COMMAND_STEP_RETRIES },
-  );
-  type FactInput = Parameters<typeof purgeAccountFactsPage>[1];
-  const purgePage = DBOS.registerStep(
-    async (accountId: string, kind: FactInput['kind'], after: FactInput['after']) => {
-      // A commit before the DBOS checkpoint replays the identical native receipt.
-      // Neither a retry nor physical purge allocates an owner state-write sequence.
-      const stepKey = `erasure:${accountId}:${kind}:${after?.id ?? 'start'}`;
-      return (await purgeAccountFactsPage({ pool }, { accountId, kind, after, limit: 100, stepKey })).value;
-    },
-    { name: 'library.purgeErasureFactsPage', ...COMMAND_STEP_RETRIES },
-  );
-  const countPage = DBOS.registerStep(async (accountId: string) => purgeFollowCountsPage({ pool, client }, accountId), {
-    name: 'library.purgeErasureFollowCountsPage',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const publicationPage = DBOS.registerStep(
-    async (accountId: string) => {
-      const route = requireRoute(accountId);
-      return (
-        await runCommand(
-          pool,
-          { maintenance: true, partition: partitionOf(route), deadline: workStepDeadline() },
-          async (tx) => {
-            const page = await purgeCollectionPublicationEpisodes(tx, { accountId, limit: 100 });
-            if (!page.removed) return noEffect(page);
-            return {
-              value: page,
-              events: [
-                {
-                  type: 'com.rezics.library.account-graph.purged.v1',
-                  subject: accountId,
-                  data: { accountId, kind: 'collection_publication_operation', removed: page.removed },
-                },
-              ],
-            };
-          },
-        )
-      ).value;
-    },
-    { name: 'library.purgeErasurePublicationPage', ...COMMAND_STEP_RETRIES },
-  );
-  const graphPage = DBOS.registerStep(
-    async (input: Parameters<typeof purgeOwnedGraphPage>[1]) => {
-      const page = await purgeOwnedGraphPage(pool, input);
-      if (
-        input.kind === 'native_source_capture' &&
-        page.blocked &&
-        page.nativeHoldBlocked !== false &&
-        page.parent !== null &&
-        page.pendingCollection === builtinCollectionId(input.accountId, { kind: 'everything' })
-      ) {
-        const deadline = workStepDeadline();
-        const { parent: captureId, pendingCollection: collectionId } = page;
-        const retirement = await withIdentitySourceConsumerMaintenance({ pool, env: context.env }, { deadline }, () =>
-          createIdentityScopedObservations(pool).advanceTerminalEverythingRetirement({
-            route: requireRoute(input.accountId),
-            accountId: input.accountId,
-            collectionId,
-            captureId,
-            deadline,
-          }),
-        );
-        if (retirement === 'progress') return { ...page, blocked: false, nativeDone: false };
-        // The first receipt stays blocked after release. Reinspect its exact capture with
-        // a distinct receipt, including when retrying a step whose reinspection already committed.
-        return purgeOwnedGraphPage(pool, input, captureId);
-      }
-      if (input.kind === 'collectionLocal' && page.blocked && page.parent !== null) {
-        const frozen = await advanceFrozenCollection(
-          context,
-          { route: requireRoute(page.parent), collection: page.parent },
-          input.accountId,
-        );
-        if (frozen === 'progress') return { ...page, retryCollection: true };
-        if (frozen === 'purged') return { ...page, blocked: false, collectionDone: true };
-      }
-      return page;
-    },
-    { name: 'library.purgeErasureOwnedPage', ...COMMAND_STEP_RETRIES },
-  );
-  type Continuation = {
-    publicationsComplete?: boolean;
-    countsComplete?: boolean;
-    segment: number;
-    factKind: number;
-    factAfter: FactInput['after'];
-    graph: GraphCheckpoint;
-  };
-  const continueErasure = DBOS.registerStep(
-    async (accountId: string, next: Continuation) => {
-      await client.enqueue(
-        {
-          workflowName: WORKFLOW,
-          workflowID: `${libraryErasureWorkflowId(accountId)}:${next.segment}`,
-          workflowIDReusePolicy: 'return-existing',
-          queueName: 'workflows',
-        },
-        accountId,
-        next,
-      );
-    },
-    { name: 'library.continueAccountErasure', ...COMMAND_STEP_RETRIES },
-  );
-  DBOS.registerWorkflow(
-    async (accountId: string, start?: Continuation) => {
-      const initial = await inspect(accountId);
-      // An immutable acknowledgement is never reopened by duplicate/stale work.
-      if (initial.outcome !== null) return { state: 'acknowledged', outcome: initial.outcome };
-      const cursor: Continuation = start ?? {
-        segment: 0,
-        factKind: 0,
-        factAfter: null,
-        graph: initialGraphCheckpoint(),
-      };
-      const facts = { pages: 0, examined: 0, removed: 0 };
-      const counts = { pages: 0, examined: 0 };
-      if (initial.writerGuard === 'waiting') {
-        const continuation = { ...cursor, segment: cursor.segment + 1 };
-        // Use the existing identity recovery cadence. The guard must release
-        // through the real job, and no erasure cursor may pass it meanwhile.
-        await DBOS.sleep(30_000);
-        await continueErasure(accountId, continuation);
-        return {
-          state: 'pending',
-          counts,
-          facts,
-          owned: { pages: 0, removed: 0 },
-          continuation,
-          remainingStores: initial.remainingStores,
-          blockers: [...BLOCKERS, 'logical Everything writer guard awaiting terminal identity job custody'],
-        };
-      }
-      while (!cursor.countsComplete && counts.pages < 100) {
-        const page = await countPage(accountId);
-        counts.pages++;
-        counts.examined += page.examined;
-        cursor.countsComplete = page.complete;
-      }
-      let publicationPages = 0;
-      while (!cursor.publicationsComplete && counts.pages + publicationPages < 100) {
-        cursor.publicationsComplete = (await publicationPage(accountId)).exhausted;
-        publicationPages++;
-      }
-      const kinds = ['entry', 'copy', 'follow', 'geo_subscription'] as const;
-      while (
-        cursor.countsComplete &&
-        cursor.factKind < kinds.length &&
-        counts.pages + publicationPages + facts.pages < 100
-      ) {
-        const page = await purgePage(accountId, kinds[cursor.factKind]!, cursor.factAfter);
-        facts.pages++;
-        facts.examined += page.examined;
-        facts.removed += page.removed;
-        if (page.exhausted) {
-          cursor.factKind++;
-          cursor.factAfter = null;
-        } else {
-          if (page.after === null) throw new Error('Library erasure page made no progress');
-          cursor.factAfter = page.after;
-        }
-      }
-      const graph =
-        cursor.publicationsComplete && cursor.countsComplete && cursor.factKind === kinds.length
-          ? await runOwnedGraphSegment(accountId, cursor.segment, cursor.graph, graphPage)
-          : null;
-      if (graph) cursor.graph = graph.cursor;
-      const continuation =
-        !cursor.publicationsComplete || !cursor.countsComplete || cursor.factKind < kinds.length || !graph?.exhausted
-          ? { ...cursor, segment: cursor.segment + 1 }
-          : null;
-      if (continuation) await continueErasure(accountId, continuation);
-      const final = await inspect(accountId);
-      if (final.outcome !== null) return { state: 'acknowledged', outcome: final.outcome };
-      // Local exhaustion is not proof of foreign copies or shared producer custody.
-      return {
-        state: 'pending',
-        counts,
-        facts,
-        owned: graph?.stats ?? { pages: 0, removed: 0 },
-        continuation,
-        remainingStores: final.remainingStores,
-        blockers: [
-          ...BLOCKERS,
-          ...(cursor.graph.blockedCollection === null
-            ? []
-            : [
-                `collection:${cursor.graph.blockedCollection}: native Source custody or public-history destination disposition unresolved; source retained`,
-              ]),
-        ],
-      };
-    },
-    { name: WORKFLOW },
-  );
-  addEffects([
+function address(job: Job) {
+  return { route: job.route, account_id: job.accountId, attempt: job.attempt, at: job.at, version: job.version };
+}
+
+async function requireCurrent(tx: CommandTransaction, job: Job) {
+  const key = address(job);
+  const current = await scope.run(tx, key);
+  if (!current || current.version !== job.version || current.outcome !== null)
+    throw new Error('Library erasure lost its pending barrier');
+  const locked = await lock.run(tx, key);
+  if (!locked || locked.applicable !== job.applicable) throw new Error('Library erasure claim changed');
+}
+
+async function stores(tx: CommandTransaction, job: Job) {
+  const key = address(job);
+  const owner = await probe.run(tx, key);
+  const roles = await copied.run(tx, key);
+  return owner[0]?.store ?? roles[0]?.store ?? null;
+}
+
+async function inspect(tx: CommandTransaction, job: Job) {
+  await requireCurrent(tx, job);
+  if (!(await placement.run(tx, {}))) return { gap: 'partition_coverage', remaining: false };
+  const remaining = await stores(tx, job);
+  if (remaining !== null) return { gap: remaining, remaining: true };
+  const pending = await closure.run(tx, address(job));
+  return { gap: pending[0]?.gap ?? null, remaining: false };
+}
+
+async function verify(context: WorkContext, job: Job) {
+  const { pool } = context;
+  const { accountId, route: accountRoute, version, at } = job;
+  const barrier = { accountId, accountRoute, version, at };
+  const status = (await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(accountRoute), deadline: workStepDeadline() },
+    async (tx) => noEffect(await inspect(tx, job)),
+  )).value;
+  if (status.gap !== null) return status;
+  const history = await readHistoryOwnerCoverage({ pool }, barrier, 'library', { deadline: workStepDeadline() });
+  if (history.state === 'pending') return { gap: 'shared_history', remaining: false };
+  // The ACK owns its own account transaction. Reopen all native and shared proofs
+  // under the Access barrier lock, then retire the private checkpoint atomically.
+  await acknowledgeErasure(
     {
-      name: 'library_account_erasure',
-      types: [TOMBSTONED],
-      admit: admitFollowCountErasure,
-      async run(event) {
-        if (!Value.Check(ACCESS_EVENTS()[TOMBSTONED], event.data)) throw new TypeError('Invalid Library erasure event');
-        const { accountId } = event.data as { accountId: string };
-        if (event.subject !== accountId) throw new TypeError('Invalid Library erasure event address');
-        if (maintenance) await maintenance.requestPurge(event);
-        await client.enqueue(
-          {
-            workflowName: WORKFLOW,
-            workflowID: libraryErasureWorkflowId(accountId),
-            workflowIDReusePolicy: 'return-existing',
-            queueName: 'workflows',
-          },
-          accountId,
-        );
+      pool,
+      deadline: workStepDeadline(),
+      async verify(tx) {
+        if (
+          (await inspect(tx, job)).gap !== null ||
+          !(await verifyHistoryOwnerCoverage(tx, barrier, 'library', history.coverage)) ||
+          !(await shelfComplete.run(tx, address(job))) ||
+          !(await finish.run(tx, address(job)))
+        ) throw new Error('Library erasure evidence changed during acknowledgement');
       },
     },
+    { accountId, participant: 'library', outcome: job.applicable || history.applicable ? 'erased' : 'none' },
+  );
+  return null;
+}
+
+/** The job owns only scheduling and a fixed cursor. A lost checkpoint repeats a
+ * first-remaining page. A changed claim cannot publish an old cursor or ACK. */
+async function advance(context: WorkContext, job: Job) {
+  const { accountId, route, checkpoint } = job;
+  const { pool } = context;
+  const options = () => ({ maintenance: true as const, partition: partitionOf(route), deadline: workStepDeadline() });
+  const key = address(job);
+  const phase = checkpoint.phase;
+  const index = phases.indexOf(phase);
+  if (index < 0 || requireRoute(accountId) !== route || job.version !== 1)
+    throw new Error('Invalid native Library erasure checkpoint');
+  let next = checkpoint;
+  let applicable = job.applicable;
+  let gap: string | null = null;
+  let done = false;
+  if (phase === 'inspect') {
+    // Capture applicability in the same commit as the first mutation. A crash
+    // must not turn a real shelf that contained only controls into an empty owner.
+    await runCommand(pool, options(), async (tx) => {
+      await requireCurrent(tx, job);
+      if (!(await placement.run(tx, {}))) {
+        await save.run(tx, { ...key, applicable, gap: 'partition_coverage', checkpoint: jsonParameter(checkpoint) });
+      } else {
+        const found = await stores(tx, job);
+        await shelfSeal.run(tx, key);
+        await save.run(tx, {
+          ...key, applicable: applicable || found !== null, gap: null,
+          checkpoint: jsonParameter({ ...checkpoint, phase: 'guard' }),
+        });
+      }
+      return noEffect(null);
+    });
+    return;
+  }
+  if (phase === 'verify') {
+    const status = await verify(context, job);
+    if (status === null) return;
+    gap = status.gap;
+    if (status.remaining) {
+      applicable = true;
+      next = initial();
+    }
+  } else if (phase === 'guard') {
+    done = (await releaseForeignLibrarySourceWriterGuard(context, accountId, 'erasure')) !== 'waiting';
+    if (!done) gap = 'identity_writer_guard';
+  } else if (phase === 'counts') {
+    const page = await purgeFollowCountsPage(context, accountId);
+    applicable ||= page.examined > 0;
+    done = page.complete;
+  } else if (phase === 'publication') {
+    const page = (await runCommand(pool, options(), async (tx) => {
+      await requireCurrent(tx, job);
+      const value = await purgeCollectionPublicationEpisodes(tx, { accountId, limit: 100 });
+      return value.removed ? { value, events: [erasureEvent()] } : noEffect(value);
+    })).value;
+    applicable ||= page.removed > 0;
+    done = page.exhausted;
+  } else if (phase === 'facts') {
+    const kind = facts[checkpoint.factKind];
+    if (!kind) throw new Error('Invalid Library erasure fact cursor');
+    const page = (await purgeAccountFactsPage({ pool }, { accountId, kind, after: null, limit: 100 })).value;
+    applicable ||= page.removed > 0;
+    if (page.exhausted) next = { ...checkpoint, factKind: checkpoint.factKind + 1 };
+    done = next.factKind === facts.length;
+  } else if (phase === 'graph') {
+    const result = await runOwnedGraphSegment(accountId, 0, checkpoint.graph, (input) =>
+      advanceErasureGraphPage(context, input),
+    );
+    applicable ||= result.stats.removed > 0;
+    next = { ...checkpoint, graph: result.exhausted ? initialGraphCheckpoint() : result.cursor };
+    done = result.exhausted;
+  } else {
+    // Placement is part of the authority to examine copied roles on other homes.
+    const page = (await runCommand<{ applicable: boolean; done: boolean } | null>(pool, options(), async (tx) => {
+      await requireCurrent(tx, job);
+      if (!(await placement.run(tx, {}))) return noEffect(null);
+      const queries = {
+        entryHistory, workspaceChildren, workspaceOwner, workspaceRoles, maintenanceScratch,
+        maintenanceRoots, statistics, assessments, statisticsRoots,
+      };
+      const rows = await queries[phase].run(tx, key);
+      const value = { applicable: rows.length > 0, done: rows.length === 0 };
+      return rows.length ? { value, events: [erasureEvent()] } : noEffect(value);
+    })).value;
+    if (!page) gap = 'partition_coverage';
+    else {
+      done = page.done;
+      applicable ||= page.applicable;
+    }
+  }
+  if (done) next = { ...next, phase: phases[index + 1]! };
+  await runCommand(pool, options(), async (tx) => {
+    await requireCurrent(tx, job);
+    await save.run(tx, { ...key, applicable, gap, checkpoint: jsonParameter(next) });
+    return noEffect(null);
+  });
+}
+
+export async function advanceLibraryErasure(context: WorkContext) {
+  const job = await withConnection(context.pool, (client) => claim.run(client, {}));
+  if (!job) return false;
+  if (!job.attempt) throw new Error('Missing Library erasure attempt');
+  await advance(context, { ...job, attempt: job.attempt, checkpoint: job.checkpoint as unknown as Checkpoint });
+  return true;
+}
+
+export function registerLibraryErasure(context: WorkContext): void {
+  if (!context.addNativeEffects) throw new Error('Library erasure requires committed native effect delivery');
+  context.addNativeEffects([
+    { name: 'library_account_erasure', types: [TOMBSTONED], delivery: 'native', admit: admitLibraryErasure },
   ]);
+  context.addService(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let running: Promise<void>;
+    const tick = () => {
+      running = advanceLibraryErasure(context)
+        .catch(() => {
+          console.error('Native Library erasure page failed. The due job remains eligible for recovery.');
+          return false;
+        })
+        .then((active) => {
+          if (!stopped) timer = setTimeout(tick, active ? 25 : 250);
+        });
+    };
+    tick();
+    return {
+      async stop() {
+        stopped = true;
+        if (timer) clearTimeout(timer);
+        await running;
+      },
+    };
+  });
 }

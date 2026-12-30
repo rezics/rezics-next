@@ -793,7 +793,7 @@ BEGIN
     END IF;
     IF OLD.curator_account_id IS NOT NULL AND NEW.curator_account_id IS NULL THEN
       UPDATE library.collection_listing_history
-      SET curator_account_id = NULL
+      SET curator_account_id = NULL, disposed = true
       WHERE route = OLD.route AND collection_id = OLD.collection_id
         AND curator_account_id = OLD.curator_account_id;
     END IF;
@@ -4041,6 +4041,7 @@ CREATE TABLE library.collection_kind_subject (
 --
 
 CREATE TABLE library.collection_listing_history (
+    disposed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     collection_id uuid NOT NULL,
     ever_public boolean NOT NULL,
@@ -5167,6 +5168,26 @@ CREATE TABLE library.entry_state_change (
     CONSTRAINT entry_state_change_command_kind_check CHECK ((command_kind = ANY (ARRAY['library.entry.put'::text, 'library.entry.state.restore'::text]))),
     CONSTRAINT entry_state_change_revision_check CHECK (((revision >= 1) AND (revision <= 2147483644))),
     CONSTRAINT entry_state_change_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: erasure_job; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.erasure_job (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    barrier_version integer NOT NULL,
+    barrier_at timestamp with time zone NOT NULL,
+    applicable boolean NOT NULL,
+    checkpoint jsonb NOT NULL,
+    attempt uuid,
+    due_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    gap text,
+    CONSTRAINT erasure_job_checkpoint_check CHECK ((octet_length((checkpoint)::text) <= 2048)),
+    CONSTRAINT erasure_job_gap_check CHECK ((octet_length(gap) <= 128)),
+    CONSTRAINT erasure_job_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11))))
 );
 
 
@@ -6881,6 +6902,7 @@ CREATE TABLE library.native_source_capture (
 --
 
 CREATE TABLE library.native_source_fence (
+    disposed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     kind text NOT NULL,
     owner_id uuid NOT NULL,
@@ -8350,6 +8372,16 @@ CREATE TABLE library.test_workspace_curator (
 
 
 --
+-- Name: test_workspace_issued; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.test_workspace_issued (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL
+);
+
+
+--
 -- Name: test_workspace_record; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8362,7 +8394,7 @@ CREATE TABLE library.test_workspace_record (
     catalogue jsonb,
     order_id uuid,
     seat_limit integer NOT NULL,
-    created_by uuid NOT NULL,
+    created_by uuid,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     CONSTRAINT test_workspace_record_revision_check CHECK ((revision > 0)),
     CONSTRAINT test_workspace_record_seat_limit_check CHECK (((seat_limit >= 1) AND (seat_limit <= 10000)))
@@ -9450,6 +9482,14 @@ ALTER TABLE ONLY library.entry_source_observation
 
 ALTER TABLE ONLY library.entry_state_change
     ADD CONSTRAINT entry_state_change_pkey PRIMARY KEY (route, account_id, subject_id, incarnation_id, revision);
+
+
+--
+-- Name: erasure_job erasure_job_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.erasure_job
+    ADD CONSTRAINT erasure_job_pkey PRIMARY KEY (route, account_id);
 
 
 --
@@ -10701,6 +10741,14 @@ ALTER TABLE ONLY library.test_workspace_curator
 
 
 --
+-- Name: test_workspace_issued test_workspace_issued_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.test_workspace_issued
+    ADD CONSTRAINT test_workspace_issued_pkey PRIMARY KEY (owner_id, entry_id);
+
+
+--
 -- Name: test_workspace_record test_workspace_record_order_id_key; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -11756,6 +11804,174 @@ CREATE INDEX entry_state_page ON library.entry USING btree (route, account_id, s
 --
 
 CREATE INDEX entry_type_source ON library.entry USING btree (type_source_id, route, account_id, subject_id);
+
+
+--
+-- Name: erasure_bulk_effect; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_bulk_effect ON library.bulk_effect USING btree (account_id, route, operation_id, ordinal);
+
+
+--
+-- Name: erasure_bulk_operation_operator; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_bulk_operation_operator ON library.bulk_operation USING btree (((initiator -> 'originalAccount'::text) ->> 'operatorAccountId'::text));
+
+
+--
+-- Name: erasure_bulk_operation_principal; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_bulk_operation_principal ON library.bulk_operation USING btree (split_part(((initiator -> 'actor'::text) ->> 'requestedBy'::text), ':'::text, 4));
+
+
+--
+-- Name: erasure_collection_listing_history; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_collection_listing_history ON library.collection_listing_history USING btree (route, collection_id) WHERE ((curator_account_id IS NULL) AND (NOT disposed));
+
+
+--
+-- Name: erasure_collection_metadata_history; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_collection_metadata_history ON library.collection_metadata_history USING btree (route, curator_account_id, collection_id, revision);
+
+
+--
+-- Name: erasure_collection_metadata_history_state; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_collection_metadata_history_state ON library.collection_metadata_history_state USING btree (route, curator_account_id, collection_id);
+
+
+--
+-- Name: erasure_collection_publication_operation_operator; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_collection_publication_operation_operator ON library.collection_publication_operation USING btree (((record -> 'originalAccount'::text) ->> 'operatorAccountId'::text));
+
+
+--
+-- Name: erasure_collection_publication_operation_principal; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_collection_publication_operation_principal ON library.collection_publication_operation USING btree (split_part(((record -> 'actor'::text) ->> 'requestedBy'::text), ':'::text, 4));
+
+
+--
+-- Name: erasure_curated_members; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_curated_members ON library.collection_member USING btree (route, collection_id, member_id) WHERE (deletion_id IS NOT NULL);
+
+
+--
+-- Name: erasure_follow_count_pair; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_follow_count_pair ON library.follow_count_pair USING btree (account_id, route);
+
+
+--
+-- Name: erasure_follow_count_support; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_follow_count_support ON library.follow_count_support USING btree (account_id, route);
+
+
+--
+-- Name: erasure_identity_epoch_foreign_follow_new_ack; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_identity_epoch_foreign_follow_new_ack ON library.identity_epoch_foreign_follow_new_ack USING btree (account_id, partition_no);
+
+
+--
+-- Name: erasure_identity_epoch_foreign_follow_recipient; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_identity_epoch_foreign_follow_recipient ON library.identity_epoch_foreign_follow_recipient USING btree (account_id, partition_no);
+
+
+--
+-- Name: erasure_identity_epoch_participant_handoff; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_identity_epoch_participant_handoff ON library.identity_epoch_participant_handoff USING btree (owner_id, partition_no);
+
+
+--
+-- Name: erasure_job_due; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_job_due ON library.erasure_job USING btree (due_at, route, account_id);
+
+
+--
+-- Name: erasure_native_source_fence; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_native_source_fence ON library.native_source_fence USING btree (route, owner_id) WHERE ((kind = 'collection'::text) AND (account_id IS NULL) AND (NOT disposed));
+
+
+--
+-- Name: erasure_passage_notebook_import; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_passage_notebook_import ON library.passage_notebook_import USING btree (source_account_id, route, account_id);
+
+
+--
+-- Name: erasure_reading_insights_current_progress_session; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_reading_insights_current_progress_session ON library.reading_insights_current_progress_session USING btree (route, account_id);
+
+
+--
+-- Name: erasure_reading_insights_current_progress_value; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_reading_insights_current_progress_value ON library.reading_insights_current_progress_value USING btree (route, account_id);
+
+
+--
+-- Name: erasure_test_workspace_action; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_test_workspace_action ON library.test_workspace_action USING btree (actor_id, owner_id, command_key);
+
+
+--
+-- Name: erasure_test_workspace_curator; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_test_workspace_curator ON library.test_workspace_curator USING btree (member_id, owner_id);
+
+
+--
+-- Name: erasure_test_workspace_record; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_test_workspace_record ON library.test_workspace_record USING btree (created_by, owner_id, entry_id);
+
+
+--
+-- Name: erasure_test_workspace_seat; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_test_workspace_seat ON library.test_workspace_seat USING btree (member_id, owner_id, entry_id);
+
+
+--
+-- Name: erasure_type_preparation_header_principal; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX erasure_type_preparation_header_principal ON library.type_preparation_header USING btree (split_part(((principal_namespace -> 'basis'::text) ->> 'requestedBy'::text), ':'::text, 4));
 
 
 --
@@ -12848,13 +13064,6 @@ CREATE INDEX type_preparation_pending ON library.type_preparation_progress USING
 --
 
 CREATE INDEX type_preparation_request ON library.type_preparation_header USING btree (route, account_id, ((binding ->> 'subjectId'::text)), ((binding ->> 'requestKey'::text)), principal_namespace, created_at DESC, preparation_id DESC);
-
-
---
--- Name: workspace_action_entry; Type: INDEX; Schema: library; Owner: -
---
-
-CREATE INDEX workspace_action_entry ON library.test_workspace_action USING btree (owner_id, ((receipt ->> 'entryId'::text)));
 
 
 --

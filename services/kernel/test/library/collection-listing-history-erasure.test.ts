@@ -88,18 +88,18 @@ test('scrubs only exact curator links from parentless listing history and replay
     ]);
     await client.query('DELETE FROM library.collection WHERE route=$1 AND collection_id=$2', [route, cleared]);
 
-    const rows = await client.query<{ collection_id: string; ever_public: boolean; curator_account_id: string | null }>(
-      `SELECT collection_id::text, ever_public, curator_account_id::text
+    const rows = await client.query<{ collection_id: string; ever_public: boolean; curator_account_id: string | null; disposed: boolean }>(
+      `SELECT collection_id::text, ever_public, curator_account_id::text, disposed
        FROM library.collection_listing_history WHERE route=$1 ORDER BY collection_id`,
       [route],
     );
     const byCollection = new Map(rows.rows.map((row) => [row.collection_id, row]));
     expect(byCollection.size).toBe(5);
-    expect(byCollection.get(foreignCollection)).toMatchObject({ ever_public: true, curator_account_id: foreign });
-    expect(byCollection.get(prior)).toMatchObject({ ever_public: true, curator_account_id: null });
-    expect(byCollection.get(later)).toMatchObject({ ever_public: true, curator_account_id: null });
-    expect(byCollection.get(late)).toMatchObject({ ever_public: true, curator_account_id: null });
-    expect(byCollection.get(cleared)).toMatchObject({ ever_public: true, curator_account_id: null });
+    expect(byCollection.get(foreignCollection)).toMatchObject({ ever_public: true, curator_account_id: foreign, disposed: false });
+    expect(byCollection.get(prior)).toMatchObject({ ever_public: true, curator_account_id: null, disposed: true });
+    expect(byCollection.get(later)).toMatchObject({ ever_public: true, curator_account_id: null, disposed: true });
+    expect(byCollection.get(late)).toMatchObject({ ever_public: true, curator_account_id: null, disposed: true });
+    expect(byCollection.get(cleared)).toMatchObject({ ever_public: true, curator_account_id: null, disposed: true });
     await expect(
       purgeOwnedGraphPage(pool, {
         accountId: owner,

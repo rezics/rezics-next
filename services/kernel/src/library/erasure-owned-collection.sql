@@ -11,5 +11,5 @@ SELECT collection_id AS id, listing_ever_public AS "everPublic",
        ) AS retain
 FROM library.collection, input
 WHERE collection.route=input.route AND collection.curator_account_id=input.account_id
-  AND (input.after_id IS NULL OR collection_id>input.after_id)
+  AND collection_id>COALESCE(input.after_id, '00000000-0000-0000-0000-000000000000'::uuid)
 ORDER BY collection_id LIMIT 1;

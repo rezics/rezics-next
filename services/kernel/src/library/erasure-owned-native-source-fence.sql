@@ -13,6 +13,7 @@ WITH input AS NOT MATERIALIZED (
 )
 DELETE FROM library.native_source_fence f USING keys, input
 WHERE f.route=input.route AND f.kind=keys.kind AND f.owner_id=keys.owner_id
+ AND f.identity_writer_guard IS NULL
  AND (f.account_id=input.account_id OR (f.kind='account' AND f.owner_id=input.account_id))
  AND NOT EXISTS (SELECT 1 FROM library.native_source_capture c WHERE c.route=f.route AND c.account_id=input.account_id)
  AND NOT EXISTS (SELECT 1 FROM library.collection_source_output o WHERE o.route=f.route AND o.account_id=input.account_id)
