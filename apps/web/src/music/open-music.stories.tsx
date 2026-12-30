@@ -26,7 +26,6 @@ function example(): MusicAccess {
       state: 'published',
       nextIndex: Math.ceil(sample.byteCount / MUSIC_CHUNK_BYTES),
       mediaType: 'audio/mpeg',
-      license: 'CC0-1.0',
       channels: 2,
       sampleRate: 24000,
       loopMode: 'loop',

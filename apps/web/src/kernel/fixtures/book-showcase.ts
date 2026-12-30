@@ -1,3 +1,4 @@
+import { illustratedCover } from '../../../../../fixtures/storybook/artwork';
 import { chooseArtwork } from '@rezics/composition/display';
 import { atlasLandscapeCover } from './atlas-about';
 import { authorAvatar } from './profile-artwork';
@@ -604,7 +605,9 @@ const printedCovers = new Map([
   [bookSeries.id, bookId(72)],
   ...bookEditions.flatMap(({ id }, index) => (editionSpecs[index]?.[1] === 'en' ? [[id, bookId(71)] as const] : [])),
 ]);
-const storyArtwork = new Map([
+const storyArtwork = new Map<string, Summary['cover']>([
+  [bookShort.id, illustratedCover('island')],
+  [bookId(600), illustratedCover('bay')],
   [bookId(601), discoveryArtwork('0193c100-0001-7000-8000-000000000010', '#e7af36')],
   [bookId(602), discoveryArtwork('0193c100-0005-7000-8000-000000000005', '#832922')],
   [bookId(6801), discoveryArtwork('0193c100-0001-7000-8000-000000000005', '#944032')],

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { storyImage } from '../../../../scripts/storybook/media.ts';
 import { withSurface } from '../stories/support';
 import { Gallery, type GalleryEntry, type GalleryMessages } from './gallery';
 import { MediaImage } from './media-image';
@@ -76,9 +77,22 @@ export const ImageAndTrailer: Story = {
 };
 
 export const Filmstrip: Story = {
-  args: {
-    navigation: 'filmstrip',
-    renderThumbnail: () => <img src={observatory} alt="" />,
+  render: (args, { globals }) => {
+    const image = (key: string) => storyImage(key, globals.media);
+    const frames = ['mountains', 'garden', 'bridge', 'wave'].map((id) => ({
+      id,
+      kind: 'image' as const,
+      title: image(id).alt,
+    }));
+    return (
+      <Gallery
+        {...args}
+        entries={[...frames, trailer]}
+        navigation="filmstrip"
+        renderImage={({ id, title }) => <img src={image(id).src} alt={title} className="size-full object-contain" />}
+        renderThumbnail={({ id }) => <img src={image(id).src} alt="" />}
+      />
+    );
   },
 };
 

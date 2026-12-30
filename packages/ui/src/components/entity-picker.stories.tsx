@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from '@rezics/ui/shadcn/button';
 import { act, useRef, useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
-import { coverSrc, coverSummary } from '../stories/media-fixtures.ts';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
+import { coverSrc } from '../stories/media-fixtures.ts';
 import { settled, withSurface } from '../stories/support.tsx';
 import { focusForTyping } from '../test/focus.ts';
 import {
@@ -20,7 +21,7 @@ const subject = (id: string, title: string, typeLabel: string, year: number | un
     types: ['creative-work'],
     typeLabel,
     year,
-    cover: cover ? coverSummary(`cover-${id}`, { width: 800, height: 1200 }) : null,
+    cover: cover ? storyCover(id).cover : null,
   }) satisfies EntityPickerSubject;
 
 const catalogue: EntityPickerSubject[] = [
@@ -84,7 +85,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Search for a subject by title. Results show a cover, type and year. Namesakes with the same visible details get a short reference. Choosing a result keeps the complete subject for the form.',
+          'Search for a subject by title. Results use illustrative artwork and show the type and year. Namesakes with the same visible details get a short reference. Choosing a result keeps the complete subject for the form.',
       },
     },
   },

@@ -1,3 +1,4 @@
+import { storyImage } from '../../../../scripts/storybook/media.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import {
@@ -19,9 +20,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const portrait = `data:image/svg+xml;utf8,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#1f3a5f"/><circle cx="32" cy="26" r="12" fill="#cbd5e1"/></svg>',
-)}`;
+const portrait = storyImage('square').src;
 
 export const Default: Story = {
   render: () => (

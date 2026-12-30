@@ -59,7 +59,12 @@ The preview saves a browser bookmark for the selected export. The [configured Zo
 uses the current reader’s Library and opens the empty local file picker.
 
 In Web Storybook, open [Local assets](../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
-and choose **Compare a lantern pose with its inventory icon**. Scrub **Swing** in A to check the
+and choose **Inspect a fox rig and its three animation clips**. The story selects the
+[unmodified Fox GLB](../../stories/catalogue/files-and-evidence/Fox.glb) through the local picker.
+It bundles the texture, rig and clips. Switch from Run to Walk, enable Skeleton and scrub to
+compare the stride. [Khronos sample and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/Fox)
+
+Choose **Compare a lantern pose with its inventory icon**. Scrub **Swing** in A to check the
 handle against the transparent PNG in B. The reverse interaction keeps the inspected pixel while
 replacing a linked glTF with an embedded file of the same name. Other examples compare the glTF
 lighthouse with the OBJ sailboat or replace an unreadable second model.

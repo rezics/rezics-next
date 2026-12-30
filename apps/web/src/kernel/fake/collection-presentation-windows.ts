@@ -1,3 +1,4 @@
+import { archiveCover } from '../../../../../fixtures/storybook/artwork';
 import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { KernelClient } from '@rezics/client';
 import type { ReviewItem } from '../fixtures/collection-showcase';
@@ -101,7 +102,7 @@ function generatedMember(dataset: CollectionWindowDataset, index: number): Membe
       type,
       types: [type, 'schema:CreativeWork'],
       label: { value: fixtureWindowTitle(subjectIndex), language: 'en' },
-      cover: null,
+      cover: archiveCover(subjectIndex),
       creativeWork: true,
     },
     ...(subjectIndex % 3 === 0
@@ -125,6 +126,7 @@ export function surveyPublication(id: string): ReviewItem | undefined {
     id,
     type: 'schema:Book',
     labels: { en: fixtureWindowTitle(index) },
+    cover: archiveCover(index),
     color: '#345467',
     description: 'Regional field notes, maps and observations from the Estuary Survey Archive.',
     ...(index % 3 === 0 ? { year: 1900 + (index % 125) } : {}),

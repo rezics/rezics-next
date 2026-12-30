@@ -1,6 +1,6 @@
 # Documents, spoilers and media
 
-[UI components](../README.md)
+[UI components](../README.md) · [Storybook media and external sources](../../../fixtures/storybook/README.md)
 
 ## Editor and document body
 

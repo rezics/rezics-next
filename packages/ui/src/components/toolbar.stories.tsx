@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { ArrowLeftIcon, CheckIcon, EyeIcon, LayoutGridIcon, ListIcon, StarIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -14,12 +15,12 @@ import { SortMenu } from './sort-selector.tsx';
 import { ActionBar, ListToolbar, ToolbarButton } from './toolbar.tsx';
 
 const books = [
-  { title: 'A Room of One’s Own', author: 'Virginia Woolf', type: 'Essays', added: 3 },
-  { title: 'Kokoro', author: 'Natsume Sōseki', type: 'Novels', added: 5 },
-  { title: 'The Garden Party', author: 'Katherine Mansfield', type: 'Stories', added: 1 },
-  { title: 'The Blue Flower', author: 'Penelope Fitzgerald', type: 'Novels', added: 6 },
-  { title: 'Norwegian Wood', author: 'Haruki Murakami', type: 'Novels', added: 2 },
-  { title: 'The Common Reader', author: 'Virginia Woolf', type: 'Essays', added: 4 },
+  { title: 'A Room of One’s Own', author: 'Virginia Woolf', type: 'Essays', added: 3, art: 'portrait' },
+  { title: 'Kokoro', author: 'Natsume Sōseki', type: 'Novels', added: 5, art: 'island' },
+  { title: 'The Garden Party', author: 'Katherine Mansfield', type: 'Stories', added: 1, art: 'garden' },
+  { title: 'The Blue Flower', author: 'Penelope Fitzgerald', type: 'Novels', added: 6, art: 'dragon' },
+  { title: 'Norwegian Wood', author: 'Haruki Murakami', type: 'Novels', added: 2, art: 'snow' },
+  { title: 'The Common Reader', author: 'Virginia Woolf', type: 'Essays', added: 4, art: 'lamp' },
 ];
 const fields = [
   { value: 'added', label: 'Date added' },
@@ -28,7 +29,7 @@ const fields = [
 ] as const;
 type Field = (typeof fields)[number]['value'];
 
-function ReadingList() {
+function ReadingList({ mode }: { mode: unknown }) {
   const [field, setField] = useState<Field>('added');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [group, setGroup] = useState<'none' | 'type'>('none');
@@ -127,8 +128,7 @@ function ReadingList() {
                 <div className={grid ? 'mb-2' : 'w-16 shrink-0'}>
                   <Cover
                     subject={{ id: book.title, title: book.title, types: ['schema:Book'] }}
-                    cover={null}
-                    src={() => ''}
+                    {...storyCover(book.art, mode)}
                     size="fill"
                     decorative
                   />
@@ -264,7 +264,7 @@ type Story = StoryObj<typeof meta>;
 
 export const OrganizeBooks: Story = {
   args: { label: 'Reading list controls' },
-  render: () => <ReadingList />,
+  render: (_, { globals }) => <ReadingList mode={globals.media} />,
 };
 
 export const SortAndGroup: Story = {

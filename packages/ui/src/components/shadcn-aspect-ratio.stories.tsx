@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { storyImage } from '../../../../scripts/storybook/media.ts';
 import { expect, within } from 'storybook/test';
 import { AspectRatio } from '@rezics/ui/shadcn/aspect-ratio';
 import { withSurface } from '../stories/support.tsx';
@@ -13,25 +14,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const cover = (title: string) =>
-  `data:image/svg+xml;utf8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#1f3a5f"/><text x="100" y="150" fill="#fff" font-family="sans-serif" font-size="20" text-anchor="middle">${title}</text></svg>`,
-  )}`;
-
 const ratioOf = (element: HTMLElement) =>
   element.getBoundingClientRect().width / element.getBoundingClientRect().height;
 
 export const Cover: Story = {
-  render: (args) => (
-    <div className="w-40">
-      <AspectRatio {...args} className="overflow-hidden rounded-xl bg-muted">
-        <img src={cover('Dune')} alt="Cover of Dune" className="size-full object-cover" />
-      </AspectRatio>
-    </div>
-  ),
-  async play({ canvasElement }) {
+  render: (args, { globals }) => {
+    const image = storyImage('wave', globals.media);
+    return (
+      <div className="w-40">
+        <AspectRatio {...args} className="overflow-hidden rounded-xl bg-muted">
+          <img src={image.src} alt={image.alt} className="size-full object-cover" />
+        </AspectRatio>
+      </div>
+    );
+  },
+  async play({ canvasElement, globals }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('img', { name: 'Cover of Dune' })).toBeVisible();
+    await expect(canvas.getByRole('img', { name: storyImage('wave', globals.media).alt })).toBeVisible();
     const box = canvasElement.querySelector<HTMLElement>('[data-slot="aspect-ratio"]')!;
     await expect(ratioOf(box)).toBeCloseTo(2 / 3, 2);
   },
