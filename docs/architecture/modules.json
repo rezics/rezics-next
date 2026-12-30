@@ -1784,7 +1784,8 @@
         "services/kernel/src/semantic/context-lifecycle.ts",
         "services/kernel/src/semantic/contribution-authorization.ts",
         "services/kernel/src/semantic/contribution-lifecycle.ts",
-        "services/kernel/src/semantic/contribution-lifecycle-read-locator.sql"
+        "services/kernel/src/semantic/contribution-lifecycle-read-locator.sql",
+        "services/kernel/src/semantic/trash-context-label.sql"
       ]
     },
     {
@@ -2440,6 +2441,7 @@
         "kernel-history-contract",
         "kernel-incentive",
         "kernel-library",
+        "kernel-memoized",
         "kernel-messaging",
         "kernel-openings",
         "kernel-platform",

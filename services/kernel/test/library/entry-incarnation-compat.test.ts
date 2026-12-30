@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { principalCommandIdentity } from '../../src/command/command.ts';
 import * as store from '../../src/library/entry-store.ts';
+import { retainEntryDeletion } from '../../src/library/entry-retention-store.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
@@ -43,7 +44,10 @@ test('every DAO fill allocates an owner-routed identity and legacy null reads an
       first.incarnationId!,
     );
     expect(updated?.incarnationId).toBe(first.incarnationId);
-    expect(await store.deleteEntry(c, route, accountId, subjectId, 2, first.incarnationId!)).toEqual(updated);
+    const original = { route, accountId, subjectId, incarnationId: first.incarnationId! };
+    const withdraw = (revision: number) =>
+      retainEntryDeletion(c, { ...original, revision }, { ...context, transactionId: newId(route) });
+    expect(await withdraw(2)).toMatchObject({ ...original, revision: 2, state: 'completed' });
     const next = await store.insertEntry(
       c,
       route,
@@ -77,7 +81,7 @@ test('every DAO fill allocates an owner-routed identity and legacy null reads an
         first.incarnationId!,
       ),
     ).toBeNull();
-    expect(await store.deleteEntry(c, route, accountId, subjectId, 1, first.incarnationId!)).toBeNull();
+    expect(await withdraw(1)).toBeNull();
     const legacy = await store.updateEntryState(
       c,
       route,
@@ -89,7 +93,8 @@ test('every DAO fill allocates an owner-routed identity and legacy null reads an
       storedProfilePin,
     );
     expect(legacy?.incarnationId).toBeNull();
-    expect((await store.deleteEntry(c, route, accountId, subjectId, 2))?.incarnationId).toBeNull();
+    expect(await withdraw(2)).toBeNull();
+    expect(await store.readEntry(c, route, accountId, subjectId)).toEqual(legacy);
   } finally {
     await c.query('ROLLBACK');
     c.release();

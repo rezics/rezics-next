@@ -44,7 +44,10 @@ import { discussionTrash } from '../content/discussion-trash.ts';
 import { postTrash } from '../content/post-trash.ts';
 import { applicationDataTrash } from '../application-data/trash.ts';
 import { privateFileTrash } from '../private-files/trash.ts';
-import { footprintTrash } from '../footprint/trash.ts';
+import { createFootprintTrash } from '../footprint/trash.ts';
+import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
+import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
+import { memoizedValue } from '../memoized.ts';
 import { openingTrash } from '../openings/trash.ts';
 import { catalogueTrash } from './catalogue-trash.ts';
 
@@ -83,19 +86,6 @@ const preview = t.Object({ title: t.String(), text: t.Optional(t.String()), publ
 const params = t.Object({ accountId: uuid }, closed);
 const point = t.Object({ accountId: uuid, ticket: uuid }, closed);
 const query = t.Object({ cursor: t.Optional(t.String({ maxLength: 4096 })) }, closed);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-const errors = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict'),
-  410: problemSchema('command_result_erased'),
-  413: problemSchema('content_too_large'),
-  422: problemSchema('idempotency_conflict'),
-  503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'partition_unavailable', 'overloaded'),
-};
-const write = { params: point, headers, response: { 200: t.Object({ done: t.Boolean() }, closed), ...errors } };
 function detail(name: string, staff = false, mutation = false) {
   return {
     operationId: 'trash.' + name,
@@ -200,20 +190,20 @@ function list(config: Config, req: Request & { query: { cursor?: string | undefi
 }
 
 function adapterFor(kind: string): TrashAdapter {
-  const adapters: readonly TrashAdapter[] = [
-    ...libraryTrash,
+  const adapters = memoizedValue(adapterFor, (): readonly TrashAdapter[] => [
+    ...libraryTrash(),
     ...archiveTrash,
     ...driveTrash,
     ...otherContentTrash,
-    ...postTrash,
+    ...postTrash(),
     discussionTrash,
     favoriteTrash,
     ...privateFileTrash,
-    ...footprintTrash,
+    createFootprintTrash({ canLinkProgress: canLinkFootprintProgress, subjectSummaries: readCurrentSubjectSummaries }),
     ...applicationDataTrash,
     ...catalogueTrash,
     ...openingTrash,
-  ];
+  ]);
   const adapter = adapters.find((a) => a.kinds.includes(kind));
   if (!adapter) throw missing();
   return adapter;
@@ -310,6 +300,19 @@ async function change(config: Config, req: Write, verb: 'clear' | 'restore' | 'r
 }
 
 export function trashRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+  const errors = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict'),
+    410: problemSchema('command_result_erased'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('idempotency_conflict'),
+    503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'partition_unavailable', 'overloaded'),
+  };
+  const write = { params: point, headers, response: { 200: t.Object({ done: t.Boolean() }, closed), ...errors } };
   return app
     .get(base, { params, query, response: { 200: page, ...errors }, detail: detail('list') }, (req) =>
       list(config, req, false),

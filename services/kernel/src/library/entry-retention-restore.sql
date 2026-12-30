@@ -1,10 +1,14 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :account_id::uuid AS account_id, :deletion_id::uuid AS deletion_id
 ), retained AS MATERIALIZED (
-  SELECT d.* FROM library.entry_deleted AS d CROSS JOIN input
+  SELECT d.* FROM library.entry_deleted AS d
+  JOIN core.trash_item t ON t.route = d.route AND t.owner_id = d.account_id
+    AND t.kind = 'library_entry' AND t.resource_id = d.subject_id::text AND t.deletion_id = d.deletion_id
+  CROSS JOIN input
   WHERE d.route = input.route AND d.account_id = input.account_id AND d.deletion_id = input.deletion_id
     AND d.subject_id = :subject_id AND d.deleted_revision = :deleted_revision::integer
-  FOR UPDATE OF d
+    AND t.cleared_at IS NULL AND t.restore_until > :time::timestamptz
+  FOR UPDATE OF d, t
 ), inserted AS (
   INSERT INTO library.entry
     (route, account_id, subject_id, requested_subject_id, state, audience, revision, created_at, updated_at,

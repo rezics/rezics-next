@@ -159,15 +159,17 @@ const nativeTrash: TrashAdapter = {
   },
 };
 
-export const libraryTrash: readonly TrashAdapter[] = [
-  importTrash,
-  ...[nativeTrash, privateTrash, resourceTrash, sessionTrash].map((adapter): TrashAdapter => ({
-    kinds: adapter.kinds,
-    preparePreview,
-    preview: adapter.preview,
-    async restoreNative(item, ctx) {
-      await requireScope(item, ctx, 1);
-      return adapter.restoreNative!(item, ctx);
-    },
-  })),
-];
+export function libraryTrash(): readonly TrashAdapter[] {
+  return [
+    importTrash,
+    ...[nativeTrash, privateTrash, resourceTrash, sessionTrash].map((adapter): TrashAdapter => ({
+      kinds: adapter.kinds,
+      preparePreview,
+      preview: adapter.preview,
+      async restoreNative(item, ctx) {
+        await requireScope(item, ctx, 1);
+        return adapter.restoreNative!(item, ctx);
+      },
+    })),
+  ];
+}

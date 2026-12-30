@@ -57,56 +57,58 @@ async function restoreMedia(item: TrashItem, ctx: TrashContext) {
   );
 }
 
-export const postTrash: readonly TrashAdapter[] = [
-  discussionViewTrash,
-  {
-    kinds: ['post', 'manuscript', 'media'],
-    async preparePreview(item, ctx) {
-      const { route, ownerId, id, kind, parentId } = item;
-      if (ownerId !== ctx.actor.accountId) throw missing();
-      const resource = { route, id: kind === 'manuscript' ? (parentId ?? id) : id };
-      const check = await accessCheck(ctx.access, ctx.actor, kind + ':delete', resource, ctx);
-      const read =
-        kind === 'manuscript' ? await accessCheck(ctx.access, ctx.actor, 'manuscript:read', resource, ctx) : null;
-      return async (client) => {
-        if (!(await check(client)) || (read && !(await read(client)))) throw missing();
-      };
+export function postTrash(): readonly TrashAdapter[] {
+  return [
+    discussionViewTrash,
+    {
+      kinds: ['post', 'manuscript', 'media'],
+      async preparePreview(item, ctx) {
+        const { route, ownerId, id, kind, parentId } = item;
+        if (ownerId !== ctx.actor.accountId) throw missing();
+        const resource = { route, id: kind === 'manuscript' ? (parentId ?? id) : id };
+        const check = await accessCheck(ctx.access, ctx.actor, kind + ':delete', resource, ctx);
+        const read =
+          kind === 'manuscript' ? await accessCheck(ctx.access, ctx.actor, 'manuscript:read', resource, ctx) : null;
+        return async (client) => {
+          if (!(await check(client)) || (read && !(await read(client)))) throw missing();
+        };
+      },
+      async preview(client, item) {
+        const { route, ownerId, id, kind } = item;
+        const key = { route, id, owner_id: ownerId };
+        if (kind === 'post') {
+          const row = await postPreview.run(client, { ...key, deleted_at: item.deletedAt });
+          return row ? { title: row.title || id, text: row.text ?? '', public: !!row.public } : null;
+        }
+        if (kind === 'manuscript') {
+          const row = await manuscriptPreview.run(client, key);
+          return row ? { title: row.title || id, public: !!row.public } : null;
+        }
+        const row = await mediaPreview.run(client, key);
+        return row ? { title: row.media_type || row.purpose, public: !!row.claimed } : null;
+      },
+      async restoreNative(item, ctx) {
+        if (ctx.actor.accountId !== item.ownerId) throw missing();
+        try {
+          if (item.kind === 'post') return await restorePost(ctx, ctx.actor, item.id, ctx, item.deletionId);
+          if (item.kind === 'media') return await restoreMedia(item, ctx);
+          if (!item.parentId) throw missing();
+          return await restoreManuscript(
+            ctx,
+            ctx.actor,
+            {
+              catalogueId: item.parentId,
+              documentId: item.id,
+              deletionId: item.deletionId,
+            },
+            ctx,
+          );
+        } catch (error) {
+          if (error instanceof ReviewConflictError) throw new ProblemError('conflict');
+          if (error instanceof ContentNotFoundError || error instanceof GrantDeniedError) throw missing();
+          throw error;
+        }
+      },
     },
-    async preview(client, item) {
-      const { route, ownerId, id, kind } = item;
-      const key = { route, id, owner_id: ownerId };
-      if (kind === 'post') {
-        const row = await postPreview.run(client, { ...key, deleted_at: item.deletedAt });
-        return row ? { title: row.title || id, text: row.text ?? '', public: !!row.public } : null;
-      }
-      if (kind === 'manuscript') {
-        const row = await manuscriptPreview.run(client, key);
-        return row ? { title: row.title || id, public: !!row.public } : null;
-      }
-      const row = await mediaPreview.run(client, key);
-      return row ? { title: row.media_type || row.purpose, public: !!row.claimed } : null;
-    },
-    async restoreNative(item, ctx) {
-      if (ctx.actor.accountId !== item.ownerId) throw missing();
-      try {
-        if (item.kind === 'post') return await restorePost(ctx, ctx.actor, item.id, ctx, item.deletionId);
-        if (item.kind === 'media') return await restoreMedia(item, ctx);
-        if (!item.parentId) throw missing();
-        return await restoreManuscript(
-          ctx,
-          ctx.actor,
-          {
-            catalogueId: item.parentId,
-            documentId: item.id,
-            deletionId: item.deletionId,
-          },
-          ctx,
-        );
-      } catch (error) {
-        if (error instanceof ReviewConflictError) throw new ProblemError('conflict');
-        if (error instanceof ContentNotFoundError || error instanceof GrantDeniedError) throw missing();
-        throw error;
-      }
-    },
-  },
-];
+  ];
+}
