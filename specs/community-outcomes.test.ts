@@ -187,7 +187,7 @@ test('anonymous reads a public Realm and every discussion sort but cannot create
 
 test('creator owns the Realm and stale If-Match updates return 412', async () => {
   const realm = await createRealm();
-  expect(realm.creator).toBe(fixture.owner.id);
+  expect(realm).toMatchObject({ creator: fixture.owner.id, author: fixture.owner.id });
   expect(realm.contextId).toBe(fixture.contextId);
   const path = realmPath(realm);
   const etag = JSON.stringify(realm.headRevisionId);

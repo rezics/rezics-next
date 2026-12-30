@@ -379,7 +379,13 @@ test('bookmarked setup and refresh withhold both operations while orphaned and r
         });
       }
       return Response.json({
-        realm: { ...recording.realm, ownershipState: orphaned ? 'orphaned' : 'owned', governanceReadOnly: orphaned },
+        realm: {
+          ...recording.realm,
+          creator: null,
+          author: null,
+          ownershipState: orphaned ? 'orphaned' : 'owned',
+          governanceReadOnly: orphaned,
+        },
       });
     },
   });

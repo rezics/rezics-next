@@ -1170,7 +1170,12 @@ test('anonymous advice stays localized and a mismatched Realm never becomes Home
 
 test('member actions use current native advice while denied participation and orphaned authority stay distinct', async () => {
   native = fixture(0, 'member', { manage: true });
-  await paint(await readNativeRealmHome(operations, input));
+  // Erasing the original creator and author leaves the successor's authority intact.
+  native.realm.creator = null;
+  native.realm.author = null;
+  const owned = await readNativeRealmHome(operations, input);
+  expect(owned.realm?.nativeObservation?.actions.claim).toBe('unavailable');
+  await paint(owned);
   expect(host.textContent).toContain(m.realm_joined());
   expect(host.textContent).toContain(m.rw_realm_manage());
   expect(controls()).not.toContain(m.realm_join());

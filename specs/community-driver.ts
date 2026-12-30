@@ -34,7 +34,8 @@ export interface Realm {
   address: string | null;
   contextId: string;
   headRevisionId: string;
-  creator: string;
+  creator: string | null;
+  author: string | null;
   title: string;
   visibility: 'public' | 'protected';
   votes: Record<string, 1 | -1>;
