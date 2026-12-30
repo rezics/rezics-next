@@ -225,19 +225,21 @@ Content owns native mutation/history costs; consumer bounds do not claim native 
 
 ### Public contribution discovery consumer
 
-Decision: a readable Subject mounts one named Knowledge contribution region. The first page loads on that default
-mount; each later More, preparation Continue, Retry or Restart is explicit. One generated
+A readable Subject overview mounts one named Knowledge contribution region with first-public grants. A named
+view keeps it in the Subject tools. Listing contributions for the chosen Subject works independently of general
+Search. Finding another Subject by text still needs ordinary Search admission. The first page loads on mount.
+Each later More, preparation Continue, Retry or Restart is explicit. One generated
 `subjects({id}).knowledgeDocuments.get` call carries `limit=20` and the attempted opaque cursor, replacing one
 retained page. Ready-empty, sparse ready continuation, preparing-202 with its native frontier, denial, unavailable
 and restart-required 409 stay distinct. Preparation continuation is a deliberate Continue, never polling or refill.
 Operational retry repeats the failed cursor. Readers can restart from any ready page or a failed continuation
 to fetch the first page without a cursor. An empty continuation at the end of a reading does not imply an empty
 Subject. Entering the browser's back-forward cache clears results and invalidates pending reads. Returning
-requires an explicit restart. Rows keep native order, titles and exact revision destinations, with no per-row
+requires an explicit restart. Rows keep native order, titles and exact publication destinations, with no per-row
 body, author, permission or Subject hydration. Missing author identity is not invented.
 Public destinations reauthorize at the installed live/exact reader and never receive a private ancestor
-path from this list. Return carries only a bounded same-origin Subject visit path, then the Subject remount rereads
-current admission. Subject, viewer/session/CSRF, locale, source or access replacement retires rows, cursors and late
+path from this list. Return carries only a bounded same-origin Subject visit path including the locale. Remounting
+the Subject checks admission again. Subject, viewer/session/CSRF, locale, source or access replacement retires rows, cursors and late
 work. Missing discovery stays in this region and does not break the rest of the Subject. Personal notebooks keep
 their independent entry.
 
@@ -246,6 +248,7 @@ the existing Web transport. **Bound** one twenty-row page, one opaque cursor and
 path; no bodies, totals or private notebook paths. **Growth** O(page) retained public rows, no prefetch, refill,
 per-row hydration or private inventory. Search owns native physical proof; these bounds do not claim it.
 
-Discovery wire/mounted acceptance retains native order, exact links/return, one-request bounds, sparse/preparing
-continuation, identical retry/restart and late-result retirement. Stories: populated, preparing, sparse, empty and
-unavailable. Native/browser/visual proof remains separate.
+Discovery wire and mounted acceptance cover native order, exact links and return, one request per action,
+preparation, retry, restart and late replies. The [Subject overview story](../../../apps/web/src/stories/subjects/subject-page/subject-view-frame.stories.tsx)
+shows the signed-out entry. [W38](../../../apps/web/tests/native/knowledge-journey.host.test.ts) exercises the
+same entry with the native stack, sign-in and copy.

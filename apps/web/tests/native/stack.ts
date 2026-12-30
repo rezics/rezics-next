@@ -169,6 +169,8 @@ export type NativeWebStackOptions = {
   externalConsentClient?: { clientId: string; displayName: string; scopes: string[] };
   /** Observe actual Access results for the frozen personal boundary contract. */
   observePersonalAccess?: boolean;
+  /** Set false to keep the launch default for Search instead of opening it for this stack. */
+  openSearchGate?: boolean;
   /** Install the production public Search readers for a native Zone catalogue. */
   bookCatalogue?: boolean;
   /** Report only source locations and failure classes for native Zone page preparation. */
@@ -1648,7 +1650,7 @@ async function startStack(): Promise<
         await import('../../../../services/kernel/src/access/account-agent-effect.ts');
       await synchronizeAccountAgent(driver.fixtures.pool, editor.accountId);
     }
-    await driver.fixtures.openFeatures(['search']);
+    if (process.env.NATIVE_WEB_OPEN_SEARCH_GATE !== '0') await driver.fixtures.openFeatures(['search']);
     authServer = Bun.serve({
       hostname: '127.0.0.1',
       port: 0,
@@ -2373,6 +2375,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
     NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
+    NATIVE_WEB_OPEN_SEARCH_GATE: options.openSearchGate === false ? '0' : '1',
     NATIVE_WEB_BOOK_CATALOGUE: options.bookCatalogue ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
     NATIVE_WEB_OBSERVE_DISCOVERY: options.observeDiscovery ? '1' : '0',

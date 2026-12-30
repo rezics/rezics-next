@@ -138,10 +138,10 @@ export async function publishedDocument({
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
   return knowledgePublicDto({
+    subjectIds: [knowledgeSubjectId, knowledgeSharedSubjectId],
     ...details,
     canonicalBytes,
     sha256,
-    subjectIds: [knowledgeSubjectId, knowledgeSharedSubjectId],
   });
 }
 

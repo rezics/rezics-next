@@ -249,6 +249,7 @@ test('an owner previews the anonymous projection without publishing and must rev
     ...refreshed.value.document,
     publicationId: published.value.publicationId,
     publishedAt: expect.any(String),
+    projectionSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
     authorId: null,
   });
 

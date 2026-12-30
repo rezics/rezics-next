@@ -555,6 +555,7 @@ export function SubjectPage({
   operator,
   curation,
   connections,
+  knowledge,
   subjectLabel,
   detailIdentity,
   framed = false,
@@ -581,6 +582,8 @@ export function SubjectPage({
   readerPreferencesPending?: boolean;
   /** Mounted native connection readers share this visit’s labels, disclosure and selected Context. */
   connections?: ReactNode;
+  /** The overview route supplies discovery only after reading this Subject. */
+  knowledge?: ReactNode;
   /** The current frame's label for list-only documents that do not repeat the subject read. */
   subjectLabel?: string;
   /** The guarded Overview supplies identity when a literary detail document reads only lists. */
@@ -3363,6 +3366,7 @@ export function SubjectPage({
             hasReviewSection={typeof reviewNode === 'string'}
           />
         )}
+        {knowledge && <div className="grid min-w-0 gap-4">{knowledge}</div>}
         {readingLayout && !compactWatch && workTitles}
         {!readingLayout && (
           <>
