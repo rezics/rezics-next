@@ -1,3 +1,4 @@
+import { useDeliveryWake } from '../presence';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import {
   useCallback,
@@ -862,6 +863,24 @@ export function ViewerInboxPage({
     kind,
   );
   const pageQuery = useQuery(pageQueryOptions);
+  useDeliveryWake('inbox', () => {
+    // Keep an older page, a pending acknowledgement and its retry target stable.
+    if (
+      cursor === undefined &&
+      active.current &&
+      episodeOwnerCurrent() &&
+      !pageQuery.isFetching &&
+      !marking.current &&
+      !noticeMarking.current &&
+      !accessPending.current &&
+      !continuation.current &&
+      !observationRecovery.current &&
+      !pageWaitActive(pageIntent) &&
+      pageQuery.data?.signedIn &&
+      pageQuery.data.state === 'ready'
+    )
+      void pageQuery.refetch({ cancelRefetch: false });
+  });
   const received = receiveInboxPage(pagination, pageQuery.data, pageQuery.isError);
   // Reconcile in this render so a native denial cannot commit even one frame of retained rows.
   if (received !== pagination) setPagination(received);

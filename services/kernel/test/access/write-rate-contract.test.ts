@@ -28,7 +28,7 @@ async function bulk(limiter: WriteRateLimiter, commands: (() => void)[]): Promis
 test('write rate contract supports atomic multi-command spend without per-command side effects', async () => {
   expectTypeOf<Parameters<WriteRateLimiter['spend']>['length']>().toEqualTypeOf<2 | 3>();
   expectTypeOf<Parameters<WriteRateLimiter['spend']>[2]>().toEqualTypeOf<number | undefined>();
-  expectTypeOf<keyof WriteRateContext>().toEqualTypeOf<'pool' | 'actor' | 'deadline'>();
+  expectTypeOf<keyof WriteRateContext>().toEqualTypeOf<'pool' | 'actor' | 'deadline' | 'presence'>();
   const effects: string[] = [];
   const commands = Array.from({ length: 100 }, () => () => effects.push('command'));
   for (const decision of [{ allowed: true }, { allowed: false, retryAfter: 12 }] as const) {
@@ -56,7 +56,17 @@ test('write rate contract supports atomic multi-command spend without per-comman
 
 test('missing rate implementation fails closed', async () => {
   const limiter: WriteRateLimiter = createWriteRateLimiter();
-  const families = ['write', 'upload', 'video_part', 'report', 'correspondence', 'search', 'provider', 'address'] as const;
+  const families = [
+    'write',
+    'upload',
+    'video_part',
+    'presence',
+    'report',
+    'correspondence',
+    'search',
+    'provider',
+    'address',
+  ] as const;
   expectTypeOf<WriteRateFamily>().toEqualTypeOf<(typeof families)[number]>();
   for (const family of families) {
     for (const units of [undefined, 1, 100]) {

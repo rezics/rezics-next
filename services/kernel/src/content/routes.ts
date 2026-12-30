@@ -227,6 +227,7 @@ export type Dependencies = ContentCommandDependencies &
   ContentRuntime &
   Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> &
   Readonly<{
+    replyPublished?(threadId: string): void;
     readResources?: ResourceReader;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
     now: () => number;
@@ -1421,6 +1422,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         return contentOperation((applied) =>
           admission.run('normal', job, async () => {
             const result = await createPost(dependencies, actor, { ...body, threadId: id }, context);
+            if (!result.replayed) dependencies.replyPublished?.(result.value.threadId);
             applied();
             const post = await exactPost(
               result.value.threadId,

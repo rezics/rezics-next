@@ -118,7 +118,12 @@ export async function requireMessagingViewer(client: PoolClient, allowed: Access
   if (!(await readExplicitExposureGrant(client, MESSAGING_GATE, accountId))) throw new ProblemError('platform_closed');
 }
 
-export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, tokens: KeyRing) {
+export function messagingRoutes(
+  app: ReturnType<typeof createApp>,
+  pool: Pool,
+  tokens: KeyRing,
+  wake?: (ids: ReadonlySet<string>) => void,
+) {
   const delivery = messagingDeliveryPollFor(pool);
   const id = t.String({ pattern: idPattern, minLength: 36, maxLength: 36 });
   const closed = { additionalProperties: false } as const;
@@ -221,6 +226,7 @@ export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, t
           return { response, recipients: commit.command === 'COMMIT' ? recipients : [] };
         });
         delivery.wake(recipients);
+        if (recipients instanceof Set) wake?.(recipients);
         return response;
       });
     } catch (error) {

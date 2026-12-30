@@ -183,6 +183,7 @@ export function createPresenceAuthority(deps: ContentReadDependencies): Presence
             thread
               ? {
                   ...(thread.realmId ? { realmId: thread.realmId } : {}),
+                  ...(thread.latestPostAt ? { latestPostAt: thread.latestPostAt } : {}),
                   ...(thread.latestPostId === undefined ? {} : { latestPostId: thread.latestPostId }),
                 }
               : null,

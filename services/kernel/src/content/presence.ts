@@ -40,10 +40,14 @@ export async function readPresenceThread(
   const authors = new Map(source.value.map((row) => [row.postId, row.authorId]));
   const realmId = opening.placeId === GLOBAL_CONTEXT ? null : opening.placeId;
   let latestPostId: string | null | undefined;
+  let latestPostAt: string | undefined;
   if (includeLatest) {
     try {
       const latest = (await visibleReplies(deps, reader, [threadId], undefined, undefined, 4)).get(threadId);
-      if (latest && !latest.resume) latestPostId = latest.latestReply?.postId ?? null;
+      if (latest && !latest.resume) {
+        latestPostId = latest.latestReply?.postId ?? null;
+        latestPostAt = latest.latestReply?.at;
+      }
     } catch (error) {
       // A busy thread may have changed during the seek. An unknown cursor
       // must not become a false "no replies" baseline.
@@ -74,6 +78,7 @@ export async function readPresenceThread(
   return {
     realmId,
     latestPostId,
+    latestPostAt,
     readable: (postId: string) => visible.has(postId),
     async canCompose(accountId: string, editing: boolean, postId = opening.postId): Promise<boolean> {
       if (!visible.has(postId) || (editing ? authors.get(postId) !== accountId : !opening.repliesOpen)) return false;

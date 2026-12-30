@@ -36,6 +36,7 @@ import { exposureRoutes } from '../access/gates/routes.ts';
 import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { readPublicIdentityObservations } from '../access/account-data.ts';
 import { achievementRoutes } from '../achievement/routes.ts';
+import { presenceRoutes } from './presence.ts';
 import { messagingRoutes } from './messaging.ts';
 import { messagingDeliveryRoutes } from './messaging-delivery.ts';
 import { createNativeAchievementProfilePublicationReader } from '../achievement/post-observation-native.ts';
@@ -196,6 +197,7 @@ function compileGuestSecurity(routes: readonly MountedRoute[]) {
 }
 
 export type KernelDependencies = Parameters<typeof createApp>[0] & {
+  presence?: import('../presence/store.ts').PresenceStore;
   routeKey: Uint8Array;
   rating?: RatingCapabilities;
   /** Trusted post-catalogue binding; runs before the host admits any request. */
@@ -514,7 +516,10 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       pool: dependencies.pool,
       testFunding: dependencies.economyTestFunding,
     });
-  messagingRoutes(app, dependencies.pool, tokens);
+  messagingRoutes(app, dependencies.pool, tokens, (ids) => {
+    if (dependencies.presence && ids.size)
+      void dependencies.presence.publish([...ids].map((id) => 'message:' + id)).catch(() => {});
+  });
   messagingDeliveryRoutes(app, {
     pool: dependencies.pool,
     tokens,
@@ -698,6 +703,9 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     () => contentDependencies,
   );
   const contentDependencies = {
+    replyPublished(threadId: string) {
+      void dependencies.presence?.publish(['thread:' + threadId]).catch(() => {});
+    },
     readFollowedAccounts,
     readResources,
     favoriteCollectionId: (accountId: string) => builtinCollectionId(accountId, { kind: 'favorites' }),
@@ -740,6 +748,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   host.bindReading(() => contentDependencies.access);
+  presenceRoutes(app, contentDependencies, dependencies.presence);
   collectionDesignationRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -778,6 +787,9 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
     content: contentDependencies,
     notice: {
+      inboxChanged(accountId: string) {
+        void dependencies.presence?.publish(['inbox:' + accountId]).catch(() => {});
+      },
       pool: dependencies.pool,
       tokens,
       routeKey: dependencies.routeKey,
@@ -1239,6 +1251,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof assetShopRoutes> &
   ReturnType<typeof workspaceRoutes> &
   ReturnType<typeof achievementRoutes> &
+  ReturnType<typeof presenceRoutes> &
   ReturnType<typeof messagingRoutes> &
   ReturnType<typeof messagingDeliveryRoutes> &
   ReturnType<typeof contributionProgressRoutes> &

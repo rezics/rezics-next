@@ -1,4 +1,4 @@
-import { isReadOnlyOperation } from './route-metadata.ts';
+import { isReadOnlyOperation, type RateLimitDeclaration } from './route-metadata.ts';
 import { memoizedValue } from '../memoized.ts';
 import { Elysia, t, ValidationError } from 'elysia';
 import { classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
@@ -90,6 +90,7 @@ export function createApp({
   access = createAccess,
   tokens,
   writeRate = createWriteRateLimiter(),
+  presence,
   rateAttribution,
   ratePeer,
   clock,
@@ -104,6 +105,7 @@ export function createApp({
   access?: Access | AccessFactory;
   tokens?: KeyRing;
   writeRate?: WriteRateLimiter;
+  presence?: import('../access/write-rate.ts').WriteRateContext['presence'];
   rateAttribution?: WriteRateStageOptions;
   /** Trusted transport attribution; never a request header resolver. */
   ratePeer?: (request: Request) => string | undefined;
@@ -372,7 +374,10 @@ export function createApp({
         // Preserve exposure admission's normal refusal, then require the acting
         // account and exact credential scope before a domain-state refusal.
         // The command still evaluates its full native own-account permission.
-        if (detail?.['x-authority-anchor'] === 'own-account') {
+        if (
+          detail?.['x-authority-anchor'] === 'own-account' ||
+          (detail?.['x-rate-limit'] as RateLimitDeclaration | undefined)?.family === 'presence'
+        ) {
           if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
           if (!actor.scopes.includes(actionLabelOfMountedRoute(mounted))) throw new ProblemError('forbidden');
         }
@@ -381,7 +386,7 @@ export function createApp({
           route,
           body,
           mounted,
-          context: { pool, actor, deadline: job.deadline },
+          context: { pool, actor, deadline: job.deadline, ...(presence ? { presence } : {}) },
           peer: ratePeer ? ratePeer(original) : (server?.requestIP(original)?.address ?? socketPeer(original)),
         });
       };

@@ -25,4 +25,5 @@ CROSS JOIN input
 WHERE item.route >= input.partition * 16
   AND item.route < (input.partition + 1) * 16
 ON CONFLICT DO NOTHING
-RETURNING notice_id;
+-- A transaction can roll back. Only committed recipients may wake a live Inbox.
+RETURNING notice_id, pg_notify('rezics_inbox_change', recipient_id::text)::text AS wake;

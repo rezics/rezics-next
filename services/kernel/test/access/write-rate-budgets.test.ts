@@ -1,14 +1,25 @@
 import { expect, test } from 'bun:test';
 import { RATE_LIMIT_V1, families, principalClasses, rateLimitBudgets } from '../../src/access/write-rate-budgets.ts';
 
-test('versioned class family budgets preserve every applicable legacy numeric limit', () => {
+test('versioned principal budgets reserve a separate window for presence', () => {
   expect(principalClasses).toEqual(['anonymous', 'new-account', 'member', 'trusted', 'service']);
-  expect(families).toEqual(['write', 'upload', 'video_part', 'report', 'correspondence', 'search', 'provider', 'address']);
+  expect(families).toEqual([
+    'write',
+    'upload',
+    'video_part',
+    'presence',
+    'report',
+    'correspondence',
+    'search',
+    'provider',
+    'address',
+  ]);
   expect(RATE_LIMIT_V1).toEqual({
     anonymous: {
       write: { maximum: 10, seconds: 60 },
       upload: { maximum: 1, seconds: 86400 },
       video_part: { maximum: 1, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       report: { maximum: 10, seconds: 86400 },
       correspondence: { maximum: 20, seconds: 86400 },
       search: { maximum: 30, seconds: 60 },
@@ -19,6 +30,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 30, seconds: 60 },
       upload: { maximum: 5, seconds: 86400 },
       video_part: { maximum: 480, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       report: { maximum: 20, seconds: 86400 },
       correspondence: { maximum: 40, seconds: 86400 },
       search: { maximum: 60, seconds: 60 },
@@ -29,6 +41,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 120, seconds: 60 },
       upload: { maximum: 30, seconds: 86400 },
       video_part: { maximum: 1200, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       report: { maximum: 50, seconds: 86400 },
       correspondence: { maximum: 100, seconds: 86400 },
       search: { maximum: 120, seconds: 60 },
@@ -39,6 +52,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 600, seconds: 60 },
       upload: { maximum: 100, seconds: 86400 },
       video_part: { maximum: 3600, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       report: { maximum: 100, seconds: 86400 },
       correspondence: { maximum: 300, seconds: 86400 },
       search: { maximum: 600, seconds: 60 },
@@ -49,6 +63,7 @@ test('versioned class family budgets preserve every applicable legacy numeric li
       write: { maximum: 6000, seconds: 60 },
       upload: { maximum: 10000, seconds: 86400 },
       video_part: { maximum: 12000, seconds: 60 },
+      presence: { maximum: 180, seconds: 60 },
       report: { maximum: 100, seconds: 86400 },
       correspondence: { maximum: 300, seconds: 86400 },
       search: { maximum: 6000, seconds: 60 },

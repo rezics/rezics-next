@@ -580,6 +580,7 @@
         "services/kernel/src/access/application/**"
       ],
       "publicEntries": [
+        "services/kernel/src/access/presence.ts",
         "services/kernel/src/access/account-authority.ts",
         "services/kernel/src/access/account-data.ts",
         "services/kernel/src/access/bootstrap-governance.ts",
@@ -959,6 +960,7 @@
         "services/kernel/src/content/application/**"
       ],
       "publicEntries": [
+        "services/kernel/src/content/presence.ts",
         "services/kernel/src/content/boards.ts",
         "services/kernel/src/content/community-presentation-rules.ts",
         "services/kernel/src/content/community-presentation.ts",
@@ -1328,6 +1330,7 @@
         "services/kernel/src/library/events.ts"
       ],
       "publicEntries": [
+        "services/kernel/src/library/followed-accounts.ts",
         "services/kernel/src/library/follows.ts",
         "services/kernel/src/library/follow-discovery.ts",
         "services/kernel/src/library/index.ts",
@@ -1422,7 +1425,6 @@
         "services/kernel/src/library/continue-routes.ts",
         "services/kernel/src/library/copy-archive-routes.ts",
         "services/kernel/src/library/diary-routes.ts",
-        "services/kernel/src/library/followed-accounts.ts",
         "services/kernel/src/library/geo-subscription-routes.ts",
         "services/kernel/src/library/label-routes.ts",
         "services/kernel/src/library/library-archive-collection-recovery-routes.ts",
@@ -2067,6 +2069,7 @@
       "owner": "messaging",
       "paths": ["services/kernel/src/messaging/**", "services/kernel/db/messaging/**"],
       "publicEntries": [
+        "services/kernel/src/messaging/presence.ts",
         "services/kernel/src/messaging/contract.ts",
         "services/kernel/src/messaging/delivery-cursor.ts",
         "services/kernel/src/messaging/delivery-poll.ts",
@@ -2077,6 +2080,36 @@
       "allowedDependencies": ["kernel-route-contract"],
       "capabilities": ["site-messaging"],
       "postgresPaths": ["services/kernel/src/messaging/**"]
+    },
+    {
+      "id": "kernel-presence",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": [
+        "services/kernel/src/presence/**"
+      ],
+      "publicEntries": [
+        "services/kernel/src/presence/authority.ts",
+        "services/kernel/src/presence/ports.ts",
+        "services/kernel/src/presence/runtime.ts",
+        "services/kernel/src/presence/service.ts",
+        "services/kernel/src/presence/store.ts",
+        "services/kernel/src/presence/stream.ts"
+      ],
+      "allowedDependencies": [
+        "kernel-access",
+        "kernel-community",
+        "kernel-content",
+        "kernel-library",
+        "kernel-messaging",
+        "kernel-platform",
+        "kernel-problem",
+        "operations-resource"
+      ],
+      "capabilities": [],
+      "postgresPaths": [
+        "services/kernel/src/presence/**"
+      ]
     },
     {
       "id": "kernel-problem",
@@ -2129,6 +2162,7 @@
         "services/kernel/db/schema.sql"
       ],
       "excludes": [
+        "services/kernel/src/http/presence.ts",
         "services/kernel/src/http/strict-json.ts",
         "services/kernel/src/work/contract/**",
         "services/kernel/src/work/core/**",
@@ -2325,6 +2359,7 @@
       "kind": "composition root",
       "owner": "platform",
       "paths": [
+        "services/kernel/src/http/presence.ts",
         "services/kernel/src/server.ts",
         "services/kernel/src/server-host.ts",
         "services/kernel/src/worker.ts",
@@ -2343,6 +2378,8 @@
       ],
       "publicEntries": [],
       "allowedDependencies": [
+        "kernel-presence",
+        "operations-resource",
         "kernel-inference-provider",
         "auth-contract",
         "definitions",
@@ -3303,6 +3340,7 @@
         "apps/web/src/features/pages/agent-reader.tsx"
       ],
       "publicEntries": [
+        "apps/web/src/accounts/presence.tsx",
         "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
         "apps/web/src/accounts/resource-access/visits.ts",
@@ -3328,6 +3366,7 @@
         "apps/web/src/account-verification/public-claims.tsx"
       ],
       "allowedDependencies": [
+        "web-presence",
         "auth-contract",
         "browser-reader-lifetime",
         "client",
@@ -3501,6 +3540,7 @@
         "apps/web/src/settings/settings-page.tsx"
       ],
       "allowedDependencies": [
+        "web-presence",
         "auth-contract",
         "client",
         "composition",
@@ -3829,6 +3869,7 @@
         "apps/web/src/threads/thread-page-view.tsx"
       ],
       "allowedDependencies": [
+        "web-presence",
         "auth-contract",
         "document-schema",
         "filter",
@@ -4302,6 +4343,7 @@
       "paths": ["apps/web/src/routes/**"],
       "publicEntries": [],
       "allowedDependencies": [
+        "web-presence",
         "browser-reader-lifetime",
         "composition",
         "definitions",
@@ -4357,11 +4399,38 @@
       "capabilities": []
     },
     {
+      "id": "web-presence",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": [
+        "apps/web/src/presence/index.ts",
+        "apps/web/src/presence/client.ts",
+        "apps/web/src/presence/provider.tsx",
+        "apps/web/src/presence/transport.ts",
+        "apps/web/src/presence/indicators.tsx"
+      ],
+      "publicEntries": [
+        "apps/web/src/presence/index.ts",
+        "apps/web/src/presence/indicators.tsx"
+      ],
+      "allowedDependencies": [
+        "operations-resource",
+        "ui",
+        "web-localization"
+      ],
+      "capabilities": []
+    },
+    {
       "id": "web-app",
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["apps/web/src/**"],
       "excludes": [
+        "apps/web/src/presence/index.ts",
+        "apps/web/src/presence/client.ts",
+        "apps/web/src/presence/provider.tsx",
+        "apps/web/src/presence/transport.ts",
+        "apps/web/src/presence/indicators.tsx",
         "apps/web/src/openings/**",
         "apps/web/src/openings-studio/**",
         "apps/web/src/content-editions/contract.ts",
@@ -4806,6 +4875,7 @@
         "apps/web/src/studio/video/visit.tsx"
       ],
       "allowedDependencies": [
+        "web-presence",
         "account-sync",
         "auth-contract",
         "benchmark-reports",
@@ -5249,6 +5319,8 @@
       "kind": "contract",
       "owner": "platform",
       "paths": [
+        "packages/operations/src/presence.ts",
+        "packages/operations/src/presence-policy.ts",
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/music.ts",
@@ -5275,6 +5347,8 @@
         "packages/operations/src/fic-post.ts"
       ],
       "publicEntries": [
+        "@rezics/operations/presence",
+        "@rezics/operations/presence-policy",
         "@rezics/operations/inference",
         "@rezics/operations/reading-choice",
         "@rezics/operations/music",
@@ -5329,6 +5403,8 @@
       "owner": "performance",
       "paths": ["packages/operations/src/**"],
       "excludes": [
+        "packages/operations/src/presence.ts",
+        "packages/operations/src/presence-policy.ts",
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/music.ts",

@@ -7,6 +7,8 @@
     ".": "./src/index.ts",
     "./music": "./src/music.ts",
     "./protocol": "./src/protocol.ts",
+    "./presence-policy": "./src/presence-policy.ts",
+    "./presence": "./src/presence.ts",
     "./inference": "./src/inference.ts",
     "./subject-choice": "./src/subject-choice.ts",
     "./reading-choice": "./src/reading-choice.ts",
