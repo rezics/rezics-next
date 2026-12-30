@@ -1,9 +1,7 @@
-import { securityActivityKinds } from '@rezics/auth-contract';
-import { useMemo } from 'react';
-import type { ActivityReview, ActivitySource } from '../../../activity-read';
-import { SecurityActivity } from '../../../activity-view';
-import { AuthShell } from '../../../frame';
+import type { ActivitySource } from '../../../activity-read';
 import { storyAccount } from '../../support/auth-story';
+import { appDecorator } from '../connected-applications/app-journey';
+import { ActivityExample } from './activity-example';
 
 export default {
   title: 'Account/Security/Recent Security Activity',
@@ -11,42 +9,14 @@ export default {
   parameters: { docs: { story: { inline: false } } },
 };
 
-function ActivityExample({ source }: { source: ActivitySource }) {
-  const visit = useMemo(() => {
-    let reviewed = false;
-    const load: ActivitySource = async (signal) => {
-      const page = await source(signal);
-      return page.kind === 'ready' && reviewed ? { ...page, unreviewed: false } : page;
-    };
-    const review: ActivityReview = async () => {
-      reviewed = true;
-      return 'reviewed';
-    };
-    return { source: load, review };
-  }, [source]);
-  return <SecurityActivity {...visit} />;
-}
-
 function example(source: ActivitySource) {
-  return {
-    render: () => (
-      <AuthShell>
-        <ActivityExample source={source} />
-      </AuthShell>
-    ),
-  };
+  return { render: () => <ActivityExample source={source} /> };
 }
 
-export const SeveralDays = example(async () => ({
-  kind: 'ready',
-  accountId: storyAccount,
-  revision: 'a9ee8240-dfa8-4d41-869b-cb7748bc6159',
-  unreviewed: true,
-  events: securityActivityKinds.map((kind, index) => ({
-    kind,
-    at: new Date(Date.UTC(2026, 10, 15 - Math.floor(index / 4), 16, 55 - index)).toISOString(),
-  })),
-}));
+export const SeveralDays = {
+  decorators: [appDecorator('/activity')],
+  render: () => <ActivityExample />,
+};
 export const Empty = example(async () => ({
   kind: 'ready',
   accountId: storyAccount,
