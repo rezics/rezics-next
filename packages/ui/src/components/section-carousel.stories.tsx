@@ -1,14 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
 import { useId } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CoverCard } from './cover-card.tsx';
 import { SectionCarousel, type SectionCarouselProps } from './section-carousel.tsx';
 
 const books = [
-  { id: 'little-prince', title: 'The Little Prince', creator: 'Antoine de Saint-Exupéry' },
-  { id: 'earthsea', title: 'A Wizard of Earthsea', creator: 'Ursula K. Le Guin' },
-  { id: 'wind-in-the-willows', title: 'The Wind in the Willows', creator: 'Kenneth Grahame' },
-  { id: 'secret-garden', title: 'The Secret Garden', creator: 'Frances Hodgson Burnett' },
+  { id: 'little-prince', art: 'moon', title: 'The Little Prince', creator: 'Antoine de Saint-Exupéry' },
+  { id: 'earthsea', art: 'coast', title: 'A Wizard of Earthsea', creator: 'Ursula K. Le Guin' },
+  { id: 'wind-in-the-willows', art: 'bridge', title: 'The Wind in the Willows', creator: 'Kenneth Grahame' },
+  { id: 'secret-garden', art: 'garden', title: 'The Secret Garden', creator: 'Frances Hodgson Burnett' },
 ];
 type Book = (typeof books)[number];
 
@@ -27,7 +28,7 @@ const loadPage: SectionCarouselProps<Book>['loadPage'] = async (cursor, { signal
   return { items: books.slice(initialPage.items.length, initialPage.items.length + limit), nextCursor: null };
 };
 
-function Shelf() {
+function Shelf({ mode }: { mode: unknown }) {
   const id = useId();
   const bookAnchor = (book: Book) => `${id}-${book.id}`;
   return (
@@ -45,7 +46,7 @@ function Shelf() {
             title={book.title}
             secondary={book.creator}
             href={`#${bookAnchor(book)}`}
-            cover={{ subject: { ...book, types: ['schema:Book'] }, cover: null, src: () => '' }}
+            cover={{ subject: { ...book, types: ['schema:Book'] }, ...storyCover(book.art, mode) }}
           />
         )}
       />
@@ -76,11 +77,11 @@ const meta = {
     docs: {
       description: {
         component:
-          'A horizontal shelf with automatic continuation. Reaching the last visible card requests the next fixture page. The final card links to the full shelf. Browse the Cover Card Work Shelf story for the fixed-window and explicit-continuation presentation used by Continue Reading and Realm Publications.',
+          'A horizontal shelf with automatic continuation and illustrative cover designs. Reaching the last visible card requests the next fixture page. The final card links to the full shelf. Browse the Cover Card Work Shelf story for the fixed-window and explicit-continuation presentation used by Continue Reading and Realm Publications.',
       },
     },
   },
-  render: () => <Shelf />,
+  render: (_, { globals }) => <Shelf mode={globals.media} />,
 } satisfies Meta<SectionCarouselProps<Book>>;
 export default meta;
 type Story = StoryObj;

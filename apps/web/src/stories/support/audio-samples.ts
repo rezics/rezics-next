@@ -2,6 +2,7 @@
 export const audioSamples = [
   {
     title: 'Tropical birds and insects',
+    license: 'CC0-1.0',
     attribution: 'myrinvp',
     source: 'https://freesound.org/people/myrinvp/sounds/423711/',
     url: 'https://cdn.freesound.org/previews/423/423711_1451873-lq.mp3',
@@ -11,6 +12,7 @@ export const audioSamples = [
   },
   {
     title: 'Beach waves in Jersey',
+    license: 'CC0-1.0',
     attribution: '3bagbrew',
     source: 'https://freesound.org/people/3bagbrew/sounds/59564/',
     url: 'https://cdn.freesound.org/previews/59/59564_571436-lq.mp3',

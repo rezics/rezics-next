@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { draftAssetIntake } from '@rezics/distribution/intake';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import foxUrl from './Fox.glb?url';
 import { lanternIllustration } from './local-illustration';
 import { linkedLantern, localLantern } from './local-lantern';
 import { incompleteModel, localModels, repeatedModel } from './local-models';
@@ -26,9 +27,30 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const InspectModel: Story = {
-  name: 'Inspect a local glTF lighthouse',
+  name: 'Inspect a fox rig and its three animation clips',
   render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=model" />,
-  play: ({ canvasElement }) => chooseFiles(canvasElement, localModels()[0]),
+  parameters: {
+    docs: {
+      description: {
+        story: `Start with Run paused in side view. Compare Walk and Survey, then turn on the skeleton and scrub to inspect the joints.
+
+[Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/Fox)
+is an unmodified, self-contained GLB. Model by PixelMannen (2014, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+Rig and animation © 2014 tomkranis, glTF conversion © 2017 @AsoboStudio and @scurest
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).`,
+      },
+    },
+  },
+  play: async ({ canvasElement, canvas, abortSignal }) => {
+    const response = await fetch(foxUrl, { signal: abortSignal });
+    if (!response.ok) throw new Error(`Fox.glb returned HTTP ${response.status}`);
+    await chooseFiles(canvasElement, new File([await response.blob()], 'Fox.glb', { type: 'model/gltf-binary' }));
+    await canvas.findByText(m.asset_model_scene_counts(), {}, { timeout: 15_000 });
+    if (canvas.queryByText(m.asset_model_graphics())) return;
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_model_side() }));
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.asset_model_clips() }), /Run$/);
+    canvas.getByLabelText(m.asset_model_view(), { selector: 'canvas' }).scrollIntoView({ block: 'center' });
+  },
 };
 
 export const CompareModels: Story = {

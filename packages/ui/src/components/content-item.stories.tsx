@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
@@ -200,8 +201,7 @@ function Example({ title }: { title: string }) {
                   size="fill"
                   decorative
                   subject={{ id: 'stars', title, types: ['schema:Book'] }}
-                  cover={null}
-                  src={() => ''}
+                  {...storyCover('fireworks')}
                 />
               </a>
               <Button
@@ -319,7 +319,7 @@ function Example({ title }: { title: string }) {
         />
         <ShelfListRow
           href="/works/book"
-          cover={{ subject, cover: null, src: () => '' }}
+          cover={{ subject, ...storyCover('road') }}
           title={bookTitle}
           meta={
             <>

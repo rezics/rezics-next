@@ -1,3 +1,4 @@
+import { archiveCover } from '../../../../../fixtures/storybook/artwork';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import {
@@ -67,7 +68,7 @@ function searchHit(index: number): DiscoveryHit {
         type: 'schema:Book',
         types: ['schema:Book', 'schema:CreativeWork'],
         label: { value: title, language: 'en' },
-        cover: null,
+        cover: archiveCover(index),
         creativeWork: true,
       },
     },

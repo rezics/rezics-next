@@ -1,5 +1,5 @@
+import { artwork } from '../../../../fixtures/storybook/artwork.ts';
 import type { MediaSrc, MediaSummary } from '../components/media-image-sources.ts';
-import type { CoverSummary } from '../components/cover-model.ts';
 
 // Two 30×45 gradients, encoded once with sharp, so stories load real AVIF and WebP bytes without a network.
 const avif =
@@ -26,15 +26,6 @@ export const summary = (media: string, overrides: Partial<MediaSummary> = {}): M
   ...overrides,
 });
 
-/** The same builder in the argument order `Cover` calls it with. */
-export const coverSrc = (media: string, format: 'avif' | 'webp', width: number) => fixtureSrc({ media, format, width });
-
-/** A cover summary as `Cover` takes it: the media summary with its ThumbHash, crop point and credit. */
-export const coverSummary = (media: string, overrides: Partial<CoverSummary> = {}): CoverSummary => ({
-  ...summary(media),
-  variants: [...summary(media).variants],
-  placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#5a4632' },
-  focalPoint: null,
-  credit: null,
-  ...overrides,
-});
+/** A picker or list uses one resolver for several different pinned images. */
+const sources = new Map(Object.values(artwork).map(({ id, src }) => [id, src]));
+export const coverSrc = (media: string) => sources.get(media) ?? '';

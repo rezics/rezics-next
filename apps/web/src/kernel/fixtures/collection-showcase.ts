@@ -1,3 +1,4 @@
+import { archiveCover, illustratedCover } from '../../../../../fixtures/storybook/artwork';
 import type { SubjectRead } from '@rezics/client';
 import type { CollectionMember } from '../../library/reads';
 import definitions from '../recorded/definitions-release.json';
@@ -75,7 +76,7 @@ export const reviewBooks: ReviewItem[] = [
       year: 2018,
       words: 64200,
       genre: reviewGenres[2],
-      art: 102,
+      cover: illustratedCover('garden'),
       color: '#304e39',
     },
   ),
@@ -103,7 +104,7 @@ export const reviewBooks: ReviewItem[] = [
       year: 2016,
       words: 80100,
       genre: reviewGenres[0],
-      art: 104,
+      cover: illustratedCover('lamp'),
       color: '#934d37',
     },
   ),
@@ -175,7 +176,7 @@ export const reviewMedia: ReviewItem[] = [
     11,
     'Tidebound: The Cartographer’s Journey',
     'A quiet exploration game about charting unfamiliar islands and finding a safe route through the tides.',
-    { type: 'schema:VideoGame', year: 2022, genre: reviewGenres[1], art: 111, color: '#243f64' },
+    { type: 'schema:VideoGame', year: 2022, genre: reviewGenres[1], cover: illustratedCover('wave'), color: '#243f64' },
   ),
   item(
     12,
@@ -193,7 +194,7 @@ export const reviewMedia: ReviewItem[] = [
       creatorProperty: 'schema:director',
       year: 2023,
       genre: reviewGenres[2],
-      art: 113,
+      cover: illustratedCover('fireworks'),
       color: '#52456d',
     },
   ),
@@ -243,9 +244,10 @@ const archiveTitles = [
 
 /** The paging scenario can reconstruct any result or destination without retaining previous windows. */
 export function reviewArchiveBook(index: number): ReviewItem {
-  const example = reviewBooks[index % reviewBooks.length]!;
+  const { art, cover, ...example } = reviewBooks[index % reviewBooks.length]!;
   return {
     ...example,
+    cover: art || cover ? archiveCover(index) : null,
     id: reviewId(firstArchiveId + index),
     labels: { en: `${archiveTitles[index % archiveTitles.length]} — ${index + 1}` },
     description: index % 5 === 0 || example.year === undefined ? '' : example.description,
@@ -262,15 +264,11 @@ export function reviewArchiveBookById(id: string) {
 
 const coverThumbhashes: Record<number, string> = {
   '101': 'DrcBDQAH2Ih2SbdYqIqWaAeHg3A4',
-  '102': 'EMgBBQAHmIaGSKeIiIlHWAeHdHBI',
   '103': 'EgcGDQIGWmSoCLrUWlRZ2QZkYEAG',
-  '104': 'mYkGBQAIx4Z4J8eoaIpWePh5jq/X',
   '105': 'maYFFQIIp3aHGceoeIdY1wh2gWAX',
   '106': 'E/gFDQIH2Id4J9eIaHlmiAiHcXAn',
   '107': '1kcCBQAHeIZ2KYd4mIg5eAiFc8+I',
-  '111': 'kcYBDQAH2IiGSbdYqImGWAeIdHBH',
   '112': 'FDkCBQAHiIaGSJeIiIlHWAd6g/+H',
-  '113': 'GBcGFQAH2IeIJ8eIaIlmiAd3coAn',
   '114': 'm9gFDQIIl3aHGceoeIdY1wh3gXAX',
 };
 

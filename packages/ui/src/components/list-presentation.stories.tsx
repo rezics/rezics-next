@@ -1,50 +1,28 @@
+import { storyCover } from '../../../../scripts/storybook/media.ts';
+import { coverSrc } from '../stories/media-fixtures.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useState, type ReactNode } from 'react';
-import { expect, screen, userEvent, within } from 'storybook/test';
-import { fallbackListPresentation, type CoverSubject, type CoverSummary } from './cover.tsx';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { fallbackListPresentation, type CoverSubject } from './cover.tsx';
 import { CoverCard, CoverGrid } from './cover-card.tsx';
 import { MemberListRow, MemberReadingDetail, MemberReadingItem } from './list-presentation.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { settled, withSurface } from '../stories/support.tsx';
 import { waitForFocus } from '../test/focus.ts';
 
-const book: CoverSubject = { id: 'list-book', title: 'The Little Prince', types: ['schema:Book'] };
-const movie: CoverSubject = { id: 'list-movie', title: 'The Red Turtle', types: ['schema:Movie'] };
-const anime: CoverSubject = { id: 'list-anime', title: 'My Neighbor Totoro', types: ['rezics:AnimeRelease'] };
-const music: CoverSubject = { id: 'list-music', title: 'Kind of Blue', types: ['schema:MusicAlbum'] };
-const recipe: CoverSubject = { id: 'list-recipe', title: 'Miso soup', types: ['schema:Recipe'] };
-const person: CoverSubject = { id: 'list-person', title: 'A performer', types: ['schema:Person'] };
+const book: CoverSubject = { id: 'moon', title: 'The Moon over Port Meridian', types: ['schema:Book'] };
+const movie: CoverSubject = { id: 'mountains', title: 'October in the White Mountains', types: ['schema:Movie'] };
+const anime: CoverSubject = { id: 'wave', title: 'Beneath the Wave', types: ['rezics:AnimeRelease'] };
+const music: CoverSubject = { id: 'square', title: 'Miniatures', types: ['schema:MusicAlbum'] };
+const recipe: CoverSubject = { id: 'dragon', title: 'Plums preserved in a ceramic jar', types: ['schema:Recipe'] };
+const person: CoverSubject = { id: 'portrait', title: 'The Painter', types: ['schema:Person'] };
 const organization: CoverSubject = { id: 'list-organization', title: 'A studio', types: ['schema:Organization'] };
 const unknown: CoverSubject = { id: 'list-unknown', title: 'Unclassified work', types: ['type:NotReleased'] };
-
-function summary(subject: CoverSubject, aspect: 'portrait' | 'landscape' | 'square', withheld = false): CoverSummary {
-  const [width, height] = aspect === 'portrait' ? [900, 1200] : aspect === 'landscape' ? [1600, 900] : [1000, 1000];
-  return {
-    media: subject.id,
-    width,
-    height,
-    placeholder: { thumbhash: '', color: '#465c72' },
-    variants: [{ format: 'webp', width: 640 }],
-    focalPoint: null,
-    credit: null,
-    ...(withheld ? { withheld: 'suitability' as const } : {}),
-  };
-}
-
-function imageSource(media: string) {
-  const shape: [number, number] = media.includes('music')
-    ? [1000, 1000]
-    : media.includes('movie') || media.includes('anime') || media.includes('recipe')
-      ? [1600, 900]
-      : [900, 1200];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${shape[0]} ${shape[1]}"><rect width="${shape[0]}" height="${shape[1]}" fill="#465c72"/><circle cx="${shape[0] * 0.68}" cy="${shape[1] * 0.34}" r="${Math.min(...shape) * 0.2}" fill="#d5c39c"/><path d="M0 ${shape[1] * 0.8} Q ${shape[0] * 0.45} ${shape[1] * 0.58} ${shape[0]} ${shape[1] * 0.82} V ${shape[1]} H0Z" fill="#243947"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
 
 const meta = {
   title: 'Data Display/List Presentation',
   component: MemberListRow,
-  args: { href: '/book', subject: book, cover: null, src: imageSource, title: book.title },
+  args: { href: '/book', subject: book, cover: null, src: coverSrc, title: book.title },
   decorators: [withSurface],
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof MemberListRow>;
@@ -53,22 +31,21 @@ type Story = StoryObj<typeof meta>;
 
 function Row({
   subject,
-  aspect,
   withheld = false,
   children,
 }: {
   subject: CoverSubject;
-  aspect: 'portrait' | 'landscape' | 'square';
   withheld?: boolean;
   children?: ReactNode;
 }) {
   const listPresentation = fallbackListPresentation(subject.types);
+  const { cover } = storyCover(subject.id);
   return (
     <MemberListRow
       href={`/${subject.id}`}
       subject={subject}
-      cover={summary(subject, aspect, withheld)}
-      src={imageSource}
+      cover={withheld ? { ...cover, withheld: 'suitability' } : cover}
+      src={coverSrc}
       title={subject.title}
       {...(listPresentation ? { listPresentation } : {})}
     >
@@ -80,7 +57,7 @@ function Row({
 export const Book: Story = {
   render: () => (
     <ul className="max-w-3xl">
-      <Row subject={book} aspect="portrait">
+      <Row subject={book}>
         <p className="text-sm text-muted-foreground">book</p>
       </Row>
     </ul>
@@ -97,7 +74,7 @@ export const Video: Story = {
   name: 'Film',
   render: () => (
     <ul className="max-w-3xl">
-      <Row subject={movie} aspect="landscape">
+      <Row subject={movie}>
         <p className="text-sm text-muted-foreground">film</p>
       </Row>
     </ul>
@@ -107,7 +84,7 @@ export const Video: Story = {
 export const Anime: Story = {
   render: () => (
     <ul className="max-w-3xl">
-      <Row subject={anime} aspect="landscape">
+      <Row subject={anime}>
         <p className="text-sm text-muted-foreground">Anime release</p>
       </Row>
     </ul>
@@ -117,7 +94,7 @@ export const Anime: Story = {
 export const Music: Story = {
   render: () => (
     <ul className="max-w-3xl">
-      <Row subject={music} aspect="square">
+      <Row subject={music}>
         <p className="text-sm text-muted-foreground">album</p>
       </Row>
     </ul>
@@ -127,30 +104,30 @@ export const Music: Story = {
 export const Recipe: Story = {
   render: () => (
     <ul className="max-w-3xl">
-      <Row subject={recipe} aspect="landscape">
+      <Row subject={recipe}>
         <p className="text-sm text-muted-foreground">recipe</p>
       </Row>
     </ul>
   ),
 };
 
-const mixedSubjects = [
-  { subject: book, aspect: 'portrait', label: 'book' },
-  { subject: movie, aspect: 'landscape', label: 'film' },
-  { subject: anime, aspect: 'landscape', label: 'Anime release' },
-  { subject: music, aspect: 'square', label: 'album' },
-  { subject: person, aspect: 'portrait', label: 'person' },
-  { subject: organization, aspect: null, label: 'organization' },
-  { subject: recipe, aspect: 'landscape', label: 'recipe' },
-  { subject: unknown, aspect: null, label: 'Type unavailable' },
-] as const;
+const mixedSubjects: { subject: CoverSubject; label: string; missing?: boolean }[] = [
+  { subject: book, label: 'book' },
+  { subject: movie, label: 'film' },
+  { subject: anime, label: 'Anime release' },
+  { subject: music, label: 'album' },
+  { subject: person, label: 'person' },
+  { subject: organization, missing: true, label: 'organization' },
+  { subject: recipe, label: 'recipe' },
+  { subject: unknown, missing: true, label: 'Type unavailable' },
+];
 const mixedRatio = '5:7' as const;
 
 export const Mixed: Story = {
   name: 'Mixed cards',
   render: () => (
     <CoverGrid ratio={mixedRatio}>
-      {mixedSubjects.map(({ subject, aspect, label }, index) => (
+      {mixedSubjects.map(({ subject, label, missing }, index) => (
         <CoverCard
           key={subject.id}
           href={`/${subject.id}`}
@@ -158,8 +135,8 @@ export const Mixed: Story = {
           secondary={label}
           cover={{
             subject,
-            cover: aspect ? summary(subject, aspect) : null,
-            src: imageSource,
+            cover: missing ? null : storyCover(subject.id).cover,
+            src: coverSrc,
           }}
           {...(index === 0
             ? { menuEntries: [{ type: 'item' as const, label: 'Inspect menu', onSelect: () => {} }] }
@@ -172,13 +149,14 @@ export const Mixed: Story = {
     const cards = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="cover-card"]')];
     const ratios = cards.map((card) => card.querySelector('[data-slot="cover"]')?.getAttribute('data-ratio'));
     await expect(ratios).toEqual(mixedSubjects.map(() => '5:7'));
-    for (const index of [1, 2, 3, 6]) {
+    for (const index of [1, 2, 3]) {
       await expect(cards[index]!.querySelector('[data-slot="cover"]')).toHaveAttribute('data-fit', 'contain');
       await expect(cards[index]!.querySelector('img')).toHaveClass('object-contain');
     }
+    await expect(cards[6]!.querySelector('[data-slot="cover"]')).toHaveAttribute('data-fit', 'cover');
     await expect(cards[5]!.querySelector('[data-slot="cover"]')).toHaveAttribute('data-state', 'placeholder');
 
-    const trigger = within(cards[0]!).getByRole('button', { name: 'More actions for The Little Prince' });
+    const trigger = within(cards[0]!).getByRole('button', { name: `More actions for ${book.title}` });
     await userEvent.click(trigger);
     const dialog = screen.queryByRole('dialog');
     if (dialog) {
@@ -197,7 +175,7 @@ export const Mixed: Story = {
 export const MissingImage: Story = {
   render: () => (
     <ul className="max-w-3xl">
-      <MemberListRow href="/missing" subject={book} cover={null} src={imageSource} title={book.title}>
+      <MemberListRow href="/missing" subject={book} cover={null} src={coverSrc} title={book.title}>
         <p className="text-sm text-muted-foreground">book</p>
       </MemberListRow>
     </ul>
@@ -208,7 +186,7 @@ export const Withheld: Story = {
   name: 'Suitability withheld',
   render: () => (
     <ul className="max-w-3xl">
-      <Row subject={anime} aspect="landscape" withheld>
+      <Row subject={anime} withheld>
         <p className="text-sm text-muted-foreground">Anime release</p>
       </Row>
     </ul>
@@ -219,7 +197,7 @@ export const Withheld: Story = {
     await expect(frame).toHaveAttribute('data-state', 'withheld');
     await expect(canvasElement.querySelector('img')).toBeNull();
     await userEvent.click(button);
-    await expect(frame).toHaveAttribute('data-state', 'loaded');
+    await waitFor(() => expect(frame).toHaveAttribute('data-state', 'loaded'));
   },
 };
 
@@ -230,7 +208,7 @@ export const KeyFacts: Story = {
         href="/book"
         subject={book}
         cover={null}
-        src={imageSource}
+        src={coverSrc}
         title={book.title}
         listPresentation={{ imageAspect: 'portrait', keyFacts: ['schema:genre'] }}
       >
@@ -248,8 +226,8 @@ export const IntegratedMember: Story = {
       <MemberListRow
         href="/book"
         subject={book}
-        cover={summary(book, 'landscape')}
-        src={imageSource}
+        cover={storyCover(book.id).cover}
+        src={coverSrc}
         title={book.title}
         titleLang="en"
         listPresentation={{ imageAspect: 'landscape', keyFacts: ['schema:genre'] }}
@@ -280,7 +258,7 @@ const readingExamples = [
     id: 'covered-occurrence',
     subject: book,
     title: book.title,
-    cover: summary(book, 'portrait'),
+    cover: storyCover(book.id).cover,
     metadata: 'A supplied fact in the covered tile.',
     note: 'A long supplied note. ' + 'The full occurrence remains in the reading sequence. '.repeat(16).trim(),
   },
@@ -312,7 +290,7 @@ function CollectionReadingExample({ layout }: { layout: 'list' | 'grid' }) {
       {...(member.subject
         ? {
             href: `/subjects/${member.subject.id}`,
-            cover: { subject: member.subject, cover: member.cover, src: imageSource },
+            cover: { subject: member.subject, cover: member.cover, src: coverSrc },
           }
         : {})}
       title={member.title}
@@ -456,7 +434,7 @@ export const CollectionReadingList: Story = {
 export const UnknownType: Story = {
   render: () => (
     <ul className="max-w-3xl">
-      <MemberListRow href="/unknown" subject={unknown} cover={null} src={imageSource} title={unknown.title}>
+      <MemberListRow href="/unknown" subject={unknown} cover={null} src={coverSrc} title={unknown.title}>
         <p className="text-sm text-muted-foreground">Type unavailable</p>
       </MemberListRow>
     </ul>

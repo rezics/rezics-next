@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
 import { useState } from 'react';
 import { expect, fireEvent, screen, userEvent, waitFor, within } from 'storybook/test';
 import { withSurface } from '../stories/support.tsx';
@@ -221,7 +222,7 @@ function ConnectedShelfJourney() {
       id: 'book',
       href: '/book',
       title: subject.title,
-      cover: { subject, cover: null, src: () => '' },
+      cover: { subject, ...storyCover('fireworks') },
       creator: 'A. Author',
       type: 'Book',
       status: <button type="button">Reading</button>,
@@ -771,7 +772,7 @@ function Example() {
           id: 'book',
           href: '#book',
           title: subject.title,
-          cover: { subject, cover: null, src: () => '' },
+          cover: { subject, ...storyCover('fireworks') },
           creator: 'A. Author',
           type: 'Book',
           status: 'Reading',
