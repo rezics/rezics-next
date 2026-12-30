@@ -20,12 +20,12 @@ import { createAuthHistoryProofBindings } from '../../src/access/shared-history-
 import { configureReceiptKeys, readReceiptKeyRing } from '../../src/command/receipt-key.ts';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { initializeEventTypes } from '../../src/events/catalogue.ts';
 import { installHistoryRegistry } from '../../src/history/adapters/installed.ts';
 import { createCollectionKindConsentReceiver } from '../../src/library/collection-kind-consent.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
+import { connect, input } from './connection.ts';
 import { capture } from './capture.ts';
 import { openEvidence, readPublicKey, requireEvidence, type RecoveryEvidence } from './evidence.ts';
 import { receivingPorts, restoreParticipants } from './participants.ts';
@@ -34,29 +34,8 @@ import { verifyVaultRevocation } from './revocation.ts';
 type Operator = Awaited<ReturnType<typeof openAuthRestoreOperator>>;
 type Checkpoint = Awaited<ReturnType<Operator['checkpoint']>>;
 type Stores = { auth: Pool; tail: Pool; main: Pool; platform: Pool };
+type Cleanup = { work?: WorkClient; platform?: WorkClient; operator?: Operator };
 type Operation = 'replay' | 'admit' | 'rehearse' | 'prove';
-
-function input(key: string) {
-  const value = process.env[key];
-  requireEvidence(value);
-  return value;
-}
-
-function connect(key: string, readonly = false) {
-  const url = new URL(input(key));
-  requireEvidence(
-    (url.protocol === 'postgresql:' || url.protocol === 'postgres:') &&
-      url.pathname.length > 1 &&
-      (url.hostname || url.searchParams.get('host')) &&
-      !url.searchParams.has('options'),
-  );
-  url.searchParams.set(
-    'options',
-    '-c timezone=UTC -c datestyle=ISO,YMD -c statement_timeout=5000 -c lock_timeout=500 -c idle_in_transaction_session_timeout=5000' +
-      (readonly ? ' -c default_transaction_read_only=on' : ''),
-  );
-  return createPool(url.toString(), { max: 4, connectionTimeoutMillis: 3000 });
-}
 
 function report(state: string, row?: Checkpoint | null, reason?: string) {
   const detail = row && {
@@ -110,7 +89,7 @@ async function drive(
   stores: Stores,
   evidence: RecoveryEvidence,
   owner: Awaited<ReturnType<typeof preflight>>,
-  cleanup: { work?: WorkClient; operator?: Operator },
+  cleanup: Cleanup,
 ) {
   const { plan } = evidence;
   const { main, platform, auth } = stores;
@@ -132,6 +111,9 @@ async function drive(
     }
     await enableMainErasureReceiving(platform, Date.now() + 5000);
     cleanup.work = await createWorkClient(main.options.connectionString!, main, { preserveSchedules: true });
+    cleanup.platform = await createWorkClient(platform.options.connectionString!, platform, {
+      preserveSchedules: true,
+    });
   }
   const ports = createAuthHistoryProofBindings(platform, () => cleanup.operator?.producer);
   const participants = restoreParticipants(
@@ -139,9 +121,10 @@ async function drive(
     platform,
     evidence,
     ports,
-    cleanup.work
+    cleanup.work && cleanup.platform
       ? {
           client: cleanup.work,
+          platformClient: cleanup.platform,
           main: await installHistoryRegistry(main, 'main'),
           platform: await installHistoryRegistry(platform, 'platform'),
         }
@@ -288,7 +271,7 @@ export async function restore(args: string[]) {
     pools.add(pool);
     return pool;
   };
-  const cleanup: { work?: WorkClient; operator?: Operator } = {};
+  const cleanup: Cleanup = {};
   try {
     const main = open('RESTORE_MAIN_URL');
     const platform = open('RESTORE_PLATFORM_URL');
@@ -329,7 +312,7 @@ export async function restore(args: string[]) {
       await cleanup.operator?.stop();
     } finally {
       try {
-        await cleanup.work?.close();
+        await Promise.all([cleanup.work?.close(), cleanup.platform?.close()]);
       } finally {
         await Promise.all([...pools].map((pool) => pool.end()));
       }

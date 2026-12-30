@@ -194,8 +194,13 @@ and pending queues. No command starts a server, workflow executor, queue worker 
    to one store.
 4. The [participant scheduler](../../services/kernel/scripts/restore/participants.ts) rotates indexed owner
    keys and advances available native Access, Library, Commerce, Semantic, Search and History pages.
-   It installs each store's native History registry and schedules family enrollment, supported original
-   consumers and the separate History acknowledgement without starting an executor. It reads Main's
+   Only mutable replay opens one schedule-preserving work client per store. It installs each store's
+   native History registry and alternates the Platform erasure step with Main's due work, enrolling
+   families, advancing supported original consumers and checking the separate History acknowledgement.
+   For frozen collection cleanup supply the isolated worker's `RESTORE_ROUTE_KEY`, `RESTORE_SESSION_KEYS`,
+   `RESTORE_AUTH_ISSUER`, `RESTORE_AUTH_AUDIENCE` and `RESTORE_AUTH_JWKS_URL`. The worker loads only
+   these deployment settings and the receipt ring. Block production egress throughout recovery.
+   The scheduler reads Main's
    nine-owner evidence, including its effects frontier, late items, retentions and resolutions. It requires
    separate Platform Access, Auth and local History and re-locks native family coverage. Provide the signed
    participant record only after the owners confirm this image's custody.
