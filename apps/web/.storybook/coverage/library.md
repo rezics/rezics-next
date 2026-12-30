@@ -11,6 +11,7 @@ and byte-integrity evidence.
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/drive.tsx | Browse a project, a save or a package, then continue to the second page | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Browse |
+| apps/web/src/routes/drive.tsx | Select a range and change pages without carrying hidden targets into a batch | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#MultiSelect |
 | apps/web/src/routes/drive.tsx | Return from a long file name on page two without losing the selected row | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#ReturnToSecondPage |
 | apps/web/src/routes/drive.tsx | Separate owned storage from Wiki and Realm contributions and inspect a category warning | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Storage |
 | apps/web/src/routes/drive.tsx | Compare an account override with the default and inspect both ceilings before applying | administrator | apps/web/src/stories/library/private-data/drive.stories.tsx#AdminPolicy |

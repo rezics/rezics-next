@@ -14,6 +14,15 @@ narrow panels on desktop. Keep rows without a primary action and detail page con
 Prefer a larger vertical cover over denser rows. Covers are at least 72 px wide on a phone and 96 px from `sm` up,
 at the subject's own ratio. Grids of cover cards have their own layout.
 
+### Selecting rows
+
+Use [SelectableListRow](../src/components/selectable-list.tsx) from `@rezics/ui/selectable-list` for a list
+that switches from opening rows to acting on several of them. Pass the displayed IDs in order to
+`useListSelection` and share its result with `ListPageCheckbox` and each row. Remount the selection owner
+when changing page or query. Put independent controls in `actions`. A row's main button handles touch,
+keyboard and range selection. See the [page example](https://storybook.rezics.com/ui/?path=/story/data-display-selectable-list--page-selection)
+and [Drive](../../../apps/web/src/drive/files.tsx).
+
 ### Content items
 
 Import `ContentItem` and `ContentItemProps` from `@rezics/ui/content-item` for a shared content row. By default it renders an `li` inside a `ul` or `ol`. If the caller already

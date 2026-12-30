@@ -133954,34 +133954,62 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "base64": {
-                    "maxLength": 1398104,
-                    "minLength": 4,
-                    "type": "string"
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "base64": {
+                        "maxLength": 1398104,
+                        "minLength": 4,
+                        "type": "string"
+                      },
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "index": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "sha256": {
+                        "pattern": "^[0-9a-f]{64}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "index",
+                      "base64",
+                      "sha256"
+                    ],
+                    "type": "object"
                   },
-                  "id": {
-                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-                    "type": "string"
-                  },
-                  "index": {
-                    "maximum": 9007199254740991,
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "sha256": {
-                    "pattern": "^[0-9a-f]{64}$",
-                    "type": "string"
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "index": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "sourceVersionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "index",
+                      "sourceVersionId"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "id",
-                  "index",
-                  "base64",
-                  "sha256"
-                ],
-                "type": "object"
+                ]
               }
             }
           },
@@ -134059,7 +134087,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Verify and accept the next contiguous file chunk",
+        "summary": "Append uploaded bytes or copy a matching chunk of a readable owned version",
         "x-action": "drive:upload",
         "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
         "x-authority-resource-types": [
@@ -135879,6 +135907,12 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "direction": {
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  },
                   "parentId": {
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                     "type": [
@@ -135890,6 +135924,13 @@
                     "maxLength": 180,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "sort": {
+                    "enum": [
+                      "name",
+                      "modified",
+                      "size"
+                    ]
                   },
                   "trash": {
                     "type": "boolean"
@@ -136086,7 +136127,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Page a folder, search by name prefix or inspect recoverable trash",
+        "summary": "Page a sorted folder, a name prefix by name or trash by deletion time",
         "x-action": "drive:read",
         "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
         "x-authority-resource-types": [

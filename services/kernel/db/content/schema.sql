@@ -447,13 +447,15 @@ CREATE TABLE content.drive_node (
     revision bigint DEFAULT 1 NOT NULL,
     generation bigint DEFAULT 1 NOT NULL,
     head_id uuid,
+    head_bytes bigint DEFAULT 0 NOT NULL,
     transfer_id uuid,
     modified_at timestamp with time zone NOT NULL,
     trashed_at timestamp with time zone,
     CONSTRAINT drive_node_category_check CHECK ((category = ANY (ARRAY['game'::text, 'model'::text, 'package'::text, 'drive'::text]))),
     CONSTRAINT drive_node_check CHECK (((kind = 'file'::text) = (head_id IS NOT NULL))),
-    CONSTRAINT drive_node_check1 CHECK (((kind <> 'project'::text) OR ((parent_id IS NULL) AND (category <> 'drive'::text)))),
-    CONSTRAINT drive_node_check2 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT drive_node_check1 CHECK (((head_bytes >= 0) AND ((kind = 'file'::text) = (head_bytes > 0)))),
+    CONSTRAINT drive_node_check2 CHECK (((kind <> 'project'::text) OR ((parent_id IS NULL) AND (category <> 'drive'::text)))),
+    CONSTRAINT drive_node_check3 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
     CONSTRAINT drive_node_kind_check CHECK ((kind = ANY (ARRAY['folder'::text, 'file'::text, 'project'::text]))),
     CONSTRAINT drive_node_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 180)))
 );
@@ -474,6 +476,7 @@ CREATE VIEW content.drive_owned AS
     n.revision,
     n.generation,
     n.head_id,
+    n.head_bytes,
     n.transfer_id,
     n.modified_at,
     n.trashed_at,
@@ -692,14 +695,14 @@ BEGIN
   PERFORM content.drive_destination(p_owner,v.parent_id);
   project:=CASE WHEN v.resource_id<>v.file_id THEN v.resource_id END;
   IF v.replacing IS NULL THEN
-    INSERT INTO content.drive_node(id,route,workspace,parent_id,category,kind,name,head_id,modified_at)
-     VALUES(v.file_id,v.route,COALESCE(project,p_owner),v.parent_id,v.category,'file',v.name,v.id,p_at);
+    INSERT INTO content.drive_node(id,route,workspace,parent_id,category,kind,name,head_id,head_bytes,modified_at)
+     VALUES(v.file_id,v.route,COALESCE(project,p_owner),v.parent_id,v.category,'file',v.name,v.id,v.size_bytes,p_at);
   ELSE
     n:=content.drive_require(p_owner,v.file_id,v.replacing);
     IF n.trashed_at IS NOT NULL THEN RAISE EXCEPTION 'Trashed file' USING ERRCODE='RZ409'; END IF;
     SELECT id INTO same FROM content.drive_version
       WHERE file_id=v.file_id AND state='ready' AND sha256=v.sha256 AND size_bytes=v.size_bytes LIMIT 1;
-    UPDATE content.drive_node SET head_id=COALESCE(same,p_id),revision=revision+1,modified_at=p_at WHERE id=n.id;
+    UPDATE content.drive_node SET head_id=COALESCE(same,p_id),head_bytes=v.size_bytes,revision=revision+1,modified_at=p_at WHERE id=n.id;
   END IF;
   IF same IS NULL THEN
     UPDATE content.drive_version SET state='ready',owner_id=NULL,due=NULL WHERE id=p_id;
@@ -958,6 +961,9 @@ DECLARE
   lo uuid:=COALESCE((p_cursor->>'id')::uuid,'00000000-0000-0000-0000-000000000000');
   hi uuid:=COALESCE((p_cursor->>'id')::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff');
   folder uuid:=(p_data->>'parentId')::uuid; f uuid:=(p_data->>'fileId')::uuid;
+  descending_order boolean:=COALESCE(p_data->>'direction'='desc',false);
+  ordering text:=COALESCE(p_data->>'sort','name');
+  edge text:=p_cursor->>'key';
   q text:=lower(p_data->>'search'); queue text:=p_data->>'queue'; space uuid:=p_owner;
   scope text:=COALESCE(p_data#>>'{scope,ownerKind}','account');
   target uuid:=COALESCE((p_data#>>'{scope,ownerId}')::uuid,p_owner);
@@ -969,20 +975,73 @@ BEGIN
       IF NOT FOUND THEN RAISE EXCEPTION 'Unknown folder' USING ERRCODE='RZ404'; END IF;
     END IF;
     IF (p_data->>'trash')::boolean THEN
-      RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id)
-       FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NOT NULL
-         AND n.trashed_at>p_at-interval '30 days' AND n.id>lo ORDER BY n.id LIMIT 25;
+      IF descending_order THEN
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.trashed_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at>p_at-interval '30 days'
+            AND (n.trashed_at,n.id)<(COALESCE(edge::timestamptz,'infinity'),hi)
+          ORDER BY n.trashed_at DESC,n.id DESC LIMIT 25;
+      ELSE
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.trashed_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at>p_at-interval '30 days'
+            AND (n.trashed_at,n.id)>(COALESCE(edge::timestamptz,'-infinity'),lo)
+          ORDER BY n.trashed_at,n.id LIMIT 25;
+      END IF;
     ELSIF q IS NOT NULL THEN
-      RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'name',lower(n.name))
-       FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
-         AND (lower(n.name) COLLATE "C",n.id)>(COALESCE(p_cursor->>'name',q),lo)
-         AND lower(n.name) COLLATE "C" <= q||chr(1114111) AND starts_with(lower(n.name),q)
-       ORDER BY lower(n.name) COLLATE "C",n.id LIMIT 25;
+      IF descending_order THEN
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',lower(n.name) COLLATE "C")
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND lower(n.name) COLLATE "C" BETWEEN q AND q||chr(1114111) AND starts_with(lower(n.name),q)
+            AND (lower(n.name) COLLATE "C",n.id)<(COALESCE(edge,q||chr(1114111)),hi)
+          ORDER BY lower(n.name) COLLATE "C" DESC,n.id DESC LIMIT 25;
+      ELSE
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',lower(n.name) COLLATE "C")
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND lower(n.name) COLLATE "C" BETWEEN q AND q||chr(1114111) AND starts_with(lower(n.name),q)
+            AND (lower(n.name) COLLATE "C",n.id)>(COALESCE(edge,q),lo)
+          ORDER BY lower(n.name) COLLATE "C",n.id LIMIT 25;
+      END IF;
+    ELSIF ordering='modified' THEN
+      IF descending_order THEN
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.modified_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND COALESCE(n.parent_id,n.workspace)=COALESCE(folder,space)
+            AND (n.modified_at,n.id)<(COALESCE(edge::timestamptz,'infinity'),hi)
+          ORDER BY n.modified_at DESC,n.id DESC LIMIT 25;
+      ELSE
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.modified_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND COALESCE(n.parent_id,n.workspace)=COALESCE(folder,space)
+            AND (n.modified_at,n.id)>(COALESCE(edge::timestamptz,'-infinity'),lo)
+          ORDER BY n.modified_at,n.id LIMIT 25;
+      END IF;
+    ELSIF ordering='size' THEN
+      IF descending_order THEN
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.head_bytes)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND COALESCE(n.parent_id,n.workspace)=COALESCE(folder,space)
+            AND (n.head_bytes,n.id)<(COALESCE(edge::bigint,9223372036854775807),hi)
+          ORDER BY n.head_bytes DESC,n.id DESC LIMIT 25;
+      ELSE
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.head_bytes)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND COALESCE(n.parent_id,n.workspace)=COALESCE(folder,space)
+            AND (n.head_bytes,n.id)>(COALESCE(edge::bigint,-1),lo)
+          ORDER BY n.head_bytes,n.id LIMIT 25;
+      END IF;
     ELSE
-      RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id)
-       FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
-         AND ((folder IS NULL AND n.parent_id IS NULL) OR n.parent_id=folder)
-         AND n.id>lo ORDER BY n.id LIMIT 25;
+      IF descending_order THEN
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',lower(n.name) COLLATE "C",'file',n.kind='file')
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND COALESCE(n.parent_id,n.workspace)=COALESCE(folder,space)
+            AND ((n.kind='file'),lower(n.name) COLLATE "C",n.id)<(COALESCE((p_cursor->>'file')::boolean,true),COALESCE(edge,repeat(chr(1114111),541)),hi)
+          ORDER BY (n.kind='file') DESC,lower(n.name) COLLATE "C" DESC,n.id DESC LIMIT 25;
+      ELSE
+        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',lower(n.name) COLLATE "C",'file',n.kind='file')
+          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at IS NULL
+            AND COALESCE(n.parent_id,n.workspace)=COALESCE(folder,space)
+            AND ((n.kind='file'),lower(n.name) COLLATE "C",n.id)>(COALESCE((p_cursor->>'file')::boolean,false),COALESCE(edge,''),lo)
+          ORDER BY (n.kind='file'),lower(n.name) COLLATE "C",n.id LIMIT 25;
+      END IF;
     END IF;
   ELSIF p_op='versions' THEN
     IF NOT EXISTS (SELECT FROM content.drive_owned WHERE id=f AND owner_id=p_owner AND trashed_at IS NULL) THEN
@@ -12012,7 +12071,14 @@ CREATE INDEX drive_links_version ON content.drive_link USING btree (version_id, 
 -- Name: drive_listing; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX drive_listing ON content.drive_node USING btree (workspace, parent_id, id) WHERE (trashed_at IS NULL);
+CREATE INDEX drive_listing ON content.drive_node USING btree (workspace, COALESCE(parent_id, workspace), ((kind = 'file'::text)), lower(name) COLLATE "C", id) WHERE (trashed_at IS NULL);
+
+
+--
+-- Name: drive_modified; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX drive_modified ON content.drive_node USING btree (workspace, COALESCE(parent_id, workspace), modified_at, id) WHERE (trashed_at IS NULL);
 
 
 --
@@ -12072,10 +12138,17 @@ CREATE UNIQUE INDEX drive_sibling_name ON content.drive_node USING btree (worksp
 
 
 --
+-- Name: drive_size; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX drive_size ON content.drive_node USING btree (workspace, COALESCE(parent_id, workspace), head_bytes, id) WHERE (trashed_at IS NULL);
+
+
+--
 -- Name: drive_trash; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX drive_trash ON content.drive_node USING btree (workspace, id) WHERE (trashed_at IS NOT NULL);
+CREATE INDEX drive_trash ON content.drive_node USING btree (workspace, trashed_at, id) WHERE (trashed_at IS NOT NULL);
 
 
 --

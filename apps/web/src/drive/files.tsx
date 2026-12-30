@@ -1,5 +1,6 @@
 import type { DriveNode, DriveProject, DriveVersion } from '@rezics/operations/drive';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { SelectableListRow, type useListSelection } from '@rezics/ui/selectable-list';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -16,7 +17,6 @@ import {
   FileVideo,
   Folder,
   FolderOpen,
-  FolderPlus,
   Gamepad2,
   Info,
   Package,
@@ -27,6 +27,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseE
 import { m } from '../paraglide/messages.js';
 import type { Address } from './address';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
+import { Rename, useFileBatch, type Clipboard } from './file-actions';
+import { FileList, selectionId, type FileBrowser, type Order } from './file-list';
 import { Links, Offer, VersionAccess } from './links';
 import { bytes, category, date, Pages, Reference, useCommand, useDrive, useRead, Waiting } from './state';
 import { DownloadButton, UploadButton } from './transfers';
@@ -64,15 +66,39 @@ function projectRoot(node: DriveNode | undefined) {
   return node?.kind === 'project' ? node.id : (node?.projectId ?? null);
 }
 
-export function Files({ address, go }: Navigation) {
+export function Files(props: Navigation) {
+  const [clipboard, clip] = useState<Clipboard>();
+  const [grid, layout] = useState(false);
+  const [order, sort] = useState<Order>({
+    sort: props.address.view === 'trash' ? 'modified' : 'name',
+    direction: 'asc',
+  });
+  const batch = useFileBatch();
+  return (
+    <>
+      {batch.feedback}
+      <FolderView
+        {...props}
+        key={props.address.folder ?? ''}
+        browser={{ clipboard, clip, grid, layout, order, sort, batch }}
+      />
+    </>
+  );
+}
+
+function FolderView({
+  address,
+  go,
+  browser,
+}: Navigation & {
+  browser: FileBrowser;
+}) {
   const parentId = address.folder ?? null;
   const trash = address.view === 'trash';
   const parent = useRead('get', parentId ? { id: parentId } : null);
   const current = parent.value;
   const project = projectRoot(current);
-  const { can } = useDrive();
   const [query, search] = useState('');
-  const [adding, create] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
   function inspect(event: MouseEvent<HTMLButtonElement>, id: string) {
     opener.current = event.currentTarget;
@@ -149,10 +175,9 @@ export function Files({ address, go }: Navigation) {
               <ToolbarButton type="submit" label={m.nav_search()} icon={<Search />} compact />
             </form>
           )}
-          {(current || query || canCreate) && (
+          {current && (
             <ListToolbar
-              label={m.library_column_actions()}
-              scopeClassName={current ? 'max-sm:basis-full' : undefined}
+              label={m.drive_files()}
               scope={
                 <>
                   {up && (
@@ -163,8 +188,8 @@ export function Files({ address, go }: Navigation) {
                       onClick={() => go(up)}
                     />
                   )}
-                  {current && <h2 className="min-w-0 text-base font-semibold">{current.name}</h2>}
-                  {current && !trash && (
+                  <h2 className="min-w-0 text-base font-semibold">{current.name}</h2>
+                  {!trash && (
                     <ToolbarButton
                       label={m.orders_details()}
                       icon={<Info />}
@@ -181,114 +206,156 @@ export function Files({ address, go }: Navigation) {
                   )}
                 </>
               }
-              actions={
-                <>
-                  {canCreate && can('write') && (
-                    <ToolbarButton
-                      label={!parentId && can('publish') ? m.drive_new() : m.drive_folder()}
-                      icon={<FolderPlus />}
-                      aria-expanded={adding}
-                      onClick={() => create(!adding)}
-                    />
-                  )}
-                  {canCreate && can('upload') && <UploadButton parentId={parentId} />}
-                </>
-              }
             />
-          )}
-          {adding && canCreate && can('write') && (
-            <NewFolder parentId={parentId} close={() => create(false)} open={(node) => go({ folder: node.id })} />
           )}
           <Pages
             operation="list"
-            input={trash ? { trash: true, parentId } : query ? { search: query, parentId } : { parentId }}
-            title={trash ? m.knowledge_memo_trash() : m.drive_files()}
-            empty={canCreate ? m.drive_empty() : m.drive_none()}
-          >
-            {(page) => {
-              const peers = identityPeers(
-                page.items,
-                (row) => row.id,
-                (row) => [row.name],
-              );
-              return (
-                <>
-                  <div className="flex items-center gap-5 border-b px-2 py-2 text-xs font-medium text-muted-foreground">
-                    <span className="grow">{m.changes_name()}</span>
-                    <span className="hidden w-36 text-end sm:block">{m.library_entry_management_updated()}</span>
-                    <span className="w-24 text-end">
-                      {m.catalogue_create_type()} / {m.library_size()}
-                    </span>
-                    <span className="w-9" />
-                  </div>
-                  <ul className="divide-y">
-                    {page.items.map((node) => {
-                      const Icon = iconFor(node);
-                      const details = (event: MouseEvent<HTMLButtonElement>) => inspect(event, node.id);
-                      const folder = !trash && node.kind !== 'file';
-                      return (
-                        <li
-                          key={node.id}
-                          className="grid min-w-0 grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-x-3 px-2 hover:bg-muted/50"
-                        >
-                          <button
-                            type="button"
-                            className="flex min-h-13 min-w-0 grow items-center gap-3 rounded-sm py-2 text-start text-sm focus-visible:outline-ring sm:gap-5"
-                            onClick={folder ? () => go({ folder: node.id }) : details}
-                          >
-                            <Icon
-                              className={
-                                node.kind === 'file'
-                                  ? 'size-5 shrink-0 text-muted-foreground'
-                                  : 'size-5 shrink-0 text-primary'
-                              }
-                              aria-hidden
-                            />
-                            <span className="min-w-0 grow">
-                              <bdi className="font-medium">{node.name}</bdi>
-                              {peers.has(node.id) && (
-                                <span className="ms-1 text-xs font-mono text-muted-foreground">
-                                  {shortenIdentifier(node.id, peers.get(node.id))}
-                                </span>
-                              )}
-                              <span className="block text-xs text-muted-foreground sm:hidden">
-                                {date(node.trashedAt ?? node.modifiedAt)}
-                              </span>
-                            </span>
-                            <span className="hidden w-36 shrink-0 text-end text-muted-foreground sm:block">
-                              {date(node.trashedAt ?? node.modifiedAt)}
-                            </span>
-                            <span className="w-24 shrink-0 text-end text-muted-foreground tabular-nums">
-                              {title(node)}
-                            </span>
-                          </button>
-                          {folder ? (
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              aria-label={m.orders_details() + ' · ' + node.name}
-                              onClick={details}
-                            >
-                              <Info aria-hidden />
-                            </Button>
-                          ) : (
-                            !trash &&
-                            node.version && (
-                              <DownloadButton key={node.version.id} version={node.version} name={node.name} compact />
-                            )
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              );
+            input={{
+              parentId,
+              ...browser.order,
+              ...(trash ? { trash: true } : query ? { search: query, sort: 'name' as const } : {}),
             }}
+            title={trash ? m.knowledge_memo_trash() : m.drive_files()}
+            renderEmpty
+          >
+            {({ items }) => (
+              <FileList
+                {...browser}
+                order={query ? { ...browser.order, sort: 'name' } : browser.order}
+                create={(close) => (
+                  <NewFolder parentId={parentId} close={close} open={(node) => go({ folder: node.id })} />
+                )}
+                items={items}
+                project={project}
+                parentId={parentId}
+                trash={trash}
+                search={!!query}
+              >
+                {(selection) =>
+                  items.length ? (
+                    <Rows
+                      items={items}
+                      browser={browser}
+                      selection={selection}
+                      inspect={inspect}
+                      go={go}
+                      trash={trash}
+                    />
+                  ) : (
+                    <p className="py-8 text-sm text-muted-foreground">{canCreate ? m.drive_empty() : m.drive_none()}</p>
+                  )
+                }
+              </FileList>
+            )}
           </Pages>
         </div>
       </div>
     </>
+  );
+}
+
+function Rows({
+  items,
+  browser,
+  selection,
+  inspect,
+  go,
+  trash,
+}: {
+  items: DriveNode[];
+  browser: FileBrowser;
+  selection: ReturnType<typeof useListSelection>;
+  inspect: (event: MouseEvent<HTMLButtonElement>, id: string) => void;
+  go: Navigation['go'];
+  trash: boolean;
+}) {
+  const peers = identityPeers(
+    items,
+    (row) => row.id,
+    (row) => [row.name],
+  );
+  const { grid, clipboard } = browser;
+  return (
+    <ul className={grid ? 'grid grid-cols-2 gap-2 py-2 sm:grid-cols-3 lg:grid-cols-4' : ''}>
+      {items.map((node) => {
+        const Icon = iconFor(node);
+        const details = (event: MouseEvent<HTMLButtonElement>) => inspect(event, node.id);
+        const folder = !trash && node.kind !== 'file';
+        const cut = clipboard?.mode === 'cut' && clipboard.nodes.some((row) => row.id === node.id);
+        const secondary = folder ? (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={m.orders_details() + ' · ' + node.name}
+            onClick={details}
+          >
+            <Info aria-hidden />
+          </Button>
+        ) : (
+          !trash &&
+          node.version && <DownloadButton key={node.version.id} version={node.version} name={node.name} compact />
+        );
+        return (
+          <SelectableListRow
+            key={node.id}
+            id={selectionId(node)}
+            selection={selection}
+            label={m.library_collection_select_member({ title: node.name })}
+            open={folder ? () => go({ folder: node.id }) : details}
+            className={
+              'scroll-mt-[calc(var(--shell-header-height)+6rem)] ' +
+              (grid
+                ? 'items-start [&>[data-slot=list-row-control]]:absolute [&>[data-slot=list-row-control]:last-child]:end-0 '
+                : '') +
+              (cut ? 'opacity-50' : '')
+            }
+            buttonClassName={
+              grid
+                ? 'flex min-h-40 flex-col items-center gap-2 px-2 pt-9 pb-3 text-center text-sm'
+                : 'flex min-h-12 items-center py-1 ps-1 text-sm'
+            }
+            actions={<div className="flex w-11 justify-center">{secondary}</div>}
+          >
+            <Icon
+              aria-hidden
+              strokeWidth={1.65}
+              className={
+                (grid ? 'size-10 ' : 'me-2.5 size-5 ') +
+                (node.kind === 'file' ? 'shrink-0 text-muted-foreground' : 'shrink-0 text-primary')
+              }
+            />
+            <span className={grid ? 'max-w-full' : 'min-w-0 grow'}>
+              <bdi className="font-medium">{node.name}</bdi>
+              {peers.has(node.id) && (
+                <span className="ms-1 font-mono text-xs text-muted-foreground">
+                  {shortenIdentifier(node.id, peers.get(node.id))}
+                </span>
+              )}
+              {!grid && (
+                <span className="block text-xs text-muted-foreground sm:hidden">
+                  {date(node.trashedAt ?? node.modifiedAt)} · {title(node)}
+                </span>
+              )}
+            </span>
+            {!grid && (
+              <span className="hidden w-40 shrink-0 text-end text-muted-foreground sm:block">
+                {date(node.trashedAt ?? node.modifiedAt)}
+              </span>
+            )}
+            <span
+              className={
+                grid
+                  ? 'text-xs text-muted-foreground'
+                  : 'hidden w-28 shrink-0 text-end text-muted-foreground tabular-nums sm:block'
+              }
+            >
+              {title(node)}
+            </span>
+          </SelectableListRow>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -419,25 +486,7 @@ function Item({ node, back, go }: { node: DriveNode; back: () => void; go: Navig
             </>
           )}
         </ActionBar>
-        {action === 'rename' && (
-          <form
-            className="grid gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const name = String(new FormData(event.currentTarget).get('name')).trim().normalize('NFC');
-              void command.run('edit', { ...target, name, parentId: node.parentId }, close);
-            }}
-          >
-            <label>
-              {m.changes_name()}
-              <Input autoFocus required name="name" defaultValue={node.name} maxLength={180} />
-            </label>
-            <ActionBar label={m.library_label_rename()}>
-              <ToolbarButton type="submit" variant="default" label={m.library_copy_save()} disabled={command.busy} />
-              <ToolbarButton label={m.action_cancel()} onClick={close} disabled={command.busy} />
-            </ActionBar>
-          </form>
-        )}
+        {action === 'rename' && <Rename node={node} close={close} />}
         {action === 'move' && <Move node={node} close={close} moved={(destination) => go(location(destination))} />}
         {action === 'trash' && (
           <ActionBar label={m.knowledge_memo_move()} context={<p className="text-sm">{m.drive_trash_hint()}</p>}>

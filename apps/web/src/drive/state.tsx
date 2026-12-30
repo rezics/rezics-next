@@ -129,6 +129,7 @@ export function Pages<K extends Paged>(props: {
   input: DriveRequest[K];
   title: string;
   empty?: string;
+  renderEmpty?: boolean;
   children: (page: DriveResponse[K]) => ReactNode;
 }) {
   return <Window key={JSON.stringify([props.operation, props.input])} {...props} />;
@@ -139,12 +140,14 @@ function Window<K extends Paged>({
   input,
   title,
   empty,
+  renderEmpty,
   children,
 }: {
   operation: K;
   input: DriveRequest[K];
   title: string;
   empty?: string;
+  renderEmpty?: boolean;
   children: (page: DriveResponse[K]) => ReactNode;
 }) {
   const [shown, setShown] = useState({ cursor: undefined as string | undefined, trail: startTrail(undefined) });
@@ -177,7 +180,7 @@ function Window<K extends Paged>({
         </>
       ) : (
         <>
-          {result.value.items.length ? (
+          {result.value.items.length || renderEmpty ? (
             children(result.value)
           ) : (
             <p className="py-8 text-sm text-muted-foreground">{empty ?? m.drive_none()}</p>

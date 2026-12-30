@@ -725,6 +725,7 @@
 
   .list-row-frame[data-overlay='visible'],
   .list-row-frame[data-slot='list-row'] > :is(a[href], button:enabled):only-child,
+  .list-row-frame[data-slot='list-row'] > button.list-row-overlay:enabled,
   .list-row-overlay[href] {
     /* Paint the extra 4px without growing the scrollable bounds of edge-to-edge lists. */
     @apply before:pointer-events-none before:absolute before:inset-0 before:z-[-1] before:rounded-lg;

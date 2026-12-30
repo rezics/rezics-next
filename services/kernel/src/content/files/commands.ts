@@ -21,7 +21,7 @@ import { newId, partitionOf } from '../../route/route.ts';
 import { shareAccount } from '../access-port.ts';
 import { lockErasureFence } from '../erasure-fence.ts';
 import { hostedMediaAuthorization, requireHostedMedia } from '../video/authority.ts';
-import { query, requireVideoHomes, videoCoverage } from '../video/database.ts';
+import { query, read, requireVideoHomes, videoCoverage } from '../video/database.ts';
 import {
   conflict,
   denied,
@@ -32,8 +32,8 @@ import {
   type VideoDependencies,
 } from '../video/model.ts';
 import { ArchiveHash } from './hash.ts';
-import { claimChunk, stageChunk, type HeldChunk } from './objects.ts';
-import { chunkAt, current, type DriveInput, type Read } from './reads.ts';
+import { claimChunk, fetchChunk, stageChunk, type HeldChunk } from './objects.ts';
+import { chunkAt, copyPart, current, type DriveInput, type Read } from './reads.ts';
 import append from './append.sql';
 import begin from './begin.sql';
 import decide from './decide.sql';
@@ -80,12 +80,13 @@ function target(owner: string, { op, input }: Command) {
 
 async function addPart(
   db: CommandTransaction,
-  owner: string,
+  actor: AccountActor,
   input: DriveRequest['append'],
   at: string,
   prepared: Prepared | undefined,
 ) {
-  const { id, index, sha256 } = input;
+  const { id, index } = input;
+  const owner = actor.accountId;
   const row =
     (
       await query<{ size_bytes: string; next_index: number; sha256: string; hash_state: Buffer | null }>(db)(progress, {
@@ -94,12 +95,22 @@ async function addPart(
         at,
       })
     ).rows[0] ?? missing();
+  let sha256: string;
+  if ('sourceVersionId' in input) {
+    await requireVideoHomes(db, owner, input.sourceVersionId);
+    sha256 = (await copyPart(db, actor, at, input.sourceVersionId, index, Number(row.size_bytes), row.sha256)).sha256;
+  } else sha256 = input.sha256;
   if (index < row.next_index) {
     if ((await chunkAt(db, id, index)).sha256 !== sha256) conflict();
     return;
   }
   const remaining = Number(row.size_bytes) - index * DRIVE_CHUNK_BYTES;
-  if (!prepared || index !== row.next_index || Math.min(remaining, DRIVE_CHUNK_BYTES) !== prepared.bytes.length)
+  if (
+    !prepared ||
+    prepared.held.sha256 !== sha256 ||
+    index !== row.next_index ||
+    Math.min(remaining, DRIVE_CHUNK_BYTES) !== prepared.bytes.length
+  )
     conflict();
   const hash = new ArchiveHash(index, row.hash_state, DRIVE_CHUNK_BYTES);
   hash.update(prepared.bytes);
@@ -140,7 +151,7 @@ async function apply(
     case 'begin':
       return (await run(begin, { owner, principal, data, fresh, file: newId(route(home)), at })).rows[0]!.id;
     case 'append':
-      await addPart(db, owner, input, at, prepared);
+      await addPart(db, actor, input, at, prepared);
       return input.id;
     case 'cancel':
     case 'removeVersion':
@@ -185,23 +196,41 @@ export async function changeDrive(
   const authorization = hostedMediaAuthorization(deps, actor, action, partition, deadline, async (time) => {
     if (publish) await requireHostedMedia(deps, actor, 'drive:publish', deadline, time);
     if (op === 'append') {
-      const { id, index, sha256, base64 } = input;
+      const { id, index } = input;
       if (index >= 131072) invalid();
-      const bytes = Buffer.from(base64, 'base64');
-      if (
-        !bytes.length ||
-        bytes.length > DRIVE_CHUNK_BYTES ||
-        bytes.toString('base64') !== base64 ||
-        createHash('sha256').update(bytes).digest('hex') !== sha256
-      )
-        invalid('Invalid chunk');
       await requireHostedMedia(deps, actor, action, deadline, time);
+      if ('sourceVersionId' in input) await requireHostedMedia(deps, actor, 'drive:read', deadline, time);
       const upload = (await current(deps, actor, deadline, 'owner', 'status', id)) as DriveUpload;
-      if (
-        index > upload.nextIndex ||
-        bytes.length !== Math.min(DRIVE_CHUNK_BYTES, upload.bytes - index * DRIVE_CHUNK_BYTES)
-      )
-        conflict();
+      const size = Math.min(DRIVE_CHUNK_BYTES, upload.bytes - index * DRIVE_CHUNK_BYTES);
+      if (index > upload.nextIndex || size <= 0) conflict();
+      let bytes: Buffer;
+      if ('sourceVersionId' in input) {
+        if (index < upload.nextIndex || prepared) return true;
+        const held = await read(deps.pool, deadline, async (db) => {
+          await videoCoverage(db);
+          return copyPart(
+            db,
+            actor,
+            authoritativeTimeValue(time),
+            input.sourceVersionId,
+            index,
+            upload.bytes,
+            upload.sha256,
+          );
+        });
+        bytes = Buffer.from(await fetchChunk(deps.fileStore, held));
+        await requireHostedMedia(deps, actor, 'drive:read', deadline);
+      } else {
+        bytes = Buffer.from(input.base64, 'base64');
+        if (
+          !bytes.length ||
+          bytes.length > DRIVE_CHUNK_BYTES ||
+          bytes.toString('base64') !== input.base64 ||
+          createHash('sha256').update(bytes).digest('hex') !== input.sha256
+        )
+          invalid('Invalid chunk');
+      }
+      if (bytes.length !== size) conflict();
       if (index === upload.nextIndex && !prepared)
         prepared = { bytes, held: await stageChunk(deps.pool, deps.fileStore, owner, bytes, deadline) };
     }
