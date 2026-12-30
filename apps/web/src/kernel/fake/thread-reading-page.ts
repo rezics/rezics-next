@@ -1,8 +1,9 @@
 import { readLinkedReplies } from './authored-replies';
 import { storyAccountId, storyViewerId } from './identities';
 import owned from '../recorded/thread-owned.json';
+import type { PageAuthor } from '../../identity/read';
 import { conversationActivity } from '../../threads/activity';
-import type { ReadingPage } from '../../threads/thread-page';
+import type { ReadingPage, ThreadPageAuthor } from '../../threads/thread-page';
 import type { FakeRoute } from '../fake-modules';
 import recordedPosts from '../recorded/thread-posts.json';
 
@@ -155,26 +156,24 @@ export const routes: FakeRoute[] = [
       const ids = new Set(
         [thread.firstPost, ...items].flatMap((post) => (post.availability === 'available' ? [post.authorId] : [])),
       );
-      const accounts = recordings.accounts?.accounts as
-        | {
-            id: string;
-            state: string;
-            displayName?: string;
-            handle?: string;
-            avatar?: ReadingPage['authors']['items'][number]['avatar'];
-          }[]
-        | undefined;
+      const accounts = recordings.accounts?.accounts as PageAuthor[] | undefined;
       const page = authoredReadingPage(
         thread,
         items,
-        (accounts ?? [])
-          .filter((author) => ids.has(author.id))
-          .map((author) => ({
-            id: author.id,
-            displayName: author.state === 'active' ? (author.displayName ?? null) : null,
-            handle: author.state === 'active' ? (author.handle ?? null) : null,
-            avatar: author.state === 'active' ? (author.avatar ?? null) : null,
-          })),
+        (accounts ?? []).flatMap<ThreadPageAuthor>((author) => {
+          const { id, kind, state } = author;
+          if (!ids.has(id)) return [];
+          if (state === 'deleted') return kind === 'actor' || kind === 'organization' ? [{ id, kind, state }] : [];
+          if (state !== 'active') return [];
+          return [
+            {
+              id,
+              displayName: author.displayName ?? null,
+              handle: author.handle ?? null,
+              avatar: 'avatar' in author ? (author.avatar ?? null) : null,
+            },
+          ];
+        }),
       );
       page.query.cursor = new URL(request.url).searchParams.get('cursor');
       const member =

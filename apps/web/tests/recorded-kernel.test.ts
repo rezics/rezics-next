@@ -1,14 +1,35 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
+import { answerFakeRoute } from '../src/kernel/fake-modules';
 import { storyViewerId as canonicalViewerId } from '../src/kernel/fake/identities';
 import { setHoldingsLogStory } from '../src/kernel/fake/library-holdings-history';
 import recording from '../src/kernel/recorded/library-published-log.json';
+import { thread } from '../src/kernel/recorded/thread.json';
+import type { ReadingPage } from '../src/threads/thread-page';
 
 const recorded = createStoryRecordedKernelFetch();
 const path = `https://kernel.test/v1/publishedLogs/${recording.publishedLog.id}`;
 const historyLog = { ...recording.publishedLog, accountId: canonicalViewerId };
 
 afterEach(() => setHoldingsLogStory(false));
+
+test('recorded discussion bylines preserve deletion without restoring old profile fields', async () => {
+  const id = thread.authorId;
+  const request = new Request(`https://kernel.test/v1/threads/${thread.id}/reading-page`);
+  const authors = async (identity: { state: 'active' | 'deleted'; kind?: 'actor' | 'organization' }) => {
+    const response = await answerFakeRoute('story', request, {
+      accounts: { status: 200, accounts: [{ id, displayName: 'Old name', handle: 'old', ...identity }] },
+    });
+    return (response?.__responseBody as ReadingPage).authors.items;
+  };
+  expect(await authors({ state: 'active', kind: 'actor' })).toEqual([
+    { id, displayName: 'Old name', handle: 'old', avatar: null },
+  ]);
+  expect(await authors({ state: 'deleted', kind: 'organization' })).toEqual([
+    { id, state: 'deleted', kind: 'organization' },
+  ]);
+  expect(await authors({ state: 'deleted' })).toEqual([]);
+});
 
 test('the shared recorded world and opt-in history initialize with the same canonical viewer', async () => {
   expect(storyViewerId).toBe(canonicalViewerId);
