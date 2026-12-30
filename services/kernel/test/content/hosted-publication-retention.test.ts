@@ -13,6 +13,7 @@ import {
 } from '../../src/content/hosted-version-release-candidate.ts';
 import {
   advanceHostedPublicationRetention,
+  HOSTED_PUBLICATION_RETENTION_RETRY_DELAY_MS,
   HOSTED_PUBLICATION_RETENTION_SCAN_LIMIT,
   HOSTED_PUBLICATION_RETENTION_SWEEP_STEP_BUDGET,
   type HostedPublicationRetentionResult,
@@ -267,7 +268,7 @@ async function runSweep(sweepId: string, cutoff: Date, first?: HostedPublication
   return results;
 }
 
-test('bounded hourly retention skips a locked stage, resumes pages and defers a pinned candidate', async () => {
+test('hourly retention skips locked stages, resumes pages and settles a deferred key on publication', async () => {
   const route = routeOf(f.catalogueId);
   if (route === null) throw new Error('Hosted fixture catalogue has no route');
   const source = await createSource();
@@ -276,8 +277,7 @@ test('bounded hourly retention skips a locked stage, resumes pages and defers a 
   const pinned = await createCandidate(source, new Date(now + 10 * 60_000));
   const abandoned = await createUnsealedStage(source, new Date(now + 20 * 60_000));
   const eligible = await createCandidate(source, new Date(now + 30 * 60_000));
-  await pinCandidate(pinned.generationId, pinned.generationSequence, source.sourceRevisionId);
-  await markExpired(pinned.locator.stageId);
+  // The sweep cutoff is ahead of the database clock. Keep the first seal live to exercise a retryable conflict.
   await markExpired(abandoned.stageId);
   await markExpired(eligible.locator.stageId);
   const cutoff = new Date(now + 4 * 60 * 60_000);
@@ -378,14 +378,36 @@ test('bounded hourly retention skips a locked stage, resumes pages and defers a 
     owner_epoch: String(f.native.author.actor.authnEpoch),
     source_revision_id: source.sourceRevisionId,
     candidate_generation_id: pinned.generationId,
-    state: 'The candidate generation is retained by retained revision',
+    state: 'Only an expired or due cancelled sealed source can retire a candidate',
   });
   const deferred = await f.native.pool.query<{ available_at: string }>(
     `SELECT available_at::text FROM content.hosted_publication_retention_pending
      WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
     [route, f.catalogueId, pinned.locator.stageId],
   );
-  expect(Date.parse(deferred.rows[0]!.available_at)).toBeGreaterThan(cutoff.getTime());
+  const retryAt = new Date(cutoff.getTime() + HOSTED_PUBLICATION_RETENTION_RETRY_DELAY_MS);
+  expect(Date.parse(deferred.rows[0]!.available_at)).toBe(retryAt.getTime());
+
+  await pinCandidate(pinned.generationId, pinned.generationSequence, source.sourceRevisionId);
+  const remaining = await f.native.pool.query(
+    `SELECT 1 FROM content.hosted_publication_retention_pending
+     WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
+     UNION ALL
+     SELECT 1 FROM content.hosted_publication_retention_issue
+     WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+    [route, f.catalogueId, pinned.locator.stageId],
+  );
+  expect(remaining.rowCount).toBe(0);
+
+  // Simulate a pending key from an older writer. One bounded pass settles it without starting retirement.
+  await f.native.pool.query(
+    `INSERT INTO content.hosted_publication_retention_pending (route,catalogue_id,stage_id,available_at)
+     VALUES ($1,$2,$3,$4)`,
+    [route, f.catalogueId, pinned.locator.stageId, retryAt],
+  );
+  const recovered = await runSweep(crypto.randomUUID(), retryAt);
+  expect(recovered.reduce((sum, result) => sum + result.scanned, 0)).toBe(1);
+  expect(recovered.every((result) => !result.advanced)).toBe(true);
 
   const candidates = await f.native.pool.query<{ stage_id: string; status: string; generation_id: string | null }>(
     `SELECT stage_id,status,generation_id
@@ -405,7 +427,8 @@ test('bounded hourly retention skips a locked stage, resumes pages and defers a 
   });
   const pinnedGeneration = await f.native.pool.query(
     `SELECT 1 FROM content.hosted_tree_generation
-     WHERE route=$1 AND catalogue_id=$2 AND generation_id=$3`,
+     JOIN content.hosted_version_revision USING (route,catalogue_id,generation_id)
+     WHERE route=$1 AND catalogue_id=$2 AND generation_id=$3 AND NOT retirement_claimed`,
     [route, f.catalogueId, pinned.generationId],
   );
   expect(pinnedGeneration.rowCount).toBe(1);
@@ -437,7 +460,7 @@ test('bounded hourly retention skips a locked stage, resumes pages and defers a 
   expect(Number(cleanupReceipts.rows[0]!.count)).toBeGreaterThan(0);
 
   const emptySweepId = crypto.randomUUID();
-  const empty = await runSweep(emptySweepId, cutoff);
+  const empty = await runSweep(emptySweepId, new Date(retryAt.getTime() + HOSTED_PUBLICATION_RETENTION_RETRY_DELAY_MS));
   expect(
     empty.every((result) => result.scanned === 0 && result.adoptionScanned === 0 && result.examinedKeys === 0),
   ).toBe(true);
@@ -484,8 +507,8 @@ test('retention reclaims due cancelled candidates, preserves pins and keeps publ
     expect(auditBefore[0].observations).toHaveLength(1);
 
     const premature = await runSweep(crypto.randomUUID(), new Date());
-    expect(premature.every((result) => result.scanned === 0 && !result.advanced)).toBe(true);
-    // Age just the two due fixtures and their existing pending entries; the young cancellation stays private.
+    expect(premature.every((result) => result.scanned === 0 && result.adopted === 0 && !result.advanced)).toBe(true);
+    // The pin predates adoption. Only the unpinned cancellation should enter the due scan.
     const cutoff = new Date();
     const due = new Date(cutoff.getTime() - 1);
     await f.transaction(async (client) => {
@@ -503,6 +526,7 @@ test('retention reclaims due cancelled candidates, preserves pins and keeps publ
     });
     const passId = `${crypto.randomUUID()}:retention:0`;
     const first = await advanceHostedPublicationRetention(f.native.pool, passId, cutoff);
+    expect(first.scanned).toBe(1);
     expect(first.cleanup).toMatchObject({
       kind: 'candidate',
       result: { deletedRows: 100, progress: { terminalStatus: 'cancelled', completed: false } },
@@ -560,7 +584,7 @@ test('retention reclaims due cancelled candidates, preserves pins and keeps publ
         candidate_status: 'sealed',
         generation_id: retained.generationId,
         retirement_claimed: false,
-        pending: true,
+        pending: retained === young,
         completed: false,
       });
     const issue = await f.native.pool.query(
@@ -568,7 +592,7 @@ test('retention reclaims due cancelled candidates, preserves pins and keeps publ
        WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
       [route, f.catalogueId, pinned.locator.stageId],
     );
-    expect(issue.rows[0].state).toContain('retained by retained revision');
+    expect(issue.rowCount).toBe(0);
     expect((await audit()).rows).toEqual(auditBefore);
     const publicAfter = await f.native.call('GET', publicPath, undefined, { anonymous: true });
     expect(publicAfter.status).toBe(200);

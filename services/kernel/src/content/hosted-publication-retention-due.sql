@@ -1,9 +1,9 @@
 WITH input AS MATERIALIZED (
   SELECT :cutoff::timestamptz AS cutoff,
-         :after_available_at::timestamptz AS after_available_at,
-         :after_route::integer AS after_route,
-         :after_catalogue_id::uuid AS after_catalogue_id,
-         :after_stage_id::uuid AS after_stage_id,
+         :after_available_at::nullable(timestamptz) AS after_available_at,
+         :after_route::nullable(integer) AS after_route,
+         :after_catalogue_id::nullable(uuid) AS after_catalogue_id,
+         :after_stage_id::nullable(uuid) AS after_stage_id,
          :row_limit::integer AS row_limit
 ), page AS MATERIALIZED (
   SELECT pending.available_at,
@@ -18,6 +18,7 @@ WITH input AS MATERIALIZED (
          candidate.status AS candidate_status,
          candidate.mode AS candidate_mode,
          candidate.owner_epoch::text AS candidate_owner_epoch,
+         candidate.generation_id AS live_generation_id,
          COALESCE(candidate.generation_id,candidate_cleanup.generation_id) AS candidate_generation_id,
          (candidate_cleanup.completed_at IS NOT NULL) AS candidate_cleanup_completed
   FROM content.hosted_publication_retention_pending pending
@@ -50,6 +51,12 @@ SELECT to_char(page.available_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"
        page.source_revision_id,page.expected_head_revision_id,page.expected_publication_id,
        page.mode,page.status,page.sealed_at,page.has_seal,
        page.staging_cleanup_completed,page.candidate_status,page.candidate_mode,
-       page.candidate_owner_epoch,page.candidate_generation_id,page.candidate_cleanup_completed
+       page.candidate_owner_epoch,page.candidate_generation_id,page.candidate_cleanup_completed,
+       (
+         SELECT revision.generation_id FROM content.hosted_version_revision revision
+         WHERE revision.route=page.route AND revision.catalogue_id=page.catalogue_id
+           AND revision.generation_id=page.live_generation_id
+         LIMIT 1
+       ) IS NOT NULL AS candidate_retained
 FROM page
 ORDER BY page.available_at,page.route,page.catalogue_id,page.stage_id;

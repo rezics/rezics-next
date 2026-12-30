@@ -159,11 +159,23 @@ covers growth, independent pools, interrupted pages, readback and Studio.
 [Hourly collection](hosted-publication-retention.ts) runs up to 16 segments. Each adopts
 at most 100 stage keys, examines up to 100 due keys and advances one cleanup step of at most
 100 rows. The sweep can examine up to 3,200 keys during adoption and delete at most 1,600
-rows. [Due work](hosted-publication-retention-due.sql) requires both availability and
-stage expiry by the cutoff. Seek by availability, route, catalogue and stage. New stages enter the pending index transactionally. Adoption seeks by route, catalogue
-and stage and skips completed cleanup. Completion removes only the pending obligation.
+cleanup payload rows. New stages enter the pending index transactionally.
 
-A pin or recognized cleanup conflict defers the key for one hour after the sweep cutoff.
+An immutable publication revision permanently retains its candidate generation. Its insert
+resolves at most one checkpoint by route, catalogue and generation, removes that stage’s
+pending key and cascades to at most one issue. This commits with publication and rolls back
+with any failed pointer change. Replacing a public selection preserves the old revision and
+its pin. There is no unpin operation or recurring cleanup for that generation.
+
+[Adoption](hosted-publication-retention-adopt.sql) seeks by route, catalogue and stage.
+It skips completed cleanup and permanent pins. [Due work](hosted-publication-retention-due.sql)
+seeks by availability, route, catalogue and stage and requires both availability and stage
+expiry by the cutoff. Both pages probe at most one revision per live candidate by the indexed
+route, catalogue and generation prefix. A stale pending key for a permanent pin is removed
+with its issue without consuming a cleanup step. Neither path scans retained revisions.
+
+A temporary hold or recognized cleanup conflict [defers](hosted-publication-retention-defer.sql)
+a still-pending key for one hour after the sweep cutoff. An issue exists only for a pending key.
 A `NOWAIT` stage lock failure (`55P03`) rolls back to the row savepoint, preserves availability
 and allows later keys to proceed. Resume at the retained frontier. A DBOS retry reuses
 `<workflowID>:retention:<segment>` and the owner-bound step identity.

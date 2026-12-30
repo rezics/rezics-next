@@ -3944,6 +3944,26 @@ $$;
 
 
 --
+-- Name: release_hosted_publication_retention_pending(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.release_hosted_publication_retention_pending() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- A revision permanently retains its generation, even after the public pointer moves.
+  DELETE FROM content.hosted_publication_retention_pending pending
+  USING content.hosted_version_release_candidate candidate
+  WHERE candidate.route=NEW.route AND candidate.catalogue_id=NEW.catalogue_id
+    AND candidate.generation_id=NEW.generation_id
+    AND pending.route=candidate.route AND pending.catalogue_id=candidate.catalogue_id
+    AND pending.stage_id=candidate.stage_id;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: retain_manuscript_title(integer, uuid, uuid); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -14266,6 +14286,13 @@ CREATE TRIGGER hosted_version_revision_immutable BEFORE DELETE OR UPDATE ON cont
 
 
 --
+-- Name: hosted_version_revision hosted_version_revision_retention_release; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER hosted_version_revision_retention_release AFTER INSERT ON content.hosted_version_revision FOR EACH ROW WHEN ((new.generation_kind = 'candidate'::text)) EXECUTE FUNCTION content.release_hosted_publication_retention_pending();
+
+
+--
 -- Name: media_variant image_variant_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -15298,7 +15325,7 @@ ALTER TABLE ONLY content.hosted_publication_retention_issue
 --
 
 ALTER TABLE ONLY content.hosted_publication_retention_issue
-    ADD CONSTRAINT hosted_publication_retention_i_route_catalogue_id_stage_id_fkey FOREIGN KEY (route, catalogue_id, stage_id) REFERENCES content.hosted_publication_staging(route, catalogue_id, stage_id);
+    ADD CONSTRAINT hosted_publication_retention_i_route_catalogue_id_stage_id_fkey FOREIGN KEY (route, catalogue_id, stage_id) REFERENCES content.hosted_publication_retention_pending(route, catalogue_id, stage_id) ON DELETE CASCADE;
 
 
 --

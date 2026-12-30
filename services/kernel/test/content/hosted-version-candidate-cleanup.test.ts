@@ -513,6 +513,12 @@ test.each(['expired', 'cancelled'] as const)(
       const pinClient = await f.native.pool.connect();
       try {
         await pinClient.query('BEGIN');
+        const pending = () =>
+          pinClient.query(
+            `SELECT 1 FROM content.hosted_publication_retention_pending
+             WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+            [route, f.catalogueId, locator.stageId],
+          );
         await pinClient.query('SAVEPOINT temporary_candidate_pin');
         const revisionId = f.newOccurrenceId();
         await pinClient.query(
@@ -527,6 +533,7 @@ test.each(['expired', 'cancelled'] as const)(
            VALUES ($1,$2,$3,'publication',$4,'candidate',$5)`,
           [route, f.catalogueId, revisionId, generationId, generationSequence],
         );
+        expect((await pending()).rowCount).toBe(0);
         let pinConflict: unknown;
         try {
           await advanceHostedVersionCandidateCleanup(pinClient, f.native.author.actor, locator, f.newOccurrenceId());
@@ -536,6 +543,7 @@ test.each(['expired', 'cancelled'] as const)(
         expect(pinConflict).toBeInstanceOf(HostedVersionCandidateCleanupConflictError);
         expect(String((pinConflict as Error).message)).toContain('retained by retained revision');
         await pinClient.query('ROLLBACK TO SAVEPOINT temporary_candidate_pin');
+        expect((await pending()).rowCount).toBe(1);
         await pinClient.query('COMMIT');
       } catch (error) {
         await pinClient.query('ROLLBACK').catch(() => undefined);

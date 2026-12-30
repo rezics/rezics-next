@@ -1,4 +1,5 @@
 import type { QueryResultRow, Pool } from 'pg';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { withConnection } from '../database/pool.ts';
 import type { AccessClient } from '../request/access.ts';
 import { derivedId } from '../route/route.ts';
@@ -14,6 +15,7 @@ import {
   HostedVersionCandidateCleanupNotFoundError,
   type HostedVersionCandidateCleanupStepResult,
 } from './hosted-version-candidate-cleanup.ts';
+import deferStage from './hosted-publication-retention-defer.sql';
 import dueStages from './hosted-publication-retention-due.sql';
 import adoptStages from './hosted-publication-retention-adopt.sql';
 
@@ -66,6 +68,7 @@ type DueStageRow = QueryResultRow & {
   candidate_owner_epoch: string | null;
   candidate_generation_id: string | null;
   candidate_cleanup_completed: boolean;
+  candidate_retained: boolean;
 };
 
 type Cursor = Readonly<{
@@ -154,7 +157,7 @@ function stepIdFor(passId: string, row: DueStageRow): string {
 }
 
 async function scanDueStages(client: AccessClient, cutoff: Date, cursor: Cursor): Promise<DueStageRow[]> {
-  const values: Readonly<Record<string, unknown>> = {
+  const values = {
     cutoff: cutoff.toISOString(),
     after_available_at: cursor?.availableAt ?? null,
     after_route: cursor?.route ?? null,
@@ -162,48 +165,21 @@ async function scanDueStages(client: AccessClient, cutoff: Date, cursor: Cursor)
     after_stage_id: cursor?.stageId ?? null,
     row_limit: HOSTED_PUBLICATION_RETENTION_SCAN_LIMIT,
   };
-  const result = await client.query<DueStageRow>(
-    dueStages.sql,
-    dueStages.params.map((name) => values[name]),
-  );
+  const result = await client.query<DueStageRow>(dueStages.sql, nativeQueryValues(dueStages, values));
   return result.rows;
 }
 
 async function adoptLegacyStages(client: AccessClient, cursor: AdoptionCursorRow): Promise<AdoptionResultRow> {
-  const values: Readonly<Record<string, unknown>> = {
+  const values = {
     after_route: cursor.after_route,
     after_catalogue_id: cursor.after_catalogue_id,
     after_stage_id: cursor.after_stage_id,
     row_limit: HOSTED_PUBLICATION_RETENTION_SCAN_LIMIT,
   };
-  const result = await client.query<AdoptionResultRow>(
-    adoptStages.sql,
-    adoptStages.params.map((name) => values[name]),
-  );
+  const result = await client.query<AdoptionResultRow>(adoptStages.sql, nativeQueryValues(adoptStages, values));
   const progress = result.rows[0];
   if (!progress) throw new Error('Hosted publication retention adoption returned no progress');
   return progress;
-}
-
-async function rememberIssue(client: AccessClient, row: DueStageRow, state: string): Promise<void> {
-  await client.query(
-    `INSERT INTO content.hosted_publication_retention_issue
-       (route,catalogue_id,stage_id,owner_epoch,source_revision_id,candidate_generation_id,state)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT (route,catalogue_id,stage_id) DO UPDATE
-     SET owner_epoch=EXCLUDED.owner_epoch,source_revision_id=EXCLUDED.source_revision_id,
-         candidate_generation_id=EXCLUDED.candidate_generation_id,state=EXCLUDED.state,
-         observed_at=clock_timestamp()`,
-    [
-      row.route,
-      row.catalogue_id,
-      row.stage_id,
-      row.owner_epoch,
-      row.source_revision_id,
-      row.candidate_generation_id,
-      state,
-    ],
-  );
 }
 
 async function clearIssue(client: AccessClient, row: DueStageRow): Promise<void> {
@@ -222,18 +198,17 @@ async function removePending(client: AccessClient, row: DueStageRow): Promise<vo
   );
 }
 
-async function deferPending(client: AccessClient, row: DueStageRow, cutoff: Date): Promise<void> {
-  await client.query(
-    `UPDATE content.hosted_publication_retention_pending
-     SET available_at=$4::timestamptz
-     WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
-    [
-      row.route,
-      row.catalogue_id,
-      row.stage_id,
-      new Date(cutoff.getTime() + HOSTED_PUBLICATION_RETENTION_RETRY_DELAY_MS).toISOString(),
-    ],
-  );
+async function deferPending(client: AccessClient, row: DueStageRow, cutoff: Date, state: string): Promise<void> {
+  await nativeSourceQuery(client, deferStage, {
+    available_at: new Date(cutoff.getTime() + HOSTED_PUBLICATION_RETENTION_RETRY_DELAY_MS).toISOString(),
+    route: row.route,
+    catalogue_id: row.catalogue_id,
+    stage_id: row.stage_id,
+    owner_epoch: BigInt(row.owner_epoch),
+    source_revision_id: row.source_revision_id,
+    candidate_generation_id: row.candidate_generation_id,
+    state,
+  });
 }
 
 function unsupportedCandidateState(row: DueStageRow): string {
@@ -338,9 +313,8 @@ export async function advanceHostedPublicationRetention(
           const row = rows[index]!;
           cursor = keyOf(row);
           const sealed = isSealed(row);
-          if ((!sealed && row.staging_cleanup_completed) || (sealed && row.candidate_cleanup_completed)) {
+          if (row.candidate_retained || (sealed ? row.candidate_cleanup_completed : row.staging_cleanup_completed)) {
             await removePending(client, row);
-            await clearIssue(client, row);
             continue;
           }
 
@@ -358,8 +332,7 @@ export async function advanceHostedPublicationRetention(
 
           if (sealed && row.candidate_generation_id === null) {
             await client.query('RELEASE SAVEPOINT hosted_publication_retention_step');
-            await rememberIssue(client, row, unsupportedCandidateState(row));
-            await deferPending(client, row, cutoff);
+            await deferPending(client, row, cutoff, unsupportedCandidateState(row));
             continue;
           }
 
@@ -377,8 +350,8 @@ export async function advanceHostedPublicationRetention(
               };
             }
             if (cleanupComplete(cleanup)) await removePending(client, row);
+            else await clearIssue(client, row);
             await client.query('RELEASE SAVEPOINT hosted_publication_retention_step');
-            await clearIssue(client, row);
             successfulIndex = index;
             stored = {
               ...stored,
@@ -392,8 +365,7 @@ export async function advanceHostedPublicationRetention(
             if (!cleanupConflict(error)) throw error;
             await client.query('ROLLBACK TO SAVEPOINT hosted_publication_retention_step');
             await client.query('RELEASE SAVEPOINT hosted_publication_retention_step');
-            await rememberIssue(client, row, error.message);
-            await deferPending(client, row, cutoff);
+            await deferPending(client, row, cutoff, error.message);
           }
         }
 

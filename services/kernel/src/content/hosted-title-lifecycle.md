@@ -85,9 +85,7 @@ writes before any deletion. The cleanup transaction records its reached `generat
 checkpoint transition, so the database fence observes that phase even when preceding pages exhaust in the same
 step. Previously activated or otherwise referenced generations remain retained.
 
-Pending insertion and bounded adoption already include cancelled stages; neither filters by terminal
-state. The existing due index seeks `(available_at, route, catalogue_id, stage_id)` and also requires the stage's
-expiry deadline. A deferred cancelled source resumes on its existing retry time. Each segment still scans at most
-100 due keys, adopts at most 100 stage keys and advances one cleanup step of at most 100 rows; the hourly sweep
-still stops after 16 segments. No stage census, new sweep or scheduling change is needed. Cleanup retains source
-seals, staging inputs and observations, build pages, command receipts and public selection.
+[Retention](hosted-preparation.md#hosted-publication-retention) includes cancelled stages at their original
+deadline. A permanent revision pin settles the pending obligation even if the source is later cancelled.
+A temporary conflict leaves the pending key eligible at its retry time. Cleanup retains source seals, staging
+inputs and observations, build pages, command receipts and public selection.

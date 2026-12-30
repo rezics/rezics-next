@@ -1933,6 +1933,21 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION content.release_hosted_publication_retention_pending() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- A revision permanently retains its generation, even after the public pointer moves.
+  DELETE FROM content.hosted_publication_retention_pending pending
+  USING content.hosted_version_release_candidate candidate
+  WHERE candidate.route=NEW.route AND candidate.catalogue_id=NEW.catalogue_id
+    AND candidate.generation_id=NEW.generation_id
+    AND pending.route=candidate.route AND pending.catalogue_id=candidate.catalogue_id
+    AND pending.stage_id=candidate.stage_id;
+  RETURN NEW;
+END;
+$$;
+
 CREATE FUNCTION content.register_moderation_directory_reference() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -6226,6 +6241,9 @@ CREATE TRIGGER hosted_version_revision_candidate_cleanup_fence BEFORE INSERT ON 
 CREATE TRIGGER hosted_version_revision_immutable BEFORE DELETE OR UPDATE ON content.hosted_version_revision
     FOR EACH ROW EXECUTE FUNCTION content.guard_hosted_snapshot();
 
+CREATE TRIGGER hosted_version_revision_retention_release AFTER INSERT ON content.hosted_version_revision
+    FOR EACH ROW WHEN (NEW.generation_kind='candidate') EXECUTE FUNCTION content.release_hosted_publication_retention_pending();
+
 CREATE TRIGGER imported_field_immutable BEFORE DELETE OR UPDATE ON content.imported_field
     FOR EACH ROW EXECUTE FUNCTION content.guard_imported_field();
 
@@ -6658,7 +6676,7 @@ ALTER TABLE content.hosted_publication_retention_issue
 ALTER TABLE content.hosted_publication_retention_issue
     ADD CONSTRAINT hosted_publication_retention_i_route_catalogue_id_stage_id_fkey
     FOREIGN KEY (route, catalogue_id, stage_id)
-    REFERENCES content.hosted_publication_staging(route, catalogue_id, stage_id);
+    REFERENCES content.hosted_publication_retention_pending(route, catalogue_id, stage_id) ON DELETE CASCADE;
 
 ALTER TABLE content.hosted_publication_retention_pending
     ADD CONSTRAINT hosted_publication_retention_p_route_catalogue_id_stage_id_fkey

@@ -126,6 +126,12 @@ async function bumpObservedAuthority(catalogueId: string, stageId: string) {
 test('ordinary Kernel activation selects, replays and keeps A after stale authority', async () => {
   const book = await newBook();
   const sealed = await sealedCandidate(book);
+  const pending = () =>
+    f.native.pool.query(
+      `SELECT 1 FROM content.hosted_publication_retention_pending
+       WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+      [routeOf(book.catalogueId), book.catalogueId, sealed.stageId],
+    );
 
   const startKey = crypto.randomUUID();
   const started = await f.native.call('POST', `${sealed.path}:startActivation`, {}, { key: startKey });
@@ -175,6 +181,7 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   });
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 
+  expect((await pending()).rowCount).toBe(1);
   const resumeKey = crypto.randomUUID();
   const resumed = await f.native.call('POST', `${sealed.path}:advanceActivation`, {}, { key: resumeKey });
   expect(resumed.status).toBe(200);
@@ -202,6 +209,7 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   expect(activated.value.publicationId).toEqual(expect.any(String));
   expect(activated.value.publicationId).not.toBe(book.published.revisionId);
   expect(await selectedRelease(book.catalogueId)).toBe(activated.value.publicationId);
+  expect((await pending()).rowCount).toBe(0);
 
   await f.native.command(
     `${book.path}:revise`,
