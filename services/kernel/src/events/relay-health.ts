@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 
 type RelayFailure = 'scan' | 'priority' | 'dependency' | 'apply' | 'stopped';
-type Backlog = readonly { oldest_pending_at: Date | string | null }[];
+type Backlog = readonly { partition_no: number; oldest_pending_at: Date | string | null }[];
 
 const observations = new WeakMap<Pool, Set<RelayObservation>>();
 
@@ -27,11 +27,12 @@ export function registerRelayObservation(pool: Pool, consumer: string, intervalM
   return { observation, retire: () => rows.delete(observation) };
 }
 
-/** Store only the most recent facts. No partitions, events, request data or driver errors. */
+/** The oldest home stays private to this scheduler. No partition, event or raw error goes into reports. */
 class RelayObservation {
   private polledAt: number | null = null;
   private progressedAt: number | null = null;
-  private pendingSince: number | null = null;
+  private headHome: number | null = null;
+  private headSince: number | null = null;
   private oldestPendingAt: number | null = null;
   private pendingHomes = 0;
   private dependencyCheck: { at: number; checked: number; blocked: number | null } | null = null;
@@ -45,17 +46,22 @@ class RelayObservation {
   ) {}
 
   poll(homes: Backlog, at: number) {
+    const head = homes[0]?.partition_no ?? null;
     const oldest = homes[0]?.oldest_pending_at;
     const timestamp = oldest == null ? null : new Date(oldest).getTime();
     // A peer may have cleared the oldest envelope while this scheduler was waiting.
-    if (timestamp !== null && this.oldestPendingAt !== null && timestamp > this.oldestPendingAt) this.progress(at);
-    this.pendingSince = homes.length ? (this.pendingSince ?? at) : null;
+    if (timestamp !== null && this.oldestPendingAt !== null && timestamp > this.oldestPendingAt)
+      this.progress(at, this.headHome);
+    if (head !== this.headHome || timestamp !== this.oldestPendingAt) this.headSince = head === null ? null : at;
+    this.headHome = head;
     this.polledAt = at;
     this.pendingHomes = homes.length;
     this.oldestPendingAt = timestamp;
   }
 
-  progress(at: number) {
+  progress(at: number, home: number | null | ReadonlySet<number>) {
+    if (this.headHome !== null && (typeof home === 'object' ? home?.has(this.headHome) : this.headHome === home))
+      this.headSince = Math.max(this.headSince ?? at, at);
     this.progressedAt = Math.max(this.progressedAt ?? at, at);
   }
 
@@ -71,7 +77,7 @@ class RelayObservation {
   pause(value: boolean) {
     this.paused = value;
     this.dependencyCheck = null;
-    this.polledAt = this.pendingSince = this.oldestPendingAt = null;
+    this.polledAt = this.headHome = this.headSince = this.oldestPendingAt = null;
     this.pendingHomes = 0;
   }
 
@@ -80,9 +86,15 @@ class RelayObservation {
     const activity = Math.max(this.polledAt ?? 0, this.progressedAt ?? 0);
     if (this.polledAt === null || now < activity) return 'unknown';
     if (now - activity >= this.staleMs) return 'unavailable';
-    if (this.pendingSince === null) return 'idle';
+    if (this.headSince === null) return 'idle';
     if (this.oldestPendingAt === null || !Number.isFinite(this.oldestPendingAt)) return 'unknown';
-    if (now - Math.max(this.pendingSince, this.progressedAt ?? 0) >= this.staleMs) return 'stalled';
+    // Progress on other homes cannot cover repeated discovery of one blocked head.
+    // A long admitted pass with no new scan is not proof of a blocked head.
+    if (
+      this.polledAt - this.headSince >= this.staleMs ||
+      now - Math.max(this.headSince, this.progressedAt ?? 0) >= this.staleMs
+    )
+      return 'stalled';
     return 'working';
   }
 
@@ -94,6 +106,7 @@ class RelayObservation {
       progressedAt: this.progressedAt,
       pendingHomes: this.pendingHomes,
       oldestPendingAt: this.oldestPendingAt,
+      headSince: this.headSince,
       dependencyCheck: this.dependencyCheck,
       lastFailure: this.lastFailure,
       failures: this.failures,

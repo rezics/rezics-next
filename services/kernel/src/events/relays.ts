@@ -344,7 +344,7 @@ export function startRelays(
         const advanced = result.status === 'read' && (covered === undefined || result.position > covered);
         if (result.status === 'read') covered = result.position;
         if (result.status === 'read' && advanced && result.envelopes > 0)
-          health.get(relay)?.observation.progress(Date.now());
+          health.get(relay)?.observation.progress(Date.now(), partition);
         if (result.status === 'stopped') {
           health.get(relay)?.observation.failure('stopped', Date.now());
           if (stopPositions.get(identity) !== String(result.position)) {
@@ -588,7 +588,8 @@ export function startRelays(
       if (paused || stopped) return;
       for (const [index, relay] of available.entries()) {
         const ready = readyByRelay.get(relay)!;
-        if (settled[index]?.accepted.size) health.get(relay)?.observation.progress(Date.now());
+        const accepted = settled[index]?.accepted;
+        if (accepted?.size) health.get(relay)?.observation.progress(Date.now(), accepted);
         const continuation = remainder.has(relay);
         const tail = tails.get(relay);
         if (tail) remainder.set(relay, tail);

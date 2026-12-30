@@ -24,7 +24,7 @@ test('a live polling process cannot cover a stalled relay or a stale peer execut
       registerRelayObservation(main, name, 100, false)!.observation.poll([], now);
     const dynamic = registerRelayObservation(main, 'search_example', 100, false)!;
     const observer = dynamic.observation;
-    const waiting = [{ oldest_pending_at: new Date(now - 70_000) }];
+    const waiting = [{ partition_no: 7, oldest_pending_at: new Date(now - 70_000) }];
     observer.poll(waiting, now - 61_000);
     observer.failure('apply', now - 1_000);
     observer.poll(waiting, now);
@@ -36,7 +36,9 @@ test('a live polling process cannot cover a stalled relay or a stale peer execut
       pendingHomes: 1,
       lastFailure: { kind: 'apply' },
     });
-    observer.progress(now);
+    observer.progress(now, 2);
+    expect(primary.snapshot(now).at(-1)?.state).toBe('stalled');
+    observer.progress(now, new Set([7]));
     expect(primary.snapshot(now).at(-1)?.state).toBe('working');
     observer.pause(true);
     expect(primary.snapshot(now).at(-1)?.state).toBe('paused');

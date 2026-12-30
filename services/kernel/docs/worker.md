@@ -45,7 +45,9 @@ The probe does no database work and exposes no network listener.
 - `unavailable` means no new poll or confirmed progress for 60 seconds or three poll intervals, whichever
   is longer. Check executor health, connectivity and the failure class.
 - `stalled` means polling continues with a backlog and no observed progress over that interval. Check
-  dependency repair, stopped checkpoints and failed applications. Busy grants do not establish progress.
+  dependency repair, stopped checkpoints and failed applications. If the same oldest home stays blocked
+  across fresh polls, progress in other homes cannot mask it. `headSince` dates the latest change or
+  confirmed advance at that head. Busy grants do not establish progress.
 
 Inspect the same consumer after recovery. Confirm progress and read back the expected effect independently.
 This local diagnostic cannot establish end-to-end delivery, Search coverage or workflow completion.
