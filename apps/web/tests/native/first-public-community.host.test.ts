@@ -30,15 +30,7 @@ import { startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('first-public native community');
 const evidencePath = resolve(import.meta.dir, '../../../../.temp/web-walk/community-native-host/evidence.json');
-// Realm creation checks the host Space and Context before reading back the newly created Realm.
-const ownerScopes = [
-  'subject:create',
-  'thread:create',
-  'space:manage',
-  'context:read',
-  'realm:read',
-  ...communityOwnerActions,
-];
+const ownerScopes = ['subject:create', 'thread:create', 'context:read', 'realm:read', ...communityOwnerActions];
 const rosterScopes = ['realm:read', 'realm:manage'];
 const cases = [
   ['W29', 'W29 browses Global discussions, publishes a Thread and verifies its exact mounted reply'],
@@ -108,12 +100,8 @@ function observeStatus(observation: SetupObservation, status: number, body: unkn
 const seedActions: Record<string, string> = {
   'POST subjects': 'create Concept',
   'GET subjects': 'read public Concept',
-  'POST boards': 'create Global Board',
-  'GET boards': 'read public Board directory',
   'POST threads': 'create Thread opening',
-  'POST spaces': 'create Space',
   'POST realms': 'create public Realm',
-  'GET spaces': 'read public Space and Realm',
 };
 
 async function retain() {
@@ -266,7 +254,11 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
     if (!signIn.ok) throw new Error('Native community sign-in prerequisites unavailable');
     setup = 'ready';
   } catch {
-    throw new Error(`Native community setup stopped at ${setup}. See retained community evidence.`);
+    const last = setupTrace.at(-1);
+    const result = last?.status ?? 'no response';
+    throw new Error(
+      `Native community setup stopped at ${setup} (step ${setupTrace.length}, ${result}). See retained community evidence.`,
+    );
   } finally {
     await retain();
   }
