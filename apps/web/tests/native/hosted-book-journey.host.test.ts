@@ -848,6 +848,16 @@ async function chapterLanguageForm(page: Page, chapterTitle: string) {
   return page.getByRole('form', { name: 'Chapter body languages', exact: true });
 }
 
+async function chooseChapterLanguageSource(
+  form: Locator,
+  draftTitle: string,
+  saved: Awaited<ReturnType<typeof readNativePost>>,
+) {
+  await form.getByRole('button', { name: `Use saved version · Post · ${draftTitle}`, exact: true }).click();
+  const selected = form.getByRole('region', { name: 'Selected saved version', exact: true });
+  await inspectStudioDetails(selected, [saved.id, saved.revisionId, saved.sha256]);
+}
+
 async function permitChapterLanguageSource(form: Locator) {
   const consent = form.getByRole('region', { name: 'Permission for this saved version', exact: true });
   await consent.getByRole('button', { name: 'Permit this version for this Book', exact: true }).click();
@@ -863,15 +873,32 @@ async function associateChapterLanguage(
   chapterTitle: string,
   language: string,
   title: string,
-  { makeDefault, permit }: { makeDefault?: boolean; permit?: boolean } = {},
+  {
+    draftTitle,
+    saved,
+    makeDefault,
+    permit,
+  }: {
+    draftTitle: string;
+    saved: Awaited<ReturnType<typeof readNativePost>>;
+    makeDefault?: boolean;
+    permit?: boolean;
+  },
 ) {
   const form = await chapterLanguageForm(page, chapterTitle);
   await form.getByLabel('Language code', { exact: true }).fill(language);
   await form.getByLabel('Chapter title in this language', { exact: true }).fill(title);
-  if (makeDefault)
-    await form.getByRole('button', { name: 'Declare this language as the default', exact: true }).click();
+  await chooseChapterLanguageSource(form, draftTitle, saved);
+  if (makeDefault) {
+    const name = 'Declare this language as the default';
+    await form.getByRole('button', { name, exact: true, pressed: false }).click();
+    await form.getByRole('button', { name, exact: true, pressed: true }).waitFor({ state: 'visible' });
+  }
   if (permit) await permitChapterLanguageSource(form);
-  await form.getByRole('button', { name: 'Attach saved version', exact: true }).click();
+  await form.getByRole('button', { name: 'Review edit', exact: true }).click();
+  const review = form.getByRole('region', { name: 'Review edit', exact: true });
+  await review.getByRole('heading', { name: `Selected saved version · ${language}`, exact: true }).waitFor();
+  await review.getByRole('button', { name: 'Attach or replace for this language', exact: true }).click();
   await form.waitFor({ state: 'hidden' });
 }
 
@@ -895,7 +922,11 @@ async function publishCatalogueOpening(page: Page, opening: JourneyPost) {
     })
     .check();
   await review.getByRole('button', { name: 'Publish reviewed article', exact: true }).click();
-  const acknowledged = publication.getByText(/^The reviewed versions were published/u);
+  const acknowledged = page
+    .getByRole('region', { name: 'Publication acknowledged', exact: true })
+    .getByRole('article', { name: opening.title, exact: true })
+    .getByRole('status')
+    .filter({ hasText: /^The reviewed revision was published\.$/u });
   const retry = publication.getByRole('button', { name: 'Retry this publication', exact: true });
   await acknowledged.or(retry).first().waitFor({ state: 'visible' });
   if (await retry.isVisible()) await retry.click();
@@ -1067,11 +1098,22 @@ async function startSelectedBookPreparation(page: Page, owner: Awaited<ReturnTyp
   expect(route.searchParams.get('ownerAccount')).toBe(owner.viewer.accountId);
   expect(route.searchParams.get('ownerEpoch')).toBe(String(owner.viewer.authnEpoch));
   expect(route.searchParams.has('stageId')).toBe(false);
-  await page.getByRole('heading', { name: 'Prepare a private Book release', exact: true }).waitFor({
+  const review = page.getByRole('main');
+  await review.getByRole('heading', { name: 'Prepare a private Book release', exact: true }).waitFor({
     state: 'visible',
   });
-  await page.getByText(owner.item.headRevisionId, { exact: true }).waitFor({ state: 'visible' });
-  await page.getByText(owner.item.publicationId ?? 'No current release', { exact: true }).waitFor({ state: 'visible' });
+  const { catalogueId, headRevisionId, publicationId } = owner.item;
+  const fields: Record<string, string> = { Book: catalogueId, 'Exact draft': headRevisionId };
+  if (publicationId === null) {
+    await review
+      .getByText('Latest release record', { exact: true })
+      .locator('xpath=following-sibling::dd[1]')
+      .and(review.getByText('No current release', { exact: true }))
+      .waitFor({ state: 'visible' });
+  } else {
+    fields['Latest release record'] = publicationId;
+  }
+  await inspectStudioDetails(review, fields, 'Technical details');
   await page.getByRole('button', { name: 'Use these exact versions', exact: true }).click();
   const issuedFrom = stack.kernelRequests().length;
   const started = performance.now();
@@ -1097,7 +1139,7 @@ async function startSelectedBookPreparation(page: Page, owner: Awaited<ReturnTyp
     });
     console.info('book-preparation', JSON.stringify({ elapsedMs: Math.round(performance.now() - started), statuses }));
   }
-  return stageId;
+  return { catalogueId, expectedDraftHeadRevisionId: headRevisionId, stageId };
 }
 
 function selectedPlacements(page: Page) {
@@ -1128,7 +1170,24 @@ async function acknowledgeSelectedChapter(
   await acknowledgedSelectionInputs(selection, 1).waitFor({ state: 'visible' });
 }
 
-async function sealSelectedBookPreparation(page: Page) {
+type BookPreparation = Awaited<ReturnType<typeof startSelectedBookPreparation>>;
+
+async function inspectSealedBook(page: Page, preparation: BookPreparation) {
+  await inspectStudioDetails(
+    preparedActivation(page),
+    {
+      Book: preparation.catalogueId,
+      'Exact draft': preparation.expectedDraftHeadRevisionId,
+      'Preparation stage': preparation.stageId,
+    },
+    'Technical details',
+  );
+  const route = new URL(page.url());
+  expect(route.searchParams.get('catalogueId')).toBe(preparation.catalogueId);
+  expect(route.searchParams.get('stageId')).toBe(preparation.stageId);
+}
+
+async function sealSelectedBookPreparation(page: Page, preparation: BookPreparation) {
   await selectedPlacements(page).getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
   await page.getByRole('button', { name: 'Resume preparation', exact: true }).click({ timeout: 90_000 });
   await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click({ timeout: 120_000 });
@@ -1137,6 +1196,7 @@ async function sealSelectedBookPreparation(page: Page) {
     .getByRole('button', { name: 'Check this sealed candidate', exact: true })
     .waitFor({ state: 'visible', timeout: 90_000 });
   expect(await activation.innerText()).toMatch(/Candidate chapters\s+1/u);
+  await inspectSealedBook(page, preparation);
 }
 
 async function assertPublishedBody(
@@ -1376,9 +1436,9 @@ nativeTest(
       await openBookStudio(page, catalogueId);
       const book = await readOwnedBook(author, authorAccountId, catalogueId);
       expect(book.item.publicationId).toBeNull();
-      await startSelectedBookPreparation(page, book);
+      const preparation = await startSelectedBookPreparation(page, book);
       await acknowledgeSelectedChapter(selectedPlacements(page), { title: chapterTitle, occurrenceId, revisionId });
-      await sealSelectedBookPreparation(page);
+      await sealSelectedBookPreparation(page, preparation);
       await (await checkPreparedBook(page)).click();
       await verifyActivatedBook(page);
       const release = (await readOwnedBook(author, authorAccountId, catalogueId)).item.publicationId;
@@ -1901,9 +1961,10 @@ nativeTest(
               waitUntil: 'domcontentloaded',
             });
             await hydrate(page);
-            await page.getByRole('heading', { name: 'Append a saved chapter', exact: true }).waitFor({
+            await page.getByRole('heading', { name: seed!.opening.title, level: 1, exact: true }).waitFor({
               state: 'visible',
             });
+            await page.getByRole('region', { name: 'Selected saved draft', exact: true }).waitFor({ state: 'visible' });
             await pickDraft(page, seed!.chapterTwo.title);
             await page.getByLabel('Chapter title', { exact: true }).fill(chapterTwoTitle!);
             await page.getByRole('button', { name: 'Review append', exact: true }).click();
@@ -2005,11 +2066,16 @@ nativeTest(
             await openBookStudio(page, catalogueId!);
             await page.getByRole('button', { name: chapterOneTitle!, exact: true }).click();
             await associateChapterLanguage(page, chapterOneTitle!, 'en', chapterOneTitle!, {
+              draftTitle: seed!.chapterOne.title,
+              saved: chapterOne!,
               makeDefault: true,
               permit: true,
             });
             await pickDraft(page, seed!.chapterFrench.title);
-            await associateChapterLanguage(page, chapterOneTitle!, 'fr', frenchTitle);
+            await associateChapterLanguage(page, chapterOneTitle!, 'fr', frenchTitle, {
+              draftTitle: seed!.chapterFrench.title,
+              saved: chapterFrench!,
+            });
             const current = await readStructure(seed!.author, catalogueId!);
             const languages = await seed!.author
               .hostedCatalogues({ id: catalogueId! })
@@ -2019,6 +2085,7 @@ nativeTest(
               throw new Error(`Draft language readback returned ${languages.status}`);
             const rows = languages.data.items;
             expect(rows.find((row) => row.language === 'en')).toMatchObject({
+              title: chapterOneTitle!,
               isDefault: true,
               target: { postId: chapterOne!.id, revisionId: chapterOne!.revisionId, sha256: chapterOne!.sha256 },
             });
@@ -2061,7 +2128,8 @@ nativeTest(
               revisionId: chapterOne!.revisionId,
               sha256: chapterOne!.sha256,
             });
-            stageId = await startSelectedBookPreparation(page, owner);
+            const preparation = await startSelectedBookPreparation(page, owner);
+            stageId = preparation.stageId;
             const selection = selectedPlacements(page);
             await acknowledgeSelectedChapter(selection, {
               title: chapterOneTitle!,
@@ -2074,14 +2142,11 @@ nativeTest(
             expect(new URL(page.url()).searchParams.get('stageId')).toBe(stageId);
             expect(await preparedActivation(page).count()).toBe(0);
             expect((await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get()).status).toBe(404);
-            const sourceHead = owner.item.headRevisionId;
             activationOperands = {
-              catalogueId: catalogueId!,
+              ...preparation,
               ownerAccountId: owner.viewer.accountId,
               authnEpoch: owner.viewer.authnEpoch,
-              expectedDraftHeadRevisionId: sourceHead,
               expectedPublicationId: null,
-              stageId: stageId!,
               selectedOccurrenceId: chapterOneOccurrence!,
               target: {
                 postId: chapterOne!.id,
@@ -2102,7 +2167,7 @@ nativeTest(
               ` targetSha256=${activationOperands.target.sha256}` +
               ` unselectedOccurrence=${chapterTwoOccurrence ?? 'unavailable'}` +
               ` unselectedRevision=${chapterTwo?.revisionId ?? 'unavailable'}`;
-            await sealSelectedBookPreparation(page);
+            await sealSelectedBookPreparation(page, preparation);
             const sealed = await seed!.author
               .hostedCatalogues({ id: catalogueId! })
               .publicationPreparations({ stageId })
@@ -2116,7 +2181,7 @@ nativeTest(
               candidate: { sealed: true, chapterCount: '1' },
             });
             const afterSeal = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
-            expect(afterSeal.item.headRevisionId).toBe(sourceHead);
+            expect(afterSeal.item.headRevisionId).toBe(preparation.expectedDraftHeadRevisionId);
             expect(afterSeal.item.publicationId).toBeNull();
             const omittedDraft = await seed!.member.posts({ id: chapterTwo!.id }).get();
             expect(omittedDraft.status).toBe(404);
@@ -2204,6 +2269,7 @@ nativeTest(
             await reopenAuthorPage();
             await page.goto(preparationUrl, { waitUntil: 'domcontentloaded' });
             await hydrate(page);
+            await inspectSealedBook(page, activationOperands!);
             await assertActivationRefusal(
               page,
               'Review permission for the exact saved chapter versions in this Book, then reopen this sealed candidate.',
@@ -2215,7 +2281,7 @@ nativeTest(
             await openBookStudio(page, catalogueId!);
             await pickDraft(page, seed!.chapterFrench.title);
             const form = await chapterLanguageForm(page, chapterOneTitle!);
-            await revealExactVersion(form, chapterFrench!);
+            await chooseChapterLanguageSource(form, seed!.chapterFrench.title, chapterFrench!);
             await permitChapterLanguageSource(form);
             const owner = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
             expect(owner.item.headRevisionId).toBe(activationOperands!.expectedDraftHeadRevisionId);
@@ -2236,6 +2302,7 @@ nativeTest(
             await page.goto(preparationUrl, { waitUntil: 'domcontentloaded' });
             await hydrate(page);
             const stale = activationOperands!;
+            await inspectSealedBook(page, stale);
             const secondVisit = await hostedSignIn('alice');
             const activation = preparedActivation(page);
             const refusal = activation.getByRole('alert');
@@ -2310,23 +2377,15 @@ nativeTest(
             await books.getByRole('link', { name: seed!.opening.title, exact: true }).click();
             await page.waitForURL((url) => url.searchParams.get('catalogueId') === catalogueId);
             await hydrate(page);
-            const newStageId = await startSelectedBookPreparation(page, currentOwner!);
+            const replacement = await startSelectedBookPreparation(page, currentOwner!);
+            const newStageId = replacement.stageId;
             expect(newStageId).not.toBe(activationOperands!.stageId);
             await acknowledgeSelectedChapter(selectedPlacements(page), {
               title: chapterOneTitle!,
               occurrenceId: chapterOneOccurrence!,
               revisionId: chapterOne!.revisionId,
             });
-            await sealSelectedBookPreparation(page);
-            const activation = preparedActivation(page);
-            await activation
-              .getByText('Preparation stage', { exact: true })
-              .locator('xpath=following-sibling::dd[1]')
-              .filter({ hasText: new RegExp(`^${newStageId}$`, 'u') })
-              .waitFor({ state: 'visible' });
-            await activation
-              .getByText(currentOwner!.item.headRevisionId, { exact: true })
-              .waitFor({ state: 'visible' });
+            await sealSelectedBookPreparation(page, replacement);
             const confirm = await checkPreparedBook(page);
             expect((await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!)).item).toMatchObject({
               headRevisionId: currentOwner!.item.headRevisionId,
