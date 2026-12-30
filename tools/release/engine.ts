@@ -135,14 +135,7 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
   const next = rollback ? (pending ? prior : state.previous[name]) : download(p, name, id!, dir);
   if (!next) throw Error('No previous version available');
   if (pending && pending.dataFormat !== next.dataFormat) throw Error('Resolve the interrupted data transition first');
-  for (const other of Object.values(state.pending)) {
-    if (
-      other.component !== name &&
-      (next.requires.some((k) => other.provides.includes(k)) || next.provides.some((k) => other.requires.includes(k)))
-    )
-      throw Error('Resolve the interrupted deployment of ' + other.component + ' first');
-  }
-  const change = plan(state.current, next);
+  const change = plan(state.current, next, state.pending);
   console.log(JSON.stringify({ environment: p.environment, configRevision: p.configRevision, ...change }, null, 2));
   const archive = rollback ? archived(p, next) : join(dir, 'worker.tar');
   // The contract plan already protects downstream consumers. Their availability cannot block
@@ -154,7 +147,7 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
   const ready = prepare(deployment, next, join(dir, 'next'), archive, state.current);
   if (action === 'plan') return;
   const fallback =
-    prior && supportsPlatform(prior) && !rollback
+    prior && change.canFallback && !rollback
       ? prepare(
           deployment,
           prior,
@@ -215,7 +208,7 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
     throw error;
   }
   if (prior && prior.digest !== next.digest) {
-    if (supportsPlatform(prior)) state.previous[name] = prior;
+    if (change.canFallback) state.previous[name] = prior;
     else delete state.previous[name];
   }
   state.current[name] = selected;
