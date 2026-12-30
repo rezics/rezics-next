@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readCurrentSubjectSummaries } from '../../src/semantic/current-subject-summaries.ts';
 import { profileEntryRouteKey } from './support/profile-entry-fixture.ts';
-import { observeRetentionQueries } from './entry-retention-worker-runtime.ts';
+import { observeRetentionQueries } from './support/native-query-observer.ts';
 import {
   createCollectionPreviewFixture,
   expectReadyPreview,

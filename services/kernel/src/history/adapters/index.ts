@@ -125,4 +125,4 @@ export {
 } from './record.ts';
 export { sharedHistoryWorkModule as localSharedHistoryWorkModule } from './shared-history-work.ts';
 export { admitSharedHistory, advanceSharedHistory, redriveSharedHistory } from './shared-history.ts';
-export { sharedHistoryWorkModule, advanceSelectedHistoryOriginal, advanceOutstandingRecordHistory } from './work.ts';
+export { sharedHistoryWorkModule, advanceSelectedHistoryOriginal } from './work.ts';

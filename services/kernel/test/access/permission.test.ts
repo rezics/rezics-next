@@ -49,7 +49,7 @@ const actions = new Map([
   [ownAccountAction, { anonymous: false, authority: 'own-account' as const }],
   ['post:read', { anonymous: true }],
   ['post:revise', { anonymous: false }],
-  ['post:erase', { anonymous: false }],
+  ['post:delete', { anonymous: false }],
   ['media:create', { anonymous: false }],
   ['reaction:set', { anonymous: false }],
   ['report:create', { anonymous: false }],
@@ -350,12 +350,12 @@ test('exact own-account and registered Global profiles retain their native ceili
     await ownBatch.decide(pool, { action: ownAccountAction, resourceType: 'access.account', ids: [actorId] }),
   ).toEqual({ [actorId]: { allowed: true, explicit: true } });
 
-  const governor = identity({ scopes: ['post:erase'], requestedBy: null });
-  await grant(actorId, 'post:erase', PLATFORM_RESOURCE);
-  const evidence = await access.prepare!(governor, 'post:erase', resource, await context(governor));
-  expect(await checkPermission(pool, governor, 'post:erase', resource, evidence)).toBe(true);
+  const governor = identity({ scopes: ['post:delete'], requestedBy: null });
+  await grant(actorId, 'post:delete', PLATFORM_RESOURCE);
+  const evidence = await access.prepare!(governor, 'post:delete', resource, await context(governor));
+  expect(await checkPermission(pool, governor, 'post:delete', resource, evidence)).toBe(true);
   expect(usedGovernanceReach(evidence)).toBe(true);
-  expect(governanceReachUse(evidence, governor, 'post:erase', resource)?.resources).toEqual([resource]);
+  expect(governanceReachUse(evidence, governor, 'post:delete', resource)?.resources).toEqual([resource]);
 
   await pool.query('DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2', [
     PLATFORM_RESOURCE.route,

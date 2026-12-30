@@ -92,7 +92,7 @@ The retention inventory follows.
 | `content.reaction` and `content.reaction_liked_version` | Delete the account's reaction rows first; delete its exact source-version row only after the indexed reaction existence probe is empty. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
 | `content.benchmark_sponsor_call` and `content.benchmark_sponsor_day` | [Detach author, version and entry links, clear operator links and delete account days](benchmarks/sponsor-erase.sql) in pages of 16 or fewer. | Only unlinked operator usage, gateway correlation and settlement evidence survive for accounting. A late settlement cannot recreate a private day. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
 | `content.knowledge_table` | [Remove current tables](tables/erase.sql) in owner-key order, up to four 3 MiB snapshots per transaction. A legal hold keeps the participant pending. | Removes the name, records, properties, views and locators together. Separately downloaded files and device copies remain. | [Knowledge participant](knowledge-account-erasure.ts) and [owner-only receipts](knowledge-personal-history.ts). |
-| `content.knowledge_memo`, `content.knowledge_memo_tag`, `content.knowledge_memo_revision` and `content.knowledge_memo_relation` | Drain revisions with their private text, digests, excerpts and Subject links. Remove references in both directions. Delete the head, folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) or the Knowledge participant. |
+| `content.knowledge_memo`, `content.knowledge_memo_tag`, `content.knowledge_memo_revision` and `content.knowledge_memo_relation` | Drain revisions with their private text, digests, excerpts and Subject links. Remove references in both directions. Delete the head, folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) in the terminal Knowledge participant. |
 | `content.knowledge_memo_views` | [Delete the ordered set](memos/erase-views.sql) by owner and route, including a version left after the last removal. | No view name, criteria or set version remains in Content. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
 
 One content acknowledgement covers authored items, video custody, uploads, reactions, reports and moderation records. `none` means
@@ -162,17 +162,9 @@ storage pages and adds a delayed master chunk between sweeps.
 
 ### Memo purge
 
-The [hourly sweep](knowledge-memo-purge.ts) seeks one unheld head due at or before the fixed cutoff, 720 hours
-before the first page. It releases that checkout before entering the owner's partition. Under the account lock,
-the command rechecks the owner, observed version, hold and deadline on the locked head. A restored or freshly
-trashed version cannot inherit an earlier deletion. A terminal account leaves its rows for the participant.
-Fenced or moved homes and stale candidates advance the scan. A later pass revisits any remaining due rows.
-
-Each maintenance workflow takes at most 64 pages, then enqueues its continuation and returns. Each page has
-a five-second deadline. The cursor contains the cutoff and the full database time, route and independent
-random ordering key of the last completed or skipped candidate. Only the native row binds this key to a memo.
-The schedule and continuations carry no account, memo or revision IDs. They use [ordinary Work retention](../work/docs/retention.md#retention-schedule).
-The first index seek is empty when no unheld memo is due.
+The [Trash window](../../../../docs/capabilities/accounts/deletion.md) controls self-service access.
+Expiry and manual clearing remove the memo from owner reads and prevent restore. They never enqueue
+a purge. The head, private revisions, references and attachments remain in custody.
 
 At account termination the [Knowledge phase](knowledge-account-erasure.ts) uses the unheld owner index before
 marking notebooks. It takes up to eight heads including active, recently trashed and partially purged memos.
@@ -180,7 +172,7 @@ Once this index is empty, any remaining head in the full owner index keeps the s
 The Content participant probes that full index again at final proof. Revisions and both endpoints of
 each private reference have non-cascading foreign keys to their heads.
 
-Both paths [detach the head](knowledge-memo-erasure.ts) and set the purge marker before deleting children.
+The participant [detaches the head](knowledge-memo-erasure.ts) and sets the purge marker before deleting children.
 One page deletes up to eight revisions across the locked heads, at most 16 MiB of canonical bytes plus bounded
 metadata. The database selects revision keys only. [Reference removal](knowledge-memo-purge-relations.sql)
 spends the remaining row budget across the incoming and outgoing indexes. A pair between two selected

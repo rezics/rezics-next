@@ -799,7 +799,7 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
       async erase(objectId) {
         const response = await send('author', 'DELETE', `/v1/media/${objectId}`, {
           id: crypto.randomUUID(),
-          kind: 'content.media:erase',
+          kind: 'content.media:delete',
         });
         if (response.status !== 204)
           throw new Error(`Media erasure failed (${response.status}): ${await response.text()}`);

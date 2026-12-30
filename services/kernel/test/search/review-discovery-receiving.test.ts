@@ -420,7 +420,7 @@ test('default mixed supervisor applies current reviews and recovers exact journa
     await advance(); // drain its initial scheduled maintenance
     expect((await receiver().status(home)).acknowledged).toBeGreaterThan(first.acknowledged);
 
-    await fixture.grant(author.accountId, 'post:erase', {
+    await fixture.grant(author.accountId, 'post:delete', {
       route: routeOf(opened.value.itemId)!,
       id: opened.value.itemId,
     });

@@ -579,23 +579,12 @@ test('retained revalidation refuses fresh absent foreign and altered native hold
   ).toBe(1);
 });
 
-test('retirement requires a matching live command T and actual deleted/due or terminal authority, never a capture locator alone', async () => {
+test('retirement requires current terminal authority even with a valid capture locator', async () => {
   const { identity } = await make(),
     { frontier } = await scan(identity);
   const completed = await custody.finishCapture({ ...work(), identity, frontier });
   if (completed.status !== 'complete') throw new Error('Missing native capture');
   const input = { ...work(), identity, captureId: completed.capture.captureId, sourceGeneration: identity.generation };
-  const forgedEpisode = {
-    kind: 'deleted' as const,
-    deletionId: entryKey(),
-    revision: 2,
-    purgeAfter: new Date(0).toISOString(),
-  };
-  const active = await command(identity, (client, at) =>
-    custody.retireCapture({ ...input, client, at, episode: forgedEpisode }),
-  );
-  expect(active.value).toMatchObject({ status: 'blocked', reason: 'source' });
-  expect(active.value.work.used.statements).toBeGreaterThan(0);
   const terminal = await command(identity, (client, at) =>
     custody.retireCapture({ ...input, client, at, episode: { kind: 'terminal' } }),
   );
@@ -606,7 +595,7 @@ test('retirement requires a matching live command T and actual deleted/due or te
     return true;
   });
   const stale = await command(identity, (client) =>
-    custody.retireCapture({ ...input, client, at: staleTime, episode: forgedEpisode }),
+    custody.retireCapture({ ...input, client, at: staleTime, episode: { kind: 'terminal' } }),
   );
   expect(stale.value.status).toBe('unavailable');
   expect(stale.value.work.used.statements).toBe(0);
@@ -616,7 +605,7 @@ test('retirement requires a matching live command T and actual deleted/due or te
       ...input,
       client,
       at,
-      episode: forgedEpisode,
+      episode: { kind: 'terminal' },
       allowance: { ...depleted.allowance, remaining: { ...depleted.allowance.remaining, nativeRows: 0 } },
     }),
   );

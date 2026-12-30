@@ -57,6 +57,13 @@ all changes in one transaction. A competing write rolls the batch back. A clear
 requires a fully read, still-current cursor and advances the generation, so a
 returning browser cannot silently restore a cleared set.
 
+Deleting a document moves its original head and all pieces into one private Trash item.
+Every replacement tombstone carries the same deletion ID, so even a matching revision
+after a category reset cannot restore stale data. Clearing a category retains its complete
+generation. Recovery checks quota, ownership and the original product permissions.
+Field edits within a live document, such as switching off the Study grade log while
+keeping cards and schedules, do not create a separate recoverable document.
+
 ### Private video positions
 
 The Website uses `application_data.sync_read` and `application_data.sync_write`
@@ -69,9 +76,10 @@ save time in Unix milliseconds. The position starts at zero and excludes the end
 
 Both directions validate the exact encoding and key. The title and device clock
 help find a save. They grant no playback access and cannot settle competing edits.
-Use the observed revision for a replacement or a null deletion. A deletion keeps
-only the opaque key and revision metadata. The account [erasure path](../access/lifecycle-fence.sql)
-covers the namespace. [Continue watching](../../../../docs/products/personal/progress.md#continue-watching-a-video)
+Use the observed revision for a replacement or a null deletion. The active view
+shows only the opaque key and revision after deletion. Trash holds the private position
+until restoration. Clearing or expiring Trash leaves it in platform custody. The
+account [erasure path](../access/lifecycle-fence.sql) covers the namespace. [Continue watching](../../../../docs/products/personal/progress.md#continue-watching-a-video)
 describes the separate decisions to seek, save or clear.
 
 ## Gamebook progress
@@ -92,7 +100,7 @@ first, with a `before` continuation and namespace usage. The summaries omit name
 The Website checks the current and exact editions separately before adding titles and links.
 
 PUT appends a visit to the reviewed cursor, returns to an existing step, changes a marker, imports
-a tab trial or erases this edition. The [store](gamebook.ts) checks the generation and head revision.
+a tab trial or moves this edition to Trash. The [store](gamebook.ts) checks the generation and head revision.
 It commits the head and affected pages in one transaction. Import offsets all nonzero references,
 including return frames and fork positions. The trial and the previous paths share the opening.
 A quota failure rolls back the entire import. The UUID idempotency key covers the account, publication
@@ -108,10 +116,11 @@ path from stored parent numbers. `GET …/saves/{releaseId}/hints` checks the ge
 then [filters indexed candidate pages](gamebook-choice-hints.sql) by that active path. A lookup accepts
 up to 24 option keys, optionally scoped to the exact occurrence. It never returns visit details.
 
-[Erasing an edition](gamebook-erase.sql) removes its pages and head, releases their quota and advances
-the namespace generation. Each surviving edition keeps its original generation. A stale device cannot
-recreate the erased save with an old write. The reader can still erase private progress after losing
-access to the source Book. Account deletion removes the entire namespace.
+[Moving an edition to Trash](gamebook-trash.sql) takes `change.kind = "trash"`. It retains
+the head and all visit pages together, releases their active quota and advances the namespace
+generation. Other editions keep their original generation. A stale device cannot recreate the
+save with an old write. The owner can still move private progress to Trash after losing access
+to the source Book. Restore refuses to replace a new save and issues a fresh edition generation.
 
 ## Atlas exploration
 
@@ -126,7 +135,7 @@ preserves the others. See [World atlases](../../../../docs/capabilities/places/a
 
 The trusted Website resolves the registered game identity and exact HTTPS origin to a lowercase UUID.
 It checks the live player session and connection consent before relaying a game request. The game never
-receives an account credential. A signed-in owner can also inspect or erase the selected game's saves
+receives an account credential. A signed-in owner can also inspect the selected game's saves or move them to Trash
 directly. Kernel validates the key's shape and enforces account access. The Website owns the registry,
 origin check and per-connection decision. There is no game listing, namespace export or bulk clear route.
 
@@ -138,7 +147,7 @@ padding in one bounded pass without decoding the contents. A missing record has 
 null value. A deletion has a positive revision and null value.
 
 PUT replaces all slots atomically with `{ generation, expectedRevision, value }` and a structured string
-`Idempotency-Key` containing a UUID. Use null to erase that game. Success returns only
+`Idempotency-Key` containing a UUID. Use null to move that game’s saves to Trash. Success returns only
 `{ generation, revision }`. A stale generation or revision returns 409. Keep the local attempt and read
 again before resolving the conflict. After uncertain delivery, retry the same game, input and UUID.
 Reusing that UUID for another game or input returns 422. A successful replay acknowledges the original
@@ -185,16 +194,34 @@ Only the device can approve an installation, launch, change to a game file or ac
 5. GET `/export` pages the same records and deletion markers. Use its own cursors. An intervening write
    returns 409 on continuation. Discard the partial export and begin again.
 6. POST `/clear` with a fresh command UUID and `{ cursor }` from the end of the reviewed list or export.
-   An incomplete review or an intervening write returns 409. Success removes this namespace's records
-   and tombstones, releases its quota and advances its generation even when empty. An older cursor or
+   An incomplete review or an intervening write returns 409. Success moves any existing records
+   and tombstones into one Trash item and releases their active quota. Even an empty clear
+   advances the generation. An older cursor or
    queued write now conflicts, including a queued creation with revision zero. Refresh and review before
    uploading again. Cloud deletion leaves local data untouched.
+
+## Trash and recovery
+
+The [shared recovery API](trash.ts) checks the direct owner, product gate and action.
+Native client restrictions apply. A named Launcher device cannot request `account:update`.
+The signed-in owner can restore a Launcher snapshot through Website Trash with
+`account:update` and `app_data:write`. The Website preview needs `app_data:read` and
+shows only “Launcher”. Only a Launcher client can read its keys, metadata and values. A null write keeps a revision tombstone in the live
+namespace. Its previous value moves to a private, immutable snapshot. Multi-piece sync entries
+share one ticket, so restore checks every current tombstone before writing any piece. A
+replacement save, changed revision or exhausted quota returns a conflict without an overwrite.
+A full area can be restored only into an empty area. Re-read after restoration to obtain the
+new generation, revisions and cursor.
+
+Only active rows participate in read, list, export, hint and quota queries. Expiry after
+30 days and earlier manual clearing end self-service recovery. Neither path removes retained
+rows. Terminal account erasure separately drains retained records in bounded pages.
 
 ## Transaction and cost
 
 The account's route selects its partition. A serializable command takes the account share lock and orders
 the namespace counter and quota update with the record, outbox and receipt. The [account tombstone barrier](../access/lifecycle-fence.sql)
-deletes all its namespace rows and cascades to their records in the same transaction. A temporary account
+deletes all its namespace rows and cascades to their active records in the same transaction. A temporary account
 fence preserves the data. Ordinary command attribution and request digests remain under Kernel retention.
 
 Each namespace has an independent quota of 4,096 keys including tombstones, 8 MiB of live compact UTF-8
@@ -203,8 +230,8 @@ Larger inputs fail validation or the body limit. Exceeding storage capacity
 returns 413. A deletion frees value bytes. Launcher clear releases its key slots and leaves game saves
 intact. A point operation seeks one namespace and one record. Listing seeks by namespace and change
 number with at most one lookahead row. Read work is logarithmic
-in stored keys plus the returned page. A full clear or erasure visits at most the namespace cap per
-installed product. There is no per-device history table or unbounded append-only copy of values.
+in stored keys plus the returned page. A full clear or area restore visits at most the active namespace cap per
+installed product. A sync entry restore checks at most eight retained pieces.
 
 [Native scenarios](../../test/application-data/native.test.ts) cover authorization, concurrent writes,
 independent editions, replay, cursor stability, quota and deletion. [Contract scenarios](../../test/application-data/contract.test.ts)
@@ -243,16 +270,16 @@ accepted move, including after replaying a receipt.
 - **Growth check** separates a missing option, one seen only by other readers or in another
   edition, a rare occurrence and a repeated choice. Compare rows and buffers as each history grows.
 
-### Change or erase private progress
+### Change or recover private progress
 
 - **Touches** include the locked namespace, head and any appended pages. Rewinding to an
   ancestor truncates the active path. Switching to an abandoned visit can read its
-  [parent numbers](gamebook-ancestors.sql). [Erasure](gamebook-erase.sql) frees only this edition.
+  [parent numbers](gamebook-ancestors.sql). [Trash](gamebook-trash.sql) releases only this edition’s active quota.
 - **Bound** is six product statements per changed record, including the generation read, point
   read, account lock, namespace lock, revision recheck and write. A marker or revisit changes
   one head. A move also changes one page. Importing 128 visits can touch 17 pages across an
-  unaligned boundary. Restoring another branch adds at most one ancestry query. Erasure takes
-  five statements and removes at most the namespace's 4,096 records, including the head.
-- **Growth check** compares short and deep returns, erasing a small sibling and erasing the
+  unaligned boundary. Restoring another branch adds at most one ancestry query. Moving a save to Trash takes
+  six statements and retains at most the namespace's 4,096 records, including the head.
+- **Growth check** compares short and deep returns, trashing a small sibling and trashing the
   growing history. The [transaction scenarios](../../test/application-data/native.test.ts)
   cover denied writes, interleaving, quota rollback, replay and stale writes after deletion.

@@ -3009,42 +3009,6 @@ END; $$;
 
 
 --
--- Name: capture_record_retention(); Type: FUNCTION; Schema: semantic; Owner: -
---
-
-CREATE FUNCTION semantic.capture_record_retention() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE v_kind text; v_owner uuid; v_record uuid; v_at timestamptz; deleted boolean; restarted boolean;
-BEGIN
- IF TG_TABLE_NAME='record_lifecycle' THEN
-  v_kind:='candidate';v_owner:=NEW.subject_id;v_record:=NEW.candidate_id;
-  v_at:=NEW.deleted_at;deleted:=NEW.state IN ('deleted','purging');
- ELSIF TG_TABLE_NAME='context' THEN
-  v_kind:='context';v_owner:=NEW.context_id;v_record:=NEW.context_id;
-  v_at:=NEW.deleted_at;deleted:=NEW.state='deleted';
- ELSE
-  v_kind:='zone';v_owner:=NEW.zone_id;v_record:=NEW.zone_id;
-  v_at:=NEW.deleted_at;deleted:=NEW.state='deleted';
- END IF;
- restarted:=TG_OP='INSERT';
- IF TG_OP='UPDATE' THEN restarted:=NEW.state='deleted' AND OLD.state='active'; END IF;
- IF deleted THEN
-  INSERT INTO semantic.record_retention_home(partition_no) VALUES(NEW.route/16) ON CONFLICT DO NOTHING;
-  INSERT INTO semantic.record_retention_key(partition_no,route,kind,owner_id,record_id,deleted_at)
-   VALUES(NEW.route/16,NEW.route,v_kind,v_owner,v_record,v_at)
-   ON CONFLICT(route,kind,owner_id,record_id) DO UPDATE SET
-    generation=CASE WHEN restarted OR record_retention_key.deleted_at<>EXCLUDED.deleted_at THEN gen_random_uuid() ELSE record_retention_key.generation END,
-    phase=CASE WHEN restarted OR record_retention_key.deleted_at<>EXCLUDED.deleted_at THEN 'local' ELSE record_retention_key.phase END,
-    fragment_store=CASE WHEN restarted OR record_retention_key.deleted_at<>EXCLUDED.deleted_at THEN 0 ELSE record_retention_key.fragment_store END,
-    fragment_key=CASE WHEN restarted OR record_retention_key.deleted_at<>EXCLUDED.deleted_at THEN 0 ELSE record_retention_key.fragment_key END,
-    deleted_at=EXCLUDED.deleted_at;
- END IF;
- RETURN NEW;
-END; $$;
-
-
---
 -- Name: capture_record_source_set_erasure(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -6785,9 +6749,6 @@ BEGIN
   IF NEW.operation='retract' AND NEW.body='{}'::jsonb AND NEW.release IS NULL
    AND (to_jsonb(NEW)-ARRAY['operation','body','release'])=(to_jsonb(OLD)-ARRAY['operation','body','release']) THEN RETURN NEW; END IF;
  END IF;
- IF TG_OP='UPDATE' AND semantic.record_retention_mutation_allowed('fact',OLD.route,OLD.erasure_key)
-  AND NEW.operation='retract' AND NEW.body='{}'::jsonb AND NEW.release IS NULL
-  AND (to_jsonb(NEW)-ARRAY['operation','body','release'])=(to_jsonb(OLD)-ARRAY['operation','body','release']) THEN RETURN NEW; END IF;
  IF TG_OP='DELETE' AND OLD.kind='label' AND EXISTS(SELECT 1 FROM semantic.account_agent_subject a
   WHERE a.agent_id=OLD.subject_id AND a.account_route=OLD.route) THEN RETURN OLD; END IF;
  RAISE EXCEPTION 'Semantic revisions are immutable' USING ERRCODE='23514';
@@ -6802,8 +6763,7 @@ CREATE FUNCTION semantic.prevent_moderation_mutation() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
- IF TG_OP='UPDATE' AND (semantic.erasure_mutation_allowed(TG_TABLE_NAME,OLD.route,OLD.erasure_key)
-  OR semantic.record_retention_mutation_allowed(TG_TABLE_NAME,OLD.route,OLD.erasure_key))
+ IF TG_OP='UPDATE' AND semantic.erasure_mutation_allowed(TG_TABLE_NAME,OLD.route,OLD.erasure_key)
   AND NEW.body='{}'::jsonb AND NEW.actor IS NULL
   AND (to_jsonb(NEW)-ARRAY['body','actor'])=(to_jsonb(OLD)-ARRAY['body','actor']) THEN RETURN NEW; END IF;
  RAISE EXCEPTION 'Semantic moderation records are immutable' USING ERRCODE='23514';
@@ -6870,16 +6830,6 @@ CREATE FUNCTION semantic.prevent_revision_mutation() RETURNS trigger
       OR (TG_TABLE_NAME='adoption' AND to_jsonb(NEW)->'selection'='[]'::jsonb AND to_jsonb(NEW)->>'mode'='suppress' AND (to_jsonb(NEW)-ARRAY['selection','mode'])=(to_jsonb(OLD)-ARRAY['selection','mode']))
     ) THEN RETURN NEW; END IF;
   END IF;
-  IF TG_OP='UPDATE' AND semantic.record_retention_mutation_allowed(TG_TABLE_NAME,
-    (to_jsonb(OLD)->>'route')::integer,(to_jsonb(OLD)->>'erasure_key')::bigint) AND (
-    (TG_TABLE_NAME='candidate' AND to_jsonb(NEW)->'statement'='{}'::jsonb AND to_jsonb(NEW)->'erasure_private'='true'::jsonb
-     AND (to_jsonb(NEW)-ARRAY['statement','erasure_private'])=(to_jsonb(OLD)-ARRAY['statement','erasure_private']))
-    OR (TG_TABLE_NAME='revision' AND to_jsonb(NEW)->'source'='null'::jsonb
-     AND to_jsonb(NEW)->'verification_receipt_id'='null'::jsonb AND to_jsonb(NEW)->'revocation_receipt_id'='null'::jsonb
-     AND (to_jsonb(NEW)-ARRAY['source','verification_receipt_id','revocation_receipt_id'])=(to_jsonb(OLD)-ARRAY['source','verification_receipt_id','revocation_receipt_id']))
-    OR (TG_TABLE_NAME='retraction' AND to_jsonb(NEW)->'references'='[]'::jsonb
-     AND (to_jsonb(NEW)-'references')=(to_jsonb(OLD)-'references'))
-  ) THEN RETURN NEW; END IF;
   RAISE EXCEPTION 'Semantic revisions are immutable' USING ERRCODE = '23514'; END; $$;
 
 
@@ -8331,50 +8281,6 @@ END; $$;
 
 
 --
--- Name: record_retention_mutation_allowed(text, integer, bigint); Type: FUNCTION; Schema: semantic; Owner: -
---
-
-CREATE FUNCTION semantic.record_retention_mutation_allowed(p_store text, p_route integer, p_key bigint) RETURNS boolean
-    LANGUAGE plpgsql STABLE
-    AS $$
-DECLARE work semantic.record_retention_key; valid boolean;
-BEGIN
- IF current_setting('semantic.record_retention_store',true) IS DISTINCT FROM p_store OR
-    nullif(current_setting('semantic.record_retention_fragment',true),'')::bigint IS DISTINCT FROM p_key THEN RETURN false; END IF;
- SELECT * INTO work FROM semantic.record_retention_key WHERE partition_no=p_route/16
-  AND key=nullif(current_setting('semantic.record_retention_key',true),'')::bigint AND phase='local' AND route=p_route;
- IF NOT FOUND THEN RETURN false; END IF;
- IF work.kind='candidate' THEN
-  SELECT l.state IN ('deleted','purging') AND NOT l.held AND l.deleted_at=work.deleted_at
-   AND l.purge_after<=nullif(current_setting('semantic.record_retention_at',true),'')::timestamptz
-   AND NOT EXISTS(SELECT 1 FROM semantic.hidden_candidate h WHERE h.route=l.route AND h.subject_id=l.subject_id
-    AND h.candidate_id=l.candidate_id AND h.visibility='taken_down') INTO valid
-   FROM semantic.record_lifecycle l WHERE l.route=p_route AND l.subject_id=work.owner_id AND l.candidate_id=work.record_id;
- ELSE
-  SELECT c.state='deleted' AND NOT c.held AND c.deleted_at=work.deleted_at
-   AND c.purge_after<=nullif(current_setting('semantic.record_retention_at',true),'')::timestamptz INTO valid
-   FROM semantic.context c WHERE c.route=p_route AND c.context_id=work.record_id AND c.kind='community';
- END IF;
- IF NOT coalesce(valid,false) THEN RETURN false; END IF;
- CASE p_store
- WHEN 'candidate' THEN RETURN EXISTS(SELECT 1 FROM semantic.candidate WHERE route=p_route AND subject_id=work.owner_id AND candidate_id=work.record_id AND erasure_key=p_key);
- WHEN 'revision' THEN RETURN EXISTS(SELECT 1 FROM semantic.revision r JOIN semantic.record_lifecycle l
-  ON (l.route,l.subject_id,l.revision)=(r.route,r.subject_id,r.revision) WHERE r.route=p_route AND r.route/16=p_route/16
-  AND r.subject_id=work.owner_id AND l.candidate_id=work.record_id AND r.erasure_key=p_key);
- WHEN 'fact' THEN RETURN EXISTS(SELECT 1 FROM semantic.fact WHERE route=p_route AND subject_id=work.owner_id
-  AND statement_id IS NOT NULL AND statement_id=work.record_id AND erasure_key=p_key);
- WHEN 'retraction' THEN RETURN EXISTS(SELECT 1 FROM semantic.retraction WHERE route=p_route AND subject_id=work.owner_id AND candidate_id=work.record_id AND erasure_key=p_key);
- WHEN 'moderation' THEN RETURN EXISTS(SELECT 1 FROM semantic.moderation WHERE route=p_route AND subject_id=work.owner_id AND candidate_id=work.record_id AND erasure_key=p_key);
- WHEN 'source_candidate' THEN RETURN EXISTS(SELECT 1 FROM semantic.source_candidate WHERE route=p_route AND subject_id=work.owner_id AND candidate_id=work.record_id AND erasure_key=p_key);
- WHEN 'statement_disclosure' THEN RETURN EXISTS(SELECT 1 FROM semantic.statement_disclosure WHERE route=p_route AND subject_id=work.owner_id AND candidate_id=work.record_id AND erasure_key=p_key);
- WHEN 'context' THEN RETURN work.kind='context' AND EXISTS(SELECT 1 FROM semantic.context WHERE route=p_route AND context_id=work.record_id AND erasure_key=p_key);
- WHEN 'context_extension' THEN RETURN work.kind='context' AND EXISTS(SELECT 1 FROM semantic.context_extension WHERE route=p_route AND context_id=work.record_id AND erasure_key=p_key);
- ELSE RETURN false;
- END CASE;
-END; $$;
-
-
---
 -- Name: refresh_canonical_subject_name(integer, uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -8450,7 +8356,14 @@ CREATE FUNCTION semantic.relation_publication_source_wait(input jsonb, withdrawn
                    AND candidate.slot_id = (input ->> 'slot')::uuid AND candidate.relation
                    AND NOT candidate.erasure_private
                    AND COALESCE(lifecycle.state, 'active') IN ('active', 'deleted')), true),
-         (array_agg(source.candidate_id) FILTER (WHERE lifecycle.state = 'deleted'))[1]
+         (array_agg(source.candidate_id) FILTER (WHERE lifecycle.state = 'deleted' AND NOT EXISTS (
+            SELECT FROM semantic.record_retention_commit AS proof
+            JOIN core.partition AS home ON home.partition_no = proof.route / 16
+            WHERE (proof.route, proof.subject_id, proof.candidate_id, proof.deletion_generation) =
+              (candidate.route, holder.subject_id, source.candidate_id, lifecycle.deletion_generation)
+              AND proof.transaction_id = lifecycle.deletion_transaction_id
+              AND home.write_state='active' AND proof.epoch=home.epoch AND proof.position<=home.position
+         )))[1]
   FROM (SELECT (input ->> 'subject')::uuid AS subject_id) AS holder
   CROSS JOIN LATERAL (
     SELECT DISTINCT (change ->> 'statement')::uuid AS candidate_id
@@ -8464,7 +8377,7 @@ CREATE FUNCTION semantic.relation_publication_source_wait(input jsonb, withdrawn
     ORDER BY candidate_id LIMIT 1
   ) AS candidate ON true
   LEFT JOIN LATERAL (
-    SELECT state FROM semantic.record_lifecycle
+    SELECT state,deletion_generation,deletion_transaction_id FROM semantic.record_lifecycle
     WHERE (route, subject_id, candidate_id) = (candidate.route, holder.subject_id, candidate.candidate_id) LIMIT 1
   ) AS lifecycle ON true;
 $$;
@@ -15317,95 +15230,6 @@ CREATE TABLE semantic.record_retention_commit (
 
 
 --
--- Name: record_retention_document; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.record_retention_document (
-    route integer NOT NULL,
-    subject_id uuid NOT NULL,
-    candidate_id uuid NOT NULL,
-    deletion_generation uuid NOT NULL,
-    document_id uuid NOT NULL,
-    minimized boolean DEFAULT false NOT NULL
-);
-
-
---
--- Name: record_retention_home; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.record_retention_home (
-    partition_no integer NOT NULL,
-    after_key bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT record_retention_home_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
-);
-
-
---
--- Name: record_retention_key; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.record_retention_key (
-    partition_no integer NOT NULL,
-    key bigint NOT NULL,
-    route integer NOT NULL,
-    kind text NOT NULL,
-    owner_id uuid NOT NULL,
-    record_id uuid NOT NULL,
-    generation uuid DEFAULT gen_random_uuid() NOT NULL,
-    deleted_at timestamp with time zone NOT NULL,
-    phase text DEFAULT 'local'::text NOT NULL,
-    fragment_store integer DEFAULT 0 NOT NULL,
-    fragment_key bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT record_retention_key_check CHECK (((route / 16) = partition_no)),
-    CONSTRAINT record_retention_key_fragment_key_check CHECK ((fragment_key >= 0)),
-    CONSTRAINT record_retention_key_fragment_store_check CHECK (((fragment_store >= 0) AND (fragment_store <= 9))),
-    CONSTRAINT record_retention_key_kind_check CHECK ((kind = ANY (ARRAY['candidate'::text, 'context'::text, 'zone'::text]))),
-    CONSTRAINT record_retention_key_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT record_retention_key_phase_check CHECK ((phase = ANY (ARRAY['local'::text, 'shared'::text, 'complete'::text])))
-);
-
-
---
--- Name: record_retention_key_key_seq; Type: SEQUENCE; Schema: semantic; Owner: -
---
-
-ALTER TABLE semantic.record_retention_key ALTER COLUMN key ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME semantic.record_retention_key_key_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: record_retention_page; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.record_retention_page (
-    partition_no integer NOT NULL,
-    key text NOT NULL,
-    input_limit integer NOT NULL,
-    result jsonb NOT NULL,
-    CONSTRAINT record_retention_page_input_limit_check CHECK (((input_limit >= 1) AND (input_limit <= 100))),
-    CONSTRAINT record_retention_page_key_check CHECK (((octet_length(key) >= 1) AND (octet_length(key) <= 255)))
-);
-
-
---
--- Name: record_retention_schedule; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.record_retention_schedule (
-    partition_no integer NOT NULL,
-    after_home integer DEFAULT '-1'::integer NOT NULL,
-    CONSTRAINT record_retention_schedule_partition_no_check CHECK ((partition_no = 0))
-);
-
-
---
 -- Name: record_source_set; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -18317,54 +18141,6 @@ ALTER TABLE ONLY semantic.record_retention_commit
 
 
 --
--- Name: record_retention_document record_retention_document_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_retention_document
-    ADD CONSTRAINT record_retention_document_pkey PRIMARY KEY (route, subject_id, candidate_id, deletion_generation, document_id);
-
-
---
--- Name: record_retention_home record_retention_home_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_retention_home
-    ADD CONSTRAINT record_retention_home_pkey PRIMARY KEY (partition_no);
-
-
---
--- Name: record_retention_key record_retention_key_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_retention_key
-    ADD CONSTRAINT record_retention_key_pkey PRIMARY KEY (partition_no, key);
-
-
---
--- Name: record_retention_key record_retention_key_route_kind_owner_id_record_id_key; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_retention_key
-    ADD CONSTRAINT record_retention_key_route_kind_owner_id_record_id_key UNIQUE (route, kind, owner_id, record_id);
-
-
---
--- Name: record_retention_page record_retention_page_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_retention_page
-    ADD CONSTRAINT record_retention_page_pkey PRIMARY KEY (partition_no, key);
-
-
---
--- Name: record_retention_schedule record_retention_schedule_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_retention_schedule
-    ADD CONSTRAINT record_retention_schedule_pkey PRIMARY KEY (partition_no);
-
-
---
 -- Name: record_source_set_member record_source_set_member_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -20229,76 +20005,6 @@ CREATE INDEX record_purge_hold_source_home ON semantic.record_purge_hold USING b
 
 
 --
--- Name: record_retention_activation; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_activation ON semantic.context_extension_activation USING btree (route, context_id, erasure_key);
-
-
---
--- Name: record_retention_composite; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_composite ON semantic.release_composite USING btree (extension_route, extension_context_id, erasure_key);
-
-
---
--- Name: record_retention_disclosure; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_disclosure ON semantic.statement_disclosure USING btree (route, subject_id, candidate_id, erasure_key);
-
-
---
--- Name: record_retention_document_pending; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_document_pending ON semantic.record_retention_document USING btree (route, subject_id, candidate_id, deletion_generation, document_id) WHERE (NOT minimized);
-
-
---
--- Name: record_retention_extension; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_extension ON semantic.context_extension USING btree (route, context_id, erasure_key);
-
-
---
--- Name: record_retention_fact; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_fact ON semantic.fact USING btree (route, subject_id, statement_id, erasure_key) WHERE (statement_id IS NOT NULL);
-
-
---
--- Name: record_retention_moderation; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_moderation ON semantic.moderation USING btree (route, subject_id, candidate_id, erasure_key);
-
-
---
--- Name: record_retention_pending; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_pending ON semantic.record_retention_key USING btree (partition_no, key) WHERE (phase <> 'complete'::text);
-
-
---
--- Name: record_retention_retraction; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_retraction ON semantic.retraction USING btree (route, subject_id, candidate_id, erasure_key);
-
-
---
--- Name: record_retention_source; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX record_retention_source ON semantic.source_candidate USING btree (route, subject_id, candidate_id, erasure_key);
-
-
---
 -- Name: record_source_set_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -21363,13 +21069,6 @@ CREATE TRIGGER context_record_purge_generation BEFORE UPDATE ON semantic.context
 --
 
 CREATE CONSTRAINT TRIGGER context_record_purge_writer AFTER INSERT OR UPDATE ON semantic.context DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.record_purge_resource_writer();
-
-
---
--- Name: context context_record_retention; Type: TRIGGER; Schema: semantic; Owner: -
---
-
-CREATE TRIGGER context_record_retention AFTER INSERT OR UPDATE OF state, deleted_at ON semantic.context FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_retention();
 
 
 --
@@ -23495,13 +23194,6 @@ CREATE CONSTRAINT TRIGGER record_lifecycle_native_commit AFTER INSERT OR UPDATE 
 
 
 --
--- Name: record_lifecycle record_lifecycle_retention; Type: TRIGGER; Schema: semantic; Owner: -
---
-
-CREATE TRIGGER record_lifecycle_retention AFTER INSERT OR UPDATE ON semantic.record_lifecycle FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_retention();
-
-
---
 -- Name: record_purge_command record_purge_command_commit; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -25596,14 +25288,6 @@ ALTER TABLE ONLY semantic.record_lifecycle
 
 ALTER TABLE ONLY semantic.record_purge_command
     ADD CONSTRAINT record_purge_command_partition_no_source_key_fkey FOREIGN KEY (partition_no, source_key) REFERENCES semantic.record_purge_writer(partition_no, source_key);
-
-
---
--- Name: record_retention_document record_retention_document_route_subject_id_candidate_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_retention_document
-    ADD CONSTRAINT record_retention_document_route_subject_id_candidate_id_fkey FOREIGN KEY (route, subject_id, candidate_id) REFERENCES semantic.record_lifecycle(route, subject_id, candidate_id);
 
 
 --

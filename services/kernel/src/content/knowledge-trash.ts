@@ -1,7 +1,6 @@
 import { routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import { accessCheck } from './access-port.ts';
-import { KNOWLEDGE_RESTORE_WINDOW_MS } from './knowledge-lifecycle.ts';
 import {
   KNOWLEDGE_PAGE_LIMIT,
   KnowledgeInvalidCursorError,
@@ -74,7 +73,6 @@ export async function readKnowledgeNotebookTrash(
     { route, id: accountId },
     { pool: deps.pool, deadline: context.deadline },
   );
-  const cutoff = now - KNOWLEDGE_RESTORE_WINDOW_MS;
   const result = await snapshot(deps, accountId, context, async (client) => {
     if (!(await check(client))) return null;
     const notebook = await knowledgeNotebookSelection(client, route, notebookId);
@@ -82,7 +80,8 @@ export async function readKnowledgeNotebookTrash(
     return trashPage.run(client, {
       route,
       notebook_id: notebookId,
-      cutoff: new Date(cutoff).toISOString(),
+      owner_id: accountId,
+      at: new Date(now).toISOString(),
       after_at: afterAt,
       after_id: afterId,
       title_query: titleQuery,
@@ -94,13 +93,10 @@ export async function readKnowledgeNotebookTrash(
 
   // Resume beyond examined rows after a sparse search or concealed ancestors, without returning their metadata.
   const examined = result.value.slice(0, CANDIDATE_LIMIT);
-  const matched = examined.filter((row) => row.title !== null && new Date(row.deleted_at!).getTime() > cutoff);
+  const matched = examined.filter((row) => row.title !== null && new Date(row.restore_until!).getTime() > now);
   const page = matched.slice(0, limit);
-  const last = matched.length > limit
-    ? page.at(-1)
-    : result.value.length > examined.length
-      ? examined.at(-1)
-      : undefined;
+  const last =
+    matched.length > limit ? page.at(-1) : result.value.length > examined.length ? examined.at(-1) : undefined;
   return {
     value: {
       documents: page.map((row) => {
@@ -109,7 +105,7 @@ export async function readKnowledgeNotebookTrash(
           documentId: row.document_id,
           title: row.title!,
           trashedAt: deletedAt.toISOString(),
-          restoreUntil: new Date(deletedAt.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString(),
+          restoreUntil: new Date(row.restore_until!).toISOString(),
         };
       }),
       next: last

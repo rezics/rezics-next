@@ -24,7 +24,7 @@ export const snapshot = t.Object(
     ...start.properties,
     generation: t.Integer({ minimum: 1, maximum: 2147483647 }),
     createdAt: t.String({ format: 'date-time' }),
-    state: t.Union([t.Literal('uploading'), t.Literal('complete'), t.Literal('deleting')]),
+    state: t.Union([t.Literal('uploading'), t.Literal('complete')]),
     nextChunk: t.Integer({ minimum: 0, maximum: 4096 }),
   },
   closed,

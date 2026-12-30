@@ -3,7 +3,7 @@ import { Value } from 'typebox/value';
 import { ACCESS_EVENTS } from '../access/events.ts';
 import { preferMessagingOwner } from '../access/gates/messaging-admission.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
-import { purgeMessagingAccountPage, purgeRetiredConversationPage } from '../messaging/retention.ts';
+import { purgeMessagingAccountPage } from '../messaging/retention.ts';
 import { routeOf } from '../route/route.ts';
 import type { WorkModule } from '../work/registry.ts';
 
@@ -46,31 +46,5 @@ export const messagingRetentionWorkModule: WorkModule = {
         },
       },
     ]);
-
-    context.addService(() => {
-      let stopped = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let active: Promise<void> = Promise.resolve();
-      const tick = () => {
-        active = (async () => {
-          let delay = 30_000;
-          try {
-            if (await page(purgeRetiredConversationPage)) delay = 25;
-          } catch (error) {
-            console.error('Messaging retention page failed', error);
-          } finally {
-            if (!stopped) timer = setTimeout(tick, delay);
-          }
-        })();
-      };
-      timer = setTimeout(tick, 30_000);
-      return {
-        async stop() {
-          stopped = true;
-          clearTimeout(timer);
-          await active;
-        },
-      };
-    });
   },
 };

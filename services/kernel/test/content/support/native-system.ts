@@ -669,7 +669,7 @@ async function createNativeContentSystemWithOptions(
         const website = await issueWebsite({
           email,
           password: personPassword,
-          scopes: ['media:create', 'media:complete', 'media:read_reservation', 'media:erase', 'realm:participate'],
+          scopes: ['media:create', 'media:complete', 'media:read_reservation', 'media:delete', 'realm:participate'],
         });
         return { accountId, bearer: token.bearer, websiteBearer: website.bearer };
       },

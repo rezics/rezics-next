@@ -334,7 +334,7 @@ type Row = {
   publication_place_id?: string | null;
   question?: boolean | null;
   published_at?: string | null;
-  deleted_at: Date | null;
+  restore_until: Date | null;
   restorable: boolean;
   decision_id: string | null;
   revision_restriction: 'public' | 'hard' | null;
@@ -784,7 +784,7 @@ const signature = (row: Row) =>
     row.security_revision,
     row.availability,
     row.realm_id,
-    row.deleted_at,
+    row.restore_until,
     row.restorable,
     row.decision_id,
     row.revision_restriction,
@@ -1315,7 +1315,7 @@ function boardRowFromView(board: BoardView): Row {
     body: null,
     sha256: null,
     realm_id: board.realmId,
-    deleted_at: null,
+    restore_until: null,
     restorable: false,
     decision_id: null,
     revision_restriction: null,
@@ -1840,7 +1840,7 @@ async function discloseSelectedThreads(
             post.id !== thread.first_post_id ||
             post.visibility !== 'published' ||
             post.availability !== 'available' ||
-            post.deleted_at ||
+            post.restore_until ||
             post.author_erased ||
             revision.availability !== 'available' ||
             revision.revision_restriction !== null ||
@@ -1898,7 +1898,7 @@ async function discloseSelectedThreads(
           erased && !explicit ? erasedPlaceholder(post) : itemView(post, revision, erased, withheld);
         if (!item) continue;
         if (context.actor.kind === 'account' && context.actor.accountId === post.author_id) {
-          const until = post.deleted_at ? post.deleted_at.getTime() + 30 * 86400000 : 0;
+          const until = post.restore_until?.getTime() ?? 0;
           if (item.availability === 'erased' && post.restorable && until > dependencies.clock().getTime())
             item = { ...item, restorableUntil: new Date(until).toISOString() };
           if (item.availability === 'withheld' && post.decision_id) item = { ...item, decisionId: post.decision_id };
@@ -2519,7 +2519,7 @@ async function disclose(
       observeBodyBytes?.(revision.body.byteLength);
     const post = current.posts[0];
     if (context.actor.kind === 'account' && context.actor.accountId === post.author_id) {
-      const until = post.deleted_at ? post.deleted_at.getTime() + 30 * 86400000 : 0;
+      const until = post.restore_until?.getTime() ?? 0;
       if (item.availability === 'erased' && post.restorable && until > dependencies.clock().getTime())
         item = { ...item, restorableUntil: new Date(until).toISOString() };
       if (item.availability === 'withheld' && post.decision_id) item = { ...item, decisionId: post.decision_id };
@@ -5005,15 +5005,16 @@ export async function prepareSubjectIntroductions(
   };
 }
 
-function publishedRulesBody(
-  row: (typeof presentationRuleBodies)['~reylo']['element'],
-): PresentedRules | null {
+function publishedRulesBody(row: (typeof presentationRuleBodies)['~reylo']['element']): PresentedRules | null {
   if (!row.body || !row.body_sha256) return null;
   const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
   if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) return null;
   const canonical = serializeDocument(body);
   const digest = createHash('sha256').update(canonical).digest('hex');
-  if (Buffer.byteLength(canonical) > realmRulesDocumentByteLimit || digest !== Buffer.from(row.body_sha256).toString('hex'))
+  if (
+    Buffer.byteLength(canonical) > realmRulesDocumentByteLimit ||
+    digest !== Buffer.from(row.body_sha256).toString('hex')
+  )
     return null;
   return { postId: row.post_id, revisionId: row.revision_id, body, licence: row.licence, sha256: digest };
 }

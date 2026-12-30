@@ -63,6 +63,6 @@ test('native admission and receipt lookup precede release reads; exact publish r
   expect(replay.status).toBe(200);
   expect(replay.value).toEqual(published.value);
   expect(sourceReads(observer.records.slice(replayStart))).toEqual([]);
-  await f.native.command(`/v1/posts/${f.catalogueId}:erase`, { reason: 'Withdraw catalogue authority' }, 200);
+  await f.native.command(`/v1/posts/${f.catalogueId}`, undefined, 204, 'DELETE');
   expect((await f.native.call('POST', `${path}:publish`, exact, { key })).status).toBe(404);
 });

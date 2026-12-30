@@ -12,17 +12,17 @@ producer and archive decoder. Personal-fact recovery is specified in
 
 `services/kernel/src/library/library-archive.ts` exposes `decodeLibraryArchive(bytes: Uint8Array)`. The mounted
 private consumer is `POST /v1/libraryArchiveMerges`, owner status `GET /:id`, indexed `GET /:id/preview` and
-`GET /:id/results`, `PATCH /:id/review`, selected `POST /:id/apply`, cancellation `DELETE /:id`, and expired
-evidence pruning `POST /:id/prune`. These methods do not change the producer's export interface or claim Web UI
-completion.
+`GET /:id/results`, `PATCH /:id/review`, selected `POST /:id/apply`, cancellation `DELETE /:id`, and
+`POST /:id/trash`. A successful withdrawal returns `{ uploadId, trashed: true }`.
 
 Decision: accept completed canonical v1 artifacts within 34 MiB and depth 32. Reject duplicate rows and exact
 stored label names, and keep expired capture timestamps as evidence rather than permission or file expiry.
 Provider rows remain unsupported evidence. Native validation checks the complete artifact before supported-fact
 selection; Web never repairs missing totals or converts an external file into another generation.
 
-Decision: retain one seven-day archive per account; cap preview/result pages and review/apply batches at 100/20;
-replay uncertain effects with journaled native request keys and prune expired evidence in 100-row pages.
+Keep one active inspection per account for seven days. Preview and result pages are capped at
+100 rows. Review and apply process at most 20 selections. Retry uncertain effects with the original
+native request keys.
 
 `POST /v1/libraryArchiveMerges/:id/preflight` reads up to 20 original ordinals and optional explicit targets under
 the current owner scopes. Its private response identifies each row as unbound, unsupported, conflicting, an
@@ -68,7 +68,7 @@ current incarnation/revision, canonical identity and operands, and revalidate th
 owners, including entry History. No replace-all, implicit label removal, inferred holding, progress completion,
 vote or publication is supported.
 
-Annotation and journal rows use the same retained item, review epoch, cancellation and pruning lifecycle;
+Annotation and journal rows use the same retained item, review epoch, cancellation and Trash lifecycle;
 assessment is part of its exact journal evidence and supported-field review.
 Supported fields, private visibility behavior, native setters, and exact per-item outcomes are owned by
 [Personal archive annotation and journal recovery](archive-personal-fact-recovery.md).
@@ -85,7 +85,7 @@ receipt replay or native execution, closing a concurrent refresh race. A later c
 accepted items intact; retry the original confirmation to recover their original receipts. Native target changes
 continue to report per-item `current_conflict`/`unresolved` for Entry/label work and `stale` for personal fields.
 A refresh cannot change an applying/acknowledged item. Those items keep their original key and canonical operands;
-accepted receipts can be retried after cancellation, while expiry/pruning never undoes native effects.
+accepted receipts can be retried after cancellation, while expiry/withdrawal never undoes native effects.
 
 The route producer declares the revised `KernelClient.libraryArchiveMerges` upload, preview, review and apply contract. Upload's declared body is
 `string | Blob | {manifest: Record<string,unknown>, records: Record<string,unknown>[]}`. Original file bytes travel in a base64 Web envelope and a JSON Blob; ingress preserves them and the
@@ -100,10 +100,13 @@ consolidation and public type exports. Personal-field recovery keeps its indepen
 Web interface and mounted lifetime are owned by [the Web visit](../../../apps/web/src/library/archive-entry-recovery.md).
 
 A bounded per-item journal preserves original command identities across uncertain acknowledgements and partial
-success. Cancellation stops unstarted effects and retains acknowledged ones. Uploads, previews, reviews and results
-expire after seven days; explicit pruning and the owned-graph erasure phase delete at most 100 child rows per step.
-Evidence deletion does not undo acknowledged Library effects. Another account and terminal deletion deny reads,
-review, apply and retry. Native entry, label and assignment commands own each admitted effect and its History.
+success. Cancellation stops unstarted effects and retains acknowledged ones. Inspection, review and application close after seven days.
+If the inspection has expired, a fresh upload can move the previous archive to Trash in the same
+transaction. Its 30-day window starts at the original expiry. A later upload cannot extend it.
+The owner can move the archive to Trash at any time, including after expiry. This frees the active
+slot in one transaction. Restore requires an empty slot and opens a fresh seven-day inspection
+in cancelled state. Neither operation changes accepted Library effects. Clearing Trash or reaching
+the 30-day deadline retains private rows and operands. Account closure blocks review, apply and retry. Native entry, label and assignment commands own each admitted effect and its History.
 
 The decoder remains an inert validation boundary; it stores no private artifact, command intent or result. Only the
 installed owner-scoped private handlers expose decoded records. Public DTOs, Search, events and unredacted errors
@@ -134,7 +137,7 @@ History bounds.
 
 For actual attempted calls, archive `operation()` invocations are bounded by
 `2*n_upload + n_status + n_preview + n_results + 2*n_review + n_assignment_mapping +
-n_apply + sum(R_apply) + sum(E_finished) + n_cancel + n_prune`.
+n_apply + sum(R_apply) + sum(E_finished) + n_cancel + n_trash`.
 The two upload operations surround its native upload runner; each review has a root/item read pass and a locked
 CAS pass, plus an archive mapping lookup for each assignment target actually observed. Each apply adds one
 whole-selection preflight, one begin per reached selection, and one acknowledgement/refusal per finished dispatch.
@@ -163,11 +166,10 @@ observations. Charge UTF-8 bytes of complete serialized envelopes, including cov
 revisions, results, escaping and punctuation, rather than `recordBytes` alone. Preview/results acquire P+1 full
 items and serialize P; review/apply serialize their bounded selections/outcomes and exact native bindings.
 
-Prune and owned-graph erasure select indexed keys and physically delete at most 100 child rows per step, including
-all retained JSON/operands, triggers and bounded cascades. Charge the remaining-child probe and final root deletion
-only after children are exhausted, plus fresh caller checks per step; native effects and their History/receipt
-erasure remain separate owner terms. Seven-day expiry is eligibility, not proof of physical erasure. One retained
-upload per owner bounds neither global uploads nor selected native histories. These are source-derived bounds,
+Trash changes one locked root and registers one recovery ticket. Only the terminal owned-graph
+worker selects indexed keys and removes up to 100 children in a step. Charge the remaining-child probe
+and final root delete separately, including their triggers and checks. Native effects, History and
+receipts remain separately accounted for. These are source-derived bounds,
 not observed growth results. Performance review of unresolved composed bounds is
 requested. Native64/512/4096 observations for upload, first/deep/terminal pages, selected apply, stale refusal,
 original replay and cleanup remain deferred to integration; acceptance and broader native placement are also

@@ -8,6 +8,7 @@ import {
   type ReplicaArea as SyncArea,
   type SyncMutation,
 } from '@rezics/operations/account-sync';
+import { registerTrash } from '../command/trash.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -134,6 +135,18 @@ export async function changeDocuments(
     const key = { kind: 'entry', id } as const;
     const before = await store.readRecord(tx, owner, key);
     if (before.generation !== generation || before.revision !== expectedRevision) throw new ProblemError('conflict');
+    const episode =
+      value === null && before.value
+        ? (
+            await registerTrash(tx, {
+              route: owner.route,
+              ownerId: owner.id,
+              kind: 'application_record',
+              id: crypto.randomUUID(),
+              parentId: namespace(store.area),
+            })
+          ).deletionId
+        : undefined;
     const data = value === null ? null : Buffer.from(value);
     const count = data ? Math.ceil(data.length / pieceBytes) : 0;
     const chunk = (index: number) =>
@@ -145,23 +158,35 @@ export async function changeDocuments(
         : null;
     // The head CAS takes the namespace lock for this transaction. A shorter replacement
     // must also remove the old tail. Never expose a partial document or a partial batch.
-    await store.mutateRecords(tx, tokens, owner, {
-      operation: 'write',
-      key,
-      generation,
-      expectedRevision,
-      value: chunk(0),
-    });
+    await store.mutateRecords(
+      tx,
+      tokens,
+      owner,
+      {
+        operation: 'write',
+        key,
+        generation,
+        expectedRevision,
+        value: chunk(0),
+      },
+      episode,
+    );
     for (let index = 1; index < Math.max(count, before.value?.count ?? 0); index++) {
       const part = pieceKey(id, index);
       const prior = await store.readRecord(tx, owner, part);
-      await store.mutateRecords(tx, tokens, owner, {
-        operation: 'write',
-        key: part,
-        generation,
-        expectedRevision: prior.revision,
-        value: chunk(index),
-      });
+      await store.mutateRecords(
+        tx,
+        tokens,
+        owner,
+        {
+          operation: 'write',
+          key: part,
+          generation,
+          expectedRevision: prior.revision,
+          value: chunk(index),
+        },
+        episode,
+      );
     }
   }
   return { generation };

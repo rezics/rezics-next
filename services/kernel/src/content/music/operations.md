@@ -22,8 +22,8 @@ protected read. Music responses use `private, no-store`.
 | `create` | `music:upload` | Reserve an immutable submission including its rights declaration, digest and exact catalogue IDs. |
 | `upload` | `music:upload` | Append the next part for that owner and delegating principal. |
 | `submit` | `music:upload` | Check the file against the declared digest, measured audio properties and selected version. Queue it for review. |
-| `review` | `music:review` | Publish or reject one pending file by ID and full SHA-256 digest. Rejecting queues chunk removal. |
-| `withdraw` | `music:upload` | Stop delivery and queue deletion of all chunks owned by this submission, even if the version was hidden. |
+| `review` | `music:review` | Publish or reject one pending file by ID and full SHA-256 digest. Rejection retains private chunks and prevents playback. |
+| `withdraw` | `music:upload` | Stop delivery and move the submission to Trash, even if the version was hidden. |
 | `list` | Depends on queue | Use `mine` with upload, `review` with review, or `published` with view. |
 | `resolve` | `music:view` | Look up the latest published submission per recording or exact version. Duplicate file IDs collapse. |
 | `read` | `music:view` or `music:review` | Get one published part. Set `preview: true` for a pending file under independent review. |
@@ -63,9 +63,11 @@ protected read. Music responses use `private, no-store`.
   canonical base64. Creation spends one `music_upload` unit and each part spends one `music_part` unit.
   A chunk acknowledgment gives the next index. To resume, list `mine`, match ID
   and digest, and restart at that boundary using the original file. Withdraw a mismatched upload.
-  An upload expires after seven days. The default `music` policy enforces 128 files on the
+  An incomplete upload moves to Trash after seven days. Restoring it reopens the
+  same transfer with seven days to finish. The default `music` policy enforces 128 files on the
   hosting account. Reserve one slot and the declared length on creation, settle it to owned bytes
-  when verification admits the file for review and release it on rejection or withdrawal. Observing
+  when verification admits the file for review and release it on rejection, withdrawal or expiry.
+  Physical storage remains accounted for. Restoration checks current quota before resuming. Observing
   or warning preserves the same measurements. A delegated principal receives contribution credit.
   Referencing an existing file never charges the player or the catalogue editor.
 - The [private object store](../../../docs/content.md#private-file-objects) holds immutable chunks.
@@ -77,6 +79,7 @@ protected read. Music responses use `private, no-store`.
   queue on an invalid or stale cursor. Resolve at most 20 IDs in total. Match entries by identity.
 - For each chunk, check the index, length and the **whole-file** digest. Verify the complete bytes
   again before playback or export. Use the public attribution, provenance, license and stable
-  identities in exports. A withdrawn file cannot be retrieved again. Already delivered copies
-  remain outside server custody. [Account erasure](../erasure-contract.md#video-phase) purges
+  identities in exports. Withdrawal closes all audio reads. A restored publication goes back to
+  independent review before it can play again. Clearing or expiring Trash retains the audio and
+  its evidence. Already delivered copies remain outside server custody. [Account erasure](../erasure-contract.md#video-phase) purges
   owner files and scrubs reviewer links in bounded pages.

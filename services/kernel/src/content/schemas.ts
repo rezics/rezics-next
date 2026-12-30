@@ -386,6 +386,7 @@ export function ReportResponseSchema() {
                     canDismiss: t.Boolean(),
                     canTakeDown: t.Boolean(),
                     canRestrictRevision: t.Optional(t.Literal(true)),
+                    canInspectRestricted: t.Optional(t.Literal(true)),
                   },
                   closed,
                 ),
@@ -2348,7 +2349,7 @@ export const OwnMediaInventoryEntrySchema = t.Object(
           ),
           t.Null(),
         ]),
-        remove: t.Union([ownMediaAction('media.erase'), t.Null()]),
+        remove: t.Union([ownMediaAction('media.delete'), t.Null()]),
         resume: t.Union([
           t.Object(
             {
@@ -2447,7 +2448,7 @@ export const ModerationReasonSchema = t.Object({ reason: t.String({ minLength: 1
 export const ModerationResponseSchema = t.Object({ securityRevision: t.String({ pattern: '^[1-9][0-9]*$' }) }, closed);
 export const AuthorErasureInputSchema = t.Object({ authorId: ContentIdSchema }, closed);
 const operationCount = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
-const operationCounts = { processedPosts: operationCount, erasedRevisions: operationCount };
+const operationCounts = { processedPosts: operationCount, movedPosts: operationCount };
 const operationBase = {
   name: t.String({ pattern: '^operations/[0-9a-f-]{36}$' }),
   metadata: t.Object(

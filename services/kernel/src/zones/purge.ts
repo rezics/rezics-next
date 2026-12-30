@@ -104,14 +104,8 @@ export async function purgeZonePage(input: ZonePurgePageInput): Promise<{ next: 
       }
       const at = authoritativeTimeValue(command.time);
       const intent = purgeIntent(row);
-      const expired =
-        row.state === 'deleted' && row.restoreUntil !== null && Date.parse(at) >= Date.parse(row.restoreUntil);
-      const branch = intent?.branch ?? (expired ? 'ordinary' : null);
+      const branch = intent?.branch;
       if (!branch) {
-        await declareIdlePurgeHistory(tx, row.ownerId);
-        return noEffect({ next: null });
-      }
-      if (branch === 'ordinary' && liveCoverage(row).length > 0) {
         await declareIdlePurgeHistory(tx, row.ownerId);
         return noEffect({ next: null });
       }

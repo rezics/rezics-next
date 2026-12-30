@@ -160,6 +160,7 @@ import { applicationDataRoutes } from '../application-data/routes.ts';
 import { accountSyncRoutes } from '../application-data/sync.ts';
 import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
+import { trashRoutes } from '../composition/trash.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, type MountedRoute } from './request.ts';
@@ -1123,6 +1124,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
   };
+  trashRoutes(app, {
+    ...privateAccountOperations,
+    routeKey: dependencies.routeKey,
+    ...(dependencies.achievementNode === undefined ? {} : { node: dependencies.achievementNode }),
+  });
   libraryResourceRoutes(app, privateAccountOperations);
   applicationDataRoutes(app, privateAccountOperations);
   atlasExplorationRoutes(app, privateAccountOperations);
@@ -1199,6 +1205,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof accountSyncRoutes> &
   ReturnType<typeof footprintRoutes> &
   ReturnType<typeof privateFileRoutes> &
+  ReturnType<typeof trashRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &
   ReturnType<typeof recentSearchRoutes> &
   ReturnType<typeof viewerActionsRoutes> &

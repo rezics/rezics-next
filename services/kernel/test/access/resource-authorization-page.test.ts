@@ -176,7 +176,7 @@ for (const operand of [
   'governance reach',
 ] as const) {
   test(`${operand} denying a page member denies execution with the single-check error and no resource disclosure`, async () => {
-    const { input, ids, f } = await fixture(3, operand === 'governance reach' ? 'post:erase' : 'subject:read');
+    const { input, ids, f } = await fixture(3, operand === 'governance reach' ? 'post:delete' : 'subject:read');
     const bad = ids[1]!;
     if (['grant', 'principal', 'role grant', 'governance reach'].includes(operand)) {
       await admin.query('DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3', [
@@ -297,14 +297,14 @@ test('page proofs bind the exact immutable id set, resource type and attempt', a
 });
 
 test('mixed local and governance reach permits the page with one formula and one exact reach record statement', async () => {
-  const { input, ids, f } = await fixture(3, 'post:erase');
+  const { input, ids, f } = await fixture(3, 'post:delete');
   await admin.query('DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=ANY($2::uuid[])', [
     f.resource.route,
     ids.slice(1),
   ]);
   await admin.query(
     `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-    SELECT 0,$1,subject,'post:erase','(,)',$2 FROM unnest($3::uuid[]) subject`,
+    SELECT 0,$1,subject,'post:delete','(,)',$2 FROM unnest($3::uuid[]) subject`,
     [PLATFORM_RESOURCE.id, f.transactionId, [f.actorId, f.principalId]],
   );
   await sameDecisions(input, ids);

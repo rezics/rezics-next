@@ -451,11 +451,14 @@ CREATE TABLE content.drive_node (
     transfer_id uuid,
     modified_at timestamp with time zone NOT NULL,
     trashed_at timestamp with time zone,
+    withdrawn_by uuid,
+    deletion_id uuid,
     CONSTRAINT drive_node_category_check CHECK ((category = ANY (ARRAY['game'::text, 'model'::text, 'package'::text, 'drive'::text]))),
-    CONSTRAINT drive_node_check CHECK (((kind = 'file'::text) = (head_id IS NOT NULL))),
-    CONSTRAINT drive_node_check1 CHECK (((head_bytes >= 0) AND ((kind = 'file'::text) = (head_bytes > 0)))),
-    CONSTRAINT drive_node_check2 CHECK (((kind <> 'project'::text) OR ((parent_id IS NULL) AND (category <> 'drive'::text)))),
-    CONSTRAINT drive_node_check3 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT drive_node_check CHECK ((((trashed_at IS NULL) = (withdrawn_by IS NULL)) AND ((trashed_at IS NULL) = (deletion_id IS NULL)))),
+    CONSTRAINT drive_node_check1 CHECK (((kind = 'file'::text) = (head_id IS NOT NULL))),
+    CONSTRAINT drive_node_check2 CHECK (((head_bytes >= 0) AND ((kind = 'file'::text) = (head_bytes > 0)))),
+    CONSTRAINT drive_node_check3 CHECK (((kind <> 'project'::text) OR ((parent_id IS NULL) AND (category <> 'drive'::text)))),
+    CONSTRAINT drive_node_check4 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
     CONSTRAINT drive_node_kind_check CHECK ((kind = ANY (ARRAY['folder'::text, 'file'::text, 'project'::text]))),
     CONSTRAINT drive_node_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 180)))
 );
@@ -480,7 +483,9 @@ CREATE VIEW content.drive_owned AS
     n.transfer_id,
     n.modified_at,
     n.trashed_at,
-    COALESCE(p.workspace, n.workspace) AS owner_id,
+    n.withdrawn_by,
+    n.deletion_id,
+    COALESCE(n.withdrawn_by, p.workspace, n.workspace) AS owner_id,
     p.id AS project_id,
     COALESCE(p.transfer_id, n.transfer_id) AS frozen,
     COALESCE(p.generation, (0)::bigint) AS project_generation
@@ -524,7 +529,7 @@ BEGIN
   IF NOT EXISTS(SELECT FROM content.drive_owned WHERE id=p_id AND owner_id=p_owner) THEN RETURN false; END IF;
   DELETE FROM content.drive_link WHERE id IN (SELECT id FROM content.drive_link WHERE node_id=p_id ORDER BY id LIMIT 64);
   IF FOUND THEN RETURN false; END IF;
-  SELECT id INTO v FROM content.drive_version WHERE file_id=p_id ORDER BY id LIMIT 1;
+  SELECT id INTO v FROM content.drive_version WHERE file_id=p_id AND state<>'withdrawn' ORDER BY id LIMIT 1;
   IF FOUND THEN
     PERFORM content.drive_dispose_version(v,p_owner,p_at);
     RETURN false;
@@ -545,7 +550,7 @@ DECLARE v content.drive_version; remaining integer;
 BEGIN
   SELECT * INTO v FROM content.drive_version WHERE id=p_id FOR UPDATE;
   IF NOT FOUND THEN RETURN true; END IF;
-  IF v.owner_id IS DISTINCT FROM p_owner AND NOT EXISTS(SELECT FROM content.drive_owned WHERE id=v.file_id AND owner_id=p_owner)
+  IF v.owner_id IS DISTINCT FROM p_owner AND (v.owner_id IS NOT NULL OR NOT EXISTS(SELECT FROM content.drive_owned WHERE id=v.file_id AND owner_id=p_owner))
     THEN RAISE EXCEPTION 'Drive custody changed' USING ERRCODE='RZ409'; END IF;
   DELETE FROM content.drive_link WHERE id IN (SELECT id FROM content.drive_link WHERE version_id=v.id ORDER BY id LIMIT 64);
   IF FOUND THEN RETURN false; END IF;
@@ -555,7 +560,10 @@ BEGIN
     DELETE FROM content.drive_part WHERE version_id=v.id AND part_index>=remaining;
   END IF;
   IF remaining>0 THEN
-    UPDATE content.drive_version SET owner_id=p_owner,state='removing',next_index=remaining,hash_state=NULL,due=p_at WHERE id=v.id;
+    -- Terminal work stays under the account participant. The scheduler sees scratch only.
+    UPDATE content.drive_version SET next_index=remaining,hash_state=NULL,
+      state=CASE WHEN state='staged' THEN 'removing' ELSE state END,
+      due=CASE WHEN state IN ('staged','removing') THEN p_at END WHERE id=v.id;
     RETURN false;
   END IF;
   DELETE FROM content.drive_version WHERE id=v.id;
@@ -571,7 +579,8 @@ CREATE FUNCTION content.drive_edit(p_owner uuid, p_op text, p_data jsonb, p_new 
     LANGUAGE plpgsql
     AS $$
 DECLARE n content.drive_owned; parent content.drive_owned; dest uuid:=(p_data->>'parentId')::uuid;
- title text:=p_data->>'name'; project uuid; target uuid;
+ title text:=p_data->>'name'; project uuid; target uuid; episode uuid;
+  home int:=get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11);
 BEGIN
   IF p_op IN ('folder','edit') THEN
     parent:=content.drive_destination(p_owner,dest,(p_data->>'id')::uuid);
@@ -594,20 +603,25 @@ BEGIN
       END IF;
       -- Reparent only a file or an empty folder. Renaming preserves children of any size.
       IF dest IS DISTINCT FROM n.parent_id AND n.kind='folder' AND EXISTS
-         (SELECT FROM content.drive_node WHERE parent_id=n.id) THEN
+         (SELECT FROM content.drive_node WHERE parent_id=n.id AND trashed_at IS NULL) THEN
         RAISE EXCEPTION 'Move children first' USING ERRCODE='RZ409';
       END IF;
       UPDATE content.drive_node SET parent_id=dest,name=title,modified_at=p_at,revision=revision+1 WHERE id=target;
     ELSE
       IF p_op='restore' THEN
-        IF n.trashed_at<=p_at-interval '30 days' THEN RAISE EXCEPTION 'Expired' USING ERRCODE='RZ404'; END IF;
-        PERFORM content.drive_destination(p_owner,n.parent_id);
-      ELSIF EXISTS (SELECT FROM content.drive_node WHERE parent_id=target) OR
+        IF NOT core.consume_trash(home,p_owner,'drive_node',target::text,n.deletion_id,p_at)
+          THEN RAISE EXCEPTION 'Unavailable item' USING ERRCODE='RZ404'; END IF;
+        PERFORM content.drive_destination(p_owner,n.parent_id,target);
+      ELSIF EXISTS (SELECT FROM content.drive_node WHERE parent_id=target AND trashed_at IS NULL) OR
         EXISTS (SELECT FROM content.drive_version WHERE parent_id=target AND state='staged') OR
         EXISTS (SELECT FROM content.drive_version WHERE file_id=target AND state='staged') THEN
         RAISE EXCEPTION 'Nonempty folder or unfinished uploads' USING ERRCODE='RZ409';
       END IF;
+      IF p_op='trash' THEN
+        episode:=core.register_trash(home,p_owner,'drive_node',target::text,n.parent_id::text,p_at,p_new);
+      END IF;
       UPDATE content.drive_node SET trashed_at=CASE WHEN p_op='trash' THEN p_at END,
+        withdrawn_by=CASE WHEN p_op='trash' THEN p_owner END,deletion_id=episode,
         generation=generation+1,modified_at=p_at,revision=revision+1 WHERE id=target;
       IF n.kind='file' THEN
         PERFORM content.drive_meter(n.id,COALESCE(n.project_id,n.id),n.category,p_owner,n.route,p_op='trash');
@@ -633,9 +647,14 @@ BEGIN
     PERFORM content.drive_dispose_version(k,p_account,p_at);
     RETURN true;
   END IF;
-  SELECT id INTO k FROM content.drive_node WHERE workspace=p_account ORDER BY id LIMIT 1;
+  SELECT id INTO k FROM content.drive_node WHERE withdrawn_by=p_account ORDER BY id LIMIT 1;
   IF FOUND THEN
-    SELECT id INTO child FROM content.drive_node WHERE workspace=k ORDER BY id LIMIT 1;
+    PERFORM content.drive_dispose_node(k,p_account,p_at);
+    RETURN true;
+  END IF;
+  SELECT id INTO k FROM content.drive_node WHERE workspace=p_account AND trashed_at IS NULL ORDER BY id LIMIT 1;
+  IF FOUND THEN
+    SELECT id INTO child FROM content.drive_node WHERE workspace=k AND trashed_at IS NULL ORDER BY id LIMIT 1;
     PERFORM content.drive_dispose_node(COALESCE(child,k),p_account,p_at);
     RETURN true;
   END IF;
@@ -680,7 +699,9 @@ BEGIN
   IF p_op='removeVersion' THEN
     n:=content.drive_require(p_owner,v.file_id);
     IF v.state<>'ready' OR n.head_id=v.id OR n.trashed_at IS NOT NULL THEN RAISE EXCEPTION 'Cannot retire this version' USING ERRCODE='RZ409'; END IF;
-    UPDATE content.drive_version SET state='removing',owner_id=p_owner,due=p_at WHERE id=p_id;
+    UPDATE content.drive_version SET state='withdrawn',owner_id=p_owner,delivery_generation=delivery_generation+1,
+      deletion_id=core.register_trash(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+        p_owner,'drive_version',p_id::text,n.id::text,p_at,NULL) WHERE id=p_id;
     PERFORM content.drive_record(p_owner,n.id,'update');
     RETURN p_id;
   END IF;
@@ -740,6 +761,7 @@ CREATE TABLE content.drive_link (
     principal_id uuid,
     generation bigint NOT NULL,
     project_generation bigint NOT NULL,
+    version_generation bigint,
     kind text NOT NULL,
     state text NOT NULL,
     recipient_id uuid,
@@ -785,7 +807,8 @@ BEGIN
     END IF;
   END IF;
   IF l.version_id IS NOT NULL THEN
-    SELECT * INTO v FROM content.drive_version WHERE id=l.version_id AND file_id=n.id AND state='ready';
+    SELECT * INTO v FROM content.drive_version WHERE id=l.version_id AND file_id=n.id AND state='ready'
+      AND (l.kind='transfer' OR delivery_generation=l.version_generation);
     IF NOT FOUND THEN RETURN NULL; END IF;
   END IF;
   IF l.kind='transfer' THEN
@@ -822,10 +845,12 @@ CREATE FUNCTION content.drive_lookup(p_owner uuid, p_access text, p_op text, p_i
 BEGIN
   IF p_op='get' THEN
     RETURN (SELECT content.drive_node_json(n) FROM content.drive_owned n
-       WHERE n.id=p_id AND n.owner_id=p_owner AND (n.trashed_at IS NULL OR n.trashed_at>p_at-interval '30 days'));
+       WHERE n.id=p_id AND n.owner_id=p_owner AND (n.trashed_at IS NULL OR
+         core.trash_until(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+           'drive_node',n.id,n.deletion_id)>p_at));
   ELSIF p_op='version' THEN
     RETURN (SELECT content.drive_version_json(v) FROM content.drive_version v JOIN content.drive_owned n ON n.id=v.file_id
-      WHERE v.id=p_id AND n.owner_id=p_owner AND n.trashed_at IS NULL);
+      WHERE v.id=p_id AND v.state='ready' AND n.owner_id=p_owner AND n.trashed_at IS NULL);
   ELSIF p_op='status' THEN
     RETURN (SELECT content.drive_upload_json(v) FROM content.drive_version v WHERE v.id=p_id AND v.owner_id=p_owner
       AND v.state='staged' AND v.due>p_at);
@@ -846,15 +871,26 @@ DECLARE
   v content.drive_version; prev bigint:=0; after_size bigint:=0; phys bigint:=0;
   before_ready int:=0; after_ready int:=0; before_held int:=0; after_held int:=0;
   custodian uuid; in_trash boolean;
+  was_private boolean:=TG_OP<>'INSERT' AND OLD.state='withdrawn';
+  now_private boolean:=TG_OP<>'DELETE' AND NEW.state='withdrawn';
 BEGIN
-  IF TG_OP<>'INSERT' THEN
+  -- A withdrawn version stays with the withdrawing owner even after a file transfer.
+  -- Reclassification moves physical bytes between bindings without recording new traffic.
+  IF was_private OR now_private THEN
+    IF now_private THEN v:=NEW; ELSE v:=OLD; END IF;
+    PERFORM content.set_file_usage(v.route,'drive_version',v.id,'account',v.owner_id,v.category,v.id,NULL,0,
+      CASE WHEN now_private THEN least(v.size_bytes,v.next_index::bigint*1048576) ELSE 0 END,
+      0,0,0,was_private AND (now_private OR TG_OP='DELETE'));
+    IF was_private AND (now_private OR TG_OP='DELETE') THEN RETURN NULL; END IF;
+  END IF;
+  IF TG_OP<>'INSERT' AND NOT was_private THEN
     v:=OLD; prev:=OLD.size_bytes; before_ready:=(OLD.state='ready')::int; before_held:=1-before_ready;
     phys:=-least(OLD.size_bytes,OLD.next_index::bigint*1048576);
     IF OLD.state='ready' AND OLD.contributor_id IS NOT NULL THEN
       PERFORM content.adjust_file_credit(OLD.contributor_id,OLD.category,-1,-prev);
     END IF;
   END IF;
-  IF TG_OP<>'DELETE' THEN
+  IF TG_OP<>'DELETE' AND NOT now_private THEN
     v:=NEW; after_size:=NEW.size_bytes; after_ready:=(NEW.state='ready')::int; after_held:=1-after_ready;
     phys:=phys+least(NEW.size_bytes,NEW.next_index::bigint*1048576);
     IF NEW.state='ready' AND NEW.contributor_id IS NOT NULL THEN
@@ -868,28 +904,29 @@ BEGIN
   UPDATE content.drive_balance SET bytes=bytes+after_size*after_ready-prev*before_ready,physical=physical+phys,
     held=held+after_size*after_held-prev*before_held,versions=versions+after_ready-before_ready,
     uploads=uploads+after_held-before_held WHERE file_id=v.file_id;
-  PERFORM content.drive_meter(v.file_id,v.resource_id,v.category,custodian,v.route,COALESCE(in_trash,false));
+  PERFORM content.drive_meter(v.file_id,v.resource_id,v.category,custodian,v.route,COALESCE(in_trash,false),NOT (was_private OR now_private));
   RETURN NULL;
 END $$;
 
 
 --
--- Name: drive_meter(uuid, uuid, text, uuid, integer, boolean); Type: FUNCTION; Schema: content; Owner: -
+-- Name: drive_meter(uuid, uuid, text, uuid, integer, boolean, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.drive_meter(p_file uuid, p_resource uuid, p_category text, p_owner uuid, p_route integer, p_trash boolean) RETURNS void
+CREATE FUNCTION content.drive_meter(p_file uuid, p_resource uuid, p_category text, p_owner uuid, p_route integer, p_trash boolean, p_track_traffic boolean DEFAULT true) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE b content.drive_balance;
 BEGIN
   SELECT * INTO b FROM content.drive_balance WHERE file_id=p_file FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
-  -- Retained older versions count by byte. Recoverable trash holds space until disposal.
-  PERFORM content.set_file_usage(p_route,'drive',p_file,'account',p_owner,p_category,p_resource,NULL,
+  -- Detach private bytes from a transferable project. Restore reacquires current quota.
+  PERFORM content.set_file_usage(p_route,'drive',p_file,'account',p_owner,p_category,
+    CASE WHEN p_trash THEN p_file ELSE p_resource END,NULL,
     CASE WHEN p_trash THEN 0 ELSE b.bytes END,b.physical,
-    b.held+CASE WHEN p_trash THEN b.bytes ELSE 0 END,
+    CASE WHEN p_trash THEN 0 ELSE b.held END,
     (NOT p_trash AND b.versions>0)::int,
-    ((p_trash OR b.versions=0) AND (b.versions>0 OR b.uploads>0))::int);
+    (NOT p_trash AND b.versions=0 AND b.uploads>0)::int,p_track_traffic);
   IF b.uploads=0 AND b.versions=0 THEN DELETE FROM content.drive_balance WHERE file_id=p_file; END IF;
 END $$;
 
@@ -922,8 +959,7 @@ BEGIN
   IF p_op='transfer' THEN
     n:=content.drive_require(p_owner,(p_data->>'id')::uuid,(p_data->>'revision')::bigint);
     IF n.kind='folder' OR n.project_id IS NOT NULL OR n.trashed_at IS NOT NULL OR
-       EXISTS (SELECT FROM content.drive_version WHERE resource_id=n.id AND state<>'ready') OR
-       EXISTS (SELECT FROM content.drive_node WHERE workspace=n.id AND trashed_at IS NOT NULL)
+       EXISTS (SELECT FROM content.drive_version WHERE resource_id=n.id AND state IN ('staged','removing'))
      THEN RAISE EXCEPTION 'Transfer requires a settled file or project' USING ERRCODE='RZ409'; END IF;
     UPDATE content.drive_node SET transfer_id=p_new,revision=revision+1,modified_at=p_at WHERE id=n.id;
     PERFORM content.drive_record(p_owner,n.id,'update');
@@ -941,8 +977,8 @@ BEGIN
     END LOOP;
   END IF;
   INSERT INTO content.drive_link(id,node_id,version_id,owner_id,principal_id,generation,project_generation,
-    kind,state,recipient_id,expires_at,anonymous,release,name)
-  VALUES(p_new,n.id,COALESCE(v.id,n.head_id),p_owner,p_principal,n.generation,n.project_generation,
+    version_generation,kind,state,recipient_id,expires_at,anonymous,release,name)
+  VALUES(p_new,n.id,COALESCE(v.id,n.head_id),p_owner,p_principal,n.generation,n.project_generation,v.delivery_generation,
     CASE WHEN p_op='publish' THEN 'release' ELSE p_op END,CASE WHEN p_op='share' THEN 'active' ELSE 'pending' END,
     target,expiry,COALESCE((p_data->>'anonymous')::boolean,false),
     CASE WHEN p_op='publish' THEN p_data-'versionId'-'rightsConfirmed'-'anonymous' END,n.name);
@@ -976,13 +1012,15 @@ BEGIN
     END IF;
     IF (p_data->>'trash')::boolean THEN
       IF descending_order THEN
-        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.trashed_at)
-          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at>p_at-interval '30 days'
+        RETURN QUERY SELECT CASE WHEN core.trash_until(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+          'drive_node',n.id,n.deletion_id)>p_at THEN content.drive_node_json(n) END,jsonb_build_object('id',n.id,'key',n.trashed_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.withdrawn_by=p_owner AND n.trashed_at IS NOT NULL
             AND (n.trashed_at,n.id)<(COALESCE(edge::timestamptz,'infinity'),hi)
           ORDER BY n.trashed_at DESC,n.id DESC LIMIT 25;
       ELSE
-        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.trashed_at)
-          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at>p_at-interval '30 days'
+        RETURN QUERY SELECT CASE WHEN core.trash_until(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+          'drive_node',n.id,n.deletion_id)>p_at THEN content.drive_node_json(n) END,jsonb_build_object('id',n.id,'key',n.trashed_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.withdrawn_by=p_owner AND n.trashed_at IS NOT NULL
             AND (n.trashed_at,n.id)>(COALESCE(edge::timestamptz,'-infinity'),lo)
           ORDER BY n.trashed_at,n.id LIMIT 25;
       END IF;
@@ -1108,7 +1146,7 @@ BEGIN
   -- does not need an ancestor walk (trash, version retirement and sharing).
   PERFORM 1 FROM content.drive_node p JOIN content.drive_node c ON c.workspace=p.id
     WHERE c.id=p_id AND p.kind='project' AND p.workspace=p_owner FOR SHARE OF p;
-  PERFORM 1 FROM content.drive_node d WHERE d.id=p_id AND (d.workspace=p_owner OR EXISTS (
+  PERFORM 1 FROM content.drive_node d WHERE d.id=p_id AND (d.withdrawn_by=p_owner OR d.workspace=p_owner OR EXISTS (
       SELECT FROM content.drive_node p WHERE p.id=d.workspace AND p.kind='project' AND p.workspace=p_owner
     )) FOR UPDATE;
   SELECT * INTO n FROM content.drive_owned WHERE id=p_id AND owner_id=p_owner;
@@ -1116,6 +1154,36 @@ BEGIN
   IF n.frozen IS NOT NULL AND NOT p_frozen THEN RAISE EXCEPTION 'Transfer pending' USING ERRCODE='RZ409'; END IF;
   IF p_revision IS NOT NULL AND p_revision<>n.revision THEN RAISE EXCEPTION 'Stale revision' USING ERRCODE='RZ412'; END IF;
   RETURN n;
+END $$;
+
+
+--
+-- Name: drive_restore(uuid, text, uuid, uuid, timestamp with time zone); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.drive_restore(p_owner uuid, p_kind text, p_id uuid, p_episode uuid, p_at timestamp with time zone) RETURNS uuid
+    LANGUAGE plpgsql
+    AS $$
+DECLARE n content.drive_owned; v content.drive_version;
+  home int:=get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11);
+BEGIN
+  IF p_kind='drive_node' THEN
+    n:=content.drive_require(p_owner,p_id);
+    IF n.deletion_id IS DISTINCT FROM p_episode THEN RAISE EXCEPTION 'Stale item' USING ERRCODE='RZ404'; END IF;
+    RETURN content.drive_edit(p_owner,'restore',jsonb_build_object('id',p_id,'revision',n.revision),NULL,p_at);
+  END IF;
+  SELECT * INTO v FROM content.drive_version WHERE id=p_id AND state='withdrawn'
+    AND owner_id=p_owner AND deletion_id=p_episode FOR UPDATE;
+  IF NOT FOUND OR p_kind<>'drive_version' THEN RAISE EXCEPTION 'Unavailable version' USING ERRCODE='RZ404'; END IF;
+  n:=content.drive_require(p_owner,v.file_id);
+  IF n.trashed_at IS NOT NULL OR EXISTS(SELECT FROM content.drive_version
+       WHERE file_id=n.id AND state='ready' AND sha256=v.sha256 AND size_bytes=v.size_bytes)
+    THEN RAISE EXCEPTION 'Unavailable destination' USING ERRCODE='RZ409'; END IF;
+  IF NOT core.consume_trash(home,p_owner,p_kind,p_id::text,p_episode,p_at)
+    THEN RAISE EXCEPTION 'Unavailable version' USING ERRCODE='RZ404'; END IF;
+  UPDATE content.drive_version SET state='ready',owner_id=NULL,deletion_id=NULL WHERE id=p_id;
+  PERFORM content.drive_record(p_owner,n.id,'update');
+  RETURN p_id;
 END $$;
 
 
@@ -1138,15 +1206,18 @@ CREATE TABLE content.drive_version (
     sha256 text NOT NULL,
     created_at timestamp with time zone NOT NULL,
     state text NOT NULL,
+    deletion_id uuid,
+    delivery_generation bigint DEFAULT 1 NOT NULL,
     next_index integer DEFAULT 0 NOT NULL,
     hash_state bytea,
     due timestamp with time zone,
-    CONSTRAINT drive_version_check CHECK (((state = 'ready'::text) = (due IS NULL))),
-    CONSTRAINT drive_version_check1 CHECK (((state = 'ready'::text) = (owner_id IS NULL))),
-    CONSTRAINT drive_version_check2 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT drive_version_check CHECK (((state = 'withdrawn'::text) = (deletion_id IS NOT NULL))),
+    CONSTRAINT drive_version_check1 CHECK (((state = ANY (ARRAY['ready'::text, 'withdrawn'::text])) = (due IS NULL))),
+    CONSTRAINT drive_version_check2 CHECK (((state = 'ready'::text) = (owner_id IS NULL))),
+    CONSTRAINT drive_version_check3 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
     CONSTRAINT drive_version_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT drive_version_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= '137438953472'::bigint))),
-    CONSTRAINT drive_version_state_check CHECK ((state = ANY (ARRAY['staged'::text, 'ready'::text, 'removing'::text])))
+    CONSTRAINT drive_version_state_check CHECK ((state = ANY (ARRAY['staged'::text, 'ready'::text, 'removing'::text, 'withdrawn'::text])))
 );
 
 
@@ -1973,7 +2044,7 @@ BEGIN
     ) THEN
       PERFORM 1 FROM content.manuscript opening
       WHERE opening.route=OLD.route AND opening.catalogue_id=OLD.catalogue_id
-        AND opening.document_id=OLD.catalogue_id AND opening.availability='erased'
+        AND opening.document_id=OLD.catalogue_id AND opening.author_erased AND opening.availability='erased'
       FOR UPDATE OF opening;
     ELSE
       PERFORM 1 FROM content.hosted_catalogue catalogue
@@ -2226,7 +2297,7 @@ BEGIN
          IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility,OLD.availability,OLD.author_erased)) THEN
     RAISE EXCEPTION 'Manuscript identity is fixed and changes require a new security revision' USING ERRCODE='23514';
   END IF;
-  IF (OLD.availability='erased' AND NEW.availability<>'erased')
+  IF (OLD.author_erased AND NEW.availability<>'erased')
      OR (OLD.author_erased AND NOT NEW.author_erased)
      OR ((OLD.availability='erased' OR OLD.author_erased)
          AND ROW(NEW.head_revision_id,NEW.visibility) IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility)) THEN
@@ -2368,7 +2439,7 @@ BEGIN
             NEW.recorded_transaction_id,NEW.recorded_at)
     AND EXISTS (SELECT FROM content.manuscript d
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
-                   AND d.availability='erased') THEN
+                   AND d.author_erased AND d.availability='erased') THEN
     NEW.title_editor_id := NULL;
     NEW.byline_claim_id := NULL;
     NEW.byline_subject_id := NULL;
@@ -2412,7 +2483,7 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Erased media identity must survive cleanup' USING ERRCODE = '23514';
     END IF;
-    IF NOT NEW.erased OR
+    IF (NOT OLD.trashed AND (NOT NEW.erased OR NEW.trashed)) OR
        ROW(NEW.route, NEW.media_id, NEW.container_id, NEW.uploader_id, NEW.key,
            NEW.sha256, NEW.actual_byte_count, NEW.state, NEW.decision)
        IS DISTINCT FROM
@@ -2785,7 +2856,7 @@ BEGIN
      OR NOT EXISTS (
        SELECT 1 FROM content.post p
        WHERE p.route = OLD.route AND p.thread_id = OLD.thread_id AND p.post_id = OLD.post_id
-         AND (p.availability = 'erased' OR
+         AND ((p.availability = 'erased' AND p.purge_started_at IS NOT NULL) OR
            (p.author_erased AND p.availability = 'available' AND p.visibility = 'published'
             AND p.head_revision_id <> OLD.revision_id))
      ) THEN
@@ -3033,7 +3104,7 @@ BEGIN
   IF source_thread IS NULL THEN
     PERFORM 1 FROM content.manuscript m
       WHERE m.route=p_route AND m.catalogue_id=p_catalogue AND m.document_id=p_catalogue
-        AND CASE WHEN terminal THEN m.availability='erased'
+        AND CASE WHEN terminal THEN m.author_erased AND m.availability='erased'
                  ELSE m.availability='available' AND NOT m.author_erased AND m.visibility<>'taken_down' END
       FOR UPDATE;
   ELSE
@@ -3248,6 +3319,7 @@ $$;
 --
 
 CREATE TABLE content.media (
+    trashed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     media_id uuid NOT NULL,
     container_id uuid NOT NULL,
@@ -3300,9 +3372,10 @@ CREATE TABLE content.media (
     CONSTRAINT media_check6 CHECK (((NOT collection_pending) OR (claimed_at IS NULL))),
     CONSTRAINT media_check7 CHECK ((NOT (collection_pending AND erased))),
     CONSTRAINT media_check8 CHECK (((NOT wiki_credit_erased) OR wiki_adopted)),
-    CONSTRAINT media_check9 CHECK (((NOT storage_purged) OR erased OR (state = 'rejected'::text))),
+    CONSTRAINT media_check9 CHECK (((NOT storage_purged) OR ((NOT trashed) AND (erased OR (state = 'rejected'::text))))),
     CONSTRAINT media_claimed_item_check CHECK (((claimed_item_id IS NULL) OR ((purpose = 'post-image'::text) AND (claimed_at IS NOT NULL)))),
     CONSTRAINT media_claimed_item_route_check CHECK ((route = ((get_byte(uuid_send(claimed_item_id), 10) * 256) + get_byte(uuid_send(claimed_item_id), 11)))),
+    CONSTRAINT media_collection_state_check CHECK (((NOT collection_pending) OR (state = ANY (ARRAY['reserved'::text, 'rejected'::text])))),
     CONSTRAINT media_cover_metadata_size CHECK (((purpose <> 'cover'::text) OR (((char_length(source_url) >= 1) AND (char_length(source_url) <= 2048)) AND (octet_length(convert_to((credit)::text, 'UTF8'::name)) <= 8192) AND ((char_length((credit ->> 'rightsHolder'::text)) >= 1) AND (char_length((credit ->> 'rightsHolder'::text)) <= 1024)) AND ((char_length(((credit -> 'via'::text) ->> 'name'::text)) >= 1) AND (char_length(((credit -> 'via'::text) ->> 'name'::text)) <= 1024)) AND ((char_length(((credit -> 'via'::text) ->> 'url'::text)) >= 1) AND (char_length(((credit -> 'via'::text) ->> 'url'::text)) <= 1024)) AND ((char_length((credit ->> 'license'::text)) >= 1) AND (char_length((credit ->> 'license'::text)) <= 128)) AND (((credit ->> 'license'::text) ~ '^[A-Za-z0-9.+-]+$'::text) OR ((credit ->> 'license'::text) ~ '^LicenseRef-[A-Za-z0-9.-]+$'::text)) AND (octet_length(convert_to((provenance)::text, 'UTF8'::name)) <= 65536) AND ((jsonb_array_length((provenance -> 'references'::text)) >= 1) AND (jsonb_array_length((provenance -> 'references'::text)) <= 128))))),
     CONSTRAINT media_cover_provenance_check CHECK (((purpose <> 'cover'::text) OR (((source_url IS NOT NULL) AND (source_url ~ '^https://[^[:space:]]+$'::text) AND (char_length(source_url) <= 2048) AND (credit IS NOT NULL) AND (jsonb_typeof(credit) = 'object'::text) AND (jsonb_typeof((credit -> 'rightsHolder'::text)) = 'string'::text) AND ((char_length((credit ->> 'rightsHolder'::text)) >= 1) AND (char_length((credit ->> 'rightsHolder'::text)) <= 1024)) AND (jsonb_typeof((credit -> 'via'::text)) = 'object'::text) AND (jsonb_typeof(((credit -> 'via'::text) -> 'name'::text)) = 'string'::text) AND ((char_length(((credit -> 'via'::text) ->> 'name'::text)) >= 1) AND (char_length(((credit -> 'via'::text) ->> 'name'::text)) <= 1024)) AND (((credit -> 'via'::text) ->> 'url'::text) ~ '^https://[^[:space:]]+$'::text) AND (jsonb_typeof((credit -> 'license'::text)) = 'string'::text) AND (char_length((credit ->> 'license'::text)) > 0) AND (jsonb_typeof((credit -> 'obligations'::text)) = 'array'::text) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND ((provenance ->> 'source'::text) ~ '^[a-z][a-z0-9_-]{0,31}$'::text) AND (char_length((provenance ->> 'external_id'::text)) > 0) AND (char_length((provenance ->> 'record_revision'::text)) > 0) AND ((provenance ->> 'digest'::text) ~ '^[0-9a-f]{64}$'::text) AND (char_length((provenance ->> 'converter_revision'::text)) > 0) AND ((provenance ->> 'field_group'::text) = 'cover'::text) AND (jsonb_typeof((provenance -> 'references'::text)) = 'array'::text) AND ((jsonb_array_length((provenance -> 'references'::text)) >= 1) AND (jsonb_array_length((provenance -> 'references'::text)) <= 128))) IS TRUE))),
     CONSTRAINT media_crop_check CHECK (((crop IS NULL) OR ((array_ndims(crop) = 1) AND (array_lower(crop, 1) = 1) AND (cardinality(crop) = 4) AND (array_position(crop, NULL::integer) IS NULL) AND (crop[1] >= 0) AND (crop[2] >= 0) AND (crop[3] >= 1) AND (crop[4] >= 1)))),
@@ -3327,7 +3400,8 @@ END),
     CONSTRAINT media_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT media_security_revision_check CHECK ((security_revision >= 0)),
     CONSTRAINT media_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT media_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'uploaded'::text, 'available'::text, 'rejected'::text])))
+    CONSTRAINT media_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'uploaded'::text, 'available'::text, 'rejected'::text]))),
+    CONSTRAINT media_trashed_check CHECK (((NOT trashed) OR (erased AND (state = ANY (ARRAY['uploaded'::text, 'available'::text])))))
 );
 
 
@@ -3412,19 +3486,22 @@ END $$;
 CREATE FUNCTION content.project_music_storage() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE n bigint; accepted boolean;
+DECLARE n bigint; accepted boolean; uploading boolean;
 BEGIN
   IF TG_OP='DELETE' THEN
     PERFORM content.set_file_usage(OLD.route,'music',OLD.id,'account',OLD.owner_id,'music',OLD.id,NULL,0,0,0,0);
     RETURN OLD;
   END IF;
   n := (NEW.draft->>'byteCount')::bigint;
-  accepted := NEW.state IN ('pending','published');
+  -- Retain every claimed object, even after rejection or expiry. Only live
+  -- reservations and accepted files consume the account's logical quota.
+  accepted := NEW.deleted_at IS NULL AND NEW.state IN ('pending','published');
+  uploading := NEW.deleted_at IS NULL AND NEW.state='uploading';
   PERFORM content.set_file_usage(NEW.route,'music',NEW.id,'account',NEW.owner_id,'music',NEW.id,
     NEW.contributor_principal,
     CASE WHEN accepted THEN n ELSE 0 END,
-    CASE WHEN accepted OR NEW.state='uploading' THEN least(n,NEW.next_index::bigint*393216) ELSE 0 END,
-    CASE WHEN NEW.state='uploading' THEN n ELSE 0 END,accepted::int,(NEW.state='uploading')::int);
+    least(n,NEW.next_index::bigint*393216),
+    CASE WHEN uploading THEN n ELSE 0 END,accepted::int,uploading::int);
   RETURN NEW;
 END;
 $$;
@@ -3444,7 +3521,7 @@ BEGIN
       0,0,0,0);
     RETURN OLD;
   END IF;
-  complete := NEW.state='complete';
+  complete := NEW.state='complete' AND NOT NEW.trashed;
   PERFORM content.set_file_usage(NEW.route,'save',NEW.storage_id,'account',NEW.account_id,'save',NEW.storage_id,NULL,
     CASE WHEN complete THEN NEW.size_bytes ELSE 0 END,
     least(NEW.size_bytes,NEW.next_chunk::bigint*524288),
@@ -3474,13 +3551,13 @@ BEGIN
       0,NEW.confirmed_bytes+NEW.playlist_bytes,0,0);
     RETURN NEW;
   END IF;
-  accepted := NEW.state='ready';
+  accepted := NEW.state='ready' AND NEW.deleted_at IS NULL;
   PERFORM content.set_file_usage(NEW.route,'video',NEW.id,'account',NEW.owner_id,'video',NEW.id,
     NEW.contributor_principal,
     CASE WHEN accepted THEN NEW.confirmed_bytes ELSE 0 END,
     NEW.confirmed_bytes+NEW.playlist_bytes,
-    CASE WHEN accepted THEN 0 ELSE NEW.reserved_bytes END,
-    accepted::int,(NOT accepted AND NEW.reserved_bytes>0)::int);
+    CASE WHEN accepted OR NEW.deleted_at IS NOT NULL THEN 0 ELSE NEW.reserved_bytes END,
+    accepted::int,(NEW.deleted_at IS NULL AND NOT accepted AND NEW.reserved_bytes>0)::int);
   RETURN NEW;
 END;
 $$;
@@ -4022,10 +4099,10 @@ END $$;
 
 
 --
--- Name: set_file_usage(integer, text, uuid, text, uuid, text, uuid, uuid, bigint, bigint, bigint, integer, integer); Type: FUNCTION; Schema: content; Owner: -
+-- Name: set_file_usage(integer, text, uuid, text, uuid, text, uuid, uuid, bigint, bigint, bigint, integer, integer, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.set_file_usage(p_route integer, p_source text, p_id uuid, p_kind text, p_owner uuid, p_category text, p_resource uuid, p_contributor uuid, p_used bigint, p_physical bigint, p_reserved bigint, p_files integer, p_held integer DEFAULT 0) RETURNS void
+CREATE FUNCTION content.set_file_usage(p_route integer, p_source text, p_id uuid, p_kind text, p_owner uuid, p_category text, p_resource uuid, p_contributor uuid, p_used bigint, p_physical bigint, p_reserved bigint, p_files integer, p_held integer DEFAULT 0, p_track_traffic boolean DEFAULT true) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE b content.file_binding; prior boolean; same_resource boolean; same_credit boolean;
@@ -4062,7 +4139,7 @@ BEGIN
     ON CONFLICT(route,source,id) DO UPDATE SET category=p_category,resource_id=p_resource,contributor_id=p_contributor,
       used_bytes=p_used,physical_bytes=p_physical,reserved_bytes=p_reserved,files=p_files,reserved_files=p_held;
   END IF;
-  IF p_physical<>COALESCE(b.physical_bytes,0) THEN
+  IF p_track_traffic AND p_physical<>COALESCE(b.physical_bytes,0) THEN
     PERFORM content.record_file_traffic(COALESCE(p_category,b.category),
       CASE WHEN p_physical>COALESCE(b.physical_bytes,0) THEN 'stored' ELSE 'removed' END,
       abs(p_physical-COALESCE(b.physical_bytes,0)),p_route);
@@ -4500,6 +4577,7 @@ CREATE TABLE content.authored_field_purge (
 --
 
 CREATE TABLE content.benchmark_entry (
+    deleted_at timestamp with time zone,
     version_id uuid NOT NULL,
     id uuid NOT NULL,
     author_id uuid NOT NULL,
@@ -4521,6 +4599,7 @@ CREATE TABLE content.benchmark_entry (
 --
 
 CREATE TABLE content.benchmark_report (
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     id uuid NOT NULL,
     owner_id uuid NOT NULL,
@@ -4613,6 +4692,7 @@ CREATE TABLE content.benchmark_sponsor_day (
 --
 
 CREATE TABLE content.benchmark_version (
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     id uuid NOT NULL,
     owner_id uuid NOT NULL,
@@ -4794,6 +4874,8 @@ CREATE TABLE content.community_poll_option (
 --
 
 CREATE TABLE content.conversation (
+    withdrawn_publication jsonb,
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     conversation_id uuid NOT NULL,
     owner_account_id uuid NOT NULL,
@@ -4982,6 +5064,7 @@ CREATE TABLE content.discussion_list (
     version uuid NOT NULL,
     title text NOT NULL,
     realm_ids uuid[] NOT NULL,
+    deletion_id uuid,
     CONSTRAINT discussion_list_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT discussion_list_realm_ids_check CHECK (((array_ndims(realm_ids) = 1) AND ((cardinality(realm_ids) >= 1) AND (cardinality(realm_ids) <= 4)) AND (array_position(realm_ids, NULL::uuid) IS NULL))),
     CONSTRAINT discussion_list_slot_check CHECK (((slot >= 1) AND (slot <= 8))),
@@ -5018,8 +5101,10 @@ CREATE TABLE content.discussion_view (
     selection jsonb NOT NULL,
     revision integer NOT NULL,
     enrolled_at timestamp with time zone,
+    trashed boolean DEFAULT false NOT NULL,
     CONSTRAINT discussion_view_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT discussion_view_check1 CHECK ((route = ((get_byte(uuid_send(view_id), 10) * 256) + get_byte(uuid_send(view_id), 11)))),
+    CONSTRAINT discussion_view_check2 CHECK (((NOT trashed) OR (enrolled_at IS NULL))),
     CONSTRAINT discussion_view_enrolled_at_check CHECK (((enrolled_at IS NULL) OR isfinite(enrolled_at))),
     CONSTRAINT discussion_view_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80))),
     CONSTRAINT discussion_view_revision_check CHECK ((revision > 0)),
@@ -5225,6 +5310,7 @@ CREATE TABLE content.favorite (
     updated_at timestamp with time zone NOT NULL,
     ranked_at timestamp with time zone NOT NULL,
     audience text DEFAULT 'private'::text NOT NULL,
+    deleted_at timestamp with time zone,
     CONSTRAINT favorite_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT favorite_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
     CONSTRAINT favorite_id_route_check CHECK ((route = ((get_byte(uuid_send(favorite_id), 10) * 256) + get_byte(uuid_send(favorite_id), 11)))),
@@ -6659,7 +6745,6 @@ CREATE TABLE content.knowledge_memo (
     original_captured_at timestamp with time zone,
     captured_at timestamp with time zone GENERATED ALWAYS AS (COALESCE(original_captured_at, created_at)) STORED NOT NULL,
     deleted_at timestamp with time zone,
-    purge_order uuid DEFAULT gen_random_uuid() NOT NULL,
     purge_started_at timestamp with time zone,
     legal_hold boolean DEFAULT false NOT NULL,
     CONSTRAINT knowledge_memo_check CHECK (((original_captured_at >= '0001-01-01 00:00:00+00'::timestamp with time zone) AND (original_captured_at <= created_at))),
@@ -6956,6 +7041,7 @@ CREATE TABLE content.knowledge_structure_revision (
 --
 
 CREATE TABLE content.knowledge_table (
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     owner_account_id uuid NOT NULL,
     table_id uuid NOT NULL,
@@ -7320,6 +7406,8 @@ CREATE TABLE content.music_chunk (
 --
 
 CREATE TABLE content.music_submission (
+    deleted_at timestamp with time zone,
+    resumed_at timestamp with time zone,
     id uuid NOT NULL,
     route integer NOT NULL,
     owner_id uuid NOT NULL,
@@ -7339,7 +7427,7 @@ CREATE TABLE content.music_submission (
     CONSTRAINT music_submission_check2 CHECK (((state <> ALL (ARRAY['pending'::text, 'published'::text])) OR ((details IS NOT NULL) AND (next_index > 0)))),
     CONSTRAINT music_submission_check3 CHECK (((state <> 'published'::text) OR (reviewed_at IS NOT NULL))),
     CONSTRAINT music_submission_next_index_check CHECK (((next_index >= 0) AND (next_index <= 171))),
-    CONSTRAINT music_submission_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text, 'rejected'::text, 'withdrawn'::text])))
+    CONSTRAINT music_submission_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text, 'rejected'::text])))
 );
 
 
@@ -9106,6 +9194,7 @@ CREATE TABLE content.thread_read_frontier (
     post_id uuid NOT NULL,
     include_post boolean NOT NULL,
     version uuid NOT NULL,
+    deletion_id uuid,
     CONSTRAINT thread_read_frontier_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT thread_read_frontier_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2)))
 );
@@ -9120,6 +9209,8 @@ CREATE TABLE content.thread_reading_position (
     account_id uuid NOT NULL,
     thread_id uuid NOT NULL,
     post_id uuid NOT NULL,
+    row_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    deletion_id uuid,
     CONSTRAINT thread_reading_position_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT thread_reading_position_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2)))
 );
@@ -9274,6 +9365,7 @@ CREATE TABLE content.video_publication (
 --
 
 CREATE TABLE content.video_submission (
+    deleted_at timestamp with time zone,
     id uuid NOT NULL,
     route integer NOT NULL,
     owner_id uuid,
@@ -9315,7 +9407,7 @@ CREATE TABLE content.video_submission (
     CONSTRAINT video_submission_reserved_parts_check CHECK (((reserved_parts >= 0) AND (reserved_parts <= 32768))),
     CONSTRAINT video_submission_review_check CHECK ((review = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'appealed'::text]))),
     CONSTRAINT video_submission_revision_check CHECK ((revision > 0)),
-    CONSTRAINT video_submission_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text, 'failed'::text, 'ready'::text, 'cancelled'::text, 'erased'::text])))
+    CONSTRAINT video_submission_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text, 'failed'::text, 'ready'::text, 'erased'::text])))
 );
 
 
@@ -9741,7 +9833,7 @@ ALTER TABLE ONLY content.discussion_link
 --
 
 ALTER TABLE ONLY content.discussion_list
-    ADD CONSTRAINT discussion_list_pkey PRIMARY KEY (route, account_id, slot);
+    ADD CONSTRAINT discussion_list_pkey PRIMARY KEY (route, account_id, version);
 
 
 --
@@ -9766,22 +9858,6 @@ ALTER TABLE ONLY content.discussion_view_alert
 
 ALTER TABLE ONLY content.discussion_view
     ADD CONSTRAINT discussion_view_pkey PRIMARY KEY (route, account_id, view_id);
-
-
---
--- Name: discussion_view discussion_view_route_account_id_name_key; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.discussion_view
-    ADD CONSTRAINT discussion_view_route_account_id_name_key UNIQUE (route, account_id, name);
-
-
---
--- Name: discussion_view discussion_view_route_account_id_slot_key; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.discussion_view
-    ADD CONSTRAINT discussion_view_route_account_id_slot_key UNIQUE (route, account_id, slot);
 
 
 --
@@ -9902,14 +9978,6 @@ ALTER TABLE ONLY content.external_contribution
 
 ALTER TABLE ONLY content.favorite
     ADD CONSTRAINT favorite_pkey PRIMARY KEY (route, account_id, favorite_id);
-
-
---
--- Name: favorite favorite_target_key; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.favorite
-    ADD CONSTRAINT favorite_target_key UNIQUE (route, account_id, target_family, target_id);
 
 
 --
@@ -11461,7 +11529,7 @@ ALTER TABLE ONLY content.thread
 --
 
 ALTER TABLE ONLY content.thread_read_frontier
-    ADD CONSTRAINT thread_read_frontier_pkey PRIMARY KEY (route, account_id, thread_id);
+    ADD CONSTRAINT thread_read_frontier_pkey PRIMARY KEY (route, account_id, version);
 
 
 --
@@ -11469,7 +11537,7 @@ ALTER TABLE ONLY content.thread_read_frontier
 --
 
 ALTER TABLE ONLY content.thread_reading_position
-    ADD CONSTRAINT thread_reading_position_pkey PRIMARY KEY (route, account_id, thread_id);
+    ADD CONSTRAINT thread_reading_position_pkey PRIMARY KEY (route, account_id, row_id);
 
 
 --
@@ -11613,6 +11681,13 @@ CREATE INDEX author_item_post_page_idx ON content.author_item USING btree (route
 
 
 --
+-- Name: benchmark_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_active ON content.benchmark_version USING btree (owner_id, id DESC) WHERE (deleted_at IS NULL);
+
+
+--
 -- Name: benchmark_author; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -11637,7 +11712,14 @@ CREATE INDEX benchmark_owner ON content.benchmark_version USING btree (owner_id,
 -- Name: benchmark_public; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_public ON content.benchmark_version USING btree (id DESC) WHERE public;
+CREATE INDEX benchmark_public ON content.benchmark_version USING btree (id DESC) WHERE (public AND (deleted_at IS NULL));
+
+
+--
+-- Name: benchmark_report_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_report_active ON content.benchmark_report USING btree (owner_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -11651,7 +11733,7 @@ CREATE INDEX benchmark_report_owner ON content.benchmark_report USING btree (own
 -- Name: benchmark_report_public; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_report_public ON content.benchmark_report USING btree (id DESC) WHERE public;
+CREATE INDEX benchmark_report_public ON content.benchmark_report USING btree (id DESC) WHERE (public AND (deleted_at IS NULL));
 
 
 --
@@ -11665,7 +11747,7 @@ CREATE INDEX benchmark_report_releases ON content.benchmark_report USING gin (((
 -- Name: benchmark_report_subject; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_report_subject ON content.benchmark_report USING btree (subject_id, id DESC);
+CREATE INDEX benchmark_report_subject ON content.benchmark_report USING btree (subject_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -11707,14 +11789,14 @@ CREATE INDEX benchmark_stalled ON content.benchmark_entry USING btree (started_a
 -- Name: benchmark_subject; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_subject ON content.benchmark_version USING btree (subject_id, id DESC);
+CREATE INDEX benchmark_subject ON content.benchmark_version USING btree (subject_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
 -- Name: benchmark_waiting; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_waiting ON content.benchmark_entry USING btree (created_at, id) WHERE (state = 'pending'::text);
+CREATE INDEX benchmark_waiting ON content.benchmark_entry USING btree (created_at, id) WHERE ((state = 'pending'::text) AND (deleted_at IS NULL));
 
 
 --
@@ -11907,6 +11989,13 @@ CREATE INDEX community_poll_public_directory ON content.community_poll USING btr
 
 
 --
+-- Name: conversation_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_active ON content.conversation USING btree (route, owner_account_id, conversation_id) WHERE (deleted_at IS NULL);
+
+
+--
 -- Name: conversation_activity_board_frontier_pending_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -12019,10 +12108,31 @@ CREATE INDEX discussion_link_reverse ON content.discussion_link USING btree (rou
 
 
 --
+-- Name: discussion_list_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX discussion_list_active ON content.discussion_list USING btree (route, account_id, slot) WHERE (deletion_id IS NULL);
+
+
+--
 -- Name: discussion_reply_activity_idx; Type: INDEX; Schema: content; Owner: -
 --
 
 CREATE INDEX discussion_reply_activity_idx ON content.post USING btree (route, thread_id, COALESCE(published_from_draft_at, created_at) DESC, post_id DESC) WHERE ((availability = 'available'::text) AND (visibility = ANY (ARRAY['published'::text, 'protected'::text])));
+
+
+--
+-- Name: discussion_view_active_name; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX discussion_view_active_name ON content.discussion_view USING btree (route, account_id, name) WHERE (NOT trashed);
+
+
+--
+-- Name: discussion_view_active_slot; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX discussion_view_active_slot ON content.discussion_view USING btree (route, account_id, slot) WHERE (NOT trashed);
 
 
 --
@@ -12033,10 +12143,24 @@ CREATE INDEX discussion_view_alert_fanout ON content.discussion_view_alert USING
 
 
 --
+-- Name: drive_active_workspace; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX drive_active_workspace ON content.drive_node USING btree (workspace, id) WHERE (trashed_at IS NULL);
+
+
+--
+-- Name: drive_attached; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX drive_attached ON content.drive_version USING btree (file_id, id) WHERE (state <> 'withdrawn'::text);
+
+
+--
 -- Name: drive_busy; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX drive_busy ON content.drive_version USING btree (resource_id, id) WHERE (state <> 'ready'::text);
+CREATE INDEX drive_busy ON content.drive_version USING btree (resource_id, id) WHERE (state = ANY (ARRAY['staged'::text, 'removing'::text]));
 
 
 --
@@ -12085,7 +12209,7 @@ CREATE INDEX drive_modified ON content.drive_node USING btree (workspace, COALES
 -- Name: drive_parent; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX drive_parent ON content.drive_node USING btree (parent_id, id);
+CREATE INDEX drive_parent ON content.drive_node USING btree (parent_id, id) WHERE (trashed_at IS NULL);
 
 
 --
@@ -12148,21 +12272,7 @@ CREATE INDEX drive_size ON content.drive_node USING btree (workspace, COALESCE(p
 -- Name: drive_trash; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX drive_trash ON content.drive_node USING btree (workspace, trashed_at, id) WHERE (trashed_at IS NOT NULL);
-
-
---
--- Name: drive_trash_due; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE INDEX drive_trash_due ON content.drive_node USING btree (trashed_at, id) WHERE (trashed_at IS NOT NULL);
-
-
---
--- Name: drive_trash_home; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE INDEX drive_trash_home ON content.drive_node USING btree (((route >> 4)), trashed_at, id) WHERE (trashed_at IS NOT NULL);
+CREATE INDEX drive_trash ON content.drive_node USING btree (withdrawn_by, workspace, trashed_at, id) WHERE (trashed_at IS NOT NULL);
 
 
 --
@@ -12222,6 +12332,13 @@ CREATE INDEX drive_versions ON content.drive_version USING btree (file_id, state
 
 
 --
+-- Name: drive_withdrawn_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX drive_withdrawn_owner ON content.drive_node USING btree (withdrawn_by, id) WHERE (withdrawn_by IS NOT NULL);
+
+
+--
 -- Name: drive_workspace; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -12239,21 +12356,28 @@ CREATE INDEX external_contribution_page ON content.external_contribution_item US
 -- Name: favorite_created_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, created_at, favorite_id);
+CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, created_at, favorite_id) WHERE (deleted_at IS NULL);
 
 
 --
 -- Name: favorite_ranked_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, ranked_at, favorite_id);
+CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, ranked_at, favorite_id) WHERE (deleted_at IS NULL);
 
 
 --
 -- Name: favorite_record_audience_page; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX favorite_record_audience_page ON content.favorite USING btree (route, account_id, audience, created_at, favorite_id);
+CREATE INDEX favorite_record_audience_page ON content.favorite USING btree (route, account_id, audience, created_at, favorite_id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: favorite_target_key; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX favorite_target_key ON content.favorite USING btree (route, account_id, target_family, target_id) WHERE (deleted_at IS NULL);
 
 
 --
@@ -12593,13 +12717,6 @@ CREATE INDEX knowledge_memo_active ON content.knowledge_memo USING btree (route,
 
 
 --
--- Name: knowledge_memo_due; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE UNIQUE INDEX knowledge_memo_due ON content.knowledge_memo USING btree (deleted_at, route, purge_order) WHERE ((deleted_at IS NOT NULL) AND (NOT legal_hold));
-
-
---
 -- Name: knowledge_memo_history; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -12747,7 +12864,7 @@ CREATE INDEX knowledge_structure_parent_root_at ON content.knowledge_structure_p
 -- Name: knowledge_table_created; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX knowledge_table_created ON content.knowledge_table USING btree (route, owner_account_id, created_at DESC, table_id DESC);
+CREATE INDEX knowledge_table_created ON content.knowledge_table USING btree (route, owner_account_id, created_at DESC, table_id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -12852,14 +12969,14 @@ CREATE INDEX manuscript_whole_decisions ON content.moderation_decision USING btr
 -- Name: media_collection_due; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX media_collection_due ON content.media USING btree (created_at, route) WHERE ((claimed_at IS NULL) AND (NOT erased) AND (NOT collection_pending));
+CREATE INDEX media_collection_due ON content.media USING btree (created_at, route) WHERE ((claimed_at IS NULL) AND (state = ANY (ARRAY['reserved'::text, 'rejected'::text])) AND (NOT erased) AND (NOT collection_pending));
 
 
 --
 -- Name: media_collection_eligible_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX media_collection_eligible_idx ON content.media USING btree (route, created_at, media_id) WHERE ((claimed_at IS NULL) AND (NOT erased) AND (NOT collection_pending));
+CREATE INDEX media_collection_eligible_idx ON content.media USING btree (route, created_at, media_id) WHERE ((claimed_at IS NULL) AND (state = ANY (ARRAY['reserved'::text, 'rejected'::text])) AND (NOT erased) AND (NOT collection_pending));
 
 
 --
@@ -12944,14 +13061,14 @@ CREATE INDEX music_contributor ON content.music_submission USING btree (contribu
 -- Name: music_expiry; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_expiry ON content.music_submission USING btree (((route >> 4)), created_at, id) WHERE (state = 'uploading'::text);
+CREATE INDEX music_expiry ON content.music_submission USING btree (((route >> 4)), COALESCE(resumed_at, created_at), id) WHERE ((deleted_at IS NULL) AND (state = 'uploading'::text));
 
 
 --
 -- Name: music_mine; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_mine ON content.music_submission USING btree (owner_id, id DESC);
+CREATE INDEX music_mine ON content.music_submission USING btree (owner_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -12965,21 +13082,21 @@ CREATE INDEX music_principal ON content.music_submission USING btree (reviewer_p
 -- Name: music_published; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_published ON content.music_submission USING btree (id DESC) WHERE (state = 'published'::text);
+CREATE INDEX music_published ON content.music_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'published'::text));
 
 
 --
 -- Name: music_recording; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_recording ON content.music_submission USING btree (recording_id, id DESC) WHERE (state = 'published'::text);
+CREATE INDEX music_recording ON content.music_submission USING btree (recording_id, id DESC) WHERE ((deleted_at IS NULL) AND (state = 'published'::text));
 
 
 --
 -- Name: music_review; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_review ON content.music_submission USING btree (id DESC) WHERE (state = 'pending'::text);
+CREATE INDEX music_review ON content.music_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'pending'::text));
 
 
 --
@@ -12993,7 +13110,7 @@ CREATE INDEX music_reviewer ON content.music_submission USING btree (reviewed_by
 -- Name: music_version; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE UNIQUE INDEX music_version ON content.music_submission USING btree (version_id) WHERE (state = 'published'::text);
+CREATE UNIQUE INDEX music_version ON content.music_submission USING btree (version_id) WHERE ((deleted_at IS NULL) AND (state = 'published'::text));
 
 
 --
@@ -13557,6 +13674,20 @@ CREATE UNIQUE INDEX thread_one_live_review_idx ON content.thread USING btree (ro
 
 
 --
+-- Name: thread_read_frontier_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX thread_read_frontier_active ON content.thread_read_frontier USING btree (route, account_id, thread_id) WHERE (deletion_id IS NULL);
+
+
+--
+-- Name: thread_reading_position_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX thread_reading_position_active ON content.thread_reading_position USING btree (route, account_id, thread_id) WHERE (deletion_id IS NULL);
+
+
+--
 -- Name: thread_review_discovery_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -13707,49 +13838,49 @@ CREATE INDEX video_submission_contributor ON content.video_submission USING btre
 -- Name: video_submission_inflight; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_inflight ON content.video_submission USING btree (owner_id, id) WHERE (state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text]));
+CREATE INDEX video_submission_inflight ON content.video_submission USING btree (owner_id, id) WHERE ((deleted_at IS NULL) AND (state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text])));
 
 
 --
 -- Name: video_submission_managed; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_managed ON content.video_submission USING btree (id DESC) WHERE (state = 'ready'::text);
+CREATE INDEX video_submission_managed ON content.video_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text));
 
 
 --
 -- Name: video_submission_managed_work; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_managed_work ON content.video_submission USING btree (subject_id, id DESC) WHERE (state = 'ready'::text);
+CREATE INDEX video_submission_managed_work ON content.video_submission USING btree (subject_id, id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text));
 
 
 --
 -- Name: video_submission_mine; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_mine ON content.video_submission USING btree (owner_id, id DESC) WHERE (state <> 'erased'::text);
+CREATE INDEX video_submission_mine ON content.video_submission USING btree (owner_id, id DESC) WHERE ((deleted_at IS NULL) AND (state <> 'erased'::text));
 
 
 --
 -- Name: video_submission_mine_work; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_mine_work ON content.video_submission USING btree (owner_id, subject_id, id DESC) WHERE (state <> 'erased'::text);
+CREATE INDEX video_submission_mine_work ON content.video_submission USING btree (owner_id, subject_id, id DESC) WHERE ((deleted_at IS NULL) AND (state <> 'erased'::text));
 
 
 --
 -- Name: video_submission_review; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_review ON content.video_submission USING btree (id DESC) WHERE ((state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
+CREATE INDEX video_submission_review ON content.video_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
 
 
 --
 -- Name: video_submission_review_work; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_review_work ON content.video_submission USING btree (subject_id, id DESC) WHERE ((state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
+CREATE INDEX video_submission_review_work ON content.video_submission USING btree (subject_id, id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
 
 
 --
@@ -14355,7 +14486,7 @@ CREATE TRIGGER moderation_directory_registration AFTER INSERT OR DELETE OR UPDAT
 -- Name: music_submission music_storage; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER music_storage AFTER INSERT OR DELETE OR UPDATE OF state, next_index, contributor_principal ON content.music_submission FOR EACH ROW EXECUTE FUNCTION content.project_music_storage();
+CREATE TRIGGER music_storage AFTER INSERT OR DELETE OR UPDATE OF state, next_index, contributor_principal, deleted_at ON content.music_submission FOR EACH ROW EXECUTE FUNCTION content.project_music_storage();
 
 
 --
@@ -14719,7 +14850,7 @@ CREATE TRIGGER video_playlist_storage AFTER INSERT ON content.video_playlist FOR
 -- Name: video_submission video_storage; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER video_storage AFTER INSERT OR DELETE OR UPDATE OF state, owner_id, contributor_principal, reserved_bytes, confirmed_bytes, playlist_bytes ON content.video_submission FOR EACH ROW EXECUTE FUNCTION content.project_video_storage();
+CREATE TRIGGER video_storage AFTER INSERT OR DELETE OR UPDATE OF state, owner_id, contributor_principal, deleted_at, reserved_bytes, confirmed_bytes, playlist_bytes ON content.video_submission FOR EACH ROW EXECUTE FUNCTION content.project_video_storage();
 
 
 --

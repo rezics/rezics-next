@@ -43,7 +43,7 @@ function validate(input: unknown): Input {
     'apply',
     'results',
     'cancel',
-    'prune',
+    'trash',
     'entry',
     'personal',
     'journal',
@@ -96,8 +96,8 @@ export const archiveRecoveryCall = createServerFn({ method: 'POST' })
         return port.results(...data.args);
       case 'cancel':
         return port.cancel(...data.args);
-      case 'prune':
-        return port.prune(...data.args);
+      case 'trash':
+        return port.trash(...data.args);
       case 'entry':
         return port.entry(...data.args);
       case 'personal':

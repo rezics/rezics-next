@@ -78,8 +78,8 @@ test('ordinary saved Collection Undo keeps its actual identity and exact stored 
   expect(again.status).toBe(204);
   expect((await f.request(as, 'POST', `${path}:restore`, undo)).status).toBe(409);
   await f.db.admin.query(
-    `UPDATE library.collection SET deleted_at=now()-interval '720 hours',
-    purge_after=now() WHERE route=$1 AND collection_id=$2`,
+    `UPDATE core.trash_item SET restore_until=now()
+      WHERE route=$1 AND kind='library_collection' AND resource_id=$2`,
     [routeOf(collection.id), collection.id],
   );
   expect(

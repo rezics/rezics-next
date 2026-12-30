@@ -48,7 +48,7 @@ export const erasureTargets = {
 
 /** Each suite provisions two distinct route-bound Accounts and its own Auth database. */
 export function erasureOperationContext(db: GrowthDatabase, mode: 'direct' | 'delegated') {
-  const actions = ['post:erase', 'account:read'];
+  const actions = ['post:delete', 'account:read'];
   if (mode === 'delegated') actions.push('account:delegate');
   const cookies = new Map<string, string>();
   const tokens = new Map<string, string>();
@@ -75,7 +75,7 @@ export function erasureOperationContext(db: GrowthDatabase, mode: 'direct' | 'de
 
   async function renew(accountId: string) {
     const grants = [actions, ['account:read']];
-    if (mode === 'direct') grants.push(['post:erase']);
+    if (mode === 'direct') grants.push(['post:delete']);
     for (const scopes of grants) {
       const response = await send('signin', {
         account_id: accountId,
@@ -196,7 +196,7 @@ export function erasureOperationContext(db: GrowthDatabase, mode: 'direct' | 'de
     );
     await post('first');
     await post('upper', authorId, '2021-01-01T00:00:00Z');
-    await grant(postId, 'post:erase');
+    await grant(postId, 'post:delete');
   }
   return {
     open,

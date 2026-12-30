@@ -12,14 +12,12 @@ import { linkProjection } from '../../src/semantic/links.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
-import { deriveAccess } from '../../src/access/derived-access.ts';
 
 setDefaultTimeout(120_000);
 let db: GrowthDatabase;
 let app: ReturnType<typeof createKernel>;
 let real: Awaited<ReturnType<typeof createRealAccess<{ editor: string }>>>;
 const editor = newId(0xc849);
-const erasureTrace: unknown[] = [];
 const text = fromPlainText('A supplied Character profile.');
 const japanese = fromPlainText('公開された人物紹介。');
 async function call(method: string, path: string, body?: unknown, signedIn = false) {
@@ -71,7 +69,7 @@ beforeAll(async () => {
   db.pool.options.max = 1;
   await bootstrapRelease(db.pool, bundledRelease);
   await bootstrapProfile(db.pool, platformProfile());
-  const actions = ['subject:create', 'subject:read', 'statement:propose', 'document:erase'];
+  const actions = ['subject:create', 'subject:read', 'statement:propose'];
   real = await createRealAccess(db.admin, { editor }, actions);
   for (const action of actions) await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
   app = createKernel({
@@ -79,21 +77,7 @@ beforeAll(async () => {
     routeKey: new Uint8Array(32).fill(49),
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(50)]]) },
     receiptKeys: testReceiptKeys(),
-    access(config) {
-      const access = real.access(config);
-      return deriveAccess(access, {
-        async prepare(...args) {
-          const evidence = await access.prepare!(...args);
-          if (args[1] === 'document:erase') erasureTrace.push({ prepared: evidence !== null });
-          return evidence;
-        },
-        async authorize(...args) {
-          const allowed = await access.authorize(...args);
-          if (args[2] === 'document:erase') erasureTrace.push({ authorized: allowed });
-          return allowed;
-        },
-      });
-    },
+    access: real.access,
     writeRate: real.writeRate,
   });
   // Compile the served routes during startup, outside the native request budget.
@@ -138,7 +122,7 @@ test('native public Character and page reads carry the exact current-language do
   }
 });
 
-test('fallback language stays explicit and erasure withholds the body while preserving the Character assertion', async () => {
+test('fallback language stays explicit on the Character assertion', async () => {
   const subject = await create();
   const statement = subject.statements['schema:abstract'].find((row: any) => row.value.content.language === 'en');
   // Authored bodies and digests are immutable. A missing translation selects the
@@ -148,22 +132,4 @@ test('fallback language stays explicit and erasure withholds the body while pres
   expect(fallback.body.documents).toEqual({
     [statement.id]: expect.objectContaining({ language: 'en', body: text, origin: 'account', author: editor }),
   });
-  const document = statement.value.content.document;
-  await real.grant({ route: routeOf(document)!, id: document }, 'editor', 'document:erase');
-  const erased = await call('DELETE', `/v1/documents/${document}`, undefined, true);
-  const stored = await db.admin.query(
-    'SELECT author_account_id, availability FROM content.authored_field WHERE route=$1 AND id=$2',
-    [routeOf(document), document],
-  );
-  expect(erased.status, JSON.stringify({ problem: erased.body, erasureTrace, stored: stored.rows })).toBe(204);
-  const exact = await call('GET', `/v1/documents/${statement.value.content.document}`);
-  expect(exact.status, JSON.stringify(exact.body)).toBe(404);
-  const native = await call('GET', `/v1/subjects/${subject.id}?language=en&includeDocuments=true`);
-  expect(native.status, JSON.stringify(native.body)).toBe(200);
-  expect(native.body.subject.statements['schema:abstract']).toContainEqual(statement);
-  expect(native.body.documents).toEqual({});
-  const page = await call('POST', '/v1/pages:read', { target: { subject: subject.id }, languages: ['en'] });
-  expect(page.status).toBe(200);
-  const filled = Object.values(page.body.reads).find((read: any) => read.body?.subject?.id === subject.id) as any;
-  expect(filled.body.documents).toEqual({});
 });

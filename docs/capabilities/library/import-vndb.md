@@ -197,16 +197,17 @@ bounded Library result, and current own-vote readback repeats the counted reader
 actions/apply, five-second apply scheduling, XML/JSON/evidence/decision bytes and upload lifetime under the existing
 `VNDB_LIMITS` and table constraints.
 
-The upload remains one `library.vndb_import` owner row. Expiry is removed by the next upload or explicit DELETE;
-cancel retains acknowledged native state, and terminal erasure uses the existing VNDB phase. No score-specific table,
-account vote discovery, payer or cleanup participant is introduced.
+The upload remains one private `library.vndb_import` owner row. DELETE moves the upload and decisions to
+[Trash](../../../services/kernel/src/library/imports.md#private-upload-lifetime). Expiry hides the evidence.
+Terminal account erasure uses the existing VNDB phase.
 
 Limits: 2 MiB UTF-8 XML (JSON wire bound 12 MiB + 64 bytes, including escaping); depth 32 before parsing; at most 5,000 review rows including metadata; 16 MiB parsed evidence;
-four uploads per account; eight rows per page/apply; a five-second scheduling budget per apply, with bounded native
+four active uploads per account; eight rows per page/apply; a five-second scheduling budget per apply, with bounded native
 commands already in flight allowed to finish. Cancellation/deletion orders against fresh admission under the same
 owner lock, stops new rows and leaves acknowledged effects intact. Each row returns applied/skipped/stale/unsupported/
 failed. Unstarted rows are omitted when `stopped` is deadline/cancelled; resume the same selection. Uploads expire
-after 24 hours for new work, are removed on the next upload or explicit DELETE, and belong to Library terminal erasure.
+after 24 hours for new work. Exact receipt reconciliation ends after another 24 hours. Later uploads leave
+these private records in place.
 The XML and JSON limits are independent: DTD/entity declarations, malformed XML and XML over 2 MiB return HTTP 400;
 the escaped JSON request wire bound over 12 MiB + 64 bytes returns HTTP 413. Browser `File.size` is not the escaped
 JSON wire size and cannot predict that limit; only native admission decides whether a request fits. Evidence and review
@@ -316,8 +317,9 @@ repeats dispatch with the original credential, guard and key. A bounded outcome 
 
 Upload parses, hashes through the native command digest, serializes and indexes `B+E` before returning, including
 idempotent upload retries. Its row-index trigger inserts `N` evidence rows and advances the source fence for each.
-Pruning/DELETE/terminal cleanup includes up to `U` parent rows, `U*N` evidence children and `U*I` adoption items,
-their indexes/fences, retained receipt work and export cleanup/background participants. This fixed worst case must
+Withdrawal and restoration update one source header and its Trash episode. Terminal account cleanup drains
+one parent with up to `N` evidence children and `I` adoption items, including their indexes, fences, retained
+receipt work and export participants. This fixed worst case must
 remain separate from growth in unrelated owners/history. The V4 exporter uses its existing indexed evidence pages;
 it does not reinterpret V1/V2/V3 or make V4 recoverable. Independent all-pool 64/512/4096 executed measurements,
 composed V4 fidelity/recovery refusal and terminal cases require independent verification.
@@ -332,6 +334,6 @@ Label-adoption review and recovery checkpoints emit the same private import-chan
 
 The seeded caller sends an explicit Accept-Language preference (English by default) on its independent FULL Library read. Metadata checkpoint comparisons use canonical object-key ordering, preserving original annotation/provenance operands through PostgreSQL JSONB round trips while still rejecting changed values. Generated state-only review fixtures and stories carry a null Progress result.
 
-After a lost metadata acknowledgement, the retained VNDB review can reconcile only its original native annotation or provenance receipt after source expiry. Receipt lookup binds the owner, client, requested-by identity, row, source review, metadata review, selection, command key and digest under the retained upload lock. It cannot dispatch a fresh effect, recover retired matching consent or disclose the expired source page; deletion or pruning removes this linkage.
+After a lost metadata acknowledgement, the retained VNDB review can reconcile only its original native annotation or provenance receipt after source expiry. Receipt lookup binds the owner, client, requested-by identity, row, source review, metadata review, selection, command key and digest under the retained upload lock. It cannot dispatch a fresh effect, recover retired matching consent or disclose the expired source page. Withdrawal closes access immediately. The receipt window ends 24 hours after source expiry.
 
 Decision: focused importer, Kernel HTTP/coordinator and Web reopen/return tests pin preview, sealed review/apply, JSONB operand identity, Accept-Language, generated Progress, independent Progress readback and expired metadata-receipt recovery. Keep those existing assertions; apply rebuilds the closed vote-guard identity instead of adding tests. Remaining exact-self failures stay capability repairs.

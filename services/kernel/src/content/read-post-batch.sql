@@ -16,19 +16,23 @@ SELECT 'post'::text AS kind, p.post_id AS id, p.thread_id AS thread_id,
        NULL::text AS licence, NULL::uuid[] AS subject_ids, NULL::uuid[] AS media_ids,
        NULL::bytea AS body, NULL::bytea AS sha256, NULL::text AS thread_kind,
        NULL::text AS board_purpose, NULL::jsonb AS vote_citation, NULL::uuid AS realm_id,
-       p.deleted_at AS deleted_at,
-       p.purge_started_at IS NULL AND NOT p.purge_completed AND p.head_availability = 'available' AS restorable,
+       p.restore_until AS restore_until,
+       p.purge_started_at IS NULL AND NOT p.purge_completed AND p.head_availability = 'available'
+         AND p.visibility <> 'taken_down' AND p.revision_restriction IS NULL AS restorable,
        p.decision_id AS decision_id, NULL::boolean AS matches,
        p.revision_restriction, p.revision_restriction_decision_id
 FROM input i
 CROSS JOIN LATERAL (
   SELECT p.post_id, p.thread_id, p.reply_to_post_id, p.author_account_id, p.author_erased, p.published_by_delegate, p.head_revision_id,
          p.visibility, p.security_revision, p.availability, p.created_at, p.recorded_transaction_id,
-         p.deleted_at, p.purge_started_at, p.purge_completed,
+         trash.restore_until, p.purge_started_at, p.purge_completed,
          h.availability AS head_availability, h.recorded_transaction_id AS head_recorded_transaction_id,
          h.recorded_at AS head_recorded_at, d.decision_id,
          rr.mode AS revision_restriction, rr.decision_id AS revision_restriction_decision_id
   FROM content.post p
+  LEFT JOIN core.trash_item trash ON trash.route = p.route AND trash.owner_id = p.author_account_id
+    AND trash.kind = 'post' AND trash.resource_id = p.post_id::text AND trash.cleared_at IS NULL
+    AND trash.deleted_at = p.deleted_at
   JOIN content.revision h ON h.route = p.route AND h.thread_id = p.thread_id
     AND h.post_id = p.post_id AND h.revision_id = p.head_revision_id
   LEFT JOIN content.moderation_decision d ON d.route = p.route AND d.target_kind = 'post'

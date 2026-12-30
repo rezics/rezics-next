@@ -750,16 +750,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/semantic/retention.ts",
-          "edge": "value import \"../content/authored-field-retention.ts\" #1 => services/kernel/src/content/authored-field-retention.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/retention.ts",
-          "edge": "value import \"../zones/resource-retention.ts\" #1 => services/kernel/src/zones/resource-retention.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/semantic/search-relations.ts",
           "edge": "type import \"../search/concept-browse.ts\" #1 => services/kernel/src/search/concept-browse.ts"
         },

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createCollectionMutationApplication } from '../../src/library/application/index.ts';
-import { createCollectionHistoryPlans, collectionRetentionDisposition } from '../../src/library/core/index.ts';
+import { createCollectionHistoryPlans } from '../../src/library/core/index.ts';
 import type {
   Collection,
   CollectionMutationPorts,
@@ -231,20 +231,6 @@ test('retention preserves custody, executes ordered child occurrences, and retir
     removed: 1,
   });
   expect(f.calls).toEqual(['child', 'child', 'head', 'fence']);
-  const key = { accountId: 'owner', deletionId: 'episode', revision: 5 };
-  const head = {
-    ...key,
-    state: 'deleted',
-    sourceGeneration: '8',
-    deadlineMatches: true,
-    due: false,
-    publicCustody: false,
-    sourceCustody: false,
-  };
-  expect(collectionRetentionDisposition(false, head, key)).toBe('account_fence');
-  expect(collectionRetentionDisposition(true, { ...head, deletionId: 'replacement' }, key)).toBe('stale');
-  expect(collectionRetentionDisposition(true, head, key)).toBe('not_due');
-  expect(collectionRetentionDisposition(true, { ...head, due: true }, key)).toBe('remove');
 });
 
 test('publication refusal cancels only the exact output after current admission and a successful phase CAS', async () => {

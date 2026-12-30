@@ -30,36 +30,36 @@ describe('author erasure operation ports', () => {
         threadId: string;
         authorId: string;
         processedPosts: number;
-        erasedRevisions: number;
+        movedPosts: number;
         steps: number;
       }>
     >();
     expectTypeOf<OperationProgress>().toEqualTypeOf<
-      Readonly<{ processedPosts: number; erasedRevisions: number; steps: number }>
+      Readonly<{ processedPosts: number; movedPosts: number; steps: number }>
     >();
     expectTypeOf<NativeWorkflowStatus['progress']>().toEqualTypeOf<OperationProgress>();
-    expectTypeOf<OperationResponse>().toEqualTypeOf<Readonly<{ processedPosts: number; erasedRevisions: number }>>();
+    expectTypeOf<OperationResponse>().toEqualTypeOf<Readonly<{ processedPosts: number; movedPosts: number }>>();
     const metadata: OperationMetadata = {
       type: 'content.author_erasure',
       threadId: '018f47b2-1a33-7d11-8c0a-22f32f9a4b71',
       authorId: '018f47b2-1a33-7d11-8c0a-22f32f9a4b72',
       processedPosts: 0,
-      erasedRevisions: Number.MAX_SAFE_INTEGER,
+      movedPosts: Number.MAX_SAFE_INTEGER,
       steps: 0,
     };
     const native: NativeWorkflowStatus = {
       done: false,
-      progress: { processedPosts: 0, erasedRevisions: 0, steps: 0 },
+      progress: { processedPosts: 0, movedPosts: 0, steps: 0 },
     };
     expect(Object.keys(metadata).sort()).toEqual([
       'authorId',
-      'erasedRevisions',
+      'movedPosts',
       'processedPosts',
       'steps',
       'threadId',
       'type',
     ]);
-    expect(native.progress).toEqual({ processedPosts: 0, erasedRevisions: 0, steps: 0 });
+    expect(native.progress).toEqual({ processedPosts: 0, movedPosts: 0, steps: 0 });
   });
 
   test('AIP-151 operations discriminate pending, success, and Status failure arms', () => {
@@ -76,11 +76,11 @@ describe('author erasure operation ports', () => {
         threadId: '018f47b2-1a33-7d11-8c0a-22f32f9a4b71',
         authorId: '018f47b2-1a33-7d11-8c0a-22f32f9a4b71',
         processedPosts: 0,
-        erasedRevisions: 0,
+        movedPosts: 0,
         steps: 0,
       },
       done: true,
-      response: { processedPosts: 0, erasedRevisions: 0 },
+      response: { processedPosts: 0, movedPosts: 0 },
     };
     const pending: Operation = { name: operation.name, metadata: operation.metadata, done: false };
     const failed: Operation = {
@@ -90,7 +90,7 @@ describe('author erasure operation ports', () => {
       error: { code: 7, message: 'Permission denied' },
     };
     expect(pending.done).toBe(false);
-    expect(operation.response).toEqual({ processedPosts: 0, erasedRevisions: 0 });
+    expect(operation.response).toEqual({ processedPosts: 0, movedPosts: 0 });
     expect(failed.error).toEqual({ code: 7, message: 'Permission denied' });
   });
 
@@ -106,7 +106,7 @@ describe('author erasure operation ports', () => {
     const problem: Problem = { type: 'about:blank', title: 'Forbidden', status: 403 };
     const native: NativeWorkflowStatus = {
       done: true,
-      progress: { processedPosts: 0, erasedRevisions: 0, steps: 0 },
+      progress: { processedPosts: 0, movedPosts: 0, steps: 0 },
       error: { code: 13, message: 'Internal error' },
     };
     expect(problem.status).toBe(403);

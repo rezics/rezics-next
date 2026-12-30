@@ -70,8 +70,7 @@ The native acceptance is split by production dependency:
 | `test/semantic/context-lifecycle.test.ts`             | The two unchanged original same-identity/Global-forbidden and paused-overlay tests; current owner transfer/revocation/replay, settings/defaults and extension read/publish/activate availability, strict expiry and current withholding.               |
 | `test/semantic/growth-contribution-lifecycle.test.ts` | Unchanged delete/restore history AND population growth, original scales, warmups, repetitions and shared capture.                                                                                                                                      |
 | `test/semantic/growth-context-lifecycle.test.ts`      | Native Context lifecycle and overlay reads across independent other Contexts and same-subject unrelated proposal history, at 64/512/4096 with the same bounds and capture.                                                                             |
-| `test/semantic/deletion-contract.test.ts`             | Unchanged scoped takedown, minimal purge, hold/restart, account-terminal/unknown-stored-type and paused-consumer aggregate outcomes.                                                                                                                   |
-| `test/semantic/growth-deletion.test.ts`               | Unchanged retention/replay growth at its original scales and capture settings.                                                                                                                                                                         |
+| `test/semantic/deletion-contract.test.ts` | Owner withdrawal, expiry, staff return, independent restrictions, account erasure and aggregate disclosure. |
 
 Use the shared `support/deletion-fixture.ts` to exercise each path independently. Preserve the original
 native `AuthoritativeTime` object for attribution. A missing route cannot certify later effects or larger

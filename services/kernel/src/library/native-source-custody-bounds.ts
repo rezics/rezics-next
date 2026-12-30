@@ -178,10 +178,6 @@ const retireSourceProjectionBytes = Buffer.byteLength(
       kind: 'curated',
       builtin: 'everything',
       visibility: 'unlisted',
-      deletionId: maxUuid,
-      revision: maxInt,
-      deadlineMatches: false,
-      due: false,
       publicCustody: false,
     },
   ]),
@@ -706,7 +702,6 @@ function maxValue(name: string, overrides?: Readonly<Record<string, unknown>>): 
     hold_id: maxUuid,
     hold_ids: Array.from({ length: 80 }, () => maxUuid),
     retained: false,
-    purge_after: '9999-12-31T23:59:59.999999Z',
     time: '9999-12-31T23:59:59.999999Z',
   };
   return Object.hasOwn(values, name) ? values[name] : undefined;

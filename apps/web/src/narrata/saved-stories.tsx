@@ -222,7 +222,7 @@ export function SavedStories({ locale, preview, linked, source, current, onRetir
     operation.current = controller;
     confirm({ item, key, saving: true });
     try {
-      await source.erase(item, key, controller.signal);
+      await source.trash(item, key, controller.signal);
       if (!current() || controller.signal.aborted) return;
       confirm(undefined);
       trigger.current = null;

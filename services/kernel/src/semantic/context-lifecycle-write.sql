@@ -10,5 +10,5 @@ SET state = input.state,
 FROM input
 WHERE context.route = :route::integer AND context.context_id = :context_id::uuid AND context.kind = 'community'
   AND ((input.state = 'deleted' AND context.state = 'active')
-    OR (input.state = 'active' AND context.state = 'deleted' AND input.at < context.purge_after))
-RETURNING context.security_revision::text AS version;
+    OR (input.state = 'active' AND context.state = 'deleted'))
+RETURNING context.security_revision::text AS version,context.deletion_generation AS generation;

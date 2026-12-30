@@ -157,9 +157,9 @@ full-row payload, acceptance, integration or main readiness; those proofs are de
 
 `createNativeLibrarySourceCustody().retireCapture` takes the existing `allowance` and absolute `deadline`, a live
 Core `CommandTransaction` as `client` and its matching `AuthoritativeTime` as `at`, exact `identity` and `captureId`,
-and the current `sourceGeneration`. Cleanup commands use `{kind:'deleted', deletionId, revision, purgeAfter}`
-for the exact deleted Collection episode and its original 720-hour deadline at command T, or `{kind:'terminal'}`
-for the actual current native account erasure obligation. Values are lookup hints, never authority.
+and the current `sourceGeneration`. Collection erasure requires `{kind:'terminal'}`
+and the actual native account obligation. An expired record ticket supplies no
+retirement authority. Superseded derived generations follow the checks below.
 
 After a capacity refusal the [canonical worker](canonical-source-reclamation.ts)
 locks the active stored curated Collection on a fenced operational transaction. An explicit output blocks this
@@ -195,11 +195,11 @@ The result is `retired` or `progress` with `removed`, `blocked` with `live_hold`
 or `public_custody`, or the existing typed `unavailable`; every result carries the actual `WorkReceipt`. None
 means readable, permitted, ready or erased at a destination. Unreleased holds survive generation changes. Only
 native releases committed before this command can be removed. Retirement deletes bounded released holds, then
-the receipt and capture, under current partition/account/Collection/control locks. Never-public private/unlisted
-due cleanup and the existing terminal owned-graph runner consume this operation before deleting local children.
+the receipt and capture, under current partition/account/Collection/control locks. The terminal
+owned-graph runner consumes this operation before deleting local children.
 Every retained explicit-output generation (including building, cancelled and superseded copies), its publication
 receipt and public history remain retained pending actual Source and ordinary destination disposition. Existing
 account probes enumerate output and publication owner indexes even after curator minimization; child-family
 entries describe FK obligations, not independently observed rows or global no-data. Native source/control release
-guards and ordinary/terminal Collection cleanup preserve these roots.
+guards and terminal Collection cleanup preserve these roots.
 There is no new public endpoint, scheduler, shared custody wakeup or participant acknowledgement.

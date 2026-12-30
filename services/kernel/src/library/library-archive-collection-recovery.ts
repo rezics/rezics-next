@@ -33,9 +33,6 @@ import { SubjectIdentityUnavailableError } from './contract/presentation.ts';
 import { isOrdinalKey } from './ordinal.ts';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-function cleanupLimit() {
-  return memoizedValue(cleanupLimit, () => LIBRARY_ARCHIVE_RECOVERY_LIMITS.cleanupRows);
-}
 function applyLimit() {
   return memoizedValue(applyLimit, () => LIBRARY_ARCHIVE_RECOVERY_LIMITS.applyCommands);
 }
@@ -353,45 +350,11 @@ function rootSelect() {
     FROM library.collection_archive_recovery`;
 }
 
-async function purgeRecoveryRows(pool: Pool, route: number, accountId: string, uploadId: string) {
-  return pool.query(
-    `WITH keys AS MATERIALIZED (
-       SELECT item.record_kind,item.collection_id,item.source_id FROM library.collection_archive_recovery_record item
-       WHERE item.route=$1 AND item.account_id=$2 AND item.upload_id=$3
-         AND NOT (item.record_kind='occurrence' AND EXISTS (
-           SELECT 1 FROM library.collection_archive_recovery root
-           WHERE root.route=$1 AND root.account_id=$2 AND root.upload_id=$3
-             AND root.inflight_action IN ('member','note','order') AND root.inflight_source_id=item.source_id
-         ))
-       ORDER BY item.record_kind,item.collection_id,item.source_id LIMIT $4
-     )
-     DELETE FROM library.collection_archive_recovery_record r USING keys k
-     WHERE r.route=$1 AND r.account_id=$2 AND r.upload_id=$3 AND r.record_kind=k.record_kind
-       AND r.collection_id=k.collection_id AND r.source_id=k.source_id`,
-    [route, accountId, uploadId, cleanupLimit()],
-  );
-}
-
+// Expiry closes inspection and new effects. An already admitted effect may
+// still finish under its original identity without discarding its evidence.
 async function markRootExpired(connection: Pick<PoolClient, 'query'>, row: RecoveryRoot) {
-  const result = await connection.query(
-    `UPDATE library.collection_archive_recovery SET state='expired',source_record_count=0,
-       source_membership_complete=false,
-       manifest=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN manifest ELSE '{}'::jsonb END,
-       coverage=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN coverage ELSE '[]'::jsonb END,
-       source_pins=NULL,upload_digest=repeat('0',64),create_failure=NULL,
-       selected_collection_id=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN selected_collection_id ELSE NULL END,
-       selected_count=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN selected_count ELSE 0 END,
-       review_id=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN review_id ELSE NULL END,
-       review_key=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN review_key ELSE NULL END,
-       review_request_digest=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN review_request_digest ELSE NULL END,
-       review_digest=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN review_digest ELSE NULL END,
-       review_snapshot=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN review_snapshot ELSE NULL END,
-       native_collection_id=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN native_collection_id ELSE NULL END,
-       last_added_member_id=NULL,
-       pin_state=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN pin_state ELSE 'none' END,
-       pin_reason=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN pin_reason ELSE 'evidence_expired' END,
-       pin_revision=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN pin_revision ELSE NULL END,
-       pin_after=CASE WHEN inflight_action IS NOT NULL AND inflight_effect_id IS NULL THEN pin_after ELSE NULL END,
+  await connection.query(
+    `UPDATE library.collection_archive_recovery SET state='expired',
        cancel_requested=true,
        lease_id=CASE WHEN inflight_action IS NULL THEN NULL ELSE lease_id END,
        lease_until=CASE WHEN inflight_action IS NULL THEN NULL ELSE lease_until END
@@ -412,11 +375,9 @@ async function markRootExpired(connection: Pick<PoolClient, 'query'>, row: Recov
       row.inflightEffectId,
     ],
   );
-  return (result.rowCount ?? 0) === 1;
 }
 
 async function expireRoot(pool: Pool, row: RecoveryRoot, clock: KernelClock) {
-  let expired = false;
   await withConnection(pool, async (connection) => {
     await connection.query('BEGIN');
     try {
@@ -425,16 +386,14 @@ async function expireRoot(pool: Pool, row: RecoveryRoot, clock: KernelClock) {
         [row.route, row.accountId, row.uploadId],
       );
       const latest = current.rows[0] ? rowValue(current.rows[0]) : null;
-      if (latest?.state === 'expired') expired = true;
-      else if (latest && Date.parse(latest.expiresAt) <= clock().getTime())
-        expired = await markRootExpired(connection, latest);
+      if (latest && latest.state !== 'expired' && Date.parse(latest.expiresAt) <= clock().getTime())
+        await markRootExpired(connection, latest);
       await connection.query('COMMIT');
     } catch (error) {
       await connection.query('ROLLBACK');
       throw error;
     }
   });
-  if (expired) await purgeRecoveryRows(pool, row.route, row.accountId, row.uploadId);
 }
 
 async function expireOwnerEvidence(
@@ -444,40 +403,12 @@ async function expireOwnerEvidence(
   clock: KernelClock,
 ) {
   const roots = await connection.query<RootRow>(
-    `${rootSelect()} WHERE route=$1 AND account_id=$2 ORDER BY upload_id FOR UPDATE`,
+    `${rootSelect()} WHERE route=$1 AND account_id=$2 AND state<>'expired' ORDER BY expires_at,upload_id FOR UPDATE`,
     [route, accountId],
   );
   const now = clock().getTime();
   for (const row of roots.rows.map(rowValue))
     if (row.state !== 'expired' && Date.parse(row.expiresAt) <= now) await markRootExpired(connection, row);
-  const removedRecords = await connection.query(
-    `WITH keys AS MATERIALIZED (
-       SELECT r.upload_id,x.record_kind,x.collection_id,x.source_id
-       FROM library.collection_archive_recovery r
-       JOIN library.collection_archive_recovery_record x USING(route,account_id,upload_id)
-       WHERE r.route=$1 AND r.account_id=$2 AND r.state='expired'
-         AND NOT COALESCE(x.record_kind='occurrence'
-           AND r.inflight_action IN ('member','note','order') AND r.inflight_source_id=x.source_id,false)
-       ORDER BY r.upload_id,x.record_kind,x.collection_id,x.source_id LIMIT $3
-     )
-     DELETE FROM library.collection_archive_recovery_record x USING keys k
-     WHERE x.route=$1 AND x.account_id=$2 AND x.upload_id=k.upload_id
-       AND x.record_kind=k.record_kind AND x.collection_id=k.collection_id AND x.source_id=k.source_id`,
-    [route, accountId, cleanupLimit()],
-  );
-  await connection.query(
-    `WITH keys AS MATERIALIZED (
-       SELECT r.upload_id FROM library.collection_archive_recovery r
-       WHERE r.route=$1 AND r.account_id=$2 AND r.state='expired'
-         AND r.inflight_action IS NULL
-         AND NOT EXISTS (SELECT 1 FROM library.collection_archive_recovery_record x
-           WHERE x.route=r.route AND x.account_id=r.account_id AND x.upload_id=r.upload_id)
-       ORDER BY r.upload_id LIMIT $3
-     )
-     DELETE FROM library.collection_archive_recovery r USING keys k
-     WHERE r.route=$1 AND r.account_id=$2 AND r.upload_id=k.upload_id`,
-    [route, accountId, Math.max(0, cleanupLimit() - (removedRecords.rowCount ?? 0))],
-  );
 }
 
 async function settleCancelledRecovery(pool: Pool, row: RecoveryRoot, clock: KernelClock) {
@@ -547,17 +478,20 @@ function recoveryStatus(root: RecoveryRoot) {
     selectedOccurrences: expired ? 0 : root.selectedCount,
     collectionId: expired ? null : root.nativeCollectionId,
     cancelRequested: root.cancelRequested,
-    confirmation: root.reviewId && root.reviewDigest ? { reviewId: root.reviewId, digest: root.reviewDigest } : null,
+    confirmation:
+      !expired && root.reviewId && root.reviewDigest ? { reviewId: root.reviewId, digest: root.reviewDigest } : null,
     pin: { state: expired ? 'unsupported' : root.pinState, reason: expired ? 'evidence_expired' : root.pinReason },
     fullRestoration: false as const,
     presentation: {
-      state: root.createFailure
-        ? ('unsupported_or_stale' as const)
-        : root.nativeCollectionId
-          ? root.reviewSnapshot?.presentation?.kind
-            ? ('adopted' as const)
-            : ('mixed' as const)
-          : ('unattempted' as const),
+      state: expired
+        ? ('unattempted' as const)
+        : root.createFailure
+          ? ('unsupported_or_stale' as const)
+          : root.nativeCollectionId
+            ? root.reviewSnapshot?.presentation?.kind
+              ? ('adopted' as const)
+              : ('mixed' as const)
+            : ('unattempted' as const),
       kind: expired ? null : (root.reviewSnapshot?.presentation?.kind ?? null),
       source: expired ? null : (root.reviewSnapshot?.presentation?.source ?? null),
       releaseDigest: expired ? null : (root.reviewSnapshot?.presentation?.releaseDigest ?? null),
@@ -729,9 +663,6 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       if (!result.rows[0]) throw notFound();
       root = rowValue(result.rows[0]);
     }
-    if (root.state === 'expired') {
-      await purgeRecoveryRows(deps.pool, route, owner.accountId, uploadId);
-    }
     if (root.state === 'applying' && root.cancelRequested && root.inflightAction === null) {
       await settleCancelledRecovery(deps.pool, root, deps.clock);
       result = await deps.pool.query<RootRow>(`${rootSelect()} WHERE route=$1 AND account_id=$2 AND upload_id=$3`, [
@@ -812,7 +743,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         await expireOwnerEvidence(connection, route, owner.accountId, deps.clock);
         const count = await connection.query<{ count: string }>(
           `SELECT count(*)::text AS count FROM library.collection_archive_recovery
-           WHERE route=$1 AND account_id=$2`,
+           WHERE route=$1 AND account_id=$2 AND state<>'expired'`,
           [route, owner.accountId],
         );
         if (Number(count.rows[0]?.count ?? 0) >= LIBRARY_ARCHIVE_RECOVERY_LIMITS.retainedUploadsPerOwner)
@@ -1122,6 +1053,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       )
     )
       throw new ProblemError('invalid_request');
+    if (root.state === 'expired') throw notFound();
     const requestDigest = digestOf(input);
     if (root.reviewKey === requestKey) {
       if (root.reviewRequestDigest !== requestDigest) throw new ProblemError('idempotency_conflict');
@@ -1449,6 +1381,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
   }
 
   function reviewResponse(root: RecoveryRoot) {
+    if (root.state === 'expired') throw notFound();
     return {
       ...recoveryStatus(root),
       selectedCollectionId: root.selectedCollectionId,
@@ -1769,22 +1702,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         const cleared = await connection.query(
           `UPDATE library.collection_archive_recovery SET inflight_action=NULL,inflight_source_id=NULL,
              inflight_effect_id=NULL,inflight_effect_key=NULL,inflight_operands=NULL,inflight_review_id=NULL,
-             inflight_review_digest=NULL,inflight_review_epoch=NULL,
-             manifest=CASE WHEN state='expired' THEN '{}'::jsonb ELSE manifest END,
-             coverage=CASE WHEN state='expired' THEN '[]'::jsonb ELSE coverage END,
-             source_pins=CASE WHEN state='expired' THEN NULL ELSE source_pins END,
-             selected_collection_id=CASE WHEN state='expired' THEN NULL ELSE selected_collection_id END,
-             selected_count=CASE WHEN state='expired' THEN 0 ELSE selected_count END,
-             review_id=CASE WHEN state='expired' THEN NULL ELSE review_id END,
-             review_key=CASE WHEN state='expired' THEN NULL ELSE review_key END,
-             review_request_digest=CASE WHEN state='expired' THEN NULL ELSE review_request_digest END,
-             review_digest=CASE WHEN state='expired' THEN NULL ELSE review_digest END,
-             review_snapshot=CASE WHEN state='expired' THEN NULL ELSE review_snapshot END,
-             native_collection_id=CASE WHEN state='expired' THEN NULL ELSE native_collection_id END,
-             pin_state=CASE WHEN state='expired' THEN 'none' ELSE pin_state END,
-             pin_reason=CASE WHEN state='expired' THEN 'evidence_expired' ELSE pin_reason END,
-             pin_revision=CASE WHEN state='expired' THEN NULL ELSE pin_revision END,
-             pin_after=CASE WHEN state='expired' THEN NULL ELSE pin_after END
+             inflight_review_digest=NULL,inflight_review_epoch=NULL
            WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND lease_id=$4::uuid
              AND inflight_effect_id=$5::uuid AND inflight_action=$6
              AND inflight_source_id IS NOT DISTINCT FROM $7::uuid
@@ -1887,7 +1805,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         );
         checkpoint = {
           statement: `UPDATE library.collection_archive_recovery SET native_collection_id=
-               CASE WHEN state='expired' THEN NULL ELSE $4::uuid END,create_failure=NULL
+               $4::uuid,create_failure=NULL
              WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND lease_id=$5::uuid
                AND inflight_effect_id=$6::uuid`,
           values: [root.route, owner.accountId, root.uploadId, created.value.id, leaseId, effect.id],
@@ -1919,7 +1837,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
           ],
           second: {
             statement: `UPDATE library.collection_archive_recovery SET last_added_member_id=
-                 CASE WHEN state='expired' THEN NULL ELSE $4::uuid END
+                 $4::uuid
                WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND lease_id=$5::uuid
                  AND inflight_effect_id=$6::uuid`,
             values: [root.route, owner.accountId, root.uploadId, member.value.id, leaseId, effect.id],
@@ -1980,7 +1898,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
           leaseId,
           effect,
           `UPDATE library.collection_archive_recovery SET state=CASE WHEN state='expired' THEN state ELSE 'reviewed' END,
-             create_failure=CASE WHEN state='expired' THEN NULL ELSE 'unsupported_or_stale' END
+             create_failure='unsupported_or_stale'
            WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND lease_id=$4::uuid AND inflight_effect_id=$5::uuid`,
           [root.route, owner.accountId, root.uploadId, leaseId, effect.id],
         );
@@ -2500,7 +2418,6 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     const owner = await admit(actor);
     abortIfRequested(signal);
     const root = await load(owner, uploadId);
-    let purge = false;
     await withConnection(deps.pool, async (connection) => {
       await connection.query('BEGIN');
       try {
@@ -2512,7 +2429,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         const now = deps.clock().getTime();
         if (!current) throw notFound();
         if (current.state !== 'expired' && Date.parse(current.expiresAt) <= now) {
-          purge = await markRootExpired(connection, current);
+          await markRootExpired(connection, current);
         } else if (['preview', 'reviewed', 'applying'].includes(current.state)) {
           await connection.query(
             `UPDATE library.collection_archive_recovery SET
@@ -2545,7 +2462,6 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         throw error;
       }
     });
-    if (purge) await purgeRecoveryRows(deps.pool, root.route, owner.accountId, uploadId);
     return recoveryStatus(await currentRoot(owner, uploadId, signal));
   }
 

@@ -41,7 +41,7 @@ export async function readAuthorErasureAdmission(
     const check = await accessCheck(
       dependencies.access,
       context.actor,
-      'post:erase',
+      'post:delete',
       { route, id: selected.value },
       { ...accessContext, time },
     );

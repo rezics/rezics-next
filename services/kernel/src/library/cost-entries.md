@@ -26,8 +26,7 @@ Trace one private entry from its active slot through clear, Undo and collection.
   payload locators and fixed coordinator acknowledgements, including all old/building private generations.
 - Bound: bounded child-before-parent pages/checkpoints and finite workflow segments through existing durable work;
   no cascade, broad principal/JSON/history scan or completion before all phases/store owners acknowledge. Remove
-  `fact_source_head` last after delete hooks can no longer recreate it. The ordinary purge page bounds above remain
-  requirements, not measured terminal execution.
+  `fact_source_head` last after deletion hooks can no longer recreate it.
 - Growth check: native whole-graph exhaustion, immediate private/unlisted read/export/count concealment, crash/replay,
   public COMPLETE A versus pending B, producer races and no resurrection are required. Full graph/coordinator and
   exact shared-payload cleanup coverage are absent; entry/copy/follow-only evidence cannot establish them.
@@ -147,35 +146,27 @@ Trace one private entry from its active slot through clear, Undo and collection.
 - Touches: Preparation and normal owner/receipt boundary, one locked exact archive witness with native SQL expiry,
   empty-live-PK insertion and addressed consumption, one new owner sequence/stamp, existing fact hooks and one update
   event/envelope. Original fields remain in native INSERT SELECT; no old meaning is revalidated against active definitions.
-- Bound: Constant keyed rows/statements, logarithmic live/archive/counter/receipt blocks; strict original 720-hour
-  retention. HTTP formats safe entry DTOs and receipt-bound deletion headers without database work.
+- Bound: Constant keyed rows/statements, logarithmic live/archive/counter/receipt blocks; strict current
+  Trash eligibility. HTTP formats safe entry DTOs and receipt-bound deletion headers without database work.
 - Growth check: `test/library/entry-restore-growth.test.ts` charges successful, occupied/stale/expired/missing/foreign,
   owner-denied and replayed commands at 256/1024/4096 native populations; it also covers concurrent arbitration and
-  sequence commit/replay/rollback. `entry-undo-http.test.ts` proves the real caller and published contract. Automatic
-  due delivery and complete library deletion-driver coverage remain separate.
+  sequence commit/replay/rollback. `entry-undo-http.test.ts` proves the real caller and published contract. Terminal account
+  coverage remains separate.
 
 ## Scheduled maintenance across sparse routes
 
-Bulk expiry seeks the next populated route in the operation index. Entry incarnation cutover, annotation correction
-retention, label consolidation retention and personal label retention seek the next populated partition through
-their native route-leading indexes. Label retention seeks tombstones in both the label and assignment indexes.
+Bulk expiry seeks the next populated route in the operation index. Entry incarnation cutover,
+annotation correction retention and label consolidation retention use their own indexed partitions.
 An empty source takes one durable step. Each occupied page applies its existing custody, eligibility and expiry
 checks. A retained local cursor resumes in its original partition. Rows arriving behind the frontier are eligible
 on the next scheduled sweep. A segment checkpoints at most 100 pages.
 
-## Automatic retained entry collection
+## Retained entry cost
 
-`entry-due-work.ts` registers the default Library worker's UTC ten-minute retention schedule. Each sweep
-captures one cutoff and walks the native due index with the original timestamp/route/account/deletion cursor.
-A page admits at most 100 seeks and 100 partition probes; a segment checkpoints at most 100 pages before
-enqueueing its deterministic continuation. Fenced or moved partitions remain for a fresh sweep.
-
-Discovery checkout, metadata, key seeks and exact purge commands share one finite page deadline. Discovery
-checks expiry after checkout and before committing a read frontier, and reduces the key seek's SQL timeout
-by time spent probing partition metadata. A failed page retains its prior durable frontier; already committed
-purges remain safe to rediscover. `entry-due-command.ts` rechecks the exact original deadline and archive under
-the command fence before receipt replay, and removes only the addressed deletion episode. This mechanical
-maintenance does not require an active owner or grant access to a live replacement entry.
+A withdrawal registers one owner ticket next to the archive. Undo locks that exact
+episode and consumes its ticket with the live insert. The owner deadline has no
+worker cost or scan of archived incarnations. Account erasure uses its existing
+owner-leading page even for episodes hidden from the owner.
 
 ## Rich personal entry
 

@@ -5,6 +5,7 @@ import {
   applyDiscoveryMutation,
   abortDiscoveryMutation,
 } from './discovery-mutation.ts';
+import { consumeTrash } from '../command/trash.ts';
 import { createHash } from 'node:crypto';
 import {
   authoritativeTimeValue,
@@ -27,6 +28,7 @@ export async function restorePost(
   actor: Actor,
   postId: string,
   context: ErasePostContext,
+  deletionId?: string,
 ) {
   const route = routeOf(postId);
   if (route === null || actor.kind !== 'account') throw new ContentNotFoundError();
@@ -34,7 +36,7 @@ export async function restorePost(
   const access = await accessCommandAuthorization(
     deps.access,
     actor,
-    'post:erase',
+    'post:delete',
     target,
     { pool: deps.pool, deadline: context.deadline },
     () => new ContentNotFoundError(),
@@ -44,15 +46,16 @@ export async function restorePost(
     ...access,
     async authorize(tx, attempt, evidence) {
       if ((await access.authorize(tx, attempt, evidence)) !== 'execute') throw new ContentNotFoundError();
-      const row = await read.run(tx, { route, post_id: postId });
+      const [row] = await read.run(tx, { route, post_id: postId });
       if (!row || row.author_account_id !== actor.accountId || row.purge_started_at !== null || row.purge_completed)
         throw new ContentNotFoundError();
       // An available post permits a same-key receipt replay. A new key still
       // has no applicable mutation. Expired tombstones never expose receipts.
       if (
         row.availability === 'erased' &&
-        (!row.deleted_at ||
-          Date.parse(row.deleted_at) + 30 * 86400000 <= Date.parse(authoritativeTimeValue(attempt.time)))
+        (!row.restore_until ||
+          (deletionId !== undefined && row.deletion_id !== deletionId) ||
+          Date.parse(row.restore_until) <= Date.parse(authoritativeTimeValue(attempt.time)))
       )
         throw new ContentNotFoundError();
       return 'execute';
@@ -62,7 +65,7 @@ export async function restorePost(
     kind: 'content.post:restore',
     key: context.idempotencyKey,
     digest: createHash('sha256')
-      .update(JSON.stringify([identity, postId]))
+      .update(JSON.stringify([identity, postId, deletionId]))
       .digest(),
   };
   const discovery = await prepareDiscoveryMutation(deps, {
@@ -84,16 +87,26 @@ export async function restorePost(
         authorization: discoveryMutationAuthorization(deps, authorization, discovery),
         receipt,
       },
-      async (tx, { time }) => {
+      async (tx) => {
         await lockDiscoveryMutation(tx, discovery);
-        const parameters = { route, post_id: postId, author_id: actor.accountId, at: authoritativeTimeValue(time) };
+        const parameters = { route, post_id: postId, author_id: actor.accountId };
         const changed = (
           await tx.query<{ thread_id: string; security_revision: string }>(
             restore.sql,
             restore.params.map((name) => parameters[name as keyof typeof parameters]),
           )
         ).rows[0];
-        if (!changed) throw new ContentNotFoundError();
+        if (
+          !changed ||
+          !(await consumeTrash(tx, {
+            route,
+            ownerId: actor.accountId,
+            kind: 'post',
+            id: postId,
+            deletionId: deletionId ?? null,
+          }))
+        )
+          throw new ContentNotFoundError();
         await restoreReview.run(tx, { route, thread_id: changed.thread_id, post_id: postId });
         const value = { postId, securityRevision: changed.security_revision };
         return {

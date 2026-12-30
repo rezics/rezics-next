@@ -205,12 +205,12 @@ assessment adoption or archive writer.
 Missing assessment is invalid; unknown assessment meanings remain inert evidence.
 
 The same owner source generation covers VNDB parent and indexed evidence rows, plus every AniList header/source/
-review mutation, cancellation, pruning and deletion. Owner/expiry-indexed MAL and Bangumi probes, plus the VNDB
+review mutation, cancellation, withdrawal and restoration. Owner and expiry indexes for MAL, Bangumi and VNDB
 probe, run before and after each page and on status and original create replay. Expiry needs no row write to make
 collecting or completed captures stale.
 The final page rechecks current owner, source and time under the existing account barrier and source lock; no GET
 repairs, replacements, partial success or new request identities occur. Erasure still owns the export control row;
-VNDB parent deletion cascades its source-owned parsed row index, and existing AniList erasure deletes its rows.
+terminal account erasure owns the VNDB parsed row index and AniList evidence.
 
 ### Whole caller work
 
@@ -236,8 +236,9 @@ and serialization process at most 16*64 KiB candidate input per page, returning 
 Native annotation/provenance optional joins remain at most 16 exact Subject keys. Counters and cursors carry
 one pair per section. Artifact caps, browser assembly, expiry and one control row per owner are unchanged.
 
-VNDB deletion/pruning/terminal cleanup adds at most 5,000 indexed child deletes and fence updates per parent to its
-existing source cleanup payer (at most four VNDB parents and 20,000 children in its installed owner erase call); AniList generated projections follow each existing row's cleanup. Source index data
+VNDB terminal erasure adds at most 5,000 indexed child deletes and fence updates per parent and takes one
+parent per command. Withdrawal and restore update the header fence. AniList generated projections follow
+the existing terminal cleanup of their rows. Source index data
 is never an export artifact and has no independent lifetime. No new server artifact, scheduler, payer, automatic
 retry or runtime refill is introduced. Total work is the existing capture/status/cancel costs plus K bounded page
 callers, returned native rows/bytes, source projection write/cleanup work and explicit retries. Native growth and

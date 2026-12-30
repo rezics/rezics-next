@@ -31,7 +31,7 @@ test('retained uploader ownership does not advertise download after Realm read r
     expect(retained.id).toBe(before.id);
     expect(retained.state).toBe('available');
     expect(retained.actions.read).toBeNull();
-    expect(retained.actions.remove).toEqual({ operationId: 'media.erase' });
+    expect(retained.actions.remove).toEqual({ operationId: 'media.delete' });
     expect(JSON.stringify(retained)).not.toMatch(/"(?:key|url|provenance|reservationRequestId)"\s*:/);
     expect((await fixture.download(before.id, 'original', fixture.alice.bearer)).response.status).toBe(404);
   } finally {

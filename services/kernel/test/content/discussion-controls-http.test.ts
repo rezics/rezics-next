@@ -50,6 +50,16 @@ test('private unread markers follow the chosen edge and conceal a withdrawn targ
       204,
     );
     expect((await read()).value).toEqual({ state: 'none' });
+    const trash = '/v1/accounts/' + reader + '/trash';
+    const [item] = (await fixture.call(reader, 'GET', trash)).value.items;
+    expect(item.kind).toBe('thread_frontier');
+    expect((await fixture.call(reader, 'POST', trash + '/' + item.ticket + '/clear')).status).toBe(200);
+    expect((await fixture.call(reader, 'GET', trash + '/' + item.ticket)).status).toBe(404);
+    const kept = await fixture.db.admin.query(
+      'SELECT post_id FROM content.thread_read_frontier WHERE account_id=$1 AND deletion_id IS NOT NULL',
+      [reader],
+    );
+    expect(kept.rows).toEqual([{ post_id: reply.id }]);
   } finally {
     await fixture.close();
   }
@@ -157,6 +167,12 @@ test('a private discussion list rechecks a Realm on selection and permits deleti
     expect((await fixture.call(reader, 'PUT', path, create, key)).status).toBe(404);
     const remove = { slot, expectedVersion: page.value.selected.version, list: null };
     expect((await fixture.call(reader, 'PUT', path, remove)).status).toBe(204);
+    expect((await select()).value).toEqual({ items: [], selected: null });
+    const trash = '/v1/accounts/' + reader + '/trash';
+    const [item] = (await fixture.call(reader, 'GET', trash)).value.items;
+    expect(item.kind).toBe('discussion_list');
+    expect((await fixture.call(reader, 'GET', trash + '/' + item.ticket)).value).toEqual({ title: 'Reading group' });
+    expect((await fixture.call(reader, 'POST', trash + '/' + item.ticket + '/restore')).status).toBe(404);
     expect((await select()).value).toEqual({ items: [], selected: null });
   } finally {
     await fixture.close();

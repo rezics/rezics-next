@@ -148,7 +148,7 @@ test('one live review per author, subject and board is released by erasure and t
   const first = await createReview();
   await expect(createReview()).rejects.toThrow();
 
-  await fixture.grant(author.accountId, 'post:erase', { route: routeOf(first.value.itemId)!, id: first.value.itemId });
+  await fixture.grant(author.accountId, 'post:delete', { route: routeOf(first.value.itemId)!, id: first.value.itemId });
   await erasePost(
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
     author,

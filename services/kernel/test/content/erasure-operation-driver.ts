@@ -183,7 +183,7 @@ function erasureGrowthPopulation(
           route,
           resource_id: post,
           subject_id: account,
-          action: 'post:erase',
+          action: 'post:delete',
           valid: '(,)',
           transaction_id: post,
         })),
@@ -191,7 +191,7 @@ function erasureGrowthPopulation(
           route,
           resource_id: post,
           subject_id: account,
-          action: 'post:erase',
+          action: 'post:delete',
           reason: 'resource',
           valid: '(,)',
           transaction_id: post,
@@ -297,7 +297,7 @@ export async function runOperationWorkerProcess(): Promise<void> {
     const allowed = await originalAuthorize(client, actor, action, resource, evidence, time);
     const workflowId = DBOS.workflowID;
     const current = workflowId ? active.get(workflowId) : undefined;
-    if (workflowId && current && action === 'post:erase' && actor.kind === 'account' && time) {
+    if (workflowId && current && action === 'post:delete' && actor.kind === 'account' && time) {
       const operation = /^wf:([^:]+):/.exec(current.step)?.[1];
       if (operation)
         current.checks.push({
@@ -318,7 +318,7 @@ export async function runOperationWorkerProcess(): Promise<void> {
     const workflowId = DBOS.workflowID;
     const current = workflowId ? active.get(workflowId) : undefined;
     const operation = current && /^wf:([^:]+):/.exec(current.step)?.[1];
-    if (!workflowId || !current || !operation || action !== 'post:erase' || actor.kind !== 'account' || !time)
+    if (!workflowId || !current || !operation || action !== 'post:delete' || actor.kind !== 'account' || !time)
       return originalAuthorizePage(client, actor, action, page, evidence, time);
     // The page port returns an aggregate decision. Observe the unchanged native
     // formula's individual rows instead of assigning that aggregate to each post.
@@ -1089,7 +1089,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
     };
 
     async function jsonReply<T>(response: Response): Promise<Reply<T>> {
-      if (!response.ok) return makeReply(response);
+      if (!response.ok || response.status === 204) return makeReply(response);
       const value = await response.clone().json();
       return makeReply(response, value as T);
     }
@@ -1396,7 +1396,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
         }
         return;
       }
-      if (axis === 'post:erase') {
+      if (axis === 'post:delete') {
         const f = [...fixtureData.values()].at(-1);
         if (!f) throw new Error('No native author-erasure fixture is available');
         const route = routeOf(f.thread)!;
@@ -1415,7 +1415,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
               const authorization = resourceAuthorization({
                 access: system.access,
                 actor: governor,
-                action: 'post:erase',
+                action: 'post:delete',
                 anchor: {
                   resource,
                   async validate(client) {
@@ -1446,7 +1446,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
                       resource,
                       subjectId: accountId,
                       subjectRole: '',
-                      action: 'post:erase',
+                      action: 'post:delete',
                       reason: 'resource',
                       at: command.time,
                     });
@@ -1460,7 +1460,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
                           data: {
                             resource,
                             subject: { kind: 'account', id: accountId },
-                            actions: ['post:erase'],
+                            actions: ['post:delete'],
                             valid: `[${at},)`,
                           },
                         },
@@ -1471,14 +1471,14 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
                 return outcome.value;
               } catch (error) {
                 const detail = error instanceof Error ? error.message : String(error);
-                throw new Error(`Access refused post:erase ${operation} on ${post.id}: ${detail}`, { cause: error });
+                throw new Error(`Access refused post:delete ${operation} on ${post.id}: ${detail}`, { cause: error });
               }
             }),
           );
           for (const at of times) if (!authorityAt || Date.parse(at) >= Date.parse(authorityAt)) authorityAt = at;
         }
         console.log(
-          `erasure-setup authority post:erase ${operation} ${f.targeted.length} ${Math.round(performance.now() - started)}ms`,
+          `erasure-setup authority post:delete ${operation} ${f.targeted.length} ${Math.round(performance.now() - started)}ms`,
         );
         return;
       }
@@ -1641,7 +1641,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
       async erase(actor, thread, authorId, key) {
         const records = observeCommands().records;
         const mark = records.length;
-        const response = await request(resources, actor, 'POST', `/v1/threads/${thread}:erase`, { authorId }, key);
+        const response = await request(resources, actor, 'POST', `/v1/threads/${thread}:trash`, { authorId }, key);
         commandQueries.push({ key, statements: records.slice(mark).map((entry) => entry.statement) });
         return jsonReply<Operation>(response);
       },
@@ -1656,7 +1656,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
       },
       async readRevision(actor, postId, revisionId) {
         const response = await request(resources, actor, 'GET', `/v1/posts/${postId}/revisions/${revisionId}`);
-        if (!response.ok) return makeReply(response);
+        if (!response.ok || response.status === 204) return makeReply(response);
         const wire = (await response.clone().json()) as {
           post: { revisionId: string; sha256: string | null; body: unknown; availability: 'available' | 'erased' };
         };
@@ -1687,14 +1687,12 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
         const records = observeCommands().records;
         const mark = records.length;
         const result = await jsonReply(
-          await request(resources, actor, 'POST', `/v1/posts/${postId}:erase`, { reason: 'Point erase' }, key),
+          await request(resources, actor, 'DELETE', `/v1/posts/${postId}`, undefined, key),
         );
         commandQueries.push({ key, statements: records.slice(mark).map((entry) => entry.statement) });
         const data = [...fixtureData.values()].find((fixture) => fixture.targeted.some((post) => post.id === postId));
         if (result.response.ok && data) {
           await drainEffects(data.partition);
-          await waitPostCleanup(data, [postId]);
-          await waitBodiesNull(data);
         }
         return result;
       },
@@ -1741,17 +1739,6 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
           observedCheckEvents.add(eventKey);
         }
         await drainEffects(f.partition);
-        const erased = await readPool.query<{ post_id: string }>(
-          `SELECT post_id::text FROM content.post
-           WHERE route=$1 AND thread_id=$2 AND availability='erased' AND post_id = ANY($3::uuid[])`,
-          [routeOf(f.thread), f.thread, f.targeted.map((post) => post.id)],
-        );
-        // Denial stops later targets. Their rows stay available and emit no cleanup.
-        await waitPostCleanup(
-          f,
-          erased.rows.map((row) => row.post_id),
-        );
-        await waitBodiesNull(f);
         mark('finish-done');
       },
       async restart() {
@@ -1857,7 +1844,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
         const rows = await readPool.query<{ command_kind: string; partition_no: number; idempotency_key: string }>(
           `SELECT command_kind,partition_no,idempotency_key FROM core.receipt
          WHERE command_kind IN ('content.author-erasure','content.author-erasure.page','content.author-erasure.cleanup',
-           'content.post:erase','content.moderation:takedown') ORDER BY partition_no,idempotency_key`,
+           'content.post:delete','content.moderation:takedown') ORDER BY partition_no,idempotency_key`,
         );
         const commands = rows.rows
           .filter((row) => !receiptBaselines.get(row.partition_no)?.has(row.idempotency_key))
@@ -1881,7 +1868,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
           groups.set(key, group);
         }
         const steps = [...groups.values()].map((group) => {
-          // Initiator restoration repeats post:erase on the page's first post inside this step.
+          // Initiator restoration repeats post:delete on the page's first post inside this step.
           // The logical page is one current-formula check per post.
           const byPost = new Map<string, NativeCheck>();
           for (const entry of group) byPost.set(entry.postId, entry);
@@ -1984,49 +1971,6 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
         await new Promise((resolve) => setTimeout(resolve, 15));
       }
       throw new Error(`Native effects relay did not reach partition ${partition}; worker=${worker!.diagnostics()}`);
-    }
-
-    async function waitBodiesNull(f: StoredFixture): Promise<void> {
-      const ids = f.targeted.map((post) => post.id);
-      const deadline = Date.now() + 30_000;
-      while (!closing && Date.now() < deadline) {
-        const result = await readPool.query<{ remaining: number }>(
-          `SELECT count(*)::integer AS remaining FROM content.revision r
-         JOIN content.post p USING(route,thread_id,post_id)
-         WHERE r.route=$1 AND r.post_id=ANY($2::uuid[]) AND r.body IS NOT NULL AND p.availability='erased'`,
-          [routeOf(f.thread), ids],
-        );
-        if (result.rows[0]?.remaining === 0) return;
-        await new Promise((resolve) => setTimeout(resolve, 15));
-      }
-      throw new Error('Native erasure workflow did not finish physical revision cleanup');
-    }
-
-    async function waitPostCleanup(f: StoredFixture, postIds: string[]): Promise<void> {
-      const deadline = Date.now() + 30_000;
-      let events: { id: string; post_id: string }[] = [];
-      while (!closing && Date.now() < deadline) {
-        const result = await readPool.query<{ id: string; post_id: string }>(
-          `SELECT id::text, data->>'postId' AS post_id FROM core.outbox
-           WHERE partition_no=$1 AND type='com.rezics.content.post.erased.v1'
-             AND data->>'postId'=ANY($2::text[])
-           ORDER BY position,event_seq`,
-          [f.partition, postIds],
-        );
-        events = result.rows;
-        if (new Set(events.map((event) => event.post_id)).size === postIds.length) break;
-        await new Promise((resolve) => setTimeout(resolve, 15));
-      }
-      const found = new Set(events.map((event) => event.post_id));
-      const missing = postIds.filter((postId) => !found.has(postId));
-      if (missing.length > 0) throw new Error(`Erased-post cleanup events are missing for ${missing.length} posts`);
-      for (let start = 0; start < events.length; start += 16) {
-        await Promise.all(
-          events
-            .slice(start, start + 16)
-            .map((event) => workClient.retrieveWorkflow(`content.erasePost:${event.id}`).getResult()),
-        );
-      }
     }
 
     // The hook has its own budget. Publish the corpus the scenarios ask for before

@@ -61,25 +61,14 @@ supersession, current disclosure and final counts.
 ## An author removes their own posts
 
 [Author erasure](../../../services/kernel/src/content/revisions-contract.md#reads-and-author-erasure)
-uses four registered steps and one progress event, at most five SDK outputs including
-errors and replay against [64 allowed](../../../services/kernel/src/work/contract/bounds.ts).
-The 10 MiB limit still applies. Price the work inside the steps separately.
+uses three registered steps and one progress event. DBOS records up to four outputs, independent of
+the revision count or media count. For P nonempty pages of at most 100 Posts, budget P native page
+commands, P checkpoint advances and P + O(1) checkpoint reads before retries. Each page verifies
+current Access, checks the immutable author and thread on every source, and registers at most 100
+Trash items. The final progress event counts the posts actually moved. There is no disposal phase.
 
-For P nonempty pages of up to 100 posts, sum `floor(r / 100) + 1 + r` cleanup commands
-per post with r revisions. Split runs at page boundaries and each required storage
-purge. Sum `ceil(commands / 32)` per run for B blocks. With M purge acknowledgements,
-count P+B+M+O(1) [checkpoint loads](../../../services/kernel/src/content/author-erasure-checkpoint.ts)
-and P+B+M saves before interruptions.
-
-| Input | P | Commands | B | M |
-| --- | ---: | ---: | ---: | ---: |
-| [31 posts](../../../services/kernel/test/content/author-erasure-native-operation-http.test.ts), one revision each | 1 | 62 | 2 | 0 |
-| 533 such posts | 6 | 1,066 | 38 | 0 |
-| One post, 29 revisions sharing one image | 1 | 30 | 2 | 1 |
-
-The latter two formerly used 65 outputs. Restart can replay 32 receipts or one unconfirmed
-purge and renew the default stall allowance of 11 attempts and ten waits (1,023 seconds total).
-Charge Access, revision counts, status reads, retries and governance occupancy through denial cleanup.
+[Native workflow coverage](../../../services/kernel/test/content/author-erasure-native-operation-http.test.ts)
+includes 31 and 205 posts, a restart and authorization loss between pages.
 
 ## Sitemap assembly
 

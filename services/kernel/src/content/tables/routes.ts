@@ -178,7 +178,7 @@ export function tableRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDe
       },
     )
     .post(
-      customMethod(entry, 'erase'),
+      customMethod(entry, 'trash'),
       {
         params: address,
         headers,

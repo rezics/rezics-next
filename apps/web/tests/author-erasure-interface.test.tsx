@@ -55,7 +55,7 @@ test('erasure requires confirmation, retries the same operation and withholds co
       threadId,
       authorId,
       processedPosts: 8,
-      erasedRevisions: 19,
+      movedPosts: 19,
       steps: 2,
     },
   };
@@ -116,7 +116,7 @@ test('erasure requires confirmation, retries the same operation and withholds co
     expect(window.document.activeElement).toBe(heading);
     expect(heading.textContent).toBe(m.author_erasure_confirm_title());
     expect(confirmation.textContent).toContain(m.author_erasure_scope());
-    expect(confirmation.textContent).toContain(m.author_erasure_irreversible());
+    expect(confirmation.textContent).toContain(m.author_erasure_retention());
     expect(button(m.author_erasure_confirm()).disabled).toBe(true);
     const checkbox = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(checkbox).not.toBeNull();
@@ -172,7 +172,7 @@ test('erasure requires confirmation, retries the same operation and withholds co
     );
     expect(counts).toEqual({
       [m.author_erasure_processed()]: String(operation.metadata.processedPosts),
-      [m.author_erasure_revisions()]: String(operation.metadata.erasedRevisions),
+      [m.author_erasure_moved()]: String(operation.metadata.movedPosts),
       [m.author_erasure_steps()]: String(operation.metadata.steps),
     });
     expect(host.querySelector('progress')).toBeNull();

@@ -429,8 +429,6 @@ test('native strict original 720h restore boundary with unchanged wall-valid act
 // Explicitly unproved native boundaries, not synthetic passing/skip/todo tests:
 // - createEntryCommands/personalLibraryRoutes expose no fault injection after a native state
 //   writer and before receipt/outbox commit. Forced rollback still needs that production seam.
-// - entry-due-store exports storage CAS only; no authorized durable-work producer registers
-//   retained-entry due purge in the worker. Calling its SQL from this test would invent that work.
 // - There is no native owner state derived-order repair producer. Canonical epoch repair must
 //   arrive with Semantic's mapping/participants/common members, never a test-side winner engine.
 // These later producers must prove they allocate nothing, including no-op paths: branded

@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { declareBound, sumBounds, type Bound } from '@rezics/bounds';
-import { COMMAND_STEP_RETRIES } from '../../src/work/retries.ts';
 import type { AccessWorkAccounting } from '../../src/access/work.ts';
 import type { WorkReceipt } from '../../src/library/contract/work-dimensions.ts';
 import {
@@ -9,9 +8,6 @@ import {
   type CommandWorkAssociation,
 } from '../../src/command/index.ts';
 import {
-  PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-  PUBLISHED_LOG_RETENTION_SEGMENT_BOUND,
-  publishedLogDuePlan,
   publishedLogPageReadOperationPlan,
   publishedLogPointReadOperationPlan,
   publishedLogPublishOperationPlan,
@@ -19,12 +15,8 @@ import {
   publishedLogRestoreOperationPlan,
   publishedLogRetractOperationPlan,
   publishedLogReadPlan,
-  publishedLogRetentionPageOperationPlan,
-  publishedLogRetentionPurgeOperationPlan,
-  publishedLogRetentionSegmentOperationPlan,
 } from '../../src/library/published-log-bounds.ts';
 import { runLibraryBoundedOperation, runLibraryBoundedStep } from '../../src/library/command-support.ts';
-import type { PublishedLogDueKey } from '../../src/library/published-log-retention.ts';
 import {
   consumePublishedLogWork,
   publishedLogReachedNestedUnits,
@@ -39,16 +31,6 @@ const accountId = '00000000-0000-7000-8000-6c7100000001';
 const logId = '00000000-0000-7000-8000-6c7100000002';
 const sessionId = '00000000-0000-7000-8000-6c7100000003';
 const deletionId = '00000000-0000-4000-8000-6c7100000004';
-const cutoff = '2026-11-05T12:00:00.000Z';
-const locator: PublishedLogDueKey = {
-  route: 0x6c71,
-  logId,
-  accountId,
-  deletionId,
-  revision: 7,
-  restoreUntil: '2026-11-05T11:00:00.000Z',
-};
-const cursor = { partition: 0x6c7, after: locator };
 
 function assertComplete(plan: { components: Readonly<Record<string, Bound>>; total: Bound }) {
   expect(plan.total).toEqual(sumBounds(...Object.values(plan.components)));
@@ -56,7 +38,7 @@ function assertComplete(plan: { components: Readonly<Record<string, Bound>>; tot
   expect(plan.total.bytes).toBeGreaterThan(0);
 }
 
-test('Published Log command, read and retention operations compose their full local envelopes', () => {
+test('Published Log command and read operations compose their full local envelopes', () => {
   const receiptKeyCount = 3;
   const durationMs = 5_000;
   const operations = [
@@ -76,21 +58,11 @@ test('Published Log command, read and retention operations compose their full lo
       requestKey: 'restore',
       receiptKeyCount,
     }),
-    publishedLogPointReadOperationPlan({ route: locator.route, logId }),
-    publishedLogPageReadOperationPlan({ route: locator.route, accountId, limit: 100, hasCursor: true }),
-    publishedLogRetentionPurgeOperationPlan(locator, receiptKeyCount, durationMs),
-    publishedLogRetentionPageOperationPlan({ cutoff, cursor, receiptKeyCount, durationMs }),
-    publishedLogRetentionSegmentOperationPlan({
-      root: 'scheduled-root',
-      sequence: 4,
-      cutoff,
-      cursor,
-      receiptKeyCount,
-      durationMs,
-    }),
+    publishedLogPointReadOperationPlan({ route: 0x6c71, logId }),
+    publishedLogPageReadOperationPlan({ route: 0x6c71, accountId, limit: 100, hasCursor: true }),
   ];
   for (const plan of operations) assertComplete(plan);
-  for (const plan of operations.slice(0, 7)) {
+  for (const plan of operations) {
     expect(plan.total.engineRequests).toBe(0);
     expect(plan.total.witnessKeys).toBe(0);
   }
@@ -129,42 +101,6 @@ test('Published Log command, read and retention operations compose their full lo
     nativeRows: 202,
     emptySeeks: 2,
   });
-
-  const span = { partition_no: 3996, width: 100, cutoff, after_time: null, after_route: null, after_id: null };
-  expect(publishedLogDuePlan(span).total).toMatchObject({
-    candidateKeys: 200,
-    nativeRows: 200,
-    nativePoints: 200,
-    emptySeeks: 200,
-    statements: 1,
-    witnessKeys: 0,
-    engineRequests: 0,
-  });
-  for (const width of [0, 1.5, 101]) {
-    expect(() => publishedLogDuePlan({ ...span, partition_no: 0, width })).toThrow(RangeError);
-  }
-  expect(() => publishedLogDuePlan({ ...span, partition_no: 3997 })).toThrow(RangeError);
-
-  const retentionPage = operations[6]!;
-  expect(retentionPage.controls).toMatchObject({
-    pageBound: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-    dueKeysIncludingNegativeAndEof: 100,
-    partitionProbes: 100,
-    cutoff,
-    cursor: JSON.stringify(cursor),
-  });
-  const segment = operations[7]!;
-  expect(segment.controls).toMatchObject({
-    segmentBound: PUBLISHED_LOG_RETENTION_SEGMENT_BOUND,
-    continuationPolicy: 'return-existing',
-    root: 'scheduled-root',
-    sequence: 4,
-    cutoff,
-  });
-  expect(segment.total.engineRequests).toBe(COMMAND_STEP_RETRIES.maxAttempts);
-  expect(operations[5]!.controls?.exactDeletionLocator).toBe(
-    JSON.stringify({ deletionId, revision: 7, restoreUntil: locator.restoreUntil }),
-  );
 });
 
 test('a composed operation reserves once and its SQL leaves run on that reservation', async () => {
@@ -222,7 +158,7 @@ test('reached nested Source units use actual subject IDs, remaining deadline slo
       deadline,
       subjectIds: [],
       logId,
-      route: locator.route,
+      route: 0x6c71,
     });
     expect(empty.nestedSource).toEqual(publishedLogZeroOperand());
     expect(empty.nestedDisclosure).toEqual(publishedLogZeroOperand());
@@ -256,12 +192,12 @@ test('reached nested Source units use actual subject IDs, remaining deadline slo
       deadline,
       subjectIds: [subjectId],
       logId,
-      route: locator.route,
+      route: 0x6c71,
     });
     expect(live.nestedDisclosure.identityMetadataRows).toBeGreaterThan(publish.nestedSource.identityMetadataRows);
     expect(live.nestedDisclosure.engineRequests).toBe(0);
 
-    const leaf = publishedLogStatement(read.sql, [locator.route, logId]);
+    const leaf = publishedLogStatement(read.sql, [0x6c71, logId]);
     expect(leaf).toMatchObject({ engineRequests: 0, witnessKeys: 0, statements: 1 });
     expect(publishedLogStatement('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', [])).toMatchObject({
       engineRequests: 0,
@@ -308,7 +244,7 @@ test('native interceptor skips consume while the enclosing operation reservation
   );
   expect(result).toBe('kept');
   expect(runs).toEqual([]);
-  const plan = publishedLogReadPlan({ route: locator.route, log_id: logId });
+  const plan = publishedLogReadPlan({ route: 0x6c71, log_id: logId });
   const executed = await withCommandWorkAssociation(association, () =>
     runLibraryBoundedOperation('published-log.test-execute', bound, () =>
       withPublishedLogNativeWork(association.deadline, () =>

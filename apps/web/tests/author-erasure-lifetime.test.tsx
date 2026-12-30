@@ -33,7 +33,7 @@ function operation(operationId: string, authorId: string, processed: number): Er
       threadId: threadA,
       authorId,
       processedPosts: processed,
-      erasedRevisions: processed * 2,
+      movedPosts: processed * 2,
       steps: processed ? 1 : 0,
     },
   };
@@ -704,7 +704,7 @@ test('operation refreshes stay visible-only and capped through authentication hy
             operation: {
               ...operation(operationId, authorA, reads),
               done: true,
-              response: { processedPosts: reads, erasedRevisions: reads * 2 },
+              response: { processedPosts: reads, movedPosts: reads * 2 },
             },
           }
         : { kind: 'available', operation: operation(operationId, authorA, reads) };

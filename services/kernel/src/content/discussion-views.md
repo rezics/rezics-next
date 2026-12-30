@@ -31,13 +31,22 @@ key for each decision and reuse it with exactly the same command after an uncert
 | `save` | Supply `realmId`, `policyRevision`, `name`, `selection` and `expectedRevision: 0`. Use an NFC name of 1–80 characters unique across the account. Replacement supplies the existing `viewId` and its current revision in the same Realm. |
 | `subscribe` | Supply `viewId` and `expectedRevision`. Recheck the stored selection, original Board and live access. A new enrollment begins at command time. |
 | `unsubscribe` | Supply the same identity and current revision. Drop all enrollment keys. The view stays available for reading. |
-| `remove` | Supply the same identity and current revision. Delete the view and all its keys. The receipt identifies the removed revision. |
+| `remove` | Supply the same identity and current revision. Move the view to Trash and end its alert subscription. The receipt identifies the removed revision. |
 
-[Saving and enabling](discussion-views.ts) require private classification admission,
+[Saving, restoring and enabling](discussion-views.ts) require private classification admission,
 `realm:read`, `realm:read_discussion_classifications` and access to the selected paths and
 Subjects. Keep the stable managed-list operands. Opening text is a list filter. Reply search
 is a separate private operation. Reject cursor, field directory, exact Thread and private
 phrase inputs. A stale choice cannot resolve to a new choice with the same name.
+
+Removal hides the view and frees both its slot and its name immediately. The active inventory
+and notification fanout exclude retained views. A pending alert cannot reuse the previous enrollment.
+Account Trash shows the owner's original name and opening search term without resolving private labels
+or results. Within 30 days the owner can restore the same selection and ID at a new revision while the
+original Board and chosen paths remain accessible. The operation prefers the original slot, then a free
+one. A duplicate active name or 20 occupied slots returns 409 and keeps the recovery ticket available.
+Restoring never subscribes. Start a new subscription explicitly to receive future notices.
+Manual clear and expiry end ordinary preview and restore while keeping both the name and selection.
 
 Only the account stores the private name and selection. The event names its owner and has
 an empty payload. The command digest binds the request. Account erasure removes the private
@@ -130,7 +139,9 @@ for a selection without a positive choice or Subject. A save writes no subscript
 - Each of 20 account slots holds up to 4 KiB of selection JSON. Each selection uses
   at most 32 keys for each of two relevant events. Changing a view reads one bounded
   owner range and at most eight fields with 64 options, plus one explicit Subject.
-  Erasure deletes at most 20 views and cascades to at most 1,280 dependent keys.
+  Active slot and name indexes exclude retained rows. Restoration examines at most 20 slots.
+  Terminal account erasure pages over all view IDs using the recipient's remaining page budget.
+  At most 20 active views can have enrollment keys, so cascades touch at most 1,280 keys.
 - [Each page](discussion-view-recipients.sql) seeks up to eight entries from each of at most
   257 indexed ranges for a single event type (Board, 64 original edges, 64 approval edges,
   128 original Subject IDs). Group and sort at most 2,056 raw keys. Each of at most eight

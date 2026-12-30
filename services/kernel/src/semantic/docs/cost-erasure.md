@@ -83,7 +83,7 @@ locator's partition and erasure key. Their generated keys increase across all ho
 uses a home-first lookup so independent creations acquire read predicates on their own home
 ranges. A key from another home yields an absent native record.
 
-Fact erasure and ordinary record retention use the logical store `fact` in their exact
+Terminal Fact erasure uses the logical store `fact` in its exact
 mutation authority. The deferred removal trigger receives that store as an argument and
 records the same store, source home, erasure key and native transaction in the disposition.
 
@@ -93,13 +93,7 @@ per route. Capture and [local lookup and Source readback](../account-erasure-sto
 and erasure key as an equality prefix and retain the raw route bounds for pruning. Even if the
 same key occurs on different routes, the prefix spans at most sixteen rows, including on a hot
 home. A miss never proves removal. [Revision minimization](../retention-payload.ts) keeps the
-exact supplied route interval, one home for account cleanup or one route for record retention.
-
-[Ordinary retention](../retention-fragments.ts) seeks the next Fact after its erasure key under
-`(route, subject_id, statement_id)`. Only non-null statement IDs enter `record_retention_fact`,
-including retractions. One ordered seek yields the next key or establishes that the prefix is
-exhausted. Terms and expansion markers keep their independent account erasure entries. A future
-walk over rows with null statement IDs would need a separate access path.
+exact supplied route interval for terminal account cleanup. Ordinary withdrawal retains every Fact.
 
 Fact writes enter through `semantic.fact`. Its statement transition tables process term
 heads and canonical name changes for the whole write statement. Physical route leaves

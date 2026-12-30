@@ -32,8 +32,6 @@ const {
   current,
   revisions,
   caughtUp,
-  retention,
-  drain,
   absentPayload,
   setNow,
 } = fixture;
@@ -57,7 +55,6 @@ test('semantic takedown withholds only covered fields and retains reversible dat
   expect(listed.body.candidates).toContainEqual(expect.objectContaining({ id: record.candidate }));
   expect(JSON.stringify(listed.body)).toContain('https://example.test/evidence');
   setNow(new Date(clock().getTime() + 60 * day));
-  await drain(record.subject);
   expect(
     (await admin.query('SELECT statement FROM semantic.candidate WHERE candidate_id=$1', [record.candidate])).rows[0]
       .statement.value.content,
@@ -66,79 +63,43 @@ test('semantic takedown withholds only covered fields and retains reversible dat
   expect(JSON.stringify(await current(record.subject))).toContain(record.payload);
 });
 
-test('ordinary owners and early platform purge cannot destroy retained takedown evidence', async () => {
+test('manual clear and expiry end self-service without disposing of a contribution or reopening it on a staff return', async () => {
+  const base = '/v1/accounts/' + accounts.owner + '/trash';
+  const retained = '/v1/platform/accounts/' + accounts.owner + '/retained';
   const record = await proposal(await person());
-  status(
-    await call('POST', `${path(record)}:takedown`, 'platform', {
-      notice: { complaint: 'Retain covered field', received_at: clock().toISOString(), scope: '/value' },
-    }),
-    200,
-  );
-  status(await call('POST', `${path(record)}:purge`, 'owner', { reason: 'early' }), 403);
-  status(await call('POST', `${path(record)}:purge`, 'platform', { reason: 'early' }), 409);
-  status(await call('POST', `${path(record)}:hold`, 'platform', { held: true, reason: 'Evidence hold' }), 200);
-  status(
-    await call('POST', `${path(record)}:purge`, 'platform', { reason: 'legal_order', order: 'order-reference' }),
-    200,
-  );
-  setNow(new Date(clock().getTime() + 60 * day));
-  await drain(record.subject);
-  const held = await admin.query('SELECT statement FROM semantic.candidate WHERE candidate_id=$1', [record.candidate]);
-  expect(JSON.stringify(held.rows)).toContain(record.payload);
-  status(await call('POST', `${path(record)}:hold`, 'platform', { held: false, reason: 'Released' }), 200);
-  await drain(record.subject);
-  await absentPayload(record.payload);
-});
-
-test('semantic purge removes minimum personal payload in bounded durable pages while retaining nonpersonal skeleton', async () => {
-  const record = await proposal(await person());
-  await accept(record);
-  await adopt(record, null);
-  const before = await revisions(record.subject);
+  const source = async () =>
+    (
+      await admin.query('SELECT statement FROM semantic.candidate WHERE subject_id=$1 AND candidate_id=$2', [
+        record.subject,
+        record.candidate,
+      ])
+    ).rows[0].statement.value.content;
   status(await call('DELETE', path(record), 'owner'), 200);
+  const listed = await call('GET', base, 'owner');
+  status(listed, 200);
+  const ticket = listed.body.items[0].ticket;
+  status(await call('GET', base + '/' + ticket, 'stranger'), 403);
+  status(await call('POST', base + '/' + ticket + '/clear', 'owner'), 200);
+  status(await call('GET', base + '/' + ticket, 'owner'), 404);
+  status(await call('POST', base + '/' + ticket + '/restore', 'owner'), 404);
+  status(await call('POST', path(record) + ':restoreDeleted', 'owner', {}), 409);
+  status(await call('GET', retained, 'owner'), 403);
+  const returned = await call('POST', retained + '/' + ticket + '/return', 'platform', {
+    reason: 'Verified recovery request',
+  });
+  status(returned, 200);
+  expect((await call('GET', base, 'owner')).body.items[0].ticket).not.toBe(ticket);
+  status(await call('POST', base + '/' + ticket + '/clear', 'owner'), 404);
+  expect(await source()).toBe(record.payload);
+  status(await call('POST', path(record) + ':restoreDeleted', 'owner', {}), 200);
+  status(await call('DELETE', path(record), 'owner'), 200);
+  const newTicket = (await call('GET', base, 'owner')).body.items[0].ticket;
+  expect(newTicket).not.toBe(ticket);
   setNow(new Date(clock().getTime() + 30 * day));
-  const job = retention();
-  const key = randomUUID();
-  const input = { partition: partitionOf(routeOf(record.subject)!), limit: 2, key };
-  const committed = await job.step(input);
-  expect(committed.examined).toBeLessThanOrEqual(2);
-  // A new adapter instance represents restart after commit but before acknowledgement.
-  expect(await retention().step(input)).toEqual(committed);
-  await drain(record.subject);
-  await absentPayload(record.payload);
-  expect((await revisions(record.subject)).slice(0, before.length)).toEqual(before);
-  const skeleton = await call('GET', `/v1/subjects/${record.subject}/candidates?property=schema%3Aurl`, 'owner');
-  status(skeleton, 200);
-  expect(skeleton.body.candidates).toContainEqual(expect.objectContaining({ id: record.candidate, deleted: true }));
-  expect((await current(record.subject)).type).toBe('schema:Person');
-});
-
-test('early purge is separate platform authority and a legal hold suspends automatic purge', async () => {
-  const record = await proposal(await person());
-  status(await call('DELETE', path(record), 'owner'), 200);
-  status(await call('POST', `${path(record)}:purge`, 'owner', { reason: 'early' }), 403);
-  status(await call('POST', `${path(record)}:hold`, 'platform', { held: true, reason: 'Preserve evidence' }), 200);
-  setNow(new Date(clock().getTime() + 31 * day));
-  await drain(record.subject);
-  expect(
-    (await admin.query('SELECT statement FROM semantic.candidate WHERE candidate_id=$1', [record.candidate])).rows[0]
-      .statement.value.content,
-  ).toBe(record.payload);
-  status(await call('POST', `${path(record)}:hold`, 'platform', { held: false, reason: 'Released' }), 200);
-  await drain(record.subject);
-  await absentPayload(record.payload);
-  const earlyPrivacy = await proposal(await person());
-  status(await call('DELETE', path(earlyPrivacy), 'owner'), 200);
-  status(await call('POST', `${path(earlyPrivacy)}:purge`, 'platform', { reason: 'early' }), 200);
-  await drain(earlyPrivacy.subject);
-  await absentPayload(earlyPrivacy.payload);
-  const early = await proposal(await person());
-  status(
-    await call('POST', `${path(early)}:purge`, 'platform', { reason: 'legal_order', order: 'order-reference' }),
-    200,
-  );
-  await drain(early.subject);
-  await absentPayload(early.payload);
+  status(await call('GET', base + '/' + newTicket, 'owner'), 404);
+  status(await call('POST', path(record) + ':restoreDeleted', 'owner', {}), 409);
+  expect((await call('GET', retained, 'platform')).body.items[0].ticket).toBe(newTicket);
+  expect(await source()).toBe(record.payload);
 });
 
 test('paused consumers do not disclose a revoked source in inverse links or publicly live counts', async () => {
@@ -199,7 +160,6 @@ test('account erasure de-identifies retained public contributions and automatica
   // First-scope confirmation is final: start native cleanup at the same T,
   // without borrowing the individual-record restoration window.
   // Source and account partitions progress independently through native durable work.
-  for (const subject of [accounts.owner, holder, record.subject]) await drain(subject);
   expect(clock().toISOString()).toBe(confirmedAt);
   await absentPayload(privateName);
   const retained = await call('GET', `/v1/subjects/${record.subject}/candidates?property=schema%3Aurl`);
@@ -230,43 +190,6 @@ test('explicit account-agent name clear is immediate and does not create record 
   const restored = await call('GET', `/v1/subjects/${agent}`);
   status(restored, 200);
   expect(restored.body.subject.labels).toEqual({ und: 'New explicit name' });
-});
-
-test('retention failure before receipt commit leaves payload intact and the same page can retry', async () => {
-  // Use another real principal because account deletion above is terminal.
-  await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
-  await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'statement:propose');
-  const created = await call('POST', '/v1/subjects', 'editor', {
-    type: 'schema:Person',
-    labels: { en: 'Crash fixture' },
-  });
-  status(created, 201);
-  const subject = created.body.subject.id;
-  const payload = `https://example.test/crash/${randomUUID()}`;
-  const proposed = await call('POST', `/v1/subjects/${subject}/candidates`, 'editor', {
-    statement: cited('schema:url', payload),
-  });
-  status(proposed, 201);
-  const record = { subject, candidate: proposed.body.candidate };
-  status(await call('DELETE', path(record), 'editor'), 200);
-  setNow(new Date(clock().getTime() + 31 * day));
-  const input = { partition: partitionOf(routeOf(subject)!), limit: 2, key: randomUUID() };
-  // A native command failure after its writes must roll back payload and checkpoint together.
-  await admin.query(`CREATE FUNCTION public.reject_semantic_retention_receipt() RETURNS trigger LANGUAGE plpgsql
-    AS $$ BEGIN RAISE EXCEPTION 'retention receipt fault'; END $$`);
-  await admin.query(`CREATE TRIGGER reject_semantic_retention_receipt BEFORE INSERT ON core.receipt
-    FOR EACH ROW EXECUTE FUNCTION public.reject_semantic_retention_receipt()`);
-  try {
-    await expect(retention().step(input)).rejects.toThrow('retention receipt fault');
-    const row = await admin.query('SELECT statement FROM semantic.candidate WHERE candidate_id=$1', [record.candidate]);
-    expect(JSON.stringify(row.rows)).toContain(payload);
-  } finally {
-    await admin.query('DROP TRIGGER reject_semantic_retention_receipt ON core.receipt');
-    await admin.query('DROP FUNCTION public.reject_semantic_retention_receipt()');
-  }
-  await retention().step(input);
-  await drain(subject);
-  await absentPayload(payload);
 });
 
 test('account-agent erasure still clears personal names when its stored type leaves the current release', async () => {

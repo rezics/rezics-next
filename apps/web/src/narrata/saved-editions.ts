@@ -47,5 +47,5 @@ export type SavedEdition = v.InferOutput<typeof item>;
 export type SavedEditions = v.InferOutput<typeof savedEditions>;
 export type SavesTransport = {
   list(before: string | null, signal: AbortSignal): Promise<SavedEditions>;
-  erase(item: SavedEdition, key: string, signal: AbortSignal): Promise<void>;
+  trash(item: SavedEdition, key: string, signal: AbortSignal): Promise<void>;
 };

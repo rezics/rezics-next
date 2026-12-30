@@ -343,7 +343,7 @@ test('publishes an ordered frozen catalogue while preserving Post disclosure and
   expect((await f.native.call('GET', `${path}?kind=structure`)).value.revisionId).toBe(winner.value.revisionId);
   expect((await f.native.call('GET', `/v1/posts/${first.postId}`)).status).toBe(200);
 
-  await f.native.command(`/v1/posts/${second.postId}:erase`, { reason: 'Remove chapter source' }, 200);
+  await f.native.command(`/v1/posts/${second.postId}`, undefined, 204, 'DELETE');
   const erased = await f.native.call(
     'GET',
     `${path}/occurrences/${secondId}?revisionId=${published.value.revisionId}`,
@@ -442,7 +442,7 @@ test('attachment identity mismatches and a changed retained source fail closed w
   }
   // A fresh observation can attach the exact old version without reading the head body.
   expect((await create([placement])).status).toBe(201);
-  await f.native.command(`/v1/posts/${target.postId}:erase`, { reason: 'Erase attachment' }, 200);
+  await f.native.command(`/v1/posts/${target.postId}`, undefined, 204, 'DELETE');
   const otherCatalogue = await f.native.thread();
   expect(
     (

@@ -17,7 +17,8 @@ FROM input
 CROSS JOIN LATERAL (
   SELECT label.label_id AS id, label.normalized_name AS name, label.revision,
          label.created_at::text AS "createdAt", label.updated_at::text AS "updatedAt",
-         label.deleted_at::text AS "deletedAt", label.purge_after::text AS "purgeAfter"
+         label.deleted_at::text AS "deletedAt", library.trash_deadline(label.route, label.account_id,
+           'library_label', label.label_id, label.transaction_id)::text AS "purgeAfter"
   FROM library.personal_label AS label
   WHERE ROW(label.route, label.account_id, label.label_id)
           >= ROW(input.route, input.account_id, input.label_id)

@@ -63,7 +63,7 @@ test('ordered publication reads selected pinned members only and keeps immutable
       { revisionId: initialPublication },
       context,
     );
-    await f.native.command(`/v1/posts/${hidden.firstPost.id}:erase`, { reason: 'Unselected private chapter' }, 200);
+    await f.native.command(`/v1/posts/${hidden.firstPost.id}`, undefined, 204, 'DELETE');
     // Attachment admission must retain this old exact revision after the Post head changes.
     expect((await f.native.revise(source.firstPost, {})).status).toBe(200);
     const append = async (expectedRevisionId: string, occurrenceId: string) =>

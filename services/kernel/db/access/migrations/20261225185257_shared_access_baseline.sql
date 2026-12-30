@@ -2701,7 +2701,7 @@ CREATE TABLE access.governance_reach (
     action text NOT NULL,
     resource_id uuid NOT NULL,
     actor_account_id uuid NOT NULL,
-    CONSTRAINT governance_reach_action_check CHECK ((action = ANY (ARRAY['moderation:takedown'::text, 'moderation:read_reports'::text, 'post:erase'::text, 'media:erase'::text, 'access:grant'::text]))),
+    CONSTRAINT governance_reach_action_check CHECK ((action = ANY (ARRAY['moderation:takedown'::text, 'moderation:read_reports'::text, 'access:grant'::text]))),
     CONSTRAINT governance_reach_check CHECK ((route = ((get_byte(uuid_send(resource_id), 10) * 256) + get_byte(uuid_send(resource_id), 11)))),
     CONSTRAINT governance_reach_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT governance_reach_pkey PRIMARY KEY (route, transaction_id, action, resource_id)
@@ -3117,6 +3117,8 @@ CREATE TABLE access.principal_assignment (
 );
 
 CREATE TABLE access.private_file (
+    resumed_at timestamp with time zone,
+    trashed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     snapshot_id uuid NOT NULL,
@@ -3141,14 +3143,16 @@ CREATE TABLE access.private_file (
     CONSTRAINT private_file_profile_id_check CHECK ((profile_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)),
     CONSTRAINT private_file_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT private_file_size_bytes_check CHECK ((size_bytes BETWEEN 1 AND '2147483648'::bigint)),
-    CONSTRAINT private_file_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'complete'::text, 'deleting'::text]))),
+    CONSTRAINT private_file_state_check CHECK (state IN ('uploading','complete') OR (state='expiring' AND NOT trashed)),
     CONSTRAINT private_file_world_id_check CHECK ((world_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)),
     CONSTRAINT private_file_pkey PRIMARY KEY (route, account_id, snapshot_id)
 );
 
 CREATE UNIQUE INDEX private_file_order ON access.private_file(route,account_id,generation);
-CREATE INDEX private_file_expiry ON access.private_file((route >> 4),created_at,account_id,snapshot_id)
-WHERE state IN ('uploading','deleting');
+CREATE INDEX private_file_active ON access.private_file(route,account_id,generation)
+WHERE NOT trashed AND state<>'expiring';
+CREATE INDEX private_file_expiry ON access.private_file((route >> 4),COALESCE(resumed_at,created_at),account_id,snapshot_id)
+WHERE state IN ('uploading','expiring') AND NOT trashed;
 
 CREATE TABLE access.private_file_chunk (
     route integer NOT NULL,

@@ -135,7 +135,7 @@ async function write(
         async (db, { time }) => {
           await shareAccount(db, owner.id);
           const effect = await action(db, owner, authoritativeTimeValue(time));
-          const value = { done: effect !== 'more' };
+          const value = { done: true };
           if (effect === 'unchanged') {
             await declareFileHistory(db, owner, false);
             return noEffect(value);
@@ -153,7 +153,7 @@ async function write(
 // Command receipts retain only the acknowledgement, never file data or metadata.
 async function current(config: Config, ctx: WriteContext, snapshotId: string) {
   const file = await read(config, ctx, (db, owner) => findFile(db, owner, snapshotId));
-  if (!file || file.state === 'deleting') throw new ProblemError('not_found');
+  if (!file) throw new ProblemError('not_found');
   return file;
 }
 

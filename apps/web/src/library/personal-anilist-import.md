@@ -31,7 +31,7 @@ per-row vote hydration.
 | Readback | `GET :importId?after=...` owner page supplies each reviewed row's `currentScore`                             | Fresh owner observation after apply/refresh; not a command receipt                          |
 | Source   | `POST /v1/libraryEntries/{subjectId}/sourceObservations` after apply                                         | Separate typed command; only after privacy and original-timestamp confirmation              |
 | Stop     | `POST :importId:cancel` `{ remove:false }`                                                                   | Stops new admission; acknowledged effects remain                                            |
-| Discard  | `POST :importId:cancel` `{ remove:true }`                                                                    | Clears this upload's evidence now; Library facts stay                                       |
+| Discard  | `POST :importId:cancel` `{ remove:true }`                                                                    | Moves this upload to Trash. Library facts stay                                       |
 
 Accepted shapes are a MediaList array, `{lists:[{entries:[]}]}`, `{MediaListCollection:…}` or
 `{data:{MediaListCollection:…}}`. Deprecated `statusLists`/`customLists` wrappers are refused. Repeated

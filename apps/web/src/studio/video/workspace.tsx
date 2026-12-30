@@ -248,7 +248,7 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
     command.clear();
     return true;
   }
-  const retry = grants.actions.includes('create') && ['uploading', 'failed', 'cancelled'].includes(record.state);
+  const retry = grants.actions.includes('create') && ['uploading', 'failed'].includes(record.state);
   return (
     <>
       <header className="video-group">

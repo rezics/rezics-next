@@ -63,7 +63,7 @@ async function scope(posts: number) {
   } finally {
     tx.release();
   }
-  for (const id of ids) await fixture.grant(actor.accountId, 'post:erase', { route, id });
+  for (const id of ids) await fixture.grant(actor.accountId, 'post:delete', { route, id });
   await fixture.grant(actor.accountId, 'account:read', { route: routeOf(actor.accountId)!, id: actor.accountId });
   const created = await beginAuthorErasure(
     {
@@ -120,7 +120,7 @@ test('a logical erasure page run as a restored durable initiator executes and er
     { postIds: ids, threadId, reason: 'Erase author history' },
     context(),
   );
-  expect(result.value).toEqual({ postIds: ids, processedPosts: ids.length, erasedRevisions: ids.length });
+  expect(result.value).toEqual({ postIds: ids, processedPosts: ids.length, movedPosts: ids.length });
   expect(await postState(ids)).toEqual(
     ids.map((post_id) => ({ post_id, availability: 'erased', security_revision: '2' })),
   );
@@ -139,11 +139,11 @@ test('a single logical erasure run as a restored durable initiator executes', as
   expect(await postState(ids)).toEqual([{ post_id: postId, availability: 'erased', security_revision: '2' }]);
 });
 
-test('a restored initiator without post:erase on one post of a page is denied and the whole page rolls back', async () => {
+test('a restored initiator without post:delete on one post of a page is denied and the whole page rolls back', async () => {
   const { ids, initiator, threadId } = await scope(3);
   // Keep the first post (and restoration anchor) authorized; deny a later point.
   await fixture.reader.query(
-    "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='post:erase'",
+    "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='post:delete'",
     [route, ids[1], initiator.accountId],
   );
   const before = await fixture.snapshot(route);

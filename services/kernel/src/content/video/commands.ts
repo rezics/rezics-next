@@ -29,8 +29,8 @@ import {
   independentContributor,
   type VideoAuthorityAction,
 } from './authority.ts';
-import { epoch, getSubmission, query, read, requireVideoHomes } from './database.ts';
-import { retireVideo, scheduleVideo } from './lifecycle.ts';
+import { epoch, getCustody, getSubmission, query, read, requireVideoHomes } from './database.ts';
+import { trashVideo, scheduleVideo } from './lifecycle.ts';
 import {
   DAY,
   MEDIA,
@@ -68,7 +68,7 @@ const actions = {
   confirm: 'video:upload',
   seal: 'video:upload',
   cancel: 'video:upload',
-  erase: 'video:upload',
+  trash: 'video:upload',
   appeal: 'video:upload',
   review: 'video:review',
   publish: 'video:publish',
@@ -252,13 +252,13 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       await sealSubmission(db, s, input.counts, at);
       break;
     case 'cancel':
-      if (s.state === 'ready' || s.state === 'cancelled') conflict();
-      await retireVideo(db, s, 'cancelled', at);
+      if (s.state === 'ready') conflict();
+      await trashVideo(db, s, at);
       break;
-    case 'erase':
+    case 'trash':
       if (s.suspended || (await releasesFor(db, [s])).some((p) => isOpen(p, now)))
         conflict('A protected release still uses this package');
-      await retireVideo(db, s, 'erased', at);
+      await trashVideo(db, s, at);
       break;
     case 'appeal':
       if (s.state !== 'ready' || s.review !== 'rejected' || s.appealed) conflict();
@@ -301,7 +301,7 @@ async function validateSelection(
   time: AuthoritativeTime,
 ) {
   if (cmd.op === 'restrict') return canReadVideoTarget(deps, actor, cmd.input, deadline, time);
-  if (cmd.op === 'cancel' || cmd.op === 'erase' || cmd.op === 'withdraw' || cmd.op === 'moderate') return true;
+  if (cmd.op === 'cancel' || cmd.op === 'trash' || cmd.op === 'withdraw' || cmd.op === 'moderate') return true;
   const draft = cmd.op === 'create' ? cmd.input : cmd.op === 'edit' ? cmd.input.draft : prior?.draft;
   if (!draft || !draft.rights) return false;
   if (cmd.op !== 'appeal' && draft.rights.retainMaster && actions[cmd.op] === 'video:upload')
@@ -339,7 +339,11 @@ export async function changeVideo(
   let snapshot: Submission | undefined;
   const authorization = hostedMediaAuthorization(deps, actor, action, partition, ctx.deadline, async (time) => {
     if (id) {
-      snapshot = await read(deps.pool, ctx.deadline, (db) => getSubmission(db, id));
+      // A retry may confirm its opaque receipt after the draft has moved to Trash.
+      // Fresh commands still lock an active submission below.
+      snapshot = await read(deps.pool, ctx.deadline, (db) =>
+        cmd.op === 'trash' || cmd.op === 'cancel' ? getCustody(db, id) : getSubmission(db, id),
+      );
       if (actions[cmd.op] === 'video:upload') assertOwner(snapshot, actor.accountId);
     }
     return validateSelection(deps, actor, cmd, snapshot, ctx.deadline, time);

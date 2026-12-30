@@ -1,36 +1,79 @@
 # Deletion
 
-Every owner follows one deletion policy, so a person can undo a mistake, moderation keeps its evidence, and erasure
-promises still hold.
+## Personal Trash and platform retention
 
-- **Soft deletion is the default.** Deleting a post, review, Collection, library fact, subject contribution or any
-  other user-owned record marks it deleted: it disappears from every read, search document, sitemap, count and
-  feed at once, references to it render as a tombstone, and its owner can restore it within 30 days.
-- **Purge is separate.** Removing the stored data is a distinct operation:
-  - after the 30-day window, deleted personal and private data is purged automatically by bounded durable work;
-  - account erasure follows the [Account erasure](#account-erasure) protocol below and does not wait for the window;
-    no platform action is needed, because erasure is the person's right;
-  - an immediate purge before the window ends needs a platform permission and its own route or explicit parameter,
-    never the ordinary delete call.
-- **Purge the least data that serves the purpose.** A purge removes the fields that are personal or private
-  (author link, body or image, contact data, network addresses) and keeps the record's
-  skeleton: identifier, type, relations, aggregate counts and the tombstone, so threads, lists, counts and
-  references stay consistent. A whole record is removed only when the skeleton itself is personal data, such as a
-  private library fact that one account reads a subject.
-- **Takedown and legal holds.** A takedown hides, it never deletes: it withholds the least that the notice covers
-  (one image, one passage, one field, or the record when nothing smaller does), keeps the data for a counter-notice
-  or a reversed decision to restore, and keeps the record's other fields visible. Only a legal order purges, through
-  the platform route. A legal hold suspends the automatic purge for its records.
-- **Evidence.** Moderation and audit records keep identifiers and decisions, not the deleted content, past the
-  window.
+Use the same policy for ordinary accounts, authors, delegated clients and automated work. A person can
+withdraw an eligible contribution, preview it privately, restore it or give up self-service recovery.
+An author credit or initial edit confers no ownership of the communal Subject. Shared history has its
+own disclosure rules. Removing a follow, declining an invitation or unmounting someone else's work
+changes a relationship. The referenced work stays with its owner.
+
+| Action | What the account can do | Storage and exposure |
+| --- | --- | --- |
+| Withdraw owned material | Review in Settings → Account → Trash for 30 days, restore or clear | Suppress ordinary reads immediately. Keep the source identity, versions, attachments and edges. |
+| Clear one or more items, empty Trash, or reach the deadline | No read, download, list entry or restoration through any personal route | Retain the withdrawn source under platform custody. There is no automatic disposal date. |
+| Authorized staff return an item on request | Preview and decide again for 30 days | Rotate the ticket and keep the source withdrawn. Record actor, target, time and reason. |
+| Owner confirms restoration | Resume access under today's grants, audience, quota and publication rules | Restore the same item or report a conflict. Keep moderation decisions and newer replacements intact. |
+
+[Trash routes](../../../services/kernel/src/composition/trash.ts) list 20 references per page.
+[Source commands](../../../services/kernel/src/command/trash.ts) register a new deletion identity in the
+same transaction as withdrawal. The first recovery deadline is exactly 720 hours from server command time.
+A repeated delete preserves that identity and deadline. Self-service requires an uncleared current ticket
+and a time **strictly before** the current deadline. Expiry is a read and write rule that works with all
+workers stopped. The only data consumed by a successful restore in the shared table is the reference.
+Keep reply receipts and events free of original bodies.
+
+The account subject must match for self-service. Enforce product gates and native resource checks at
+the source. Use the exact episode on restore and lock the ticket for clear or return. Cursor scope binds
+the current viewer, account, authentication epoch and stage. The upper bound on entry order excludes
+new withdrawals and returned items from a multi-page empty operation. Process one ticket at a time,
+report partial progress and refresh after an uncertain result. A subsequent deletion receives a new ticket.
+A staff member needs `trash:recover` on Global and a reason to return an individual item. The retained
+directory exposes references and dates. This action grants no right to open originals.
+
+## Coverage and exclusions
+
+Use the owning recovery command for each kind. Preserve the original payload in that store and register
+only a reference in the shared index.
+
+| Area | What a withdrawal protects |
+| --- | --- |
+| [Discussion and publishing](../../../services/kernel/src/content/revisions-contract.md#deletion) | Posts, comments, reviews, author batches, eligible manuscripts and uploads. [Personal discussion items](../../../services/kernel/src/content/watches-contract.md#remove-or-restore-a-personal-discussion-item) include saved views, lists, favorites, reading positions and unread markers. |
+| [Catalogue](../../../services/kernel/src/semantic/deletion-contract.md) and [Zones](../zones/lifecycle.md) | Individual contributions, eligible community Contexts and owned Zones. Collective catalogue identities remain outside personal Trash. |
+| [Library](../../../services/kernel/src/library/deletion.md) and [imports](../../../services/kernel/src/library/archive-trash.ts) | Entries, copies, labels, collections and members, workspace resources, reading activity, imported evidence and review results. Restoring an upload never replays its import. |
+| [Other publications and private work](../../../services/kernel/src/content/other-trash.ts) | Music, video, benchmark submissions, saved conversations, notes, documents and tables. |
+| [Drive](../../../services/kernel/src/content/files/trash.ts) and [private files](../../../services/kernel/src/private-files/trash.ts) | Files, folders, versions and registered private snapshots. Keep withdrawn data outside object garbage collection. |
+| [App data](../../../services/kernel/src/application-data/trash.ts), [Footprint](../../../services/kernel/src/footprint/trash.ts) and [requests](../../../services/kernel/src/openings/trash.ts) | Synced records and namespaces, game saves, activity and standing requests. Keep app and device permissions intact. |
+
+Drive releases active file and byte quota on withdrawal and checks capacity again on restore.
+Private snapshots keep their slot and bytes reserved. Clearing Trash has no additional quota effect.
+
+The recovery unit is a saved resource. Editing a field, changing a vote or leaving a group does not
+withdraw the whole resource. Caches, derived indexes, unused authentication challenges, unfinished
+transfer buffers with no saved source and unsaved local drafts have separate lifetimes. A cleanup
+command must prove that distinction at the point of deletion. Preserve the source and all required
+dependencies even if an old task is retried. Keep the separate account-erasure barriers below.
+
+## Independent visibility and evidence
+
+- Preserve comment IDs, parent links, order, reply pages and existing deep links. Render a stable author
+  removal label. Neither expiry nor clear alters the tree or reveals recovery status to readers.
+- Keep editorial history and Wiki correction, merge, attribution and rollback rules separate. Withdrawing
+  an available contribution does not withdraw the Subject, other authors' edits or accepted decisions.
+- Apply the narrowest copyright or moderation restriction to any lifecycle state. Retain evidence for
+  review and appeal. Lifting a restriction changes only that decision. Restoration leaves all active
+  restrictions in force. Check the current source before previews, search hydration, private downloads,
+  shares and exports. A report reviewer needs case access and `moderation:inspect_restricted` to inspect
+  the reported original. Audit the inspection and keep original text out of receipts and events.
+- A hold protects the covered source and leaves self-service deadlines unchanged. A terminal account
+  fence, explicit privacy procedure or verified legal order uses its own authority and evidence.
+  A Trash ticket, timer, retry or pending background cleanup grants none of those powers.
 
 ## Private memos
 
-Trash hides a memo and all its revisions from ordinary reads. The owner can restore the same private head
-from Trash for 30 days. A legal hold pauses physical deletion without extending that deadline. At expiry
-the memo leaves Trash even if the worker is offline. The [Content purge](../../../services/kernel/src/content/erasure-contract.md#memo-purge)
-removes every revision, including its excerpt and Subject links, then the head. The private association
-itself is personal. Account erasure takes precedence over the recovery window and covers active memos too.
+A memo and all its revisions leave ordinary reads together. The owner can restore the same private
+head in Trash. Clearing and expiry keep the head, excerpt, revision history and Subject links under
+platform custody. Account erasure covers both active and retained private material.
 
 ## Venue withdrawal and content deletion
 
@@ -40,13 +83,12 @@ authority. Erasure of the referenced content requires a separate authorized comm
 [Container removal and binding fences](../../../services/kernel/src/community/docs/erasure.md#realm-removal-and-binding-fences) ·
 [Content identity, publication and routed presentation](../../architecture/scale.md#content-identity-publication-and-routed-presentation)
 
-## Content author thread erasure
+## Withdraw your own posts from a thread
 
-Author thread erasure is an AIP-151/DBOS workflow. It first makes the thread logically erased, then clears revision
-bodies to physical `NULL` in bounded steps of at most 100 posts, authorizing each selected post against current
-authority. Revocation stops later effects. Progress reports `processedPosts`, `erasedRevisions` and `steps`, never a
-full count; terminal errors keep native `google.rpc.Status` and HTTP RFC 9457 forms. Point erasure and takedown remain
-synchronous. See [Content deletion](../../../services/kernel/src/content/revisions-contract.md#deletion) for its native contract.
+The author's batch operation moves eligible posts in one thread to Trash in bounded steps.
+Recheck each post and stop on revocation. Progress exposes processed posts, moved posts and steps.
+Keep the thread, other participants, reply ordering and revision bodies. A retry cannot move a post twice.
+See [Content deletion](../../../services/kernel/src/content/revisions-contract.md#deletion).
 
 ## Account erasure
 
@@ -125,7 +167,7 @@ pending until the workflow has the evidence described below. The status read gra
    Account restore, a legal-hold engine, a separate deletion service and per-account
    encryption are not built.
 
-Each owner documents in its README which records it soft-deletes, how restore works, and its purge job's bound.
+Each owner documents its recovery checks, storage custody and separate terminal erasure bounds.
 
 ### Realm membership at deletion entry
 
@@ -171,7 +213,9 @@ rejects incomplete coverage and, when enabled, emits only a closed technical ver
 lists the concrete remaining producer, scope, consumer and routing proof gaps. These local pages do not establish
 Commerce's mandatory unused-account `none` result.
 
-Ordinary record purge remains a distinct owner exchange: Semantic's `record-purge-authority.ts` validates committed ordinary deletion, and Content and Accounts consume that exact opaque authority for their own bytes and history. Account-role custody or account erasure cannot authorize ordinary purge. Zone cleanup admits Platform hold/release and purge intent on Global Context, then runs bounded `purgeZonePage` under the Zone CAS writer after Semantic issues grant admission on the locked parent. Account-erasure Zone payload and ordinary retention's final purged marker use that same writer; a live hold defers the locator and does not clear withholding. Content order-scope admission and History durable-work remain pending. Native journeys pin delete/hide/restore, pointer takedown, hold/purge and grant cleanup; two web mapping tests pin owner and denial UI; no Storybook stories. The rebind journey publishes first so anonymous 404 is withholding, not an unpublished private Zone. `purgeZonePage` drains Access grant stores in the same command because the resource store always progresses into the role store. Served-page walks stay with the managed stack. Kernel Eden inventory includes Platform hold, releaseHold and purge on `v1.platform.zones`; withholding JSON is narrowed to an object before key inspection.
+A saved ordinary deletion locator cannot authorize record, grant, outbox or receipt destruction.
+[Zone cleanup](../zones/lifecycle.md) requires independent platform or terminal authority. Current
+holds, protected payload checks and the native writer apply to each authorized page.
 
 ### Access and Auth participants
 

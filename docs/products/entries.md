@@ -173,7 +173,7 @@ In **Library → My ratings**, [choose up to twelve ratings and reviews](communi
 Check private answers, protected reviews and quoted scores before download or
 **Select all text**. Both omit replies and marked spoilers.
 
-Removing a favorite deletes its note. [Review a changed note](../research/product-visits/safenote.md) before confirming.
+Removing a favorite moves it and its note to [Trash](../capabilities/accounts/deletion.md). [Review a changed note](../research/product-visits/safenote.md) before confirming.
 
 With individual access, [find a sender’s words](../research/product-visits/speakerfind.md) in **Messages → Find in conversation → From**.
 Only loaded messages count.

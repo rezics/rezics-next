@@ -23,7 +23,7 @@ function entry(
     container: { id: viewer, kind: 'thread' },
     actions: {
       read: { operationId: 'media.authorize_download', variants: ['original', 'webp-320'], recheckAtUse: true },
-      remove: { operationId: 'media.erase' },
+      remove: { operationId: 'media.delete' },
       resume: null,
       retry: null,
     },
@@ -74,7 +74,7 @@ test('download links come only from current native advice and erase intent binds
   ).toEqual([]);
 
   expect(eraseIntentFor(available, viewer, 'media.own/v1', 'erase-key')).toEqual({
-    action: 'media.erase',
+    action: 'media.delete',
     mediaId: id,
     viewer,
     source: 'media.own/v1',

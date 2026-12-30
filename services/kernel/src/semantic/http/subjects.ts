@@ -1,3 +1,4 @@
+import { createContributionAuthorization } from '../contribution-authorization.ts';
 import { COLLECTION_CAPABILITIES } from '@rezics/definitions/contract';
 import { collectionTargetSchema, resourceSummarySchema } from '../../resource/schemas.ts';
 import type { ManagedCollectionReader } from '../contract/collection-subject.ts';
@@ -912,56 +913,7 @@ function subjectRoutes(
     );
   }
 
-  function contributionAuthorization(
-    actor: AccountActor,
-    action: 'statement:delete' | 'statement:restore',
-    resource: Resource,
-    deadline: number,
-    includeGlobalPropose: boolean,
-  ): CommandAuthorization {
-    const context = { pool, deadline, partition: partitionOf(resource.route) };
-    const author = resourceAuthorization({
-      access: access(),
-      actor,
-      action,
-      anchor: {
-        resource,
-        async validate(client) {
-          const result = await client.query(
-            `SELECT 1 FROM access.resource_initialization
-             WHERE route=$1 AND resource_id=$2 AND resource_type='semantic.revision'`,
-            [resource.route, resource.id],
-          );
-          return result.rows.length === 1;
-        },
-      },
-      context,
-    });
-    if (!includeGlobalPropose) return author;
-    const proposal = resourceAuthorization({
-      access: access(),
-      actor,
-      action: 'statement:propose',
-      anchor: globalContextAnchor,
-      context,
-    });
-    return {
-      action,
-      resource: author.resource,
-      denied: () => new GrantDeniedError(),
-      async prepare(attempt) {
-        const authorProof = await author.prepare!(attempt);
-        const proposalProof = await proposal.prepare!(attempt);
-        return { authorProof, proposalProof };
-      },
-      async authorize(tx, attempt, proof) {
-        const prepared = proof as { authorProof: unknown; proposalProof: unknown };
-        await author.authorize(tx, attempt, prepared.authorProof);
-        await proposal.authorize(tx, attempt, prepared.proposalProof);
-        return 'execute';
-      },
-    };
-  }
+  const contributionAuthorization = createContributionAuthorization(pool, access);
   const nativeCreationEntry = (
     resource: Resource,
     type: string,

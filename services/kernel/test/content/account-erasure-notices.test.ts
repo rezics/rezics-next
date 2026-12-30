@@ -728,7 +728,7 @@ test("a per-thread author erasure through its route leaves the author's inbox in
     ])
   ).rows;
   expect(before.length).toBeGreaterThan(0);
-  const operation = await call(`/v1/threads/${thread.id}:erase`, { authorId: author.accountId }, author, 202);
+  const operation = await call(`/v1/threads/${thread.id}:trash`, { authorId: author.accountId }, author, 202);
   const operationId = operation.name.slice('operations/'.length);
   const deadline = Date.now() + 30000;
   let workflowId: string | null = null;
@@ -743,7 +743,7 @@ test("a per-thread author erasure through its route leaves the author's inbox in
   expect(workflowId).not.toBeNull();
   expect(await client.retrieveWorkflow(workflowId!).getResult({ pollingIntervalMs: 10 })).toEqual({
     processedPosts: 1,
-    erasedRevisions: 1,
+    movedPosts: 1,
   });
   expect(
     (

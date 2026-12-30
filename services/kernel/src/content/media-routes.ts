@@ -398,9 +398,9 @@ export function mediaRoutes(app: ReturnType<typeof createApp>, dependencies: Dep
           ...writeFailures(),
         },
         detail: {
-          operationId: 'media.erase',
+          operationId: 'media.delete',
           'x-exposure': 'public',
-          'x-action': 'media:erase',
+          'x-action': 'media:delete',
           'x-rate-limit': write(),
           security: secured,
         },
@@ -413,7 +413,7 @@ export function mediaRoutes(app: ReturnType<typeof createApp>, dependencies: Dep
             mutateContentPoint(
               dependencies,
               actor,
-              { action: 'media:erase', kind: 'media', id, reason: 'Author deletion' },
+              { action: 'media:delete', kind: 'media', id, reason: 'Author deletion' },
               context(request, job.deadline),
             ),
           );

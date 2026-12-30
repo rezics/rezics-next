@@ -112,10 +112,11 @@ The page's `currentScoreVote` comes from a fresh native Rating reader on each vi
 review baselines and effect outcomes. The owner Entry reader remains the page's current Library state source. Whole-list positive/changed-reimport,
 effect-before-ack retry, all native fences and mounted caller acceptance remain required after producer integration.
 
-Bounds: 4 MiB JSON wire body (413 beyond it), 2 MiB decoded XML UTF-8 (400 beyond it), 500 rows, depth 16, pages/apply batches of 20, 64 selected fields, 48 MiB retained evidence per upload, three retained uploads per
+Bounds: 4 MiB JSON wire body (413 beyond it), 2 MiB decoded XML UTF-8 (400 beyond it), 500 rows, depth 16, pages/apply batches of 20, 64 selected fields, 48 MiB retained evidence per upload, three active uploads per
 owner, seven-day readable lifetime. DTD/external entities, malformed roots/rows/IDs and duplicate IDs/fields fail
-safely with source row ordinals and no source text. Expired uploads are reclaimed at the next upload; explicit
-DELETE clears evidence now. The account erasure graph owns the entire evidence/review/intent document.
+safely with source row ordinals and no source text. Expiry hides an upload and releases its active slot.
+DELETE moves it to [Trash](../../../services/kernel/src/library/imports.md#private-upload-lifetime). The terminal
+account erasure graph owns the entire evidence, review and intent document.
 Reviewed score operands and private vote baselines count toward the existing 48 MiB document cap. Full serialized
 apply outcomes, including score outcomes, remain within the existing 512 KiB result cap. No upload, evidence store,
 account-wide vote scan, expiry job or cleanup phase is added.
@@ -128,7 +129,7 @@ The signed-in Web journey is `/library/import-mal`, documented in
 [personal MAL import](../../../apps/web/src/library/personal-mal-import.md). Library navigation adds that entry beside
 existing creation and discovery links. Upload, preview, review, confirmation, partial results and discard stay in
 the mounted visit: XML, comments and private rows never enter the URL or persistent browser storage. A replacement
-upload deletes the previous native document first. Viewer or CSRF replacement retires retry authority. Web binds the
+upload moves the previous document to Trash first. Viewer or CSRF replacement retires retry authority. Web binds the
 generated `libraryImports.mal` methods when present and otherwise shows unavailable; it does not parse XML or fork
 native matching.
 

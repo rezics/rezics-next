@@ -54,10 +54,7 @@ export async function minimizeHistoryOutbox(
       if (row.type === LINKS_CHANGED) {
         const readiness = await observeSemanticLinkOutboxReadiness(tx, key);
         if (!readiness.ready) return readiness.gap;
-      } else if (
-        row.type !== 'com.rezics.library.entry.purged.v1' &&
-        row.type !== 'com.rezics.content.favorite.changed.v1'
-      )
+      } else if (row.type !== 'com.rezics.content.favorite.changed.v1')
         return 'outbox-record-consumer-proof-unavailable';
     } else {
       const owner = registry?.owner('outbox-event/v1', row.type);

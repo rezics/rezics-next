@@ -21,8 +21,8 @@ collection to mark an exact match. Keep only the positive hint. A missing previe
 other entries. Separately identify a successful addition on this visit for the same reader and target.
 Either hint can offer another entry. Return focus to the original trigger after confirmation or dismissal.
 
-**Remove saved link** removes only the reader's Favorite and attached note. Both curated occurrences
-survive. Removing either occurrence leaves the other and the reader's Favorite alone. Collection editors
+**Remove saved link** moves the reader's Favorite and attached note to [Trash](../../../../docs/capabilities/accounts/deletion.md).
+Both curated occurrences survive. Removing either occurrence leaves the other and the reader's Favorite alone. Collection editors
 have no access to another person's private notes.
 
 The saver can reopen Favorites on another signed-in device, edit a personal note, move the entry to the
@@ -171,7 +171,7 @@ disclosure again. Private reads use no-store responses.
 ## Ownership and bounds
 
 Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read, `PUT /target` under the same
-resource, `PATCH /:id` and `POST /:id/remove`. One native row per owner and exact target is both
+resource, `PATCH /:id` and `POST /:id/remove`. One active row per owner and exact target is both
 the Favorite and its Collection membership. Duplicate saves preserve its ID, note and rank.
 
 For review, supply only `favoriteId` to the owner list. Read one owner primary key with the usual
@@ -185,6 +185,18 @@ Rank and visibility alone do not invalidate the note. An absent row gives the sa
 as an actual removal. The command receipt binds the reviewed value through the existing keyed
 digest. Reuse its key only for an identical retry. Receipts and events contain no note or source.
 
+Withdrawal makes the row private and marks it deleted under the owner fence. The same transaction
+registers the Favorite in Trash and emits the ordinary change event. Owner lists, direct review,
+membership, sharing, state checks and editing all exclude withdrawn rows. Only the owner with
+current Favorites read access can preview the private note in Trash. The preview omits source details,
+including when the target is no longer available.
+
+A fresh save starts a new private Favorite without inheriting the old note. Restore checks current
+Favorites management and source access, then consumes the exact withdrawal under the owner fence.
+If another active save exists, return `409 conflict` and leave both intact. Otherwise restore the
+original ID, note, save time and rank privately. Sharing again requires a separate action. Clearing
+Trash or reaching the deadline ends self-service access and leaves the row intact.
+
 A note edit includes both `note` and `expectedNote`. Either can be null. A move alone omits both. For a new
 command, Content compares the previously observed value under the owner's write lock before editing the note
 or changing its position. A mismatch returns `409 conflict` without disclosing the stored value or applying
@@ -195,13 +207,13 @@ Manual ordering starts with newest saves first.
 Moving one entry updates only its rank, while date sorts continue to follow its save time. Cursor scope includes
 the current owner and sort. Stable entry IDs break ties, and a page resolves only its bounded selected records.
 
-The primary key is `(route, account_id, favorite_id)`. A unique owner index on
+The primary key is `(route, account_id, favorite_id)`. A unique active-row index on
 `(route, account_id, target_family, target_id)` serves Save and state probes. Manual order, save date
-and audience-filtered date order use corresponding owner-prefixed indexes. A save or entry edit makes point
+and audience-filtered date order use corresponding active owner indexes. A save or entry edit makes point
 index probes. Both date directions use the same date index. List work grows with the selected page and its
 source disclosure probes.
 It skips scanning other accounts and never refills withheld slots. Account erasure closes the Content fence and
-deletes up to 50 favorites at a time using the same owner key. The purge and participant's positive finding
+deletes up to 50 active or withdrawn favorites at a time using the full primary key. The purge and participant's positive finding
 commit together. Final proof rejects a remaining entry. The native history participant handles enrolled
 command records separately.
 
@@ -212,6 +224,8 @@ same-account readback from a separate session, note and move
 including retries, cursor scope, current source revocation with a preserved note, and cross-account concealment.
 Save a Conversation alongside a Realm. Republish under the same public ID and read the new title, then withdraw
 and verify the unavailable target retains its owner's private note and can be removed.
+Restore a previously shared link privately, block restoration over a fresh save, and clear a withdrawn
+link with an unavailable source. Verify that the hidden row retains the note.
 Then erase the saving account through its native lifecycle and verify that the other account's favorites remain.
 [Mounted API journey](../../test/content/favorites-http.test.ts) ·
 [Content account erasure](../../test/content/account-erasure.test.ts)

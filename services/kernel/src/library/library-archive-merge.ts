@@ -1,3 +1,4 @@
+import { withdrawArchive } from './archive-withdrawal.ts';
 import { LABEL_SUBJECT_RESERVATIONS } from './label-operation-bounds.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createHash } from 'node:crypto';
@@ -83,7 +84,6 @@ export function LIBRARY_ARCHIVE_MERGE_LIMITS() {
         reviewItems: 20,
         applyItems: 20,
         selectedJournalFields: 4,
-        cleanupItems: 100,
         lifetimeDays: 7,
       }) as const,
   );
@@ -343,7 +343,9 @@ function compareReviewedRecord(
       const validated = parseProgressSessionJournalPatch(values);
       if (!validated.ok) return comparison('unsupported', validated.field);
       const currentAssessment = object(current?.assessment);
-      differences = fields.filter((field) => Object.hasOwn(source, field) && !sameJson(source[field], current?.[field]));
+      differences = fields.filter(
+        (field) => Object.hasOwn(source, field) && !sameJson(source[field], current?.[field]),
+      );
       if (
         source.assessment.meaningRevision !== currentAssessment?.meaningRevision ||
         source.assessment.units !== currentAssessment?.units
@@ -677,7 +679,7 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
     const result = await tx.query<Upload>(
       `SELECT upload_id::text,manifest,coverage,row_count,record_bytes,created_at::text,expires_at::text,
         cancelled_at::text FROM library.library_archive_merge_upload
-      WHERE route=$1 AND account_id=$2 AND upload_id=$3 ${lock ? 'FOR UPDATE' : ''}`,
+      WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND deleted_at IS NULL ${lock ? 'FOR UPDATE' : ''}`,
       [route, accountId, id],
     );
     if (!result.rows[0]) throw missing();
@@ -733,11 +735,12 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
         const uploadId = newId(route);
         const now = Date.parse(authoritativeTimeValue(command.time));
         const expiresAt = new Date(now + LIBRARY_ARCHIVE_MERGE_LIMITS().lifetimeDays * 86_400_000).toISOString();
+        await withdrawArchive(tx, route, owner.accountId, 'library_archive_merge', now);
         const inserted = await tx.query(
           `INSERT INTO library.library_archive_merge_upload
             (route,account_id,upload_id,manifest,coverage,row_count,record_bytes,created_at,expires_at)
           VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8::timestamptz,$9::timestamptz)
-          ON CONFLICT (route,account_id) DO NOTHING RETURNING upload_id`,
+          ON CONFLICT (route,account_id) WHERE deleted_at IS NULL DO NOTHING RETURNING upload_id`,
           [
             route,
             owner.accountId,
@@ -1470,7 +1473,9 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
       const upload = await readUpload(tx, route, accountId, id);
       requireLive(upload, now);
       if (upload.cancelled_at !== null) throw conflict();
-      const items = await Promise.all(decisions.map((decision) => readItem(tx, route, accountId, id, decision.ordinal)));
+      const items = await Promise.all(
+        decisions.map((decision) => readItem(tx, route, accountId, id, decision.ordinal)),
+      );
       return { items, now };
     });
   }
@@ -1564,42 +1569,50 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
         else sessions.add(candidate.sessionId);
       }
     }
-    const records = await Promise.all(items.map(async (item, index) => {
-      const candidate = input[index]!;
-      const decision = 'kind' in candidate ? candidate : null;
-      const evidence = decodeRecord(item);
-      let classified: PreflightComparison;
-      if (item.section === 'sessions') {
-        if (decision && decision.kind !== 'session') throw new ProblemError('invalid_request');
-        classified = await preflightHistory(
-          actor,
-          evidence,
-          decision,
-          decision !== null && duplicates.has(decision.sessionId),
-          now,
-          signal,
-        );
-      } else if (!archiveMergeSections.some((section) => section === item.section)) {
-        classified = comparison('unsupported', 'section-retained-as-evidence');
-      } else if (!decision) {
-        classified = comparison('unbound', 'mapping-required');
-      } else {
-        if (decision.kind === 'session') throw new ProblemError('invalid_request');
-        const evaluated = await reviewOne(actor, id, item, decision, signal, 'library_entry:read');
-        classified = compareReviewedRecord(evidence, decision, evaluated.status, evaluated.review);
-        if (decision.kind === 'label' && classified.classification === 'new') {
-          const collision = await operation(actor, 'library_entry:read', signal, async (tx, route, accountId) =>
-            (await tx.query(
-              `SELECT 1 FROM library.personal_label
-               WHERE route=$1 AND account_id=$2 AND normalized_name=$3 AND deleted_at IS NULL LIMIT 1`,
-              [route, accountId, evaluated.review.name],
-            )).rows.length > 0,
+    const records = await Promise.all(
+      items.map(async (item, index) => {
+        const candidate = input[index]!;
+        const decision = 'kind' in candidate ? candidate : null;
+        const evidence = decodeRecord(item);
+        let classified: PreflightComparison;
+        if (item.section === 'sessions') {
+          if (decision && decision.kind !== 'session') throw new ProblemError('invalid_request');
+          classified = await preflightHistory(
+            actor,
+            evidence,
+            decision,
+            decision !== null && duplicates.has(decision.sessionId),
+            now,
+            signal,
           );
-          if (collision) classified = comparison('conflict', 'label-name-in-use');
+        } else if (!archiveMergeSections.some((section) => section === item.section)) {
+          classified = comparison('unsupported', 'section-retained-as-evidence');
+        } else if (!decision) {
+          classified = comparison('unbound', 'mapping-required');
+        } else {
+          if (decision.kind === 'session') throw new ProblemError('invalid_request');
+          const evaluated = await reviewOne(actor, id, item, decision, signal, 'library_entry:read');
+          classified = compareReviewedRecord(evidence, decision, evaluated.status, evaluated.review);
+          if (decision.kind === 'label' && classified.classification === 'new') {
+            const collision = await operation(
+              actor,
+              'library_entry:read',
+              signal,
+              async (tx, route, accountId) =>
+                (
+                  await tx.query(
+                    `SELECT 1 FROM library.personal_label
+               WHERE route=$1 AND account_id=$2 AND normalized_name=$3 AND deleted_at IS NULL LIMIT 1`,
+                    [route, accountId, evaluated.review.name],
+                  )
+                ).rows.length > 0,
+            );
+            if (collision) classified = comparison('conflict', 'label-name-in-use');
+          }
         }
-      }
-      return { ordinal: item.ordinal, section: item.section, ...classified };
-    }));
+        return { ordinal: item.ordinal, section: item.section, ...classified };
+      }),
+    );
     if (comparesProgress) await operation(actor, 'progress_session:read', signal, async () => undefined);
     return operation(actor, 'library_entry:read', signal, async (tx, route, accountId, at) => {
       const upload = await readUpload(tx, route, accountId, id);
@@ -2420,32 +2433,13 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
     });
   }
 
-  async function prune(actor: Actor, id: string, signal?: AbortSignal) {
+  async function trash(actor: Actor, id: string, signal?: AbortSignal) {
     return operation(actor, 'library_entry:update', signal, async (tx, route, accountId, now) => {
-      const upload = await readUpload(tx, route, accountId, id, true);
-      if (now < Date.parse(upload.expires_at)) throw conflict();
-      const removed = await tx.query(
-        `WITH keys AS MATERIALIZED (
-          SELECT ordinal FROM library.library_archive_merge_item
-          WHERE route=$1 AND account_id=$2 AND upload_id=$3 ORDER BY ordinal LIMIT $4
-        )
-        DELETE FROM library.library_archive_merge_item item USING keys
-        WHERE item.route=$1 AND item.account_id=$2 AND item.upload_id=$3 AND item.ordinal=keys.ordinal`,
-        [route, accountId, id, LIBRARY_ARCHIVE_MERGE_LIMITS().cleanupItems],
-      );
-      const remaining = await tx.query(
-        `SELECT 1 FROM library.library_archive_merge_item
-        WHERE route=$1 AND account_id=$2 AND upload_id=$3 LIMIT 1`,
-        [route, accountId, id],
-      );
-      if (!remaining.rowCount)
-        await tx.query(
-          `DELETE FROM library.library_archive_merge_upload WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
-          [route, accountId, id],
-        );
-      return { uploadId: id, removed: removed.rowCount ?? 0, complete: !remaining.rowCount };
+      await readUpload(tx, route, accountId, id, true);
+      await withdrawArchive(tx, route, accountId, 'library_archive_merge', now, id);
+      return { uploadId: id, trashed: true as const };
     });
   }
 
-  return { upload, get, page, preflight, review, apply, results, cancel, prune };
+  return { upload, get, page, preflight, review, apply, results, cancel, trash };
 }

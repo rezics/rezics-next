@@ -17,7 +17,7 @@ export type PrivateFileSnapshot = PrivateFileInput & {
   generation: number;
   createdAt: string;
   nextChunk: number;
-  state: 'uploading' | 'complete' | 'deleting';
+  state: 'uploading' | 'complete';
 };
 export type PrivateFileList = {
   snapshots: PrivateFileSnapshot[];
@@ -70,7 +70,6 @@ function snapshot(value: unknown): PrivateFileSnapshot {
     !Number.isFinite(Date.parse(value.createdAt)) ||
     !count(value.nextChunk, Math.ceil(value.bytes / PRIVATE_FILE_CHUNK_BYTES)) ||
     (value.state !== 'uploading' &&
-      value.state !== 'deleting' &&
       (value.state !== 'complete' || value.nextChunk !== Math.ceil(value.bytes / PRIVATE_FILE_CHUNK_BYTES)))
   )
     throw new PrivateFileError(502);
@@ -184,7 +183,8 @@ export async function listPrivateFiles(
   }
   if (
     used !== usedBytes ||
-    reserved !== reservedBytes ||
+    // Only visible in-flight transfers are listed. Trash retains its reservations.
+    reserved > reservedBytes ||
     new Set(snapshots.map((file) => file.snapshotId)).size !== snapshots.length
   )
     throw new PrivateFileError(502);
@@ -200,10 +200,7 @@ export async function beginPrivateFile(
   const body = structuredClone(input);
   if (!valid(body) || Object.keys(body).length !== 7) throw new PrivateFileError(400);
   const current = snapshot(data(await endpoint(client, accountId).post(body, command(signal))));
-  if (
-    current.state === 'deleting' ||
-    Object.entries(body).some(([key, value]) => current[key as keyof PrivateFileInput] !== value)
-  )
+  if (Object.entries(body).some(([key, value]) => current[key as keyof PrivateFileInput] !== value))
     throw new PrivateFileError(502);
   return current;
 }
@@ -284,8 +281,5 @@ export async function deletePrivateFile(
   signal?: AbortSignal,
 ): Promise<void> {
   const target = file(client, accountId, snapshotId);
-  for (let page = 0; page < 64; page++) {
-    if (done(data(await target.$retire.post({}, command(signal))))) return;
-  }
-  throw new PrivateFileError(502);
+  if (!done(data(await target.$retire.post({}, command(signal))))) throw new PrivateFileError(502);
 }

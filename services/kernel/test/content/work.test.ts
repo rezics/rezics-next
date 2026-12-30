@@ -889,18 +889,18 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
       expect((await client.getWorkflow(workflowID!))?.status).toBe('ENQUEUED');
       expect(await workflows.status(workflowID!, context())).toEqual({
         done: false,
-        progress: { processedPosts: 0, erasedRevisions: 0, steps: 0 },
+        progress: { processedPosts: 0, movedPosts: 0, steps: 0 },
       });
       running = await worker(store, url.href, {
         CONTENT_TEST_CONSENT: consent.url.origin,
         CONTENT_TEST_ROUTE_KEY: Buffer.from(system.routeKey).toString('base64url'),
       });
-      expect(await result(client.retrieveWorkflow(workflowID!))).toEqual({ processedPosts: 1, erasedRevisions: 1 });
+      expect(await result(client.retrieveWorkflow(workflowID!))).toEqual({ processedPosts: 1, movedPosts: 1 });
       const status = await workflows.status(workflowID!, context());
       expect(status).toMatchObject({
         done: true,
-        response: { processedPosts: 1, erasedRevisions: 1 },
-        progress: { processedPosts: 1, erasedRevisions: 1 },
+        response: { processedPosts: 1, movedPosts: 1 },
+        progress: { processedPosts: 1, movedPosts: 1 },
       });
       expect(status!.progress.steps).toBeGreaterThan(0);
       expect(await client.getEvent(workflowID!, CONTENT_OPERATION_PROGRESS, 0)).toEqual(status!.progress);
@@ -928,7 +928,7 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
       await expect(result(denied)).rejects.toThrow();
       expect(await workflows.status(deniedID, context())).toEqual({
         done: true,
-        progress: { processedPosts: 0, erasedRevisions: 0, steps: 0 },
+        progress: { processedPosts: 0, movedPosts: 0, steps: 0 },
         error: { code: 7, message: 'Permission denied' },
       });
     } finally {

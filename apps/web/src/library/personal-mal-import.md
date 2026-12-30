@@ -20,7 +20,7 @@ copy.
 
 The route uses the installed `KernelClient.libraryImports.mal` methods: `$preview.post`, `({ id }).get`,
 `({ id }).review.post`, `({ id }).apply.post`, `({ id }).cancel.post` and `({ id }).delete`. A preview is sent once;
-after acknowledgement the file bytes are dropped. A replacement upload deletes its previous native document first.
+after acknowledgement the file bytes are dropped. A replacement upload moves the previous document to Trash first.
 Anime retains `mal_anime` / `https://myanimelist.net/anime`; manga retains `mal_manga` /
 `https://myanimelist.net/manga`. Target suggestions assist display and search; only the explicit UUID saved in review
 is identity.
@@ -36,7 +36,7 @@ is identity.
 | Current question           | Each deliberate question read calls the existing `readRatingQuestion` reader once. Web shows the real question label, meaning, grain, revision, scale and units.                                                                                                                                                                                                     |
 | Current own vote           | Review pages reuse native `currentScoreVote`. Each Refresh calls the existing exact subject/question `readOriginalOwnVote` point reader once. Results show the apply score receipt separately; after an acknowledged apply, older current readings are discarded and Refresh is available for the inspected target. No per-row Web hydration or directory scan runs. |
 | Retained source and labels | Expanding original source calls `source.get` once. Reopening a handle makes one page GET; each target with label outcomes gets one exact `libraryLabelAssignments` read. These calls never settle an uncertain import command.                                                                                                                                       |
-| Cancel and discard         | Native cancel stops later dispatch while acknowledged effects remain. Delete clears the upload's retained evidence. The existing single departure decision is preserved.                                                                                                                                                                                             |
+| Cancel and discard         | Native cancel stops later dispatch while acknowledged effects remain. Delete moves the upload to Trash. The existing single departure decision is preserved.                                                                                                                                                                                             |
 
 The upload screen can reopen one of the three retained native uploads using its private handle. The page exposes that
 handle only in the mounted visit and reads exact original XML lazily through the mounted `source.get`; it never parses

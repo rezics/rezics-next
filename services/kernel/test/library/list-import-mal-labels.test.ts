@@ -277,12 +277,12 @@ test('partial request cancellation preserves accepted assignments; expiry and re
   const fresh = await upload('third');
   expect(
     (
-      await f.pool.query('SELECT 1 FROM library.list_import_mal WHERE account_id=$1 AND id=$2', [
-        f.owner.actor.accountId,
-        id,
-      ])
+      await f.pool.query(
+        "SELECT 1 FROM library.list_import_mal WHERE account_id=$1 AND id=$2 AND document->>'xml' IS NOT NULL",
+        [f.owner.actor.accountId, id],
+      )
     ).rows,
-  ).toEqual([]);
+  ).toHaveLength(1);
   expect((await assignments(subject)).map((v) => v.labelId)).toEqual([a.id]);
   await json('DELETE', `${base}/${fresh}`);
 }, 120000);

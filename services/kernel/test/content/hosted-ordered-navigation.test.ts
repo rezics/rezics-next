@@ -63,7 +63,7 @@ test('pinned drafts retain raw slots, exact links and authority across ordered r
       ).value.revisionId;
     const first = await append(base, 0),
       pinned = await append(first, 1);
-    await f.native.command(`/v1/posts/${concealed.firstPost.id}:erase`, { reason: 'Conceal retained chapter' }, 200);
+    await f.native.command(`/v1/posts/${concealed.firstPost.id}`, undefined, 204, 'DELETE');
     const children = (input: HostedChildrenInput) => listHostedChildren(deps, f.catalogueId, input, context);
     const initial = await children({ kind: 'structure', limit: 2 });
     const token = (mode: 'children' | 'outline', after: number) =>
@@ -148,7 +148,7 @@ test('pinned drafts retain raw slots, exact links and authority across ordered r
     now += 15 * 60_000 + 1;
     await expect(children({ kind: 'structure', limit: 2, cursor: mixed.value.nextCursor! })).rejects.toThrow('cursor');
     now -= 15 * 60_000 + 1;
-    await f.native.command(`/v1/posts/${f.catalogueId}:erase`, { reason: 'Revoke catalogue disclosure' }, 200);
+    await f.native.command(`/v1/posts/${f.catalogueId}`, undefined, 204, 'DELETE');
     await expect(children({ kind: 'structure', limit: 2, cursor })).rejects.toThrow();
   } finally {
     await observer.close();

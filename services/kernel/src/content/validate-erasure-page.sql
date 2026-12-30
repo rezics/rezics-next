@@ -10,6 +10,7 @@ LEFT JOIN LATERAL (
   SELECT p.post_id
   FROM content.post p
   WHERE p.route = i.route AND p.post_id = requested.post_id AND p.thread_id = i.thread_id
+    AND p.author_account_id = :author_id::uuid AND NOT p.author_erased
   LIMIT 1
 ) found ON true
 GROUP BY i.ids;

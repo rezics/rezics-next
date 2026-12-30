@@ -58,14 +58,14 @@ WITH RECURSIVE address AS NOT MATERIALIZED (
 SELECT choice.context_id::text AS context_id, choice.last_context, choice.registered, choice.selected,
   CASE WHEN choice.context_route IS NULL THEN NULL
        WHEN home.write_state IS DISTINCT FROM 'active' THEN 'unavailable'
-       WHEN c.state = 'active' OR (c.state = 'deleted' AND c.purge_after > statement_timestamp())
+       WHEN c.state IN ('active','deleted')
          THEN 'retained' ELSE 'gone' END AS state
 FROM choices choice
 LEFT JOIN LATERAL (
   SELECT write_state FROM core.partition WHERE partition_no = choice.context_route / 16 LIMIT 1
 ) home ON true
 LEFT JOIN LATERAL (
-  SELECT c.state, c.purge_after FROM semantic.context c
+  SELECT c.state FROM semantic.context c
   WHERE (c.route, c.context_id) = (choice.context_route, choice.context_id) LIMIT 1
 ) c ON true
 WHERE :page_size::nullable(integer) IS NOT NULL OR (choice.registered AND choice.selected)

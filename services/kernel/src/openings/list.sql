@@ -14,7 +14,7 @@ WITH page AS MATERIALIZED (
    ORDER BY id DESC LIMIT 21)
   UNION ALL
   (SELECT venue_id FROM openings.intent
-   WHERE :view IN ('mine','inbox') AND route=0 AND account_id=:account_id AND venue_id<:after
+   WHERE member AND :view IN ('mine','inbox') AND route=0 AND account_id=:account_id AND venue_id<:after
    ORDER BY venue_id DESC LIMIT 21)
 )
 SELECT v.id, v.owner_id, v.version, v.listed, v.retired, v.definition, v.current_round,

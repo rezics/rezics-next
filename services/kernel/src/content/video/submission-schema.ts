@@ -25,7 +25,7 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
     'publish',
     'withdraw',
     'appeal',
-    'erase',
+    'trash',
     'moderate',
     'master',
   ] as const satisfies readonly VideoAction[];
@@ -57,16 +57,9 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
     closed,
   );
   const change = t.Object({ id, revision }, closed);
-  // Erasure has a receipt only. No queue or status response can disclose the erased draft.
-  const erasure = t.Object({ ...change.properties, state: t.Literal('erased') }, closed);
-  const visibleStates: readonly VideoSubmissionState[] = [
-    'draft',
-    'uploading',
-    'verifying',
-    'failed',
-    'ready',
-    'cancelled',
-  ];
+  // Return a receipt without resending the draft on a cancellation or withdrawal.
+  const trashed = t.Object({ ...change.properties, state: t.Literal('trashed') }, closed);
+  const visibleStates: readonly VideoSubmissionState[] = ['draft', 'uploading', 'verifying', 'failed', 'ready'];
   const workTarget = { subjectId: id, context: id, realmId: t.Optional(id) };
   const moderation = { reason, suspended: t.Boolean() };
   const workRevision = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
@@ -143,7 +136,7 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
       closed,
     ),
     appeal: t.Object({ ...change.properties, reason }, closed),
-    erase: change,
+    trash: change,
     policy: t.Object(workTarget, closed),
     restrict: t.Object({ ...moderation, ...workTarget, workRevision }, closed),
     moderate: t.Object({ ...moderation, ...change.properties, subjectId: id }, closed),
@@ -154,5 +147,5 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
     closed,
   );
   const submissionPage = t.Object({ items: t.Array(submission, { maxItems: 12 }), nextCursor }, closed);
-  return { erasure, policy, submission, submissionRequests, capabilities, submissionPage };
+  return { trashed, policy, submission, submissionRequests, capabilities, submissionPage };
 }

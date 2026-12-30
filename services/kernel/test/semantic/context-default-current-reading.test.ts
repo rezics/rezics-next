@@ -7,10 +7,7 @@ import { noEffect, runCommand, type CommandTransaction } from '../../src/command
 import { effectsRelay, launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { startRelays } from '../../src/events/relays.ts';
-import { minimizeHistoryOutbox } from '../../src/history/adapters/outbox.ts';
-import { minimizeRecordHistoryPurge, prepareRecordHistoryPurge } from '../../src/history/adapters/record-purge.ts';
 import { observeSemanticLinkOutboxReadiness } from '../../src/history/adapters/semantic-link-consumer.ts';
-import { encodeLocator } from '../../src/history/contract/index.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticLocatorEffect, SEMANTIC_LOCATOR_SCHEDULED } from '../../src/semantic/account-erasure.ts';
 import { createCanonicalGenerationWakeEffect } from '../../src/semantic/canonical-generation-delivery.ts';
@@ -35,7 +32,6 @@ import {
   readRelationPublication,
   readRelationPublicationSources,
   relationPublicationSource,
-  RelationPublicationSourceUnavailableError,
   type RelationPublicationAttempt,
   type RepairProjectedRelation,
 } from '../../src/semantic/relation-publication.ts';
@@ -44,7 +40,6 @@ import { readContextDefaultsSnapshot } from '../../src/semantic/context.ts';
 import { pendingRelationRanges, settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { prepareRecordPurgeAuthority } from '../../src/semantic/record-purge-authority.ts';
-import { readSemanticRecordSourceSet } from '../../src/semantic/record-source-set.ts';
 import { readCandidateDisclosure } from '../../src/semantic/disclosure.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 import { signedLinkBirth } from './support/signed-link-birth.ts';
@@ -690,8 +685,27 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       },
     );
   }
+  // Sparse recovery still applies if a withdrawal has no proof in the current
+  // epoch. Exercise a native deletion with a stale proof, leaving ordinary
+  // committed withdrawals to supersede a pending projection immediately.
+  async function withdrawWithStaleProof(path: string) {
+    await f.admin.query(`
+      CREATE FUNCTION public.stale_deletion_epoch() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN NEW.epoch := NEW.epoch + 1; RETURN NEW; END $$;
+      CREATE TRIGGER stale_deletion_epoch BEFORE INSERT ON semantic.record_retention_commit
+        FOR EACH ROW EXECUTE FUNCTION public.stale_deletion_epoch();
+    `);
+    try {
+      await request('DELETE', path);
+    } finally {
+      await f.admin.query(`
+        DROP TRIGGER stale_deletion_epoch ON semantic.record_retention_commit;
+        DROP FUNCTION public.stale_deletion_epoch();
+      `);
+    }
+  }
   // A retained plan cannot deliver positive membership while the native Source is withheld.
-  await request('DELETE', `${candidatePath}/${original}`);
+  await withdrawWithStaleProof(`${candidatePath}/${original}`);
   expect(await retried.run(partition)).toEqual({ status: 'busy' });
   expect(await blockedHomes()).toEqual(new Set([partition]));
   await expectParkedOnRestart();
@@ -901,7 +915,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     ).rows[0]!;
   expect(await historicalMembers()).toEqual({ present: 36, inactive: 35 });
 
-  await request('DELETE', `${candidatePath}/${original}`);
+  await withdrawWithStaleProof(`${candidatePath}/${original}`);
   const sourceStates = async () =>
     new Map(
       (await readRelationPublicationSources(f.pool, withdrawalSource, [original, replacement])).map(
@@ -994,7 +1008,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     ).rows;
   const deferredOutward = await deferredCopies();
   expect(deferredOutward.map(({ side }) => side)).toEqual(['out']);
-  await request('DELETE', `/v1/subjects/${deferredHolder}/candidates/${deferredSlot.second}`);
+  await withdrawWithStaleProof(`/v1/subjects/${deferredHolder}/candidates/${deferredSlot.second}`);
   const independentSession = await independentSlot.update();
   expect(independentSession).toBeString();
   const independentOrigin = await latestOrigin();
@@ -1330,105 +1344,12 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       )
     ).rows;
   expect(await survivorCopy()).toEqual([]);
-  f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
-  const retention = f.retention();
-  for (let page = 0; (await sourceStates()).get(original) !== 'withdrawn' && page < 16; page++)
-    await retention.step({ partition, limit: 2, key: randomUUID() });
-  const withdrawn = await sourceStates();
-  expect(withdrawn.get(original)).toBe('withdrawn');
-  expect(withdrawn.get(replacement)).toBe('available');
+  await request('POST', `${candidatePath}/${original}:restoreDeleted`, {});
+  expect((await sourceStates()).get(original)).toBe('available');
+  expect((await sourceStates()).get(replacement)).toBe('available');
   expect(await blockedHomes()).toEqual(new Set());
-  await minimizeRelationPayloads(withdrawalOrigin);
-  await expect(applyRelationProjection(f.pool, repairEnvelope(true), attempt)).rejects.toBeInstanceOf(
-    RelationPublicationSourceUnavailableError,
-  );
-  expect(await suppressedMirrors(original)).toEqual(['out']);
-
-  async function memberRows(candidate: string) {
-    const { rows } = await f.admin.query<{ side: string; context: string; present: boolean }>(
-      `SELECT 'out' AS side, context_id::text AS context, present FROM semantic.outbound_link
-       WHERE route=$1 AND subject_id=$2 AND statement_id=$3
-       UNION ALL SELECT 'in', context_id::text, present FROM semantic.inbound_link
-       WHERE route=$4 AND subject_id=$5 AND source_subject_id=$2 AND statement_id=$3 ORDER BY side, context`,
-      [route, subject, candidate, routeOf(target), target],
-    );
-    return rows;
-  }
-  expect(await memberRows(original)).toEqual(
-    expect.arrayContaining([
-      { side: 'in', context: GLOBAL_CONTEXT, present: true },
-      { side: 'out', context: suppressed.id, present: true },
-    ]),
-  );
-  const readReceipts = async () =>
-    (
-      await f.admin.query<{ receiver_partition: number; through_key: string; inbound: boolean; native: boolean }>(
-        `SELECT receipt.receiver_partition, receipt.through_key::text, receipt.inbound,
-           committed.transaction_id IS NOT NULL AS native
-         FROM semantic.relation_publication_withdrawal_receipt receipt
-         LEFT JOIN semantic.erasure_source_commit committed ON (committed.partition_no, committed.epoch,
-           committed.position, committed.transaction_id) = (receipt.receiver_partition, receipt.receiver_epoch,
-           receipt.receiver_position, receipt.receiver_transaction_id)
-         WHERE (receipt.partition_no,receipt.origin_epoch,receipt.origin_position,receipt.candidate_id)=($1,$2,$3,$4)
-         ORDER BY receipt.inbound, receipt.through_key, receipt.through_route, receipt.delivery_no`,
-        [partition, withdrawalOrigin.epoch, withdrawalOrigin.position.toString(), original],
-      )
-    ).rows;
-  await retried.run(partition);
-  await retried.run(partition);
-  const frozenWithdrawal = (await readRelationPublication(f.admin, withdrawalOrigin))!.withdrawal;
-  expect(frozenWithdrawal).toMatchObject({ candidate: original, page: { next: 0 } });
-  const lostAck = new Error('Interrupted after the receiving withdrawal commit');
-  await expect(
-    withQueryAccounting(
-      {
-        connection: (dispatch) => dispatch(),
-        query(sql, _operands, dispatch) {
-          if (sql.includes('INSERT INTO semantic.relation_publication_withdrawal_receipt')) throw lostAck;
-          return dispatch();
-        },
-      },
-      () => retried.run(partition),
-    ),
-  ).rejects.toBe(lostAck);
-  expect(await readReceipts()).toEqual([]);
-  expect(await readRelationPublication(f.admin, withdrawalOrigin)).toMatchObject({
-    phase: 'projected',
-    withdrawal: frozenWithdrawal,
-    repair_page: withdrawalWork.repair_page,
-  });
-  expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
-  const withdrawalRestart = linkProjection(f.pool, repair);
-  await withdrawalRestart.run(partition);
-  const firstReceipt = await readReceipts();
-  expect(firstReceipt).toHaveLength(1);
-  expect(firstReceipt[0]!.native).toBe(true);
-  await advanceUntil(withdrawalRestart, 'complete', withdrawalOrigin);
-  const receipts = await readReceipts();
-  expect(receipts.every(({ native }) => native)).toBe(true);
-  expect(new Set(receipts.map(({ receiver_partition }) => receiver_partition))).toEqual(
-    new Set([partition, partitionOf(routeOf(target)!), partitionOf(routeOf(former)!)]),
-  );
-  expect(new Set(receipts.filter(({ inbound }) => inbound).map(({ through_key }) => through_key)).size).toBe(2);
-  expect(await readRelationPublication(f.admin, withdrawalOrigin)).toMatchObject({
-    withdrawal: null,
-    withdrawn_candidates: [original],
-    repair_exhausted: true,
-    origin_input: null,
-  });
+  await advanceUntil(retried, 'complete', withdrawalOrigin);
   expect(await checkpoint()).toBe(withdrawalOrigin.position);
-  expect(await globalMembership()).toEqual([]);
-  expect(await memberRows(original)).toEqual([]);
-  expect(await historicalMembers()).toEqual({ present: 0, inactive: 0 });
-  expect(
-    (
-      await f.admin.query(
-        `SELECT FROM semantic.relation_publication_scan_subject
-         WHERE (partition_no, origin_epoch, origin_position) = ($1,$2,$3)`,
-        scanInput,
-      )
-    ).rowCount,
-  ).toBe(0);
   await f.caughtUp(subject);
   expect(await readOrdinaryReceipts()).toEqual([]);
   expect(await readOrdinaryReceipts(restorePosition)).toEqual([]);
@@ -1455,115 +1376,42 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(restoredCopies.rows[1]).toEqual({ side: 'out', transaction_id: restoredOutward!.receiver_transaction_id });
   expect(await readRelationPublication(f.admin, dependentOrigin)).toMatchObject({ phase: 'complete' });
   expect(await checkpoint()).toBeGreaterThanOrEqual(independentOrigin.position);
-  await applyRelationProjection(f.pool, repairEnvelope(false));
-  await applyRelationProjection(f.pool, [historicalCopy]);
-  const replayed = await f.admin.query<{ copies: number }>(
-    `SELECT ((SELECT count(*) FROM semantic.outbound_link WHERE subject_id=$1 AND statement_id=$2)
-          + (SELECT count(*) FROM semantic.inbound_link WHERE source_subject_id=$1 AND statement_id=$2))::integer AS copies`,
-    [subject, original],
-  );
-  expect(replayed.rows[0]!.copies).toBe(0);
-  const oldCount = await f.admin.query<{ value: string }>(
-    `SELECT value::text FROM semantic.inbound_link_count
-     WHERE route=$1 AND subject_id=$2 AND property=$3 AND filter_value='00000000-0000-0000-0000-000000000000'`,
-    [routeOf(former), former, property],
-  );
-  expect(oldCount.rows).toEqual([{ value: '0' }]);
-  expect(await memberRows(replacement)).toEqual(
-    expect.arrayContaining([
-      { side: 'in', context: overridden.id, present: true },
-      { side: 'out', context: overridden.id, present: true },
-    ]),
-  );
-
-  const compactSnapshot = await f.admin.connect();
-  try {
-    await compactSnapshot.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-    await compactSnapshot.query('SELECT count(*) FROM semantic.candidate WHERE route=$1 AND subject_id=$2', [
-      route,
-      subject,
-    ]);
-    const expandedLater = await propose('https://example.test/expanded-after-copy-snapshot');
-    expect(
-      (
-        await compactSnapshot.query(
-          'SELECT count(*)::integer AS copies FROM semantic.candidate WHERE route=$1 AND subject_id=$2 AND candidate_id=$3',
-          [route, subject, expandedLater],
-        )
-      ).rows[0]!.copies,
-    ).toBe(0);
-    await request('DELETE', `${candidatePath}/${expandedLater}`);
-    f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
-    const expandedState = async () =>
-      (await readRelationPublicationSources(f.pool, withdrawalSource, [expandedLater]))[0]?.state;
-    for (let page = 0; (await expandedState()) !== 'withdrawn' && page < 16; page++)
-      await retention.step({ partition, limit: 2, key: randomUUID() });
-    expect(await expandedState()).toBe('withdrawn');
-    await expect(
-      compactSnapshot.query('SELECT semantic.relation_source_copy_allowed($1,$2)', [subject, expandedLater]),
-    ).rejects.toMatchObject({ code: '40001' });
-  } finally {
-    await compactSnapshot.query('ROLLBACK');
-    compactSnapshot.release();
-  }
-
+  const retainedCandidate = await propose('https://example.test/retained-after-expiry');
+  await request('DELETE', `${candidatePath}/${retainedCandidate}`);
+  const pendingProjection = async () =>
+    (
+      await readRelationPublicationSources(f.pool, withdrawalSource, [retainedCandidate], {
+        revision: withdrawalSource.revision,
+        restoreSecurity: null,
+      })
+    )[0];
+  expect(await pendingProjection()).toMatchObject({ state: 'withheld', retained: true, superseded: true });
+  f.setNow(new Date(f.clock().getTime() + 31 * 86_400_000));
+  expect(await pendingProjection()).toMatchObject({ state: 'withheld', retained: true, superseded: true });
+  expect((await readRelationPublicationSources(f.pool, withdrawalSource, [retainedCandidate]))[0]).toMatchObject({
+    state: 'withheld',
+    retained: true,
+    superseded: false,
+  });
   const [deletion] = (
     await f.admin.query<{ revision: number; deletion_generation: string }>(
       'SELECT revision,deletion_generation FROM semantic.record_lifecycle WHERE route=$1 AND subject_id=$2 AND candidate_id=$3',
-      [route, subject, original],
+      [route, subject, retainedCandidate],
     )
   ).rows;
-  const deps = { pool: f.pool, clock: f.clock };
-  const historyContext = { deadline: Date.now() + 30_000 };
-  const authority = await prepareRecordPurgeAuthority(
-    deps,
-    {
-      subjectId: subject,
-      candidateId: original,
-      revision: deletion!.revision,
-      documentId: null,
-      deletionGeneration: deletion!.deletion_generation,
-    },
-    historyContext,
-  );
-  expect(authority).not.toBeNull();
-  const history = await prepareRecordHistoryPurge(deps, authority!, historyContext);
-  expect(history).not.toBeNull();
-  const [nativeSet] = (
-    await f.admin.query<{ incarnation: string }>(
-      'SELECT incarnation FROM semantic.record_source_set WHERE partition_no=$1 AND transaction_id=$2',
-      [partition, laterOrigin.id],
-    )
-  ).rows;
-  const sourceSet = await readSemanticRecordSourceSet(
-    deps,
-    {
-      partition,
-      transactionId: laterOrigin.id,
-      incarnation: nativeSet!.incarnation,
-    },
-    historyContext,
-  );
-  expect(sourceSet).not.toBeNull();
-  const encoded = Buffer.from(encodeLocator(laterLocator));
-  const minimizeLaterLink = (set = sourceSet!) =>
-    runCommand(f.pool, { maintenance: true, partition, clock: f.clock }, async (tx) =>
-      noEffect(
-        await minimizeHistoryOutbox(
-          tx,
-          { partition_no: partition, authority: authority!, sourceSet: set },
-          encoded,
-        ),
-      ),
-    );
-  let gap: string | null = 'record-source-stale';
-  for (let page = 0; page < 16 && gap === 'record-source-stale'; page++) {
-    await minimizeRecordHistoryPurge(deps, history!, historyContext);
-    gap = (await minimizeLaterLink()).value;
-  }
-  expect(gap).toBe('outbox-effects-not-dispatched');
-  const stale = { ...sourceSet!, locator: { ...sourceSet!.locator, incarnation: randomUUID() } };
-  expect((await minimizeLaterLink(stale)).value).toBe('record-source-stale');
+  expect(
+    await prepareRecordPurgeAuthority(
+      { pool: f.pool, clock: f.clock },
+      {
+        subjectId: subject,
+        candidateId: retainedCandidate,
+        revision: deletion!.revision,
+        documentId: null,
+        deletionGeneration: deletion!.deletion_generation,
+      },
+      { deadline: Date.now() + 30_000 },
+    ),
+  ).toBeNull();
   const originalLink = (await readCommittedProjectionEnvelope(f.admin, laterOrigin, 64, 'projector'))!.events[
     laterLocator.eventSeq
   ]!;
@@ -1589,14 +1437,13 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   await launchWork({ databaseUrl: process.env.DATABASE_URL! });
   try {
     const deadline = Date.now() + 15_000;
-    while (gap !== null && Date.now() < deadline) {
+    while (!(await observeSemanticLinkOutboxReadiness(f.pool, laterLocator)).ready && Date.now() < deadline) {
       await relay.run(partition).catch((error: unknown) => {
         if (error !== lostEnqueueReply) throw error;
       });
-      gap = (await minimizeLaterLink()).value;
-      if (gap !== null) await Bun.sleep(25);
+      await Bun.sleep(25);
     }
-    expect(gap).toBeNull();
+    expect((await observeSemanticLinkOutboxReadiness(f.pool, laterLocator)).ready).toBe(true);
     expect(enqueueInterrupted).toBe(true);
     const inputs = await f.admin.query<{ consumer: string; coordinate_only: boolean; input: string }>(
       `SELECT receipt.consumer,receipt.coordinate_only,workflow.inputs AS input
@@ -1632,8 +1479,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
           [partition, laterOrigin.position.toString(), laterLocator.eventSeq],
         )
       ).rows,
-    ).toEqual([{ payload_state: 'minimized', subject: null, data: {} }]);
-    expect((await minimizeLaterLink()).value).toBeNull();
+    ).toEqual([expect.objectContaining({ payload_state: 'present', data: originalLink.data })]);
   } finally {
     await shutdownWork();
   }

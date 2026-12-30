@@ -161,7 +161,7 @@ export function videoExample({
   rejected.title = lastSubmission.title;
   rejected.review = 'rejected';
   rejected.reason = 'The soundtrack licence needs confirmation.';
-  rejected.actions = ['appeal', 'erase'];
+  rejected.actions = ['appeal', 'trash'];
   transfer.state = 'uploading';
   transfer.confirmedParts = 22;
   transfer.verifiedParts = 0;
@@ -285,7 +285,10 @@ export function videoExample({
       if (get(id).state === 'draft') changes.actions = ['start', 'edit', 'cancel'];
       return update(id, changes);
     },
-    cancel: async ({ id }) => update(id, { actions: [], state: 'cancelled' }),
+    cancel: async ({ id, revision }) => {
+      drafts.delete(id);
+      return { id, revision: revision + 1, state: 'trashed' };
+    },
     review: async ({ id, revision, digest, reason, decision }, options) => {
       const key = options?.idempotencyKey;
       if (key && receipts.has(key)) return receipts.get(key)!;
@@ -391,10 +394,10 @@ export function videoExample({
       if (get(id).revision !== revision || get(id).state !== 'uploading') changed();
       return transferReply(update(id, { state: 'verifying', counts, actions: [] }));
     },
-    erase: async ({ id, revision }) => {
+    trash: async ({ id, revision }) => {
       drafts.delete(id);
       inventory.delete(id);
-      return { id, revision: revision + 1, state: 'erased' };
+      return { id, revision: revision + 1, state: 'trashed' };
     },
     preview: unavailable,
     reserve: unavailable,

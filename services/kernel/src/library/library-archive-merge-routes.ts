@@ -486,18 +486,18 @@ export function libraryArchiveMergeRoutes(
       },
     )
     .post(
-      '/v1/libraryArchiveMerges/:id/prune',
+      '/v1/libraryArchiveMerges/:id/trash',
       {
         params: t.Object({ id }, closed),
         response: {
-          200: t.Object({ uploadId: id, removed: t.Integer({ minimum: 0 }), complete: t.Boolean() }, closed),
+          200: t.Object({ uploadId: id, trashed: t.Literal(true) }, closed),
           ...failures(),
         },
-        detail: detail('library_archive_merge.prune', 'library_entry:update', true),
+        detail: detail('library_archive_merge.trash', 'library_entry:update', true),
       },
       async ({ actor, params, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
-        return admission.run('normal', job, () => service().prune(actor, params.id, job.signal));
+        return admission.run('normal', job, () => service().trash(actor, params.id, job.signal));
       },
     );
 }

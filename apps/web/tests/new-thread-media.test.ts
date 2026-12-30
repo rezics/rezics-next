@@ -19,7 +19,7 @@ const scopes = [
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
 ];
 
 // A 1×1 PNG. The reply records this file's natural width and height.

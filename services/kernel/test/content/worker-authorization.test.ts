@@ -124,7 +124,7 @@ test('default Content restores through the same canonical reader and observes cu
   try {
     await registerContent.register(f.context);
     const options = f.factory.mock.calls[0]![0];
-    let scopes = ['post:erase'];
+    let scopes = ['post:delete'];
     f.fetch.mockImplementation(
       Object.assign(
         async (target: RequestInfo | URL, init?: RequestInit) => {
@@ -138,7 +138,7 @@ test('default Content restores through the same canonical reader and observes cu
       ),
     );
     const input = { actorAccountId: 'author', clientId: 'client', deadline: Date.now() + 1000 };
-    expect((await options.readConsent(input))?.scopes).toEqual(['post:erase']);
+    expect((await options.readConsent(input))?.scopes).toEqual(['post:delete']);
     scopes = [];
     expect((await options.readConsent(input))?.scopes).toEqual([]);
     expect(options.readConsent).toBe(f.context.getAuthorization().readConsent);

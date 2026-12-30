@@ -228,7 +228,7 @@ test('tag pages preserve maximum admitted text, reject negative targets and boun
   const unchanged = await review(r, [{ index: 0, target: { labelId: accepted.outcomes[0].label.id } }]);
   expect((await apply(r.id, unchanged.token)).outcomes[0].status).toBe('unchanged');
 }, 180000);
-test('partial interruption, cancel and source removal retain accepted native facts and remove new review evidence', async () => {
+test('partial interruption, cancellation and withdrawal keep native facts and the original label review', async () => {
   const r = await retained(['first', 'second']);
   const v = await review(r, [
     { index: 0, target: { name: randomUUID() } },
@@ -254,7 +254,7 @@ test('partial interruption, cancel and source removal retain accepted native fac
   expect((await send(`/${r.id}:applyLabels`, { ordinal: 0, reviewToken: v.token })).status).toBe(409);
   expect(
     (await f.pool.query('SELECT labels FROM library.bangumi_upload_row WHERE upload_id=$1', [r.id])).rows[0].labels,
-  ).toBeNull();
+  ).toMatchObject({ review: { token: v.token } });
   expect((await assignments().listAssignments(f.owner.actor, { subjectId: r.subject })).assignments).toHaveLength(1);
   expect((await f.send('owner', 'DELETE', `${base}/${r.id}`)).status).toBe(200);
   expect((await send(`/${r.id}/rows/0/tags`)).status).toBe(404);

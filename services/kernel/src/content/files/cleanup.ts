@@ -5,7 +5,7 @@ import due from './due.sql';
 import dispose from './dispose.sql';
 import homes from './due-homes.sql';
 
-type Candidate = { id: string; route: number; version: boolean };
+type Candidate = { id: string; route: number };
 
 export async function maintainDrive(
   { pool, clock }: { pool: Pool; clock: () => Date },

@@ -165,13 +165,6 @@ CREATE INDEX zone_owner_keys ON zones.zone USING btree (route, owner_id, state, 
 
 
 --
--- Name: zone_record_retention_due; Type: INDEX; Schema: zones; Owner: -
---
-
-CREATE INDEX zone_record_retention_due ON zones.zone USING btree (route, zone_id) WHERE (state = 'deleted'::text);
-
-
---
 -- Name: zone zone_erasure_capture; Type: TRIGGER; Schema: zones; Owner: -
 --
 
@@ -211,13 +204,6 @@ CREATE TRIGGER zone_record_purge_generation BEFORE UPDATE ON zones.zone FOR EACH
 --
 
 CREATE CONSTRAINT TRIGGER zone_record_purge_writer AFTER INSERT OR UPDATE ON zones.zone DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.record_purge_resource_writer();
-
-
---
--- Name: zone zone_record_retention; Type: TRIGGER; Schema: zones; Owner: -
---
-
-CREATE TRIGGER zone_record_retention AFTER INSERT OR UPDATE OF state, deleted_at ON zones.zone FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_retention();
 
 
 --

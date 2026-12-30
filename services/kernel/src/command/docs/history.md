@@ -13,9 +13,9 @@ proof. Scope validation caps the whole production unit at 64 distinct accounts, 
 64 KiB per copied payload. No JSON search or account-looking string inference occurs. A registered producer without
 its declaration or verified identity evidence fails closed. HTTP input cannot provide either declaration or proof.
 
-`access.account.preferences` has permanent command-kind ID 1. The mechanical
-`library.entry.retention.purge` receipt has ID 2, with its original account episode principal and subject,
-normalized deletion key and original native deadline digest. It synthesizes no active Actor.
+`access.account.preferences` has permanent command-kind ID 1. ID 2 stays reserved for historical
+`library.entry.retention.purge` receipts. No ordinary command or worker issues this operation.
+`access.trash.change` uses ID 6112 for the minimal owner response and change event.
 `registerCommandHistoryKind` binds other permanent owner IDs (at least 1000) before composition.
 IDs never follow runtime registration order. Receipt locators encode the actual persisted `rk1` version/token:
 `(partition, principal kind/id, command-kind ID, key version, HMAC token)`. Version zero retains its exact native

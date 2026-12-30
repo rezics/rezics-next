@@ -15,7 +15,7 @@ Labels are owner vocabulary. A definition is private to one account and has an o
 name, an immutable owner scope, a monotonically increasing revision, and a live or deleted state. Every native key
 includes the owner partition and `labelId`; a label ID has no global lookup meaning. The same byte ID in two owner
 partitions identifies two different labels. Rename preserves ID and assignments. Delete soft-deletes that ID;
-recreating the same name creates a new ID. Owner undo within 30 days restores the historic identity under current CAS
+recreating the same name creates a new ID. Owner Undo during the [Trash window](lifecycle.md) restores the historic identity under current CAS
 and live-name uniqueness checks; a conflicting recreated name must be resolved before restore.
 
 Normalize a submitted name by Unicode NFC, trimming leading and trailing Unicode whitespace, and replacing every
@@ -53,16 +53,14 @@ If necessary, reclaim ONE deleted-parent reservation: atomically soft-delete tha
 remaining window, without renewing undo. All 32 live parents means `409 library_label_capacity`. Reads never reclaim, repair,
 stamp expiry or enqueue work. Retry snapshot/unique races through the whole native command, not aborted SQL.
 
-Definition undo within 720 hours restores metadata and ONLY unchanged, independently live reservations. Reclaimed
+Definition Undo during the current Trash window restores metadata and ONLY unchanged, independently live reservations. Reclaimed
 or individually unassigned children never auto-revive; explicit child undo/reassign reacquires capacity and conflicts
 when full. Individual unassign clears its reservation and starts its own 720-hour window. Inactive retained bytes
 use no capacity or disclosure. This defines “only still-valid assignments”, not historical-graph restoration.
 
-**DECIDED identity:** the assignment row is its own finite CAS head. Reassign while retained preserves its opaque ID
-with a newer revision; after WHOLE purge a fresh same-tuple assignment receives a fresh native opaque ID and initial
-revision 1. Every destructive unassign/undo binds `assignmentId`, `expectedRevision` AND owner/subject/label tuple.
-Late purge binds ID/revision/deletedAt and cannot erase a newer episode or incarnation. No eternal private head,
-account/global revision allocator or assignment archive; integer revision exhaustion fails closed.
+The assignment row is its own CAS head. Reassigning preserves its opaque ID with a
+newer revision. Each unassign or Undo binds `assignmentId`, `expectedRevision` and
+the owner, Subject and label tuple. Revision exhaustion fails closed.
 
 ## Private wish list
 
@@ -336,26 +334,19 @@ generic source, and prevents future writes or dynamic-query use. It does not syn
 assignment rows. Recreating the same name makes a new ID; cleanup for the old ID cannot match or
 delete the new label's assignments.
 
-Individual unassign schedules automatic bounded purge at its own 720-hour deadline.
-For a label deleted by its owner, automatic physical assignment purge begins only after the 720-hour undo window,
-through shared bounded durable cleanup, without a later owner request. Before that deadline, an admitted assignment may reclaim one inactive reservation
-by soft-deleting its child as specified above; this neither purges payload nor renews undo. Purge pages the owner/label/subject assignment index in keyset order, processing no more
-than 100 candidates per page with `O(P)` memory and `O(N)` total work. Page effects, checkpoint, terminal fence, and
-replay receipt commit together. A crash or lost acknowledgement may replay a page without deleting later rows or
-reversing a tombstone. No library-local orchestrator, mass cascade, unbounded trigger, or cleanup path outside the
-shared protocol is added. Terminal account deletion fences reads, mutations, receipt lookup, and cleanup publication;
-late work cannot recreate the owner partition.
+Each definition deletion registers one private [Trash ticket](lifecycle.md).
+An owner can restore the definition during that window. Clearing the ticket or
+reaching its exclusive deadline ends access while retaining the name, identity and
+assignment history. The same rule applies to direct label Undo. A staff return
+opens a fresh owner window and leaves the definition inactive.
 
-Account deletion is terminal at fresh authentication plus typed confirmation time `T`. Only `account-tombstoned.v1`
-exists; there is no account restore, scheduled/cancelled event, account-deletion state port, or account-generation
-counter. It fences later owner reads and writes and starts a separate bounded durable purge immediately. Whole label and
-assignment facts are personal, so their payload and skeleton are erased as that work settles. Legal-hold integration
-is deferred from first scope; no new hold/custody engine is required. The handoff is durable and does not wait for projection consumers; the delete response may precede
-physical purge completion. Ordinary label deletion still permits owner undo within 30 days. Restore uses current
-`deleted_at`/`purge_after`/CAS and the historic
-fact; labels carry no profile pin. Individual-record early purge needs separate platform permission; business transitions never establish undo authority or
-purge timing. Takedown withholds the least affected field/record and never schedules purge solely for the notice;
-a legal-order purge is a separate platform-authorized operation.
+Unassigning a relation releases its slot. Undo still uses the independent
+assignment revision and original deadline. Neither deadline causes physical
+cleanup. Reclaiming an inactive slot can change the child reservation without
+restoring any parent or exposing a hidden fact. Terminal account erasure fences
+reads, mutations and receipt lookup immediately and drains child rows before
+definitions under the account participant. Takedowns withhold affected disclosure
+independently of record recovery.
 
 **DECIDED retention:** only Collections active and PUBLIC at `T` survive. A public dynamic Collection retains its last
 completely published generation. That read-only, de-identified output keeps current viewer-native subject access.
@@ -366,7 +357,7 @@ Only already-published subject IDs survive; label names, assignments and other p
 
 Acceptance growth traces add unrelated labels and assignments at three increasing scales. They measure real native
 rows and statements for assignment, rename, and logical delete; unrelated owner data may add only fixed or logarithmic
-index work. Deep catalogue and assignment cursors remain within the 100-candidate page limit. Paged deletion traces
+index work. Deep catalogue and assignment cursors remain within the 100-candidate page limit. Paged terminal deletion traces
 cover committed-page crash, replay, concurrent same-name recreation, and the account-deletion barrier. The tests use actual native plans, never estimated cost or a policy map.
 
 Subject-source acceptance additionally grows inactive history on the SAME subject at 64/512/4096 rows, including
@@ -387,11 +378,9 @@ result. That fence, producer hooks and source-completeness cutover remain missin
 Public follow-count coverage of current account eligibility remains a separate gap; this private fact-source fence
 does not supply it.
 
-Native delete/restore/reclaim/purge order is account barrier, sorted transaction advisory subject guards, sorted
-parent FOR SHARE locks, exact assignment CAS, source fence, shared receipt/outbox/checkpoint. Header-only commands
-never acquire subject guards after parent locks. Purge selects bounded raw keys first, rechecks current episode,
-authoritative time under those locks, and commits effects/checkpoint/next intent together. Child exhaustion precedes
-parent purge. No local timer.
+Native delete, restore and reclaim use the account barrier, sorted transaction advisory
+Subject guards, sorted parent FOR SHARE locks, exact assignment CAS, source fence and
+shared receipt/outbox. Header commands never acquire Subject guards after parent locks.
 
 Fresh-key duplicate assignment requires an idempotent minimal receipt with NO domain fact event or source-fence
 write. The shared `noEffect(value)` export now exists in `services/kernel/src/command/command.ts`, with
@@ -399,8 +388,8 @@ write. The shared `noEffect(value)` export now exists in `services/kernel/src/co
 results still fail. The later assignment writer must use this existing command capability without domain writes
 or registered work. A new-key duplicate commits a minimal receipt with ZERO domain events, outbox,
 write basis or position advance; ordinary finalize/current authorization still run. Do not bypass the command,
-skip its receipt, or mint a fixture/no-op domain event. Runnable bounded purge and cleanup of owned private
-receipt/outbox/workflow payload remain integration work; no label-local engine or invented shared custody port.
+skip its receipt or mint a fixture domain event. Shared private receipts, outbox
+and workflow payloads remain under their store owners.
 
 ## Profile boundary and source completeness
 

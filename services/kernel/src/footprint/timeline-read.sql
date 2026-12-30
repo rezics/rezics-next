@@ -9,4 +9,5 @@ SELECT entry.id, entry.target_id, entry.device_id, entry.software_id, entry.plat
     ORDER BY sort_at DESC,id DESC LIMIT $8
   ) page
   JOIN footprint.entry entry USING (route, account_id, id)
+  WHERE entry.deletion_id IS NULL
   ORDER BY page.sort_at DESC,page.id DESC;

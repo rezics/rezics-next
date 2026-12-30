@@ -8,7 +8,11 @@ test('check-ins use the reader’s local today and retain the original receipt a
   const now = new Date();
   now.setUTCHours(0, 30, 0, 0);
   const date = (daysAgo: number) => new Date(now.getTime() - daysAgo * 86_400_000).toISOString().slice(0, 10);
-  const native = await createProfileEntryFixture({ clock: () => now, projectLinks: false });
+  const native = await createProfileEntryFixture({
+    clock: () => now,
+    projectLinks: false,
+    ownerScopes: ['account:read', 'account:update'],
+  });
   try {
     expect((await native.send('steward', 'POST', '/v1/platform/exposure/reading_progress:open')).status).toBe(200);
     const page = async (as = 'owner'): Promise<ReadingDayPage> => {
@@ -57,6 +61,21 @@ test('check-ins use the reader’s local today and retain the original receipt a
         { day: date(1), kind: 'checkin', revision: previous.revision },
       ],
     });
+    const trash = '/v1/accounts/' + native.owner.actor.accountId + '/trash';
+    const response = await native.send('owner', 'GET', trash);
+    expect(response.status).toBe(200);
+    const tickets = (await response.json()).items;
+    expect(tickets).toEqual([expect.objectContaining({ kind: 'library_reading_day' })]);
+    const ticket = trash + '/' + tickets[0].ticket;
+    expect((await native.send('owner', 'POST', ticket + '/restore')).status).toBe(409);
+    expect(await (await native.send('owner', 'GET', ticket)).json()).toEqual({ title: date(2) });
+    expect(await page()).toEqual(current);
+    await change({ ...remove, revision: replacement.revision });
+    expect((await native.send('owner', 'POST', ticket + '/restore')).status).toBe(200);
+    const recovered = (await page()).rows[0]!;
+    expect(recovered.day).toBe(date(2));
+    expect(recovered.revision).not.toBe(replacement.revision);
+    expect(recovered.revision).not.toBe(moved.revision);
     expect((await page('other')).rows).toEqual([]);
     const viewer = await native.identity(['progress_session:list']);
     expect((await page(viewer.bearer)).canEdit).toBe(false);

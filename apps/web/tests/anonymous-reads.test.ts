@@ -202,7 +202,7 @@ function site(): Promise<string> {
           WEBSITE_CLIENT_ID: 'rezics-anonymous-reads',
           WEBSITE_CLIENT_KEY: JSON.stringify({ kty: 'EC', crv: 'P-256', d: 'fixture', kid: 'anonymous-reads' }),
           API_RESOURCE: 'https://api.rezics.test',
-          WEBSITE_SCOPES: 'media:create media:read media:complete media:erase',
+          WEBSITE_SCOPES: 'media:create media:read media:complete media:delete',
         },
         warmUpPaths: [],
       });

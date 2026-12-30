@@ -120,7 +120,7 @@ export function Reading({ read }: { read: Pick<ReturnType<typeof useRead>, 'load
   );
 }
 
-type Receipt = VideoSubmission | VideoResponse['erase'] | VideoResponse['restrict'];
+type Receipt = VideoSubmission | VideoResponse['trash'] | VideoResponse['restrict'];
 type Intent = {
   write: (options: VideoCallOptions) => Promise<Receipt>;
   applied?: (record: VideoSubmission) => void;

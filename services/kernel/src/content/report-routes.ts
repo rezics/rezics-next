@@ -20,6 +20,7 @@ import { dismissReport, ReportResolvedError, withdrawReport } from './report-out
 import { createReporterHistory, ReporterHistoryChangedError, ReporterHistoryCursorError } from './reporter-history.ts';
 import { ReporterHistoryPageSchema, ReporterHistoryQuerySchema } from './reporter-history-schemas.ts';
 import { parseReportBody, reportRequestContext, requireReportInspection } from './report-admission.ts';
+import { inspectOriginal } from './report-restricted-original.ts';
 import { readReportInspection } from './report-inspection.ts';
 import {
   createReport,
@@ -142,6 +143,47 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
               );
               session.record(anchor);
               return page;
+            }),
+          true,
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/reports/:id', 'inspectRestricted'),
+      {
+        params,
+        body: strictContentSchema(t.Object({}, { additionalProperties: false })),
+        response: {
+          200: withHeaders(
+            t.Object(
+              { reportId: t.String(), revisionId: t.String(), text: t.String() },
+              { additionalProperties: false },
+            ),
+            privateHeaders(),
+          ),
+          ...writeFailures(),
+        },
+        detail: {
+          operationId: 'report.inspect_restricted',
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          'x-exposure': 'public',
+          'x-action': 'moderation:inspect_restricted',
+          'x-authority-resource-types': ['semantic.context'],
+          'x-authority-resource-id': GLOBAL_CONTEXT,
+          'x-private-response': true,
+          description: 'Audit one staff inspection of the retained revision named by this moderation case.',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        existingId(id);
+        return reportOperation(
+          () =>
+            admission.run('normal', job, async () => {
+              const outcome = await inspectOriginal(dependencies, id, { actor, deadline: job.deadline });
+              session.record(outcome);
+              return outcome.value;
             }),
           true,
         );

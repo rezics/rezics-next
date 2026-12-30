@@ -119,7 +119,7 @@ function guest(source: GamebookSource, storage: StoragePort | undefined, key: st
         input.expectedRevision !== revision ||
         input.generation ||
         input.change.kind === 'import' ||
-        input.change.kind === 'erase'
+        input.change.kind === 'trash'
       )
         throw new ReaderFailure('conflict');
       const { visits, ...head } = route;

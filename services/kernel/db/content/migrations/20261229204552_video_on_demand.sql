@@ -2,6 +2,7 @@
 -- A private submission is also the immutable storage namespace for one encode.
 -- Rights, catalogue selection and byte identity are frozen when the owner seals it.
 CREATE TABLE content.video_submission (
+  deleted_at timestamptz,
   id uuid PRIMARY KEY,
   route integer NOT NULL CHECK (route = get_byte(uuid_send(id),10)*256 + get_byte(uuid_send(id),11)),
   owner_id uuid,
@@ -11,7 +12,7 @@ CREATE TABLE content.video_submission (
   timeline_id uuid NOT NULL,
   draft jsonb NOT NULL,
   revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
-  state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','uploading','verifying','failed','ready','cancelled','erased')),
+  state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','uploading','verifying','failed','ready','erased')),
   review text NOT NULL DEFAULT 'pending' CHECK (review IN ('pending','approved','rejected','appealed')),
   reviewed_by uuid,
   reviewed_at timestamptz,
@@ -35,14 +36,14 @@ CREATE TABLE content.video_submission (
   CHECK (review <> 'approved' OR (state = 'ready' AND reviewed_at IS NOT NULL)),
   CHECK ((state IN ('draft','uploading')) = (expires_at IS NOT NULL))
 );
-CREATE INDEX video_submission_mine ON content.video_submission (owner_id, id DESC) WHERE state<>'erased';
-CREATE INDEX video_submission_mine_work ON content.video_submission (owner_id, subject_id, id DESC) WHERE state<>'erased';
+CREATE INDEX video_submission_mine ON content.video_submission (owner_id, id DESC) WHERE deleted_at IS NULL AND state<>'erased';
+CREATE INDEX video_submission_mine_work ON content.video_submission (owner_id, subject_id, id DESC) WHERE deleted_at IS NULL AND state<>'erased';
 CREATE INDEX video_submission_subject ON content.video_submission (subject_id, id DESC);
-CREATE INDEX video_submission_inflight ON content.video_submission (owner_id, id) WHERE state IN ('draft','uploading','verifying');
-CREATE INDEX video_submission_review ON content.video_submission (id DESC) WHERE state = 'ready' AND review IN ('pending','appealed');
-CREATE INDEX video_submission_review_work ON content.video_submission (subject_id, id DESC) WHERE state = 'ready' AND review IN ('pending','appealed');
-CREATE INDEX video_submission_managed ON content.video_submission (id DESC) WHERE state = 'ready';
-CREATE INDEX video_submission_managed_work ON content.video_submission (subject_id, id DESC) WHERE state = 'ready';
+CREATE INDEX video_submission_inflight ON content.video_submission (owner_id, id) WHERE deleted_at IS NULL AND state IN ('draft','uploading','verifying');
+CREATE INDEX video_submission_review ON content.video_submission (id DESC) WHERE deleted_at IS NULL AND state = 'ready' AND review IN ('pending','appealed');
+CREATE INDEX video_submission_review_work ON content.video_submission (subject_id, id DESC) WHERE deleted_at IS NULL AND state = 'ready' AND review IN ('pending','appealed');
+CREATE INDEX video_submission_managed ON content.video_submission (id DESC) WHERE deleted_at IS NULL AND state = 'ready';
+CREATE INDEX video_submission_managed_work ON content.video_submission (subject_id, id DESC) WHERE deleted_at IS NULL AND state = 'ready';
 CREATE INDEX video_submission_account_erasure ON content.video_submission (owner_id,id);
 CREATE INDEX video_submission_contributor ON content.video_submission (contributor_principal,id) WHERE contributor_principal IS NOT NULL;
 CREATE INDEX video_submission_reviewer ON content.video_submission (reviewed_by, id);
@@ -215,6 +216,8 @@ FOR EACH ROW EXECUTE FUNCTION content.retire_post_videos();
 -- A music submission and its bounded chunks share their owner's home. Neither
 -- the catalogue facts nor an accepted review give direct access to the bytes.
 CREATE TABLE content.music_submission (
+  deleted_at timestamptz,
+  resumed_at timestamptz,
   id uuid PRIMARY KEY,
   route integer NOT NULL CHECK (route = get_byte(uuid_send(id),10)*256 + get_byte(uuid_send(id),11)),
   owner_id uuid NOT NULL CHECK (route = get_byte(uuid_send(owner_id),10)*256 + get_byte(uuid_send(owner_id),11)),
@@ -222,7 +225,7 @@ CREATE TABLE content.music_submission (
   recording_id uuid NOT NULL,
   version_id uuid NOT NULL,
   draft jsonb NOT NULL,
-  state text NOT NULL DEFAULT 'uploading' CHECK (state IN ('uploading','pending','published','rejected','withdrawn')),
+  state text NOT NULL DEFAULT 'uploading' CHECK (state IN ('uploading','pending','published','rejected')),
   next_index integer NOT NULL DEFAULT 0 CHECK (next_index BETWEEN 0 AND 171),
   details jsonb,
   created_at timestamptz NOT NULL,
@@ -232,12 +235,13 @@ CREATE TABLE content.music_submission (
   CHECK (state NOT IN ('pending','published') OR (details IS NOT NULL AND next_index > 0)),
   CHECK (state <> 'published' OR reviewed_at IS NOT NULL)
 );
-CREATE INDEX music_mine ON content.music_submission (owner_id,id DESC);
-CREATE INDEX music_expiry ON content.music_submission ((route >> 4),created_at,id) WHERE state='uploading';
-CREATE INDEX music_review ON content.music_submission (id DESC) WHERE state='pending';
-CREATE INDEX music_published ON content.music_submission (id DESC) WHERE state='published';
-CREATE INDEX music_recording ON content.music_submission (recording_id,id DESC) WHERE state='published';
-CREATE UNIQUE INDEX music_version ON content.music_submission (version_id) WHERE state='published';
+CREATE INDEX music_mine ON content.music_submission (owner_id,id DESC) WHERE deleted_at IS NULL;
+CREATE INDEX music_expiry ON content.music_submission ((route >> 4),COALESCE(resumed_at,created_at),id)
+  WHERE deleted_at IS NULL AND state='uploading';
+CREATE INDEX music_review ON content.music_submission (id DESC) WHERE deleted_at IS NULL AND state='pending';
+CREATE INDEX music_published ON content.music_submission (id DESC) WHERE deleted_at IS NULL AND state='published';
+CREATE INDEX music_recording ON content.music_submission (recording_id,id DESC) WHERE deleted_at IS NULL AND state='published';
+CREATE UNIQUE INDEX music_version ON content.music_submission (version_id) WHERE deleted_at IS NULL AND state='published';
 CREATE INDEX music_contributor ON content.music_submission (contributor_principal,id) WHERE contributor_principal IS NOT NULL;
 CREATE INDEX music_reviewer ON content.music_submission (reviewed_by,id) WHERE reviewed_by IS NOT NULL;
 CREATE INDEX music_principal ON content.music_submission (reviewer_principal,id) WHERE reviewer_principal IS NOT NULL;
@@ -405,7 +409,8 @@ END $$;
 -- Native writers project the full measured state under the file's row lock. Delta comes from
 -- the prior projection, never a replayed event, count of uses or user-supplied storage owner.
 CREATE FUNCTION content.set_file_usage(p_route int,p_source text,p_id uuid,p_kind text,p_owner uuid,p_category text,
-  p_resource uuid,p_contributor uuid,p_used bigint,p_physical bigint,p_reserved bigint,p_files int,p_held int DEFAULT 0)
+  p_resource uuid,p_contributor uuid,p_used bigint,p_physical bigint,p_reserved bigint,p_files int,p_held int DEFAULT 0,
+  p_track_traffic boolean DEFAULT true)
 RETURNS void LANGUAGE plpgsql AS $$
 DECLARE b content.file_binding; prior boolean; same_resource boolean; same_credit boolean;
   empty boolean := p_used=0 AND p_physical=0 AND p_reserved=0 AND p_files=0 AND p_held=0;
@@ -441,7 +446,7 @@ BEGIN
     ON CONFLICT(route,source,id) DO UPDATE SET category=p_category,resource_id=p_resource,contributor_id=p_contributor,
       used_bytes=p_used,physical_bytes=p_physical,reserved_bytes=p_reserved,files=p_files,reserved_files=p_held;
   END IF;
-  IF p_physical<>COALESCE(b.physical_bytes,0) THEN
+  IF p_track_traffic AND p_physical<>COALESCE(b.physical_bytes,0) THEN
     PERFORM content.record_file_traffic(COALESCE(p_category,b.category),
       CASE WHEN p_physical>COALESCE(b.physical_bytes,0) THEN 'stored' ELSE 'removed' END,
       abs(p_physical-COALESCE(b.physical_bytes,0)),p_route);
@@ -484,23 +489,26 @@ $$;
 -- Native claims and reservations use server-issued custody IDs. A catalogue
 -- recording can have releases hosted by different accounts on the same route.
 CREATE FUNCTION content.project_music_storage() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE n bigint; accepted boolean;
+DECLARE n bigint; accepted boolean; uploading boolean;
 BEGIN
   IF TG_OP='DELETE' THEN
     PERFORM content.set_file_usage(OLD.route,'music',OLD.id,'account',OLD.owner_id,'music',OLD.id,NULL,0,0,0,0);
     RETURN OLD;
   END IF;
   n := (NEW.draft->>'byteCount')::bigint;
-  accepted := NEW.state IN ('pending','published');
+  -- Retain every claimed object, even after rejection or expiry. Only live
+  -- reservations and accepted files consume the account's logical quota.
+  accepted := NEW.deleted_at IS NULL AND NEW.state IN ('pending','published');
+  uploading := NEW.deleted_at IS NULL AND NEW.state='uploading';
   PERFORM content.set_file_usage(NEW.route,'music',NEW.id,'account',NEW.owner_id,'music',NEW.id,
     NEW.contributor_principal,
     CASE WHEN accepted THEN n ELSE 0 END,
-    CASE WHEN accepted OR NEW.state='uploading' THEN least(n,NEW.next_index::bigint*393216) ELSE 0 END,
-    CASE WHEN NEW.state='uploading' THEN n ELSE 0 END,accepted::int,(NEW.state='uploading')::int);
+    least(n,NEW.next_index::bigint*393216),
+    CASE WHEN uploading THEN n ELSE 0 END,accepted::int,uploading::int);
   RETURN NEW;
 END;
 $$;
-CREATE TRIGGER music_storage AFTER INSERT OR DELETE OR UPDATE OF state,next_index,contributor_principal
+CREATE TRIGGER music_storage AFTER INSERT OR DELETE OR UPDATE OF state,next_index,contributor_principal,deleted_at
   ON content.music_submission FOR EACH ROW EXECUTE FUNCTION content.project_music_storage();
 
 CREATE FUNCTION content.project_video_storage() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -517,18 +525,18 @@ BEGIN
       0,NEW.confirmed_bytes+NEW.playlist_bytes,0,0);
     RETURN NEW;
   END IF;
-  accepted := NEW.state='ready';
+  accepted := NEW.state='ready' AND NEW.deleted_at IS NULL;
   PERFORM content.set_file_usage(NEW.route,'video',NEW.id,'account',NEW.owner_id,'video',NEW.id,
     NEW.contributor_principal,
     CASE WHEN accepted THEN NEW.confirmed_bytes ELSE 0 END,
     NEW.confirmed_bytes+NEW.playlist_bytes,
-    CASE WHEN accepted THEN 0 ELSE NEW.reserved_bytes END,
-    accepted::int,(NOT accepted AND NEW.reserved_bytes>0)::int);
+    CASE WHEN accepted OR NEW.deleted_at IS NOT NULL THEN 0 ELSE NEW.reserved_bytes END,
+    accepted::int,(NEW.deleted_at IS NULL AND NOT accepted AND NEW.reserved_bytes>0)::int);
   RETURN NEW;
 END;
 $$;
 CREATE TRIGGER video_storage
-  AFTER INSERT OR DELETE OR UPDATE OF state,owner_id,contributor_principal,reserved_bytes,confirmed_bytes,playlist_bytes
+  AFTER INSERT OR DELETE OR UPDATE OF state,owner_id,contributor_principal,deleted_at,reserved_bytes,confirmed_bytes,playlist_bytes
   ON content.video_submission FOR EACH ROW EXECUTE FUNCTION content.project_video_storage();
 
 -- Generated playlists are a platform cost, never additional user quota.
@@ -549,7 +557,7 @@ BEGIN
       0,0,0,0);
     RETURN OLD;
   END IF;
-  complete := NEW.state='complete';
+  complete := NEW.state='complete' AND NOT NEW.trashed;
   PERFORM content.set_file_usage(NEW.route,'save',NEW.storage_id,'account',NEW.account_id,'save',NEW.storage_id,NULL,
     CASE WHEN complete THEN NEW.size_bytes ELSE 0 END,
     least(NEW.size_bytes,NEW.next_chunk::bigint*524288),
@@ -557,7 +565,7 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-CREATE TRIGGER private_file_storage AFTER INSERT OR DELETE OR UPDATE OF state,next_chunk
+CREATE TRIGGER private_file_storage AFTER INSERT OR DELETE OR UPDATE OF state,next_chunk,trashed
   ON access.private_file FOR EACH ROW EXECUTE FUNCTION content.project_save_storage();
 
 ALTER TABLE content.music_chunk ADD CONSTRAINT music_object FOREIGN KEY (object_id) REFERENCES content.file_object(id);
@@ -575,7 +583,7 @@ ALTER TABLE content.media
     NOT wiki_adopted OR (purpose='cover' AND claimed_at IS NOT NULL)
   ),
   ADD COLUMN wiki_credit_erased boolean NOT NULL DEFAULT false CHECK (NOT wiki_credit_erased OR wiki_adopted),
-  ADD COLUMN storage_purged boolean NOT NULL DEFAULT false CHECK (NOT storage_purged OR erased OR state='rejected');
+  ADD COLUMN storage_purged boolean NOT NULL DEFAULT false CHECK (NOT storage_purged OR (NOT trashed AND (erased OR state='rejected')));
 
 CREATE FUNCTION content.project_image_storage(m content.media) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
@@ -776,6 +784,8 @@ CREATE TABLE content.drive_node (
   name text NOT NULL CHECK(char_length(name) BETWEEN 1 AND 180),
   revision bigint NOT NULL DEFAULT 1, generation bigint NOT NULL DEFAULT 1,
   head_id uuid, head_bytes bigint NOT NULL DEFAULT 0, transfer_id uuid, modified_at timestamptz NOT NULL, trashed_at timestamptz,
+  withdrawn_by uuid, deletion_id uuid,
+  CHECK ((trashed_at IS NULL)=(withdrawn_by IS NULL) AND (trashed_at IS NULL)=(deletion_id IS NULL)),
   CHECK ((kind='file')=(head_id IS NOT NULL)),
   CHECK (head_bytes>=0 AND (kind='file')=(head_bytes>0)),
   CHECK (kind<>'project' OR (parent_id IS NULL AND category<>'drive')),
@@ -787,10 +797,10 @@ CREATE INDEX drive_listing ON content.drive_node(workspace,COALESCE(parent_id,wo
 CREATE INDEX drive_modified ON content.drive_node(workspace,COALESCE(parent_id,workspace),modified_at,id) WHERE trashed_at IS NULL;
 CREATE INDEX drive_size ON content.drive_node(workspace,COALESCE(parent_id,workspace),head_bytes,id) WHERE trashed_at IS NULL;
 CREATE INDEX drive_search ON content.drive_node(workspace,lower(name) COLLATE "C",id) WHERE trashed_at IS NULL;
-CREATE INDEX drive_parent ON content.drive_node(parent_id,id);
-CREATE INDEX drive_trash ON content.drive_node(workspace,trashed_at,id) WHERE trashed_at IS NOT NULL;
-CREATE INDEX drive_trash_due ON content.drive_node(trashed_at,id) WHERE trashed_at IS NOT NULL;
-CREATE INDEX drive_trash_home ON content.drive_node((route >> 4),trashed_at,id) WHERE trashed_at IS NOT NULL;
+CREATE INDEX drive_parent ON content.drive_node(parent_id,id) WHERE trashed_at IS NULL;
+CREATE INDEX drive_trash ON content.drive_node(withdrawn_by,workspace,trashed_at,id) WHERE trashed_at IS NOT NULL;
+CREATE INDEX drive_withdrawn_owner ON content.drive_node(withdrawn_by,id) WHERE withdrawn_by IS NOT NULL;
+CREATE INDEX drive_active_workspace ON content.drive_node(workspace,id) WHERE trashed_at IS NULL;
 CREATE INDEX drive_workspace ON content.drive_node(workspace,id);
 CREATE UNIQUE INDEX drive_sibling_name ON content.drive_node(workspace,parent_id,lower(name)) NULLS NOT DISTINCT WHERE trashed_at IS NULL;
 -- An empty project is still one authored work. Versions and child folders never inflate that count.
@@ -808,7 +818,7 @@ CREATE TRIGGER drive_inventory AFTER INSERT OR UPDATE OF workspace,trashed_at OR
   FOR EACH ROW EXECUTE FUNCTION content.sync_drive_inventory();
 
 CREATE VIEW content.drive_owned AS
-  SELECT n.*,COALESCE(p.workspace,n.workspace) AS owner_id,p.id AS project_id,
+  SELECT n.*,COALESCE(n.withdrawn_by,p.workspace,n.workspace) AS owner_id,p.id AS project_id,
     COALESCE(p.transfer_id,n.transfer_id) AS frozen,COALESCE(p.generation,0) AS project_generation
   FROM content.drive_node n LEFT JOIN content.drive_node p ON n.workspace=p.id AND p.kind='project';
 
@@ -818,9 +828,11 @@ CREATE TABLE content.drive_version (
   owner_id uuid, contributor_id uuid,
   size_bytes bigint NOT NULL CHECK(size_bytes BETWEEN 1 AND 137438953472),
   sha256 text NOT NULL CHECK(sha256 ~ '^[a-f0-9]{64}$'),
-  created_at timestamptz NOT NULL, state text NOT NULL CHECK(state IN ('staged','ready','removing')),
+  created_at timestamptz NOT NULL, state text NOT NULL CHECK(state IN ('staged','ready','removing','withdrawn')),
+  deletion_id uuid, delivery_generation bigint NOT NULL DEFAULT 1,
+  CHECK ((state='withdrawn')=(deletion_id IS NOT NULL)),
   next_index int NOT NULL DEFAULT 0, hash_state bytea,
-  due timestamptz, CHECK ((state='ready')=(due IS NULL)), CHECK ((state='ready')=(owner_id IS NULL)),
+  due timestamptz, CHECK ((state IN ('ready','withdrawn'))=(due IS NULL)), CHECK ((state='ready')=(owner_id IS NULL)),
   CHECK (route=get_byte(uuid_send(id),10)*256+get_byte(uuid_send(id),11))
 );
 CREATE INDEX drive_uploads ON content.drive_version(owner_id,id) WHERE state='staged';
@@ -832,7 +844,8 @@ CREATE INDEX drive_version_role ON content.drive_version(contributor_id,id) WHER
 CREATE INDEX drive_version_expiry ON content.drive_version(due,id) WHERE due IS NOT NULL;
 CREATE INDEX drive_due_home ON content.drive_version((route >> 4),due,id) WHERE due IS NOT NULL;
 CREATE INDEX drive_version_digest ON content.drive_version(file_id,sha256) WHERE state='ready';
-CREATE INDEX drive_busy ON content.drive_version(resource_id,id) WHERE state<>'ready';
+CREATE INDEX drive_busy ON content.drive_version(resource_id,id) WHERE state IN ('staged','removing');
+CREATE INDEX drive_attached ON content.drive_version(file_id,id) WHERE state<>'withdrawn';
 
 CREATE TABLE content.drive_part (
   version_id uuid NOT NULL REFERENCES content.drive_version(id),
@@ -844,7 +857,7 @@ CREATE TRIGGER retire_drive_chunk AFTER DELETE ON content.drive_part
 
 CREATE TABLE content.drive_link (
   id uuid PRIMARY KEY,node_id uuid NOT NULL,version_id uuid, owner_id uuid NOT NULL, principal_id uuid,
-  generation bigint NOT NULL, project_generation bigint NOT NULL,
+  generation bigint NOT NULL, project_generation bigint NOT NULL, version_generation bigint,
   kind text NOT NULL CHECK(kind IN ('share','transfer','release')),
   state text NOT NULL CHECK(state IN ('pending','active','revoked','accepted','rejected')),
   recipient_id uuid,expires_at timestamptz, anonymous boolean NOT NULL DEFAULT false,
@@ -880,18 +893,20 @@ CREATE TABLE content.drive_balance (
   physical bigint NOT NULL DEFAULT 0 CHECK(physical>=0), held bigint NOT NULL DEFAULT 0 CHECK(held>=0),
   versions int NOT NULL DEFAULT 0 CHECK(versions>=0), uploads int NOT NULL DEFAULT 0 CHECK(uploads>=0)
 );
-CREATE FUNCTION content.drive_meter(p_file uuid,p_resource uuid,p_category text,p_owner uuid,p_route int,p_trash boolean)
+CREATE FUNCTION content.drive_meter(p_file uuid,p_resource uuid,p_category text,p_owner uuid,p_route int,p_trash boolean,
+  p_track_traffic boolean DEFAULT true)
 RETURNS void LANGUAGE plpgsql AS $$
 DECLARE b content.drive_balance;
 BEGIN
   SELECT * INTO b FROM content.drive_balance WHERE file_id=p_file FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
-  -- Retained older versions count by byte. Recoverable trash holds space until disposal.
-  PERFORM content.set_file_usage(p_route,'drive',p_file,'account',p_owner,p_category,p_resource,NULL,
+  -- Detach private bytes from a transferable project. Restore reacquires current quota.
+  PERFORM content.set_file_usage(p_route,'drive',p_file,'account',p_owner,p_category,
+    CASE WHEN p_trash THEN p_file ELSE p_resource END,NULL,
     CASE WHEN p_trash THEN 0 ELSE b.bytes END,b.physical,
-    b.held+CASE WHEN p_trash THEN b.bytes ELSE 0 END,
+    CASE WHEN p_trash THEN 0 ELSE b.held END,
     (NOT p_trash AND b.versions>0)::int,
-    ((p_trash OR b.versions=0) AND (b.versions>0 OR b.uploads>0))::int);
+    (NOT p_trash AND b.versions=0 AND b.uploads>0)::int,p_track_traffic);
   IF b.uploads=0 AND b.versions=0 THEN DELETE FROM content.drive_balance WHERE file_id=p_file; END IF;
 END $$;
 
@@ -900,15 +915,26 @@ DECLARE
   v content.drive_version; prev bigint:=0; after_size bigint:=0; phys bigint:=0;
   before_ready int:=0; after_ready int:=0; before_held int:=0; after_held int:=0;
   custodian uuid; in_trash boolean;
+  was_private boolean:=TG_OP<>'INSERT' AND OLD.state='withdrawn';
+  now_private boolean:=TG_OP<>'DELETE' AND NEW.state='withdrawn';
 BEGIN
-  IF TG_OP<>'INSERT' THEN
+  -- A withdrawn version stays with the withdrawing owner even after a file transfer.
+  -- Reclassification moves physical bytes between bindings without recording new traffic.
+  IF was_private OR now_private THEN
+    IF now_private THEN v:=NEW; ELSE v:=OLD; END IF;
+    PERFORM content.set_file_usage(v.route,'drive_version',v.id,'account',v.owner_id,v.category,v.id,NULL,0,
+      CASE WHEN now_private THEN least(v.size_bytes,v.next_index::bigint*1048576) ELSE 0 END,
+      0,0,0,was_private AND (now_private OR TG_OP='DELETE'));
+    IF was_private AND (now_private OR TG_OP='DELETE') THEN RETURN NULL; END IF;
+  END IF;
+  IF TG_OP<>'INSERT' AND NOT was_private THEN
     v:=OLD; prev:=OLD.size_bytes; before_ready:=(OLD.state='ready')::int; before_held:=1-before_ready;
     phys:=-least(OLD.size_bytes,OLD.next_index::bigint*1048576);
     IF OLD.state='ready' AND OLD.contributor_id IS NOT NULL THEN
       PERFORM content.adjust_file_credit(OLD.contributor_id,OLD.category,-1,-prev);
     END IF;
   END IF;
-  IF TG_OP<>'DELETE' THEN
+  IF TG_OP<>'DELETE' AND NOT now_private THEN
     v:=NEW; after_size:=NEW.size_bytes; after_ready:=(NEW.state='ready')::int; after_held:=1-after_ready;
     phys:=phys+least(NEW.size_bytes,NEW.next_index::bigint*1048576);
     IF NEW.state='ready' AND NEW.contributor_id IS NOT NULL THEN
@@ -922,7 +948,7 @@ BEGIN
   UPDATE content.drive_balance SET bytes=bytes+after_size*after_ready-prev*before_ready,physical=physical+phys,
     held=held+after_size*after_held-prev*before_held,versions=versions+after_ready-before_ready,
     uploads=uploads+after_held-before_held WHERE file_id=v.file_id;
-  PERFORM content.drive_meter(v.file_id,v.resource_id,v.category,custodian,v.route,COALESCE(in_trash,false));
+  PERFORM content.drive_meter(v.file_id,v.resource_id,v.category,custodian,v.route,COALESCE(in_trash,false),NOT (was_private OR now_private));
   RETURN NULL;
 END $$;
 CREATE TRIGGER drive_measure AFTER INSERT OR UPDATE OF state,next_index,contributor_id OR DELETE
@@ -951,7 +977,7 @@ BEGIN
   -- does not need an ancestor walk (trash, version retirement and sharing).
   PERFORM 1 FROM content.drive_node p JOIN content.drive_node c ON c.workspace=p.id
     WHERE c.id=p_id AND p.kind='project' AND p.workspace=p_owner FOR SHARE OF p;
-  PERFORM 1 FROM content.drive_node d WHERE d.id=p_id AND (d.workspace=p_owner OR EXISTS (
+  PERFORM 1 FROM content.drive_node d WHERE d.id=p_id AND (d.withdrawn_by=p_owner OR d.workspace=p_owner OR EXISTS (
       SELECT FROM content.drive_node p WHERE p.id=d.workspace AND p.kind='project' AND p.workspace=p_owner
     )) FOR UPDATE;
   SELECT * INTO n FROM content.drive_owned WHERE id=p_id AND owner_id=p_owner;
@@ -981,7 +1007,8 @@ END $$;
 CREATE FUNCTION content.drive_edit(p_owner uuid,p_op text,p_data jsonb,p_new uuid,p_at timestamptz)
 RETURNS uuid LANGUAGE plpgsql AS $$
 DECLARE n content.drive_owned; parent content.drive_owned; dest uuid:=(p_data->>'parentId')::uuid;
- title text:=p_data->>'name'; project uuid; target uuid;
+ title text:=p_data->>'name'; project uuid; target uuid; episode uuid;
+  home int:=get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11);
 BEGIN
   IF p_op IN ('folder','edit') THEN
     parent:=content.drive_destination(p_owner,dest,(p_data->>'id')::uuid);
@@ -1004,20 +1031,25 @@ BEGIN
       END IF;
       -- Reparent only a file or an empty folder. Renaming preserves children of any size.
       IF dest IS DISTINCT FROM n.parent_id AND n.kind='folder' AND EXISTS
-         (SELECT FROM content.drive_node WHERE parent_id=n.id) THEN
+         (SELECT FROM content.drive_node WHERE parent_id=n.id AND trashed_at IS NULL) THEN
         RAISE EXCEPTION 'Move children first' USING ERRCODE='RZ409';
       END IF;
       UPDATE content.drive_node SET parent_id=dest,name=title,modified_at=p_at,revision=revision+1 WHERE id=target;
     ELSE
       IF p_op='restore' THEN
-        IF n.trashed_at<=p_at-interval '30 days' THEN RAISE EXCEPTION 'Expired' USING ERRCODE='RZ404'; END IF;
-        PERFORM content.drive_destination(p_owner,n.parent_id);
-      ELSIF EXISTS (SELECT FROM content.drive_node WHERE parent_id=target) OR
+        IF NOT core.consume_trash(home,p_owner,'drive_node',target::text,n.deletion_id,p_at)
+          THEN RAISE EXCEPTION 'Unavailable item' USING ERRCODE='RZ404'; END IF;
+        PERFORM content.drive_destination(p_owner,n.parent_id,target);
+      ELSIF EXISTS (SELECT FROM content.drive_node WHERE parent_id=target AND trashed_at IS NULL) OR
         EXISTS (SELECT FROM content.drive_version WHERE parent_id=target AND state='staged') OR
         EXISTS (SELECT FROM content.drive_version WHERE file_id=target AND state='staged') THEN
         RAISE EXCEPTION 'Nonempty folder or unfinished uploads' USING ERRCODE='RZ409';
       END IF;
+      IF p_op='trash' THEN
+        episode:=core.register_trash(home,p_owner,'drive_node',target::text,n.parent_id::text,p_at,p_new);
+      END IF;
       UPDATE content.drive_node SET trashed_at=CASE WHEN p_op='trash' THEN p_at END,
+        withdrawn_by=CASE WHEN p_op='trash' THEN p_owner END,deletion_id=episode,
         generation=generation+1,modified_at=p_at,revision=revision+1 WHERE id=target;
       IF n.kind='file' THEN
         PERFORM content.drive_meter(n.id,COALESCE(n.project_id,n.id),n.category,p_owner,n.route,p_op='trash');
@@ -1060,7 +1092,9 @@ BEGIN
   IF p_op='removeVersion' THEN
     n:=content.drive_require(p_owner,v.file_id);
     IF v.state<>'ready' OR n.head_id=v.id OR n.trashed_at IS NOT NULL THEN RAISE EXCEPTION 'Cannot retire this version' USING ERRCODE='RZ409'; END IF;
-    UPDATE content.drive_version SET state='removing',owner_id=p_owner,due=p_at WHERE id=p_id;
+    UPDATE content.drive_version SET state='withdrawn',owner_id=p_owner,delivery_generation=delivery_generation+1,
+      deletion_id=core.register_trash(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+        p_owner,'drive_version',p_id::text,n.id::text,p_at,NULL) WHERE id=p_id;
     PERFORM content.drive_record(p_owner,n.id,'update');
     RETURN p_id;
   END IF;
@@ -1091,6 +1125,30 @@ BEGIN
   END IF;
   PERFORM content.drive_record(p_owner,v.file_id,'update');
   RETURN COALESCE(same,p_id);
+END $$;
+
+CREATE FUNCTION content.drive_restore(p_owner uuid,p_kind text,p_id uuid,p_episode uuid,p_at timestamptz)
+RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE n content.drive_owned; v content.drive_version;
+  home int:=get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11);
+BEGIN
+  IF p_kind='drive_node' THEN
+    n:=content.drive_require(p_owner,p_id);
+    IF n.deletion_id IS DISTINCT FROM p_episode THEN RAISE EXCEPTION 'Stale item' USING ERRCODE='RZ404'; END IF;
+    RETURN content.drive_edit(p_owner,'restore',jsonb_build_object('id',p_id,'revision',n.revision),NULL,p_at);
+  END IF;
+  SELECT * INTO v FROM content.drive_version WHERE id=p_id AND state='withdrawn'
+    AND owner_id=p_owner AND deletion_id=p_episode FOR UPDATE;
+  IF NOT FOUND OR p_kind<>'drive_version' THEN RAISE EXCEPTION 'Unavailable version' USING ERRCODE='RZ404'; END IF;
+  n:=content.drive_require(p_owner,v.file_id);
+  IF n.trashed_at IS NOT NULL OR EXISTS(SELECT FROM content.drive_version
+       WHERE file_id=n.id AND state='ready' AND sha256=v.sha256 AND size_bytes=v.size_bytes)
+    THEN RAISE EXCEPTION 'Unavailable destination' USING ERRCODE='RZ409'; END IF;
+  IF NOT core.consume_trash(home,p_owner,p_kind,p_id::text,p_episode,p_at)
+    THEN RAISE EXCEPTION 'Unavailable version' USING ERRCODE='RZ404'; END IF;
+  UPDATE content.drive_version SET state='ready',owner_id=NULL,deletion_id=NULL WHERE id=p_id;
+  PERFORM content.drive_record(p_owner,n.id,'update');
+  RETURN p_id;
 END $$;
 
 -- Delivery rechecks the publisher's current direct grant and terminal account
@@ -1130,7 +1188,8 @@ BEGIN
     END IF;
   END IF;
   IF l.version_id IS NOT NULL THEN
-    SELECT * INTO v FROM content.drive_version WHERE id=l.version_id AND file_id=n.id AND state='ready';
+    SELECT * INTO v FROM content.drive_version WHERE id=l.version_id AND file_id=n.id AND state='ready'
+      AND (l.kind='transfer' OR delivery_generation=l.version_generation);
     IF NOT FOUND THEN RETURN NULL; END IF;
   END IF;
   IF l.kind='transfer' THEN
@@ -1153,8 +1212,7 @@ BEGIN
   IF p_op='transfer' THEN
     n:=content.drive_require(p_owner,(p_data->>'id')::uuid,(p_data->>'revision')::bigint);
     IF n.kind='folder' OR n.project_id IS NOT NULL OR n.trashed_at IS NOT NULL OR
-       EXISTS (SELECT FROM content.drive_version WHERE resource_id=n.id AND state<>'ready') OR
-       EXISTS (SELECT FROM content.drive_node WHERE workspace=n.id AND trashed_at IS NOT NULL)
+       EXISTS (SELECT FROM content.drive_version WHERE resource_id=n.id AND state IN ('staged','removing'))
      THEN RAISE EXCEPTION 'Transfer requires a settled file or project' USING ERRCODE='RZ409'; END IF;
     UPDATE content.drive_node SET transfer_id=p_new,revision=revision+1,modified_at=p_at WHERE id=n.id;
     PERFORM content.drive_record(p_owner,n.id,'update');
@@ -1172,8 +1230,8 @@ BEGIN
     END LOOP;
   END IF;
   INSERT INTO content.drive_link(id,node_id,version_id,owner_id,principal_id,generation,project_generation,
-    kind,state,recipient_id,expires_at,anonymous,release,name)
-  VALUES(p_new,n.id,COALESCE(v.id,n.head_id),p_owner,p_principal,n.generation,n.project_generation,
+    version_generation,kind,state,recipient_id,expires_at,anonymous,release,name)
+  VALUES(p_new,n.id,COALESCE(v.id,n.head_id),p_owner,p_principal,n.generation,n.project_generation,v.delivery_generation,
     CASE WHEN p_op='publish' THEN 'release' ELSE p_op END,CASE WHEN p_op='share' THEN 'active' ELSE 'pending' END,
     target,expiry,COALESCE((p_data->>'anonymous')::boolean,false),
     CASE WHEN p_op='publish' THEN p_data-'versionId'-'rightsConfirmed'-'anonymous' END,n.name);
@@ -1246,13 +1304,15 @@ BEGIN
     END IF;
     IF (p_data->>'trash')::boolean THEN
       IF descending_order THEN
-        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.trashed_at)
-          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at>p_at-interval '30 days'
+        RETURN QUERY SELECT CASE WHEN core.trash_until(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+          'drive_node',n.id,n.deletion_id)>p_at THEN content.drive_node_json(n) END,jsonb_build_object('id',n.id,'key',n.trashed_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.withdrawn_by=p_owner AND n.trashed_at IS NOT NULL
             AND (n.trashed_at,n.id)<(COALESCE(edge::timestamptz,'infinity'),hi)
           ORDER BY n.trashed_at DESC,n.id DESC LIMIT 25;
       ELSE
-        RETURN QUERY SELECT content.drive_node_json(n),jsonb_build_object('id',n.id,'key',n.trashed_at)
-          FROM content.drive_owned n WHERE n.workspace=space AND n.owner_id=p_owner AND n.trashed_at>p_at-interval '30 days'
+        RETURN QUERY SELECT CASE WHEN core.trash_until(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+          'drive_node',n.id,n.deletion_id)>p_at THEN content.drive_node_json(n) END,jsonb_build_object('id',n.id,'key',n.trashed_at)
+          FROM content.drive_owned n WHERE n.workspace=space AND n.withdrawn_by=p_owner AND n.trashed_at IS NOT NULL
             AND (n.trashed_at,n.id)>(COALESCE(edge::timestamptz,'-infinity'),lo)
           ORDER BY n.trashed_at,n.id LIMIT 25;
       END IF;
@@ -1353,10 +1413,12 @@ RETURNS jsonb LANGUAGE plpgsql STABLE AS $$
 BEGIN
   IF p_op='get' THEN
     RETURN (SELECT content.drive_node_json(n) FROM content.drive_owned n
-       WHERE n.id=p_id AND n.owner_id=p_owner AND (n.trashed_at IS NULL OR n.trashed_at>p_at-interval '30 days'));
+       WHERE n.id=p_id AND n.owner_id=p_owner AND (n.trashed_at IS NULL OR
+         core.trash_until(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
+           'drive_node',n.id,n.deletion_id)>p_at));
   ELSIF p_op='version' THEN
     RETURN (SELECT content.drive_version_json(v) FROM content.drive_version v JOIN content.drive_owned n ON n.id=v.file_id
-      WHERE v.id=p_id AND n.owner_id=p_owner AND n.trashed_at IS NULL);
+      WHERE v.id=p_id AND v.state='ready' AND n.owner_id=p_owner AND n.trashed_at IS NULL);
   ELSIF p_op='status' THEN
     RETURN (SELECT content.drive_upload_json(v) FROM content.drive_version v WHERE v.id=p_id AND v.owner_id=p_owner
       AND v.state='staged' AND v.due>p_at);
@@ -1370,7 +1432,7 @@ DECLARE v content.drive_version; remaining integer;
 BEGIN
   SELECT * INTO v FROM content.drive_version WHERE id=p_id FOR UPDATE;
   IF NOT FOUND THEN RETURN true; END IF;
-  IF v.owner_id IS DISTINCT FROM p_owner AND NOT EXISTS(SELECT FROM content.drive_owned WHERE id=v.file_id AND owner_id=p_owner)
+  IF v.owner_id IS DISTINCT FROM p_owner AND (v.owner_id IS NOT NULL OR NOT EXISTS(SELECT FROM content.drive_owned WHERE id=v.file_id AND owner_id=p_owner))
     THEN RAISE EXCEPTION 'Drive custody changed' USING ERRCODE='RZ409'; END IF;
   DELETE FROM content.drive_link WHERE id IN (SELECT id FROM content.drive_link WHERE version_id=v.id ORDER BY id LIMIT 64);
   IF FOUND THEN RETURN false; END IF;
@@ -1380,7 +1442,10 @@ BEGIN
     DELETE FROM content.drive_part WHERE version_id=v.id AND part_index>=remaining;
   END IF;
   IF remaining>0 THEN
-    UPDATE content.drive_version SET owner_id=p_owner,state='removing',next_index=remaining,hash_state=NULL,due=p_at WHERE id=v.id;
+    -- Terminal work stays under the account participant. The scheduler sees scratch only.
+    UPDATE content.drive_version SET next_index=remaining,hash_state=NULL,
+      state=CASE WHEN state='staged' THEN 'removing' ELSE state END,
+      due=CASE WHEN state IN ('staged','removing') THEN p_at END WHERE id=v.id;
     RETURN false;
   END IF;
   DELETE FROM content.drive_version WHERE id=v.id;
@@ -1394,7 +1459,7 @@ BEGIN
   IF NOT EXISTS(SELECT FROM content.drive_owned WHERE id=p_id AND owner_id=p_owner) THEN RETURN false; END IF;
   DELETE FROM content.drive_link WHERE id IN (SELECT id FROM content.drive_link WHERE node_id=p_id ORDER BY id LIMIT 64);
   IF FOUND THEN RETURN false; END IF;
-  SELECT id INTO v FROM content.drive_version WHERE file_id=p_id ORDER BY id LIMIT 1;
+  SELECT id INTO v FROM content.drive_version WHERE file_id=p_id AND state<>'withdrawn' ORDER BY id LIMIT 1;
   IF FOUND THEN
     PERFORM content.drive_dispose_version(v,p_owner,p_at);
     RETURN false;
@@ -1412,9 +1477,14 @@ BEGIN
     PERFORM content.drive_dispose_version(k,p_account,p_at);
     RETURN true;
   END IF;
-  SELECT id INTO k FROM content.drive_node WHERE workspace=p_account ORDER BY id LIMIT 1;
+  SELECT id INTO k FROM content.drive_node WHERE withdrawn_by=p_account ORDER BY id LIMIT 1;
   IF FOUND THEN
-    SELECT id INTO child FROM content.drive_node WHERE workspace=k ORDER BY id LIMIT 1;
+    PERFORM content.drive_dispose_node(k,p_account,p_at);
+    RETURN true;
+  END IF;
+  SELECT id INTO k FROM content.drive_node WHERE workspace=p_account AND trashed_at IS NULL ORDER BY id LIMIT 1;
+  IF FOUND THEN
+    SELECT id INTO child FROM content.drive_node WHERE workspace=k AND trashed_at IS NULL ORDER BY id LIMIT 1;
     PERFORM content.drive_dispose_node(COALESCE(child,k),p_account,p_at);
     RETURN true;
   END IF;
@@ -1474,6 +1544,7 @@ DROP FUNCTION content.drive_offer;
 DROP FUNCTION content.drive_link_json;
 DROP FUNCTION content.drive_live;
 DROP FUNCTION content.drive_granted;
+DROP FUNCTION content.drive_restore;
 DROP FUNCTION content.drive_finish;
 DROP FUNCTION content.drive_begin;
 DROP FUNCTION content.drive_edit;

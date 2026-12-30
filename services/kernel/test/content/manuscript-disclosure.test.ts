@@ -247,7 +247,7 @@ test('a public observation never grants a guessed chapter, draft, occurrence or 
     'fr',
   );
   expect(guarded).not.toBeNull();
-  await request(`${documents}/${alternative.documentId}:erase`, 'author', 200, {}, alternative.revisionId, 'POST');
+  await request(`${documents}/${alternative.documentId}:trash`, 'author', 200, {}, alternative.revisionId, 'POST');
   expect(await guarded!.final()).toBeNull();
   const exact = await request<HostedResolutionView>(
     `${occurrence}/body?revisionId=${publication.revisionId}&language=fr&targetDocumentId=${alternative.documentId}&targetRevisionId=${alternative.revisionId}&targetSha256=${alternative.sha256}`,

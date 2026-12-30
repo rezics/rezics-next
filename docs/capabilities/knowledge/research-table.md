@@ -26,7 +26,9 @@ Save a named copy.
    a comparison. Selection, review panels and undo last only for this visit.
 5. Beside a name, choose **Rename**, **Duplicate** or **Delete table**. Copies
    in any location are independent. Check the name and location before confirming
-   deletion. It removes the entire table permanently.
+   deletion. An account table moves to account Trash with every record and view. Restore it
+   within 30 days unless you clear it sooner. A device table is stored locally and cannot
+   be recovered from account Trash.
 
 Account lists may be cached. Elsewhere check the ID in **In my account**. Offline edits to an open account table
 stay in this tab. Reconnect and wait for **Saved** or keep a device copy or

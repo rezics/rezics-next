@@ -99,9 +99,9 @@ reservation set refuses capacity unless an addressed parent is deleted; reclaim 
 `deleted_at` and `purge_after`, assignment identity/revision and slot before reuse. The composition adds no parallel
 reservation or owner-wide count. Native rollback/retry and original receipts own failed command disposition.
 
-Cancellation stops subsequent native effects; accepted assignments remain. DELETE/expiry reclaim the original
-document, including selections and per-value intents, without deleting native labels. Terminal account erasure
-deletes the whole document through the existing `list_import_mal` graph phase. Native labels/assignments retain
+Cancellation stops subsequent native effects. Accepted assignments remain. Withdrawal and expiry hide the
+original document, including selections and per-value intents. Terminal account erasure drains one document
+per command in the existing `list_import_mal` graph phase. Native labels and assignments retain
 their own erasure phases. Export projects immutable source rows only, excluding new review/command capabilities.
 
 Focused coverage: `test/library/list-import-mal-labels.test.ts` and the retained MAL case in

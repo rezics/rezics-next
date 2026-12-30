@@ -4,7 +4,7 @@ import type { ZoneHead } from './resource-head.ts';
 
 /** Non-pointer withholding key. Live takedown filters never match it. */
 export const PURGE_INTENT = 'purge';
-export type PurgeIntent = { branch: 'ordinary' | 'early_privacy' | 'legal_order'; order?: string };
+export type PurgeIntent = { branch: 'early_privacy' | 'legal_order'; order?: string };
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -15,7 +15,7 @@ export function purgeIntent(row: ZoneHead): PurgeIntent | null {
   if (!record(stored)) return null;
   const branch = stored.branch;
   const order = stored.order;
-  if (branch !== 'ordinary' && branch !== 'early_privacy' && branch !== 'legal_order') return null;
+  if (branch !== 'early_privacy' && branch !== 'legal_order') return null;
   return { branch, ...(typeof order === 'string' ? { order } : {}) };
 }
 

@@ -1,4 +1,4 @@
-import type { ContentAmbient, ContentApplicationPorts, ContentAuthoredFieldInput } from '../contract/index.ts';
+import type { ContentAmbient, ContentAuthoredFieldInput } from '../contract/index.ts';
 import { admitAuthoredFieldInput } from '../core/index.ts';
 
 export class AuthoredFieldRejectedError extends Error {
@@ -8,7 +8,7 @@ export class AuthoredFieldRejectedError extends Error {
   }
 }
 
-export function createAuthoredFields(ports: Pick<ContentApplicationPorts, 'authoredFields'>, ambient: ContentAmbient) {
+export function createAuthoredFields(ambient: ContentAmbient) {
   return {
     admit(input: ContentAuthoredFieldInput): void {
       const reason = admitAuthoredFieldInput(input);
@@ -16,10 +16,6 @@ export function createAuthoredFields(ports: Pick<ContentApplicationPorts, 'autho
     },
     nextId(): string {
       return ambient.id();
-    },
-    async erase(id: string, deadline: number) {
-      if (!Number.isFinite(deadline) || ambient.now() >= deadline) return null;
-      return ports.authoredFields.erase(id, deadline);
     },
   };
 }

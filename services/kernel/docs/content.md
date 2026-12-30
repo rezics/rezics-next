@@ -65,8 +65,10 @@ command claims the row. A lost request leaves a ten-minute window before collect
 queues collection in the same transaction. The [maintenance worker](../src/content/files/object-worker.ts)
 runs every minute. It processes up to 32 pages of 64 objects, eight concurrent deletes, with two-minute
 retry leases. An unavailable provider keeps the obligation and account proof pending. The same schedule
-rotates through partition windows to collect incomplete music and save transfers older than seven days.
-A save expiry step retires at most 64 parts. A music expiry step retires one file of up to 171 parts.
+rotates through partition windows for incomplete transfers older than seven days. An active, unfinished
+save transfer can expire in steps of up to 64 parts. Trashed saves and completed snapshots are excluded.
+An unfinished music upload moves to Trash in a single transaction. All its claimed chunks remain held.
+A restored upload resumes from the same checkpoint with a new seven-day window.
 
 ## Video object storage
 

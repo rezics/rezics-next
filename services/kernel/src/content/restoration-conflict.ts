@@ -25,7 +25,7 @@ export async function readCurrentRestorationConflict(
     const authorization = await accessCommandAuthorization(
       deps.access,
       actor,
-      'post:erase',
+      'post:delete',
       { route, id: postId },
       { pool: deps.pool, deadline: context.deadline },
       () => new ContentNotFoundError(),
@@ -42,7 +42,7 @@ export async function readCurrentRestorationConflict(
         clock: deps.clock,
       },
       async (tx, { time }) => {
-        const original = await originalReview.run(tx, {
+        const [original] = await originalReview.run(tx, {
           route,
           post_id: postId,
           author_id: actor.accountId,

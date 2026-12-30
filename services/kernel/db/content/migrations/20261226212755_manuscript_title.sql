@@ -99,7 +99,7 @@ BEGIN
             NEW.recorded_transaction_id,NEW.recorded_at)
     AND EXISTS (SELECT FROM content.manuscript d
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
-                   AND d.availability='erased') THEN
+                   AND d.author_erased AND d.availability='erased') THEN
     NEW.title_editor_id := NULL;
     NEW.byline_claim_id := NULL;
     NEW.byline_subject_id := NULL;
@@ -163,7 +163,7 @@ BEGIN
          IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility,OLD.availability,OLD.author_erased)) THEN
     RAISE EXCEPTION 'Manuscript identity is fixed and changes require a new security revision' USING ERRCODE='23514';
   END IF;
-  IF (OLD.availability='erased' AND NEW.availability<>'erased')
+  IF (OLD.author_erased AND NEW.availability<>'erased')
      OR (OLD.author_erased AND NOT NEW.author_erased)
      OR ((OLD.availability='erased' OR OLD.author_erased)
          AND ROW(NEW.head_revision_id,NEW.visibility) IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility)) THEN

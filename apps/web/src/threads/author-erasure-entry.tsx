@@ -302,7 +302,7 @@ function AuthorErasureEntryVisit({
         {allowed || request.current ? (
           <>
             <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_scope()}</p>
-            <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_irreversible()}</p>
+            <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_retention()}</p>
           </>
         ) : null}
         {checking ? (

@@ -58,6 +58,8 @@ const scopes = [
   'copy:read',
   'copy:list',
   'account:delete',
+  'account:read',
+  'account:update',
   'library_entry:list',
   'library_entry:read',
   'progress_session:list',
@@ -224,11 +226,8 @@ async function send(method: string, suffix = '', body?: unknown, key?: string) {
 afterEach(async () => {
   if (!terminalOwner)
     for (const id of retainedUploads) {
-      for (;;) {
-        const response = await f.send(owner.bearer, 'DELETE', `${path}/${id}`);
-        if (response.status === 404) break;
-        if ((await json(response)).complete) break;
-      }
+      const response = await f.send(owner.bearer, 'POST', `${path}/${id}/trash`);
+      if (response.status !== 404) expect(await json(response)).toMatchObject({ trashed: true });
     }
   retainedUploads.clear();
 });
@@ -615,10 +614,24 @@ test('private paged inspection, original upload replay, cancellation, expiry and
   expect(last.next).toBeNull();
   expect(await json(await send('POST', suffix + ':cancel'))).toMatchObject({ cancelled: true });
   expect(await json(await send('GET', suffix))).toMatchObject({ state: 'cancelled', holdings: 12 });
-  now += 7 * 86_400_000;
+  now += 8 * 86_400_000;
   expect((await send('GET', suffix)).status).toBe(404);
-  expect(await json(await send('DELETE', suffix))).toMatchObject({ removed: 18, complete: true });
-  expect((await send('POST', '', artifact, key)).status).toBe(404); // Receipt never resurrects removed evidence.
+  // An expired upload releases its slot on the next upload, even after the old tab was closed.
+  const current = await json(await send('POST', '', artifact, entryKey()));
+  expect((await send('POST', suffix + '/trash')).status).toBe(404);
+  expect((await send('POST', '', artifact, key)).status).toBe(404); // Receipt never reopens a withdrawn upload.
+  const trash = '/v1/accounts/' + owner.actor.accountId + '/trash';
+  const list = await json(await f.send(owner.bearer, 'GET', trash));
+  const original = list.items.find((row: { kind: string }) => row.kind === 'copy_archive');
+  expect(Date.parse(original.deletedAt)).toBe(Date.parse(uploaded.expiresAt));
+  expect(Date.parse(original.restoreUntil)).toBe(Date.parse(uploaded.expiresAt) + 30 * 86400000);
+  const ticket = original.ticket;
+  expect((await f.send(owner.bearer, 'POST', trash + '/' + ticket + '/restore', undefined, entryKey())).status).toBe(
+    409,
+  );
+  await json(await send('POST', '/' + current.uploadId + '/trash'));
+  await json(await f.send(owner.bearer, 'POST', trash + '/' + ticket + '/restore', undefined, entryKey()));
+  expect(await json(await send('GET', suffix))).toMatchObject({ state: 'cancelled', holdings: 12 });
   now = Date.now();
 }, 120000);
 
@@ -810,7 +823,7 @@ test('recovery selects one equal-measure occurrence, reviews current meanings an
   await expect(
     service.progressResult(owner.actor, uploaded.uploadId, unitReview.reviewId, disclosureAbort.signal),
   ).rejects.toBe(disclosureInterrupted);
-  expect(await json(await send('DELETE', suffix))).toMatchObject({ complete: true });
+  expect(await json(await send('POST', suffix + '/trash'))).toMatchObject({ trashed: true });
 }, 120000);
 
 test('checkpoint replay preserves the original create and revision-sensitive measure commands', async () => {
@@ -873,7 +886,7 @@ test('checkpoint replay preserves the original create and revision-sensitive mea
   expect(await service.applyProgress(owner.actor, createUpload.uploadId, createReview.reviewId, createKey)).toEqual(
     created,
   );
-  expect(await json(await send('DELETE', `/${createUpload.uploadId}`))).toMatchObject({ complete: true });
+  expect(await json(await send('POST', `/${createUpload.uploadId}/trash`))).toMatchObject({ trashed: true });
 
   const measureUpload = await json(await send('POST', '', artifact, entryKey()));
   const measureReview = await json(
@@ -930,7 +943,7 @@ test('checkpoint replay preserves the original create and revision-sensitive mea
   const result = await json(await send('GET', `/${measureUpload.uploadId}/progressReviews/${measureReview.reviewId}`));
   expect(result.progressSession).toMatchObject({ id: measured.sessionId, state: 'completed' });
   expect(result.progressSession.measures).toHaveLength(8);
-  expect(await json(await send('DELETE', `/${measureUpload.uploadId}`))).toMatchObject({ complete: true });
+  expect(await json(await send('POST', `/${measureUpload.uploadId}/trash`))).toMatchObject({ trashed: true });
 }, 120000);
 
 test('canonical archives use the existing native upload/review/apply/result journey', async () => {
@@ -976,7 +989,7 @@ test('canonical archives use the existing native upload/review/apply/result jour
       [routeOf(owner.actor.accountId), owner.actor.accountId],
     );
     expect(retained.rows.map((row) => row.section).sort()).toEqual(['holdings', 'sessions', 'units']);
-    expect(await json(await send('DELETE', suffix))).toMatchObject({ complete: true });
+    expect(await json(await send('POST', suffix + '/trash'))).toMatchObject({ trashed: true });
   }
 }, 120000);
 
@@ -1027,15 +1040,21 @@ test('terminal account fencing denies inspection and bounded owner erasure remov
   );
   terminalOwner = true;
   expect([401, 403]).toContain((await send('GET', `/${uploaded.uploadId}`)).status);
-  const purged = await purgeOwnedGraphPage(f.pool, {
-    accountId: owner.actor.accountId,
-    kind: 'copy_archive',
-    parent: null,
-    after: null,
-    ordinal: 0,
-    segment: 0,
-  });
-  expect(purged.removed).toBe(20);
+  let removed = 0;
+  for (let segment = 0; segment < 100; segment++) {
+    const purged = await purgeOwnedGraphPage(f.pool, {
+      accountId: owner.actor.accountId,
+      kind: 'copy_archive',
+      parent: null,
+      after: null,
+      ordinal: 0,
+      segment,
+    });
+    expect(purged.removed).toBeLessThanOrEqual(COPY_ARCHIVE_LIMITS.cleanup + 1);
+    removed += purged.removed;
+    if (!purged.hasMore) break;
+  }
+  expect(removed).toBeGreaterThan(20);
   const count = await f.pool.query('SELECT 1 FROM library.copy_archive_row WHERE route=$1 AND account_id=$2', [
     routeOf(owner.actor.accountId),
     owner.actor.accountId,

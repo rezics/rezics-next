@@ -1,7 +1,7 @@
 /** Local terminal disposition; shared native holds remain their actual owner's obligation. */
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
-import type { CollectionCleanupPage } from './collection-retention.ts';
+import type { CollectionCleanupPage } from './contract/index.ts';
 import type { CollectionOutputPublication } from './collection-source-output.ts';
 import retireFence from './native-source-custody-retire-fence.sql';
 import outputHead from './collection-source-output-head.sql';

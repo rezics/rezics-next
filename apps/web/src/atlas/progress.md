@@ -89,9 +89,10 @@ those choices. A stale write, lost response or denial keeps local edits and stop
 Review fresh copies before retrying. A write uses the reviewed generation and revision, then reads the
 current result before accepting it. Edits during an upload stay local for another review.
 
-To erase the cloud journal, stop automatic sync if enabled, review both copies, then confirm **Clear
-device and cloud**. This clears the local journal after the service confirms removal. Other devices
-retain their local copies. A change of generation blocks any automatic merge, even after new trips have
+To reset the cloud journal, stop automatic sync if enabled, review both copies, then confirm **Clear
+device and cloud**. The service moves the cloud journal to Trash, then this device clears its local copy.
+You can restore the journal into an empty account slot within 30 days unless you clear it from Trash
+earlier. Other devices retain their local copies. A change of generation blocks any automatic merge, even after new trips have
 been saved. The reader can take the current cloud copy or explicitly replace it with the older local
 one after a warning. Deleting the last playthrough also needs a review before clearing the cloud.
 

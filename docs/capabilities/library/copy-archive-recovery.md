@@ -25,7 +25,7 @@ Responses are private and no-store. Upload IDs never authorize another account, 
 | `POST /v1/libraryCopyArchives/{id}/progressReviews/{reviewId}:apply` | Idempotency key                                             | Bounded native Session outcomes                               |
 | `GET /v1/libraryCopyArchives/{id}/progressReviews/{reviewId}`        | Review ID                                                   | Review, application status and current accepted Session facts |
 | `POST /v1/libraryCopyArchives/{id}:cancel`                           | No body                                                     | `{uploadId,cancelled:true}`                                   |
-| `DELETE /v1/libraryCopyArchives/{id}`                                | No body; repeat while incomplete                            | `{uploadId,removed,complete}`                                 |
+| `POST /v1/libraryCopyArchives/{id}/trash` | No body | `{uploadId,trashed:true}` |
 
 `createCopyArchive` owns these methods. Archived Session/unit records remain private evidence. Apply calls the
 existing native Session create/record/transition commands and exact current episode-membership command; it adds no
@@ -70,13 +70,16 @@ file to 32 MiB. A pre-parse scanner limits nesting to 16; the manifest limits to
 Notes admit the native maximum of 1000 Unicode characters; source/location admit 200 each. Only typed holdings and Session/unit evidence,
 the manifest and bounded coverage counts are stored, never the raw file or unsupported section payloads.
 
-One retained upload occupies an owner's keyed slot, including cancelled and expired uploads. Read admission ends
-seven days after native upload command time; it never extends on retry or cancellation. Upload receipts contain
-only the new upload identity, count and expiry. Replaying an upload cannot recreate removed evidence.
-Cancellation is idempotent and keeps inspection available until expiry; accepted progress remains in its native
-Session. DELETE makes the upload unreadable immediately and removes at most 100 indexed archive/review/application
-rows per call, then the empty root. Expired evidence can still be removed by its owner. The appended
-`copy_archive` terminal graph phase removes the same bounded rows through the existing account erasure worker.
+Each owner has one active upload slot, including cancelled and expired inspections. Read access lasts
+seven days. Retrying or cancelling leaves the deadline unchanged. The upload receipt contains only the
+identity, counts and expiry. Replaying it cannot reopen an archive in Trash.
+If the inspection has expired, a fresh upload can move the previous archive to Trash in the same
+transaction. Its 30-day window starts at the original expiry. A later upload cannot extend it.
+Moving an upload to Trash, including after inspection expires, immediately frees the slot and hides the
+archive, reviews, progress commands and results. Existing Sessions stay in the Library. During the
+30-day recovery window the owner may restore into an empty slot for seven days of cancelled, read-only
+inspection. No application restarts. Clearing Trash or reaching its deadline keeps all evidence.
+The terminal `copy_archive` graph phase alone drains up to 100 indexed children and one empty root per step.
 
 ## Cost and verification boundary
 
@@ -99,8 +102,7 @@ Each page selects P+1=11 indexed rows, plus one locked owner root and current ow
 one occurrence and at most I=20 selected unit IDs, then checks one current profile/Subject anchor and one final
 anchor fence. Apply is at most A+2 native commands for scalar measures and at most three for cursor or unit
 progress, with one persisted reservation/checkpoint per command, native preparation, receipts, History/events and
-source invalidation included. Removal addresses one root and at most 100 indexed child keys; terminal cleanup
-reuses it. No step scans same-owner Sessions, units or History. Native64/512/4096 whole-caller measurements remain
+source invalidation included. Withdrawal updates one root and registers one Trash item. No step scans same-owner Sessions, units or History. Native64/512/4096 whole-caller measurements remain
 deferred to integration acceptance; fixed page/index bounds alone do not establish those measurements.
 
 `services/kernel/test/library/copy-archive.test.ts` uses the installed producer after authentic native copy and

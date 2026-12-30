@@ -35,7 +35,9 @@ async function directoryDuty(
   const unavailable = { state: 'unavailable' } as const;
   const denied = { state: 'denied' } as const;
   try {
-    const page = await readInitialModerationDirectory(client, authorization, (read) => withReviewDeadline(read, signal));
+    const page = await readInitialModerationDirectory(client, authorization, (read) =>
+      withReviewDeadline(read, signal),
+    );
     if (page.state === 'denied') return { moderation: denied, catalogue: denied };
     if (page.state !== 'ready') return { moderation: unavailable, catalogue: unavailable };
     const validUntil = Date.parse(page.validUntil);
@@ -191,6 +193,7 @@ async function globalDuties(client: KernelClient, authorization: string, signal:
       ({ action, operations }) =>
         (action === 'account:suspend' && operations.includes('account.suspend')) ||
         (action === 'account:reinstate' && operations.includes('account.reinstate')) ||
+        (action === 'trash:recover' && operations.includes('trash.retained')) ||
         (action === 'account:read_erasure' && operations.includes('account.read_erasure_status')),
     );
     const canReviewImports = entries.some(

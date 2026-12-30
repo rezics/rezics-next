@@ -245,12 +245,8 @@ function ProgressStory({ stage }: { stage: Stage }) {
       result: async () => ({ kind: 'ok', value: { ...result, review: shownReview } }),
       cancel: async () => ({ kind: 'ok', value: { uploadId: id, cancelled: true } }),
       remove: async () => {
-        if (stage === 'removal') {
-          removals++;
-          if (removals === 1) return { kind: 'ok', value: { uploadId: id, removed: 1, complete: false } };
-          if (removals === 2) return { kind: 'uncertain' };
-        }
-        return { kind: 'ok', value: { uploadId: id, removed: 0, complete: true } };
+        if (stage === 'removal' && ++removals === 1) return { kind: 'uncertain' };
+        return { kind: 'ok', value: { uploadId: id, trashed: true } };
       },
     };
     const mounted = new ProgressRecoveryJourney(port, crypto.randomUUID(), () => active, update);

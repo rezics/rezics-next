@@ -113,7 +113,7 @@ async function decide(moderator: Persona, author: Persona, at: Date, reporter?: 
       )
     ).reportId;
   }
-  await grant(moderator, target.firstPost.id, ['moderation:takedown', 'post:erase']);
+  await grant(moderator, target.firstPost.id, ['moderation:takedown', 'post:delete']);
   // A report can be resolved only by a decision made after its creation.
   decisionTime = reporter ? new Date() : at;
   try {
@@ -216,7 +216,7 @@ async function operation(
       account_id: initiator.accountId,
       password,
       client_id: operationClient,
-      scope: ['post:erase', 'account:read'],
+      scope: ['post:delete', 'account:read'],
     });
     expect(login.status).toBe(200);
     const token = await auth.request(
@@ -228,7 +228,7 @@ async function operation(
     credential = { accountId: initiator.accountId, bearer: (await token.json()).access_token };
     operationCredentials.set(initiator.accountId, credential);
   }
-  const started = await call(credential, `/v1/threads/${target.id}:erase`, { authorId: author.accountId }, 202);
+  const started = await call(credential, `/v1/threads/${target.id}:trash`, { authorId: author.accountId }, 202);
   const id = started.name.split('/')[1];
   // A real queued native operation becomes terminal by cancellation; no executor or initiator is restored.
   const envelopes: Envelope[] = [];
@@ -328,7 +328,7 @@ async function operatedTerminal(operator: Persona, target: { id: string; firstPo
     account_id: operator.accountId,
     password,
     client_id: operationClient,
-    scope: ['post:erase', 'account:read', 'account:manage'],
+    scope: ['post:delete', 'account:read', 'account:manage'],
   });
   expect(login.status).toBe(200);
   const operatorToken = await auth.request('/token', {}, cookies(login));
@@ -359,7 +359,7 @@ async function operatedTerminal(operator: Persona, target: { id: string; firstPo
   expect(token.status).toBe(200);
   const persona = { accountId: automated.accountId, bearer: (await token.json()).access_token };
   operationCredentials.set(persona.accountId, persona);
-  await grant(persona, target.firstPost.id, ['post:erase']);
+  await grant(persona, target.firstPost.id, ['post:delete']);
   const terminal = await operation(persona, target, author);
   // Release the real operator responsibility before deleting its human owner.
   await remove(persona, operator);
@@ -381,7 +381,7 @@ beforeAll(async () => {
   await registerTestClient(service, {
     clientId: operationClient,
     firstParty: true,
-    scopes: ['post:erase', 'account:read', 'account:manage'],
+    scopes: ['post:delete', 'account:read', 'account:manage'],
   });
   work = await createWorkClient(db.url, db.pool);
   await work.registerQueue('governance', {});
@@ -399,9 +399,9 @@ test('account erasure removes the account from its moderation decisions and term
   const terminal = await operation(moderator, recent.target, people.orgOwner);
   const pending = await operation(moderator, recent.target, people.orgOwner, false);
   const authored = await thread(moderator);
-  await grant(people.operator, authored.firstPost.id, ['post:erase']);
+  await grant(people.operator, authored.firstPost.id, ['post:delete']);
   const authorOperation = await operation(people.operator, authored, moderator);
-  await grant(people.delegated, recent.target.firstPost.id, ['post:erase']);
+  await grant(people.delegated, recent.target.firstPost.id, ['post:delete']);
   await grant(moderator, people.delegated.accountId, ['account:read']);
   const requestedOperation = await operation(people.delegated, recent.target, people.orgOwner);
   const originalOperatorOperation = await operatedTerminal(moderator, recent.target, people.orgOwner);

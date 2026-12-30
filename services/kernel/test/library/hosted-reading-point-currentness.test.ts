@@ -279,7 +279,7 @@ async function pointCurrentness(bodyReads: ChapterBodyReads) {
     }
     expect(controlled.calls).toHaveLength(2);
 
-    await f.native.command(`/v1/posts/${target.postId}:erase`, { reason: 'Withdraw saved chapter source' }, 200);
+    await f.native.command(`/v1/posts/${target.postId}`, undefined, 204, 'DELETE');
     const hiddenResumePending = ownerRead(getPath);
     await controlled.waitForCalls(3, hiddenResumePending);
     bodyReads.reset();

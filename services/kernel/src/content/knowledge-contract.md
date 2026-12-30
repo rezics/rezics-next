@@ -19,14 +19,14 @@ no-store. There are no collaborators, public reads or notebook placements.
 | POST collection | Send `name` and `table` to create an independent copy. |
 | PUT `/{tableId}` | Send `expectedVersionId` and the complete replacement `table`. |
 | POST `/{tableId}:rename` | Send `expectedVersionId` and `name`. Names can repeat and must be trimmed, single-line text of 1–80 UTF-16 units without control characters. |
-| POST `/{tableId}:erase` | Confirm permanent removal with `expectedVersionId`. Local files and device copies remain. |
+| POST `/{tableId}:trash` | Move the table to account Trash with `expectedVersionId`. Restoring assigns a new version. Local files and device copies remain. |
 
 All four [commands](tables/commands.ts) require a fresh idempotency key per decision.
 Retry an uncertain request with the same key and exact input. A receipt identifies only
 the table and resulting version. It can confirm an earlier operation after another change,
 including deletion. A new write checks the owner and locked version. On 412 keep the
 working table, read the current version and decide which to keep or save a separate copy.
-A hold blocks changes and deletion. [Erasure](erasure-contract.md) drains unheld tables.
+A hold blocks changes, trash and restore. Only terminal [account erasure](erasure-contract.md) drains unheld tables.
 
 Each [summary](tables/list.sql) contains `tableId`, `versionId`, `name`, `rowCount`,
 `createdAt` and `savedAt`. The owner index seeks by descending creation time and ID.
@@ -229,7 +229,8 @@ never establishes absence.
 
 A body save replaces one folded text value on the head. Each tag change replaces up to 12 keyed active
 memberships in the command transaction. Trash removes those keys and restore rebuilds them from retained
-display labels. [Erasure](erasure-contract.md#memo-purge) owns physical cleanup. Nothing is sent to Search.
+display labels. Both the native and shared Trash lists use the same owner deadline and clear marker.
+Only [account erasure](erasure-contract.md#memo-purge) drains retained memos. Nothing is sent to Search.
 
 ## Native Knowledge publication
 
@@ -303,8 +304,9 @@ is synchronous. Nonleaf restore persists an owner-scoped operation and a placeme
 64 direct children per native command, clears each live descendant's publication pointer and advances its lifecycle
 generation, and reopens the root only after the final frontier page commits. Independently trashed roots are skipped.
 The owner `/lifecycle` read returns only processed/pending counts while traversal runs. Restore keeps identity and
-private revision history, respects the strict 30-day deadline and purge fence, and never republishes. Legal hold is
-preserved; it suspends future automatic purge, not the restore deadline. Existing notebook locks, current Access and
+private revision history and never republishes. Every restore page checks the same open Trash window.
+After a clear or expiry, the root stays concealed even if a traversal was underway. A legal hold
+survives either action. Existing notebook locks, current Access and
 ancestor eligibility fence subtree edits, insertion and moves while the root is hidden; unrelated branches proceed.
 
 Cost: one notebook/document lock, at most 32 keyed ancestors, one indexed child page of at most 64 rows, and at most

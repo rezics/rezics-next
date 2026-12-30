@@ -10,6 +10,12 @@ import {
   type LibraryWrite,
 } from '@rezics/library-contract';
 import { limit, orderBy, where } from 'reylo';
+import { consumeTrash, registerTrash, type TrashItem } from '../command/trash.ts';
+import { routeOf } from '../route/route.ts';
+import readWithdrawal from './trash-resource-read.sql';
+import reconnect from './trash-resource-reconnect.sql';
+import restore from './trash-resource-restore.sql';
+import withdraw from './trash-resource-withdraw.sql';
 import type { CommandTransaction } from '../command/command.ts';
 import { jsonArrayParameter, jsonObjectParameter } from '../database/json.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
@@ -92,6 +98,7 @@ export async function saveResource(
   tx: CommandTransaction,
   owner: ResourceOwner,
   { id, draft, expectedRevision }: LibraryWrite,
+  actorId: string,
 ): Promise<LibraryReceipt> {
   const key = { ...owner, id };
   // The scope lock also orders a repository deletion against new incoming references.
@@ -118,11 +125,21 @@ export async function saveResource(
     old.delete(target.id);
   }
 
-  const saved = await nativeSourceQuery(tx, save, {
-    ...key,
-    expected: String(expectedRevision),
-    draft: draft === null ? null : jsonObjectParameter(draft),
-  });
+  const current = { ...key, expected: String(expectedRevision) };
+  const saved = draft
+    ? await nativeSourceQuery(tx, save, { ...current, draft: jsonObjectParameter(draft) })
+    : await nativeSourceQuery(tx, withdraw, {
+        ...current,
+        deletion_id: (
+          await registerTrash(tx, {
+            route: routeOf(actorId)!,
+            ownerId: actorId,
+            kind: 'library_resource',
+            id,
+            parentId: owner.account_id,
+          })
+        ).deletionId,
+      });
   if (!saved) throw new ProblemError('conflict');
   if (old.size) await nativeSourceQuery(tx, release, { ...key, targets: [...old.keys()] });
   if (added.length) {
@@ -130,4 +147,29 @@ export async function saveResource(
     if (inserted.length !== added.length) throw new ProblemError('conflict');
   }
   return { id, revision: Number(saved.revision) };
+}
+
+export async function withdrawnResource(tx: CommandTransaction, owner: ResourceOwner, item: TrashItem) {
+  const row = await nativeSourceQuery(tx, readWithdrawal, { ...owner, id: item.id, deletion_id: item.deletionId });
+  if (!row || !isLibraryDraft(row.draft)) throw new ProblemError('not_found');
+  return row.draft;
+}
+
+export async function restoreResource(
+  tx: CommandTransaction,
+  owner: ResourceOwner,
+  item: TrashItem,
+): Promise<LibraryReceipt> {
+  await nativeSourceQuery(tx, advance, owner);
+  const draft = await withdrawnResource(tx, owner, item);
+  if (!(await consumeTrash(tx, item))) throw new ProblemError('not_found');
+  const key = { ...owner, id: item.id };
+  const saved = await nativeSourceQuery(tx, restore, { ...key, deletion_id: item.deletionId });
+  if (!saved) throw new ProblemError('conflict');
+  if (draft.targets.length) {
+    const targets = draft.targets.map((t) => ({ target_id: t.id, repository_id: t.repositoryId ?? null }));
+    const rows = await nativeSourceQuery(tx, reconnect, { ...key, targets: jsonArrayParameter(targets) });
+    if (rows.length !== targets.length) throw new ProblemError('conflict');
+  }
+  return { id: item.id, revision: Number(saved.revision) };
 }

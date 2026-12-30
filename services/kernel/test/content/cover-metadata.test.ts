@@ -231,13 +231,13 @@ test('a cover reference returns crop display dimensions and all metadata with it
   }
 });
 
-test('unavailable, erased, taken-down and collection-pending covers remain null', async () => {
+test('unavailable, erased, taken-down and withdrawn covers remain null', async () => {
   const route = 42000;
   const states = [
     { id: newId(route), assignment: "state='uploaded'" },
     { id: newId(route), assignment: 'erased=true, security_revision=security_revision+1' },
     { id: newId(route), assignment: 'taken_down=true, security_revision=1' },
-    { id: newId(route), assignment: 'collection_pending=true' },
+    { id: newId(route), assignment: 'erased=true,trashed=true,security_revision=security_revision+1' },
   ];
   for (const state of states) {
     await insertCover(state.id);

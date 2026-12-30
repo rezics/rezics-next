@@ -33,7 +33,7 @@ export type MusicRelease = MusicDraft & {
 };
 
 export type MusicSubmission = MusicRelease & {
-  state: 'uploading' | 'pending' | 'published' | 'rejected' | 'withdrawn';
+  state: 'uploading' | 'pending' | 'published' | 'rejected';
   nextIndex: number;
 };
 
@@ -56,7 +56,7 @@ export type MusicResponse = {
   submit: MusicSubmission;
   list: { items: MusicSubmission[]; next: string | null };
   review: MusicSubmission;
-  withdraw: MusicSubmission;
+  withdraw: { id: string; state: 'trashed' };
   resolve: { items: MusicRelease[] };
   read: { index: number; base64: string; sha256: string };
 };

@@ -197,7 +197,7 @@ test('every post.erased event names its post as subject, and an author erasure p
     const effect = createAuthorItemEffect(db.pool);
     for (const { post, thread } of [first, second, single]) {
       await effect.run(created(postType, actor.accountId, thread, post));
-      await fixture.grant(actor.accountId, 'post:erase', { route: threadRoute, id: post });
+      await fixture.grant(actor.accountId, 'post:delete', { route: threadRoute, id: post });
     }
     expect(await rows(actor.accountId)).toHaveLength(3);
     await fixture.grant(actor.accountId, 'account:read', { route: routeOf(actor.accountId)!, id: actor.accountId });

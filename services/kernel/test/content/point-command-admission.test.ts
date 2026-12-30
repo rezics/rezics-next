@@ -31,7 +31,7 @@ const normalAttempts: Readonly<Record<Mode, number>> = { takedown: 2, post: 2, m
 const retryAttempts: Readonly<Record<Mode, number>> = { takedown: 3, post: 3, media: 2, author: 2 };
 const route = 0x6931;
 const actorRoute = 0x7931;
-const actions = ['moderation:takedown', 'post:erase', 'media:erase'];
+const actions = ['moderation:takedown', 'post:delete', 'media:delete'];
 const issuer = 'https://content-admission.example.test';
 let keys: Awaited<ReturnType<typeof generateKeyPair>>;
 let jwks: object;
@@ -545,7 +545,7 @@ test('shared admission and native point/author commands stay bounded at three po
           partition_no: partitionOf(route),
           principal_kind: 'account',
           principal_id: f.accountId,
-          command_kind: 'content.post:erase',
+          command_kind: 'content.post:delete',
           idempotency_key: `history-${ordinal}-${offset}`,
           request_digest: Buffer.alloc(32),
           epoch: 1,

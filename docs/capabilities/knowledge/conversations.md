@@ -373,9 +373,10 @@ address enters a URL, and no conversation write or publication is involved.
    The importing client and the account responsible for the publication are separate from the speakers.
    The public record omits the private account and draft address.
 5. Saving or appending changes only the private draft. Publishing replaces the current public snapshot.
-   Changing anonymity or republishing after withdrawal creates a new public ID. Withdrawal removes the
-   publication and discovery entries and advances the draft revision. Discard requires an unpublished
-   draft. A person who has already exported or forked a copy retains that copy.
+   Changing anonymity or republishing after withdrawal creates a new public ID. Withdrawal stops
+   public reads, removes discovery entries and advances the draft revision. Discard moves an
+   unpublished draft to account Trash. Restore brings back a private draft at a new revision.
+   A person who has already exported or forked a copy retains that copy.
 
 ## Read, cite and continue
 
@@ -421,7 +422,7 @@ and nullable `publicId` and `publicationId`. The last is the reader's public `re
 | `POST /{id}/preview` | Supply `expectedRevisionId` and `selection`. Return the projection and `previewSha256`. |
 | `POST /{id}/publish` | Repeat the preview input with its digest, `expectedPublicationId` (initially null) and `permissionConfirmed: true`. Return the receipt. |
 | `POST /{id}/withdraw` | Supply `expectedPublicationId` and retain the new receipt. |
-| `POST /{id}/discard` | Supply `expectedRevisionId` and receive the discarded draft's receipt. |
+| `POST /{id}/discard` | Supply `expectedRevisionId` and move the unpublished draft to Trash. |
 
 Read the current publication with `GET /conversations/{id}`. Include `revisionId` to pin a read.
 Use `GET /subjects/{id}/conversations` with an optional exact `role` filter. Lists return `items`

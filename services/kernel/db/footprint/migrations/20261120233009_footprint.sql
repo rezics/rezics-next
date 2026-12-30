@@ -6,6 +6,7 @@ CREATE TABLE footprint.entry (
     account_id uuid NOT NULL,
     id uuid NOT NULL,
     target_id uuid NOT NULL,
+    deletion_id uuid,
     device_id uuid,
     software_id uuid,
     platform_id uuid,
@@ -80,7 +81,7 @@ $$;
 CREATE FUNCTION footprint.project_entry() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     -- Serialize projection updates per owner. A total can be deleted when its last entry leaves.
-    IF TG_OP <> 'INSERT' THEN
+    IF TG_OP <> 'INSERT' AND OLD.deletion_id IS NULL THEN
         DELETE FROM footprint.timeline WHERE route = OLD.route AND account_id = OLD.account_id AND id = OLD.id;
         UPDATE footprint.total AS total
         SET entry_count = entry_count - 1,
@@ -95,7 +96,7 @@ BEGIN
           AND bucket_day IN (SELECT footprint.buckets(OLD.started_at, OLD.reported_day))
           AND scope IN (SELECT footprint.scopes(OLD.target_id, OLD.device_id, OLD.software_id, OLD.platform_id, OLD.progress_session_id));
     END IF;
-    IF TG_OP <> 'DELETE' THEN
+    IF TG_OP <> 'DELETE' AND NEW.deletion_id IS NULL THEN
         INSERT INTO footprint.timeline (route, account_id, scope, sort_at, id)
         SELECT NEW.route, NEW.account_id, scope,
                COALESCE(NEW.started_at, NEW.reported_day::timestamp AT TIME ZONE 'UTC', '-infinity'::timestamptz),
@@ -126,6 +127,7 @@ CREATE TABLE footprint.provider_total (
     account_id uuid NOT NULL,
     id uuid NOT NULL,
     target_id uuid NOT NULL,
+    deletion_id uuid,
     provider text NOT NULL CHECK (provider IN ('steam', 'xbox', 'playstation', 'epic')),
     source_account text COLLATE "C" NOT NULL CHECK (octet_length(source_account) BETWEEN 1 AND 128),
     external_title text COLLATE "C" NOT NULL CHECK (octet_length(external_title) BETWEEN 1 AND 128),
@@ -133,11 +135,13 @@ CREATE TABLE footprint.provider_total (
     observed_at timestamptz(3) NOT NULL,
     duration_seconds bigint NOT NULL CHECK (duration_seconds BETWEEN 0 AND 31557600000),
     PRIMARY KEY (route, account_id, id),
-    UNIQUE (route, account_id, provider, source_account, external_title, "window"),
     CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
     CHECK (route = get_byte(uuid_send(id), 10) * 256 + get_byte(uuid_send(id), 11))
 );
-CREATE INDEX footprint_provider_target ON footprint.provider_total (route, account_id, target_id, id);
+CREATE UNIQUE INDEX footprint_provider_live ON footprint.provider_total
+  (route, account_id, provider, source_account, external_title, "window") WHERE deletion_id IS NULL;
+CREATE INDEX footprint_provider_target ON footprint.provider_total
+  (route, account_id, target_id, id) WHERE deletion_id IS NULL;
 
 -- migrate:down
 DROP SCHEMA footprint CASCADE;

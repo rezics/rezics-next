@@ -401,7 +401,7 @@ export class GamebookSession {
       // can only confirm an existing write or report a conflict.
       const mayAdvance = input.expectedRevision === revision && input.generation === generation;
       if (mayAdvance && change.kind !== 'marker') {
-        if (change.kind === 'erase') throw new ReaderFailure('unavailable');
+        if (change.kind === 'trash') throw new ReaderFailure('unavailable');
         const visit =
           change.kind === 'visit'
             ? change.visit

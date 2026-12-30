@@ -60,10 +60,9 @@ function receiptKey(accountId: string, kind: string, key: string) {
 
 async function transactionFor(accountId: string, kind: string, key: string) {
   const rows = (
-    await system.database.pool.query(
-      'SELECT transaction_id::text FROM core.receipt WHERE idempotency_key=$1',
-      [receiptKey(accountId, kind, key)],
-    )
+    await system.database.pool.query('SELECT transaction_id::text FROM core.receipt WHERE idempotency_key=$1', [
+      receiptKey(accountId, kind, key),
+    ])
   ).rows;
   expect(rows).toHaveLength(1);
   return rows[0]!.transaction_id as string;
@@ -79,7 +78,7 @@ async function reachFor(transactionId: string) {
   ).rows;
 }
 
-// API scenario: a platform governor takes down or erases cross-route content without a direct resource grant.
+// API scenario: a platform governor takes down cross-route content without a direct resource grant.
 // Require governance evidence on the exact committed receipt; compare replay, downstream failure,
 // unprivileged denial and successful local moderation without platform-governance attribution.
 test.serial('mounted commands commit governance reach only with their successful receipt transaction', async () => {
@@ -90,7 +89,7 @@ test.serial('mounted commands commit governance reach only with their successful
       PLATFORM_RESOURCE.id,
     ])
   ).rows[0]!.account_id as string;
-  const actions = ['moderation:takedown', 'post:erase', 'media:erase'];
+  const actions = ['moderation:takedown'];
   const governance = await system.auth.issue({
     accountId: governanceId,
     clientId: system.auth.ordinaryClient.id,
@@ -109,8 +108,8 @@ test.serial('mounted commands commit governance reach only with their successful
     [media, 'moderation:takedown'],
     [failedMedia, 'moderation:takedown'],
     [deniedMedia, 'moderation:takedown'],
-    [erasedMedia, 'media:erase'],
-    [post, 'post:erase'],
+    [erasedMedia, 'media:delete'],
+    [post, 'post:delete'],
   ] as const)
     expect(
       await pool.query(
@@ -188,31 +187,11 @@ test.serial('mounted commands commit governance reach only with their successful
   const localTransaction = await transactionFor(moderator.actor.accountId, 'content.media.takedown', localKey);
   expect(await reachFor(localTransaction)).toEqual([]);
 
-  const postKey = crypto.randomUUID();
-  expect(
-    await call(governance, 'POST', `/v1/posts/${post}:erase`, postKey, { reason: 'Platform erasure' }),
-  ).toMatchObject({ status: 200 });
-  const postTransaction = await transactionFor(governanceId, 'content.post:erase', postKey);
-  expect(await reachFor(postTransaction)).toEqual([
-    {
-      route: routeOf(post),
-      transaction_id: postTransaction,
-      action: 'post:erase',
-      resource_id: post,
-      actor_account_id: governanceId,
-    },
-  ]);
-
-  const mediaEraseKey = crypto.randomUUID();
-  expect(await call(governance, 'DELETE', `/v1/media/${erasedMedia}`, mediaEraseKey)).toMatchObject({ status: 204 });
-  const mediaEraseTransaction = await transactionFor(governanceId, 'content.media:erase', mediaEraseKey);
-  expect(await reachFor(mediaEraseTransaction)).toEqual([
-    {
-      route: routeOf(erasedMedia),
-      transaction_id: mediaEraseTransaction,
-      action: 'media:erase',
-      resource_id: erasedMedia,
-      actor_account_id: governanceId,
-    },
-  ]);
+  expect(await call(governance, 'DELETE', `/v1/posts/${post}`, crypto.randomUUID())).toMatchObject({ status: 403 });
+  expect(await call(governance, 'DELETE', `/v1/media/${erasedMedia}`, crypto.randomUUID())).toMatchObject({
+    status: 403,
+  });
+  expect((await pool.query('SELECT count(*)::int AS count FROM access.governance_reach')).rows[0]!.count).toBe(
+    deniedBefore,
+  );
 });

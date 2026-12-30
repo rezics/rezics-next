@@ -57,8 +57,8 @@ field mapping and currentness checks; storage adapters retain owner-scoped reads
 byte limits and mutation receipts. Native annotation and source-observation commands remain the only write authorities.
 VNDB continues to store metadata in its bounded upload document and preserves its native-admission receipt marker;
 older confirmations without that marker keep their original receipt input. Bangumi keeps its header and per-row review
-records, row locks, cancellation and expiry owner. At its seven-day source deadline, Bangumi scrubs source and
-comparison material and retains only exact confirmation/receipt linkage through the original deadline plus 24 hours.
+records, row locks, cancellation and expiry checks. After the seven-day deadline, Bangumi hides the evidence
+and comparisons. For another 24 hours, only exact confirmation and receipt linkage can be used for recovery.
 Retries in that interval use receipt-only native reads fenced by the current account/client/requester and locked row;
 they cannot start an effect. MAL and AniList use this same coordinator. MAL retains its request-scoped deadline,
 whole-document mutation receipts and 48 MiB encoded JSON limit; AniList retains addressed-row load/save, its complete
@@ -78,10 +78,9 @@ Provider pages and source reviews omit metadata history, native command inputs a
 read with its review token to refresh proposals and recover field outcomes under current access.
 
 The metadata ledger is stored with the provider's existing upload row and is capped at two reviews per row. Bangumi's
-source evidence, proposals, operands and ordinary outcomes are scrubbed at seven days; its selected fields, original
-command keys and opaque native receipt digests remain for at most 24 additional hours. Recovery returns applied only
-when the exact original native receipt exists. A started checkpoint alone proves no admission; a missing receipt
-returns unattempted or stale. Final cleanup and account erasure remove this linkage through their existing owners.
+source evidence, proposals, operands and ordinary outcomes stay private after expiry. For 24 additional hours,
+the addressed retry can use the selected fields, original command keys and native receipt digests.
+A missing receipt returns unattempted or stale. Terminal account erasure owns disposal of this linkage.
 A successful or stale live receipt is retained through one refresh so an old retry can return its original field
 results without confirming the new token. Pending effects must be retried or resolved before a new review can replace them.
 
@@ -90,7 +89,7 @@ changes are one revision-guarded command for the selected source-observation fie
 partial success is reported per field, with `applied`, `stale`, `unsupported`, `unattempted` or `failed` outcomes.
 Lost acknowledgements replay the original native command key and operands. A refreshed token cannot reuse an earlier
 outcome as confirmation. Cancellation stops new native commands and preserves admitted commands; there is no
-cross-command rollback. Removing upload evidence invalidates pending review but leaves admitted native facts intact.
+cross-command rollback. Withdrawal suspends pending reviews and leaves admitted native facts intact.
 
 Native effects re-read current owner authority and canonical profile through the existing command owners. Review and
 confirmation also bind the current entry incarnation and source review. A changed local annotation revision, source
@@ -116,8 +115,8 @@ Per review cost is the provider's indexed owner/upload/row read and current prof
 read of one Subject and at most 32 indexed source observations. Per live apply cost adds at most two native commands
 per selected row (annotation and provenance), each with its owner and source fence. An expired retry makes at most two
 receipt-only native command reads, each checking the exact current owner/session and locking the same root/row before
-the bounded keyed receipt lookup; it reads no evidence or personal comparison. Source scrub and final deletion each
-cover at most 99 row keys per page, at most two pages for the 100-row cap, and one root update/deletion. Thus
+the bounded keyed receipt lookup. The original evidence and personal comparison stay hidden. Expiry uses
+the indexed source deadline. Explicit withdrawal changes one header and records its Trash episode. Thus
 `C <= Cfixed-authority + Csource/current-review(R,F) + 2R*Cnative-command + 2R*Creceipt-only + Cresult/cleanup`;
 unrelated owner, account-history and provider-row populations do not add work. Native growth acceptance at
 64/512/4096 retained rows and shared checks are owned by the controller after integration.
