@@ -1,5 +1,10 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { HostedBookVisitView, hostedBookNavigationForRouter, hostedBookSessionSubject } from '../books/reader/route';
+import {
+  continuingBookChapter,
+  HostedBookVisitView,
+  hostedBookNavigationForRouter,
+  hostedBookSessionSubject,
+} from '../books/reader/route';
 import { parseHostedBookSearch } from '../books/reader/address';
 import { loadBookReaderVisit } from '../books/reader/route-visit';
 import type { BookChapterPage } from '../books/reader/source';
@@ -17,12 +22,13 @@ import { pageHeadContext } from '../shell/head-context';
 
 /** The books_ segment keeps the localized reader URL while mounting it beside the Book catalogue. */
 export const Route = createFileRoute('/books_/$id/read')({
-  staticData: { sessionReread: 'unless-prepared' },
+  staticData: { sessionReread: 'unless-prepared', continuingReading: continuingBookChapter },
   validateSearch: parseHostedBookSearch,
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
-  pendingMs: 0,
+  // Leave the admitted text mounted while an adjacent address resolves.
+  pendingMs: Infinity,
   pendingMinMs: 0,
   loaderDeps: ({ search }) => search,
   loader: ({ params, deps, abortController }) =>

@@ -1,3 +1,4 @@
+import { openReaderPanel } from '../../support/reader-panel';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -127,8 +128,7 @@ export const GuestTraversal: Story = {
       await expect(
         canvasElement.querySelector('[data-phone-navigation], [data-shell-header], [data-shell-desktop-navigation]'),
       ).toBeNull();
-      const outline = canvas.getByText(m.book_reader_context(), { selector: 'summary span' }).closest('summary')!;
-      await userEvent.click(outline);
+      const outline = await openReaderPanel(canvasElement, 'chapter-outline');
       const trail = canvas.getByRole('navigation', { name: m.book_reader_context() });
       const path = within(trail);
       const folded = path.queryByText(m.book_reader_full_path())?.closest('summary');
@@ -140,17 +140,19 @@ export const GuestTraversal: Story = {
         catalogueStressVolume(1),
         catalogueStressPartLabel(1),
       ]);
-      await userEvent.click(outline);
+      await userEvent.click(outline.querySelector('summary')!);
       await expect(await canvas.findByRole('article')).toBeVisible();
     };
     await chapterReady(1);
 
+    await openReaderPanel(canvasElement, 'chapter-tools');
     const next = await canvas.findByRole('link', { name: `${m.book_reader_next()} ${chapterTitle(2)}` });
     await userEvent.click(next);
     await chapterReady(2);
     await expect(canvas.queryByRole('button', { name: m.book_reader_checkpoint_save() })).toBeNull();
     await expect(canvas.queryByText(m.book_reader_bookmarks())).toBeNull();
-    const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
+    const panel = await openReaderPanel(canvasElement, 'chapter-outline');
+    const contents = panel.querySelector<HTMLAnchorElement>('[data-slot="all-contents"] a')!;
     const origin = new URL(contents.getAttribute('href')!, window.location.origin);
     await expect(origin.searchParams.get('view')).toBe('contents');
     await expect(origin.searchParams.get('catalogueReturn')).toBe('1');
@@ -199,12 +201,14 @@ export const SavedPlaceAfterTurn: Story = {
   name: 'Reading chapter 3 with chapter 2 saved',
   play: async (context) => {
     await ContinueReading.play!(context);
-    const { canvas, userEvent } = context;
+    const { canvas, canvasElement, userEvent } = context;
+    await openReaderPanel(canvasElement, 'chapter-tools');
     const next = chapterTitle(stressCheckpointChapter + 1);
     const step = await canvas.findByRole('link', { name: `${m.book_reader_next()} ${next}` });
     step.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: next })).toBeVisible();
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     const saved = await canvas.findByRole('link', { name: m.book_reader_checkpoint_go() });
     const cue = within(saved).getByText('Chapter 0002');
     await expect(cue).toBeVisible();
@@ -436,8 +440,9 @@ export const FirstSaveReturn: Story = {
     const passage = /^A narrow line for the winter tide/;
     const paragraph = await canvas.findByText(passage);
     const bar = () => canvasElement.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect();
-    const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
     window.scrollBy({ top: paragraph.getBoundingClientRect().top - bar().bottom - 8, behavior: 'instant' });
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
+    const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
     await userEvent.click(save);
     await canvas.findByText(m.book_reader_checkpoint_saved());
     await expect(paragraph.getBoundingClientRect().top).toBeGreaterThanOrEqual(bar().bottom);
@@ -453,7 +458,8 @@ export const FirstSaveReturn: Story = {
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThan(32);
     });
-    canvas.getByRole('link', { name: m.book_reader_contents() }).focus();
+    const panel = await openReaderPanel(canvasElement, 'chapter-outline');
+    panel.querySelector<HTMLAnchorElement>('[data-slot="all-contents"] a')!.focus();
     await userEvent.keyboard('{Enter}');
     const selected = await canvas.findByRole('link', {
       name: `${m.book_reader_open_chapter()} · ${chapterTitle(2)}`,

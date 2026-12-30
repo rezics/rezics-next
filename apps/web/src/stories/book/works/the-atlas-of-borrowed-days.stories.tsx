@@ -1,3 +1,4 @@
+import { openReaderPanel } from '../../support/reader-panel';
 import { chooseSortOption } from '../../support/sort-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -435,7 +436,7 @@ export const EditionReadingReturn: Story = {
   ...ReadingEditions,
   name: 'Interaction · two editions with a chapter of the same name',
   tags: ['!dev', 'interaction'],
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByText(m.literary_edition_choose()));
     await userEvent.click(
       await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) }),
@@ -450,6 +451,7 @@ export const EditionReadingReturn: Story = {
       return item;
     };
     const saveAndReturn = async (description: string) => {
+      await openReaderPanel(canvasElement, 'checkpoint-panel');
       await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() }));
       await canvas.findByText(m.book_reader_checkpoint_saved());
       await userEvent.click(canvas.getByRole('link', { name: m.literary_edition_compare_change() }));

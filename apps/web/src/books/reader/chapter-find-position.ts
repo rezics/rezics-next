@@ -1,3 +1,4 @@
+import { pageStrip, revealSpread } from './page-position';
 import { revealReadingTool } from './reader-workspace';
 import { isVisibleChapterBlock } from './chapter-find-text';
 
@@ -23,6 +24,13 @@ export function fitPassagePanel(controls: HTMLElement | null, top: number, pinne
 export function rememberChapterLine(article: HTMLElement, controls: HTMLElement) {
   const doc = article.ownerDocument;
   const view = doc.defaultView!;
+  const sheet = pageStrip(article);
+  if (sheet) {
+    const left = sheet.scrollLeft;
+    return () => {
+      sheet.scrollLeft = left;
+    };
+  }
   const initial = view.scrollY;
   const body = article.querySelector<HTMLElement>('[data-slot="document-body"]');
   const top = barBottom(controls);
@@ -75,8 +83,9 @@ export function revealChapterHit(block: HTMLElement, range: Range, controls: HTM
     block.scrollIntoView({ block: 'center', behavior: 'instant' });
     return;
   }
+  if (revealSpread(block, rect)) return;
   const bar = controls.closest<HTMLElement>('[data-slot="reading-position"]');
-  const pinned = !!bar && view.getComputedStyle(bar).position === 'sticky';
+  const pinned = !!bar && ['sticky', 'fixed'].includes(view.getComputedStyle(bar).position);
   const top = (pinned ? barBottom(controls) : 0) + fitPassagePanel(controls, rect.top, pinned);
   const bottom = view.innerHeight - 48;
   view.scrollBy({ top: rect.top + rect.height / 2 - (top + bottom) / 2, behavior: 'instant' });

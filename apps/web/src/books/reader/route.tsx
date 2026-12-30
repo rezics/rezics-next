@@ -96,6 +96,12 @@ function chapterCrossing() {
   };
   return {
     clear,
+    matches(href: string) {
+      return pending?.href === href;
+    },
+    pendingFor(scope: string | null, turn: ChapterTurn) {
+      return !!pending && pending.scope === scope && pending.turn === turn;
+    },
     async replace(scope: string, turn: ChapterTurn, href: string, navigate: (href: string) => Promise<void>) {
       const own = { scope, turn, href, loading: false };
       pending = own;
@@ -266,6 +272,10 @@ const contentsVisits = new WeakMap<
   AnyRouter,
   { navigation: HostedBookNavigation; credentialMode: ReadCredentialMode }
 >();
+
+export function continuingBookChapter(router: AnyRouter, href: string) {
+  return contentsVisits.get(router)?.navigation.crossing.matches(href) ?? false;
+}
 
 /** Bind the route's contents and focus memory to its existing Router and credential lifetime. */
 export function hostedBookNavigationForRouter(
@@ -445,7 +455,7 @@ export function HostedBookVisitView({
     ]);
   };
   const readingScope = scopeForPublication(false);
-  const staged = useRef<ChapterTurn | undefined>(undefined);
+
   const arrival = useMemo(() => coordinates.crossing.arrive(readingScope, visit), [coordinates, readingScope, visit]);
   useLayoutEffect(() => {
     if (arrival) coordinates.crossing.clear();
@@ -537,13 +547,9 @@ export function HostedBookVisitView({
         ),
         catalogueReturn,
       );
-      const turn = staged.current;
-      staged.current = undefined;
-      if (turn && replaceChapter && readingScope && sameBookAddress(address, turn.page.address))
-        void coordinates.crossing.replace(readingScope, turn, href, replaceChapter);
-      else navigate(href);
+      navigate(href);
     },
-    [locale, navigate, visit, coordinates, catalogueReturn, workReturn, headScope, replaceChapter, readingScope],
+    [locale, navigate, visit, coordinates, catalogueReturn, workReturn, headScope],
   );
   const focusOnRead = coordinates.focusOnRead(readingScope ?? undefined);
   const reread = (focus: BookReaderFocus = null) => {
@@ -1107,10 +1113,19 @@ export function HostedBookVisitView({
           )
         }
         onNavigate={open}
-        {...(replaceChapter
+        {...(replaceChapter && readingScope
           ? {
+              crossing: (turn: ChapterTurn) => coordinates.crossing.pendingFor(readingScope, turn),
               stageTurn: (turn: ChapterTurn) => {
-                staged.current = turn;
+                const destination = turn.page.address;
+                const origin =
+                  coordinates.contents.outline.origin(destination.selection.occurrenceId) ?? visit.contentsReturn;
+                const href = withBookCatalogueReturn(
+                  hostedBookAddressHref(destination, locale, origin, visit.subjectId, workReturn),
+                  catalogueReturn,
+                );
+                coordinates.captureFocus(null);
+                void coordinates.crossing.replace(readingScope, turn, href, replaceChapter);
               },
             }
           : {})}

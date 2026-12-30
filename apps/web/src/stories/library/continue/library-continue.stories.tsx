@@ -1,3 +1,4 @@
+import { openReaderPanel } from '../../support/reader-panel';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -89,6 +90,7 @@ export const KeepSavedPassage: Story = {
     });
     restart.focus();
     await userEvent.keyboard('{Enter}');
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
     await waitFor(() => expect(save).toBeEnabled());
     save.focus();
@@ -109,16 +111,18 @@ export const KeepSavedPassage: Story = {
 export const ResumeAfterTurn: Story = {
   ...Reading,
   name: 'Return to a saved passage after trying the next chapter',
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     const selected = { name: /The Meridian Register, Volume 01.*Chapter 2/ };
     const book = await canvas.findByRole('link', selected);
     book.focus();
     await userEvent.keyboard('{Enter}');
     const nextChapter = catalogueStressChapterTitle(novelCatalogueStress, 3);
+    await openReaderPanel(canvasElement, 'chapter-tools');
     const steps = await canvas.findAllByRole('link', { name: `${m.book_reader_next()} ${nextChapter}` });
     steps[0]!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: nextChapter })).toBeVisible();
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_go() });
     await expect(within(resume).getByText('Chapter 2')).toBeVisible();
     await expect(resume).toHaveAttribute('aria-description', expect.stringContaining('Chapter 2'));
@@ -126,7 +130,8 @@ export const ResumeAfterTurn: Story = {
     await userEvent.keyboard('{Enter}');
     const passage = await canvas.findByText(/^A narrow line for the winter tide/, { selector: '[data-block-id]' });
     await waitFor(() => expect(passage).toHaveFocus());
-    await userEvent.click(await canvas.findByRole('link', { name: m.library_hosted_return() }));
+    (await canvas.findByRole('link', { name: m.library_hosted_return() })).focus();
+    await userEvent.keyboard('{Enter}');
     const returned = await canvas.findByRole('link', selected);
     await waitFor(() => expect(returned).toHaveFocus());
   },
@@ -333,9 +338,11 @@ export const SavedChapterReturn: Story = {
       novelCatalogueStress,
       20 * novelCatalogueStress.chaptersPerVolume + 3,
     );
+    await openReaderPanel(canvasElement, 'chapter-tools');
     const steps = await canvas.findAllByRole('link', { name: `${m.book_reader_next()} ${nextChapter}` });
     await userEvent.click(steps[0]!);
     await expect(await canvas.findByRole('heading', { level: 1, name: nextChapter })).toBeVisible();
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
@@ -365,6 +372,7 @@ export const ReviewReplacement: Story = {
     await userEvent.click(choices);
     await userEvent.click(await canvas.findByRole('button', { name: m.gapedition_open() }));
     await waitFor(() => expect(canvas.getByRole('article')).toHaveTextContent(current.text));
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
     await waitFor(() => expect(save).toBeEnabled());
     const review = async () => {

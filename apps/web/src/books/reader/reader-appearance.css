@@ -1,0 +1,80 @@
+/* The panel stays over the same passage while the page underneath is restyled. */
+[data-slot='book-display-settings'] > [data-reader-panel] {
+  --reader-limit: 74dvh;
+  scrollbar-width: thin;
+}
+
+@media (width < 60rem) {
+  [data-slot='book-display-settings'] [data-choice='spread'] {
+    display: none;
+  }
+}
+
+[data-slot='hosted-book-reader'][data-theme='light'],
+[data-reader-paper='light'] {
+  color-scheme: light;
+  --background: #fff;
+  --foreground: #202022;
+}
+
+[data-slot='hosted-book-reader'][data-theme='warm'],
+[data-reader-paper='warm'] {
+  color-scheme: light;
+  --background: #f5eddc;
+  --foreground: #3f3328;
+}
+
+[data-slot='hosted-book-reader'][data-theme='dark'],
+[data-reader-paper='dark'] {
+  color-scheme: dark;
+  --background: #1b1d20;
+  --foreground: #e4e2dd;
+}
+
+[data-slot='hosted-book-reader'][data-theme],
+[data-reader-paper] {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+[data-reader-paper='follow'] {
+  background: linear-gradient(115deg, #fff 49%, #1b1d20 51%);
+  color: transparent;
+}
+
+[data-choice='paper'] [aria-pressed='true'] [data-reader-paper] {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+
+/* Keep the remaining Web shell, other readers and portalled dialogs on their own theme. */
+[data-slot='hosted-book-reader'][data-theme]:not([data-theme='follow']) {
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: color-mix(in oklab, var(--foreground) 9%, var(--background));
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: color-mix(in oklab, var(--foreground) 70%, var(--background));
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --border: color-mix(in oklab, var(--foreground) 17%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 25%, var(--background));
+  --ring: var(--muted-foreground);
+  --destination: light-dark(#1c58b8, #94c4ff);
+}
+
+[data-slot='hosted-book-reader'][data-ink='soft'] .post-reading-document {
+  color: color-mix(in oklab, var(--foreground) 79%, var(--background));
+}
+
+[data-slot='hosted-book-reader'][data-weight='medium'] .post-reading-document {
+  font-weight: 500;
+}
+
+[data-slot='hosted-book-reader'][data-weight='bold'] .post-reading-document {
+  font-weight: 700;
+}

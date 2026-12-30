@@ -89,16 +89,6 @@
   line-break: strict;
 }
 
-@media (hover: none) and (pointer: coarse) and ((width < 40rem) or (height < 40rem)) {
-  [data-slot='hosted-book-reader'][data-mobile-tools='hidden']
-    :is([data-book-reader-tools], [data-slot='reading-position'], [data-slot='post-reading-controls']):not(
-      :focus-within
-    ) {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-
 /* Mixed-language lines need room for annotations even inside headings or Latin prose. */
 .book-reading-display .post-reading-document :is(p, li, h1, h2, h3, h4, h5, h6):has(:where(ruby)) {
   line-height: 1.95;
@@ -145,17 +135,6 @@
   padding-inline-start: 0.25rem;
 }
 
-@media (max-height: 28rem) {
-  /* At high zoom, the pinned panels can otherwise occupy the remaining reading area. */
-  [data-slot='hosted-book-reader'] [data-slot='reading-position'][data-pinned='true'] {
-    position: relative;
-  }
-  [data-slot='reading-content'] > .book-reading-display ~ [data-book-reader-tools] {
-    position: static;
-    max-block-size: none;
-  }
-}
-
 /* The extra return line spans the bar without moving the position controls. */
 [data-slot='chapter-checkpoint']:has(> [data-slot='passage-return']) {
   display: contents;
@@ -166,7 +145,8 @@
 }
 
 /* Anchor the two native disclosures to their shared bar. Only the panel scrolls. */
-[data-reading-bar] > details > [data-reader-panel] {
+[data-reading-bar] > details > [data-reader-panel],
+[data-reading-bar] [data-slot='checkpoint-panel'] > [data-reader-panel] {
   position: absolute;
   inset-block-start: 100%;
   inline-size: 100%;
@@ -232,49 +212,4 @@
 .book-reading-display .post-reading-document :is(h1, h2, h3, h4, h5, h6) {
   text-wrap: balance;
   font-weight: 600;
-}
-
-@media (height > 28rem) {
-  [data-slot='chapter-footer']::before {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 100%;
-    height: 1rem;
-    pointer-events: none;
-    background: linear-gradient(transparent, var(--background));
-  }
-}
-
-/* A pull at the top of the reader belongs to the previous chapter. */
-html:has([data-slot='hosted-book-reader'] [data-slot='chapter-steps']) {
-  overscroll-behavior-y: contain;
-}
-
-/* The printed break reads as a single cue. Reveal explicit steps on keyboard focus
-   and while an unfinished choice prevents a scroll turn. */
-[data-slot='hosted-book-reader']:not(:has([data-reading-pending='true'], details[open]))
-  [data-slot='chapter-steps'][data-continuous='true']:not(:has(:focus-visible)) {
-  & > :last-child {
-    grid-column: 1 / -1;
-    inline-size: fit-content;
-    justify-self: center;
-    align-items: center;
-    text-align: center;
-  }
-  & > :not(:last-child),
-  & [data-slot='step-action'] {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  & [data-slot='scroll-cue'] {
-    display: flex;
-  }
-}
-
-[data-slot='adjacent-text'] [data-slot='post-reading-controls'] {
-  visibility: hidden;
 }

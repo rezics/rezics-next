@@ -433,6 +433,7 @@ function exactSelection(chapter: Chapter) {
 // independent public catalogue read. Inspect the actual panel after timing.
 async function showsRecovery(page: Page, f: Fixture) {
   const wanted = hostedBookHref(f.catalogueId, 'en', { subject: f.subjectId, view: 'contents' });
+  await page.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
   return save(page).evaluate((button, href) => {
     const panel = button.closest('section');
     const links = panel?.querySelectorAll('a[href]');
@@ -470,9 +471,12 @@ function placementProof(
 }
 
 function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, version: string, action: Action, current: string) {
+  const order = f.chapters.filter(c => version === f.release || c !== f.second);
+  const selected = order.findIndex(c => c.occurrenceId === chapter.occurrenceId);
+  const prefetched = new Set<string>();
   const cost = {
     openingHead: 0, closingHead: 0, openingPinned: 0, closingPinned: 0,
-    all: 0, catalogue: 0, title: 0, metadata: 0, exactBody: 0, otherBody: 0, previous: 0, next: 0,
+    all: 0, catalogue: 0, title: 0, metadata: 0, exactBody: 0, adjacentBodies: 0, otherBody: 0, previous: 0, next: 0,
     placement: 0, recovery: 0, path: 0, languages: 0, privateRead: 0, ownerRead: 0, writes: 0, unexpectedActor: 0, outstanding: 0, refusals: 0,
   };
   const base = '/v1/hostedCatalogues/' + f.catalogueId;
@@ -519,6 +523,7 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
       const revisionId = action === 'old-next' ? version : current;
       if (row.responseStatus === 200 && belongsToReader(row, f) &&
           descriptor(row, base + '/occurrences/' + f.parts.at(-1)!.occurrenceId + '/partPath', { revisionId }) &&
+          (action !== 'old-next' && action !== 'old-previous' || cost.placement === 0) &&
           placementProof(rows, row, f, chapter, action, version, current)) cost.placement++;
     }
     if (pathname.endsWith('/languages')) cost.languages++;
@@ -533,7 +538,16 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
           query.get('targetRevisionId') === chapter.post.revisionId && query.get('targetSha256') === chapter.post.sha256 &&
           query.get('language') === (chapter.language ?? null) && row.responseStatus === 200)
         cost.exactBody++;
-      else cost.otherBody++;
+      else {
+        // A direct link still pays for its own exact body. Account for the bounded neighbouring reads separately.
+        const adjacent = order.find((candidate, index) => selected >= 0 && index !== selected &&
+          Math.abs(index - selected) <= 3 && descriptor(row, base + '/occurrences/' + candidate.occurrenceId + '/body',
+            { kind: 'publication', revisionId: version, ...exactSelection(candidate) }));
+        if (adjacent && !prefetched.has(adjacent.occurrenceId) && belongsToReader(row, f) && row.responseStatus === 200) {
+          prefetched.add(adjacent.occurrenceId);
+          cost.adjacentBodies++;
+        } else cost.otherBody++;
+      }
     }
   }
   return cost;
@@ -550,7 +564,8 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save position', e
 async function settled(page: Page, f: Fixture, chapter: Chapter, version: string) {
   await page.getByRole('heading', { name: chapter.title, exact: true }).waitFor();
   await article(page).getByText(chapter.paragraphs[0]!, { exact: true }).waitFor();
-  await save(page).and(page.locator(':enabled')).waitFor();
+  // Wait for the private read without moving keyboard focus away from the heading.
+  await page.locator('[data-slot="checkpoint-panel"] button[title="Save position"]:enabled').waitFor({ state: 'attached' });
   requireProof(f.exact(page.url(), chapter, version));
   requireProof(await article(page).evaluate((element, wanted) => {
     const blocks = [...element.querySelectorAll('[data-block-id]')];
@@ -587,9 +602,11 @@ async function turn(
   let elapsed: number | null = null;
   try {
     let click: Locator | undefined;
-    if (action === 'language') {
+    if (action !== 'back' && action !== 'forward') {
       const tools = page.locator('[data-slot="chapter-tools"]');
-      if ((await tools.getAttribute('open')) === null) await tools.locator(':scope > summary').click();
+      if ((await tools.getAttribute('open')) === null) await tools.locator(':scope > summary').press('Enter');
+    }
+    if (action === 'language') {
       const panel = page.locator('[data-slot="book-language-controls"]');
       const summary = panel.locator('summary');
       if (!(await summary.evaluate((e) => e.parentElement?.hasAttribute('open')))) await summary.click();
@@ -641,10 +658,10 @@ async function turn(
     const ordinary = !oldRelease && action !== 'language' && action !== 'current-next';
     const cuts = cost.openingHead > 0 && cost.closingHead > 0 &&
       (oldRelease ? cost.openingPinned > 0 && cost.closingPinned > 0 && cost.catalogue >= 6 :
-        ordinary ? cost.catalogue === 3 : cost.catalogue >= 3);
+        ordinary ? cost.catalogue === 3 + 2 * cost.adjacentBodies : cost.catalogue >= 3);
     const paidBody = action === 'denied'
-      ? cost.exactBody === 0 && cost.otherBody === 0 && cost.metadata > 0 && cost.title > 0 && cost.catalogue >= 2
-      : cost.exactBody === 1 && cost.path === 1 && cost.placement === 1 && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
+      ? cost.exactBody === 0 && cost.adjacentBodies === 0 && cost.otherBody === 0 && cost.metadata > 0 && cost.title > 0 && cost.catalogue >= 2
+      : cost.exactBody === 1 && cost.path === 1 + cost.adjacentBodies && cost.placement === (oldRelease ? 1 : cost.path) && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
         cost.title > 0 && cuts && cost.metadata >= (oldRelease ? 2 : 1);
     const safe = flushed && paidBody && recovery && cost.unexpectedActor === 0 && cost.writes === 0 &&
       cost.outstanding === 0 && counts.errors === prior.errors && counts.documents === prior.documents &&
@@ -666,6 +683,7 @@ async function saveAndVerify(page: Page, f: Fixture) {
     return node.closest('[data-block-id]')?.getAttribute('data-block-id');
   });
   requireProof(block);
+  await page.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
   const button = save(page);
   requireProof(await button.evaluate((b) => {
     const r = b.getBoundingClientRect();

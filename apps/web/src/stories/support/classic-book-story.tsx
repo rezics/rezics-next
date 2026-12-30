@@ -1,3 +1,5 @@
+import { hostedBookHref } from '../../books/reader/address';
+import { catalogueStressId } from '../../kernel/fixtures/book-catalogue-stress';
 import { pickText, type View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
 import { classicBook, classicSummary, redChamberChapterId } from '../../kernel/fixtures/classic-books';
@@ -13,6 +15,7 @@ export const frontPageClassic = 'dream-of-the-red-chamber';
 
 export function ClassicBookStory({
   chapter,
+  read,
   member = true,
   accountId = accounts.accounts[0]!.id,
   view = 'overview',
@@ -20,6 +23,7 @@ export function ClassicBookStory({
   fragment = '',
 }: {
   chapter?: number;
+  read?: number;
   member?: boolean;
   accountId?: string;
   view?: View;
@@ -36,7 +40,15 @@ export function ClassicBookStory({
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accountId : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
-      path={subjectViewHref({ id, label: summary.label.value }, locale, view, query) + (fragment ? `#${fragment}` : '')}
+      path={
+        read
+          ? hostedBookHref(catalogueStressId(1060), locale, {
+              view: 'chapter',
+              occurrence: catalogueStressId(220200 + read),
+              subject: classicBook(frontPageClassic).id,
+            })
+          : subjectViewHref({ id, label: summary.label.value }, locale, view, query) + (fragment ? `#${fragment}` : '')
+      }
       audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
     />

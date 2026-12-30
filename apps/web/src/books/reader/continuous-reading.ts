@@ -1,26 +1,30 @@
+import { useLayoutEffect, useMemo, useReducer, useRef, type RefObject } from 'react';
 import { sameBookLanguagePreference } from './languages';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   BOOK_ANCESTOR_LIMIT,
   BOOK_CONTENTS_LIMIT,
   bookPageMatches,
+  sameBookAddress,
   type BookChapterPage,
   type BookReadResult,
   type HostedBookSource,
 } from './source';
+import { pageGeometry, readingLine, restoreLine, showSpread, type ReadingLine } from './page-position';
+import type { ReadingLayout } from './reading-layout';
 
-export type ChapterTurn = {
-  page: BookChapterPage;
-  /** Keep the part already on screen in place when it becomes the active article. */
+type Chapter = BookChapterPage;
+type Side = 'previous' | 'next';
+type Failure = Exclude<BookReadResult, { state: 'ready' }>;
+type Edge = { side: Side; result?: Failure; title: string };
+type Neighbours = Record<Side, Chapter[]>;
+
+// Nearest first. Several short sections can occupy one viewport without recursively loading a book.
+const limit = 3;
+export type ChapterTurn = Neighbours & {
+  page: Chapter;
+  forward: boolean;
   top: number;
   immersive: boolean;
-};
-
-type Edge = {
-  owner: BookChapterPage;
-  forward: boolean;
-  distance: number;
-  result?: BookReadResult;
 };
 
 export function readingChoicePending(root: HTMLElement) {
@@ -28,78 +32,127 @@ export function readingChoicePending(root: HTMLElement) {
     document.visibilityState !== 'visible' ||
     window.getSelection()?.isCollapsed === false ||
     document.querySelector('[role="dialog"],dialog[open]') ||
-    root.querySelector('details[open],[data-reading-pending="true"],[data-bookmarks] [aria-busy="true"]') ||
-    document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')
+    root.querySelector(
+      '[data-reading-bar] details[open],[data-reading-pending="true"],[data-bookmarks] [aria-busy="true"]',
+    ) ||
+    document.activeElement?.matches(
+      'input:not([type=range]),input[type=range]:active,textarea,select,[contenteditable="true"]',
+    )
   );
 }
 
 type ReadingStrip = {
-  page: BookChapterPage | null;
+  page: Chapter | null;
   source: HostedBookSource;
   locale: string;
   root: RefObject<HTMLElement | null>;
   article: RefObject<HTMLElement | null>;
   current: () => boolean;
-  turn: (turn: ChapterTurn) => void;
+  turn: ((turn: ChapterTurn) => void) | undefined;
   arrival: ChapterTurn | undefined;
+  layout: ReadingLayout;
+  typography: string;
+  hide: () => void;
 };
 
-/**
- * An edge gesture opens one adjacent reading. The current reader owns both sides of the break
- * until the new text crosses the reading line. No scroll observer, restore or resize can start a read.
- */
-export function useContinuousReading({ page, source, locale, root, article, current, turn, arrival }: ReadingStrip) {
-  const [edge, show] = useState<Edge | null>(null);
-  const adjacent = useRef<HTMLElement>(null);
-  const retreat = useRef<{ page: BookChapterPage; top: number } | null>(null);
-  const turnRef = useRef(turn);
-  turnRef.current = turn;
-  const live = edge && edge.owner === page && current() ? edge : null;
-  const neighbour = live?.result?.state === 'ready' && live.result.page.kind === 'chapter' ? live.result.page : null;
-  const attempt = useRef<(() => void) | null>(null);
-  const dismiss = useRef<(() => void) | null>(null);
+type WindowState = Neighbours & {
+  line?: ReadingLine | undefined;
+  edge?: Edge | undefined;
+  pending?: Side | undefined;
+  departing?: ChapterTurn | undefined;
+  failures: Partial<Record<Side, Edge>>;
+  dismissed?: Side | undefined;
+  heightBefore?: number;
+  progress: number;
+  index: number;
+  count: number;
+};
+
+function initialWindow(arrival?: ChapterTurn): WindowState {
+  return {
+    previous: arrival?.previous.slice() ?? [],
+    next: arrival?.next.slice() ?? [],
+    failures: {},
+    progress: 0,
+    index: 0,
+    count: 1,
+  };
+}
+
+/** Both renderers use the same admitted neighbours. Only crossing the reading line or turning a page
+ * changes the active occurrence. Prepending never asks the user to repeat a gesture. */
+export function useContinuousReading({
+  page,
+  source,
+  locale,
+  root,
+  article,
+  current,
+  turn,
+  arrival,
+  layout,
+  typography,
+  hide,
+}: ReadingStrip) {
+  const strip = useMemo(() => initialWindow(arrival), [page, arrival]);
+  const [, redraw] = useReducer((value: number) => value + 1, 0);
+  const hooks = useRef({ turn, hide, layout });
+  hooks.current = { turn, hide, layout };
+  const actions = useRef<{
+    update: () => void;
+    step: (forward: boolean) => void;
+    seek: (percent: number) => void;
+    retry: () => void;
+  } | null>(null);
+  const paged = layout.mode === 'paged';
+  const update = () => actions.current?.update();
 
   useLayoutEffect(() => {
     const reader = root.current;
-    const body = article.current;
-    if (!reader || !body || !page || !current()) return;
-    const start = arrival?.page === page ? arrival : null;
-    if (start) window.scrollBy({ top: body.getBoundingClientRect().top - start.top, behavior: 'instant' });
-
-    let request: AbortController | undefined;
-    let active: Edge | null = null;
-    let transfer = false;
+    const sheet = article.current?.closest<HTMLElement>('[data-slot="chapter-sheet"]');
+    if (!reader || !sheet || !page || !current()) return;
+    const owner = page;
+    const requests = new Map<Side, AbortController>();
     let frame: number | undefined;
-    let touch: { x: number; y: number; edge: number } | undefined;
-    let lastWheel = start ? performance.now() : -Infinity;
-    let wheelLocked = !!start;
-    let distance = 0;
-    const atEdge = (forward: boolean) =>
-      forward ? document.documentElement.scrollHeight - window.innerHeight - window.scrollY <= 2 : window.scrollY <= 2;
-    const blocked = () => !current() || transfer || readingChoicePending(reader);
-    const cancel = () => {
-      request?.abort();
-      request = undefined;
-      if (active && !active.forward && adjacent.current)
-        retreat.current = { page, top: body.getBoundingClientRect().top };
-      active = null;
-      show(null);
+    let lastY = window.scrollY;
+    let lastX = sheet.scrollLeft;
+    const active = () => current() && !strip.departing;
+    const neighbour = (side: Side) => (side === 'previous' ? sheet.previousElementSibling : sheet.nextElementSibling);
+    const setEdge = (edge?: Edge) => {
+      if (strip.edge === edge) return;
+      strip.edge = edge;
+      redraw();
     };
-    dismiss.current = cancel;
-    const open = async (forward: boolean, distance: number) => {
-      const step = forward ? page.next : page.previous;
+    const cross = (side: Side) => {
+      const destination = strip[side][0];
+      if (!destination || !active() || !hooks.current.turn || readingChoicePending(reader)) return;
+      const forward = side === 'next';
+      const transfer: ChapterTurn = {
+        page: destination,
+        forward,
+        top: neighbour(side)?.getBoundingClientRect().top ?? 0,
+        previous: forward ? [owner, ...strip.previous].slice(0, limit) : strip.previous.slice(1),
+        next: forward ? strip.next.slice(1) : [owner, ...strip.next].slice(0, limit),
+        immersive: reader.dataset.mobileTools === 'hidden',
+      };
+      strip.departing = transfer;
+      hooks.current.turn(transfer);
+    };
+
+    const load = async (side: Side) => {
+      if (!active() || !hooks.current.turn || requests.has(side) || strip.failures[side]) return;
+      const pages = strip[side];
+      const edge = pages.at(-1) ?? owner;
+      const step = edge[side];
       if (
-        blocked() ||
+        pages.length >= limit ||
         step.state !== 'available' ||
-        !sameBookLanguagePreference(step.address.languagePreference, page.address.languagePreference)
+        !sameBookLanguagePreference(owner.address.languagePreference, step.address.languagePreference) ||
+        [owner, ...strip.previous, ...strip.next].some((p) => sameBookAddress(p.address, step.address))
       )
         return;
-      cancel();
-      const controller = new AbortController();
-      request = controller;
-      const pending = { owner: page, forward, distance };
-      active = pending;
-      show(pending);
+      const request = new AbortController();
+      requests.set(side, request);
       const input = {
         address: step.address,
         locale,
@@ -108,156 +161,205 @@ export function useContinuousReading({ page, source, locale, root, article, curr
       } as const;
       let result: BookReadResult;
       try {
-        result = await source.read(input, controller.signal);
+        result = await source.read(input, request.signal);
       } catch {
         result = { state: 'unavailable' };
       }
-      if (controller.signal.aborted || !current()) return;
-      if (blocked() || !atEdge(forward)) return cancel();
-      if (result.state === 'ready' && (!bookPageMatches(input, result.page) || result.page.kind !== 'chapter'))
-        result = { state: 'changed' };
-      active = { ...pending, result };
-      show(active);
+      requests.delete(side);
+      if (request.signal.aborted || !active()) return;
+      if (result.state === 'ready' && result.page.kind === 'chapter' && bookPageMatches(input, result.page)) {
+        pages.push(result.page);
+        if (strip.edge?.side === side) setEdge();
+        redraw();
+        if (strip.pending === side) {
+          strip.pending = undefined;
+          cross(side);
+        }
+      } else {
+        const failure = {
+          side,
+          title: step.title,
+          result: result.state === 'ready' ? { state: 'changed' as const } : result,
+        };
+        strip.failures[side] = failure;
+        if (strip.pending === side) setEdge(failure);
+        schedule();
+      }
     };
-    attempt.current = () => {
-      if (active && active.result?.state === 'unavailable') void open(active.forward, active.distance);
+    const visit = (side: Side) => {
+      if (!active() || !hooks.current.turn) return;
+      if (strip[side].length) return cross(side);
+      const step = owner[side];
+      if (step.state !== 'available') return;
+      strip.pending = side;
+      setEdge(strip.failures[side] ?? { side, title: step.title });
+      void load(side);
     };
-    const cross = () => {
+    const measure = () => {
       frame = undefined;
-      const panel = adjacent.current;
-      if (
-        touch ||
-        !panel ||
-        !active ||
-        active.result?.state !== 'ready' ||
-        active.result.page.kind !== 'chapter' ||
-        blocked()
-      )
-        return;
-      const bounds = panel.getBoundingClientRect();
-      if (active.forward ? bounds.top >= window.innerHeight : bounds.bottom <= 0) return cancel();
-      const line = window.innerHeight * (active.forward ? 0.34 : 0.66);
-      if (active.forward ? bounds.top > line : bounds.bottom < line) return;
-      const next = panel.querySelector('[data-slot="adjacent-text"]');
-      if (!next) return;
-      transfer = true;
-      turnRef.current({
-        page: active.result.page,
-        top: next.getBoundingClientRect().top,
-        immersive: reader.dataset.mobileTools === 'hidden',
-      });
-    };
-    const scroll = () => {
-      if (!active || transfer) return;
-      if (active.result?.state === 'ready') {
-        if (frame === undefined) frame = requestAnimationFrame(cross);
-      } else if (!atEdge(active.forward)) cancel();
-    };
-    const move = (amount: number) => {
-      if (!amount || blocked()) return;
-      const forward = amount > 0;
-      if (active) {
-        if (active.forward === forward) return;
-        cancel();
-      }
-      if (atEdge(forward)) void open(forward, Math.abs(amount));
-    };
-    const reading = (event: Event) =>
-      event.isTrusted &&
-      !event.defaultPrevented &&
-      event.target instanceof Element &&
-      (reader.contains(event.target) || event.target.contains(reader)) &&
-      (event.target.closest('[data-slot="chapter-steps"],[data-slot="adjacent-chapter"]') ||
-        !event.target.closest('details,button,input,select,textarea,summary,[data-book-reader-tools],[role="dialog"]'));
-    const wheel = (event: WheelEvent) => {
-      if (
-        !reading(event) ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey ||
-        event.metaKey ||
-        Math.abs(event.deltaY) <= Math.abs(event.deltaX)
-      )
-        return;
-      const now = performance.now();
-      if (now - lastWheel > 220) {
-        wheelLocked = false;
-        distance = 0;
-      }
-      lastWheel = now;
-      if (wheelLocked) return;
-      if (!atEdge(event.deltaY > 0)) {
-        if (active && !active.result && active.forward !== event.deltaY > 0) cancel();
-        distance = 0;
+      if (strip.departing) {
+        const target = neighbour(strip.departing.forward ? 'next' : 'previous');
+        if (target) strip.departing.top = target.getBoundingClientRect().top;
         return;
       }
-      distance += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
-      if (Math.abs(distance) < 36) return;
-      move(distance);
-      distance = 0;
+      if (!active()) return;
+      const height = window.innerHeight;
+      const bounds = sheet.getBoundingClientRect();
+      if (!bounds.height || !height) return;
+      const direction = window.scrollY - lastY;
+      const moved = paged ? sheet.scrollLeft !== lastX : direction !== 0;
+      lastY = window.scrollY;
+      lastX = sheet.scrollLeft;
+      const blocked = readingChoicePending(reader);
+      if (moved && !blocked && !reader.querySelector('[data-slot=chapter-footer] :focus')) hooks.current.hide();
+      const { index, count } = paged ? pageGeometry(sheet) : { index: 0, count: 1 };
+      const progress = Math.round(
+        100 * (paged ? (index + 1) / count : Math.max(0, Math.min(1, (height - bounds.top) / bounds.height))),
+      );
+      if (progress !== strip.progress || index !== strip.index || count !== strip.count) {
+        Object.assign(strip, { progress, index, count });
+        redraw();
+      }
+      if (!paged && !blocked) {
+        const line = Math.min(230, height * 0.33);
+        if (
+          strip.next.length &&
+          (bounds.bottom <= line ||
+            (direction > 0 &&
+              bounds.bottom < height &&
+              Math.ceil(lastY + height) >= document.documentElement.scrollHeight))
+        ) {
+          cross('next');
+          return;
+        }
+        if (strip.previous.length && bounds.top > line) {
+          cross('previous');
+          return;
+        }
+      }
+      if (!reader.querySelector('[data-reading-bar] details[open]') || moved || !strip.line)
+        strip.line = readingLine(sheet);
+      for (const side of ['previous', 'next'] as const) {
+        const forward = side === 'next';
+        const edge = forward ? sheet.parentElement?.lastElementChild : sheet.parentElement?.firstElementChild;
+        const box = edge?.getBoundingClientRect() ?? bounds;
+        const distance = forward ? box.bottom - height : -box.top;
+        if (paged ? strip[side].length === 0 && (forward ? index >= count - 3 : index < 2) : distance < height * 1.5)
+          void load(side);
+        if (!paged && !strip.edge && distance <= 24 && strip.failures[side] && strip.dismissed !== side)
+          setEdge(strip.failures[side]);
+        if (!paged && distance > 24) {
+          if (strip.edge?.side === side) setEdge();
+          if (strip.dismissed === side) strip.dismissed = undefined;
+        }
+      }
     };
-    const begin = (event: TouchEvent) => {
-      const point = event.touches[0];
-      touch =
-        reading(event) && point && event.touches.length === 1
-          ? { x: point.clientX, y: point.clientY, edge: (atEdge(true) ? 1 : 0) | (atEdge(false) ? 2 : 0) }
-          : undefined;
+    function schedule() {
+      frame ??= requestAnimationFrame(measure);
+    }
+    const step = (forward: boolean) => {
+      if (!active() || readingChoicePending(reader)) return;
+      const side = forward ? 'next' : 'previous';
+      if (!paged) {
+        if (!strip[side].length) return visit(side);
+        neighbour(side)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        schedule();
+        return;
+      }
+      const { index, count } = pageGeometry(sheet);
+      const next = index + (forward ? 1 : -1);
+      strip.pending = undefined;
+      setEdge();
+      if (next < 0 || next >= count) return visit(side);
+      showSpread(sheet, next, hooks.current.layout.motion);
+      schedule();
     };
-    const end = (event: TouchEvent) => {
-      const first = touch;
-      touch = undefined;
-      const point = event.changedTouches[0];
-      if (!first || !point || event.touches.length) return;
-      if (active?.result?.state === 'ready') scroll();
-      const amount = first.y - point.clientY;
-      if (first.edge & (amount > 0 ? 1 : 2) && Math.abs(amount) > Math.max(40, Math.abs(first.x - point.clientX)))
-        move(amount);
+    const seek = (percent: number) => {
+      if (!active()) return;
+      const fraction = percent / 100;
+      if (paged) showSpread(sheet, Math.max(0, Math.round(pageGeometry(sheet).count * fraction) - 1));
+      else {
+        const rect = sheet.getBoundingClientRect();
+        window.scrollBy({ top: rect.top + Math.max(0, rect.height * fraction - innerHeight), behavior: 'instant' });
+      }
+      schedule();
     };
-    const stop = () => {
-      touch = undefined;
+    const restore = () => {
+      if (!active()) return;
+      if (!paged) {
+        const height = sheet.offsetTop;
+        if (strip.heightBefore !== undefined && height !== strip.heightBefore)
+          window.scrollBy({ top: height - strip.heightBefore, behavior: 'instant' });
+        strip.heightBefore = height;
+      }
+      schedule();
     };
-    const interrupt = () => {
-      if (active && !transfer && blocked()) cancel();
+    const resize = () => {
+      if (!active()) return;
+      restore();
+      if (strip.line) restoreLine(sheet, strip.line);
     };
-    window.addEventListener('wheel', wheel, { passive: true });
-    window.addEventListener('touchstart', begin, { passive: true });
-    window.addEventListener('touchend', end, { passive: true });
-    window.addEventListener('touchcancel', stop);
-    window.addEventListener('scroll', scroll, { passive: true });
-    document.addEventListener('visibilitychange', interrupt);
-    document.addEventListener('toggle', interrupt, true);
-    document.addEventListener('selectionchange', interrupt);
+    const retry = () => {
+      if (!strip.edge) return;
+      const { side } = strip.edge;
+      delete strip.failures[side];
+      strip.dismissed = undefined;
+      if (paged) visit(side);
+      else {
+        setEdge();
+        void load(side);
+      }
+    };
+    actions.current = { update: restore, step, seek, retry };
+    if (paged) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (!strip.line) showSpread(sheet, arrival && !arrival.forward ? Infinity : 0);
+    } else {
+      sheet.scrollLeft = 0;
+      strip.heightBefore = sheet.offsetTop;
+      if (!strip.line && arrival)
+        window.scrollBy({ top: sheet.getBoundingClientRect().top - arrival.top, behavior: 'instant' });
+    }
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(restore) : undefined;
+    if (sheet.parentElement) observer?.observe(sheet.parentElement);
+    observer?.observe(sheet);
+    window.addEventListener('scroll', schedule, { passive: true });
+    sheet.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', resize);
+    document.addEventListener('selectionchange', schedule);
+    reader.addEventListener('toggle', schedule, true);
+    document.fonts?.addEventListener('loadingdone', resize);
+    schedule();
     return () => {
-      attempt.current = null;
-      dismiss.current = null;
+      actions.current = null;
       if (frame !== undefined) cancelAnimationFrame(frame);
-      if (!transfer) request?.abort();
-      window.removeEventListener('wheel', wheel);
-      window.removeEventListener('touchstart', begin);
-      window.removeEventListener('touchend', end);
-      window.removeEventListener('touchcancel', stop);
-      window.removeEventListener('scroll', scroll);
-      document.removeEventListener('visibilitychange', interrupt);
-      document.removeEventListener('toggle', interrupt, true);
-      document.removeEventListener('selectionchange', interrupt);
-      show(null);
+      for (const controller of requests.values()) controller.abort();
+      observer?.disconnect();
+      window.removeEventListener('scroll', schedule);
+      sheet.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', resize);
+      reader.removeEventListener('toggle', schedule, true);
+      document.removeEventListener('selectionchange', schedule);
+      document.fonts?.removeEventListener('loadingdone', resize);
     };
-  }, [page, source, locale, root, article, current, arrival]);
+  }, [page, source, locale, root, article, current, paged, arrival, strip]);
 
+  useLayoutEffect(update);
   useLayoutEffect(() => {
-    const old = retreat.current;
-    retreat.current = null;
-    if (old && old.page === page && article.current && current())
-      window.scrollBy({ top: article.current.getBoundingClientRect().top - old.top, behavior: 'instant' });
-    const panel = adjacent.current;
-    if (!live || !panel || !neighbour || !current()) return;
-    // Prepending should expose only what the reader asked for. Anchor to the old boundary,
-    // independent of browser scroll anchoring and whether the entire first chapter fitted.
-    const bounds = panel.getBoundingClientRect();
-    const amount = Math.min(window.innerHeight * 0.85, Math.max(180, live.distance));
-    const offset = live.forward ? bounds.top - window.innerHeight + amount : bounds.bottom - amount;
-    window.scrollBy({ top: offset, behavior: 'instant' });
-  }, [live, neighbour, current, article, page]);
+    const sheet = article.current?.closest<HTMLElement>('[data-slot="chapter-sheet"]');
+    if (sheet && strip.line) restoreLine(sheet, strip.line);
+  }, [layout, typography, strip, article]);
 
-  return { live, adjacent, neighbour, retry: () => attempt.current?.(), dismiss: () => dismiss.current?.() };
+  return {
+    ...strip,
+    step: (forward: boolean) => actions.current?.step(forward),
+    seek: (percent: number) => actions.current?.seek(percent),
+    retry: () => actions.current?.retry(),
+    dismiss: () => {
+      strip.dismissed = strip.edge?.side;
+      strip.edge = undefined;
+      strip.pending = undefined;
+      redraw();
+    },
+  };
 }

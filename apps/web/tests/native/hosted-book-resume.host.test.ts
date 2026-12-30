@@ -444,6 +444,7 @@ nativeTest(
     if (!blockId) throw new Error('The mid-chapter paragraph did not expose a stable block ID');
     expect(await article.locator('[data-block-id]').first().getAttribute('data-block-id')).not.toBe(blockId);
 
+    await page.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
     const save = page.getByRole('button', { name: 'Save position', exact: true });
     try {
       const checkpoint = page.locator('[data-slot="reading-position"]');
@@ -542,7 +543,7 @@ nativeTest(
         let followMs: number | undefined;
         if (follow) {
           browser.active = browser.follow;
-          await resumed.locator('[data-slot="chapter-outline"] > summary').click();
+          await resumed.locator('[data-slot="chapter-outline"] > summary').press('Enter');
           await resumed.evaluate(() => {
             document.addEventListener('click', () => performance.mark('j4-follow-activation'), { once: true, capture: true });
           });

@@ -121,6 +121,9 @@ async function mount(transport: CheckpointTransport, strict = false) {
     transport,
   };
   await render({}, strict);
+  const trigger = host.querySelector<HTMLElement>('[data-slot="checkpoint-panel"] > summary')!;
+  expect(trigger.getAttribute('aria-label')).toBe(m.book_reader_checkpoint_title());
+  await click(trigger);
 }
 function button(label: string) {
   const found = [...host.querySelectorAll('button')].find((value) => value.textContent === label);
@@ -135,6 +138,8 @@ async function click(element: HTMLElement) {
 }
 async function clearControl() {
   const { within } = await import('@testing-library/dom');
+  const panelTrigger = host.querySelector<HTMLElement>('[data-slot="checkpoint-panel"]:not([open]) > summary');
+  if (panelTrigger) await click(panelTrigger);
   await click(within(host).getByRole('button', { name: m.book_reader_checkpoint_details() }));
   const panel = await within(host.ownerDocument.body).findByRole('dialog', {
     name: m.book_reader_checkpoint_details(),
@@ -156,6 +161,7 @@ test('resume reveals the admitted block in place, keeping the link and its publi
   expect(href.searchParams.get('catalogueCursor')).toBe('origin');
   expect(href.searchParams.has('blockId')).toBe(false);
   await click(resume);
+  expect(host.querySelector<HTMLDetailsElement>('[data-slot="checkpoint-panel"]')!.open).toBe(false);
   expect(props.position.reveal).toHaveBeenCalledWith(saved.address.documentPosition, host.querySelector('section'), {
     focus: true,
   });
@@ -687,7 +693,7 @@ test('moving focus during an active request cancels result focus even when focus
   const elsewhere = document.createElement('button');
   document.body.append(elsewhere);
   elsewhere.focus();
-  const menu = host.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]')!;
+  const menu = host.querySelector<HTMLElement>('[data-slot="checkpoint-panel"] > summary')!;
   menu.focus();
   await act(async () => late.resolve(acknowledgement(sent)));
   expect(document.activeElement).toBe(menu);

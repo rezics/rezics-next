@@ -10,6 +10,8 @@ declare module '@tanstack/react-router' {
     sessionReread?: SessionReread;
     /** Search fields that select a window without changing the admitted resource. */
     readingWindowSearch?: RegExp;
+    /** A mounted reader may have already admitted the exact destination of a pending turn. */
+    continuingReading?: (router: AnyRouter, href: string) => boolean;
   }
 }
 
@@ -87,7 +89,9 @@ export function useReadingContinuity() {
       const pending =
         state.isLoading || state.matches.some((match) => match.status === 'pending' || !!match.isFetching);
       if (!pending) return undefined;
-      if (sameViewer && withinReadingScope(state)) return 'retain' as const;
+      const continuation = state.matches.at(-1)?.staticData?.continuingReading;
+      if (sameViewer && (withinReadingScope(state) || continuation?.(router, state.location.publicHref)))
+        return 'retain' as const;
       const pendingMatch = state.matches.find((match) => match.status === 'pending');
       if (pendingMatch && router.routesById[pendingMatch.routeId]?.options.pendingComponent) return 'owned' as const;
       return 'replace' as const;

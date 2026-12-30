@@ -1,11 +1,13 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { ResourceDetailsDialog } from '../../resource-details';
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Check, Info, MapPin, BookMarked, CircleAlert } from 'lucide-react';
+import { useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { Bookmark, Check, Info, MapPin, BookMarked, CircleAlert } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { CheckpointGroup } from './checkpoint-group';
 
 export type CheckpointDestination = {
   kind: 'heading' | 'relative' | 'publication' | 'body';
@@ -80,10 +82,10 @@ export function HostedBookCheckpointControls({
   const jump = destination && destination.kind !== 'body';
   const resumeLabel = jump ? m.book_reader_checkpoint_go({}, options) : m.book_reader_checkpoint_resume({}, options);
   const confirmed = chapter && passageSaved && !withheld;
-  const quiet =
-    chapter &&
-    (message === m.book_reader_checkpoint_none({}, options) ||
-      (retry && message === m.book_reader_checkpoint_unavailable({}, options)));
+  const group = useContext(CheckpointGroup);
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const label = m.book_reader_checkpoint_title({}, options);
+  const needsReview = !!(retry || recoverCurrent || replay || positionReview || withheld);
   const resultId = useId();
   const [inspecting, setInspecting] = useState(false);
   const saveTrigger = useRef<HTMLButtonElement>(null);
@@ -102,8 +104,10 @@ export function HostedBookCheckpointControls({
     )
       return;
     const keyboard = event.detail === 0;
-    if (reveal?.(keyboard)) event.preventDefault();
-    else if (navigate) {
+    if (reveal?.(keyboard)) {
+      event.preventDefault();
+      if (disclosure.current) disclosure.current.open = false;
+    } else if (navigate) {
       event.preventDefault();
       navigate(href, keyboard);
     }
@@ -142,42 +146,38 @@ export function HostedBookCheckpointControls({
     }
   }, [busy, message, originalAction, observed, confirmed]);
 
-  return (
+  // Passive reads can finish late. A write keeps its original action until settled.
+  const pending = !!(replacement || originalAction || inspecting || replay || recoverCurrent || positionReview);
+  const controls = (
     <section
       ref={controlsRef}
-      data-reading-pending={
-        !!(busy || replacement || originalAction || inspecting || replay || recoverCurrent || positionReview)
-      }
+      data-reading-pending={pending}
       aria-labelledby={`${resultId}-heading`}
-      className={cn('flex min-w-0 max-w-full flex-wrap items-center', destination ? 'sm:gap-x-1' : 'gap-x-1')}
+      className={chapter ? 'grid min-w-0 gap-1' : 'flex min-w-0 max-w-full flex-wrap items-center gap-x-1'}
     >
       <h2 id={`${resultId}-heading`} className="sr-only">
-        {m.book_reader_checkpoint_title({}, options)}
+        {label}
       </h2>
-      <div className="flex min-w-0 flex-wrap items-center gap-y-1 sm:gap-x-1" aria-busy={busy}>
+      <div
+        className={
+          chapter
+            ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1'
+            : 'flex min-w-0 flex-wrap items-center gap-y-1 sm:gap-x-1'
+        }
+        aria-busy={busy}
+      >
         {save ? (
           <Button
             ref={saveTrigger}
             size="sm"
             variant={chapter ? 'ghost' : 'outline'}
             title={m.book_reader_checkpoint_save({}, options)}
-            className={cn(
-              control,
-              'min-w-11 gap-1 px-2',
-              destination && 'max-[480px]:max-w-20 max-[480px]:px-1 max-[480px]:text-center max-[480px]:text-xs',
-            )}
+            className={cn(control, 'min-w-11 gap-2 px-2', chapter && 'col-span-full min-h-11 justify-start')}
             disabled={blocked}
             onClick={activate(save)}
           >
-            <MapPin
-              aria-hidden="true"
-              className={
-                chapter ? 'size-[1.125rem] shrink-0 min-[360px]:hidden md:block' : 'hidden size-4 shrink-0 sm:block'
-              }
-            />
-            <span className={chapter ? 'sr-only min-[360px]:not-sr-only' : undefined}>
-              {m.book_reader_checkpoint_save({}, options)}
-            </span>
+            <MapPin aria-hidden="true" className="size-[1.125rem] shrink-0" />
+            {m.book_reader_checkpoint_save({}, options)}
           </Button>
         ) : null}
         {save && saved ? (
@@ -234,34 +234,20 @@ export function HostedBookCheckpointControls({
             className={cn(
               buttonVariants({ size: 'sm', variant: chapter ? 'ghost' : 'outline' }),
               control,
-              chapter && 'min-w-11 gap-2 px-2',
-              destination && 'max-[480px]:px-0',
+              chapter && 'h-auto min-h-11 min-w-0 justify-start gap-2 px-2 py-2 whitespace-normal',
             )}
             onClick={follow(resume.href, resume.reveal)}
           >
-            {chapter && (
-              <BookMarked
-                aria-hidden="true"
-                className={cn('size-[1.125rem] shrink-0', destination && 'hidden md:block')}
-              />
-            )}
-            {destination ? (
-              <span className="grid min-w-0 max-w-20 text-center text-xs text-foreground min-[390px]:max-w-28 md:max-w-56 md:text-start">
-                <span className="min-[390px]:hidden">
-                  {jump ? m.book_reader_checkpoint_place({}, options) : resumeLabel}
-                </span>
-                <span className="hidden min-[390px]:inline md:text-sm">{resumeLabel}</span>
-                <bdi
-                  className={cn(
-                    'font-normal text-muted-foreground',
-                    (destination.kind === 'heading' || destination.kind === 'body') && 'truncate',
-                  )}
-                >
-                  {destination.cue}
+            {chapter && <BookMarked aria-hidden="true" className="size-[1.125rem] shrink-0" />}
+            {chapter ? (
+              <span className="grid min-w-0 gap-0.5 text-start wrap-anywhere">
+                {resumeLabel}
+                <bdi className="line-clamp-2 text-xs font-normal text-muted-foreground">
+                  {destination ? destination.cue : resume.title}
                 </bdi>
               </span>
             ) : (
-              <span className={chapter ? 'sr-only md:not-sr-only' : undefined}>{resumeLabel}</span>
+              resumeLabel
             )}
           </a>
         ) : null}
@@ -290,20 +276,15 @@ export function HostedBookCheckpointControls({
             <Button
               ref={details}
               type="button"
-              size={confirmed ? 'sm' : 'icon-sm'}
+              size="icon-sm"
               variant="ghost"
               aria-haspopup="dialog"
               title={m.book_reader_checkpoint_details({}, options)}
-              className={confirmed ? `${control} min-w-11 gap-1 px-2` : 'ui-touch-target text-muted-foreground'}
+              className={cn('ui-touch-target text-muted-foreground', chapter && 'size-11 justify-self-end')}
               onClick={() => isCurrent() && setInspecting(true)}
             >
               {confirmed ? (
-                <>
-                  <Check aria-hidden="true" className="size-4" />
-                  <span aria-hidden="true" className="hidden min-[390px]:inline">
-                    {m.settings_saved({}, options)}
-                  </span>
-                </>
+                <Check aria-hidden="true" className="size-4" />
               ) : (
                 <Info aria-hidden="true" className="size-4" />
               )}
@@ -354,7 +335,7 @@ export function HostedBookCheckpointControls({
           <Button
             size="sm"
             variant="outline"
-            className={control}
+            className={cn(control, chapter && 'col-span-full')}
             disabled={busy || waiting}
             aria-describedby={resultId}
             onClick={activate(replay.run)}
@@ -368,7 +349,7 @@ export function HostedBookCheckpointControls({
           <Button
             size="sm"
             variant={chapter ? 'ghost' : 'outline'}
-            className={`${control} min-w-11 gap-1 px-2`}
+            className={cn(control, 'min-w-11 gap-1 px-2', chapter && 'col-span-full min-h-11 justify-start')}
             title={message ?? undefined}
             aria-describedby={resultId}
             disabled={busy || waiting}
@@ -383,7 +364,7 @@ export function HostedBookCheckpointControls({
           <Button
             size="sm"
             variant="outline"
-            className={control}
+            className={cn(control, chapter && 'col-span-full')}
             disabled={busy || waiting}
             onClick={activate(recoverCurrent)}
           >
@@ -397,9 +378,12 @@ export function HostedBookCheckpointControls({
         role="status"
         aria-atomic="true"
         tabIndex={-1}
-        className="group max-w-prose rounded-md text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className={cn(
+          'max-w-prose rounded-md text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          chapter && 'px-2',
+        )}
       >
-        {message ? <p className={quiet || confirmed ? 'sr-only group-focus:not-sr-only' : 'py-1'}>{message}</p> : null}
+        {message ? <p className="py-1">{message}</p> : null}
         {originalAction ? (
           <p className="py-1">
             <bdi>{originalAction}</bdi>
@@ -414,5 +398,30 @@ export function HostedBookCheckpointControls({
       </div>
       {positionReview}
     </section>
+  );
+  if (!chapter) return controls;
+  return (
+    <details ref={disclosure} data-slot="checkpoint-panel" name={group} className="group/checkpoint">
+      <NativeDisclosureSummary
+        aria-label={label}
+        aria-describedby={needsReview ? resultId : undefined}
+        title={label}
+        className="relative flex size-11 items-center justify-center rounded-md hover:bg-muted group-open/checkpoint:bg-muted group-open/checkpoint:text-foreground"
+      >
+        <Bookmark
+          aria-hidden="true"
+          className={cn('size-[1.125rem]', saved && !destination && !withheld && 'fill-current')}
+        />
+        {needsReview && (
+          <CircleAlert
+            aria-hidden="true"
+            className="absolute end-1 top-1 size-3.5 rounded-full bg-background text-destructive"
+          />
+        )}
+      </NativeDisclosureSummary>
+      <div data-reader-panel="" className="end-0 max-w-xs p-2">
+        {controls}
+      </div>
+    </details>
   );
 }

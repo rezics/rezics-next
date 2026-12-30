@@ -1,3 +1,5 @@
+import { ReadingLayoutContext, type ReadingLayout } from '../../../books/reader/reading-layout';
+import { openReaderPanel } from '../../support/reader-panel';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -40,8 +42,52 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const OpenSavedBook: Story = {
-  name: 'Open the saved book from a direct reading link',
+  name: 'Reader · Open the saved book',
   render: () => <ClassicBookStory query="open=read" />,
+};
+
+function readSample(read: number, layout: Partial<ReadingLayout>) {
+  return () => (
+    <ReadingLayoutContext value={layout}>
+      <ClassicBookStory read={read} />
+    </ReadingLayoutContext>
+  );
+}
+
+export const ContinuousScroll: Story = {
+  name: 'Reader · Continuous scroll',
+  render: readSample(2, { mode: 'scroll' }),
+};
+export const PageTurns: Story = { name: 'Reader · Page turns', render: readSample(2, { mode: 'paged' }) };
+export const TwoPages: Story = { name: 'Reader · Two pages', render: readSample(2, { mode: 'paged', columns: 2 }) };
+export const AcrossChapters: Story = {
+  name: 'Reader · Consecutive short chapters',
+  render: readSample(65, { mode: 'scroll' }),
+};
+export const IllustratedChapter: Story = {
+  name: 'Reader · Verse and illustration',
+  render: readSample(3, { mode: 'paged' }),
+};
+export const LongChapter: Story = { name: 'Reader · 50,000 characters', render: readSample(91, { mode: 'scroll' }) };
+export const LastChapter: Story = { name: 'Reader · End of the book', render: readSample(120, { mode: 'paged' }) };
+export const PhoneReading: Story = {
+  name: 'Reader · Phone',
+  render: readSample(2, { mode: 'scroll' }),
+  globals: { viewport: { value: 'phone390', isRotated: false } },
+};
+export const ReadingSettings: Story = {
+  name: 'Reader · Appearance',
+  render: readSample(2, { mode: 'scroll' }),
+  play: async ({ canvasElement }) => {
+    await openReaderPanel(canvasElement, 'book-display-settings');
+  },
+};
+export const ReadingContents: Story = {
+  name: 'Reader · Chapter drawer',
+  render: readSample(2, { mode: 'scroll' }),
+  play: async ({ canvasElement }) => {
+    await openReaderPanel(canvasElement, 'chapter-outline');
+  },
 };
 
 export const LocateContents: Story = {

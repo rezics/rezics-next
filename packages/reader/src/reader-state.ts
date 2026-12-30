@@ -12,6 +12,7 @@ import {
   samePublication,
   type BookAddress,
   type BookChapterAddress,
+  type BookChapterPage,
   type BookContentsAddress,
   type BookPage,
   type BookReadResult,
@@ -54,6 +55,8 @@ export function createBookReader(
     reload?: (focus: BookReaderFocus) => void;
     contentsNavigation?: BookContentsNavigation;
     initialFocus?: BookReaderFocus;
+    /** One already admitted chapter from a continuous turn on this visit. */
+    initialChapter?: BookChapterPage;
     /** Address departure ends this read without clearing route-owned contents. */
     routeCurrent?: () => boolean;
   } = {},
@@ -100,6 +103,21 @@ export function createBookReader(
       retire();
     } else if (!addressCurrent()) retire();
     return active && connected;
+  };
+  const enterChapter = (address: BookChapterAddress, page: BookChapterPage) => {
+    if (
+      !current() ||
+      observation.state !== 'current' ||
+      !samePublication(initialAddress.publication, address.publication)
+    )
+      return false;
+    if (!bookPageMatches({ address, locale, limit: BOOK_CONTENTS_LIMIT, ancestorLimit: BOOK_ANCESTOR_LIMIT }, page))
+      return false;
+    ticket++;
+    request?.abort();
+    request = undefined;
+    publish({ address, state: 'ready', page, focus: null });
+    return true;
   };
   const read = async (address: BookAddress, focus: BookReaderState['focus'] = { kind: 'heading' }) => {
     if (!current() || snapshot.state === 'loading') return;
@@ -220,7 +238,11 @@ export function createBookReader(
       stopSource = source.subscribe(() => {
         current();
       });
-      if (current()) void read(snapshot.address, options.initialFocus ?? null);
+      if (current()) {
+        const address = snapshot.address;
+        if (!options.initialChapter || address.kind !== 'chapter' || !enterChapter(address, options.initialChapter))
+          void read(address, options.initialFocus ?? null);
+      }
       return () => {
         if (ownConnection !== connection) return;
         connected = false;
@@ -281,6 +303,17 @@ export function createBookReader(
       else if (branch) void readBranch(branch.address);
     },
     resolveContents: contents.resolve,
+    /** Continue within the same source and occurrence order without replacing the canvas with a loader. */
+    enterNeighbour(page: BookChapterPage, forward: boolean) {
+      const owner = snapshot.page;
+      if (owner?.kind !== 'chapter' || options.navigate) return false;
+      const step = forward ? owner.next : owner.previous;
+      return (
+        step.state === 'available' &&
+        sameBookLanguagePreference(owner.address.languagePreference, step.address.languagePreference) &&
+        enterChapter(step.address, page)
+      );
+    },
     openChapter(address: BookChapterAddress, focus: BookReaderFocus = { kind: 'heading' }) {
       if (!current() || snapshot.state === 'loading') return;
       const origin =

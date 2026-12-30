@@ -21,9 +21,19 @@ In **Search chapters**, try a character or tag to find recorded appearances.
 A chapter can be readable without a linked entry. Switch to **All chapters**
 to check the full outline if a search misses it.
 
+## Read across chapters
+
+Tap the middle of the page or press Tab to show the reader controls. Open **Aa** to switch
+between continuous scrolling and page turns. The reader keeps your place as the text reflows.
+
+- Scroll up or down to read straight across a chapter break.
+- In page turns, tap the edges, swipe sideways or use the arrow keys. Turning back from a
+  chapter opening takes you to the previous chapter's last page. On wide screens you can show two pages.
+- Open **Contents** to pick a chapter. Drag the slider to move within it. You can hide progress in **Aa**.
+
 ## Switch layouts between books
 
-Open **Tools → Reading appearance**. Choose **Second layout** and set a larger size
+Open **Aa**. Choose **Second layout** and set a larger size
 for one translation. Switch to **Main layout** for the other. Open one book in each
 tab to use both at once. The tab remembers your choice. **Reset display choices**
 changes only the selected layout. The reader keeps no list of which books used it.
@@ -36,7 +46,7 @@ Choose **Use this browser’s layout** to review and copy those differences.
 
 ## Read and return
 
-- **To resume later**, sign in and choose **Save position** when reading from a
+- **To resume later**, sign in, open the bookmark icon and choose **Save position** when reading from a
   linked work. **Continue reading** returns to that place in that release and
   language. Each work has one saved position, so check before replacing it.
 - **To keep several passages**, sign in and open **Tools** → **Account bookmarks** at the paragraph.

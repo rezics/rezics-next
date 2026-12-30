@@ -57,14 +57,14 @@ the retained outline or a public link.
 
 Checkpoint observation and each successful save or clear read `/libraryHostedReading/metadata` once.
 For a withheld save the reader also checks the public catalogue before offering Contents.
-Only opening a chapter requests and verifies its exact bytes. Check a [manuscript](../../../tests/hosted-book-document.test.ts)
+The reader verifies exact bytes for each opened chapter and each prefetched neighbour. Check a [manuscript](../../../tests/hosted-book-document.test.ts)
 and a [translated Post](../../../tests/hosted-book-reader.test.tsx) with separate Subject and source IDs.
 After a correction, keep the original release, occurrence, language, revision and digest.
-An exact response with a withheld chapter and null bytes denies access. Only an interrupted scroll turn offers Retry.
+An exact response with a withheld chapter and null bytes denies access. Only an interrupted turn offers Retry.
 
 For route admission, navigation and lists, expect zero body requests for selected
 and moved chapters. For an opened body, check one exact request and independent
-byte and digest validation. Compare sparse traversal, title fallback, return with
+byte and digest validation. Account for adjacent reads separately and ensure the handoff reuses the verified body. Compare sparse traversal, title fallback, return with
 Back and Forward and replacement of locale, viewer, session and source.
 Exercise the eight-predecessor limit and the 4,096-character URL bound.
 

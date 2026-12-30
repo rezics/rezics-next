@@ -100,6 +100,7 @@ export async function resumeChapter({ auth, stack, book }: BookShelfBoundaryFixt
       .click();
     const paragraph = await checkChapter(page, chapter);
     expect(new URL(page.url()).searchParams.get('subject')).toBe(book.id);
+    await page.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
     const save = page.getByRole('button', { name: 'Save position', exact: true });
     await save.and(page.locator(':enabled')).waitFor();
     // Align a middle paragraph just under the pinned controls before the ordinary pointer click.

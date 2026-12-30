@@ -1,3 +1,4 @@
+import { pageStrip, revealSpread } from './page-position';
 import type { RefObject } from 'react';
 import {
   findQuotationMatches,
@@ -106,17 +107,24 @@ function revealReadingTop(viewport: Window, top: number, controls: HTMLElement |
 export function captureCheckpointBlock(article: HTMLElement, controls: HTMLElement | null): DocumentPosition | null {
   const viewport = article.ownerDocument.defaultView!;
   const top = visibleTop(viewport, controls);
-  const footer = article.parentElement?.querySelector<HTMLElement>(':scope > [data-slot="chapter-footer"]');
+  const sheet = pageStrip(article)?.getBoundingClientRect();
+  const footer =
+    article.closest('[data-slot="hosted-book-reader"]')?.querySelector<HTMLElement>('[data-slot="chapter-footer"]') ??
+    article.parentElement?.querySelector<HTMLElement>(':scope > [data-slot="chapter-footer"]');
   const bottom =
-    footer && viewport.getComputedStyle(footer).position === 'sticky'
+    footer && ['sticky', 'fixed'].includes(viewport.getComputedStyle(footer).position)
       ? Math.min(viewport.innerHeight, footer.getBoundingClientRect().top)
       : viewport.innerHeight;
   if (bottom <= top) return null;
   let chosen: { element: HTMLElement; top: number } | null = null;
   for (const element of article.querySelectorAll<HTMLElement>('[data-block-id]')) {
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= top || rect.top >= bottom) continue;
+    const rect = sheet
+      ? Array.from(element.getClientRects()).find((r) => r.right > sheet.left && r.left < sheet.right)
+      : element.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0 || rect.bottom <= top || rect.top >= bottom) continue;
     if (!isVisibleChapterBlock(article, element)) continue;
+    // In a spread, the top of the second column may be higher than the first line of text.
+    if (sheet) return { blockId: element.getAttribute('data-block-id')!, offset: 0 };
     if (
       !chosen ||
       (rect.top <= top && (chosen.top > top || rect.top > chosen.top)) ||
@@ -162,6 +170,7 @@ export function createCheckpointPosition(
     controls: HTMLElement | null,
     focus?: boolean,
     closeTools = true,
+    target?: DOMRect,
   ) => {
     const viewport = anchor.ownerDocument.defaultView!;
     const tools = controls?.closest<HTMLDetailsElement>('details[data-slot="chapter-tools"]');
@@ -174,7 +183,7 @@ export function createCheckpointPosition(
     attempted = true;
     if (frame !== null) viewport.cancelAnimationFrame(frame);
     frame = null;
-    revealReadingTop(viewport, top, controls);
+    if (!revealSpread(anchor, target)) revealReadingTop(viewport, top, controls);
     if (!focus) return;
     if (!anchor.hasAttribute('tabindex')) {
       anchor.setAttribute('tabindex', '-1');
@@ -205,7 +214,9 @@ export function createCheckpointPosition(
       const pointer = (event: Event) => {
         const target = event.target;
         if (target instanceof Element) {
-          const retry = target.closest('[data-slot="reading-position"] [data-slot="checkpoint-read-retry"]');
+          const retry = target.closest(
+            '[data-slot="reading-position"] [data-slot="checkpoint-read-retry"], [data-slot="checkpoint-panel"] > summary',
+          );
           // A tap on this reader's explicit read Retry is not an attempt to move the viewport.
           const workspace = body.closest('[data-slot="hosted-book-reader"]');
           if (workspace && retry?.closest('[data-slot="hosted-book-reader"]') === workspace) return;
@@ -328,7 +339,7 @@ export function createCheckpointPosition(
       if (confirmed?.text !== candidate.text) return { state: 'unavailable' };
       const rect = confirmed.range.getClientRects()[0];
       if (!rect || rect.width <= 0 || rect.height <= 0) return { state: 'unavailable' };
-      revealExplicit(anchor, rect.top, controls, true, opening);
+      revealExplicit(anchor, rect.top, controls, true, opening, rect);
       const selection = anchor.ownerDocument.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(confirmed.range);
@@ -357,7 +368,7 @@ export function createCheckpointPosition(
         const top = anchor.getBoundingClientRect().top;
         if (resumeHeading?.current && resumeHeading.current === body.ownerDocument.activeElement)
           revealExplicit(anchor, top, controls, true);
-        else revealReadingTop(viewport, top, controls);
+        else if (!revealSpread(anchor)) revealReadingTop(viewport, top, controls);
       });
     },
   };

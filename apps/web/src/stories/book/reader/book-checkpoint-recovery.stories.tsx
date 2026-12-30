@@ -1,3 +1,4 @@
+import { openReaderPanel } from '../../support/reader-panel';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -155,9 +156,9 @@ function BookCheckpointRecovery({ scenario = 'saved' }: { scenario?: Scenario })
   });
   return (
     <QueryClientProvider client={client}>
-      <main className="mx-auto min-w-0 max-w-4xl space-y-4 p-4 sm:p-8">
+      <main className="min-w-0">
         {scenario === 'replaced-visit' ? (
-          <aside className="flex flex-wrap gap-2">
+          <aside className="fixed inset-x-2 bottom-2 z-50 flex flex-wrap justify-center gap-2">
             <Button variant="outline" disabled={!pending} onClick={() => setGeneration((value) => value + 1)}>
               Replace reading visit
             </Button>
@@ -205,6 +206,7 @@ export const Saved: Story = {
   args: { scenario: 'saved' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
     const link = new URL(resume.getAttribute('href')!, canvasElement.ownerDocument.baseURI);
     await expect(link.searchParams.get('subject')).toBe(ids.subject);
@@ -229,6 +231,7 @@ export const UnknownSave: Story = {
   args: { scenario: 'unknown-save' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
     await userEvent.click(save);
     const replay = await canvas.findByRole('button', { name: m.book_reader_checkpoint_retry_save() });
@@ -243,6 +246,7 @@ export const UnknownClear: Story = {
   args: { scenario: 'unknown-clear' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
     const name = m.book_reader_checkpoint_details();
     await userEvent.click(canvas.getByRole('button', { name }));
@@ -258,6 +262,7 @@ export const FailedRead: Story = {
   args: { scenario: 'failed-read' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_checkpoint_retry_read() }));
     await expect(await canvas.findByText(m.book_reader_checkpoint_none())).toBeVisible();
   },
@@ -266,6 +271,7 @@ export const ReplacedVisit: Story = {
   args: { scenario: 'replaced-visit' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await openReaderPanel(canvasElement, 'checkpoint-panel');
     await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() }));
     await canvas.findByText(m.book_reader_checkpoint_saving());
     await userEvent.click(canvas.getByRole('button', { name: 'Replace reading visit' }));

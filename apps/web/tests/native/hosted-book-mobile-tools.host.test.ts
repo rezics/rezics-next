@@ -41,7 +41,7 @@ async function middle(target: Locator) {
 async function expectToolbar(page: Page, expected: 'visible' | 'hidden') {
   await page.waitForFunction((state) => {
     const reader = document.querySelector('[data-slot="hosted-book-reader"]');
-    const tools = reader?.querySelector('[data-slot="chapter-footer"]');
+    const tools = reader?.querySelector('.reading-navigation');
     const top = reader?.querySelector('[data-slot="reading-position"]');
     return (
       reader?.getAttribute('data-mobile-tools') === state &&
@@ -49,7 +49,7 @@ async function expectToolbar(page: Page, expected: 'visible' | 'hidden') {
       getComputedStyle(top).opacity === (state === 'visible' ? '1' : '0') &&
       !!tools &&
       getComputedStyle(tools).opacity === (state === 'visible' ? '1' : '0') &&
-      (getComputedStyle(tools).position === 'sticky') === matchMedia('(height > 28rem)').matches
+      getComputedStyle(top).position === 'fixed'
     );
   }, expected);
 }
@@ -101,7 +101,7 @@ nativeTest(
           element.closest('[tabindex]')?.matches('[data-slot="post-reading-body"][tabindex="-1"]'),
         ),
       ).toBe(true);
-      await expectToolbar(page, 'visible');
+      await expectToolbar(page, 'hidden');
       const first = article.getByText(prose[0]!, { exact: true });
       expect(await first.evaluate((node) => {
         const top = document.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect();
@@ -111,20 +111,18 @@ nativeTest(
       })).toBe(true);
 
       let point = await middle(passage);
+      await expectToolbar(page, 'hidden');
       const baseline = await page.evaluate(() => scrollY);
+      await page.touchscreen.tap(point.x, point.y);
+      await expectToolbar(page, 'visible');
       await page.touchscreen.tap(point.x, point.y);
       await expectToolbar(page, 'hidden');
       expect(await page.evaluate(() => scrollY)).toBe(baseline);
       const keyboardTools = page.locator('[data-slot="chapter-tools"] > summary');
       await keyboardTools.focus();
-      expect(await keyboardTools.evaluate((button) =>
-        getComputedStyle(button.closest('[data-slot="reading-position"]')!).opacity,
-      )).toBe('1');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-slot="reading-position"]')!).opacity === '1');
       await keyboardTools.blur();
       await expectToolbar(page, 'hidden');
-      point = await middle(passage);
-      await page.touchscreen.tap(point.x, point.y);
-      await expectToolbar(page, 'visible');
 
       const reference = article.getByRole('link', { name: 'Go to footnote Source-1' });
       const referenceHash = await reference.getAttribute('href');
@@ -133,13 +131,13 @@ nativeTest(
       await page.touchscreen.tap(point.x, point.y);
       await page.waitForFunction((target) => document.activeElement?.id === target, referenceHash?.slice(1));
       await article.getByRole('button', { name: 'Return to reference' }).waitFor({ state: 'visible' });
-      await expectToolbar(page, 'visible');
+      await expectToolbar(page, 'hidden');
 
       const spoiler = article.getByRole('button', { name: 'Reveal spoiler' }).first();
       point = await middle(spoiler);
       await page.touchscreen.tap(point.x, point.y);
       await article.getByText('an empty ferry', { exact: true }).waitFor({ state: 'visible' });
-      await expectToolbar(page, 'visible');
+      await expectToolbar(page, 'hidden');
 
       point = await middle(passage);
       await passage.evaluate((element) => {
@@ -150,7 +148,7 @@ nativeTest(
       });
       expect(await page.evaluate(() => window.getSelection()?.isCollapsed)).toBe(false);
       await page.touchscreen.tap(point.x, point.y);
-      await expectToolbar(page, 'visible');
+      await expectToolbar(page, 'hidden');
       await page.evaluate(() => window.getSelection()?.removeAllRanges());
 
       point = await middle(passage);
@@ -169,19 +167,22 @@ nativeTest(
       } finally {
         await touch.detach();
       }
-      await expectToolbar(page, 'visible');
+      await expectToolbar(page, 'hidden');
 
       await page.setViewportSize({ width: 844, height: 390 });
       point = await middle(passage);
       await page.touchscreen.tap(point.x, point.y);
-      await expectToolbar(page, 'hidden');
-      await page.touchscreen.tap(point.x, point.y);
       await expectToolbar(page, 'visible');
-
-      await page.setViewportSize({ width: 1280, height: 844 });
-      point = await middle(passage);
-      await page.mouse.click(point.x, point.y);
-      await expectToolbar(page, 'visible');
+      await page.locator('[data-slot="book-display-settings"] > summary').tap();
+      await page.getByRole('button', { name: 'Page turns' }).tap();
+      const sheet = page.locator('[data-slot="chapter-sheet"][data-paged="true"]');
+      await sheet.waitFor();
+      await page.locator('[data-slot="book-display-settings"] > summary').tap();
+      const beforeTurn = await sheet.evaluate((element) => element.scrollLeft);
+      await page.touchscreen.tap(745, 180);
+      await page.waitForFunction((left) => document.querySelector('[data-slot="chapter-sheet"]')!.scrollLeft > left, beforeTurn);
+      await page.touchscreen.tap(95, 180);
+      await page.waitForFunction((left) => document.querySelector('[data-slot="chapter-sheet"]')!.scrollLeft === left, beforeTurn);
     } finally {
       await context.close();
     }

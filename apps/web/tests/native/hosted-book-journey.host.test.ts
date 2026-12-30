@@ -667,7 +667,7 @@ async function findCurrentCatalogue(client: KernelClient, subjectId: string, cat
 }
 
 async function selectReaderLanguage(page: Page, title: string, language: string) {
-  await page.locator('[data-slot="chapter-tools"] > summary').click();
+  await page.locator('[data-slot="chapter-tools"] > summary').press('Enter');
   const languageControls = page.locator('[data-slot="book-language-controls"]');
   await languageControls.locator('summary').click();
   await languageControls.getByRole('button').filter({ hasText: title }).click();
@@ -2698,7 +2698,7 @@ nativeTest(
                   .waitFor({ state: 'visible' });
                 await reader.goForward({ waitUntil: 'domcontentloaded' });
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
-                await reader.locator('[data-slot="chapter-tools"] > summary').click();
+                await reader.locator('[data-slot="chapter-tools"] > summary').press('Enter');
                 await reader.locator('[data-slot="book-language-controls"] summary').click();
                 await reader
                   .locator('[data-slot="book-language-controls"]')
@@ -2761,6 +2761,7 @@ nativeTest(
                 const anchor = reader.locator('article.book-reading-display [data-block-id]').first();
                 const blockId = await anchor.getAttribute('data-block-id');
                 if (!blockId) throw new Error('French body did not expose its authored block identity');
+                await reader.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
                 await reader.getByRole('button', { name: 'Save position', exact: true }).click();
                 await reader.getByText('Reading position saved.', { exact: true }).waitFor({ state: 'visible' });
                 const current = await seed!.member.libraryHostedReading.metadata.get({
@@ -2790,7 +2791,7 @@ nativeTest(
                     return Reflect.apply(original, window, args);
                   }) as typeof window.scrollBy;
                 });
-                await reader.locator('[data-slot="chapter-tools"] > summary').click();
+                await reader.locator('[data-slot="chapter-tools"] > summary').press('Enter');
                 await reader.locator('[data-slot="book-language-controls"] summary').click();
                 await reader
                   .locator('[data-slot="book-language-controls"]')
@@ -2800,6 +2801,7 @@ nativeTest(
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
                   .waitFor({ state: 'visible' });
+                await reader.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
                 const resume = reader
                   .getByRole('region', { name: 'Reading checkpoint', exact: true })
                   .getByRole('link', { name: 'Continue reading', exact: true });
@@ -3207,9 +3209,13 @@ nativeTest(
       await journal.run(
         'member saves and resumes the exact hosted chapter through the Library checkpoint',
         async () => {
-          const visibleBlock = memberPage.locator('[data-block-id]').filter({ visible: true }).first();
+          const visibleBlock = memberPage
+            .locator('article.book-reading-display [data-block-id]')
+            .filter({ visible: true })
+            .first();
           const visibleBlockId = await visibleBlock.getAttribute('data-block-id');
           if (!visibleBlockId) throw new Error('The mounted chapter has no visible stable document block');
+          await memberPage.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
           await memberPage.getByRole('button', { name: 'Save position', exact: true }).click();
           await memberPage.getByText('Reading position saved.', { exact: true }).waitFor({ state: 'visible' });
           const checkpoint = await control!.member.libraryHostedReading.metadata.get({
@@ -3245,6 +3251,7 @@ nativeTest(
           });
           await memberPage.reload({ waitUntil: 'domcontentloaded' });
           await hydrate(memberPage);
+          await memberPage.locator('[data-slot="checkpoint-panel"] > summary').press('Enter');
           await memberPage
             .getByRole('region', { name: 'Reading checkpoint', exact: true })
             .getByRole('link', { name: 'Continue reading', exact: true })

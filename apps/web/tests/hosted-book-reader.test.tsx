@@ -1469,7 +1469,7 @@ test('the chapter toolbar returns to the exact selection, keeps local adjustment
   const tools = toolbar.querySelector<HTMLDetailsElement>('[data-slot="chapter-tools"]')!;
   expect(tools.open).toBe(false);
   await click(tools.querySelector('summary')!);
-  const contents = host.querySelector<HTMLAnchorElement>('[data-slot="chapter-footer"] a')!;
+  const contents = host.querySelector<HTMLAnchorElement>('[data-slot="all-contents"] a')!;
   expect(tools.textContent).not.toContain(m.book_reader_contents());
   expect(contents.textContent).toBe(m.book_reader_contents());
   expect(Object.fromEntries(new URL(contents.href).searchParams)).toEqual(
@@ -3201,7 +3201,7 @@ test('Book reading display persists locally without replacing exact content or r
   await click(host.querySelector<HTMLButtonElement>(`button[aria-label="${m.book_reader_display_larger()}"]`)!);
   await click(button(m.book_reader_display_narrow()));
   await click(button(m.book_reader_display_sans()));
-  await click(button(m.book_reader_display_indent()));
+  await click(host.querySelector<HTMLElement>(`[role="switch"][aria-label="${m.book_reader_display_indent()}"]`)!);
   const displayGroup = (title: string) =>
     [...host.querySelectorAll('fieldset')].find((fieldset) => fieldset.querySelector('legend')?.textContent === title)!;
   const relaxed = (title: string) =>
@@ -3270,29 +3270,20 @@ test('Book reading display persists locally without replacing exact content or r
   expect(JSON.stringify(admitted.exactDocument)).toBe(original);
 });
 
-test('the chapter tools share one sticky panel with or without a checkpoint', async () => {
+test('changing the reading mode reflows the same article without opening the chapter again', async () => {
   const book = createIllustrativeHostedBook();
   const source = observed(book.source);
-  const render = await mount(source, await book.chapter());
+  await mount(source, await book.chapter());
   const article = await waitForChapter('The keeper opened the eastern shutters.');
-  const documentTools = article.querySelector('[data-slot="post-reading-controls"]')!;
-  expect(documentTools.classList.contains('sticky')).toBe(false);
-  expect(host.querySelector('[data-slot="reading-position"]')?.classList.contains('sticky')).toBe(true);
-
-  await render({ renderCheckpoint: () => <button type="button">Save reading position</button> });
-  const checkpointPanel = host.querySelector('[data-slot="reading-position"]')!;
-  await click(checkpointPanel.querySelector<HTMLElement>('[data-slot="chapter-tools"] > summary')!);
-  expect(checkpointPanel.classList.contains('sticky')).toBe(true);
-  expect(documentTools.classList.contains('sticky')).toBe(false);
-
-  const footer = host.querySelector('[data-slot="chapter-footer"]')!;
-  expect(footer.classList.contains('sticky')).toBe(true);
-  expect(footer.querySelectorAll('button,a')).toHaveLength(1);
-  expect(footer.contains(button(m.book_reader_contents()))).toBe(true);
-  expect(article.nextElementSibling?.getAttribute('data-slot')).toBe('chapter-steps');
-  expect(article.nextElementSibling?.classList.contains('sticky')).toBe(false);
+  const sheet = article.closest('[data-slot="chapter-sheet"]')!;
+  const controls = host.querySelector('[data-slot="book-display-settings"]')!;
+  await click(controls.querySelector('summary')!);
+  await click(button(m.book_reader_display_paged()));
+  expect(sheet.getAttribute('data-paged')).toBe('true');
   expect(host.querySelector('article')).toBe(article);
-  expect(article.querySelector('[data-slot="post-reading-controls"]')).toBe(documentTools);
+  await click(button(m.book_reader_display_scroll()));
+  expect(sheet.getAttribute('data-paged')).toBe('false');
+  expect(host.querySelector('article')).toBe(article);
   expect(source.read).toHaveBeenCalledTimes(1);
 });
 

@@ -1,5 +1,6 @@
 import { documentVersion, fromMarkdown, serializeDocument } from '@rezics/document';
 import { createIllustrativeBookBody, registerChapters } from '../../books/reader/illustrative-source';
+import { courtyardChapter, registerChapter } from '../fixtures/book-reading-samples';
 import { releaseStoryChapter } from './hosted-book-release-story';
 import type { HostedDiscoveryPage } from '../../books/reader/discovery';
 import type { HostedOccurrence, HostedResolution, HostedRevision } from '../../books/reader/native-api';
@@ -29,7 +30,9 @@ import accounts from '../recorded/accounts.json';
 import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 
-const chamberId = classicBook('dream-of-the-red-chamber').id;
+const chamberBook = classicBook('dream-of-the-red-chamber');
+const chamberId = chamberBook.id;
+const illustration = chamberBook.cover!;
 const chamber = {
   id: chamberId,
   kind: 'classic',
@@ -178,7 +181,7 @@ type Catalogue = {
 };
 type Placement = { id: string; parent: string | null; ordinal: number } & (
   | { kind: 'part'; title: string }
-  | { kind: 'chapter'; chapter: number }
+  | { kind: 'chapter'; chapter: number; sequence: number }
 );
 type ChapterPlacement = Extract<Placement, { kind: 'chapter' }>;
 
@@ -355,6 +358,7 @@ function placementsFor(catalogue: Catalogue) {
       for (const [index, chapter] of numbers.entries()) {
         const placement: ChapterPlacement = {
           kind: 'chapter',
+          sequence: chapters.length,
           id: placementId(200 + chapter),
           parent: partId ?? volumeId,
           ordinal: partId || catalogue.volume ? index : chapter - 1,
@@ -393,19 +397,8 @@ type ChapterBody = {
   document: NonNullable<HostedResolution['document']>;
 };
 const generatedChapters = new Map<string, Promise<ChapterBody>>();
-
-// Original Chinese reading samples, not transcriptions of the indexed edition.
-// Keep the same passage for a given placement across interface language changes.
-const courtyardScenes = [
-  '風從庭前過，替窗下的人翻了一頁書。她伸手去按，卻有一瓣桃花先落在紙上，恰恰遮住一個「歸」字。',
-  '次日清早，她拿了書往園裡去。昨夜風大，滿地花瓣都濕了。惟獨書裡那一瓣還是乾的，帶著一點墨香。',
-  '廊下有人喚她。回頭看時，只見竹簾微動，一隻燕子貼著簷角飛了出去。石階上擱著一封沒有封口的信。',
-  '信紙上並無一字，迎著日光，才看出一行細細的針腳。她把紙反過來，認出那是母親從前繡過的花樣。',
-  '針線匣在西屋的櫃頂，已經多年沒有人動了。她搬來一張矮凳，剛要去取，身後便有人替她扶住了凳子。',
-  '「那年繡到這裡，天便黑了。」老人指著半枝桃花說。她等著聽下文，老人卻叫她先去把窗子推開。',
-  '窗外那株桃樹，從這裡看去，枝條正好接上繡片缺了的半邊。兩個人一時都笑了，誰也沒說話。',
-  '到了掌燈時分，她把信和繡片一同夾進書裡。合上書以前，又將那一瓣桃花往旁邊挪了挪。',
-];
+const offsets = { novel: 0, manga: 2_000, classic: 4_000, tide: 6_000, serial: 8_000, logbook: 8_500, bunko: 9_000 };
+const threadId = (kind: keyof typeof offsets) => catalogueStressId(5_000 + offsets[kind]);
 
 // Short excerpts follow the eight repeating chapter titles of After the Last Tram.
 const tramExcerpts = [
@@ -424,46 +417,51 @@ function chapterBody(catalogue: Catalogue, number: number): Promise<ChapterBody>
   const revised = catalogue === corrected && number === 7;
   const key = `${series.kind}:${number}:${revised}`;
   const existing = generatedChapters.get(key);
-  if (existing) return existing;
+  if (existing) {
+    generatedChapters.delete(key);
+    generatedChapters.set(key, existing);
+    return existing;
+  }
   const create = async (): Promise<ChapterBody> => {
-    const offset = { novel: 0, manga: 2_000, classic: 4_000, tide: 6_000, serial: 8_000, logbook: 8_500, bunko: 9_000 }[
-      series.kind
-    ];
-    if (series.kind === 'novel' || (series.kind === 'bunko' && number === 1)) {
-      const text =
-        series.kind === 'novel'
-          ? registerChapters[(number - 1) % registerChapters.length]!.join('\n\n')
-          : series.chapters[0][1];
+    const offset = offsets[series.kind];
+    const courtyard = series.kind === 'classic' ? courtyardChapter(number, illustration.media) : undefined;
+    const text =
+      series.kind === 'novel'
+        ? registerChapter(number, registerChapters[number - 1] ?? [])
+        : series.kind === 'bunko' && number === 1
+          ? series.chapters[0][1]
+          : number === 3
+            ? courtyard?.join('\n\n')
+            : undefined;
+    if (text) {
       const { exact, exactDocument } = await createIllustrativeBookBody(
         fromMarkdown(revised ? text + '\n\nThe bell had sounded once, just before dawn.' : text, 'blocks'),
         catalogueStressId(10_000 + offset + number),
         catalogueStressId(revised ? 980007 : 20_000 + offset + number),
       );
       return {
-        target: { threadId: catalogueStressId(5_000 + offset), ...exact },
+        target: { threadId: threadId(series.kind), ...exact },
         document: exactDocument,
       };
     }
-    const text =
+    const paragraphs = courtyard ?? [
       'chapters' in series
         ? series.chapters[number - 1]![1]
-        : series.kind === 'classic'
-          ? `試讀示例｜${courtyardScenes[(number - 1) % courtyardScenes.length]}`
-          : series.kind === 'tide'
-            ? tideChapters[number - 1]![1]
-            : tramExcerpts[(number - 1) % tramExcerpts.length]!;
+        : series.kind === 'tide'
+          ? tideChapters[number - 1]![1]
+          : tramExcerpts[(number - 1) % tramExcerpts.length]!,
+    ];
+    const firstBlock = catalogueStressId(30_000 + offset + number);
     const canonical = serializeDocument({
       version: documentVersion,
       profile: 'text',
       doc: {
         type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            attrs: { id: catalogueStressId(30_000 + offset + number) },
-            content: [{ type: 'text', text }],
-          },
-        ],
+        content: paragraphs.map((text, index) => ({
+          type: 'paragraph',
+          attrs: { id: index ? `${firstBlock}-${index}` : firstBlock },
+          content: [{ type: 'text', text }],
+        })),
       },
     });
     const bytes = new TextEncoder().encode(canonical);
@@ -471,20 +469,22 @@ function chapterBody(catalogue: Catalogue, number: number): Promise<ChapterBody>
     const sha256 = Array.from(digest, (value) => value.toString(16).padStart(2, '0')).join('');
     return {
       target: {
-        threadId: catalogueStressId(5_000 + offset),
+        threadId: threadId(series.kind),
         postId: catalogueStressId(10_000 + offset + number),
         revisionId: catalogueStressId(20_000 + offset + number),
         sha256,
       },
       document: {
         encoding: 'base64',
-        canonicalBytes: btoa(String.fromCharCode(...bytes)),
+        canonicalBytes: bytes.toBase64(),
         sha256,
         authorId: catalogueStressId(5_001 + offset),
         licence: 'CC0-1.0',
       },
     };
   };
+  // Keep one full contents response (20 targets) plus the current chapter and its neighbours.
+  if (generatedChapters.size >= 24) generatedChapters.delete(generatedChapters.keys().next().value!);
   const generated = create();
   generatedChapters.set(key, generated);
   return generated;
@@ -701,21 +701,32 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   const placement = occurrenceId ? placed.byId.get(occurrenceId) : undefined;
   if (!placement) return { status: 404, code: 'not_found' };
   if (operation === 'navigation') {
-    const index = placement.kind === 'chapter' ? placed.chapters.indexOf(placement) : -1;
     const previous = query.get('direction') === 'previous';
     const key = occurrenceId + '/' + query.get('direction');
     const limit = Number(query.get('limit') ?? 1);
     const cursor = query.get('cursor');
     const coordinate = cursor ? cursors.get(cursor) : undefined;
-    if (cursor && (!coordinate || coordinate.catalogue !== catalogue || coordinate.parent !== key))
+    if (
+      (cursor && (!coordinate || coordinate.catalogue !== catalogue || coordinate.parent !== key)) ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 20
+    )
       return { status: 400, code: 'invalid_page' };
     // This visit lets the current page load once, then expires its cursor during the detour.
     if (catalogue === prequel && serialVisit?.mode === 'expired' && cursor) cursors.delete(cursor);
     const start = coordinate?.start ?? 0;
-    const chapters =
-      index < 0 ? [] : previous ? placed.chapters.slice(0, index).reverse() : placed.chapters.slice(index + 1);
+    const chapters: ChapterPlacement[] = [];
+    if (placement.kind === 'chapter') {
+      const step = previous ? -1 : 1;
+      for (let i = placement.sequence + step * (start + 1); chapters.length <= limit; i += step) {
+        const adjacent = placed.chapters[i];
+        if (!adjacent) break;
+        chapters.push(adjacent);
+      }
+    }
     const items = await Promise.all(
-      chapters.slice(start, start + limit).map(async (adjacent) => {
+      chapters.slice(0, limit).map(async (adjacent) => {
         if (
           (catalogue === extendedSerial && serialVisit?.mode === 'withdrawn' && adjacent.chapter === 5) ||
           ((catalogue === backlog || catalogue === corrected || catalogue === prequel) && adjacent.chapter === 8)
@@ -734,7 +745,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
       status: 200,
       ...identity,
       items,
-      nextCursor: start + limit < chapters.length ? nextCursor(catalogue, key, start + limit) : null,
+      nextCursor: chapters.length > limit ? nextCursor(catalogue, key, start + limit) : null,
     };
   }
 
@@ -811,6 +822,33 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/media/presentations',
+    story: async ({ request }) => {
+      const { ids } = (await request.json()) as { ids?: string[] };
+      if (ids?.length !== 1 || ids[0] !== illustration.media) return;
+      return {
+        status: 200,
+        images: [
+          {
+            id: illustration.media,
+            containerId: threadId('classic'),
+            digest: 'f3de8cf905ef35a9023bcef5061a41879d765c0c66ae6bdb5bcab20e63016f5e',
+            width: illustration.width,
+            height: illustration.height,
+            variants: [
+              { format: 'webp', width: 320, height: 448 },
+              { format: 'webp', width: 640, height: 896 },
+            ],
+            placeholder: null,
+            focalPoint: null,
+            credit: { ...illustration.credit, license: 'PDM-1.0' },
+          },
+        ],
+      };
+    },
+  },
   {
     method: 'POST',
     path: '/v1/subjects:search',

@@ -13,40 +13,38 @@ and appearance providers but omits its header, search, sidebar, drawer, phone ta
 The chooser, Contents and the work remain browsing destinations. Android's hosted WebView uses this same
 boundary. Its packaged offline reader already mounts the reading surface directly.
 
-A chapter opens with a compact top bar, the publication and served language when supplied, and a centered
-chapter title. Show an identical title once. Keep the article in the shared multilingual renderer with its
-measured prose, wide blocks, sections, references and authored anchors. The first passage should be visible
-at 360 px. A live saved-list visit returns to Library. **Back to work** retains the admitted
+A chapter opens with its centered heading and the first passage. It fills the canvas, including a
+Storybook preview or narrow phone. Keep the article in the shared multilingual renderer with its
+measured prose, wide blocks, sections, references and authored anchors. The optional bottom line shows the
+current chapter and its percentage or page number. Tap or click the middle of the text or press Tab to
+reach the controls. Turning a page or scrolling the text hides them. Links, selections, media and open
+panels keep their own gestures and key bindings.
+
+A live saved-list visit returns to Library. **Back to work** retains the admitted
 public return, including its window and row. Otherwise the arrow leads back to the publication chooser when
 available. A saved link with only a Subject ID leads to that work's overview, where the Subject route checks
 access. For a guest coming from the [public opening](contents.md#book-opening) in this tab, the arrow
 returns to **Book opening** on the same release when no other origin applies. Other visits return to Books.
 
-When the chapter heading scrolls away, **Chapter context** uses its existing space in the bar to identify the active
-chapter and, when space permits, the publication. Opening it discloses the full titles, served language when
-known, any confirmed earlier publication and the chapter path and expandable branches. Keep the root and
-nearest parent accessible and fold intermediate ancestors on phones or deep paths. **All contents** opens the
-publication root with the same language preference. On direct entry **Expand outline** reads its root in place.
-Use Enter, Space or direction-aware arrows on branch controls. Containers with a body keep separate Read and
-expand actions. Keep the current selection focusable and preserve the precise operands of More and Retry.
+The top bar gives access to the return link, chapter drawer, saved position, **Aa** and **Tools**.
+The title and **Contents** open the same drawer. Opening it loads the outline on demand and shows the
+full titles, served language, earlier publication and available ancestors. Fold intermediate ancestors
+on phones or deep paths. Use Enter, Space or direction-aware arrows on branch controls. Containers
+with a body keep separate Read and expand actions. Keep the current selection focusable and preserve
+the precise operands of More and Retry.
 
-**Tools** includes appearance, language, chapter search, named bookmarks and available publication
-actions. An online guest can sign in from here and return to this reading address. Native hosts expose
-their download list here while reading online.
-
-The single bottom row keeps **Contents**, a quiet chapter position indicator and its percentage together.
-**Contents** is the only navigation action there. It returns to the originating window and restores keyboard
-focus to the selected occurrence when present. Keep the host's canonical link for modified activation.
-A host without a link uses the same exact return through the reader. Chapter context stays in place
-when opened and lets readers inspect the publication path without leaving the text.
+Inside the drawer, **Contents** returns to the originating window and restores keyboard focus to
+the selected occurrence when present. Keep the host's canonical link for modified activation.
 For a chapter opened without a previous window, use the parent in the admitted publication revision's
 chapter metadata. Start on that part's first page. Preserve an explicit root continuation even if the
 selected chapter is nested.
-Embedded controls, text selection and input methods keep their arrow keys.
 
-The top bar keeps **Save position** and **Continue reading** within reach. The saved title describes Continue
-and appears in Contents, on wide screens and in **Saved position** with **Open Library** and Clear.
-A confirmed passage save marks that same details button so the bar stays clear of the paragraph.
+**Tools** contains language, chapter search, named bookmarks, chapter links and available publication
+actions. An online guest can sign in here and return to this reading address. Native hosts expose their
+download list here while reading online.
+
+The bookmark icon groups **Save position**, **Go to saved position** and saved chapter details with
+**Open Library** and Clear. Keep the saved title and the save receipt inside the panel.
 One work holds one server checkpoint. Show the admitted version and language with the saved chapter, even
 when a newer publication repeats its title. Capture the passage before asking about replacement. Ask when the
 catalogue or publication changes, the same occurrence resolves to another body, the saved place is withheld,
@@ -99,28 +97,33 @@ chapter navigation or request. See the [search comparison](../../../../../docs/r
 
 ### Reading across a chapter break
 
-On the Web reader, keep scrolling down at the end or up at the beginning. A vertical wheel gesture or
-one-finger swipe at that edge asks for just the neighbour supplied by this chapter. Opening a short chapter,
-restoring a passage, changing text size and reaching the edge through ordinary document layout do not start
-another read. Keep the previous and next links for keyboard focus and for hosts that cannot join chapters.
-The downward cue is itself the next chapter link. Direction-aware arrow keys remain available inside the
-reading area. A known beginning needs no previous link. Mark the known end and report unknown directions
-without guessing a destination.
+[Continuous reading](continuous-reading.ts) uses the same exact chapter addresses for both layouts.
+The bottom slider seeks within the active chapter without changing a saved position. The arrows move
+between chapters in continuous scroll and between pages in paged mode.
 
-[Continuous reading](continuous-reading.ts) keeps one active article and at most one incoming chapter.
+- In continuous scroll, prepare both directions as the viewport approaches an edge. Insert adjacent
+  headings and text into the document. Compensate for the height of earlier sections when inserting
+  or retiring them. Crossing a heading in either direction takes no extra gesture.
+- In paged mode, reflow into viewport-height columns. On wide screens the reader can turn two pages
+  at once. Tap the outer thirds, swipe horizontally, or use the arrow or Page Up and Page Down keys.
+  At a boundary open the first spread of the next chapter or the last spread of the previous one.
+  Respect text direction and reduced motion.
+- [Keep a text range](page-position.ts) near the reading line through changes in layout, font or
+  viewport. Find and saved passages reveal their containing spread.
+
+Keep the active chapter and up to three neighbours per side to cover consecutive short chapters.
 Require the exact frozen selection and language preference. Read through the same source and check its result
-before displaying any adjacent text. Leave the current article in place on failure and offer retry for an
+before displaying adjacent text. Leave the current article in place on failure and offer retry for an
 interruption. A refusal cannot fall through to another occurrence, a purchase or a different edition.
 Text selection, open panels and pending choices such as a bookmark draft or an unresolved checkpoint pause
-scroll turns. Keep the chapter's actions and saved position scoped to the active article. The neighbouring
-text is inert until activated. Its heading also opens the chapter directly.
+automatic turns. Only the active article owns actions, anchors and saved position.
 
 Crossing into that text changes the active title, Contents selection, tools and progress together. Preserve the
 visible part of the incoming text and any immersive phone view. Skip automatic checkpoint restoration on that
 crossing so backtracking can reach the end of the previous chapter. **Continue reading** can still return to
 the saved passage. Only an explicit save updates it.
 
-The installed reader replaces the current history entry on a scroll turn and admits the new canonical address
+The installed reader replaces the current history entry on a continuous turn and admits the new canonical address
 through the usual route loader. The next mount may take over the body already being read in that same crossing
 only for the same target, frozen and current revisions, reader generation and locale. A second navigation,
 session retirement or leaving the reader cancels this handoff. No chapter enters history state, persisted
@@ -128,10 +131,12 @@ storage, loader data or a reusable cache. Explicit links still navigate normally
 controller opt in through `stageTurn` and `arrival`. The offline manifest supplies one exact chapter and
 does not establish adjacency.
 
-On touch, a center tap hides the top and bottom bars together. At short viewport heights both bars flow with
-the text. Keep exit, Save and Tools within reach when available. Open panels scroll within a bounded height.
-Display preferences govern typography only. A downloaded chapter keeps the position indicator without any
-online destination or chapter steps.
+Use [Dream of the Red Chamber](../../stories/book/works/dream-of-the-red-chamber.stories.tsx) for full
+canvas comparison. Each layout example supplies an isolated starting mode. Open the saved book to
+try the browser settings. The [generated samples](../../kernel/fixtures/book-reading-samples.ts) include
+short consecutive chapters, illustrations, verse and a 50,000-character chapter. These are sample texts.
+Open panels scroll within a bounded height. A downloaded chapter retains the position indicator without
+online destinations.
 
 Use **Installed Reader / Continue Reading** for a saved passage in a long book, and **Hosted Book Reader /
 Interrupted Scroll** and **Restricted Scroll** for the same two short chapters. In the latter pair the same
@@ -225,11 +230,14 @@ its requesting-row focus marker. The controls wrap and use a 44-pixel minimum ta
 
 ## Reading display preferences
 
-Open **Tools → Reading appearance** while reading a chapter. Adjust text size
-(12–32 px), line width, typeface, paragraph indent, line and paragraph spacing,
-CJK text spacing and line breaking. **Reset display choices** restores 18 px
-serif and the other standard settings for the active layout. The page theme
-still follows Shell Appearance.
+Open **Aa** while reading a chapter. Choose continuous scroll or page turns, one or two pages,
+paper color, ink contrast, font weight, margins, progress visibility and page animation. These
+[device choices](reading-layout.ts) are shared locally across chapters and separate from account settings.
+Two pages require at least 60 rem of width. The default paper follows Shell Appearance.
+
+Adjust text size (12–32 px), line width, typeface, paragraph indent, line and paragraph spacing,
+CJK text spacing and line breaking. **Reset display choices** restores 18 px serif and the other
+standard typography settings for the active layout.
 
 Choose **Second layout** to keep another set of display choices in this browser.
 It starts with the standard settings. The tab remembers which layout to use, including
