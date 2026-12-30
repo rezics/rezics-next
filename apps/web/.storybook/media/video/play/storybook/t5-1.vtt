@@ -1,10 +1,97 @@
 WEBVTT
 
-00:00.000 --> 00:30.000
+00:00.000 --> 00:04.000
 [Bip Bop · Test signal]
 
-00:30.000 --> 01:00.000
+00:04.000 --> 00:09.000
+A white dial appears against a black screen.
+
+00:09.000 --> 00:14.000
+The shaded sector moves clockwise.
+
+00:14.000 --> 00:19.000
+[A short, steady tone repeats.]
+
+00:19.000 --> 00:24.000
+The counter advances with each frame.
+
+00:24.000 --> 00:30.000
+The timecode runs in the upper left corner.
+
+00:30.000 --> 00:36.000
 [Bip Bop · 30 seconds]
 
-01:00.000 --> 10:00.000
-[Bip Bop · Test signal]
+00:36.000 --> 00:42.000
+A dark wedge sweeps across the dial.
+
+00:42.000 --> 00:48.000
+[The beat continues at a constant interval.]
+
+00:48.000 --> 00:54.000
+The white dial stays in the center.
+
+00:54.000 --> 01:00.000
+The counter approaches the first minute.
+
+01:00.000 --> 01:06.000
+One minute of the test signal has elapsed.
+
+01:15.000 --> 01:21.000
+[Regular tones continue.]
+
+01:30.000 --> 01:36.000
+The dial completes another cycle.
+
+01:45.000 --> 01:51.000
+The timecode passes one minute and forty-five seconds.
+
+02:00.000 --> 02:06.000
+Two minutes into the test.
+
+02:30.000 --> 02:36.000
+[The steady beat continues.]
+
+03:00.000 --> 03:06.000
+The frame counter keeps advancing.
+
+03:30.000 --> 03:36.000
+The picture remains centered.
+
+04:00.000 --> 04:06.000
+Four minutes of the test have elapsed.
+
+04:30.000 --> 04:36.000
+[Repeated tones.]
+
+05:00.000 --> 05:06.000
+Halfway through the ten-minute signal.
+
+05:30.000 --> 05:36.000
+The dial turns through another cycle.
+
+06:00.000 --> 06:06.000
+Six minutes have elapsed.
+
+06:30.000 --> 06:36.000
+[Steady tones continue.]
+
+07:00.000 --> 07:06.000
+The counter passes seven minutes.
+
+07:30.000 --> 07:36.000
+The frame number changes in the center.
+
+08:00.000 --> 08:06.000
+Two minutes remain.
+
+08:30.000 --> 08:36.000
+[Repeated tones.]
+
+09:00.000 --> 09:06.000
+The last minute of the test begins.
+
+09:30.000 --> 09:36.000
+Thirty seconds remain.
+
+09:55.000 --> 10:00.000
+[End of the test signal.]
