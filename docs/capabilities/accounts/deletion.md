@@ -193,9 +193,9 @@ Discovery visits all 4,096 partitions, one partition per step, and seeks only th
 This fixed discovery budget is paid during erasure. Receipt and event minimizers retain only their required skeletons;
 durable work is removed through supported DBOS cancellation and deletion after native obligations are settled or
 transferred. The participant acknowledges `erased` if any artifact was ever applied, and acknowledges `none` only
-after sealed complete coverage proves that no artifact applied. Until this protocol and complete producer coverage
-are implemented, shared-history acknowledgement remains an open gap. There is no production backfill; complete
-producer coverage is required before launch. The default thirty-day workflow-history sweep is not erasure.
+after sealed complete coverage proves that no artifact applied. An empty current prefix cannot certify a former
+producer. Require its enrolled historical boundary and the disposition of each actual copy before launch.
+The default thirty-day workflow-history sweep cannot establish erasure.
 
 The default native worker now advances sealed local pages and exact receipt/outbox/SDK minimizers, recording
 immutable per-artifact receiving proofs. Missing consumers do not stop independent artifacts from being minimized.
@@ -204,14 +204,17 @@ operation, source digest, ordinal, receipt and transaction, or native terminal c
 erasure barrier. Source manifest cleanup waits for that disposition; applied retries remain applied with their result
 erased.
 
-Decision: Library owns kind 4000 declaration and copied account roles and must hold the initiating account's erasure
-gate in each remote target transaction; Accounts owns exact outcome disposition and source manifest cleanup.
-The current runtime has no complete producer-family declaration and cannot issue aggregate coverage across routing
-changes. Auth's committed copies proof is required independently of its final ACK. The separate shared-history ACK
-rejects incomplete coverage and, when enabled, emits only a closed technical version/outcome marker.
-[Access's implementation status](../../../services/kernel/src/access/history-contract.md#preference-history-coverage)
-lists the concrete remaining producer, scope, consumer and routing proof gaps. These local pages do not establish
-Commerce's mandatory unused-account `none` result.
+Library owns the kind 4000 declaration and copied account roles. Hold the initiating account's erasure gate in
+each remote target transaction. Accounts owns exact outcome disposition and source manifest cleanup.
+The [terminal check](../../../services/kernel/src/access/erasure-history.ts) locks the routing generation,
+account fence, installed source definitions, completed family proofs and the local Auth closure at the original
+barrier. A routing change requires fresh verification. See [coverage](../../../services/kernel/src/access/history-contract.md#preference-history-coverage).
+
+Platform verifies the Access producers it hosts. A foreign or unknown transferred producer blocks local
+certification. Main and a combined installation require all nine families. With Main enrolled, both databases
+must close shared history independently. Platform combines these proofs with the other eight Main outcomes
+and its own Access and Auth outcomes. An unopened product alone cannot supply a version 1 participant's
+`none` result. The managed status still reports missing evidence as pending.
 
 A saved ordinary deletion locator cannot authorize record, grant, outbox or receipt destruction.
 [Zone cleanup](../zones/lifecycle.md) requires independent platform or terminal authority. Current
@@ -219,11 +222,11 @@ holds, protected payload checks and the native writer apply to each authorized p
 
 ### Access and Auth participants
 
-Neither participant can acknowledge yet: [Access's coordinator](../../../services/kernel/src/access/erasure.ts) supplies
-the acknowledgement primitive, while [Auth's `eraseAccount`](../../../services/auth/src/service.ts) deletes the native
-user and schedules consent cleanup without acknowledging. Each participant must acknowledge only in a final
-durable step after indexed residue phases cover every applicable role. Enqueueing, credential expiry, a declared
-cascade and a successful first page never prove erasure.
+[Access](../../../services/kernel/src/access/erasure-native.ts) verifies its native residue phases before the
+participant acknowledgement. [Auth](../../../services/auth/src/erasure-acknowledgement.ts) records the receiving
+control revision only after the matching acknowledgement commits. Lost replies retry the original outcome.
+The receiver rechecks the current closure and exact native publication under the acknowledgement transaction.
+Enqueueing, credential expiry, a declared cascade and a successful first page never prove erasure.
 
 Access acknowledges `erased`: every terminal account has its own lifecycle row. Auth acknowledges `none` only if
 its persisted initial inventory found no applicable record in any role, including client ownership, operator and
@@ -298,8 +301,9 @@ retention schedule is inferred.
 Restore is an operational admission procedure: assign a fresh random database incarnation, rotate the Access
 proof-signing key and replay deletions committed since the backup before admitting traffic or writers. Coordinated
 Auth/Kernel restore uses the latest available WAL/PITR. Isolate the restored copy and retire old writers before
-opening the replacement; live and historical deletion obligations must both survive. There is no account restore,
-runtime physical-owner ABI or restore-generation witness protocol.
+opening the replacement. Live and historical deletion obligations must both survive. Follow the
+[operator procedure](../../operations/database-restore.md) for independent custody and generation evidence.
+A database replacement cannot restore a deleted account.
 
 Replay preserves the original obligation/version/T, captured floor, applicability and original 310-second consent
 due time. A restored local completion marker cannot cover reintroduced bytes. Pending succession retains its
@@ -369,12 +373,10 @@ Auth releases its connection before every kernel call. Kernel verifies its own
 permanent erasure and terminal/fenced account, stores each immutable fact in that
 account partition, and never accesses Auth's database.
 
-Kernel shared-history acknowledgement still requires this completion fact **and**
-its own producer/minimizer closure. Neither phase acknowledges the participant.
-There is no kernel-to-Auth maintenance RPC, kernel Auth credential or final-ACK
-dependency cycle. Enqueue, local cleanup alone, storage, missing configuration and
-an undelivered specification are not shared-history proof. The global participant
-set and Search's undelivered cleanup remain unchanged.
+Kernel shared-history acknowledgement requires both this completion fact and its own
+producer and minimizer proofs. Auth's independent acknowledgement can then retry
+without waiting for the aggregate. Kernel needs no Auth credential or maintenance
+RPC. Search still owes its own cleanup and evidence.
 
 Decision: platform inverse removal records erasure_source_commit and identity_epoch_native_commit in the
 same home/T; capture_erasure_source_removal and validate_erasure_source_commit accept those besides
