@@ -24,6 +24,10 @@ a standalone HTTPS canvas with browser permission. Use Stream Failure to exercis
 | Decision | Viewer | Story |
 | --- | --- | --- |
 | Give the work two cited viewing destinations. Mark only the studio link official. | contributor | apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx#CitedWatchLinks (interaction) |
+| Open episode 10 directly, browse nearby episodes and expand the list alongside the discussion. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#DirectEpisode |
+| Inspect the last two episodes and return to the season. | member | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Episode |
+| Select episode 22 by keyboard, close the list and return to the matching season row. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#ChooseNearbyEpisode (interaction) |
+| Seek to a chapter, switch to Transcript and select the next episode in the same panel. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#EpisodeWithVideo |
 | Start the trailer. Toggle settings twice, widen the picture and return from browser and device fullscreen. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
 | Expand three lines, browse chapters before Play and return focus after folding the description. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript (interaction) |
 | Read The keeper’s first shift without a playable source. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWithoutDelivery |
@@ -51,6 +55,7 @@ before updating [the metadata](../../src/stories/support/audio-samples.ts).
 | --- | --- | --- |
 | Play the first recording, loop a selection and skip to the second recording. | member | apps/web/src/music/open-music.stories.tsx#Listening |
 | Play an online sample or select a local file for Low Water. | anonymous | apps/web/src/stories/subjects/music/music-showcase.stories.tsx#Recording |
+| Pick the third track and check that only that occurrence of Low Water is current. | anonymous | apps/web/src/stories/subjects/music/music-showcase.stories.tsx#Playlist |
 
 ## Creative assets and software
 
