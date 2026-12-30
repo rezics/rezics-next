@@ -26,6 +26,7 @@ const admitted = `SELECT g.generation,g.inventory->>'databaseIdentity' AS databa
   JOIN pg_catalog.pg_database d ON d.datname=pg_catalog.current_database()
   JOIN pg_catalog.pg_namespace n ON n.nspname='restore_operations' AND n.nspowner=d.datdba
   WHERE r.admission_digest=$1 AND r.seal_digest=$1 AND r.seal_partition=4096 AND r.owners_verified AND r.main_partition=4096
+    AND r.freeze_request IS NOT NULL
     AND r.plan_digest=g.inventory->>'planDigest' AND g.inventory->>'generation'=g.generation
     AND (pg_catalog.pg_control_system()).system_identifier::text=r.system_identifier
     AND (pg_catalog.pg_control_checkpoint()).timeline_id=r.timeline

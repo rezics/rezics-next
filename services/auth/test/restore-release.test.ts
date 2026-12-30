@@ -81,7 +81,7 @@ test('Auth admits only the current read-only release and keeps later tombstones 
     process.env.AUTH_RESTORE_ADMISSION = seal;
     await closed();
     await owner.query(
-      'UPDATE restore_operations.auth_run SET main_partition=4096,owners_verified=true,admission_digest=seal_digest',
+      'UPDATE restore_operations.auth_run SET main_partition=4096,owners_verified=true,freeze_request=gen_random_uuid(),admission_digest=seal_digest',
     );
     await requireRestoredAuthAdmission(service);
     // A copied stamp and deployment pin cannot release another server or a

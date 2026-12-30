@@ -119,6 +119,7 @@ export { createAuthHost, createAuthRestoreHost, AuthHostConfigurationError } fro
 export {
   openAuthRestoreOperator,
   readAuthRestoreCheckpoint,
+  resumeAuthRestore,
   readyToSeal,
   type AuthRestoreOwnerTask,
 } from './restore-operator.ts';

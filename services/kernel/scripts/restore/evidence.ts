@@ -63,6 +63,7 @@ export type RecoverySeal = {
   format: 'rezics.restore-seal/v1';
   planDigest: string;
   cutId: string;
+  freezeRequest: string;
   issuedAt: number;
   expiresAt: number;
   freeze: string;
@@ -272,13 +273,15 @@ export async function openEvidence(directory: string, recovery: KeyObject, custo
       );
       return { ...key, state: record.state };
     },
-    async seal(cutId: string) {
+    async seal(cutId: string, freezeRequest: string) {
       const result = await signed<RecoverySeal>(join(directory, 'seal.json'), recovery);
       const seal = result.record;
       requireEvidence(
         seal?.format === 'rezics.restore-seal/v1' &&
           seal.planDigest === hash &&
           seal.cutId === cutId &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(freezeRequest) &&
+          seal.freezeRequest === freezeRequest &&
           Number.isSafeInteger(seal.issuedAt) &&
           Number.isSafeInteger(seal.expiresAt) &&
           seal.issuedAt <= Date.now() &&
