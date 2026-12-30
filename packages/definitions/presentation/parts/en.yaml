@@ -12,6 +12,7 @@ types:
   rezics:SoftwareComponent: "Software component"
   rezics:RecipeStep: "Recipe step"
 properties:
+  rezics:videoForm: "Video form"
   schema:subtitleLanguage: "Subtitle language"
   rezics:watchStatus: "Upload status"
   rezics:watchTimeline: "Matching timeline"
@@ -57,7 +58,7 @@ inverseProperties:
   rezics:recipeStep: "Recipes with this step"
   rezics:relatedRecipe: "Used in recipes"
 typeDescriptions:
-  rezics:VideoWork: "An identified video such as a trailer or music video, with optional access links."
+  rezics:VideoWork: "An identifiable video, such as a clip, tutorial or video essay. A watch link is optional."
   rezics:Scene: "An independently cited sequence or segment of a screen work."
   rezics:GameRoute: "An identifiable route in a game or visual novel."
   rezics:GameQuest: "An identifiable quest in a game or visual novel."
@@ -70,6 +71,7 @@ typeDescriptions:
   rezics:SoftwareComponent: "An independently named module or plug-in."
   rezics:RecipeStep: "A named cooking step that can be discussed independently."
 propertyDescriptions:
+  rezics:videoForm: "Choose a regular video for a clip or tutorial, or a standalone work for a video essay or one-off special."
   schema:subtitleLanguage: "A subtitle language identified on this viewing destination."
   rezics:watchStatus: "Whether the cited upload comes from an official source. Omit when unknown."
   rezics:watchTimeline: "The public timeline UUID for an evidenced match to this cut. Does not authorize playback."

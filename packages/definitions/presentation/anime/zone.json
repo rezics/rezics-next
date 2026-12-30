@@ -1,13 +1,13 @@
 {
   "labels": {
-    "en": "Anime",
-    "zh-Hant": "動畫",
-    "zh-Hans": "动画",
-    "ja": "アニメ",
-    "ko": "애니메이션",
-    "de": "Anime",
-    "fr": "Anime",
-    "es": "Anime"
+    "en": "Films and series",
+    "zh-Hant": "電影、影集與節目",
+    "zh-Hans": "电影、剧集与节目",
+    "ja": "映画・テレビ・配信番組",
+    "ko": "영화 및 시리즈",
+    "de": "Filme und Serien",
+    "fr": "Films et séries",
+    "es": "Películas y series"
   },
   "pages": [
     {
@@ -28,7 +28,7 @@
                   "type": "Heading",
                   "props": {
                     "id": "title",
-                    "text": "Anime",
+                    "text": "Films and series",
                     "level": 2
                   }
                 },
@@ -36,7 +36,7 @@
                   "type": "Text",
                   "props": {
                     "id": "intro",
-                    "text": "A starting page for anime films and television series. Seasons and episodes are parts of those works."
+                    "text": "Explore films, TV shows and web series. Open a series to find seasons and episodes."
                   }
                 },
                 {
@@ -44,14 +44,14 @@
                   "props": {
                     "id": "works",
                     "title": {
-                      "en": "All anime",
-                      "zh-Hant": "全部動畫",
-                      "zh-Hans": "所有动画",
-                      "ja": "すべてのアニメ",
-                      "ko": "모든 애니메이션",
-                      "de": "Alle Anime",
-                      "fr": "Tous les anime",
-                      "es": "Todos los anime"
+                      "en": "All films and series",
+                      "zh-Hant": "全部電影、影集與節目",
+                      "zh-Hans": "全部电影、剧集与节目",
+                      "ja": "すべての映画・テレビ・配信番組",
+                      "ko": "모든 영화 및 시리즈",
+                      "de": "Alle Filme und Serien",
+                      "fr": "Tous les films et séries",
+                      "es": "Todas las películas y series"
                     },
                     "types": ["schema:Movie", "schema:TVSeries"],
                     "sort": "name",

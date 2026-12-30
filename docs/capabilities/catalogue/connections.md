@@ -103,7 +103,7 @@ The existing 16-read, 128-slot and native request bounds still apply.
 
 ## Mounted cross-media visits
 
-Home mounts the native `/` page's four existing TypeLists alongside the existing Home feed. Books, Anime,
+Home mounts the native `/` page's four existing TypeLists alongside the existing Home feed. Books, Films and series,
 Visual novels and Recipes retain Search's admission, ordering, 12-hit preview and explicit list continuation.
 The anime and visual-novel Realm pages retain their delivered native Space page and independently authorized
 publication shelf. Native publication membership, not a Realm title or a source record, admits a work to that shelf. Neither

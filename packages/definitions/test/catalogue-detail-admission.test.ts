@@ -73,7 +73,26 @@ test('a recommended article and its archived source must both be navigable web a
   ]);
 });
 
-test('the gallery names a work even without delivery and only the video owns watch addresses', () => {
+test('a video can change form without becoming a film or a programme', () => {
+  const form = 'rezics:videoForm';
+  const work = 'rezics:VideoWork';
+  const regular = input(work, form, 'video', []);
+  const independent = { ...value(form, 'standalone'), references };
+  expect(checkSubjectInput(regular, bundledRelease).violations).toEqual([]);
+  expect(checkStatementInput(independent, bundledRelease, { holderType: work }).violations).toEqual([]);
+  expect(checkSubjectInput(input(work, form, 'season'), bundledRelease).violations.length).toBeGreaterThan(0);
+  expect(checkSubjectInput(input('schema:Movie', form, 'standalone'), bundledRelease).violations).toContainEqual({
+    pointer: '/statements/rezics:videoForm',
+    code: 'unsupported',
+  });
+  const mixed = { ...regular, statements: { [form]: [value(form, 'video'), independent] } };
+  expect(checkSubjectInput(mixed, bundledRelease).violations).toContainEqual({
+    pointer: '/statements/rezics:videoForm/1',
+    code: 'out_of_range',
+  });
+});
+
+test('the gallery names a work and only a video, film or episode can have a watch address', () => {
   const id = '0193d000-0000-7000-8000-000000000911';
   const url = 'https://youtu.be/M7lc1UVf-VE';
   const watch = 'rezics:watchUrl';
@@ -91,7 +110,15 @@ test('the gallery names a work even without delivery and only the video owns wat
       expect(checkSubjectInput(input(type, property, url), bundledRelease).violations.length).toBeGreaterThan(0);
     }
   }
-  expect(checkSubjectInput(input('rezics:VideoWork', watch, url), bundledRelease).violations).toEqual([]);
+  for (const type of ['rezics:VideoWork', 'schema:Movie', 'schema:Episode']) {
+    expect(checkSubjectInput(input(type, watch, url), bundledRelease).violations).toEqual([]);
+  }
+  for (const type of ['schema:TVSeries', 'schema:TVSeason']) {
+    expect(checkSubjectInput(input(type, watch, url), bundledRelease).violations).toContainEqual({
+      pointer: '/statements/rezics:watchUrl',
+      code: 'unsupported',
+    });
+  }
   for (const invalid of [
     'http://video.example/v',
     'https://reader:key@video.example/v',

@@ -3,7 +3,7 @@ types:
   schema:Episode: épisode
   schema:Movie: film
   schema:TVSeason: 'saison'
-  schema:TVSeries: série télévisée
+  schema:TVSeries: "série télé ou web"
   schema:MediaObject: 'objet média'
 properties:
   bf:hasPart: 'œuvre incluse'
@@ -25,10 +25,10 @@ inverseProperties:
   schema:encodesCreativeWork: 'fichiers encodant cet épisode'
 typeDescriptions:
   rezics:AnimeRelease: 'Une publication ou version distribuée de contenu d’anime identifiée indépendamment. Distincte de l’œuvre, de l’épisode, du fichier et de l’exemplaire personnel ; langues et formats ne créent pas seuls de nouvelles éditions.'
-  schema:Episode: 'Un volet d’anime identifié séparément, comme l’épisode 3 ou un spécial ; ni fichier de lecture ni saison entière.'
-  schema:Movie: 'Un long ou court métrage d’animation en tant qu’œuvre, indépendamment de ses éditions distribuées.'
-  schema:TVSeason: 'Une saison identifiée séparément d’une série télévisée d’animation, distincte de la série entière et d’un épisode.'
-  schema:TVSeries: 'Une série télévisée d’animation en tant qu’œuvre regroupant saisons et épisodes, distincte d’une édition donnée.'
+  schema:Episode: "Un épisode d’une série ou un numéro d’une émission de télévision ou en ligne, y compris une émission spéciale."
+  schema:Movie: "Un long ou court métrage en prises de vues réelles ou en animation. Chaque édition peut avoir sa propre fiche."
+  schema:TVSeason: "Une saison précise d’une série télévisée ou web, comme la deuxième saison d’une émission de variétés."
+  schema:TVSeries: "Une série ou émission diffusée à la télévision ou en ligne, considérée dans son ensemble. Il peut s’agir de fiction, de variétés ou d’animation. Les saisons et les épisodes ont leurs propres fiches."
   schema:MediaObject: 'Un fichier de catalogue identifié séparément. Ses métadonnées ne prouvent ni possession, ni droit de téléchargement, ni disponibilité de lecture, ni progression de visionnage.'
 libraryProfiles:
   anime.series:

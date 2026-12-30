@@ -3,7 +3,7 @@ types:
   schema:Episode: エピソード
   schema:Movie: 映画
   schema:TVSeason: シーズン
-  schema:TVSeries: 'TVアニメ'
+  schema:TVSeries: "連続番組・配信シリーズ"
   schema:MediaObject: 'メディアオブジェクト'
 properties:
   bf:hasPart: '収録作品'
@@ -25,10 +25,10 @@ inverseProperties:
   schema:encodesCreativeWork: 'このエピソードを収録するファイル'
 typeDescriptions:
   rezics:AnimeRelease: '作品自体とは別に識別される、アニメの刊行版または頒布版。エピソード、再生ファイル、個人の所蔵物とも区別し、言語や形式の違いだけで別の版を作りません。'
-  schema:Episode: '第3話や特別編など、個別に識別されるアニメ作品の一回分。再生ファイルやシーズン全体ではありません。'
-  schema:Movie: '作品としての長編または短編アニメ映画。頒布された各版とは独立した対象です。'
-  schema:TVSeason: 'テレビアニメの中で個別に識別される一つのシーズン。シリーズ全体や単一のエピソードとは区別します。'
-  schema:TVSeries: 'シーズンやエピソードを含む作品としてのテレビアニメシリーズ。特定の刊行版とは別です。'
+  schema:Episode: "テレビや配信の番組の1話分。特別編なども含みます。"
+  schema:Movie: "実写やアニメの長編・短編映画。公開版や発売版は別に登録できます。"
+  schema:TVSeason: "テレビや配信の番組をシーズンごとに分けたもの。バラエティー番組の第2シーズンなど。"
+  schema:TVSeries: "テレビやネットで放送・配信されるドラマ、バラエティー、アニメなどのシリーズ全体。各シーズンや各話は個別に登録できます。"
   schema:MediaObject: '独立して識別されるカタログ上のファイルです。メタデータは所持、ダウンロード権限、再生可能性、視聴進捗を証明しません。'
 libraryProfiles:
   anime.series:

@@ -3,7 +3,7 @@ types:
   schema:Episode: episode
   schema:Movie: film
   schema:TVSeason: 'season'
-  schema:TVSeries: television series
+  schema:TVSeries: "TV or web series"
   schema:MediaObject: 'media object'
 properties:
   bf:hasPart: 'included work'
@@ -25,10 +25,10 @@ inverseProperties:
   schema:encodesCreativeWork: 'files encoding this episode'
 typeDescriptions:
   rezics:AnimeRelease: 'An independently identified publication or distributed version of anime content. Distinct from the work, episode, playback file or personal copy; languages and formats alone do not create separate releases.'
-  schema:Episode: 'An independently identified installment of an anime work, such as episode 3 or a special; not a playback file or a whole season.'
-  schema:Movie: 'An animated feature or short film as a work, independent of its distributed editions.'
-  schema:TVSeason: 'A separately identified season of an animated television series, rather than the whole series or a single episode.'
-  schema:TVSeries: 'An animated television series as a work spanning its seasons and episodes, distinct from a particular publication release.'
+  schema:Episode: "One installment of a TV or web series, such as an episode or a special."
+  schema:Movie: "A feature or short film, including live action and animation. Each release can have its own record."
+  schema:TVSeason: "One season of a TV or web series, such as the second season of a variety show."
+  schema:TVSeries: "A television or online series as a whole, including dramas, variety shows and animation. Add its seasons and episodes separately."
   schema:MediaObject: 'An independently identified catalogue file. Its metadata does not establish possession, permission to download, playback availability or watched progress.'
 libraryProfiles:
   anime.series:

@@ -116,6 +116,15 @@ level and evidence with the individual use. A direct quotation can use `schema:a
 supported target, including a component, recipe, event, application or model. Its reference
 group identifies the edition and location consulted.
 
+## Screen works
+
+Use `schema:TVSeries` for a whole series or programme, including animation, dramas and online variety
+shows. Use `schema:TVSeason` for a season and `schema:Episode` for an installment or special.
+Link each part to its immediate parent through [the screen hierarchy](#catalogue-parts).
+Each has its own credits, ratings and viewing history. A film or short film uses `schema:Movie`.
+An episode or film can carry its own [watch links](#video-works). Trailers, clips and interviews
+belong to their own VideoWork records, linked from a gallery.
+
 ## Anime publication releases
 
 `rezics:AnimeRelease` (`https://rezics.com/vocab/AnimeRelease`) names an independently
@@ -153,6 +162,12 @@ Keep credits, release date, cited duration in seconds, scenes and music on the w
 be identified separately through `schema:associatedMedia`. Neither a new encode nor another language
 track creates a new work. The `video.work` Library profile records watching states and optional progress
 in minutes. Resume positions belong to the viewer and the exact cut.
+
+On VideoWork, `rezics:videoForm` is an optional single string. Use `video` for ordinary videos such as
+tutorials and clips, and `standalone` for self-contained works such as video essays. Omit an unknown form.
+The [overview](../../../docs/capabilities/catalogue/overview.md) defaults to ordinary viewing in that case.
+A correction changes the classification on the same Subject, preserving links, ratings and progress.
+A gallery role describes one appearance and supplies no evidence of the video's form.
 
 Use one `rezics:watchUrl` statement per public HTTPS destination. Cite at least one public HTTPS
 `schema:url` in its reference groups. Add further evidence to the same destination. Keep private

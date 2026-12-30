@@ -194,7 +194,7 @@ The account and subject probes reuse planned reads. The final subject guard, one
 actions bring the linked Account overview to 15 reads and 83 slots within the shared 16-read and 128-slot caps.
 Both templates define the `posts`, `reviews` and `collections` views with the same components, `paged` and at
 their largest limits (20, 20 and 24). Route `/` is the site home template: its `Heading`, then the `personal`
-slot, then one `TypeList` per vertical: Books (`schema:Book`), Anime (`schema:TVSeries` and
+slot, then one `TypeList` per vertical: Books (`schema:Book`), Films and series (`schema:TVSeries` and
 `schema:Movie`), Visual novels (`wd:Q689445`) and Recipes (`schema:Recipe`), sorted by
 `collections` with limit 12 and titled with the vertical's name. The home has no `LinkGrid`: a
 grid of category links would repeat the `TypeList` headings below it. The centered site header supplies the sole Home search entry. The website renders each
