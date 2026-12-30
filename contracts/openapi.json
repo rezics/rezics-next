@@ -430169,133 +430169,163 @@
                       "properties": {
                         "items": {
                           "items": {
-                            "additionalProperties": false,
-                            "properties": {
-                              "avatar": {
+                            "anyOf": [
+                              {
                                 "additionalProperties": false,
                                 "properties": {
-                                  "credit": {
-                                    "type": "null"
-                                  },
-                                  "focalPoint": {
+                                  "avatar": {
                                     "additionalProperties": false,
                                     "properties": {
-                                      "x": {
-                                        "maximum": 1,
-                                        "minimum": 0,
-                                        "type": "number"
+                                      "credit": {
+                                        "type": "null"
                                       },
-                                      "y": {
-                                        "maximum": 1,
-                                        "minimum": 0,
-                                        "type": "number"
+                                      "focalPoint": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "x": {
+                                            "maximum": 1,
+                                            "minimum": 0,
+                                            "type": "number"
+                                          },
+                                          "y": {
+                                            "maximum": 1,
+                                            "minimum": 0,
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "x",
+                                          "y"
+                                        ],
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ]
+                                      },
+                                      "height": {
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "media": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "placeholder": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "color": {
+                                            "pattern": "^#[0-9a-f]{6}$",
+                                            "type": "string"
+                                          },
+                                          "thumbhash": {
+                                            "maxLength": 44,
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "thumbhash",
+                                          "color"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "variants": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "format": {
+                                              "enum": [
+                                                "avif",
+                                                "webp"
+                                              ],
+                                              "type": "string"
+                                            },
+                                            "width": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "format",
+                                            "width"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 12,
+                                        "type": "array"
+                                      },
+                                      "width": {
+                                        "minimum": 1,
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
-                                      "x",
-                                      "y"
+                                      "media",
+                                      "width",
+                                      "height",
+                                      "placeholder",
+                                      "variants",
+                                      "focalPoint",
+                                      "credit"
                                     ],
                                     "type": [
                                       "object",
                                       "null"
                                     ]
                                   },
-                                  "height": {
-                                    "minimum": 1,
-                                    "type": "integer"
+                                  "displayName": {
+                                    "maxLength": 4096,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
-                                  "media": {
+                                  "handle": {
+                                    "maxLength": 64,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "id": {
                                     "format": "uuid",
                                     "type": "string"
-                                  },
-                                  "placeholder": {
-                                    "additionalProperties": false,
-                                    "properties": {
-                                      "color": {
-                                        "pattern": "^#[0-9a-f]{6}$",
-                                        "type": "string"
-                                      },
-                                      "thumbhash": {
-                                        "maxLength": 44,
-                                        "type": "string"
-                                      }
-                                    },
-                                    "required": [
-                                      "thumbhash",
-                                      "color"
-                                    ],
-                                    "type": "object"
-                                  },
-                                  "variants": {
-                                    "items": {
-                                      "additionalProperties": false,
-                                      "properties": {
-                                        "format": {
-                                          "enum": [
-                                            "avif",
-                                            "webp"
-                                          ],
-                                          "type": "string"
-                                        },
-                                        "width": {
-                                          "minimum": 1,
-                                          "type": "integer"
-                                        }
-                                      },
-                                      "required": [
-                                        "format",
-                                        "width"
-                                      ],
-                                      "type": "object"
-                                    },
-                                    "maxItems": 12,
-                                    "type": "array"
-                                  },
-                                  "width": {
-                                    "minimum": 1,
-                                    "type": "integer"
                                   }
                                 },
                                 "required": [
-                                  "media",
-                                  "width",
-                                  "height",
-                                  "placeholder",
-                                  "variants",
-                                  "focalPoint",
-                                  "credit"
+                                  "id",
+                                  "displayName",
+                                  "handle",
+                                  "avatar"
                                 ],
-                                "type": [
-                                  "object",
-                                  "null"
-                                ]
+                                "type": "object"
                               },
-                              "displayName": {
-                                "maxLength": 4096,
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "handle": {
-                                "maxLength": 64,
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "id": {
-                                "format": "uuid",
-                                "type": "string"
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "actor",
+                                      "organization"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "state": {
+                                    "const": "deleted",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "state"
+                                ],
+                                "type": "object"
                               }
-                            },
-                            "required": [
-                              "id",
-                              "displayName",
-                              "handle",
-                              "avatar"
-                            ],
-                            "type": "object"
+                            ]
                           },
                           "maxItems": 21,
                           "type": "array"
