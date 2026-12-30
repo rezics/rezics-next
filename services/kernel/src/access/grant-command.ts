@@ -8,6 +8,7 @@ import {
   runCommand,
   type CommandAttempt,
   type CommandAuthorization,
+  type CommandBasis,
   type CommandTransaction,
 } from '../command/command.ts';
 import { type Access, type AccessContext, type AccessCheck, type Actor, type Resource } from './check.ts';
@@ -50,6 +51,13 @@ function isGlobalContext(resource: Resource): boolean {
 
 function delegableGate(action: string): boolean {
   return action !== 'gate:any' && GATE_GROUP.test(action);
+}
+
+/** Recovery can bind a receipt to the original grant intent without reading its response. */
+export function grantCommandDigest(resource: Resource, kind: string, basis: CommandBasis, input: unknown) {
+  return createHash('sha256')
+    .update(canonicalize([resource, kind, basis, input])!)
+    .digest();
 }
 
 /** Prepare separate anchors before resource checkout, then reuse the original
@@ -172,9 +180,7 @@ export async function grantCommand<T>(
       return 'execute';
     },
   };
-  const digest = createHash('sha256')
-    .update(canonicalize([options.resource, options.kind, basis, options.input])!)
-    .digest();
+  const digest = grantCommandDigest(options.resource, options.kind, basis, options.input);
   const attempt = (conflict?: unknown) =>
     runCommand(
       config.pool,

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { decodeJwt } from 'jose';
+import { Pool } from 'pg';
 import type { RegisteredPerson as Person } from '../support/registration-host.ts';
 
 await import('reylo/register');
@@ -11,9 +12,12 @@ const { createDeviceAuthorizationAdmission } =
   await import('../../../src/access/gates/device-authorization-admission.ts');
 const { changeVaultGrant } = await import('../../../scripts/vault-grant.ts');
 const { vaultGrantorRegistration, withVaultGrantor } = await import('../../../scripts/vault-grantor.ts');
-const { readVaultGeneration } = await import('../../../src/access/gates/vault-admission.ts');
+const { captureVaultGrant, captureVaultRevocation, verifyVaultRevocation } =
+  await import('../../../scripts/restore/revocation.ts');
+const { readVaultGeneration, vaultGenerationFor } = await import('../../../src/access/gates/vault-admission.ts');
+const { configureReceiptKeys, encodeReceiptKey, receiptKeysFor } = await import('../../../src/command/receipt-key.ts');
 const { vaultAccessHandler } = await import('../../../src/vault-access.ts');
-const { routeOf } = await import('../../../src/route/route.ts');
+const { partitionOf, routeOf } = await import('../../../src/route/route.ts');
 const { DEVICE_AUTHORIZATION_GATE_ACTION, DEVICE_AUTHORIZATION_GATE, readExposure } =
   await import('../../../src/access/gates/catalogue.ts');
 
@@ -155,9 +159,17 @@ test('platform gates are granted and revoked through the ordinary grant routes',
   expect(revoked.status).toBe(200);
   const receipt = await pool.query(
     `SELECT created_at::text AS at FROM core.receipt
-     WHERE partition_no = 0 AND principal_id = $1 AND command_kind = 'access.grant.revoke'
-       AND idempotency_key = $2`,
-    [staff.accountId, `0:${revokeKey}`],
+     WHERE partition_no = 0 AND principal_kind = 'account' AND principal_id = $1
+       AND command_kind = 'access.grant.revoke' AND idempotency_key = $2`,
+    [
+      staff.accountId,
+      encodeReceiptKey(
+        receiptKeysFor(pool),
+        'access.grant.revoke',
+        { kind: 'account', id: staff.accountId },
+        `0:${revokeKey}`,
+      ),
+    ],
   );
   const ended = await formula(recipient.bearer, group);
   const order = await pool.query('SELECT $1::timestamptz >= $2::timestamptz AS at_revoke', [
@@ -248,9 +260,12 @@ test('Vault fences earlier pairings after regrant or an account reset', async ()
       const first = await generation();
       expect((await change('grant', key)).replayed).toBe(true);
       expect(await generation()).toBe(first);
-      await change('revoke');
+      const capture = await captureVaultGrant(pool, staff.accountId, target.accountId);
+      await change('revoke', capture.grantTransactionId);
+      const revoked = await captureVaultRevocation(pool, capture);
       expect((await handle(request(target.accountId))).status).toBe(403);
       await change('grant');
+      await expect(verifyVaultRevocation(pool, revoked)).rejects.toThrow('grant still active');
       const second = await generation();
       expect(second).not.toBe(first);
       await changeVaultGrant(pool, target.bearer, 'revoke', target.accountId, Bun.randomUUIDv7(), fixture.auth);
@@ -269,4 +284,92 @@ test('Vault fences earlier pairings after regrant or an account reset', async ()
     recipientKey,
   );
   expect(await generation()).not.toBe(beforeReset);
+}, 60_000);
+
+test('restore requires the original post-capture Vault revoke for the same active reader', async () => {
+  const issuer = await fixture.registerClient(vaultGrantorRegistration);
+  const reader = await person('vault_rehearsal', ['gate:vault']);
+  const readerId = reader.accountId;
+  const recovery = new Pool({
+    connectionString: process.env.DATABASE_URL!,
+    options: '-c default_transaction_read_only=on',
+    max: 1,
+  });
+  try {
+    // Recovery must find the exact retained token even after the active receipt key changes.
+    const keys = new Map([[2, new Uint8Array(32).fill(23)]]);
+    configureReceiptKeys(recovery, { current: 2, keys });
+    const evidence = await withVaultGrantor(
+      fixture.auth.issuer,
+      staff.accountId,
+      issuer.password,
+      async (bearer) => {
+        const grant = await changeVaultGrant(pool, bearer, 'grant', readerId, Bun.randomUUIDv7(), fixture.auth);
+        const capture = await captureVaultGrant(pool, staff.accountId, readerId);
+        expect(capture.grantTransactionId).toBe(grant.transactionId);
+        expect(capture.generation).toBe(await readVaultGeneration(pool, readerId, Date.now() + 10_000));
+        await expect(captureVaultRevocation(recovery, capture)).rejects.toThrow('Unverified post-capture');
+        const revoked = await changeVaultGrant(
+          pool,
+          bearer,
+          'revoke',
+          readerId,
+          capture.grantTransactionId,
+          fixture.auth,
+        );
+        const original = await captureVaultRevocation(pool, capture);
+        expect(original.transactionId).toBe(revoked.transactionId);
+        expect(await readVaultGeneration(pool, readerId, Date.now() + 10_000)).toBeNull();
+        await expect(verifyVaultRevocation(recovery, original)).rejects.toThrow('Unverified post-capture');
+        configureReceiptKeys(recovery, { current: 2, keys: new Map([...keys, ...receiptKeysFor(pool).keys]) });
+        await verifyVaultRevocation(recovery, original);
+
+        // A null read and a genuine receipt for somebody else cannot establish revocation.
+        const other = {
+          ...capture,
+          readerId: plain.accountId,
+          generation: vaultGenerationFor(plain.accountId, capture.grantTransactionId, capture.minimumAuthnEpoch),
+        };
+        await expect(verifyVaultRevocation(recovery, { ...original, capture: other })).rejects.toThrow(
+          'Unverified post-capture',
+        );
+        await expect(captureVaultRevocation(recovery, { ...capture, position: original.position })).rejects.toThrow(
+          'Unverified post-capture',
+        );
+        for (const change of [
+          { storedKey: 'different' },
+          { requestDigest: capture.generation },
+          { transactionId: grant.transactionId },
+          { epoch: original.epoch + 1 },
+          { position: capture.position },
+        ]) {
+          await expect(verifyVaultRevocation(recovery, { ...original, ...change })).rejects.toThrow(
+            'differs from the source',
+          );
+        }
+
+        return original;
+      },
+      issuer.send,
+    );
+    const route = routeOf(readerId)!;
+    const home = partitionOf(route);
+    await pool.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [home]);
+    try {
+      await expect(verifyVaultRevocation(recovery, evidence)).rejects.toThrow();
+    } finally {
+      await pool.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [home]);
+    }
+    const key = [route, readerId];
+    await pool.query('UPDATE access.account SET authn_fenced = true WHERE route = $1 AND account_id = $2', key);
+    await expect(verifyVaultRevocation(recovery, evidence)).rejects.toThrow('Vault reader changed');
+    await pool.query(
+      `UPDATE access.account SET authn_fenced = false, minimum_authn_epoch = minimum_authn_epoch + 1
+       WHERE route = $1 AND account_id = $2`,
+      key,
+    );
+    await expect(verifyVaultRevocation(recovery, evidence)).rejects.toThrow('Vault reader changed');
+  } finally {
+    await recovery.end();
+  }
 }, 60_000);
