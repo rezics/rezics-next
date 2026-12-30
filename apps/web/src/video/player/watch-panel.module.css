@@ -98,58 +98,6 @@
   }
 }
 
-.chapters {
-  position: relative;
-  flex: 1;
-  overflow: auto;
-  padding: 8px;
-  overscroll-behavior: contain;
-}
-.chapter {
-  display: flex;
-  width: 100%;
-  text-align: start;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  transition: background 160ms;
-  font-weight: 550;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.chapter img {
-  width: 32%;
-  aspect-ratio: 16/9;
-  background: black;
-  object-fit: contain;
-  border-radius: 7px;
-}
-.chapter > span {
-  display: grid;
-  min-width: 0;
-  gap: 5px;
-  justify-items: start;
-}
-.chapter:hover {
-  background: #ffffff12;
-}
-.chapter[aria-current] {
-  background: #ffffff1d;
-}
-.time {
-  border-radius: 5px;
-  padding: 2px 5px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  background: #ffffff17;
-  color: #ddd;
-}
-.chapter[aria-current] .time {
-  color: #ff919a;
-  background: #ff2d4d1c;
-}
-
 @container player (width < 880px) {
   .rail {
     --rail: min(43cqw, 18rem);
@@ -203,7 +151,6 @@
   .rail,
   .tab,
   .tab::after,
-  .chapter,
   .content:not([hidden]) {
     transition: none;
     animation: none;

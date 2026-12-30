@@ -111,7 +111,17 @@ export type VideoSummary = {
   durationMs: number;
   posterUrl?: string;
 };
+export type VideoPreview = { baseUrl: string; trackId: number; intervalMs: number; count: number };
+
+export function videoPreviewName(sheet: Omit<VideoPreview, 'baseUrl'>, ms: number) {
+  const index = Math.min(sheet.count, 1 + Math.floor(Math.max(0, ms) / sheet.intervalMs));
+  return videoPartName({ kind: 'preview', trackId: sheet.trackId, index });
+}
+
 export type VideoSource = VideoSummary & {
+  /** Full watch selections can expose their chapter index before playback. */
+  chapters?: VideoChapter[];
+  chapterPreview?: VideoPreview;
   featured: boolean;
   tracks: VideoTrack[];
   label: string;
@@ -129,7 +139,7 @@ export type VideoPlayback = {
   expiresAt: string;
   posterUrl?: string;
   subtitles: { url: string; language: string; label: string; captions: boolean }[];
-  previews: { baseUrl: string; trackId: number; intervalMs: number; count: number }[];
+  previews: VideoPreview[];
 };
 export type VideoWatchSource = {
   statementId: string;

@@ -26,9 +26,10 @@ poster. A provider choice or local file never borrows another source’s image.
 ## Choose a source
 
 An independent Video work puts the admitted cover and Play target first. Its title, credits and
-current source follow the picture. Expand the [description](../../../video/description.tsx) to find
-**Show transcript** when the selected source has subtitles. Ratings, Library, details and cited
-Posts follow the watch area.
+current source follow the picture. The [description](../../../video/description.tsx) fits three lines
+from the short text, selected readable synopsis and available cut facts. Open it for the formatted
+passage, chapters, **Show transcript** and details. Omit unavailable sections. See
+[Watch a cut](../../../../../../docs/capabilities/creation/video.md#watch-a-cut).
 Movie and Episode overviews keep their own lead. External destinations show their provider and explicit
 action. Without poster access a hosted stream uses the same Play target on a neutral surface.
 
@@ -36,7 +37,7 @@ Open the source button for other releases, verified destinations and eligible de
 The [source picker](../../../video/source-picker.tsx) keeps its cursor and filters separate from playback.
 Dismissal discards the preview. Choosing Play commits the new source and language preferences.
 Use each source’s menu for additional actions such as copying its pinned URL or correcting a cited
-destination. Quality, track changes and chapter navigation stay in the player.
+destination. Quality and track changes stay in the player.
 
 The [shared player](../../../video/view.tsx) serves Video works, Movie and Episode main features,
 gallery appearances and document references. A linked Post sends its thread, post, revision
@@ -59,8 +60,8 @@ empty read keeps the work and its return path available.
 ## Play and share
 
 On a standalone Video work, [theater mode](../../../video/watch-layout.tsx) extends the picture
-to both edges below the site header. The title, source, actions and discussion keep their normal
-width and remain reachable by scrolling. Gallery expansion stays in the gallery viewer.
+to both edges below the site header. The shared chapter and transcript panel moves alongside
+the title. Gallery expansion stays in the gallery viewer.
 
 Play and Show transcript each require the server to authorize the current publication revision.
 An active [Video work](../../../video/player/README.md#leaving-the-picture) can remain in a miniplayer

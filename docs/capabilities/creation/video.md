@@ -61,12 +61,14 @@ Select the active tool again to close it. T widens the picture under the header 
 W fills the browser window. F toggles device fullscreen. Returning from fullscreen keeps the same cut
 and playback position.
 
-Click or tap anywhere in the preview to expand the description. Select text or use the controls
-without collapsing it. To collapse it, choose **Show less** at the bottom left.
-When the selected cut has subtitles, **Show transcript** opens a separate reader below the description.
-You can start reading before playback.
-Search, select a line to seek or switch languages without changing captions. Scroll to read ahead,
-then jump back to the current line. Copy the transcript or download TXT, SRT or VTT.
+Click anywhere in the three-line preview to read the full description, chapters and available details.
+Choose a chapter to jump there, or **See all** to browse chapters before playing.
+For a cut with subtitles, **Show transcript** opens the same panel. Search for a phrase or chapter
+and select a timestamped line to seek. Switch languages without changing captions. Scroll ahead and
+return to the current line, copy the transcript or download TXT, SRT or VTT.
+
+The panel sits beside the picture, beside the title below a theater view, or below the picture on
+narrow screens. **Show less** folds just the description. Close the panel with × or Escape.
 In fullscreen, open the transcript from settings.
 
 Scroll past a playing hosted Video work or browse another page to keep watching in the miniplayer.

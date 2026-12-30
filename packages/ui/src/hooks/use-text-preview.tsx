@@ -19,7 +19,7 @@ type Preview = {
 /** Measure the text and its inline action together in the actual typeface and writing direction. */
 function fitOpening(host: HTMLElement, { text, language, more, labelClass, lines, continued }: Preview) {
   const sample = host.ownerDocument.createElement('div');
-  sample.className = 'pointer-events-none invisible absolute inset-x-0 top-0';
+  sample.className = 'pointer-events-none invisible absolute inset-x-0 top-0 max-w-(--excerpt-width)';
   sample.setAttribute('aria-hidden', 'true');
   const copy = sample.appendChild(host.ownerDocument.createElement('bdi'));
   if (language) copy.lang = language;

@@ -1,58 +1,59 @@
-.prompt {
-  margin-block-start: 20px;
+.description {
+  min-width: 0;
+  --excerpt-width: 38em;
 }
-
-.prompt h2,
-.title h2 {
+.chapters {
+  margin-block-start: 1rem;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.heading h2 {
   font-size: 18px;
-  line-height: 24px;
   font-weight: 600;
 }
-
-.prompt p {
-  margin-block: 4px 12px;
-  color: var(--muted-foreground);
-}
-
-.prompt button {
-  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
-  min-height: 40px;
+.heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--destination);
   scroll-margin-block: 5rem;
 }
-.reader {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  height: clamp(18rem, 48dvh, 30rem);
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--background);
-  scroll-margin-block: calc(var(--video-top, 4rem) + 0.75rem) calc(var(--bottom-nav-height, 0px) + 1rem);
-  outline: none;
+.heading button:hover {
+  text-decoration: underline;
 }
-
-.title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px 0 16px;
+.heading svg {
+  width: 16px;
 }
-
-.status {
-  display: grid;
-  flex: 1;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  overflow: auto;
-  padding: 16px;
-  text-align: center;
-  font-size: 14px;
+.description .transcript {
+  margin-block-start: 16px;
+  background: transparent;
+  color: var(--destination);
+  border-radius: 999px;
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  box-shadow: none;
+  min-height: 40px;
+  padding-inline: 16px;
+  scroll-margin-block: 5rem;
+}
+.description .transcript:hover {
+  background: var(--muted);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 18px;
   color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 22px;
 }
-
-@media (max-width: 40rem) {
-  .reader {
-    height: clamp(19rem, 57dvh, 32rem);
-  }
+.facts bdi {
+  color: var(--foreground);
 }

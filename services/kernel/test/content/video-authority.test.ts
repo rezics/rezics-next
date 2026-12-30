@@ -115,7 +115,7 @@ type EncodeOptions = { delayed?: VerificationJob['phase']; retainMaster?: boolea
 async function queueEncode(native: Publication, id: string, seconds: number, { delayed, retainMaster }: EncodeOptions) {
   const track = { id: 1, kind: 'video', width: 640, height: 360 } as const;
   const tracks = retainMaster ? [track, { id: 2, kind: 'master' } as const] : [track];
-  const plan = { durationMs: seconds * 1000, tracks } satisfies VideoPlan;
+  const plan = { durationMs: seconds * 1000, tracks, chapters: [{ startMs: 0, title: 'Opening' }] } satisfies VideoPlan;
   const counts = tracks.map(({ id }) => ({ trackId: id, count: 1 }));
   const hash = createHash('sha256').update(id).digest('hex');
   const job: VerificationJob =
@@ -326,10 +326,12 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     expect(await video('resolve', target)).toMatchObject({
       blocked: false,
       watch,
-      sources: [{ packageRevisionId: id, publicationId: publication.id }],
+      sources: [{ packageRevisionId: id, publicationId: publication.id, chapters: [{ startMs: 0, title: 'Opening' }] }],
       nextCursor: null,
     });
-    expect(await video('summaries', { targets: [target] })).toMatchObject({
+    const summaries = await video('summaries', { targets: [target] });
+    expect(summaries.items[0]!.summary).not.toHaveProperty('chapters');
+    expect(summaries).toMatchObject({
       items: [{ summary: { packageRevisionId: id, publicationId: publication.id }, nextCursor: null }],
     });
     const external = { subjectId, sourceId: work.statementId };
