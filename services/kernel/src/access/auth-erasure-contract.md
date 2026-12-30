@@ -83,7 +83,10 @@ The native guard requires the operator receipt in the same transaction. Custody 
 the original source receipt, floor and consumed continuation. The private Auth producer must still
 publish its own closure. A Main mirror reads the current Platform receipt after releasing its checkout,
 validates the same immutable deletion and installs the evidence under Main's independent local controls.
-Live registration cannot install operational custody. Missing original proofs leave the home quarantined.
+Live registration cannot install operational custody. The [ordinary operator](../../../../docs/operations/live-receiving.md)
+can stage the initial receiver on an authorized home, then install separately signed custody for one
+original after both stores record the matching native transfer. A different generation requires
+isolated recovery. Missing original proofs leave the obligation pending.
 
 ### Bounded receiving SQL
 

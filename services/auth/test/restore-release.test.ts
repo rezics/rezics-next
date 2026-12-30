@@ -7,6 +7,7 @@ import { installNativeRoleCoverage } from '../src/erasure-coverage.ts';
 import { publishErasureProofs, redriveErasureHistory } from '../src/erasure-history.ts';
 import { nativeErasurePage, startNativeErasure } from '../src/erasure-native.ts';
 import { lockNativeErasureFrontier, NATIVE_PHASE_END } from '../src/erasure-phases.ts';
+import { verifyLiveAuthInstallation } from '../src/live-receiving.ts';
 import { beginAuthReceivingClosure, createAuthReceivingClosureProducer } from '../src/receiving-closure.ts';
 import { requireRestoredAuthAdmission } from '../src/restore-admission.ts';
 
@@ -24,7 +25,9 @@ test('Auth admits only the current read-only release and keeps later tombstones 
   url.username = role;
   url.password = crypto.randomUUID();
   const service = new Pool({ connectionString: url.href, max: 1 });
+  const reader = new Pool({ connectionString: url.href, max: 1, options: '-c default_transaction_read_only=on' });
   const previous = process.env.AUTH_RESTORE_ADMISSION;
+  const previousInstallation = process.env.AUTH_RECEIVING_INCARNATION;
   const closed = () =>
     expect(requireRestoredAuthAdmission(service)).rejects.toMatchObject({
       name: 'AuthRestoreAdmissionError',
@@ -36,20 +39,32 @@ test('Auth admits only the current read-only release and keeps later tombstones 
     created = true;
     await owner.query(`GRANT USAGE ON SCHEMA public TO ${role};
       GRANT SELECT ON auth_restore_generation,auth_restore_live_generation,auth_restore_live_work,auth_restore_replay,
-        auth_erasure,auth_receiving_work,auth_copy_coverage,auth_copy_role,auth_consent TO ${role};
-      GRANT UPDATE(copies_published_at) ON auth_erasure TO ${role};
-      GRANT INSERT,UPDATE ON auth_receiving_work TO ${role}`);
+        auth_erasure,auth_receiving_work,auth_copy_coverage,auth_copy_role,auth_consent TO ${role}`);
     delete process.env.AUTH_RESTORE_ADMISSION;
+    delete process.env.AUTH_RECEIVING_INCARNATION;
     await requireRestoredAuthAdmission(service);
     process.env.AUTH_RESTORE_ADMISSION = seal;
     await closed();
     delete process.env.AUTH_RESTORE_ADMISSION;
+    // This image still contains the original installation copied by backup.
+    await owner.query(await script('live-auth.sql'));
+    await owner.query(`GRANT USAGE ON SCHEMA receiving_operations TO ${role};
+      GRANT SELECT ON receiving_operations.installation TO ${role};
+      GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system(),pg_catalog.pg_control_checkpoint() TO ${role}`);
+    const original = (
+      await owner.query<{ incarnation: string }>(
+        'SELECT incarnation FROM receiving_operations.installation WHERE singleton',
+      )
+    ).rows[0]!.incarnation;
+    process.env.AUTH_RECEIVING_INCARNATION = original;
+    await requireRestoredAuthAdmission(service);
     await owner.query(await script('stamp.sql'));
+    await closed();
+    delete process.env.AUTH_RECEIVING_INCARNATION;
     await closed();
     await owner.query(await script('auth.sql'));
     await owner.query(`GRANT USAGE ON SCHEMA restore_operations TO ${role};
-      GRANT SELECT ON restore_operations.incarnation,restore_operations.auth_run TO ${role};
-      GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system(),pg_catalog.pg_control_checkpoint() TO ${role}`);
+      GRANT SELECT ON restore_operations.incarnation,restore_operations.auth_run TO ${role}`);
     const image = (
       await owner.query<{ generation: string; cluster: string; database: string; timeline: number }>(
         `SELECT incarnation::text AS generation,(pg_control_system()).system_identifier::text AS cluster,
@@ -59,6 +74,13 @@ test('Auth admits only the current read-only release and keeps later tombstones 
     ).rows[0]!;
     const generation = image.generation;
     const databaseIdentity = image.cluster + '/' + image.database;
+    const expected = {
+      incarnation: generation,
+      systemIdentifier: image.cluster,
+      timeline: image.timeline,
+      database: image.database,
+      admission: seal,
+    };
     const cutId = crypto.randomUUID();
     await owner.query(
       `INSERT INTO auth_restore_generation(generation,inventory,native_coverage_started,source_cut_id,
@@ -80,10 +102,19 @@ test('Auth admits only the current read-only release and keeps later tombstones 
     );
     process.env.AUTH_RESTORE_ADMISSION = seal;
     await closed();
+    expect(await verifyLiveAuthInstallation(reader, expected)).toBe(false);
     await owner.query(
       'UPDATE restore_operations.auth_run SET main_partition=4096,owners_verified=true,freeze_request=gen_random_uuid(),admission_digest=seal_digest',
     );
     await requireRestoredAuthAdmission(service);
+    expect(await verifyLiveAuthInstallation(reader, expected)).toBe(true);
+    expect(await verifyLiveAuthInstallation(reader, { ...expected, admission: plan })).toBe(false);
+    expect(await verifyLiveAuthInstallation(reader, { ...expected, incarnation: original, admission: null })).toBe(
+      false,
+    );
+    process.env.AUTH_RECEIVING_INCARNATION = original;
+    await closed();
+    delete process.env.AUTH_RECEIVING_INCARNATION;
     // A copied stamp and deployment pin cannot release another server or a
     // promotion on a new timeline of the original server.
     await owner.query('UPDATE restore_operations.auth_run SET system_identifier=$1', [
@@ -127,13 +158,18 @@ test('Auth admits only the current read-only release and keeps later tombstones 
       ownerInstallation: 'c'.repeat(64),
       writerFence: 'd'.repeat(64),
     };
+    await owner.query(`GRANT UPDATE(copies_published_at) ON auth_erasure TO ${role};
+      GRANT INSERT,UPDATE ON auth_receiving_work TO ${role}`);
     await checkLaterTombstone(owner, service, binding);
     await owner.query("INSERT INTO auth_restore_generation(generation) VALUES('new-pending-declaration')");
     await closed();
   } finally {
     if (previous === undefined) delete process.env.AUTH_RESTORE_ADMISSION;
     else process.env.AUTH_RESTORE_ADMISSION = previous;
+    if (previousInstallation === undefined) delete process.env.AUTH_RECEIVING_INCARNATION;
+    else process.env.AUTH_RECEIVING_INCARNATION = previousInstallation;
     try {
+      await reader.end();
       await service.end();
       if (created) await owner.query(`DROP OWNED BY ${role}; DROP ROLE ${role}`);
     } finally {
@@ -179,6 +215,15 @@ async function checkLaterTombstone(owner: Pool, service: Pool, binding: AuthRece
   expect(await beginAuthReceivingClosure(service, ports, current, Date.now() + 5000)).toBe(false);
   expect(await beginAuthReceivingClosure(service, ports, imported, Date.now() + 5000)).toBe(true);
   process.env.AUTH_RESTORE_ADMISSION = seal;
+  const stale = { ...binding, receivingIncarnation: crypto.randomUUID() };
+  expect(
+    await beginAuthReceivingClosure(
+      service,
+      { registerAuthReceivingClosure: async () => ({ state: 'bound' as const, binding: stale }) },
+      current,
+      Date.now() + 5000,
+    ),
+  ).toBe(false);
   for (const id of [current, imported]) {
     expect(await beginAuthReceivingClosure(service, ports, id, Date.now() + 5000)).toBe(true);
     await publishErasureProofs(service, ports as TrustedAccessPorts, id);

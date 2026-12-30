@@ -276,6 +276,8 @@ export async function importProgress(
   });
   if (
     registration.state !== 'bound' ||
+    registration.binding.partition !== Math.floor(progress.source.route / 16) ||
+    registration.binding.receivingIncarnation !== restored.generation ||
     registration.binding.restoreGeneration !== restored.generation ||
     registration.binding.databaseIdentity !== inventory.databaseIdentity
   )

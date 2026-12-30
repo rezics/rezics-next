@@ -4,6 +4,16 @@
 
 Keep the restored instance isolated until its generation, erasure replay and custody evidence pass the admission checks. Follow the [database restore procedure](../../docs/operations/database-restore.md) for the wider deployment.
 
+## Ordinary receiving custody
+
+Follow [live provisioning](../../docs/operations/live-receiving.md) for an independently verified new
+installation or a new deletion on a previously admitted deployment. A managed fresh installation
+requires `AUTH_RECEIVING_INCARNATION`. A restored installation requires only the production release
+pin `AUTH_RESTORE_ADMISSION`. Both pins together close startup. An installation without a receiver
+can still run ordinary native cleanup but cannot publish a current receiving closure. A read-only
+[source inspector](src/live-custody.ts) returns only the original continuation and obligation IDs.
+Physical closure, custody and acknowledgement remain distinct.
+
 ## Restored database admission
 
 [Deletion](../../docs/capabilities/accounts/deletion.md#access-and-auth-participants) owns operational restore admission, coordinated

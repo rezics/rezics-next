@@ -260,6 +260,8 @@ export async function openAuthRestoreOperator(
       const current = await sourcePoint(restored.obligations, task.obligation.accountId, deadline);
       if (
         JSON.stringify(current) !== JSON.stringify(task.obligation) ||
+        task.binding.partition !== Math.floor(task.obligation.route / 16) ||
+        task.binding.receivingIncarnation !== generation ||
         task.binding.restoreGeneration !== generation ||
         task.binding.databaseIdentity !== inventory.databaseIdentity
       )

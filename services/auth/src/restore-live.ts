@@ -209,7 +209,13 @@ export async function stageRestoredAuthLive(
     restoreGeneration: restored.generation,
     deadline,
   });
-  if (!binding || binding.databaseIdentity !== inventory.databaseIdentity)
+  if (
+    !binding ||
+    binding.partition !== selected ||
+    binding.restoreGeneration !== restored.generation ||
+    binding.receivingIncarnation !== restored.generation ||
+    binding.databaseIdentity !== inventory.databaseIdentity
+  )
     return { pending: 'receiving-closure-pending' };
   const receiver = receiverFor(inventory, generation.source_cut_id);
   const matches = await database.query(
