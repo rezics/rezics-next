@@ -847,14 +847,25 @@ export const VideoRating: Story = {
   tags: ['!dev', 'interaction'],
   args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
-    const play = await canvas.findByRole('button', playTrailer);
+    // Reader admission can replace the first set of watch actions before the next paint.
+    const play = await waitFor(
+      async () => {
+        const cover = canvas.getByRole('button', playTrailer);
+        const like = canvas.getByRole('button', { name: m.reaction_like() });
+        expect(like).toHaveAttribute('aria-disabled', 'false');
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        expect(like).toBeInTheDocument();
+        return cover;
+      },
+      { timeout: 15_000 },
+    );
     const more = canvasElement.querySelector<HTMLButtonElement>(
       '[data-slot="video-caption"] [data-slot="content-action-trigger"]',
     )!;
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(more);
     await userEvent.click(await body.findByText(m.video_watch_rate()));
-    await expect(await body.findByRole('dialog', { name: m.video_watch_rate() })).toBeVisible();
+    await waitFor(() => expect(body.getByRole('dialog', { name: m.video_watch_rate() })).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(more).toHaveFocus());
     await expect(play).toBeInTheDocument();
