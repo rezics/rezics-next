@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { expect as browserExpect } from 'playwright/test';
 import { nativeSuite } from './native-suite.ts';
 import { UI_LOCALES, type ZoneConfiguration } from '@rezics/composition';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
@@ -136,7 +137,7 @@ test('a mounted Zone subject returns to the same native one-row list window', as
   await page.goto(`${stack.web}${listPath}`, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   const section = page.locator(`[data-slot="member-list"][data-node="${sectionId}"]`);
-  const card = (id: string) => section.locator(`a[href*="/subjects/${id}"]`).first();
+  const card = (id: string) => section.locator(`a[data-slot="cover-card-title"][href*="/subjects/${id}"]`);
   const more = section.locator('a[href*="?cursor="]');
   const listed = () =>
     section
@@ -150,7 +151,7 @@ test('a mounted Zone subject returns to the same native one-row list window', as
     await member.waitFor();
     expect(await listed()).toEqual([target]);
     const link = local(await member.getAttribute('href'), 'Zone member');
-    const replayAddress = returned.pathname + returned.search;
+    const replayAddress = returned.pathname + returned.search + '&focus=' + sectionId + '.' + id;
     expect(link.pathname).toBe(target);
     expect(link.searchParams.getAll('via')).toEqual([replayAddress]);
     await member.focus();
@@ -163,7 +164,7 @@ test('a mounted Zone subject returns to the same native one-row list window', as
 
   await card(books[0]!.id).waitFor();
   expect(await listed()).toEqual([`${prefix}/subjects/${books[0]!.id}`]);
-  for (const book of books.slice(1)) {
+  for (const [index, book] of books.slice(1).entries()) {
     const current = local(await more.getAttribute('href'), 'More');
     const token = current.searchParams.get('cursor');
     expect(current.pathname).toBe(listPath);
@@ -172,13 +173,20 @@ test('a mounted Zone subject returns to the same native one-row list window', as
     await page.waitForURL(current.href);
     const { target, replayAddress } = await gotoSubject(book, current);
 
-    const back = page.locator(`[data-zone-shell] a[href="${replayAddress}"]`);
-    expect(local(await back.getAttribute('href'), 'Zone back').href).toBe(current.href);
+    const back = page.locator(`a[data-zone-return][href="${replayAddress}"]:visible`);
+    await browserExpect(back).toBeVisible();
     await stack.refreshKernelRequests();
     const beforeReturn = stack.kernelRequests().length;
-    await back.click();
-    await page.waitForURL(current.href);
+    if (index === 0) {
+      await page.goBack({ waitUntil: 'domcontentloaded' });
+      await page.waitForURL(current.href);
+    } else {
+      await back.click();
+      await page.waitForURL(stack.web + replayAddress);
+    }
     await section.getByRole('heading', { name: sectionTitle, exact: true }).waitFor();
+    await browserExpect(card(book.id)).toBeFocused();
+    await browserExpect(card(book.id)).toBeInViewport();
     await stack.refreshKernelRequests();
     const returned = stack
       .kernelRequests()

@@ -272,14 +272,7 @@ function leaksPrivateFacts(body: unknown): boolean {
   return isRecord(body) && Object.keys(body).some((name) => leakedResourceKeys.has(name));
 }
 
-/**
- * Anonymous and revoked SSR keep the public shell. A live session may keep admitted private-mount
- * rows. Owner, mount and source names never ship in the public body.
- *
- * Guard: a session-mode reread without a current credential (revoked/suspended) used to keep leaked
- * `ownerId`/`mounts` because isolation keyed off credential mode rather than an actual bearer.
- * Input: `{ credentialMode: 'session' }` with no Authorization and a 200 body `{ ownerId, mounts }`.
- */
+/** Anonymous SSR keeps the public shell. Only a live session can retain admitted private-mount rows. */
 export function isolatePublicZonePage(page: ReceivedZonePage, session: boolean): ReceivedZonePage {
   if (session) {
     const reads: Record<string, ReceivedRead> = {};

@@ -20,6 +20,8 @@ export { readingSections, zoneReadingLayout } from './reading-layout';
 import { GuideFinder, GuideReading } from './guide-finder';
 import { mountedReadingEntries, type ReadingEntry } from './reading-index';
 import {
+  listNode,
+  listSelector,
   rememberListOrigin,
   restoreZoneFocus,
   mountedSection,
@@ -206,13 +208,10 @@ export const readingComponents = {
 
 type Sections = ReturnType<typeof readingSections>;
 
-const listSelector = '[data-slot="type-list"], [data-slot="member-list"]';
-
-/** Members uses a per-mount title ID. Keep only the authored node and resolve its current heading on return. */
 function listPosition(list: HTMLElement, readableLists: ReadonlySet<string>) {
   const title = list.getAttribute('aria-labelledby');
   if (!title) return;
-  const node = list.dataset.slot === 'member-list' ? list.dataset.node : title.replace(/-title$/, '');
+  const node = listNode(list);
   if (!node || !readableLists.has(node)) return;
   const heading = list.querySelector('h2');
   if (!heading || heading.id !== title || !heading.textContent?.trim()) return;

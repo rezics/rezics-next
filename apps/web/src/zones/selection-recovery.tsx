@@ -8,7 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { ClosedErrorPage } from '../shell/closed';
 import { RouteState, routeStateControl } from '../shell/route-state';
 import { disclosedZoneListReturn, zoneLocationSearch } from './visit';
-import { useZoneWithdrawal } from './use-zone-withdrawal';
+import { useZoneReaderCurrent, useZoneWithdrawal } from './use-zone-withdrawal';
 import { zoneRouteHeading } from './route-heading';
 
 // An empty query keeps the requested path without identifying a missing Zone or guessing a route.
@@ -61,7 +61,9 @@ export function InitialZoneSubjectMissing({ id, data }: { id: string; data?: unk
 export function ZoneSubjectMissing({ id, data }: { id: string; data?: unknown }) {
   const locale = getLocale();
   const search = useLocation({ select: (location) => location.searchStr });
+  const current = useZoneReaderCurrent(data);
   const origin =
+    current &&
     data &&
     typeof data === 'object' &&
     'id' in data &&

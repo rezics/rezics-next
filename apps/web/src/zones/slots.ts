@@ -5,7 +5,6 @@ import type { ReceivedRead, ReceivedZonePage } from './receive.ts';
 import { receiveSlotContinuation, withheldSlotRow } from './receive.ts';
 import { catalogueStatistic } from './catalogue-statistic.ts';
 import { zoneListHref, zoneListMemberHref, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit.ts';
-import { assetShelfFilter } from '../library/asset-shelf.ts';
 
 export type ZoneSlotProjection = {
   plan: PageReadPlan;
@@ -86,21 +85,17 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
   });
   const readableLists = new Set(listNodes.filter(([, key]) => reads[key]?.status === 200).map(([id]) => id));
   const route = visit.target.kind === 'route' ? visit.target.route : undefined;
-  const singleListSource =
+  const singleList =
     route !== undefined &&
     (route !== '' || visit.cursor !== undefined) &&
     listNodes.length === 1 &&
     readableLists.size === 1 &&
-    page.zone.id === visit.zoneId &&
-    page.zone.navigation.some((entry) => entry.route === route)
-      ? zoneVisitHref(visit)
+    page.zone.id === visit.zoneId
+      ? listNodes[0]?.[0]
       : undefined;
   const routeVisit =
     visit.target.kind === 'route' ? visit : { ...visit, target: { kind: 'route' as const, route: '' } };
   const currentHref = zoneVisitHref(visit);
-  const single = listNodes.length === 1 ? listNodes[0] : undefined;
-  const source = single && plan.reads[single[1]];
-  const shelf = source?.kind === 'members' && assetShelfFilter(source.filter) ? single?.[0] : undefined;
   return {
     plan,
     currentHref,
@@ -115,11 +110,8 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
         return reads[key]?.status === 200 ? undefined : currentHref;
       return zoneListHref(routeVisit, cursor);
     },
-    memberHref: (subject) => {
-      if (singleListSource && shelf) return zoneListMemberHref({ page, visit }, shelf, subject.id);
-      const href = zoneMemberHref(visit, subject);
-      return singleListSource ? href + '?' + new URLSearchParams({ via: singleListSource }) : href;
-    },
+    memberHref: (subject) =>
+      singleList ? zoneListMemberHref({ page, visit }, singleList, subject.id) : zoneMemberHref(visit, subject),
     canonicalHref: (subject) =>
       `/${encodeURIComponent(visit.locale)}/subjects/${encodeURIComponent(subject.id)}/${slug(subject.label)}`,
     reads,

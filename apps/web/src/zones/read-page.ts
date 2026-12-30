@@ -32,8 +32,8 @@ export type ZoneWindow = { cursorRestarted?: true };
 
 export type ZoneReadStatus =
   | { kind: 'preparing'; cursor?: string; retryAfter: string }
-  | { kind: 'unavailable'; retryAfter: string }
-  | { kind: 'missing'; listOrigin?: { id: string; locale: string; route: string } }
+  | { kind: 'unavailable'; retryCursor?: string; retryAfter: string }
+  | { kind: 'missing'; listOrigin?: { id: string; locale: string; route: string; reader?: string } }
   | { kind: 'error' };
 
 export type ZonePageOutcome = ZoneWindow & ({ kind: 'page'; page: ReceivedZonePage } | ZoneReadStatus);
@@ -66,7 +66,10 @@ export async function readZonePage(
     signal?: AbortSignal;
   } = {},
 ): Promise<ZonePageOutcome> {
+  // A stale session cannot replay a reader's cursor or open a Subject as an anonymous visitor.
+  if (options.session && !options.authorization) return { kind: 'missing' };
   const zone = (client as unknown as ZoneRouteClient).zones({ id });
+  const attempted = new Set<string>();
   let cursor = options.cursor;
   let kernelSession = options.kernelSession;
   let windowState: ZoneWindow = {};
@@ -86,7 +89,10 @@ export async function readZonePage(
         headers?: NonNullable<ReturnType<typeof zoneKernelHeaders>>;
       } = {};
       if (options.signal) call.fetch = { signal: options.signal };
-      if (cursor !== undefined) call.query = { cursor };
+      if (cursor !== undefined) {
+        attempted.add(cursor);
+        call.query = { cursor };
+      }
       if (headers !== undefined) call.headers = headers;
       result = await zone.$readPage.post(request, call);
     } catch (error) {
@@ -102,8 +108,13 @@ export async function readZonePage(
       if (!received || received.zone.id !== id) return { kind: 'error', ...windowState };
       if (
         'route' in request.target
-          ? received.template.scope !== 'route' || (received.alias ?? received.template.key) !== request.target.route
-          : request.selection || received.alias !== undefined
+          ? received.subject !== undefined ||
+            received.template.scope !== 'route' ||
+            (received.alias ?? received.template.key) !== request.target.route
+          : !received.subject ||
+            received.template.scope === 'route' ||
+            request.selection ||
+            received.alias !== undefined
       )
         return { kind: 'error', ...windowState };
       return {
@@ -112,7 +123,13 @@ export async function readZonePage(
         page: isolatePublicZonePage(received, options.session === true && options.authorization !== undefined),
       };
     }
-    if (result.status === 503) return { kind: 'unavailable', retryAfter: retryAfter(result.response), ...windowState };
+    if (result.status === 503)
+      return {
+        kind: 'unavailable',
+        retryAfter: retryAfter(result.response),
+        ...(follows && cursor ? { retryCursor: cursor } : {}),
+        ...windowState,
+      };
     if (
       result.status === 409 &&
       problemCode(result) === 'stale_cursor' &&
@@ -126,6 +143,7 @@ export async function readZonePage(
     if (result.status !== 202 || !result.data || !validZoneCursor((result.data as ZonePageReadProgress).next))
       return { kind: 'error', ...windowState };
     cursor = (result.data as ZonePageReadProgress).next;
+    if (attempted.has(cursor)) return { kind: 'error', ...windowState };
     if (!follow || follows === 4)
       return { kind: 'preparing', cursor, retryAfter: retryAfter(result.response), ...windowState };
     follows++;
