@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bookCharacterFilter } from '@rezics/filter';
+import { searchNeedsAdvanced, searchUsesSession } from '../src/search/scoped-search-lifetime';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { bookConditions, bookFields, plainBookSearch } from '../src/search/book-criteria-model';
 import { conditionMetadata } from '../src/search/condition-editor-model';
@@ -95,6 +96,8 @@ test('only a complete Book and a precise set of bands can use the public catalog
     { ...base, condition: filter },
     { ...base, filter: JSON.stringify(filter) },
   ]) {
+    expect(searchUsesSession(state)).toBe(false);
+    expect(searchNeedsAdvanced(state)).toBe(false);
     expect(bookCatalogueSearchRequest(state, ['fr'])).toEqual({
       text: base.query,
       languages: ['en'],

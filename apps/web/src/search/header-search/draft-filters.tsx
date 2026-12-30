@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { m } from '../../paraglide/messages.js';
 import { parseSearch } from '../../router-search';
 import { useSession } from '../../session/query';
-import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
+import { searchUsesSession } from '../scoped-search-lifetime';
 import { searchSessionOwner } from '../search-session-owner';
 import { searchUrlIntake, type SearchLoaderDeps } from '../search-params';
 import { searchApplication, searchQueryOptions } from '../search-query-options';
@@ -30,7 +30,7 @@ export default function DraftFilters(props: Props) {
 
 function EditorFields({ locale, href, editor, seed }: Props & { seed: SearchLoaderDeps }) {
   const session = searchSessionOwner(useSession());
-  const scoped = searchRequiresCurrentReader(seed);
+  const scoped = searchUsesSession(seed);
   const reader = scoped ? (session ?? undefined) : undefined;
   const fields = useQuery({
     ...searchQueryOptions(locale, seed, reader, [...searchApplication.queryKey(locale, seed, reader), 'editor'], {
@@ -42,8 +42,11 @@ function EditorFields({ locale, href, editor, seed }: Props & { seed: SearchLoad
   const data =
     scoped && !session
       ? { ...searchApplication.unavailablePage(seed), recovery: { status: 'session' as const } }
-      : (fields.data ??
-        (fields.isError ? searchApplication.unavailablePage(seed) : searchApplication.loadingPage(seed)));
+      : fields.isError
+        ? searchApplication.unavailablePage(seed)
+        : fields.isFetchedAfterMount && fields.data
+          ? fields.data
+          : searchApplication.loadingPage(seed);
   const retry = () => {
     void fields.refetch();
   };

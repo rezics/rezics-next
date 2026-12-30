@@ -44,7 +44,12 @@ import {
   resourceLanguageRefinement,
   withoutResourceLanguageSelection,
 } from './language-refinement';
-import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
+import {
+  searchNeedsAdvanced,
+  searchRequiresCurrentReader,
+  searchSessionLifetime,
+  searchUsesSession,
+} from './scoped-search-lifetime';
 import type {
   SearchApplication,
   SearchApplicationContext,
@@ -193,8 +198,7 @@ async function readSearch(
 ): Promise<SearchPageData> {
   const { signal, reader } = context;
   const queryState = requestParams(data);
-  const requiresCurrentReader = searchRequiresCurrentReader(queryState);
-  if (requiresCurrentReader && (!reader || data.reader !== reader.owner))
+  if (searchUsesSession(queryState) ? !reader || data.reader !== reader.owner : !!reader || data.reader !== undefined)
     return { ...searchUnavailablePage(queryState), recovery: { status: 'session' } };
 
   const type = data.type;
@@ -227,7 +231,7 @@ async function readSearch(
   }
   const body = refinementRequests?.search;
   const filteredBookRequest =
-    body && reader === undefined && data.reader === undefined && isFilteredBookSearch(queryState)
+    body && !reader?.authorization && isFilteredBookSearch(queryState)
       ? data.bookFamilyRecovery && queryState.cursor === undefined && data.kindCursor === undefined
         ? { ...body, emptyRecovery: false as const }
         : body
@@ -400,8 +404,7 @@ async function assemblePage(
   const releasedAssetPicker =
     data.standalone === true &&
     data.panel === undefined &&
-    reader === undefined &&
-    data.reader === undefined &&
+    !reader?.authorization &&
     assetScope(queryState)?.length === 2 &&
     refinedTypes?.length === 2;
   const keepType = requiresCurrentReader || (Boolean(data.facetValues.type?.length) && !releasedAssetPicker);
@@ -471,8 +474,7 @@ async function assemblePage(
   let failedRequest: RequestedFacet[] | undefined;
   const canDefer =
     data.deferBookFacets === true &&
-    reader === undefined &&
-    data.reader === undefined &&
+    !reader?.authorization &&
     !data.geo &&
     !queryState.resourceScope &&
     !requiresCurrentReader &&
@@ -534,7 +536,7 @@ async function assemblePage(
       ? { status: 'collection-order-unsupported', collectionId: data.resourceScope.id }
       : ['session', 'closed', 'denied'].includes(outcome.recovery.status)
         ? outcome.recovery
-        : (facetSearchInvalidation(facetResult, requiresCurrentReader ? 'personal' : 'public-anonymous') ??
+        : (facetSearchInvalidation(facetResult, searchNeedsAdvanced(queryState) ? 'personal' : 'public-anonymous') ??
           outcome.recovery);
   const problem = recovery && 'problem' in recovery ? recovery.problem : undefined;
   const typeChoices = discovery?.status === 'ready' ? discovery.page.kinds.values : [];
@@ -570,7 +572,7 @@ async function assemblePage(
               ...(data.resourceScope ? { scope: data.resourceScope } : {}),
               ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
               sort: data.sort ?? 'relevance',
-              mode: requiresCurrentReader ? 'personal' : 'public-anonymous',
+              mode: requiresCurrentReader || reader?.authorization ? 'personal' : 'public-anonymous',
             }),
             properties: roster,
             ...(deferred ? { deferred } : {}),

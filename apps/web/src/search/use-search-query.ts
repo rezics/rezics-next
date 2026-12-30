@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
 import { parseSearch } from '../router-search';
 import { searchApplication, searchQueryOptions } from './search-query-options';
-import { isBookCatalogueSearch, isFilteredBookSearch } from './search-request';
+import { isFilteredBookSearch } from './search-request';
+import { searchUsesSession } from './scoped-search-lifetime';
 import { bookZeroResultsHref } from './book-zero-results';
 import {
   discoverySearchHref,
@@ -25,6 +27,8 @@ type SearchQueryRouteOwner = Readonly<{
   cursorParam?: string;
   realmId?: string;
   standalone?: boolean;
+  /** A changed gate observation retires results. The next server read decides the outcome. */
+  denied?: boolean;
   /** Reconstruct an embedded catalogue's exact request, including fixed predicates and defaults. */
   readLocation?: ((search: Record<string, unknown>) => SearchLoaderDeps | undefined) | undefined;
 }>;
@@ -105,16 +109,19 @@ export function useSearchQuery(
     },
     visit,
   );
-  // Open the result page with a fresh read, including when Back restores its earlier address.
+  // Re-selecting a filter is a new read, including within the same mounted Work.
   const query = useQuery({
     ...options,
-    staleTime: routeOwner?.standalone ? 0 : Infinity,
-    refetchOnMount: routeOwner?.standalone ? 'always' : false,
+    staleTime: 0,
+    refetchOnMount: 'always',
     enabled,
   });
+  const [documentVisit, setDocumentVisit] = useState({ suspended: false, revision: 0 });
   const owner = JSON.stringify([
     locale,
     reader,
+    documentVisit.revision,
+    routeOwner?.denied,
     admission.value.subject,
     admission.value.viewer,
     admission.value.observation?.id,
@@ -128,20 +135,21 @@ export function useSearchQuery(
     );
   const key = JSON.stringify(queryKey);
   const readCount = () => client.getQueryState(queryKey)?.dataUpdateCount ?? 0;
-  const lifetime = useRef({ owner, key, minimum: 0, refresh: false });
-  if (lifetime.current.key !== key) lifetime.current = { owner, key, minimum: 0, refresh: false };
+  const revision = documentVisit.revision;
+  const lifetime = useRef({ owner, key, revision, minimum: 0, refresh: false });
+  if (lifetime.current.key !== key) lifetime.current = { owner, key, revision, minimum: 0, refresh: false };
   // The exact public catalogue window has no viewer-dependent rows to retire during session enrollment.
-  else if (!isBookCatalogueSearch(params) && lifetime.current.owner !== owner)
-    lifetime.current = { owner, key, minimum: readCount() + 1, refresh: true };
+  else if (lifetime.current.revision !== revision || (searchUsesSession(params) && lifetime.current.owner !== owner))
+    lifetime.current = { owner, key, revision, minimum: readCount() + 1, refresh: true };
   const current = lifetime.current;
   useEffect(() => {
-    if (!enabled || !current.refresh || !matches) return;
+    if (!enabled || documentVisit.suspended || !current.refresh || !matches) return;
     current.refresh = false;
     // Refetch joins an in-flight first read when there is no cached data. Retire that
     // exact request first so the replacement reader never joins an aborted search.
     void client.cancelQueries({ queryKey, exact: true });
     void query.refetch();
-  }, [client, owner, key, matches, enabled]);
+  }, [client, owner, key, matches, enabled, documentVisit.suspended]);
   useEffect(() => {
     if (!router) return;
     return router.subscribe('onBeforeNavigate', ({ toLocation }) => {
@@ -174,18 +182,32 @@ export function useSearchQuery(
     key,
   ]);
   useEffect(() => {
-    const restored = (event: PageTransitionEvent) => {
+    const transition = (event: PageTransitionEvent) => {
       if (
-        enabled &&
-        event.persisted &&
-        client.getQueryData<typeof query.data>(queryKey)?.recovery?.status !== 'collection-preparing'
+        !event.persisted ||
+        !enabled ||
+        client.getQueryData<typeof query.data>(queryKey)?.recovery?.status === 'collection-preparing'
       )
-        void query.refetch({ cancelRefetch: true });
+        return;
+      const suspended = event.type === 'pagehide';
+      // Remove both the old rows and their cursor before freezing the document. A restored
+      // observer must wait for a new server read even if the same account is still active.
+      if (suspended) void client.cancelQueries({ queryKey, exact: true });
+      flushSync(() => setDocumentVisit(({ revision }) => ({ suspended, revision: revision + 1 })));
     };
-    window.addEventListener('pageshow', restored);
-    return () => window.removeEventListener('pageshow', restored);
-  }, [locale, JSON.stringify(params), owner, enabled]);
-  const currentWindow = matches && readCount() >= current.minimum && address.isCurrent();
+    window.addEventListener('pagehide', transition);
+    window.addEventListener('pageshow', transition);
+    return () => {
+      window.removeEventListener('pagehide', transition);
+      window.removeEventListener('pageshow', transition);
+    };
+  }, [client, key, enabled]);
+  const currentWindow =
+    !documentVisit.suspended &&
+    matches &&
+    query.isFetchedAfterMount &&
+    readCount() >= current.minimum &&
+    address.isCurrent();
   const [revealed, setRevealed] = useState<typeof current>();
   if (!query.isFetching && currentWindow) {
     const next = query.isSuccess && query.data.recovery?.status === 'ready' ? current : undefined;

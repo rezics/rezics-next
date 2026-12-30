@@ -9,6 +9,7 @@ import type { SearchRequestParams } from '../src/search/search-query-contract';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
 import type { FacetRequest } from '../src/search/refinement/request';
 
+const guest = { owner: '["signed-out"]' };
 const application = createSearchApplication({
   createClient: () => {
     throw new Error('The query identity and recovery projection do not read Kernel.');
@@ -52,8 +53,8 @@ test('the editor and preview cannot reuse or disclose a full result window', asy
         },
       }) as unknown as KernelClient,
   });
-  const input = { query: 'Mira', locale: 'en', facetValues: {} };
-  const context = { signal: new AbortController().signal };
+  const input = { query: 'Mira', locale: 'en', facetValues: {}, reader: guest.owner };
+  const context = { signal: new AbortController().signal, reader: guest };
   const preview = await app.read(validateSearchInput({ ...input, panel: 'preview' }), context);
   expect(preview).toMatchObject({
     recovery: { status: 'ready' },
@@ -145,6 +146,7 @@ test.each([
     });
     const page = app.read(
       validateSearchInput({
+        reader: guest.owner,
         query: 'Atlas',
         type: 'schema:Book',
         locale: 'en',
@@ -154,7 +156,7 @@ test.each([
         deferBookFacets: true,
         bookFamilyRecovery: true,
       }),
-      { signal: new AbortController().signal },
+      { signal: new AbortController().signal, reader: guest },
     );
     const early = await Promise.race([page, new Promise<undefined>((resolve) => setImmediate(resolve))]);
     const submitted = searches.slice();
@@ -230,6 +232,7 @@ test.each([
   const ranges = { 'schema:wordCount': { unit: '1', gte: 90_000 } };
   const page = app.read(
     validateSearchInput({
+      reader: guest.owner,
       query: 'Atlas',
       type: 'schema:Book',
       locale: 'en',
@@ -239,7 +242,7 @@ test.each([
       deferBookFacets: true,
       bookFamilyRecovery: true,
     }),
-    { signal: new AbortController().signal },
+    { signal: new AbortController().signal, reader: guest },
   );
   await Bun.sleep(0);
   const submitted = searches.slice();
@@ -310,6 +313,7 @@ test('only the standalone released asset pair skips Type options while keeping e
       }) as unknown as KernelClient,
   });
   const input = {
+    reader: guest.owner,
     query: '',
     locale: 'en',
     deferBookFacets: true,
@@ -317,7 +321,10 @@ test('only the standalone released asset pair skips Type options while keeping e
     ranges: { 'rezics:triangleCount': { type: 'quantity', unit: '1', lte: '46080' } },
   };
   const read = (presentation: Partial<SearchRequestParams>) =>
-    app.read(validateSearchInput({ ...input, ...presentation }), { signal: new AbortController().signal });
+    app.read(validateSearchInput({ ...input, ...presentation }), {
+      signal: new AbortController().signal,
+      reader: guest,
+    });
   const catalogue = await read({});
   const page = await read({ standalone: true });
   expect(page.queryState).toEqual(catalogue.queryState);
@@ -364,6 +371,7 @@ test('only the standalone released asset pair skips Type options while keeping e
 test('filtered Book windows use applicable facet previews and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {
+    reader: guest.owner,
     query: 'Atlas',
     type: 'schema:Book',
     locale: 'en',
@@ -430,24 +438,24 @@ test('filtered Book windows use applicable facet previews and retain native refu
         },
       }) as unknown as KernelClient,
   });
-  const signal = new AbortController().signal;
-  const first = await app.read(request, { signal });
+  const context = { signal: new AbortController().signal, reader: guest };
+  const first = await app.read(request, context);
   expect(first.discovery).toMatchObject({ status: 'ready', page: { next: 'book-cursor' } });
   expect(first.selectedFacetLabels['schema:keywords']?.[keyword]?.text).toBe('Sea stories');
 
-  const next = await app.read({ ...request, cursor: 'book-cursor' }, { signal });
+  const next = await app.read({ ...request, cursor: 'book-cursor' }, context);
   expect(next.discovery).toMatchObject({ status: 'ready', page: { next: null } });
   expect(searches[1]).toEqual({ ...searches[0], cursor: 'book-cursor' });
   expect(options[1]).toEqual(options[0]);
 
-  await app.read({ ...request, facetValues: { ...request.facetValues, type: ['schema:Book'] } }, { signal });
+  await app.read({ ...request, facetValues: { ...request.facetValues, type: ['schema:Book'] } }, context);
   const visible = options[2]!.facets;
   expect(visible).toContainEqual({ property: 'type', size: 10 });
   expect(options[0]!.facets).toEqual(visible.filter(({ property }) => property !== 'type'));
   expect(standalone).toBe(0);
 
   refuse = true;
-  const denied = await app.read({ ...request, cursor: 'book-cursor', deferBookFacets: true }, { signal });
+  const denied = await app.read({ ...request, cursor: 'book-cursor', deferBookFacets: true }, context);
   expect(options).toHaveLength(4);
   expect(standalone).toBe(1);
   expect(denied.recovery).toMatchObject({ status: 'denied' });
@@ -455,7 +463,7 @@ test('filtered Book windows use applicable facet previews and retain native refu
 
   proved = true;
   for (const inputs of [request, { ...request, cursor: 'book-cursor' }]) {
-    const deferred = await app.read({ ...inputs, deferBookFacets: true }, { signal });
+    const deferred = await app.read({ ...inputs, deferBookFacets: true }, context);
     expect(options).toHaveLength(4);
     expect(deferred.discovery).toMatchObject({ status: 'ready' });
     expect(deferred.refinement?.deferred).toEqual(options[0]!.facets);
@@ -466,7 +474,7 @@ test('filtered Book windows use applicable facet previews and retain native refu
       refinement: { initial: first.refinement?.initial },
     });
   }
-  const document = await app.read(request, { signal });
+  const document = await app.read(request, context);
   expect(options).toHaveLength(5);
   expect(standalone).toBe(1);
   expect(document.recovery).toMatchObject({ status: 'denied' });
@@ -475,7 +483,7 @@ test('filtered Book windows use applicable facet previews and retain native refu
   refuse = false;
   proved = false;
   preparing = true;
-  const pending = await app.read(request, { signal });
+  const pending = await app.read(request, context);
   expect(pending.refinement?.initial?.status).toBe('preparing');
   expect(pending.selectedFacetLabels['schema:keywords']?.[keyword]).toBeUndefined();
   const ready = first.refinement?.initial;

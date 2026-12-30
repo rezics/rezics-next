@@ -10,10 +10,19 @@ including keyboard focus. Repeat for a paperback with the same title. If a work 
 the reader is away, keep the filter and move focus to the surviving section. Check the withdrawn
 link, the continuation and the genre shortcuts for leaks.
 
-The [native case](../../../services/kernel/test/zones/book-page.test.ts) exercises source selection.
+The [native case](../../../services/kernel/test/zones/book-page.test.ts) exercises source selection,
+same-name Edition windows and replay after a publication change.
 The [configured preview](../../../apps/web/src/stories/zones/source-previews/zones-candidate-book.stories.tsx)
-uses synthetic editions. The open question is what an independently admitted visitor sees when
-the mounted page reads live editions.
+uses synthetic editions. Keep the [independent visitor case](../../../apps/web/tests/native/books-zone-catalogue.host.test.ts)
+open until its mounted private visit and the corresponding API responses agree before and
+after a withdrawal. A probe racing acknowledgement may see an already updated publication.
+Verify lag separately with a held update.
+
+For the [ordinary Work visit](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions),
+check a signed-out reader, an account-only grant, a revoked grant and a public opening.
+Move from Japanese to English, withdraw one Japanese Edition and reselect Japanese within
+a minute. Withhold the previous rows and next link until the new read completes. Compare
+Back from inline Search, more options and the header in this tab and after reload.
 
 | Owner and write boundary | Prerequisite and smallest decisive observation |
 | --- | --- |

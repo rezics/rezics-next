@@ -402,9 +402,10 @@ test('a public Search visit requests one bounded discovery window without per-hi
           }) as typeof fetch,
         }),
     });
+    const guest = { owner: '["signed-out"]' };
     const page = await application.read(
-      { query: 'results', locale: 'en', facetValues: {}, deferBookFacets: true },
-      { signal: new AbortController().signal },
+      { query: 'results', locale: 'en', facetValues: {}, deferBookFacets: true, reader: guest.owner },
+      { signal: new AbortController().signal, reader: guest },
     );
     expect(requests).toHaveLength(1);
     const request = requests[0]!;

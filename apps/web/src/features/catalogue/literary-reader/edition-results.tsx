@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { isCatalogueHit } from '../../../search/discovery';
@@ -11,7 +11,7 @@ import { useSearchQuery } from '../../../search/use-search-query';
 import { languageName } from '../../../subject/language';
 import { pageText } from '../../pages/shared';
 import { workDescription } from '../../pages/work-shelf';
-import type { EditionSearch } from './edition-filter-visit';
+import type { EditionSearch, useEditionFilterVisit } from './edition-filter-visit';
 import type { LiteraryRow } from './model';
 
 export type EditionListing = {
@@ -27,6 +27,9 @@ export type EditionListing = {
 
 /** A filtered page belongs to this exact native Work visit. The two streams have unrelated cursors. */
 export function EditionResults({
+  reader,
+  revoke,
+  visit,
   request,
   search,
   change,
@@ -34,6 +37,9 @@ export function EditionResults({
   returnTo,
   renderEdition,
 }: {
+  reader: string;
+  revoke(): void;
+  visit: ReturnType<typeof useEditionFilterVisit>;
   request: SearchLoaderDeps;
   search: EditionSearch;
   change(next: EditionSearch): void;
@@ -51,7 +57,7 @@ export function EditionResults({
     }),
     [address, request],
   );
-  const { data, retry } = useSearchQuery(locale, request, undefined, owner);
+  const { data, retry } = useSearchQuery(locale, request, reader, owner);
   const region = useRef<HTMLDivElement>(null);
   const instance = useId();
   const o = { locale };
@@ -74,6 +80,15 @@ export function EditionResults({
         key.id !== request.facets['schema:exampleOfWork']?.[0],
     );
   const recovery = data.recovery?.status === 'ready' && !valid ? { status: 'unavailable' as const } : data.recovery;
+  useLayoutEffect(() => {
+    if (recovery?.status === 'session' || recovery?.status === 'closed' || recovery?.status === 'denied') revoke();
+    else if (recovery && recovery.status !== 'loading') visit.restoreRow(region.current);
+  }, [recovery, revoke, visit]);
+  const labels = hits.map(({ summary: { value }, labels }) =>
+    value.label ? { text: value.label.value, lang: value.label.language } : pageText(labels, locale),
+  );
+  const occurrences = new Map<string, number>();
+  for (const { text } of labels) occurrences.set(text, (occurrences.get(text) ?? 0) + 1);
   return (
     <div ref={region} tabIndex={-1} className="min-w-0 scroll-mt-24 space-y-2">
       {recovery && recovery.status !== 'ready' ? (
@@ -91,11 +106,9 @@ export function EditionResults({
         </p>
       ) : (
         <ul key={JSON.stringify(search)} className="min-w-0 divide-y divide-border">
-          {hits.map(({ summary: { value: summary }, labels, descriptions, facts }, index) => {
+          {hits.map(({ summary: { value: summary }, descriptions, facts }, index) => {
             const { id, type, cover } = summary;
-            const label = summary.label
-              ? { text: summary.label.value, lang: summary.label.language }
-              : pageText(labels, locale);
+            const label = labels[index]!;
             const text = pageText(descriptions, locale);
             const caption = summary.description ?? { value: text.text, language: text.lang ?? locale };
             const notes: string[] = [];
@@ -112,7 +125,7 @@ export function EditionResults({
                 if (value) notes.push(value);
               }
             }
-            const duplicate = hits.some((other, i) => i !== index && other.summary.value.label?.value === label.text);
+            const duplicate = occurrences.get(label.text)! > 1;
             return (
               <li key={id} className="min-w-0 py-4 sm:py-5">
                 {renderEdition({
@@ -130,16 +143,18 @@ export function EditionResults({
           })}
         </ul>
       )}
-      <VisitedPageNavigation
-        locale={locale}
-        current={cursor}
-        offered={valid ? page?.next : undefined}
-        trail={trail}
-        section={m.subject_editions({}, o)}
-        onSelect={(target, move) =>
-          turn({ ...filters, ...(target && { cursor: target }), trail: advanceTrail(trail, cursor, target, move) })
-        }
-      />
+      {valid && recovery?.status === 'ready' && (
+        <VisitedPageNavigation
+          locale={locale}
+          current={cursor}
+          offered={page.next}
+          trail={trail}
+          section={m.subject_editions({}, o)}
+          onSelect={(target, move) =>
+            turn({ ...filters, ...(target && { cursor: target }), trail: advanceTrail(trail, cursor, target, move) })
+          }
+        />
+      )}
     </div>
   );
 }

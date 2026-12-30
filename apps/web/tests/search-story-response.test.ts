@@ -17,7 +17,7 @@ import { parseDiscoveryPage, parseCatalogueSearchPage } from '../src/search/disc
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { discoveryRequest, realmSearchRequest } from '../src/search/search-request';
 import { publicCollectionDiscoveryRequest } from '../src/search/public-collection-directory/request';
-import { searchRequiresCurrentReader } from '../src/search/scoped-search-lifetime';
+import { searchRequiresCurrentReader, searchUsesSession } from '../src/search/scoped-search-lifetime';
 import { readSearchOutcome } from '../src/search/search-recovery';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { refinementHref, refinementProperties } from '../src/search/refinement/model';
@@ -139,9 +139,17 @@ test('the mounted request shapes expose Book fields on demand and restore the ac
       requestLanguages,
       readRelease: async () => ({ ...definitions.release, digest: definitions.digest }),
     });
+    const guest = searchUsesSession(state) ? { owner: '["signed-out"]' } : undefined;
     const page = await app.read(
-      { query: state.query, type: state.type, locale: 'zh-Hans', facetValues: state.facets, deferBookFacets: true },
-      { signal: new AbortController().signal },
+      {
+        query: state.query,
+        type: state.type,
+        locale: 'zh-Hans',
+        facetValues: state.facets,
+        deferBookFacets: true,
+        reader: guest?.owner,
+      },
+      { signal: new AbortController().signal, ...(guest && { reader: guest }) },
     );
     expect(page.recovery?.status).toBe('ready');
     expect(page.refinementApplicability).toEqual({ type: 'all', statement: 'all' });

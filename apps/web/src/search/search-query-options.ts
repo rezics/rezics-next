@@ -9,13 +9,12 @@ import { readWithin } from '../kernel/read-deadline';
 import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { readRelease } from '../subject/definitions';
 import { readScopedSearchReader } from './search-reader';
-import { searchRequiresCurrentReader } from './scoped-search-lifetime';
+import { searchUsesSession } from './scoped-search-lifetime';
 import type { SearchLoaderDeps } from './search-params';
 import { createSearchApplication, requestParams } from './search-application';
 import type { SearchPageData, SearchRequestParams } from './search-query-contract';
 import { validateSearchInput } from './search-query-input';
 import { searchReadTimeout } from './search-read-timeout';
-import { isBookCatalogueSearch } from './search-request';
 
 /** Search composition captures the existing locale-scoped client provider once for every request path. */
 export const searchApplication = createSearchApplication({
@@ -24,11 +23,13 @@ export const searchApplication = createSearchApplication({
   requestLanguages,
 });
 
-async function readPage(data: SearchRequestParams, request: Request, collectionVisit?: string): Promise<SearchPageData> {
-  const requiresReader = searchRequiresCurrentReader(data);
+async function readPage(
+  data: SearchRequestParams,
+  request: Request,
+  collectionVisit?: string,
+): Promise<SearchPageData> {
+  const requiresReader = searchUsesSession(requestParams(data));
   const reader = requiresReader ? await readScopedSearchReader(request) : undefined;
-  if (requiresReader && (!reader || data.reader !== reader.owner))
-    return { ...searchApplication.unavailablePage(requestParams(data)), recovery: { status: 'session' } };
   return searchApplication.read(data, {
     signal: request.signal,
     ...(reader ? { reader } : {}),
@@ -98,12 +99,12 @@ export function searchQueryOptions(
   presentation: SearchPresentation = {},
   visit?: () => string,
 ) {
-  const scoped = searchRequiresCurrentReader(params);
+  const scoped = searchUsesSession(params);
   return queryOptions({
     ...(scoped ? personalRead : publicRead),
     staleTime: 0,
     gcTime: scoped ? 0 : 60_000,
-    refetchOnMount: false,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
@@ -125,10 +126,9 @@ export async function readSearchResults(
   presentation: SearchPresentation = {},
   visit?: () => string,
 ) {
-  const scoped = searchRequiresCurrentReader(params);
+  const scoped = searchUsesSession(params);
   const retired = new AbortController();
-  const admission =
-    typeof window !== 'undefined' && !isBookCatalogueSearch(params) ? workspaceAdmission(client, []) : undefined;
+  const admission = typeof window !== 'undefined' && scoped ? workspaceAdmission(client, []) : undefined;
   const origin = admission?.read();
   const stop = admission?.subscribe(() => {
     if (admission.read() !== origin) retired.abort();

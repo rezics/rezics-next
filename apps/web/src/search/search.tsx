@@ -149,7 +149,12 @@ import {
   RESOURCE_LANGUAGE_SELECTION_LIMIT,
   withoutResourceLanguageSelection,
 } from './language-refinement';
-import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
+import {
+  searchNeedsAdvanced,
+  searchRequiresCurrentReader,
+  searchSessionLifetime,
+  searchUsesSession,
+} from './scoped-search-lifetime';
 import { sessionCsrfToken, useSession } from '../session/query';
 import { searchSessionOwner, searchSessionSubject } from './search-session-owner';
 import { useSearchQuery } from './use-search-query';
@@ -241,8 +246,8 @@ const readKindsWithLocale = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     if (!data.kindCursor) throw new Error('Missing kind cursor');
     const requestContext = getRequest();
-    const reader = searchRequiresCurrentReader(data) ? await readScopedSearchReader(requestContext) : undefined;
-    if (searchRequiresCurrentReader(data) && (!reader || data.reader !== reader.owner))
+    const reader = await readScopedSearchReader(requestContext);
+    if (!reader || data.reader !== reader.owner)
       return { status: 'unavailable' as const, recovery: { status: 'session' as const } };
     if (collectionOrRealmRating(data)) return { status: 'unavailable' as const };
     if (data.resourceScope?.kind === 'realm') {
@@ -369,14 +374,15 @@ function readPageRefinement(
   facets: RequestedFacet[],
   locale: string,
   signal: AbortSignal,
-  reader?: string | null,
+  reader: string | null,
 ) {
+  if (!reader) return Promise.resolve<FacetState>({ status: 'restart', httpStatus: 401, code: 'reader_changed' });
   return readRefinement({
     data: {
       query: state.query,
       ...(state.syntax ? { syntax: state.syntax } : {}),
       locale,
-      ...(reader ? { reader } : {}),
+      reader,
       conditions: {
         ...(state.type ? { type: state.type } : {}),
         facetValues: withoutResourceLanguageSelection(state).facets,
@@ -391,7 +397,7 @@ function readPageRefinement(
       facets,
     },
     signal,
-    ...(reader !== undefined ? { headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } } : {}),
+    headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' },
   });
 }
 
@@ -512,10 +518,12 @@ export function SearchPage({
     () => (sourceData && currentPresentation?.value ? { ...sourceData, ...currentPresentation.value } : sourceData),
     [sourceData, currentPresentation],
   );
-  const [initialOptions, setInitialOptions] = useState<{ owner: SearchPageData; state: FacetState }>();
+  // A native Books result survives session enrollment. Its separate option request does not.
+  const facetOwner = useMemo(() => ({}), [sourceData, locale, session, readerOwner, advancedSearch]);
+  const [initialOptions, setInitialOptions] = useState<{ owner: typeof facetOwner; state: FacetState }>();
   const [invalidation, setInvalidation] = useState<{ owner: SearchPageData; state: SearchRecoveryState }>();
   useEffect(() => {
-    if (!standalone || !sourceData?.queryState || !currentView.current()) return;
+    if (!standalone || !sourceData?.queryState || !currentView.current() || !session) return;
     const refinement = presentedData?.refinement;
     if (!refinement) return;
     let requested = refinement.deferred;
@@ -542,23 +550,23 @@ export function SearchPage({
     const controller = new AbortController();
     const receive = (state: FacetState) => {
       if (controller.signal.aborted || currentData.current !== sourceData || !currentView.current()) return;
-      const refusal = facetSearchInvalidation(state, 'checked-book');
+      const refusal = refinement.deferred && facetSearchInvalidation(state, 'checked-book');
       if (refusal) setInvalidation({ owner: sourceData, state: refusal });
-      else setInitialOptions({ owner: sourceData, state });
+      else setInitialOptions({ owner: facetOwner, state });
     };
-    void readPageRefinement(sourceData.queryState, requested, locale, controller.signal).then(
+    void readPageRefinement(sourceData.queryState, requested, locale, controller.signal, session).then(
       receive,
       (error: unknown) =>
         receive({ status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' }),
     );
     return () => controller.abort();
-  }, [sourceData, presentedData, standalone, locale, advancedSearch, filtersOnly]);
+  }, [sourceData, presentedData, standalone, locale, advancedSearch, filtersOnly, session, facetOwner]);
   const initialPage = useMemo(
     () =>
-      presentedData && initialOptions && initialOptions.owner === sourceData
+      presentedData && initialOptions && initialOptions.owner === facetOwner
         ? applySearchFacetState(presentedData, initialOptions.state, locale)
         : presentedData,
-    [presentedData, sourceData, initialOptions, locale],
+    [presentedData, facetOwner, initialOptions, locale],
   );
   // Never carry an option label to another page, reader or language, including a return to the same URL.
   const visit = useMemo(
@@ -2331,7 +2339,7 @@ export function SearchPage({
       reading && release && result && !refinement.initial && !refinement.deferred
         ? readingPageChoices(readingScope, release, result, featuredKeys)
         : undefined;
-    const windowKey = collectionBook ? JSON.stringify([refinement.key, committedState.cursor]) : refinement.key;
+    const windowKey = JSON.stringify([refinement.key, session, readerOwner, collectionBook && committedState.cursor]);
     return (
       <section
         aria-label={m.refinement_property({}, options)}
@@ -2434,12 +2442,18 @@ export function SearchPage({
               facets,
               locale,
               signal,
-              requiresCurrentReader ? session : undefined,
+              session,
             );
-            const state = facetSearchInvalidation(
-              response,
-              data.refinement?.deferred ? 'checked-book' : requiresCurrentReader ? 'personal' : 'public-anonymous',
-            );
+            const state =
+              searchUsesSession(committedState) &&
+              facetSearchInvalidation(
+                response,
+                data.refinement?.deferred
+                  ? 'checked-book'
+                  : searchNeedsAdvanced(committedState)
+                    ? 'personal'
+                    : 'public-anonymous',
+              );
             if (!signal.aborted && sourceData && currentVisit.current === visit && currentView.current()) {
               if (state) setInvalidation({ owner: sourceData, state });
               if (
@@ -2581,10 +2595,9 @@ export function SearchPage({
                     facetValues: selectedFacets,
                     locale,
                     kindCursor,
-                    ...(requiresCurrentReader && session ? { reader: session } : {}),
+                    ...(session ? { reader: session } : {}),
                   },
                   signal,
-                  ...(requiresCurrentReader ? { headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } } : {}),
                 });
                 return response;
               }}
