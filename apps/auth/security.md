@@ -247,9 +247,15 @@ even if the current list contains only this device. An unavailable or truncated 
 
 ## Enroll and manage passkeys
 
-Passkeys have their own section with an `h2`. Each passkey is an outlined item with its name, created date and last-used
-date (or "Never used"), formatted for the page locale and time zone, and a Remove button whose accessible name contains
-the passkey's name. The add form has an optional name that defaults to the browser and system. Adding sends
+Each passkey shows its name, creation date and last use in the page locale and time zone.
+When [two labels match](https://storybook.rezics.com/account/?path=/story/pages-account-account-security--unnamed-passkeys),
+including the unnamed fallback, compare the [record IDs](../../packages/ui/docs/identity.md#identifiers) in the
+current inventory. A short reference beside the name distinguishes the rows even if their creation times
+print in the same minute. Repeat it in action names, removal review and fresh readback. Escape cancels an
+unsent rename or removal review and returns focus to its trigger. These references use only the account's
+existing bounded projection. Commands still use the exact row ID. WebAuthn credential material stays private.
+
+The add form has an optional name that defaults to the browser and system. Adding sends
 `POST /passkeys/register/options` with `{}`, runs the browser ceremony, then sends `POST /passkeys/register` with
 `{ response, name? }`; the 201 body `{ id, name, created_at }` acknowledges creation, then the native page is refreshed before target actions resume. Removing
 asks for confirmation and sends the existing `POST /passkeys/remove` with `{ id }` after the shared bounded

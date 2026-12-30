@@ -16,6 +16,7 @@ export type PasskeyRenameLease = {
 export function PasskeyRenameView({
   accountId,
   passkey,
+  subject,
   disabled,
   begin,
   observe,
@@ -23,6 +24,7 @@ export function PasskeyRenameView({
 }: {
   accountId: string;
   passkey: SecurityPasskey;
+  subject: string;
   disabled: boolean;
   begin(): PasskeyRenameLease | null;
   observe(id: string, name: string | null): void;
@@ -34,8 +36,18 @@ export function PasskeyRenameView({
   const [notice, setNotice] = useState('');
   const lease = useRef<PasskeyRenameLease | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const reportDraft = useRef(onDraftPresenceChange);
   reportDraft.current = onDraftPresenceChange;
+
+  useLayoutEffect(() => {
+    if (editing) input.current?.focus();
+    else if (returnFocus.current) {
+      returnFocus.current = false;
+      trigger.current?.focus();
+    }
+  }, [editing]);
 
   useLayoutEffect(() => {
     const id = passkey.id;
@@ -46,6 +58,15 @@ export function PasskeyRenameView({
     setName(value);
     onDraftPresenceChange(passkey.id, value !== passkey.name);
   }
+
+  function cancel() {
+    if (state !== 'draft') return;
+    setNotice('');
+    updateName(passkey.name);
+    setEditing(false);
+  }
+
+  const action = (label: string) => `${label} · ${subject}`;
 
   async function submit() {
     if (state !== 'draft') return;
@@ -108,18 +129,33 @@ export function PasskeyRenameView({
   return (
     <div className="flex max-w-full flex-col items-start gap-2">
       {editing ? (
-        <div className="flex max-w-full flex-col gap-2">
+        <div
+          className="flex max-w-full flex-col gap-2"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing || state !== 'draft') return;
+            event.preventDefault();
+            event.stopPropagation();
+            cancel();
+          }}
+        >
           <label htmlFor={`passkey-rename-${passkey.id}`}>{m.auth_security_passkey_rename_label()}</label>
           <Input
             ref={input}
             id={`passkey-rename-${passkey.id}`}
+            aria-label={action(m.auth_security_passkey_rename_label())}
             value={name}
             maxLength={128}
             disabled={state !== 'draft'}
             onChange={(event) => updateName(event.currentTarget.value)}
           />
           {state === 'unknown' || state === 'reading' ? (
-            <Button type="button" variant="outline" disabled={state === 'reading'} onClick={() => void review()}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={state === 'reading'}
+              onClick={() => void review()}
+              aria-label={action(m.auth_security_passkey_rename_review())}
+            >
               {m.auth_security_passkey_rename_review()}
             </Button>
           ) : (
@@ -128,6 +164,7 @@ export function PasskeyRenameView({
                 type="button"
                 disabled={state === 'sending' || disabled}
                 aria-busy={state === 'sending'}
+                aria-label={action(m.auth_security_passkey_rename_save())}
                 onClick={() => void submit()}
               >
                 {m.auth_security_passkey_rename_save()}
@@ -136,11 +173,8 @@ export function PasskeyRenameView({
                 type="button"
                 variant="outline"
                 disabled={state === 'sending'}
-                onClick={() => {
-                  setEditing(false);
-                  setName(passkey.name);
-                  onDraftPresenceChange(passkey.id, false);
-                }}
+                aria-label={action(m.auth_security_passkey_rename_cancel())}
+                onClick={cancel}
               >
                 {m.auth_security_passkey_rename_cancel()}
               </Button>
@@ -149,14 +183,16 @@ export function PasskeyRenameView({
         </div>
       ) : (
         <Button
+          ref={trigger}
           type="button"
           variant="outline"
           disabled={disabled}
+          aria-label={action(m.auth_security_passkey_rename())}
           onClick={() => {
             setName(passkey.name);
+            returnFocus.current = true;
             setEditing(true);
             setNotice('');
-            queueMicrotask(() => input.current?.focus());
           }}
         >
           {m.auth_security_passkey_rename()}

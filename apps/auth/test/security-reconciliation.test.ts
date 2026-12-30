@@ -117,13 +117,13 @@ afterAll(async () => {
   native.stop(true);
   if (child?.pid) process.kill(-child.pid, 'SIGTERM');
 });
-async function open() {
+async function open(keys = [passkey]) {
   actor = account;
   signedOut = false;
   unavailable = false;
   denied = false;
   sessions = [current, other];
-  passkeys = [passkey];
+  passkeys = keys;
   mode = 'lost-applied';
   writes.length = 0;
   const context = await browser.newContext({ locale: 'en' });
@@ -132,18 +132,18 @@ async function open() {
   page.setDefaultTimeout(15_000);
   await page.goto(`${origin}/security`);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-  await page.getByRole('heading', { name: 'Sessions', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Devices and sessions', exact: true }).waitFor();
   return page;
 }
 async function confirm(page: Page, accept = true) {
   await page.getByRole('button', { name: 'Sign out Unknown device', exact: true }).last().click();
   await decide(page, accept);
 }
-async function decide(page: Page, accept = true, passkey = false) {
+async function decide(page: Page, accept = true) {
   const dialog = page.getByRole('dialog');
   await dialog
     .getByRole('button', {
-      name: accept ? (passkey ? 'Confirm passkey removal' : 'Confirm session sign-out') : 'Cancel',
+      name: accept ? 'Confirm session sign-out' : 'Cancel',
       exact: true,
     })
     .click();
@@ -214,7 +214,7 @@ test('current account switch and denied readback clear private data without disp
     await confirm(page);
     await page.getByText(unverifiedAction, { exact: true }).waitFor();
     expect(writes).toHaveLength(0);
-    expect(await page.getByRole('heading', { name: 'Sessions', exact: true }).count()).toBe(0);
+    expect(await page.getByRole('heading', { name: 'Devices and sessions', exact: true }).count()).toBe(0);
 
     await page.reload();
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
@@ -239,18 +239,38 @@ test('current account switch and denied readback clear private data without disp
   }
 }, 180_000);
 
-test('lost passkey removal and current-session loss require sign-in without inventing removal success', async () => {
-  const page = await open();
+test('review distinguishes unnamed passkeys and sends only the selected ID before a lost response', async () => {
+  const first = { ...passkey, name: '', id: '9cec8108-e9ea-47c7-a386-f0276ccd0092' };
+  const second = { ...first, id: '9cec8108-e9ea-49c7-a386-f0276ccd0092', created_at: '2026-10-30T09:00:42Z' };
+  const page = await open([first, second]);
   try {
-    await page.getByRole('button', { name: 'Remove passkey Security key', exact: true }).click();
-    await decide(page, true, true);
+    const choices = page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
+    const other = await choices.first().getByRole('code').innerText();
+    const selected = await choices.nth(1).getByRole('code').innerText();
+    expect(other).not.toBe(selected);
+    const subject = `Unnamed passkey · ${selected}`;
+    const rename = page.getByRole('button', { name: `Rename · ${subject}`, exact: true });
+    await rename.press('Enter');
+    await page.getByRole('textbox', { name: `Passkey name · ${subject}` }).fill('Travel');
+    await page.keyboard.press('Escape');
+    expect(await rename.evaluate((element) => document.activeElement === element)).toBe(true);
+    const remove = page.getByRole('button', { name: `Remove · ${subject}`, exact: true });
+    await remove.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText(selected, { exact: true }).waitFor();
+    expect(await dialog.getByText(other, { exact: true }).count()).toBe(0);
+    await page.keyboard.press('Escape');
+    expect(await remove.evaluate((element) => document.activeElement === element)).toBe(true);
+    expect(writes).toHaveLength(0);
+    await remove.press('Enter');
+    await dialog.getByRole('button', { name: `Confirm passkey removal · ${subject}`, exact: true }).click();
     await check(page).waitFor();
     await check(page).click();
     await page.getByText(unverifiedAction, { exact: true }).waitFor();
-    expect(await page.getByText('Security key', { exact: true }).count()).toBe(0);
+    expect(await page.getByText(selected, { exact: true }).count()).toBe(0);
     expect(await page.getByLabel('New password', { exact: true }).count()).toBe(0);
     expect(writes).toHaveLength(1);
-    expect(writes[0]!.body).toEqual({ id: 'key' });
+    expect(writes[0]!.body).toEqual({ id: second.id });
     expect(await page.getByRole('link', { name: 'Sign in', exact: true }).count()).toBe(1);
   } finally {
     await page.context().close();
