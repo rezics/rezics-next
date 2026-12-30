@@ -39,14 +39,13 @@ The result is the closed `ReleasedDiscoveryFixture` interface:
 | `meaning`                                                | Released property identifiers, explicit unit spellings, reviewed external meaning and source-scoped harem contract; never routed resource IDs.                       |
 | `classification()`                                       | Actual created schemes, light-novel, different-form and source-scoped harem Concepts, plus native proposal/acceptance/adoption receipts.                             |
 | `diet()`                                                 | Actual created public dietary scheme, vegetarian and nonvegetarian controls, native scheme memberships and vegetarian external correspondence.                       |
-| `words()`                                                | Word-count cases from `books()`. The fixture’s pending measurement scenarios do not gate ordinary edits or discovery. |
+| `words()`                                                | Word-count cases from `books()`. The fixture’s pending measurement scenarios do not gate ordinary edits or discovery.                                                |
 | `books()`                                                | Closed `Record<BookName, CreatedSubject>`, edition and adopted fact receipts; rejects a failed native required write.                                                |
 | `recipes()`                                              | Closed `Record<RecipeName, CreatedSubject>`, fact receipts and exact completed-session prerequisite.                                                                 |
 | `personal`, `sources`, `privacy`, `profiles`, `platform` | Closed `{state:'prerequisite', owner, required}` descriptors. These are not callable fake APIs or seeded scenario evidence.                                          |
 | `request(persona, method, path, body?, headers?)`        | Original native HTTP status, headers and parsed body. Uses existing Auth/Access; no response normalization.                                                          |
 | `setup.openFeatures(groups)`                             | Explicit native governor opening of only `personal_library` and/or `reading_progress`; no additional default opening.                                                |
-| `setup.spaceCreation(persona)`                           | Grants only Global `space:create` to one existing named discovery account through the internal native governor.                                                      |
-| `setup.realmCreation(persona)`                           | Separately grants only Global `realm:create` to one existing named discovery account through the same native governor.                                               |
+| `setup.realmCreation(persona)`                           | Grants only Global `realm:create` to one existing named discovery account through the internal native governor.                                                      |
 | `scoped(persona, scopes)`                                | Fresh same-account native Auth issuance for Alice or Bob; returns an account ID and scoped request transport.                                                        |
 | `inspect<Row>(sql, values?)`                             | Trusted test-only typed PostgreSQL query result from the owned kernel database in the existing read-only transaction.                                                |
 | `createSubject(type, name, statements?)`                 | Native `POST /v1/subjects`; returns only the actual `subject.id`, initial revision and accepting release.                                                            |
@@ -78,7 +77,6 @@ on `ReleasedDiscoveryFixture` are:
 ```ts
 setup: {
   openFeatures(groups: readonly ReleasedDiscoveryFeature[]): Promise<void>;
-  spaceCreation(persona: DiscoveryAccountName): Promise<void>;
   realmCreation(persona: DiscoveryAccountName): Promise<void>;
 };
 scoped(persona: 'alice' | 'bob', scopes: readonly string[]): Promise<DiscoveryScopedTransport>;
@@ -100,13 +98,12 @@ operation. Each distinct group uses the internal governor's real credentials for
 native session/response headers. Success requires HTTP 200; failure rejects with the exact native `HttpResponse`
 (status, headers and raw parsed problem). Repeated opening uses native idempotent no-op semantics.
 `personal_library` covers Library plus mounted reaction/rating families that declare it; `reading_progress` covers
-progress. Public Content endpoints need no extra group. Space creation separately uses `fixtures.grantAccount` for
-only `space:create` on Global. Realm creation separately uses the same internal
-`driver.fixtures.grantAccount(personas[persona], ['realm:create'])` with its existing Global default. Both helpers
-require an open fixture and validate an existing named account before mutation, return void and retain that account's
-actual identity, bearer and scopes, including the unscoped account's empty scopes. Neither grants the other's action,
-`space:manage` or `context:read`, changes ownership, opens gates or creates resources. No governor handle, arbitrary
-grant operation, gate grant, commerce group or Content reaction standing workaround is introduced.
+progress. Public Content endpoints need no extra group.
+
+`setup.realmCreation(persona)` validates a named account in the open fixture and calls
+`driver.fixtures.grantAccount(personas[persona], ['realm:create'])` on Global. It preserves the account,
+bearer and issued scopes, including the empty scopes of `unscoped`. The helper returns void. It neither
+creates resources nor changes feature exposure. See the [fixture implementation](../../../services/kernel/test/support/released-discovery.ts).
 
 Inspection delegates directly to `withReadTransaction` on `driver.fixtures.pool`, retaining its native
 `REPEATABLE READ READ ONLY` snapshot, deadline, rollback and connection release. Only query results escape; no pool,
@@ -116,7 +113,7 @@ when the fixture closes. Consumers must close the fixture even after a rejected 
 
 `test/semantic/released-discovery-capabilities.test.ts` qualifies these primitives with initially closed 403 gates,
 exact opening rows, actual released Book active-role state and stored progress rows, same-Alice read-only no-effect denial,
-independent full-scope/Bob controls, explicit Space creation and read-only inspection. It does not qualify Liked,
+independent full-scope/Bob controls and read-only inspection. It does not qualify Liked,
 completed history, canonical state, Search workers or the remaining producer scenarios below. Content's native
 Global `reaction:set` standing remains its owner's prerequisite; this setup never grants it per subject. The current
 mounted progress writer still stores a null `library_profile_pin`; profile-consumer runtime adoption remains outside
@@ -125,24 +122,17 @@ this setup capability. The existing gated-route error handler normalizes invalid
 
 ### Native Context and Realm integration recipe
 
-`test/semantic/released-realm-creation-capabilities.test.ts` adds two native cases for the explicit Realm capability
-and unchanged defaults/scopes. Use the same `createReleasedDiscoveryFixture()` instance throughout:
+[Realm creation](../../../services/kernel/src/community/realm.ts) authorizes the new Realm at the platform root.
+The [native cases](../../../services/kernel/test/semantic/released-realm-creation-capabilities.test.ts)
+use one `createReleasedDiscoveryFixture()` instance to check both the grant and the supplied Context.
 
-1. As the existing `editor` persona, `POST /v1/contexts` with exactly
-   `{"labels":{"en":"Discovery Realm classification"}}` and a fresh quoted `Idempotency-Key` from `discoveryKey()`.
-   The editor already has native Global `context:create` and its mounted action scopes. The 201 response's
-   `context.id` is the Realm's `contextId`; the response has `kind: 'community'`, `settings: null`, `defaults: {}`.
-   Alice's `GET /v1/contexts/{context.id}` returns 200 for this actual community Context.
-2. Call `await fixture.setup.spaceCreation('alice')`, then as Alice `POST /v1/spaces` with exactly
-   `{"title":"Alice Realm host","summary":"Native Realm host"}` and a fresh `discoveryKey()`.
-   The 201 response's `space.spaceId` is the Realm's `spaceId`. Alice is the Space creator; native initialization
-   supplies her Space owner authority, including `space:manage`.
-3. Alice initially receives 403 `forbidden` for the Realm request below. Call
-   `await fixture.setup.realmCreation('alice')`, then as the same Alice `POST /v1/realms` with a fresh `discoveryKey()`:
+1. As `editor`, send `POST /v1/contexts` with
+   `{"labels":{"en":"Discovery Realm classification"}}` and a fresh `discoveryKey()`. The 201 response
+   contains a community Context. Alice reads the exact Context at `GET /v1/contexts/{context.id}`.
+2. As Alice, send `POST /v1/realms` with a fresh `discoveryKey()` and this body.
 
    ```ts
    {
-     spaceId: aliceSpace.spaceId,
      title: 'Discovery native Realm',
      summary: 'Explicit Realm capability control',
      visibility: 'protected',
@@ -150,24 +140,18 @@ and unchanged defaults/scopes. Use the same `createReleasedDiscoveryFixture()` i
    }
    ```
 
-   This returns 201 with `realm.realmId`, `realm.headRevisionId`, the supplied Space/Context IDs and Alice as
-   creator/author. `Location` is `/v1/realms/{realm.realmId}` and `ETag` is the quoted head revision ID;
-   Alice reads the same Realm with `GET` on that location (200).
+   Before the grant, expect 403 `forbidden` with `effect_status: 'not_applied'` and no Realm.
 
-Alice keeps her current mounted scopes, including `realm:create`, `realm:read`, `space:manage` and `context:read`.
-Only the original `collections` gate is open; personal Library and progress remain closed. The Realm command
-independently requires Global `realm:create`, native `space:manage` on an existing free host Space, and native
-`context:read` with `publicContextEligibility` on the supplied Context. The latter checks the actual
-`semantic.context` row through `context-public-evidence.sql` and `context-public-exists.sql`; a routed unknown ID
-has no eligible row. Using the actual Space ID as a Context also gives Context GET 404 and Realm creation 403:
-that existing resource has no eligible Context row. These are the native unreadable-Context controls; the current
-Context creation body has no private-visibility field. An Alice scope variant omitting `context:read` still reads
-the created community Context (200): native Access caps the authenticated grant branch with scopes without
-poisoning a verified public read floor. The helper neither supplies nor bypasses that eligibility.
-A variant omitting `space:manage`, Bob's Space, a wrong
-resource used as a Space and an unknown Space also yield 403. An occupied Space denies a second Realm (403).
-Ungranted Bob's own-Space request denies independently; the granted empty-scope account still receives 403.
-These are native denial/no-effect controls, not a new private Context mechanism or a Global Context recipe.
+3. Call `await fixture.setup.realmCreation('alice')`. Check that the only new grant is Global
+   `realm:create` for Alice. Her existing scopes include `realm:create`, `realm:read` and `context:read`.
+   An unknown Context returns 404 on read and 403 on Realm creation. Bob still receives 403 for the valid body.
+4. As Alice, repeat the valid request with a fresh key. Check for 201, Alice as creator and author,
+   the supplied Context, active state, a `Location` of `/v1/realms/{realm.realmId}` and the quoted
+   `realm.headRevisionId` as `ETag`. Read that location and compare the complete Realm. Replaying the same
+   key and body returns the same Realm without creating another one.
+
+The second case gives a direct grant to an account with empty scopes. That account still receives 403.
+Personal Library and progress stay closed. The fixture rejects setup after cleanup.
 
 The helper supplies no local facts, ratings, reviews, Realm sources, Liked membership, Everything state or runtime
 population. Those consumer prerequisites remain open. No successful Realm creation implies those outcomes.
@@ -227,17 +211,17 @@ These remain open even if the basic admission assertions later pass. A descripto
 producer. Extend this same builder with actual owner data when the owner adopts the representation; do not add a
 parallel fixture or accept caller-injected truth.
 
-| Group                 | Required native producer/adoption before its scenario can freeze                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| words                 | The [three basic counts](../docs/evidence.md#edit-book-and-edition-counts) are released. The character scenario needs a native assertion of 1400000 on B-characters using `rezics:characterCount`. Only a separate claim of verified measurement needs the text, version, language, method, scope and provenance together. |
-| books                 | The native Book keyword control covers compact/expanded creation, qualifiers, references, release pins, pending competition and rejected/deprecated evidence without replacing selected facts. Repeat these variants for word measurements once their qualifier grammar is adopted. Unknown/somevalue and crossed measurement associations still require that adopted grammar; existing editorial outcomes remain binding.                                               |
-| personal              | Commerce must create state-only, label-only, active-session-only, completed-history-only, holding-only support; empty shell, follow-only and Bob-only exclusions. Collection membership creates no state. Own original IDs and occurrence multiplicity survive identity changes.                                                                                                                                                                                         |
-| recipes               | Commerce must adopt the concrete completed-cooking-session predicate and owner-query wire, then create Alice completion on R-cooked and Bob-only completion on R-other-cooked. Clearing state cannot erase history. No `state != cooked`, catalogue-wide private NOT or recipe-specific backend switch.                                                                                                                                                                  |
-| profiles              | Actual bundled accepting choices and two immutable released objects with renamed/retired choices preserving old accepting pins; Person with no profile cannot gain state. Existing synthetic profile suites do not prove launch choices. No universal `in_progress`.                                                                                                                                                                                                     |
-| sources               | Actual curated duplicate occurrences/notes, public/unlisted/private Collections, completed published dynamic generations, mounted overlapping Zone and native source/default worker catch-up. A link-relay drain is insufficient.                                                                                                                                                                                                                                        |
-| privacy               | Native moderation/source/consent commands for withheld harem, hidden targets, foreign tuple fence, withdrawn consent, hidden original/readable terminal, revoked and delegated actors. Valid suspended bearer 403; invalid/revoked 401. No SQL truth flags or private labels-as-catalogue.                                                                                                                                                                               |
-| platform              | Adopt exact released platform/language/date same-statement qualifier representation. Current `schema:inLanguage` is string, not an item field; a credit-role qualifier is not language. Retain the Switch/Japanese plus PC/English crossed-tuple case; do not freeze a speculative property/QID binding.                                                                                                                                                                 |
-| realm subject context | Content/Search must adopt the actual Context page schema and native local fact/rating/review population. No proposed report route is treated as mounted.                                                                                                                                                                                                                                                                                                                 |
+| Group                 | Required native producer/adoption before its scenario can freeze                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| words                 | The [three basic counts](../docs/evidence.md#edit-book-and-edition-counts) are released. The character scenario needs a native assertion of 1400000 on B-characters using `rezics:characterCount`. Only a separate claim of verified measurement needs the text, version, language, method, scope and provenance together.                                                                                                 |
+| books                 | The native Book keyword control covers compact/expanded creation, qualifiers, references, release pins, pending competition and rejected/deprecated evidence without replacing selected facts. Repeat these variants for word measurements once their qualifier grammar is adopted. Unknown/somevalue and crossed measurement associations still require that adopted grammar; existing editorial outcomes remain binding. |
+| personal              | Commerce must create state-only, label-only, active-session-only, completed-history-only, holding-only support; empty shell, follow-only and Bob-only exclusions. Collection membership creates no state. Own original IDs and occurrence multiplicity survive identity changes.                                                                                                                                           |
+| recipes               | Commerce must adopt the concrete completed-cooking-session predicate and owner-query wire, then create Alice completion on R-cooked and Bob-only completion on R-other-cooked. Clearing state cannot erase history. No `state != cooked`, catalogue-wide private NOT or recipe-specific backend switch.                                                                                                                    |
+| profiles              | Actual bundled accepting choices and two immutable released objects with renamed/retired choices preserving old accepting pins; Person with no profile cannot gain state. Existing synthetic profile suites do not prove launch choices. No universal `in_progress`.                                                                                                                                                       |
+| sources               | Actual curated duplicate occurrences/notes, public/unlisted/private Collections, completed published dynamic generations, mounted overlapping Zone and native source/default worker catch-up. A link-relay drain is insufficient.                                                                                                                                                                                          |
+| privacy               | Native moderation/source/consent commands for withheld harem, hidden targets, foreign tuple fence, withdrawn consent, hidden original/readable terminal, revoked and delegated actors. Valid suspended bearer 403; invalid/revoked 401. No SQL truth flags or private labels-as-catalogue.                                                                                                                                 |
+| platform              | Adopt exact released platform/language/date same-statement qualifier representation. Current `schema:inLanguage` is string, not an item field; a credit-role qualifier is not language. Retain the Switch/Japanese plus PC/English crossed-tuple case; do not freeze a speculative property/QID binding.                                                                                                                   |
+| realm subject context | Content/Search must adopt the actual Context page schema and native local fact/rating/review population. No proposed report route is treated as mounted.                                                                                                                                                                                                                                                                   |
 
 ## Native boundary and handoff
 
