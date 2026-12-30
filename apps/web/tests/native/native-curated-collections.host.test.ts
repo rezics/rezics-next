@@ -129,18 +129,39 @@ async function addSubjectFromSubjectPage(
   for (let index = 0; index < times; index++) {
     await page.goto(new URL(subject.href, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
     await pageReady(page);
-    await page.getByRole('button', { name: /^Collections(?: |$)/ }).click();
-    await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
-    const prefix = page.getByRole('searchbox', { name: 'Search by title prefix' });
-    await browserExpect(page.locator('[data-collection-rows]').or(prefix).first()).toBeVisible();
+    const beforeChooser = fixture.stack.kernelRequests().length;
+    await page
+      .locator('[data-add-to-collection]')
+      .and(page.getByRole('button', { name: /^Collections(?: |$)/ }))
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Collections', exact: true });
+    await browserExpect(sheet.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
+    const prefix = sheet.getByRole('searchbox', { name: 'Search by title prefix' });
+    const rows = sheet.locator('[data-collection-rows]');
+    try {
+      await browserExpect(rows.or(prefix).first()).toBeVisible();
+    } catch (error) {
+      // Keep the original assertion. Record only the chooser state and bounded response metadata.
+      const reads = (await collectionRequestsSince(beforeChooser)).filter(({ method }) => method === 'GET');
+      const state = (await sheet.getByRole('alert').first().isVisible())
+        ? 'alert'
+        : (await sheet.getByText('Loading collections…', { exact: true }).isVisible())
+          ? 'loading'
+          : (await sheet
+                .getByText('You have no curated collections to add this subject to.', { exact: true })
+                .isVisible())
+            ? 'empty'
+            : (await sheet.getByRole('button', { name: 'Load collections', exact: true }).isVisible())
+              ? 'unhydrated'
+              : 'other';
+      console.info(`[Collections] chooser ${state} reads=${reads.length} last=${reads.at(-1)?.status ?? 0}`);
+      throw error;
+    }
     if (await prefix.isVisible()) {
       await prefix.fill(collectionTitle);
       await prefix.press('Enter');
     }
-    await page
-      .locator('[data-collection-rows]')
-      .getByRole('button', { name: `Inspect ${collectionTitle}`, exact: true })
-      .click();
+    await rows.getByRole('button', { name: `Inspect ${collectionTitle}`, exact: true }).click();
     await page.getByRole('button', { name: 'Choose this collection', exact: true }).click();
     const review = page.locator('[data-add-collection-review]');
     await browserExpect(review).toContainText(collectionTitle);
@@ -282,10 +303,7 @@ async function expectPublicCollection(
   expect(data['@graph']).toHaveLength(2);
   expect(data).toMatchObject({
     '@context': 'https://schema.org',
-    '@graph': [
-      { '@type': 'CollectionPage', name: collection.title, url: canonical },
-      { '@type': 'BreadcrumbList' },
-    ],
+    '@graph': [{ '@type': 'CollectionPage', name: collection.title, url: canonical }, { '@type': 'BreadcrumbList' }],
   });
   expect(data['@graph'][0].mainEntity).toEqual({
     '@type': 'ItemList',
@@ -850,7 +868,9 @@ async function editAndPublishCollections(signal: AbortSignal) {
 
   const collectionBeforeRemoval = await nativeCollection(collectionId);
   await openCollectionEditor(alicePage);
-  await occurrenceRow(alicePage, duplicateOccurrence.id).getByRole('button', { name: /^Remove member:/ }).click();
+  await occurrenceRow(alicePage, duplicateOccurrence.id)
+    .getByRole('button', { name: /^Remove member:/ })
+    .click();
   const removal = review.locator(`[data-operation-kind="remove"][data-member-id="${duplicateOccurrence.id}"]`);
   await browserExpect(removal).toContainText(firstSubject.label);
   await browserExpect(removal).toContainText('Duplicate occurrence note');
