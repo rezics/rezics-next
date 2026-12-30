@@ -8,63 +8,57 @@ Each service turn leases one due row for 30 seconds. PostgreSQL compares the dis
 rescheduling, so a stale worker cannot postpone newer progress. A crash leaves the original page due
 again. Each mutation separately checks the barrier, and progress events carry no account or profile key.
 
-A child phase reads and removes at most 100 raw keys (at most 1,600 UUID key bytes) from one account-leading index
-per page, including entitlements and acquisition slots. Reylo locator and page statements yield one row or a list;
-the participant normalizes both before paging or purging. Physical deletion, sticky evidence that data applied, and
-the next cursor/phase commit in the same platform command. Progress contains only account/barrier identity,
-cursor, phase, a fixed blocker and explicit retention metadata; it never copies a source payload. It survives
-DBOS history expiry and is not a second coordinator. Replay cannot reopen a terminal phase or coordinator outcome.
-A profile removal records applicability in the same transaction as the last delete.
-A child-only cleanup cannot enter Checkout retention or acknowledge through the exception path. The unused-actor `none` path
-still requires real shared-history and foreign-role coverage; local absence never attests whole-account no-data. The
-native unused-account fixture therefore asserts `pending` with an explicit history gap until that coverage exists. A
-data-bearing buyer can acknowledge a configured finite local Checkout exception while shared, foreign and provider
-custody remains independently pending.
+Each cleanup command reads at most 100 raw child keys from an account-leading index and
+commits the deletion and cursor together. The final profile deletion also records that the profile
+existed. A retry after losing a Customer deletion response must observe the same provider Customer.
+A missing search result leaves the armed operation pending.
 
-## Native ownership evidence and unknown custody
+## Physical roles and custody
 
-Indexed, account-home existence probes establish positive local evidence for offers, buyer orders, entitlements, acquisition slots,
-creator royalty lines and statements. `had_data` records only this observed evidence, sticky across local purge;
-`false` means no local root was observed, never that all roles or custody were empty. An account with no observed
-local roots finishes the available page work with `COMMERCE_CUSTODY_BLOCKER`, explicitly recording UNKNOWN custody.
-Data-bearing accounts stay pending unless every local obligation has an explicit disposition. A successful local
-Commerce acknowledgement does not close other participants or unknown custody.
+The [local proof](erasure-proof.sql) covers offers, buyer orders and retention records, entitlements,
+acquisition slots, purchase credits, observations, payment profiles, creator sales, royalties and
+statements. A new local copy appearing while remote evidence is pending restarts the local sweep.
 
-Seller/creator copies on buyer homes cannot be disproved by these local probes. Commerce does not add creator-leading
-cross-home indexes or query all Core receipts, Access operator slots, workflow inputs or JSON payloads. Accounts owns
-shared-history evidence for admission/apply receipts, outbox, write-basis, operational intents and DBOS copies,
-including acting-human/operator attribution. The delivered History application owner-coverage port is consulted
-after local cleanup commits and releases its connection. Its actual Commerce registry/progress gaps are persisted
-for accounts without observed local data. This consumes the shared runtime without treating registration, an empty
-prefix or a pending result as full coverage. Commerce command/outbox/durable producer conversion, write-basis and
-operational-intent minimizers, historical foreign-role locators and aggregate routing proof remain incomplete.
-The generic late-item/frontier primitives do not supply that inventory or a Commerce artifact minimizer.
+The Commerce source transaction also indexes seller terms on buyer homes, renewal buyers and creators,
+prepaid sellers and beneficiaries, and the admitted operator identities on paid statements.
+Development ledger keys cover asset commands, orders, submissions, subscription plans and claims,
+co-creators, and giveaway commands and entrants. The inverse stores original native keys.
+An insert locks the account's History seal on that physical home. Existing financial orders can
+still reconcile after a creator's tombstone.
 
-Ordinary offer creation, revision and delisting and order creation now declare their exact receipt and event
-associations through `declareCommandHistory` before mutation. Permanent Commerce kind IDs 1000–1003 are loaded by
-both API callers and the default worker, including the unconfigured-Stripe path. Native captured creator and buyer
-roles are unioned with the actual Access attempt's principal/actor/acting-human/delegate evidence; no account is
-inferred from a subject or edition identifier. The shared sink owns local seal locks and atomic receipt/outbox
-locators, including foreign creator associations on buyer homes. No family coverage or downstream disposition is
-declared: these public graphs and their copied custody remain retained pending real consumer completion proof.
+The [role sweep](erasure-roles.ts) verifies one home, or up to 16 co-located homes, per turn.
+It requires the original History seal, current routing generation and Access's sealed, bootstrapped
+live-copy inventory. A change of generation invalidates the checked prefix. Unfinished native
+intents or live copies retain the current cursor. A restricted role records a financial blocker.
+The sweep continues through subsequent homes to release independent private terms.
 
-Checkout creation/refresh/apply and royalty/payment reconciliation remain unconverted. Their `order.updated`
-envelopes still reach creator-sale native admit. Missing shared-history locator inventory stays a pending
-projection gap: admit records the receipt and must not fail the effects checkpoint, or later tombstones on that
-buyer home never run. The delivered shared sink rejects production after its local seal; applying it to those
-financial commands would prevent required late money reconciliation. Their conversion needs the shared producer's
-exact late-copy custody/settlement protocol and trusted service-identity evidence, rather than a reconstructed
-Actor or a local replacement. Existing named DBOS identities also cannot use `stageHistoryWork`'s UUID-only request
-port without the owning durable migration. This is an unavailable binding, not a claim that an unregistered
-financial copy is absent or minimized.
+A prepaid seller or beneficiary can erase the private support binding on the buyer's home.
+The account commits applicability before the remote command deletes up to 100 bindings.
+Its delete trigger retires both reverse associations. A lost reply repeats the same bounded seek.
+The payment and the buyer's other purchases remain intact.
 
-Before enabling `none`, the actual producer must supply sealed complete role/custody coverage with exact physical
-store/owner locators. Effect-written locators must close their account-home fence before paging; each locator
-transaction locks that fence and records a late item after close, with no ordinary payload recreation. Resolution
-follows committed minimization. Commerce's own final ACK must then use the delivered `acknowledgeErasure` API in a
-separate account transaction after its own obligations, without waiting for overall/all-participant completion.
-Overall completion also requires the real late-item/frontier and registered failed-work closure, not just relay
-checkpoint delivery. No guessed adapter, default successful proof or test callback fills the missing producer.
+## History and acknowledgement
+
+[Commerce history](erasure-history.ts) lists converted and outstanding writers and the former
+erasure workflow. Ordinary offer creation, revision and delisting, order creation and buyer repair
+use permanent command IDs 1000–1004. Their receipts have no independent workflow reader.
+Offer projections finish during the effect. Shared History also requires the actual effects
+checkpoint and closure of the exact event consumers. Order creation and repair events carry
+further downstream duties.
+
+Reconciliation, royalty accounting and marking statements paid can have obligations after deletion.
+They require separate financial custody evidence. Applying an ordinary writer seal to the payee
+would prevent required payment. Named Checkout and repair workflows still need their real SDK
+dispositions. Registration alone supplies no installation cut or historical evidence.
+
+After physical cleanup commits, the participant reads the current Commerce family proof.
+The Access acknowledgement transaction locks the original barrier, progress, history proof and
+routing generation, verifies the complete role prefix, and rechecks the local stores.
+A positive local, remote or historical observation selects `erased`. Only a proven unused account
+selects `none`. An old ACK cannot create a second progress checkpoint. Missing proofs retain
+a concrete blocker. [Native coverage tests](../../test/commerce/erasure-custody.test.ts)
+use an isolated installation, native source cuts and live-copy emptiness probes.
+Production needs its own authoritative inventory, including prior installations.
 
 ## Immediate fence and actual minimization
 
@@ -114,7 +108,9 @@ The retained Checkout row is inspectable only by an exact internal owner locator
 Deadline instants are projected as UTC ISO with microseconds (`YYYY-MM-DDTHH24:MI:SS.USZ`), the same form as
 command T, so inspect, Access acknowledgement and `Date.parse` keep the configured millisecond. At
 its configured deadline, the native service purges eligible retained rows in bounded pages and checks that
-none remain. A lost response before retention acknowledgement still leaves the physical purge due. Only a
+none remain. If the deadline passes between order pages, previously retained copies drain first using
+a separate seek. Newly expired copies satisfy the immutable-order guard and are removed within the
+same transaction. A deadline reached before deletion never creates a retention ACK. A lost response before retention acknowledgement still leaves the physical purge due. Only a
 committed Access exception can be resolved after that purge, in a separate platform command. A
 restart between minimization/checkpoint or purge/resolve replays the durable phase and exact owner locator. Late paid
 and refund reconciliation may update settlement and immutable transaction truth, but cannot restore benefits,
@@ -125,8 +121,6 @@ later reconciliation; its amount, currency/unit, signs and payment meaning are u
 fields and payment-reference duration remain subject to the unresolved production jurisdiction, category, field
 and expiry schedule below. The fixture's finite Checkout exception does not approve that broader retention or
 discharge shared-history, foreign seller, provider or backup custody.
-
-Commerce ACK is limited to its finite local Checkout exception; shared, foreign, provider, backup and production financial custody remain pending.
 
 ## Remaining producer blockers and retained records
 
@@ -203,9 +197,11 @@ SIGKILL and restarting for expiry. A moving partition head is not the completion
 
 - One partial due-index seek leases one progress row. The service advances one bounded page,
   then reschedules under its original turn. Purchase and seller records blocked on an absent
-  financial schedule leave the due index. Pending evidence and provider retries inspect this
-  account only. The retention deadline is a scheduling input and can never acknowledge a purge.
-
+  financial schedule leave the due index once the physical role sweep finishes. Evidence
+  retries back off from 10 to 640 seconds. A retention deadline always wins over a delayed retry.
+- Each role page uses fixed account and partition prefixes, at most 16 seal probes per store
+  and one bounded owner checkpoint. Physical checks restart on generation changes.
+  The total cost is linear in the fixed home inventory and the account's removable keys.
 
 ### Attach native order-retention policy
 

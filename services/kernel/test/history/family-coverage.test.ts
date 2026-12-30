@@ -1,4 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { openErasureOperationalClient } from '../../src/access/erasure-operational-client.ts';
+import { admitSharedHistory } from '../../src/history/adapters/shared-history.ts';
+import { advanceSelectedHistoryOriginal } from '../../src/history/adapters/work.ts';
+import { advanceDueAccountCopy } from '../../src/history/adapters/account-copy-work.ts';
 import { registerHistoryFamilyCoverage } from '../../src/history/adapters/family-coverage-work.ts';
 import type { WorkService } from '../../src/work/registry.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
@@ -35,6 +39,7 @@ beforeAll(async () => {
   registry.registerFamilySources('access', 1, sources);
   registry.registerOwner({
     name: 'access.account.preferences',
+    selectedReceiver: 'account-copy/v1',
     artifactType: 'command-receipt/v1',
     version: 1,
     async readiness() {
@@ -174,6 +179,7 @@ test('native sealed complete family history coverage issues exact opaque root-bo
   const barrier = await erase(await account());
   await enroll(barrier);
   const proof = await complete(barrier);
+  expect(await read(barrier)).toMatchObject({ state: 'complete', applicable: false });
   expect(Object.keys(proof)).toEqual([]);
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(true);
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', { ...proof }))).value).toBe(
@@ -244,6 +250,32 @@ test('historical copied native role union requires actual receiving custody and 
   );
   expect(refusal.value).toBe('history-receiving-barrier-home-unavailable');
   await noAck(foreign.barrier);
+
+  const client = await openErasureOperationalClient(f.db.pool);
+  try {
+    const jobId = Bun.randomUUIDv7();
+    const clock = () => new Date();
+    await final(foreign.barrier, (tx) => admitSharedHistory(tx, foreign.accountId, jobId));
+    await f.db.admin.query(
+      `UPDATE core.preference_history_job j SET registry_digest=r.digest,registry_generation=r.generation,
+             next_run='-infinity' FROM core.history_registry r WHERE j.job_id=$1 AND r.singleton`,
+      [jobId],
+    );
+    expect(await advanceSelectedHistoryOriginal({ pool: f.db.pool, registry, client, clock, env: {} })).toEqual({
+      state: 'more',
+      gap: null,
+    });
+    expect(await advanceDueAccountCopy(f.db.pool, registry, clock)).toBe(true);
+    expect(await advanceDueAccountCopy(f.db.pool, registry, clock)).toBe(false);
+    const coverage = await complete(foreign.barrier);
+    expect(await read(foreign.barrier)).toMatchObject({ state: 'complete', applicable: true });
+    expect(
+      (await final(foreign.barrier, (tx) => verifyHistoryOwnerCoverage(tx, foreign.barrier, 'access', coverage))).value,
+    ).toBe(true);
+    await noAck(foreign.barrier);
+  } finally {
+    await client.close();
+  }
 
   const home = partitionOf(route);
   const { accountId, barrier, row, locator } = await prepare(home);

@@ -1984,7 +1984,6 @@ CREATE TABLE core.preference_history_job (
     registry_digest text,
     verify_partition integer DEFAULT 0 NOT NULL,
     registry_generation bigint DEFAULT 0 NOT NULL,
-    deferred_original uuid,
     CONSTRAINT history_job_cursor CHECK (((scan_type IS NULL) = (scan_locator IS NULL))),
     CONSTRAINT preference_history_job_check CHECK ((barrier_id = account_id)),
     CONSTRAINT preference_history_job_check1 CHECK ((partition_no = (account_route >> 4))),

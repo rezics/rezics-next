@@ -1,4 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
+import { lockSharedHistoryProof } from '../../access/erasure-history.ts';
+import { acknowledgeErasure } from '../../access/erasure.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { isPostgresTransactionAbort, withConnection } from '../../database/pool.ts';
 import { PARTITIONS, routeOf } from '../../route/route.ts';
@@ -7,6 +9,8 @@ import { stageSemanticLinkHistory } from './semantic-link-history-work.ts';
 import { LOCAL_HISTORY_WORK_PENDING } from './local-history-work.ts';
 import { isProgressRecord, PROGRESS_ORIGINAL_UNAVAILABLE, PROGRESS_RECORD } from './library-progress-record.ts';
 import { RESOURCE_COMMAND, RESOURCE_EVENT } from './library-resource-consumers.ts';
+import { stageAccountCopy } from './account-copy-work.ts';
+import { LIBRARY_BULK_TARGET_HISTORY_OWNER } from './library-bulk-receipt-owner.ts';
 import { stageLibraryResourceHistory } from './library-resource-history-work.ts';
 import { sealHistoryAccount } from './gates.ts';
 import { minimizeHistoryReceipt } from './receipt.ts';
@@ -167,9 +171,13 @@ export async function advanceSharedHistory(
       if (job.phase === 'pending' || job.phase === 'complete') answer = result(job.phase);
       else if (job.phase === 'verify') answer = await verifyHome(tx, job, deps.registry);
       else if (job.scan_partition === PARTITIONS) {
-        await tx.query("UPDATE core.preference_history_job SET phase='verify',verify_partition=0 WHERE job_id=$1", [
-          jobId,
-        ]);
+        const entered = await tx.query(
+          `UPDATE core.preference_history_job SET phase='verify',verify_partition=0,
+             verify_generation=(SELECT generation FROM core.history_family_domain WHERE singleton FOR SHARE)
+           WHERE job_id=$1 RETURNING verify_generation`,
+          [jobId],
+        );
+        if (!entered.rows[0]?.verify_generation) throw new TypeError('Missing History routing domain');
         answer = result('more');
       } else {
         const partition = job.scan_partition;
@@ -293,9 +301,11 @@ export async function advanceSharedHistory(
             let recoveryCandidate = false;
             let localLink = false;
             let resource = false;
+            let ownerName: string | undefined;
             const selectedLocator = decodeLocator(first.artifact_type, first.locator);
             if (selectedLocator.artifactType === 'command-receipt/v1') {
               const kind = commandHistoryKind(selectedLocator.commandKindId);
+              ownerName = kind === 'library.collectionBulk.target' ? LIBRARY_BULK_TARGET_HISTORY_OWNER : kind;
               recoveryCandidate = kind === 'access.agent-identity.recover';
               resource =
                 (kind === RESOURCE_COMMAND || kind === PROGRESS_RECORD) &&
@@ -309,6 +319,7 @@ export async function advanceSharedHistory(
                 )
               ).rows[0];
               recoveryCandidate = event?.type === 'com.rezics.access.account-updated.v1';
+              ownerName = event?.type;
               resource = event?.type === RESOURCE_EVENT;
               localLink =
                 event?.type === LINKS_CHANGED &&
@@ -340,6 +351,27 @@ export async function advanceSharedHistory(
               answer = result('more');
             } else if (original && localLink) {
               await stageSemanticLinkHistory(tx, job, first.locator, native.epoch);
+              await scannedArtifact(tx, job, first.artifact_type, first.locator, null);
+              answer = result('more');
+            } else if (
+              selection &&
+              ownerName &&
+              !recoveryCandidate &&
+              !resource &&
+              selectedLocator.artifactType !== 'durable-work/v1' &&
+              selectedLocator.partitionNo === partition &&
+              !isProgressRecord(selectedLocator) &&
+              deps.registry.owner(selectedLocator.artifactType, ownerName)?.selectedReceiver === 'account-copy/v1'
+            ) {
+              await stageAccountCopy(
+                tx,
+                jobId,
+                selection.originalId,
+                proof,
+                native.epoch,
+                selectedLocator,
+                first.locator,
+              );
               await scannedArtifact(tx, job, first.artifact_type, first.locator, null);
               answer = result('more');
             } else if (original && !identity) {
@@ -688,7 +720,10 @@ async function verifyHome(tx: CommandTransaction, job: Job, registry: HistoryReg
   if (job.verify_partition < PARTITIONS) {
     const home = (
       await tx.query(
-        `SELECT p.epoch,p.write_state,h.partition_epoch,h.state,h.coverage_gap,
+        `SELECT p.epoch,p.write_state,p.moved_to,h.partition_epoch,h.state,h.coverage_gap,
+         h.proof=CASE WHEN h.applicable THEN 'erased' ELSE 'none' END AS disposition,
+         EXISTS (SELECT FROM core.history_seal s WHERE s.partition_no=p.partition_no
+           AND s.account_route=$2 AND s.account_id=$3 AND s.barrier_id=$3 AND s.phase='complete') AS sealed,
          p.partition_no=$5 AND EXISTS(SELECT 1 FROM core.local_history_work WHERE job_id=$4) AS local_pending
          FROM core.partition p
        LEFT JOIN core.history_progress h ON h.partition_no=p.partition_no AND h.account_route=$2
@@ -699,7 +734,15 @@ async function verifyHome(tx: CommandTransaction, job: Job, registry: HistoryReg
     ).rows[0];
     if (home?.coverage_gap) return pending(tx, job, home.coverage_gap);
     if (home?.local_pending) return pending(tx, job, LOCAL_HISTORY_WORK_PENDING);
-    if (!home || home.write_state !== 'active' || home.state !== 'complete' || home.epoch !== home.partition_epoch) {
+    if (
+      !home ||
+      home.write_state !== 'active' ||
+      home.moved_to !== null ||
+      !home.sealed ||
+      !home.disposition ||
+      home.state !== 'complete' ||
+      home.epoch !== home.partition_epoch
+    ) {
       await tx.query(
         "UPDATE core.preference_history_job SET phase='scan',scan_partition=$2,scan_type=NULL,scan_locator=NULL WHERE job_id=$1",
         [job.job_id, job.verify_partition],
@@ -712,18 +755,70 @@ async function verifyHome(tx: CommandTransaction, job: Job, registry: HistoryReg
   }
   const gaps = registry.gaps();
   if (gaps.length) return pending(tx, job, gaps.join(','));
-  // The operational job may only hold current receiving custody at its own
-  // native home. Historical copies-erased rows cannot certify another receiver.
-  if (job.partition_no !== Math.floor(job.account_route / 16))
-    return pending(tx, job, 'auth-receiving-home-unavailable');
-  const auth = await tx.query<{ closure: unknown | null }>(
-    'SELECT access.lock_current_auth_receiving_closure($1,$2,$3,$4) AS closure',
-    [job.account_route, job.account_id, job.barrier_version, job.barrier_at],
+  return finishHistoryVerification(tx, job);
+}
+
+async function finishHistoryVerification(tx: CommandTransaction, job: Job): Promise<SharedHistoryResult> {
+  if (job.phase === 'scan') throw new TypeError('History verification has not started');
+  const root = await barrier(tx, job);
+  const proof = await lockSharedHistoryProof(tx, root, job.phase);
+  if (proof.state === 'stale') {
+    // Revisit the fixed verification domain. Only a home with a different
+    // certificate needs its artifact cursor reset.
+    await tx.query(
+      `UPDATE core.preference_history_job SET phase='scan',verify_partition=0,gap=NULL,
+         scan_partition=$2,scan_type=NULL,scan_locator=NULL,next_run=now() WHERE job_id=$1`,
+      [job.job_id, PARTITIONS],
+    );
+    return result('more');
+  }
+  if (proof.state === 'pending') return pending(tx, job, proof.gap);
+  await tx.query("UPDATE core.preference_history_job SET phase='complete',gap=NULL WHERE job_id=$1", [job.job_id]);
+  return result('complete');
+}
+
+/** One bounded, independent retry after the terminal selection commits. The
+ * ACK command re-locks all evidence, including a changed domain after release. */
+export async function advanceHistoryAcknowledgement(pool: Pool, registry: HistoryRegistry): Promise<boolean> {
+  const candidate = await withConnection(pool, async (tx) => {
+    await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    try {
+      await tx.query("SET LOCAL lock_timeout='200ms'");
+      await tx.query("SET LOCAL statement_timeout='2s'");
+      const job = (
+        await tx.query<Job>(
+          `UPDATE core.preference_history_job SET next_run=now()+interval '10 seconds'
+         WHERE job_id=(SELECT job_id FROM core.preference_history_job
+           WHERE acknowledged_at IS NULL AND (phase='complete' OR (phase='pending'
+             AND gap IN ('history-root-proof-unavailable','history-family-proof-unavailable','auth-copies-proof-unavailable')))
+             AND next_run<=now()
+           ORDER BY next_run,job_id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`,
+        )
+      ).rows[0];
+      const ready =
+        job &&
+        job.registry_digest === registry.digest() &&
+        !registry.gaps().length &&
+        job.scan_partition === PARTITIONS &&
+        job.verify_partition === PARTITIONS &&
+        (await finishHistoryVerification(tx, job)).state === 'complete';
+      await tx.query('COMMIT');
+      return ready ? job : null;
+    } catch (error) {
+      await tx.query('ROLLBACK');
+      throw error;
+    }
+  });
+  if (!candidate) return false;
+  await acknowledgeErasure(
+    { pool },
+    {
+      accountId: candidate.account_id,
+      participant: 'shared-history',
+      outcome: candidate.applicable ? 'erased' : 'none',
+    },
   );
-  if (!auth.rows[0]?.closure) return pending(tx, job, 'auth-copies-proof-unavailable');
-  // The present router exposes individual home epochs, but no native aggregate invalidation
-  // fence. Separate successful reads cannot certify that an earlier home has not moved.
-  return pending(tx, job, 'routing-aggregate-proof-unavailable');
+  return true;
 }
 
 /** Committed dependency changes, not a timer, reopen a completed scan with a precise missing proof. */

@@ -675,11 +675,17 @@ test.serial(
   },
 );
 
-test.serial('a History family checkpoint cannot create another consumer obligation', () => {
-  for (const effect of [legacyEffect, nativeEffect])
-    expect(() =>
-      registerEffects([{ ...effect, types: ['com.rezics.history.family-coverage-advanced.v1'] }], relayPool),
-    ).toThrow('A History family checkpoint has no effect consumers');
+test.serial('History and erasure checkpoints cannot create another consumer obligation', () => {
+  for (const effect of [legacyEffect, nativeEffect]) {
+    for (const type of [
+      'com.rezics.history.family-coverage-advanced.v1',
+      'com.rezics.access.erasure-progressed.v1',
+      'com.rezics.history.erasure-acknowledged.v1',
+    ])
+      expect(() => registerEffects([{ ...effect, types: [type] }], relayPool)).toThrow(
+        'checkpoint has no effect consumers',
+      );
+  }
 });
 
 test.serial('only a committed idle inventory can close this batch of coordinate wakes', async () => {

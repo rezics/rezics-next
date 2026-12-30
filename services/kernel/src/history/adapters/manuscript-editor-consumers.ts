@@ -43,6 +43,7 @@ export function registerManuscriptEditorHistoryConsumers(history: HistoryRegistr
       name: command,
       artifactType: 'command-receipt/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       async readiness(_tx, artifact, barrier) {
         const { locator } = artifact;
         return locator.artifactType === 'command-receipt/v1' &&
@@ -57,6 +58,7 @@ export function registerManuscriptEditorHistoryConsumers(history: HistoryRegistr
       name: event,
       artifactType: 'outbox-event/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       async readiness(_tx, artifact, barrier) {
         return artifact.locator.artifactType === 'outbox-event/v1' && manuscriptActor(artifact, barrier, management)
           ? { ready: true }

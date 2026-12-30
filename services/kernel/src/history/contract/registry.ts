@@ -16,7 +16,7 @@ export type HistoryOwner = Readonly<{
   artifactType: HistoryArtifactType;
   version: 1;
   /** A change to the installed selected receiver must revisit previously skipped copies. */
-  selectedReceiver?: 'library-resource/v1' | 'library-progress-record/v1';
+  selectedReceiver?: 'account-copy/v1' | 'library-resource/v1' | 'library-progress-record/v1';
   /** Reads exact native consumer obligations in the source transaction. Never a workflow-status test. */
   readiness(
     tx: HistoryTransaction,

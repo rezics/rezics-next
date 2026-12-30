@@ -4,9 +4,16 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import type { Access, Actor } from '../../src/request/access.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
-import { ERASURE_PARTICIPANTS, readErasureStatus } from '../../src/access/erasure.ts';
+import {
+  ERASURE_PARTICIPANTS,
+  readErasureStatus,
+  recordLateErasureItem,
+  resolveLateErasureItem,
+  advanceErasureCompletion,
+} from '../../src/access/erasure.ts';
 import { readManagedErasureStatus } from '../../src/access/erasure-status-read.ts';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { resolveResourceRoles, resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
@@ -275,4 +282,24 @@ test('real mounted transport declares narrow metadata, private status and typed 
     expect(error).toMatchObject({ code: 'dependency_unavailable', detail: undefined });
     expect(String(error)).not.toContain('secret');
   }
+});
+
+test('A late copy suspends disclosure of an existing completion until its exact resolution', async () => {
+  const accountId = await root('complete');
+  const { actor: reader } = await governor();
+  const item = { accountId, participant: 'library', locator: 'collection-bulk:late-1' };
+  const partition = partitionOf(routeOf(accountId)!);
+  await runCommand(pool, { partition, maintenance: true }, async (tx) => {
+    await recordLateErasureItem(tx, item);
+    return { value: null, events: [{ type: 'com.rezics.access.erasure-progressed.v1', data: {} }] };
+  });
+  expect((await advanceErasureCompletion({ pool }, accountId)).value).toBe(false);
+  expect(await read(reader, accountId)).toMatchObject({ state: 'pending', lateItems: true, completedAt: null });
+  await resolveLateErasureItem({ pool }, item);
+  expect((await advanceErasureCompletion({ pool }, accountId)).value).toBe(true);
+  expect(await read(reader, accountId)).toMatchObject({
+    state: 'complete',
+    lateItems: false,
+    completedAt: completedAt.toISOString(),
+  });
 });

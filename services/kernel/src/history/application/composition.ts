@@ -5,6 +5,7 @@ import { type HistoryComposition } from '../contract/index.ts';
 type CommandHistory = Pick<
   HistoryComposition,
   | 'declareCommandHistory'
+  | 'declareEventHistory'
   | 'bindCommandHistoryEvidence'
   | 'commandHistoryIdentityAccounts'
   | 'commandHistoryKind'

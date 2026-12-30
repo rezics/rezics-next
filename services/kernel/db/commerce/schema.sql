@@ -24,6 +24,87 @@ CREATE SCHEMA commerce;
 
 
 --
+-- Name: capture_erasure_roles(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.capture_erasure_roles() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  home integer := 0;
+  owners uuid[];
+  creators jsonb;
+  key_fields jsonb;
+BEGIN
+  -- The private support binding can be purged by any of its three parties.
+  -- Its seller and beneficiary live on the buyer's home, possibly on another node.
+  IF TG_OP = 'DELETE' THEN
+    DELETE FROM commerce.erasure_role
+    WHERE account_id IN (OLD.seller_account_id, OLD.beneficiary_account_id)
+      AND source = 'prepaid_author_support' AND partition_no = (OLD.route >> 4)
+      AND locator = jsonb_build_array(OLD.route, OLD.order_id);
+    RETURN OLD;
+  END IF;
+  CASE TG_TABLE_NAME
+    WHEN 'purchase_order' THEN
+      home := NEW.route >> 4;
+      owners := ARRAY[NEW.creator_account_id];
+      key_fields := jsonb_build_array(NEW.route, NEW.order_id);
+    WHEN 'prepaid_author_support' THEN
+      home := NEW.route >> 4;
+      owners := ARRAY[NEW.seller_account_id, NEW.beneficiary_account_id];
+      key_fields := jsonb_build_array(NEW.route, NEW.order_id);
+    WHEN 'work_subscription_renewal_state' THEN
+      home := NEW.route >> 4;
+      owners := ARRAY[NEW.buyer_account_id, NEW.creator_account_id];
+      key_fields := jsonb_build_array(NEW.route, NEW.subscription_id);
+    -- Development ledgers are admitted on home zero. Index their immutable
+    -- captures, including co-creators who never submitted a command themselves.
+    WHEN 'test_asset_command' THEN
+      owners := ARRAY[NEW.actor_id];
+      key_fields := jsonb_build_array(NEW.book_id, NEW.command_key);
+    WHEN 'test_asset_order' THEN
+      owners := ARRAY[NEW.buyer_id, NEW.seller_id];
+      creators := NEW.capture->'creators';
+      key_fields := jsonb_build_array(NEW.book_id, NEW.order_id);
+    WHEN 'test_asset_submission' THEN
+      IF cardinality(NEW.creators) NOT BETWEEN 1 AND 8 THEN
+        RAISE EXCEPTION 'Invalid submission creators' USING ERRCODE = '23514';
+      END IF;
+      owners := array_append(NEW.creators, NEW.owner_id);
+      key_fields := jsonb_build_array(NEW.book_id, NEW.submission_id);
+    WHEN 'test_subscription' THEN
+      owners := ARRAY[NEW.buyer_id];
+      creators := NEW.terms->'creators';
+      key_fields := jsonb_build_array(NEW.book_id, NEW.product, NEW.subscription_id);
+    WHEN 'test_subscription_claim' THEN
+      owners := ARRAY[NEW.buyer_id];
+      key_fields := jsonb_build_array(NEW.book_id, NEW.product, NEW.target);
+    WHEN 'test_book_command' THEN
+      owners := ARRAY[NEW.account_id];
+      key_fields := jsonb_build_array(NEW.book_id, NEW.operation);
+    WHEN 'test_book_entry' THEN
+      owners := ARRAY[NEW.reader_id];
+      key_fields := jsonb_build_array(NEW.book_id, NEW.giveaway_id);
+    ELSE
+      RAISE EXCEPTION 'Unknown Commerce erasure source' USING ERRCODE = '23514';
+  END CASE;
+  IF TG_TABLE_NAME IN ('test_asset_order','test_subscription') THEN
+    IF creators IS NULL OR jsonb_array_length(creators) NOT BETWEEN 1 AND 8 THEN
+      RAISE EXCEPTION 'Invalid captured creators' USING ERRCODE = '23514';
+    END IF;
+    owners := owners || ARRAY(SELECT (c->>'accountId')::uuid FROM jsonb_array_elements(creators) c);
+  END IF;
+  INSERT INTO commerce.erasure_role(account_id, account_route, partition_no, source, locator)
+  SELECT id, get_byte(uuid_send(id),10)*256 + get_byte(uuid_send(id),11), home, TG_TABLE_NAME, key_fields
+  FROM (SELECT DISTINCT id FROM unnest(owners) id) subjects ORDER BY id
+  ON CONFLICT DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_captured_money(); Type: FUNCTION; Schema: commerce; Owner: -
 --
 
@@ -501,6 +582,23 @@ BEGIN
  END IF;
  RETURN NULL;
 END; $$;
+
+
+--
+-- Name: preserve_erasure_role(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.preserve_erasure_role() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND OLD.source = 'prepaid_author_support' AND NOT EXISTS (
+    SELECT FROM commerce.prepaid_author_support
+    WHERE route = (OLD.locator->>0)::integer AND order_id = (OLD.locator->>1)::uuid
+  ) THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'Commerce role has no committed disposition' USING ERRCODE = '23514';
+END;
+$$;
 
 
 --
@@ -983,8 +1081,29 @@ CREATE TABLE commerce.erasure_progress (
     retention_expires_at timestamp with time zone,
     next_run timestamp with time zone DEFAULT now(),
     dispatch_turn bigint DEFAULT 0 NOT NULL,
+    role_partition integer DEFAULT 0 NOT NULL,
+    role_generation bigint,
+    restricted_role boolean DEFAULT false NOT NULL,
+    wait_step integer DEFAULT 0 NOT NULL,
     CONSTRAINT erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['entitlements'::text, 'acquisitions'::text, 'money-observations'::text, 'orders'::text, 'retained'::text, 'resolve'::text, 'pending'::text, 'none'::text, 'erased'::text]))),
-    CONSTRAINT erasure_progress_retention_check CHECK ((((retention_store IS NULL) AND (retention_fields IS NULL) AND (retention_purpose IS NULL) AND (retention_expires_at IS NULL)) OR ((retention_store = 'commerce.purchase_order_retained'::text) AND (retention_fields IS NOT NULL) AND (retention_fields = ARRAY['buyer_account_id'::text, 'checkout_url'::text, 'expires_at'::text]) AND (array_position(retention_fields, NULL::text) IS NULL) AND (retention_purpose IS NOT NULL) AND (retention_expires_at IS NOT NULL))))
+    CONSTRAINT erasure_progress_retention_check CHECK ((((retention_store IS NULL) AND (retention_fields IS NULL) AND (retention_purpose IS NULL) AND (retention_expires_at IS NULL)) OR ((retention_store = 'commerce.purchase_order_retained'::text) AND (retention_fields IS NOT NULL) AND (retention_fields = ARRAY['buyer_account_id'::text, 'checkout_url'::text, 'expires_at'::text]) AND (array_position(retention_fields, NULL::text) IS NULL) AND (retention_purpose IS NOT NULL) AND (retention_expires_at IS NOT NULL)))),
+    CONSTRAINT erasure_progress_role_partition_check CHECK ((role_partition BETWEEN 0 AND 4096)),
+    CONSTRAINT erasure_progress_wait_step_check CHECK ((wait_step BETWEEN 0 AND 6))
+);
+
+
+--
+-- Name: erasure_role; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.erasure_role (
+    account_id uuid NOT NULL,
+    account_route integer NOT NULL,
+    partition_no integer NOT NULL,
+    source text NOT NULL,
+    locator jsonb NOT NULL,
+    CONSTRAINT erasure_role_locator_check CHECK ((octet_length((locator)::text) <= 1024)),
+    CONSTRAINT erasure_role_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095))
 );
 
 
@@ -1836,6 +1955,14 @@ ALTER TABLE ONLY commerce.erasure_progress
 
 
 --
+-- Name: erasure_role erasure_role_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.erasure_role
+    ADD CONSTRAINT erasure_role_pkey PRIMARY KEY (account_id, source, partition_no, locator);
+
+
+--
 -- Name: money_observation money_observation_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -2191,6 +2318,13 @@ CREATE INDEX erasure_progress_due ON commerce.erasure_progress USING btree (next
 
 
 --
+-- Name: erasure_role_restricted; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX erasure_role_restricted ON commerce.erasure_role USING btree (account_id, partition_no) WHERE (source <> 'prepaid_author_support'::text);
+
+
+--
 -- Name: money_observation_buyer; Type: INDEX; Schema: commerce; Owner: -
 --
 
@@ -2380,6 +2514,13 @@ CREATE INDEX test_subscription_history ON commerce.test_subscription USING btree
 
 
 --
+-- Name: work_upgrade_credit_erasure_buyer; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX work_upgrade_credit_erasure_buyer ON commerce.work_upgrade_credit USING btree (route, buyer_account_id);
+
+
+--
 -- Name: work_upgrade_credit_live_chapter; Type: INDEX; Schema: commerce; Owner: -
 --
 
@@ -2440,6 +2581,90 @@ CREATE TRIGGER entitlement_guard BEFORE UPDATE ON commerce.entitlement FOR EACH 
 --
 
 CREATE TRIGGER entitlement_work_buyout_guard BEFORE UPDATE ON commerce.entitlement FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_buyout();
+
+
+--
+-- Name: prepaid_author_support erasure_capture_prepaid_author_support; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_prepaid_author_support AFTER INSERT OR DELETE ON commerce.prepaid_author_support FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: purchase_order erasure_capture_purchase_order; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_purchase_order AFTER INSERT ON commerce.purchase_order FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: test_asset_command erasure_capture_test_asset_command; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_test_asset_command AFTER INSERT OR UPDATE OF actor_id, book_id, command_key ON commerce.test_asset_command FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: test_asset_order erasure_capture_test_asset_order; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_test_asset_order AFTER INSERT OR UPDATE OF buyer_id, seller_id, capture, book_id, order_id ON commerce.test_asset_order FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: test_asset_submission erasure_capture_test_asset_submission; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_test_asset_submission AFTER INSERT OR UPDATE OF owner_id, creators, book_id, submission_id ON commerce.test_asset_submission FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: test_book_command erasure_capture_test_book_command; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_test_book_command AFTER INSERT OR UPDATE OF account_id, book_id, operation ON commerce.test_book_command FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: test_book_entry erasure_capture_test_book_entry; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_test_book_entry AFTER INSERT OR UPDATE OF reader_id, book_id, giveaway_id ON commerce.test_book_entry FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: test_subscription erasure_capture_test_subscription; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_test_subscription AFTER INSERT OR UPDATE OF buyer_id, terms, book_id, product, subscription_id ON commerce.test_subscription FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: test_subscription_claim erasure_capture_test_subscription_claim; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_test_subscription_claim AFTER INSERT OR UPDATE OF buyer_id, book_id, product, target ON commerce.test_subscription_claim FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: work_subscription_renewal_state erasure_capture_work_subscription_renewal_state; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_capture_work_subscription_renewal_state AFTER INSERT ON commerce.work_subscription_renewal_state FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+
+--
+-- Name: erasure_role erasure_role_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_role_guard BEFORE INSERT ON commerce.erasure_role FOR EACH ROW EXECUTE FUNCTION core.history_guard_locator();
+
+
+--
+-- Name: erasure_role erasure_role_preserve; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER erasure_role_preserve BEFORE DELETE OR UPDATE ON commerce.erasure_role FOR EACH ROW EXECUTE FUNCTION commerce.preserve_erasure_role();
 
 
 --

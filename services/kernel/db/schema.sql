@@ -2527,6 +2527,7 @@ CREATE TABLE core.history_family_coverage (
     gap text,
     proof_id uuid,
     next_run timestamp with time zone DEFAULT now() NOT NULL,
+    applicable boolean DEFAULT false NOT NULL,
     CONSTRAINT history_family_coverage_barrier_version_check CHECK ((barrier_version > 0)),
     CONSTRAINT history_family_coverage_check CHECK (((artifact_type IS NULL) = (locator IS NULL))),
     CONSTRAINT history_family_coverage_check1 CHECK (((phase = 'complete'::text) = (proof_id IS NOT NULL))),
@@ -2644,7 +2645,7 @@ CREATE TABLE core.history_locator (
     CONSTRAINT history_locator_locator_check CHECK (((octet_length(locator) >= 1) AND (octet_length(locator) <= 256))),
     CONSTRAINT history_locator_minimizer_version_check CHECK ((minimizer_version = 1)),
     CONSTRAINT history_locator_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT history_locator_roles_check CHECK (((roles >= 1) AND (roles <= 262143))),
+    CONSTRAINT history_locator_roles_check CHECK (((roles >= 1) AND (roles <= 1048575))),
     CONSTRAINT history_locator_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'minimized'::text])))
 );
 
@@ -2900,7 +2901,7 @@ CREATE TABLE core.local_history_work (
     receiver text NOT NULL,
     selected_original_id uuid,
     partition_epoch integer,
-    CONSTRAINT local_history_work_shape CHECK ((((receiver = 'semantic-link'::text) AND (selected_original_id IS NULL) AND (partition_epoch IS NULL) AND (octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))) OR ((receiver = 'library-resource'::text) AND (selected_original_id IS NOT NULL) AND (partition_epoch IS NOT NULL) AND (partition_epoch > 0) AND (((octet_length(locator) = 59) AND (substr(locator, 1, 2) = decode('0101'::text, 'hex'::text)) AND (get_byte(locator, 4) = 1) AND ((substr(locator, 22, 4) = decode('00000fa4'::text, 'hex'::text)) OR (substr(locator, 22, 4) = decode('00000fa5'::text, 'hex'::text)))) OR ((octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text)))))))
+    CONSTRAINT local_history_work_shape CHECK ((((receiver = 'account-copy'::text) AND (selected_original_id IS NOT NULL) AND (partition_epoch IS NOT NULL) AND (partition_epoch > 0) AND (((octet_length(locator) = 59) AND (substr(locator, 1, 2) = decode('0101'::text, 'hex'::text))) OR ((octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))))) OR (((receiver = 'semantic-link'::text) AND (selected_original_id IS NULL) AND (partition_epoch IS NULL) AND (octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))) OR ((receiver = 'library-resource'::text) AND (selected_original_id IS NOT NULL) AND (partition_epoch IS NOT NULL) AND (partition_epoch > 0) AND (((octet_length(locator) = 59) AND (substr(locator, 1, 2) = decode('0101'::text, 'hex'::text)) AND (get_byte(locator, 4) = 1) AND ((substr(locator, 22, 4) = decode('00000fa4'::text, 'hex'::text)) OR (substr(locator, 22, 4) = decode('00000fa5'::text, 'hex'::text)))) OR ((octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))))))))
 );
 
 
@@ -3175,6 +3176,8 @@ CREATE TABLE core.preference_history_job (
     verify_partition integer DEFAULT 0 NOT NULL,
     registry_generation bigint DEFAULT 0 NOT NULL,
     deferred_original uuid,
+    verify_generation bigint,
+    acknowledged_at timestamp with time zone,
     CONSTRAINT history_job_cursor CHECK (((scan_type IS NULL) = (scan_locator IS NULL))),
     CONSTRAINT preference_history_job_check CHECK ((barrier_id = account_id)),
     CONSTRAINT preference_history_job_check1 CHECK ((partition_no = (account_route >> 4))),
@@ -4213,6 +4216,13 @@ CREATE UNIQUE INDEX history_family_watch_source ON core.history_family_watch USI
 
 
 --
+-- Name: history_job_acknowledgement; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX history_job_acknowledgement ON core.preference_history_job USING btree (next_run, job_id) WHERE ((acknowledged_at IS NULL) AND ((phase = 'complete'::text) OR ((phase = 'pending'::text) AND (gap = ANY (ARRAY['history-root-proof-unavailable'::text, 'history-family-proof-unavailable'::text, 'auth-copies-proof-unavailable'::text])))));
+
+
+--
 -- Name: history_job_pending; Type: INDEX; Schema: core; Owner: -
 --
 
@@ -4241,10 +4251,17 @@ CREATE INDEX history_progress_pending ON core.history_progress USING btree (acco
 
 
 --
+-- Name: history_receipt_transaction; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX history_receipt_transaction ON core.receipt USING btree (partition_no, transaction_id);
+
+
+--
 -- Name: history_registry_redrive; Type: INDEX; Schema: core; Owner: -
 --
 
-CREATE INDEX history_registry_redrive ON core.preference_history_job USING btree (registry_generation, job_id);
+CREATE INDEX history_registry_redrive ON core.preference_history_job USING btree (registry_generation, job_id) WHERE (acknowledged_at IS NULL);
 
 
 --
@@ -4805,7 +4822,7 @@ CREATE TRIGGER history_family_registry_changed AFTER INSERT OR DELETE OR UPDATE 
 -- Name: partition history_family_route_changed; Type: TRIGGER; Schema: core; Owner: -
 --
 
-CREATE TRIGGER history_family_route_changed AFTER INSERT OR DELETE OR UPDATE OF node, write_state, moved_to, epoch ON core.partition FOR EACH STATEMENT EXECUTE FUNCTION core.history_family_domain_changed();
+CREATE TRIGGER history_family_route_changed AFTER INSERT OR DELETE OR UPDATE OF partition_no, node, write_state, moved_to, epoch ON core.partition FOR EACH STATEMENT EXECUTE FUNCTION core.history_family_domain_changed();
 
 
 --

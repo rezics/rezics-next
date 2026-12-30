@@ -322,6 +322,7 @@ export function ACCESS_EVENTS() {
           { accountId: identity, receiptId: identity, minimumAuthnEpoch: epoch },
           { additionalProperties: false },
         ),
+        'com.rezics.access.erasure-progressed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.access.account-updated.v1': Type.Object({ accountId: identity }, { additionalProperties: false }),
         'com.rezics.access.account-display-name-changed.v1': Type.Object(
           { accountId: identity },

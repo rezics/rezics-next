@@ -778,12 +778,12 @@ export function createCommerceCommands(config: {
           );
         }
         if (creditFunded && !upgrade) throw new GrantDeniedError();
-        await admitBenefitAcquisition(tx, buyer, id, capture);
         await declareCommerceCommandHistory(tx, 'commerce.order.create', {
           creatorAccountId: offer.creatorAccountId,
           buyerAccountId: buyer.accountId,
           grantsEntitlement: creditFunded,
         });
+        await admitBenefitAcquisition(tx, buyer, id, capture);
         const write = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
         const order = await store.insertOrder(
           tx,

@@ -58,6 +58,7 @@ import type {
 } from './transaction.ts';
 import type {
   HistoryOwnerCoverageResult,
+  HistoryOwnerCoverage,
   HistoryReceivingContext,
   HistoryReceivingDependencies,
   HistoryReceivingReceipt,
@@ -78,6 +79,12 @@ export interface HistoryComposition {
     family: HistoryProducerFamily,
     context: HistoryReceivingContext,
   ): Promise<HistoryOwnerCoverageResult>;
+  verifyHistoryOwnerCoverage(
+    tx: HistoryTransaction,
+    barrier: HistoryBarrier,
+    family: HistoryProducerFamily,
+    coverage: HistoryOwnerCoverage,
+  ): Promise<boolean>;
   verifyHistoryReceivingReceipt(
     tx: HistoryTransaction,
     barrier: HistoryBarrier,
@@ -119,6 +126,7 @@ export interface HistoryComposition {
 
   // Command declarations, evidence and receipts.
   declareCommandHistory(tx: HistoryTransaction, kind: CommandHistoryKind, scopes: CommandHistoryScopes): Promise<void>;
+  declareEventHistory(tx: HistoryTransaction, events: readonly HistoryScope[]): Promise<void>;
   bindCommandHistoryEvidence(tx: HistoryTransaction, accounts: readonly AccountReference[]): void;
   commandHistoryIdentityAccounts(tx: HistoryTransaction): readonly AccountReference[];
   validateCommandHistory(
@@ -134,12 +142,14 @@ export interface HistoryComposition {
   ): void;
   recordCommandHistory(
     tx: HistoryTransaction,
-    input: {
-      principal: { kind: 'account' | 'anonymous'; id: string };
-      kind: string;
-      storageKey: string;
-      position: bigint;
-    },
+    input:
+      | { position: bigint }
+      | {
+          principal: { kind: 'account' | 'anonymous'; id: string };
+          kind: string;
+          storageKey: string;
+          position: bigint;
+        },
   ): Promise<void>;
   releaseCommandHistory(tx: HistoryTransaction): void;
 

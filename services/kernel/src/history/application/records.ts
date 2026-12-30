@@ -5,6 +5,9 @@ import { type HistoryComposition } from '../contract/index.ts';
 export const declareCommandHistory: HistoryComposition['declareCommandHistory'] = (...args) =>
   commandHistoryComposition().declareCommandHistory(...args);
 
+export const declareEventHistory: HistoryComposition['declareEventHistory'] = (...args) =>
+  commandHistoryComposition().declareEventHistory(...args);
+
 export const bindCommandHistoryEvidence: HistoryComposition['bindCommandHistoryEvidence'] = (...args) =>
   commandHistoryComposition().bindCommandHistoryEvidence(...args);
 

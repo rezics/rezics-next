@@ -197,6 +197,8 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
     }
     byName.set(effect.name, effect);
     for (const type of new Set(effect.types)) {
+      if (type === 'com.rezics.access.erasure-progressed.v1' || type === 'com.rezics.history.erasure-acknowledged.v1')
+        throw new TypeError('An erasure checkpoint has no effect consumers');
       if (type === 'com.rezics.history.minimized.v1') throw new TypeError('A minimized marker has no effect consumers');
       if (type === 'com.rezics.history.family-coverage-advanced.v1')
         throw new TypeError('A History family checkpoint has no effect consumers');
@@ -268,16 +270,17 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
     const candidates = new Map<RegisteredEffect, EffectSlot[]>();
     const inserted = new Set<string>();
     const flush = async () => {
-      const result = await insertConsumerReceipts(client, pending, candidates.size > 0);
+      const result = await insertConsumerReceipts(client, pending, candidates.size > 0 || completed.length > 0);
       if (result) for (const row of result.rows) inserted.add(row.workflow_id);
       pending.length = 0;
       if (!completed.length) return;
       // Also closes an exact receipt left open by a crash before enqueue.
-      // Terminal and transferred dispositions must survive redelivery.
+      // Only a new no-op receipt proves there was no payload-bearing
+      // delivery. A pre-existing open workflow retains its own obligation.
       await client.query(
-        `UPDATE core.history_event_consumer SET state='completed'
+        `UPDATE core.history_event_consumer SET state='completed',coordinate_only=workflow_id=ANY($2::text[])
           WHERE workflow_id=ANY($1::text[]) AND state='open'`,
-        [completed],
+        [completed, completed.filter((id) => inserted.has(id))],
       );
       completed.length = 0;
     };

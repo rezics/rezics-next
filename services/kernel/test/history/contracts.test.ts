@@ -69,6 +69,8 @@ const inventory = {
   appellant: 32768,
   voter: 65536,
   'related-party': 131072,
+  editor: 262144,
+  seller: 524288,
 };
 
 test('registry closes over exactly three artifact types and minimizer version one', () => {
@@ -128,7 +130,7 @@ test('role union covers the complete account inventory with stable independent b
   expect(decodeRoles(0)).toEqual([]);
   for (const role of ACCOUNT_ROLES) expect(decodeRoles(encodeRoles([role]))).toEqual([role]);
   expect(encodeRoles(['actor', 'author', 'actor'])).toBe(258);
-  for (const mask of [262144, 262145, 2 ** 32, 2 ** 32 + 1, -1, 1.5, NaN, Infinity, '1', null]) {
+  for (const mask of [1048576, 1048577, 2 ** 32, 2 ** 32 + 1, -1, 1.5, NaN, Infinity, '1', null]) {
     expect(() => validateRoleMask(mask)).toThrow();
   }
   expect(() => validateRoleMask(ACCOUNT_ROLE_BITS.author, ACCOUNT_ROLE_BITS.actor)).toThrow();
@@ -274,7 +276,7 @@ test('scope accepts at most 64 distinct routed accounts with artifact-valid role
       { artifactType: types.find((type) => type !== artifactType), accounts: [] },
       ...[
         { roles: 0 },
-        { roles: 262144 },
+        { roles: 1048576 },
         { accountRoute: 41 },
         { accountId: 'a handle' },
         { accountRoute: 65536 },

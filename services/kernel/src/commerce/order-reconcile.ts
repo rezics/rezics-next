@@ -5,6 +5,8 @@ import { GrantDeniedError } from '../access/grant-commands.ts';
 import { principalCommandIdentity, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { accessCommandAuthorization, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { declareCommandHistory } from '../history/application/index.ts';
+import { ACCOUNT_ROLE_BITS, unionHistoryScope } from '../history/contract/index.ts';
 import { StripeUnavailableError, type Order } from './model.ts';
 import { lockOrder } from './store.ts';
 import accountLock from './order-reconcile-account.sql';
@@ -69,11 +71,16 @@ export async function reconcileOrder(
       },
       authorization,
     },
-    async (_tx, command) => {
+    async (tx, command) => {
       // Receipt replay precedes eligibility: a later worker revision cannot invalidate it.
       // Missing creation correlation belongs to the existing recovery path, never a new charge.
       if (!config.repairAvailable || !current?.checkoutSessionId)
         throw new StripeUnavailableError('Recorded Checkout Session unavailable');
+      const accounts = [{ accountRoute: route, accountId: current.buyerAccountId, roles: ACCOUNT_ROLE_BITS.buyer }];
+      await declareCommandHistory(tx, kind, {
+        response: unionHistoryScope('command-receipt/v1', accounts),
+        events: [unionHistoryScope('outbox-event/v1', accounts)],
+      });
       return {
         value: { orderId, reconciliation: 'queued' },
         events: [

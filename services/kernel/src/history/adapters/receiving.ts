@@ -1,3 +1,4 @@
+import { effectWorkflowId } from '../../events/effect-workflow-id.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { accountHistoryWork, IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK } from './agent-identity-inventory-work.ts';
 import { createHash } from 'node:crypto';
@@ -367,6 +368,50 @@ async function nativeScope(tx: CommandTransaction, partition: number, type: stri
   return rows;
 }
 
+// A foreign barrier is usable only through this physical home's irreversible
+// seal, bound to the same job, current generation and native epoch. A caller's
+// barrier value or an observation made on a released connection is insufficient.
+async function lockedForeignRoot(
+  tx: CommandTransaction,
+  partition: number,
+  barrier: HistoryBarrier,
+  locator: HistoryArtifact['locator'],
+  writing = false,
+) {
+  if (locator.artifactType === 'durable-work/v1' || locator.partitionNo !== partition) return false;
+  if (!hasLiveCommandTransaction(tx) || currentCommand(tx).partition !== partition) return false;
+  const held = await tx.query(
+    `SELECT 1 FROM core.history_seal s
+       JOIN core.history_progress h ON h.account_route=s.account_route AND h.account_id=s.account_id
+         AND h.barrier_id=s.barrier_id AND h.partition_no=s.partition_no AND h.store_kind='kernel'
+       JOIN core.partition p ON p.partition_no=h.partition_no AND p.epoch=h.partition_epoch
+         AND p.write_state='active' AND p.moved_to IS NULL
+       JOIN core.preference_history_job j ON j.account_route=s.account_route AND j.account_id=s.account_id
+         AND j.barrier_id=s.barrier_id AND j.barrier_version=$4 AND j.barrier_at=$5
+       JOIN core.history_registry r ON r.singleton AND r.digest=j.registry_digest AND r.generation=j.registry_generation
+     WHERE s.partition_no=$1 AND s.account_route=$2 AND s.account_id=$3 AND s.barrier_id=$3
+       AND s.phase IN ('sealed','complete')
+       AND (NOT $6::boolean OR EXISTS (
+         SELECT FROM core.local_history_work w
+         JOIN core.identity_history_original o ON o.original_id=w.selected_original_id AND o.job_id=w.job_id
+         JOIN core.identity_history_allocation a USING(original_id)
+         WHERE w.job_id=j.job_id AND w.receiver='account-copy' AND w.locator=$7
+           AND w.partition_epoch=p.epoch AND o.advanced AND o.dispatched AND o.spent=o.allowance
+           AND a.local_entered AND a.parent_work=o.allowance FOR SHARE OF w,o,a
+       )) FOR SHARE OF s,h,p,j,r`,
+    [
+      partition,
+      barrier.accountRoute,
+      barrier.accountId,
+      barrier.version,
+      barrier.at,
+      writing,
+      Buffer.from(encodeLocator(locator)),
+    ],
+  );
+  return held.rows.length === 1;
+}
+
 /** Called by the physical minimizer in the SAME transaction as its local locator effect. No
  * caller boolean or process capability substitutes for the native minimized source proof. */
 export async function recordHistoryReceivingProof(
@@ -383,7 +428,11 @@ export async function recordHistoryReceivingProof(
     locator.artifactType === 'command-receipt/v1' &&
     locator.commandKindId === LIBRARY_BULK_TARGET_COMMAND_KIND_ID &&
     partition !== partitionOf(barrier.accountRoute);
-  if (partition !== partitionOf(barrier.accountRoute) && !remoteLibraryBulkReceipt)
+  if (
+    partition !== partitionOf(barrier.accountRoute) &&
+    !remoteLibraryBulkReceipt &&
+    !(await lockedForeignRoot(tx, partition, barrier, locator, true))
+  )
     return 'history-receiving-barrier-home-unavailable';
   if (hasLiveCommandTransaction(tx) && currentCommand(tx).partition !== partition)
     return 'history-receiving-artifact-home-unavailable';
@@ -476,7 +525,12 @@ export async function historyReceivingGap(
   // observations are rechecked by the recovery owner inside that command.
   if (!hasLiveCommandTransaction(tx)) return 'history-receiving-command-resources-unavailable';
   if (currentCommand(tx).partition !== partition) return 'history-receiving-artifact-home-unavailable';
-  if (barrier && partitionOf(barrier.accountRoute) !== partition) return 'history-receiving-barrier-home-unavailable';
+  if (
+    barrier &&
+    partitionOf(barrier.accountRoute) !== partition &&
+    !(await lockedForeignRoot(tx, partition, barrier, locator))
+  )
+    return 'history-receiving-barrier-home-unavailable';
   const resources = currentCommandResources(tx);
   if (pool && pool !== resources.pool) throw new TypeError('History receiving pool differs from its command');
   let mapping: Awaited<ReturnType<typeof import('./agent-identity-work.ts').resolveAgentIdentitySDKWork>> = null;
@@ -539,17 +593,65 @@ export async function historyReceivingGap(
     });
   };
   await charge(33, 33, 1, 65536);
-  // Enumerate the closed runtime fanout (32 plus overflow). A completed effect can
-  // retain SDK arguments; only its actual immutable receiving association can close it.
+  // Bound the source and its fanout in a single read. Unknown full-event
+  // deliveries still require an original association independent of status.
   const consumers = (
     await tx.query(
-      `SELECT consumer,workflow_id,state FROM core.history_event_consumer
-     WHERE partition_no=$1 AND position=$2 AND event_seq=$3 ORDER BY consumer LIMIT 33 FOR SHARE`,
+      `SELECT h.consumer,h.workflow_id,h.state,h.coordinate_only,o.epoch,o.type
+     FROM core.history_event_consumer h JOIN core.outbox o USING(partition_no,position,event_seq)
+     WHERE h.partition_no=$1 AND h.position=$2 AND h.event_seq=$3 ORDER BY h.consumer LIMIT 33 FOR SHARE OF h,o`,
       [partition, locator.position.toString(), locator.eventSeq],
     )
   ).rows;
   if (consumers.length > 32) return 'outbox-receiving-custody-unavailable';
   for (const consumer of consumers) {
+    const expected = effectWorkflowId(
+      { partition, epoch: consumer.epoch, position: locator.position },
+      locator.eventSeq,
+      consumer.consumer,
+    );
+    if (consumer.workflow_id !== expected) return 'outbox-receiving-custody-unavailable';
+    // This disposition is issued by the coordinate-only executor after the
+    // receiving step or by the native no-dispatch decision for this slot.
+    // A completed workflow that received a CloudEvent still owes payload custody.
+    if (
+      consumer.consumer !== 'agent_verification_reversal' &&
+      consumer.state === 'completed' &&
+      consumer.coordinate_only
+    )
+      continue;
+    if (
+      consumer.consumer === 'semantic_erasure_locator' &&
+      consumer.state === 'transferred' &&
+      locator.eventSeq > 0 &&
+      consumer.type === 'com.rezics.semantic.subject_page.dependencies_changed.v1'
+    ) {
+      // Only a birth companion can transfer to the same-position locator.
+      // Check the receiving origin, the actual primary disposition and the
+      // absence of a separately enqueued companion under the same locks.
+      await charge(6, 6, 1, 1024);
+      const parent = effectWorkflowId(
+        { partition, epoch: consumer.epoch, position: locator.position },
+        0,
+        consumer.consumer,
+      );
+      const received = await tx.query(
+        `SELECT 1 FROM core.history_event_consumer h
+         JOIN core.outbox b USING(partition_no,position,event_seq)
+         JOIN semantic.erasure_delivery d ON (d.partition_no,d.original_epoch,d.source_position)=(b.partition_no,b.epoch,b.position)
+         JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
+           (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+         WHERE h.partition_no=$1 AND h.position=$2 AND h.event_seq=0 AND h.consumer='semantic_erasure_locator'
+           AND h.workflow_id=$3 AND h.state='completed' AND h.coordinate_only AND d.complete
+           AND b.epoch=$4 AND b.type='com.rezics.subject.created.v1'
+           AND NOT EXISTS (SELECT FROM access.erasure_locator_work WHERE workflow_id=$5)
+           AND NOT EXISTS (SELECT FROM access.erasure_locator_work WHERE workflow_id=$3 AND state<>'done')
+         FOR SHARE OF h,b,d,c`,
+        [partition, locator.position.toString(), parent, consumer.epoch, consumer.workflow_id],
+      );
+      if (received.rowCount === 1) continue;
+      return 'outbox-receiving-custody-unavailable';
+    }
     if (partition !== 0 || !barrier) return 'outbox-receiving-custody-unavailable';
     if (consumer.state !== 'transferred' && consumer.state !== 'completed')
       return 'outbox-receiving-custody-unavailable';
@@ -661,13 +763,18 @@ async function nativeReceipt(
   pool?: Pool,
   context?: HistoryReceivingContext,
 ): Promise<ReceiptBinding | null> {
-  // No foreign root read may occur while the artifact home is held. A released
-  // observation cannot carry that root lock into this transaction.
+  // A released observation cannot carry a root lock. Revalidate the immutable
+  // barrier, current native progress and the forwarded seal at this artifact home.
   const remoteLibraryBulkReceipt =
     artifact.locator.artifactType === 'command-receipt/v1' &&
     artifact.locator.commandKindId === LIBRARY_BULK_TARGET_COMMAND_KIND_ID &&
     artifact.partition !== partitionOf(barrier.accountRoute);
-  if (artifact.partition !== partitionOf(barrier.accountRoute) && !remoteLibraryBulkReceipt) return null;
+  if (
+    artifact.partition !== partitionOf(barrier.accountRoute) &&
+    !remoteLibraryBulkReceipt &&
+    !(await lockedForeignRoot(tx, artifact.partition, barrier, artifact.locator))
+  )
+    return null;
   const sourceKind = await receivingSourceKind(tx, artifact);
   const zoneArtifact = sourceKind === 'zone';
   if (context?.discriminant?.kind === 'zone-cleanup' && !zoneArtifact) return null;
@@ -885,7 +992,7 @@ export async function readHistoryOwnerCoverage(
         family,
         native: result.binding,
       });
-      return { state: 'complete', coverage };
+      return { state: 'complete', coverage, applicable: result.binding.applicable };
     } catch (error) {
       await tx.query('ROLLBACK');
       throw error;
@@ -910,6 +1017,7 @@ export async function verifyHistoryOwnerCoverage(
   const current = await lockNativeFamilyCoverage(tx, barrier, family);
   return (
     current.state === 'complete' &&
+    current.binding.applicable === binding.native.applicable &&
     current.binding.proofId === binding.native.proofId &&
     current.binding.domain === binding.native.domain &&
     current.binding.revision === binding.native.revision &&

@@ -6,6 +6,7 @@ import { type HistoryBarrier, type HistoryProducerFamily } from '../contract/ind
 
 export type NativeFamilyCoverage = Readonly<{
   proofId: string;
+  applicable: boolean;
   domain: string;
   revision: string;
   definition: string;
@@ -61,6 +62,7 @@ export async function lockNativeFamilyCoverage(
   const coverage = (
     await tx.query<{
       proof_id: string | null;
+      applicable: boolean;
       phase: string;
       gap: string | null;
       definition_digest: string;
@@ -69,7 +71,7 @@ export async function lockNativeFamilyCoverage(
       barrier_version: number;
       barrier_at: string;
     }>(
-      `SELECT proof_id,phase,gap,definition_digest,domain_generation,fence_revision,barrier_version,barrier_at
+      `SELECT proof_id,applicable,phase,gap,definition_digest,domain_generation,fence_revision,barrier_version,barrier_at
      FROM core.history_family_coverage WHERE family=$1 AND account_route=$2 AND account_id=$3 FOR SHARE`,
       [family, barrier.accountRoute, barrier.accountId],
     )
@@ -89,6 +91,7 @@ export async function lockNativeFamilyCoverage(
     state: 'complete',
     binding: Object.freeze({
       proofId: coverage.proof_id,
+      applicable: coverage.applicable,
       domain: domain.generation,
       revision: fence.revision,
       definition: definition.digest,

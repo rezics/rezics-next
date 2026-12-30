@@ -1,13 +1,15 @@
 -- unbound: take at most one of eight indexed scheduling keys before the independent home command.
 WITH due AS MATERIALIZED (
   SELECT job_id,locator,next_attempt FROM core.local_history_work
-  WHERE receiver='library-resource' AND next_attempt<=now()
+  WHERE receiver=:receiver::text AND next_attempt<=now()
   ORDER BY next_attempt,job_id,locator LIMIT 8
 ), picked AS MATERIALIZED (
-  SELECT w.job_id,w.locator,j.partition_no FROM due d
+  SELECT w.job_id,w.locator,
+    CASE WHEN w.receiver='account-copy' THEN get_byte(w.locator,2)*256+get_byte(w.locator,3)
+         ELSE j.partition_no END AS partition_no FROM due d
   JOIN core.local_history_work w USING(job_id,locator)
   JOIN core.preference_history_job j USING(job_id)
-  WHERE w.receiver='library-resource' AND w.next_attempt=d.next_attempt
+  WHERE w.receiver=:receiver::text AND w.next_attempt=d.next_attempt
   ORDER BY d.next_attempt,d.job_id,d.locator LIMIT 1 FOR UPDATE OF w,j SKIP LOCKED
 ), claimed AS (
   UPDATE core.local_history_work w SET next_attempt=now()+interval '10 seconds'

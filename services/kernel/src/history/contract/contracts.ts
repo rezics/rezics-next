@@ -18,10 +18,12 @@ export const ACCOUNT_ROLE_BITS = Object.freeze({
   appellant: 32768,
   voter: 65536,
   'related-party': 131072,
+  editor: 262144,
+  seller: 524288,
 });
 export type AccountRole = keyof typeof ACCOUNT_ROLE_BITS;
 export const ACCOUNT_ROLES = Object.freeze(Object.keys(ACCOUNT_ROLE_BITS) as AccountRole[]);
-export const ALL_ACCOUNT_ROLES = 262143;
+export const ALL_ACCOUNT_ROLES = 1048575;
 
 export function validateRoleMask(value: unknown, allowed = ALL_ACCOUNT_ROLES): number {
   if (
@@ -174,6 +176,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.history.erasure-acknowledged.v1': nonPersonal,
   'com.rezics.history.family-coverage-advanced.v1': nonPersonal,
   'com.rezics.history.minimized.v1': nonPersonal,
+  'com.rezics.access.erasure-progressed.v1': nonPersonal,
   'com.rezics.access.account-updated.v1': personal('subject'),
   'com.rezics.access.account.rate-tier-set.v1': personal('subject'),
   'com.rezics.access.account.reinstated.v1': personal('subject'),
@@ -380,6 +383,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.thread.created.v1': personal('actor', 'author'),
   'com.rezics.application-data.changed.v1': nonPersonal,
   'com.rezics.definitions.activated.v1': nonPersonal,
+  'com.rezics.source-record.metadata-changed.v1': personal('actor'),
   'com.rezics.definitions.published.v1': nonPersonal,
   'com.rezics.access.private-file.changed.v1': personal('owner'),
   'com.rezics.access.trash.changed.v1': personal('owner'),
@@ -396,7 +400,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.library.bulk.confirmed.v1': personal('owner'),
   'com.rezics.library.anilist.changed.v1': personal('subject'),
   'com.rezics.library.bulk.changed.v1': personal('owner'),
-  'com.rezics.library.account-facts.purged.v1': personal('subject'),
+  'com.rezics.library.erasure-advanced.v1': nonPersonal,
   'com.rezics.library.collection.deleted.v1': personal('owner'),
   'com.rezics.library.collection.designation.changed.v1': personal('actor'),
   'com.rezics.library.collection.listing.changed.v1': personal('owner'),
@@ -455,12 +459,14 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.semantic.record.deleted.v1': nonPersonal,
   'com.rezics.semantic.record.restored.v1': nonPersonal,
   'com.rezics.semantic.composite.registered.v1': nonPersonal,
-  'com.rezics.semantic.erasure.scheduled.v1': personal('subject'),
+  'com.rezics.semantic.erasure.scheduled.v1': nonPersonal,
+  'com.rezics.semantic.erasure.checkpoint.v1': nonPersonal,
   'com.rezics.semantic.erasure.locator-scheduled.v1': nonPersonal,
-  'com.rezics.semantic.erasure.locator-admitted.v1': personal('subject'),
+  'com.rezics.semantic.erasure.locator-admitted.v1': nonPersonal,
   'com.rezics.semantic.erasure.locator-advanced.v1': nonPersonal,
   'com.rezics.semantic.erasure.progress.v1': personal('subject'),
   'com.rezics.semantic.links.changed.v1': personal('subject'),
+  'com.rezics.semantic.context-directory.changed.v1': nonPersonal,
   'com.rezics.semantic.links.keys-changed.v1': personal('subject'),
   'com.rezics.semantic.links.moving.v1': personal('subject'),
   'com.rezics.semantic.links.projected.v1': nonPersonal,

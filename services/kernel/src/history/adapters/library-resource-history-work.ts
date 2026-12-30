@@ -115,7 +115,7 @@ function resourceOwner(registry: HistoryRegistry, locator: HistoryLocator) {
 }
 
 // Reuse the physical watch, locator, proof and role range prices. No Source or SDK work is admitted.
-function resourceHistoryWork() {
+export function resourceHistoryWork() {
   return memoizedValue(resourceHistoryWork, () => {
     const price = (term: keyof typeof nativeCosts) => {
       const declared = accountHistoryWorkDeclaration(nativeCosts[term]);
@@ -168,7 +168,8 @@ export async function advanceDueLibraryResourceHistory(pool: Pool, registry: His
     const work = await withBoundedCommandConnection(
       pool,
       deadline,
-      async (client) => (await client.query<Ticket>(claim.sql)).rows[0],
+      async (client) =>
+        (await client.query<Ticket>(claim.sql, nativeQueryValues(claim, { receiver: 'library-resource' }))).rows[0],
     );
     if (!work) return false;
     await withSingleCommandAttempt(() =>
@@ -208,7 +209,7 @@ async function receiveResourceCopy(tx: CommandTransaction, work: Ticket, registr
   const locator = decodeLocator(encoded.length === 14 ? 'outbox-event/v1' : 'command-receipt/v1', encoded);
   if (locator.artifactType === 'durable-work/v1' || locator.partitionNo !== partition_no) throw new CopyPending();
   const artifact_type = locator.artifactType;
-  const slot = { job_id, locator: encoded, original_id, epoch, ticket };
+  const slot = { job_id, locator: encoded, original_id, epoch, ticket, receiver: 'library-resource' };
   const job = (
     await tx.query<AccountJob>(
       lock.sql,

@@ -5,6 +5,9 @@ import { type HistoryComposition } from '../contract/index.ts';
 export const readHistoryOwnerCoverage: HistoryComposition['readHistoryOwnerCoverage'] = (...args) =>
   historyComposition().readHistoryOwnerCoverage(...args);
 
+export const verifyHistoryOwnerCoverage: HistoryComposition['verifyHistoryOwnerCoverage'] = (...args) =>
+  historyComposition().verifyHistoryOwnerCoverage(...args);
+
 export const verifyHistoryReceivingReceipt: HistoryComposition['verifyHistoryReceivingReceipt'] = (...args) =>
   historyComposition().verifyHistoryReceivingReceipt(...args);
 

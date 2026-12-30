@@ -86,6 +86,7 @@ export {
 } from './operational-work.ts';
 export {
   readHistoryOwnerCoverage,
+  verifyHistoryOwnerCoverage,
   verifyHistoryReceivingReceipt,
   recordHistoryReceivingProof,
   historyDeadline,
@@ -114,6 +115,7 @@ export {
 } from './record-source.ts';
 export {
   declareCommandHistory,
+  declareEventHistory,
   bindCommandHistoryEvidence,
   commandHistoryIdentityAccounts,
   validateCommandHistory,

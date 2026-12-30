@@ -28,7 +28,10 @@ import pageRetained from './erasure-retained-page.sql';
 import purgeRetained from './erasure-retained-purge.sql';
 import purgeSales from './erasure-creator-sales.sql';
 import checkpoint from './erasure-checkpoint.sql';
-import { readHistoryOwnerCoverage } from '../history/application/index.ts';
+import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
+import { advanceCommerceRoles, verifyCommerceRoles } from './erasure-roles.ts';
+import terminal from './erasure-role-acknowledge.sql';
+import recorded from './erasure-role-recorded.sql';
 import retentionState from './erasure-retention-state.sql';
 import insertRetentionPolicy from './erasure-retention-policy-insert.sql';
 import readRetentionPolicy from './erasure-retention-policy-read.sql';
@@ -40,8 +43,7 @@ export const FINANCIAL_ERASURE_BLOCKER =
   'delegation/operator historical locators; Stripe Session/PaymentIntent/Charge/Product/refund custody and backup expiry unresolved';
 
 export const COMMERCE_CUSTODY_BLOCKER =
-  'UNKNOWN: Commerce command/outbox/durable producer conversion and receiving custody; ' +
-  'write-basis/operational intent minimizers; foreign seller/creator locators and sealed coverage';
+  'Commerce shared history and physical role coverage require current native evidence';
 
 /** The only currently supported order-retention policy is a deterministic native-test fixture policy. */
 export const NATIVE_TEST_ORDER_RETENTION_FIELDS = ['buyer_account_id', 'checkout_url', 'expires_at'] as const;
@@ -65,6 +67,7 @@ type Progress = {
   retentionPurpose: string | null;
   retentionExpiresAt: string | null;
 };
+class RetentionExpired extends Error {}
 type Advance = 'none' | 'erased' | 'more' | 'pending' | 'retained' | 'resolve';
 type PolicyRow = { fields: SqlTextList; purpose: string; expiresAt: string | null };
 type OwnerRow = { buyerAccountId: string };
@@ -258,7 +261,6 @@ export async function advanceCommerceErasure(
   paymentProfiles?: BuyerPaymentMethodsRail,
 ): Promise<Advance> {
   const paymentErasure = paymentProfiles && (await eraseBuyerPaymentProfile(pool, accountId, paymentProfiles));
-  if (paymentErasure === 'more') return 'more';
   const route = routeForAccount(accountId);
   const key = { route, account_id: accountId };
   const result = await runCommand<Advance>(
@@ -274,27 +276,59 @@ export async function advanceCommerceErasure(
         throw new Error('Commerce erasure requires the committed native version 1 tombstone');
       const found = row<ProofRow>(await proof.run(tx, key));
       if (!found) throw new Error('Commerce native ownership proof unavailable');
-      await initialize.run(tx, { ...key, had_data: found.hasData });
+      const admitted = await initialize.run(tx, { ...key, had_data: found.hasData });
       const progress = row<Progress>(await read.run(tx, key));
       if (!progress) throw new Error('Commerce erasure progress unavailable');
 
-      if (progress.phase === 'none' || progress.phase === 'erased') return noEffect(progress.phase);
+      if (progress.phase === 'none' || progress.phase === 'erased') {
+        if (!(await recorded.run(tx, { ...key, outcome: progress.phase })))
+          throw new Error('Commerce terminal progress lost its Access acknowledgement');
+        return noEffect(progress.phase);
+      }
       const remainingBlocker = withoutPaymentProfileBlocker(progress.blocker);
       const providerCustodyCleared =
         remainingBlocker !== undefined && (await paymentProfileCustody.run(tx, key))?.hasProfile === false;
       const updatedBlocker = providerCustodyCleared ? (remainingBlocker ?? COMMERCE_CUSTODY_BLOCKER) : progress.blocker;
+      const now = authoritativeTimeValue(time);
+      const expired = (expiresAt: string | null) => expiresAt !== null && instantMs(expiresAt) <= instantMs(now);
+      // A finite exception can expire while later order pages are still queued.
+      // Drain committed copies first without changing the independent order cursor.
+      if (progress.phase === 'orders' && expired(progress.retentionExpiresAt)) {
+        const due = listed<KeyRow>(await pageRetained.run(tx, { ...key, after: ZERO, now }));
+        if (due.length) {
+          const removed = listed(
+            await purgeRetained.run(tx, {
+              ...key,
+              ids: due.map((item) => requiredId(item.id)),
+              now,
+            }),
+          );
+          if (removed.length !== due.length) throw new Error('Commerce expired-order purge was incomplete');
+          return { value: 'more' as const, events: [erasureEvent()] };
+        }
+      }
       // A retry can find a projection committed before the terminal barrier.
       const removedSales = listed<KeyRow>(await purgeSales.run(tx, key));
       if (removedSales.length) return { value: 'more' as const, events: [erasureEvent()] };
 
       if (progress.phase === 'pending') {
-        if (!providerCustodyCleared) return noEffect('pending' as const);
+        // A late local copy may have committed while a foreign or provider
+        // obligation was outstanding. Re-enter the bounded local sweep.
+        if (
+          found.hasData &&
+          updatedBlocker?.startsWith(COMMERCE_CUSTODY_BLOCKER) &&
+          withoutPaymentProfileBlocker(updatedBlocker) === undefined &&
+          !progress.retentionStore
+        ) {
+          await checkpoint.run(tx, checkpointInput(key, progress, ZERO, 'entitlements', null));
+          return { value: 'more' as const, events: [erasureEvent()] };
+        }
+        if (!providerCustodyCleared && !admitted?.changed) return noEffect('pending' as const);
         await checkpoint.run(tx, checkpointInput(key, progress, progress.cursor, 'pending', updatedBlocker));
         return { value: 'pending' as const, events: [erasureEvent()] };
       }
       if (progress.phase === 'retained') {
-        const now = authoritativeTimeValue(time);
-        if (progress.retentionExpiresAt !== null && instantMs(progress.retentionExpiresAt) <= instantMs(now)) {
+        if (expired(progress.retentionExpiresAt)) {
           const retained = listed<KeyRow>(
             await pageRetained.run(tx, {
               ...key,
@@ -428,7 +462,10 @@ export async function advanceCommerceErasure(
         };
         const retainedOrderIds: string[] = [];
         for (const order of orders) {
-          if (order.minimized) continue;
+          if (order.minimized) {
+            if (!progress.retentionStore) blocker = FINANCIAL_ERASURE_BLOCKER;
+            continue;
+          }
           if (
             !order.hasCheckoutUrl ||
             order.fields === null ||
@@ -468,10 +505,28 @@ export async function advanceCommerceErasure(
           );
           if (minimized.length !== retainedOrderIds.length)
             throw new Error('Commerce exact-order retention minimization was incomplete');
+          if (expired(retainedPolicy.retentionExpiresAt)) {
+            // guard_order requires the original restricted copy to exist during
+            // minimization. No expired capability may survive this transaction.
+            const removed = listed(await purgeRetained.run(tx, { ...key, ids: retainedOrderIds, now }));
+            if (removed.length !== retainedOrderIds.length)
+              throw new Error('Commerce expired-order minimization was incomplete');
+          }
         }
         const full = orders.length === 100;
+        const expiredPolicy = expired(retainedPolicy.retentionExpiresAt);
+        if (expiredPolicy && !full) {
+          const state = await retentionState.run(tx, key);
+          if (!state || state.present || state.acknowledged)
+            throw new Error('Commerce expired-order disposition changed while minimizing');
+          blocker ??= FINANCIAL_ERASURE_BLOCKER;
+        }
         const finalBlocker = full ? blocker : (withPaymentProfileCustody(blocker) ?? COMMERCE_CUSTODY_BLOCKER);
-        const nextPhase = full ? 'orders' : retainedPolicy.retentionStore === null ? 'pending' : 'retained';
+        const nextPhase = full
+          ? 'orders'
+          : retainedPolicy.retentionStore === null || expiredPolicy
+            ? 'pending'
+            : 'retained';
         await checkpoint.run(
           tx,
           checkpointInput(key, progress, full ? orders.at(-1)!.id : ZERO, nextPhase, finalBlocker, retainedPolicy),
@@ -486,6 +541,7 @@ export async function advanceCommerceErasure(
     },
   );
 
+  if (paymentErasure === 'more' && (result.value === 'pending' || result.value === 'retained')) return 'more';
   if (result.value === 'retained') {
     const current = row<Progress>(await withConnection(pool, (client) => read.run(client, key)));
     if (!current) throw new Error('Commerce erasure progress unavailable');
@@ -503,52 +559,99 @@ export async function advanceCommerceErasure(
       purpose: NATIVE_TEST_ORDER_RETENTION_PURPOSE,
       expiresAt: new Date(current.retentionExpiresAt),
     };
-    await acknowledgeErasure(
-      {
-        pool,
-        async verify(tx) {
-          const locked = row<Progress>(await read.run(tx, key));
-          if (
-            locked?.phase !== 'retained' ||
-            locked.blocker !== COMMERCE_CUSTODY_BLOCKER ||
-            locked.retentionStore !== exception.store ||
-            locked.retentionPurpose !== exception.purpose ||
-            locked.retentionExpiresAt !== current.retentionExpiresAt ||
-            fieldKey(locked.retentionFields) !== exception.fields.join('\0') ||
-            (await paymentProfileCustody.run(tx, key))?.hasProfile !== false ||
-            (await retentionState.run(tx, key))?.present !== true
-          )
-            throw new Error('Commerce retained-order custody changed before acknowledgement');
+    try {
+      await acknowledgeErasure(
+        {
+          pool,
+          async verify(tx) {
+            const locked = row<Progress>(await read.run(tx, key));
+            const state = await retentionState.run(tx, key);
+            if (state?.expired) throw new RetentionExpired();
+            if (
+              locked?.phase !== 'retained' ||
+              locked.blocker !== COMMERCE_CUSTODY_BLOCKER ||
+              locked.retentionStore !== exception.store ||
+              locked.retentionPurpose !== exception.purpose ||
+              locked.retentionExpiresAt !== current.retentionExpiresAt ||
+              fieldKey(locked.retentionFields) !== exception.fields.join('\0') ||
+              (await paymentProfileCustody.run(tx, key))?.hasProfile !== false ||
+              state?.present !== true
+            )
+              throw new Error('Commerce retained-order custody changed before acknowledgement');
+          },
         },
-      },
-      { accountId, participant: 'commerce', outcome: 'erased', retained: [exception] },
-    );
+        { accountId, participant: 'commerce', outcome: 'erased', retained: [exception] },
+      );
+    } catch (error) {
+      if (error instanceof RetentionExpired) return 'more';
+      throw error;
+    }
     return 'retained';
   }
 
-  if (result.value === 'pending') {
-    const progress = row<Progress>(await withConnection(pool, (client) => read.run(client, key)));
-    if (!progress) throw new Error('Commerce erasure progress unavailable');
-    if (!progress.hadData) {
-      const barrier = row<ObligationRow>(await withConnection(pool, (client) => obligation.run(client, key)));
-      if (!barrier || barrier.version !== 1)
-        throw new Error('Commerce erasure requires the committed native version 1 tombstone');
-      const coverage = await readHistoryOwnerCoverage(
-        { pool },
-        { accountId, accountRoute: route, version: barrier.version, at: barrier.at },
-        'commerce',
-        { deadline: Date.now() + 5_000 },
-      );
-      const blocker =
-        COMMERCE_CUSTODY_BLOCKER +
-        (coverage.state === 'pending' ? `; commerce-history: ${coverage.gaps.join(',')}` : '');
-      if (progress.blocker !== blocker) await changeProgress(pool, accountId, 'pending', blocker);
-    }
-  }
-  // Allow the existing durable step to retry a transport failure after independent financial cleanup.
-  if (result.value === 'pending' && paymentErasure === 'provider_unavailable')
+  if (result.value !== 'pending') return result.value;
+  if (paymentErasure === 'provider_unavailable')
     throw new Error('Payment profile provider erasure temporarily unavailable');
-  return result.value;
+
+  // Foreign financial custody and disposable private terms can coexist. Finish
+  // the independent role sweep even when the account has its own payment hold.
+  const roles = await advanceCommerceRoles(pool, key);
+  if (roles === 'more') return 'more';
+  const progress = row<Progress>(await withConnection(pool, (client) => read.run(client, key)));
+  if (!progress) throw new Error('Commerce erasure progress unavailable');
+  if (progress.phase !== 'pending') return 'more';
+  if (
+    !progress.blocker?.startsWith(COMMERCE_CUSTODY_BLOCKER) ||
+    withoutPaymentProfileBlocker(progress.blocker) !== undefined
+  )
+    return 'pending';
+  if (roles === 'restricted') {
+    await changeProgress(pool, accountId, 'pending', FINANCIAL_ERASURE_BLOCKER);
+    return 'pending';
+  }
+  const original = row<ObligationRow>(await withConnection(pool, (client) => obligation.run(client, key)));
+  if (!original || original.version !== 1)
+    throw new Error('Commerce erasure requires the committed native version 1 tombstone');
+  const barrier = { accountId, accountRoute: route, version: original.version, at: original.at };
+  const coverage = await readHistoryOwnerCoverage({ pool }, barrier, 'commerce', { deadline: Date.now() + 5_000 });
+  if (coverage.state === 'pending' || roles !== 'complete') {
+    const blocker =
+      COMMERCE_CUSTODY_BLOCKER +
+      (coverage.state === 'pending' ? `; commerce-history: ${coverage.gaps.join(',')}` : '') +
+      (roles !== 'complete' ? '; physical role sweep awaiting sealed homes' : '');
+    if (progress.blocker !== blocker) await changeProgress(pool, accountId, 'pending', blocker);
+    return 'pending';
+  }
+  const applicable = progress.hadData || coverage.applicable;
+  const outcome = applicable ? 'erased' : 'none';
+  await acknowledgeErasure(
+    {
+      pool,
+      async verify(tx) {
+        const current = row<AccountRow>(await account.run(tx, key));
+        const original = row<ObligationRow>(await obligation.run(tx, key));
+        const locked = row<Progress>(await read.run(tx, key));
+        if (locked?.phase === outcome && (await recorded.run(tx, { ...key, outcome }))) return;
+        if (
+          current?.state !== 'deleted' ||
+          original?.version !== barrier.version ||
+          original.at !== barrier.at ||
+          locked?.phase !== 'pending' ||
+          locked.hadData !== progress.hadData ||
+          locked.blocker !== progress.blocker ||
+          locked.retentionStore !== null ||
+          !(await verifyHistoryOwnerCoverage(tx, barrier, 'commerce', coverage.coverage)) ||
+          !(await verifyCommerceRoles(tx, key)) ||
+          row<ProofRow>(await proof.run(tx, key))?.hasData !== false
+        )
+          throw new Error('Commerce custody changed before acknowledgement');
+        const written = await terminal.run(tx, { ...key, outcome, applicable });
+        if (!written?.applied) throw new Error('Commerce acknowledgement already has a different owner state');
+      },
+    },
+    { accountId, participant: 'commerce', outcome },
+  );
+  return outcome;
 }
 
 export function registerCommerceErasure(context: WorkContext, paymentProfiles?: BuyerPaymentMethodsRail) {
@@ -562,11 +665,15 @@ export function registerCommerceErasure(context: WorkContext, paymentProfiles?: 
       );
       await changeProgress(context.pool, accountId, 'pending', FINANCIAL_ERASURE_BLOCKER);
     }
-    const retryProfile =
-      state === 'retained' &&
-      paymentProfiles !== undefined &&
-      (await paymentProfileCustody.run(context.pool, { route: routeForAccount(accountId), account_id: accountId }))
-        ?.hasProfile === true;
-    return { more: state === 'more', retryProfile };
+    // A finite buyer exception cannot postpone erasing the same person's
+    // private beneficiary terms on another buyer's home until its expiry.
+    const key = { route: routeForAccount(accountId), account_id: accountId };
+    const roles = state === 'retained' ? await advanceCommerceRoles(context.pool, key) : undefined;
+    const retryEvidence =
+      roles === 'pending' ||
+      (state === 'retained' &&
+        paymentProfiles !== undefined &&
+        (await paymentProfileCustody.run(context.pool, key))?.hasProfile === true);
+    return { more: state === 'more' || roles === 'more', retryEvidence };
   });
 }

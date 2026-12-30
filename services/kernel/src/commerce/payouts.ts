@@ -36,6 +36,8 @@ import statementRead from './payout-statement-read.sql';
 import statementList from './payout-statement-list.sql';
 import linesRead from './payout-lines.sql';
 import paid from './payout-mark-paid.sql';
+import recordOperator from './erasure-payout-operator.sql';
+import { commandHistoryIdentityAccounts } from '../history/application/index.ts';
 
 export type PayoutStatement = StatementTotal & {
   id: string;
@@ -383,6 +385,20 @@ export function createPayouts({ pool, clock }: { pool: Pool; clock?: (() => Date
         if (current.state !== 'open' || current.period >= period) throw new ProblemError('conflict');
         const row = await paid.run(tx, { route, id, at, period, reference: paidReference });
         if (!row) throw new ProblemError('conflict');
+        // Preserve the exact actor, principal and delegated human associations until
+        // this receipt has a financial disposition. The payee can already be deleted.
+        const operators = new Set([actor.accountId, ...commandHistoryIdentityAccounts(tx).map((a) => a.accountId)]);
+        for (const accountId of [...operators].sort()) {
+          const accountRoute = routeOf(accountId);
+          if (accountRoute === null) throw new TypeError('Invalid Commerce payout operator');
+          await recordOperator.run(tx, {
+            account_id: accountId,
+            account_route: accountRoute,
+            home: partitionOf(route),
+            statement_id: id,
+            transaction_id: command.transactionId,
+          });
+        }
         return {
           value: statement(row),
           events: [{ type: 'com.rezics.commerce.payout_statement.paid.v1', subject: id, data: { statementId: id } }],

@@ -1,9 +1,6 @@
 import { PROGRESS_ORIGINAL_UNAVAILABLE, PROGRESS_RECORD, selectedProgressRecord } from './library-progress-record.ts';
 import { lockRecordHistoryCopy, type RecordHistoryLocalJob } from './record-source-lock.ts';
-import type { Pool } from 'pg';
-import { withConnection } from '../../database/pool.ts';
 import type { CommandTransaction } from '../../command/command.ts';
-import { sealHistoryAccount } from './gates.ts';
 import minimize from './receipt.sql';
 import { agentIdentityCopyRetentionGap } from './agent-identity-source.ts';
 import { commandHistoryKind } from '../application/records.ts';
@@ -63,19 +60,15 @@ export const RECEIPT_OWNER_DISPOSITIONS = Object.freeze({
     barrierCompletesResult: true,
   }),
 });
-export type PreferenceHistoryCode = 'more' | 'covered-pending';
 type Job = {
   partition_no: number;
   account_route: number;
   account_id: string;
-  barrier_id: string;
-  state: PreferenceHistoryCode | 'pending';
-  cursor: Buffer | null;
 };
 
 export async function minimizeHistoryReceipt(
   tx: CommandTransaction,
-  job: Pick<Job, 'partition_no' | 'account_route' | 'account_id'> | RecordHistoryLocalJob,
+  job: Job | RecordHistoryLocalJob,
   locator: Buffer,
   registry?: HistoryRegistry,
   barrier?: HistoryBarrier,
@@ -135,7 +128,7 @@ export async function minimizeHistoryReceipt(
       context,
     );
     if (!readiness.ready) return readiness.gap;
-  } else if (kind !== 'access.account.preferences') return 'receipt-consumer-proof-unavailable';
+  } else return 'receipt-consumer-proof-unavailable';
   const params = [key.partitionNo, key.principalKind, key.principalId, storageKey, kind];
   const source = await tx.query(
     `SELECT payload_state FROM core.receipt
@@ -165,63 +158,4 @@ export async function minimizeHistoryReceipt(
       [job.partition_no, job.account_route, job.account_id, locator],
     );
   return null;
-}
-
-/** One exact receipt per partition transaction. Partial coverage never emits a participant ACK,
- * a global none proof, or history_progress.complete, including when the prefix is empty. */
-export async function advancePreferenceHistory(pool: Pool, jobId: string): Promise<PreferenceHistoryCode> {
-  return withConnection(pool, async (client) => {
-    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-    try {
-      await client.query("SET LOCAL lock_timeout='200ms'");
-      await client.query("SET LOCAL statement_timeout='2s'");
-      const result = await client.query<Job>('SELECT * FROM core.preference_history_job WHERE job_id=$1 FOR UPDATE', [
-        jobId,
-      ]);
-      const job = result.rows[0];
-      if (!job) throw new TypeError('Preference erasure job unavailable');
-      if (job.state === 'covered-pending') {
-        await client.query('COMMIT');
-        return 'covered-pending';
-      }
-      await sealHistoryAccount(client, job.partition_no, job.account_route, job.account_id);
-      const partition = await client.query(
-        `SELECT epoch FROM core.partition
-        WHERE partition_no=$1 AND write_state='active' FOR SHARE`,
-        [job.partition_no],
-      );
-      if (partition.rows.length !== 1) throw new Error('Preference erasure partition unavailable');
-      await client.query(
-        `INSERT INTO core.history_progress
-        (account_route,account_id,barrier_id,store_kind,partition_no,partition_epoch)
-        VALUES($1,$2,$2,'kernel',$3,$4) ON CONFLICT DO NOTHING`,
-        [job.account_route, job.account_id, job.partition_no, partition.rows[0].epoch],
-      );
-      const page = await client.query<{ locator: Buffer }>(
-        `SELECT locator FROM core.history_locator
-        WHERE partition_no=$1 AND account_route=$2 AND account_id=$3
-          AND artifact_type='command-receipt/v1' AND state='pending' AND locator>$4
-        ORDER BY locator LIMIT 8`,
-        [job.partition_no, job.account_route, job.account_id, job.cursor ?? Buffer.alloc(0)],
-      );
-      const first = page.rows[0];
-      if (first) {
-        const gap = await minimizeHistoryReceipt(client, job, first.locator);
-        if (gap) throw new TypeError(gap);
-        await client.query('UPDATE core.preference_history_job SET cursor=$2 WHERE job_id=$1', [jobId, first.locator]);
-        await client.query(
-          `UPDATE core.history_progress SET partition_epoch=$4,artifact_type='command-receipt/v1',locator=$5
-          WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND store_kind='kernel' AND partition_no=$3`,
-          [job.account_route, job.account_id, job.partition_no, partition.rows[0].epoch, first.locator],
-        );
-      } else {
-        await client.query("UPDATE core.preference_history_job SET state='covered-pending' WHERE job_id=$1", [jobId]);
-      }
-      await client.query('COMMIT');
-      return first ? 'more' : 'covered-pending';
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
-  });
 }

@@ -1,6 +1,7 @@
 /** Native adapters for the command executor, independent of all background consumers. */
 export {
   declareCommandHistory,
+  declareEventHistory,
   bindCommandHistoryEvidence,
   commandHistoryIdentityAccounts,
   commandHistoryKind,
