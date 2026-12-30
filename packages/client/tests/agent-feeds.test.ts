@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { json } from './recording-client.ts';
 import { defaultSidebar } from '@rezics/client';
-import { rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
+import { AgentError, rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
 
 function host(replies: Response[], credentials: Pick<RezicsAgentOptions, 'accountId' | 'token' | 'access'> = {}) {
   const sent: Request[] = [];
@@ -156,6 +156,7 @@ test('private Following advances a sparse page once and preserves the exact repl
   const postId = crypto.randomUUID();
   const destination = { kind: 'post', id: postId, threadId, postId };
   const cursor = 'signed.payload/+?=%2F.signature';
+  const requestId = crypto.randomUUID();
   const sources = { discovery: 'not_requested', following: 'ready', continue: 'not_requested' };
   const reply = {
     id: 'activity-1',
@@ -184,7 +185,8 @@ test('private Following advances a sparse page once and preserves the exact repl
         code: 'stale_cursor',
         retryable: false,
         effect_status: 'not_applicable',
-        request_id: crypto.randomUUID(),
+        request_id: requestId,
+        detail: cursor,
       }),
     ],
     { accountId: crypto.randomUUID(), token: 'test-only' },
@@ -219,6 +221,24 @@ test('private Following advances a sparse page once and preserves the exact repl
     next: null,
   });
   expect(sent).toHaveLength(2);
+  try {
+    await agent.call('feed_read', { ...input, cursor });
+    throw new Error('Expected a stale cursor refusal');
+  } catch (error) {
+    if (!(error instanceof AgentError)) throw error;
+    const serialized = JSON.stringify(error);
+    expect(serialized).not.toContain(cursor);
+    expect(JSON.parse(serialized)).toEqual({
+      code: 'stale_cursor',
+      status: 409,
+      effect_status: 'not_applicable',
+      retryable: false,
+      request_id: requestId,
+      next: 'restart_selection',
+      message: expect.stringContaining('first page'),
+    });
+  }
+  expect(sent).toHaveLength(3);
   for (const [index, request] of sent.entries()) {
     const url = new URL(request.url);
     expect(request.method).toBe('GET');
@@ -227,8 +247,6 @@ test('private Following advances a sparse page once and preserves the exact repl
     expect(request.headers.get('accept-language')).toBe('zh-Hant');
     expect(request.headers.get('authorization')).toBe('Bearer test-only');
   }
-  await expect(agent.call('feed_read', { ...input, cursor })).rejects.toThrow('Restart');
-  expect(sent).toHaveLength(3);
 });
 
 const account = { accountId: crypto.randomUUID(), token: 'test-only' };
