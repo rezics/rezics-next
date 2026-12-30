@@ -6,6 +6,7 @@ import { shareCardPath } from '../../media/share-card-projection';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { subjectPresentation } from './subject-presentation';
 import { SubjectConnections } from './subject-connections-view';
+import { KnowledgeDiscoverySlot } from '../../knowledge/subject-discovery';
 import { contextHref } from './context-navigation';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from './context-reader';
@@ -224,6 +225,11 @@ export function SubjectOverviewReader({
                 returnTo={search.via}
                 fileSource={search.fileSource}
                 verification={verification}
+                knowledge={
+                  coverRead && !page.account && !coverRead.account ? (
+                    <KnowledgeDiscoverySlot subjectId={id} locale={locale} visitHref={currentHref} />
+                  ) : null
+                }
                 connections={
                   currentReader ? (
                     <SubjectConnections page={page} viewer={browserSession} returnTo={search.via} />

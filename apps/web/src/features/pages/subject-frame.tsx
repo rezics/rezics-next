@@ -411,11 +411,7 @@ export function SubjectFrame({
         )}
         <div className="grid min-w-0 gap-4 empty:hidden">
           <OrganizationHistorySlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
-          <KnowledgeDiscoverySlot
-            subjectId={frame.id}
-            locale={locale}
-            visitHref={`${location.pathname}${location.searchStr}${location.hash}`}
-          />
+          <KnowledgeDiscoverySlot subjectId={frame.id} locale={locale} visitHref={location.publicHref} />
           <SubjectExploreSlot
             subjectId={frame.id}
             subjectTypes={frame.summary?.types}

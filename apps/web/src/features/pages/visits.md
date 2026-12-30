@@ -8,8 +8,9 @@ selection must not become current simply because the same URL reappears.
 
 ## Route responsibilities
 
-The public Subject route loads the [Knowledge discovery slot](../../knowledge/subject-discovery.tsx)
-directly. Its query admission, original visit and return link stay with Knowledge. Private document
+The [overview](subject-overview.tsx) mounts the [Knowledge discovery slot](../../knowledge/subject-discovery.tsx)
+after a successful Subject read. Named views keep it in their tools. Both pass the public address including the
+locale. Knowledge owns query admission, the original visit and the return link. Private document
 authoring belongs to the workspace. [Candidate review](./subject-candidate-curation.tsx) keeps its
 current reader and contribution transport on the Subject. The Subject panel and catalogue editors share
 [Global candidate reads and confirmations](./subject-candidate-actions.ts). Each request checks the original

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseKnowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 import { bundledDigest } from '@rezics/definitions/bundled';
-import { documentText, parseDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { documentText, fromPlainText, parseDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { Page } from 'playwright';
 import { expect } from 'playwright/test';
 import { m } from '../../src/paraglide/messages.js';
@@ -16,8 +16,10 @@ export const knowledgeJourneyLicence = 'LicenseRef-rezics-terms';
 export const knowledgeJourneyText = {
   character: 'Native Knowledge journey character',
   notebook: 'Private Character notebook',
-  parentTitle: 'Character arc',
+  parentTitle: 'Private character arc outline',
   parentBody: 'Private nested arc notes remain unpublished in this journey.',
+  siblingTitle: 'Private alternate ending',
+  siblingBody: 'The alternate ending is only visible inside the author’s notebook.',
   firstTitle: 'Selected analysis draft one',
   firstBody: 'First saved analysis revision stays unselected after exact publication.',
   selectedTitle: 'Selected analysis revision',
@@ -29,7 +31,14 @@ export const knowledgeJourneyText = {
   reuseSeedBody: 'Seed document that marks the second owned notebook before reuse.',
 } as const;
 
-export type KnowledgeJourneyStage = 'setup' | 'private-save' | 'publication' | 'public-read' | 'reuse' | 'withdrawal';
+export type KnowledgeJourneyStage =
+  | 'setup'
+  | 'private-save'
+  | 'publication'
+  | 'public-read'
+  | 'reuse'
+  | 'withdrawal'
+  | 'restore';
 
 export type KnowledgeJourneyAccount = {
   accountId: string;
@@ -52,6 +61,7 @@ export type KnowledgeJourneyDocument = {
   title: string;
   body: string;
   sha256: string;
+  provenance: unknown;
   mediaSources: readonly string[];
 };
 
@@ -80,6 +90,7 @@ export type KnowledgeJourneyPublicDocument = {
   publishedAt: string;
   sha256: string;
   sourceSha256: string;
+  projectionSha256: string;
   mediaSources: readonly string[];
 };
 
@@ -210,7 +221,6 @@ export type KnowledgeJourneyFixture = {
   privateHref(notebookId: string, documentId: string): string;
   hydrate(page: Page): Promise<void>;
   open(page: Page, path: string): Promise<void>;
-  readNotebookId(page: Page): Promise<string>;
   fillTitle(page: Page, label: string, value: string): Promise<void>;
   fillBody(page: Page, value: string): Promise<void>;
   waitEnabled(page: Page, name: string): Promise<void>;
@@ -281,8 +291,9 @@ export type KnowledgeJourneyFixture = {
 
 export async function startKnowledgeJourneyFixture({
   collaboration = false,
-}: { collaboration?: boolean } = {}): Promise<KnowledgeJourneyFixture> {
-  const stack = await startNativeWebStack();
+  openSearchGate = true,
+}: { collaboration?: boolean; openSearchGate?: boolean } = {}): Promise<KnowledgeJourneyFixture> {
+  const stack = await startNativeWebStack({ openSearchGate });
   let auth: NativeAuthStack | undefined;
   try {
     const active = await kernelJson<{ digest: string }>(
@@ -329,20 +340,6 @@ export async function startKnowledgeJourneyFixture({
             (await response?.text()) ?? '',
           );
         await fixture.hydrate(page);
-      },
-      async readNotebookId(page) {
-        const label = m.knowledge_private_notebook_id();
-        const labelText = page.getByText(label, { exact: true });
-        const title = m.knowledge_workspace_notebook_details();
-        await page.locator(`[data-details-label="${title}"] button[data-slot="content-action-trigger"]`).last().click();
-        const details = page.getByRole('dialog', { name: title });
-        const value = details.getByRole('term').and(labelText).locator('xpath=following-sibling::dd').first();
-        await expect(value).toBeVisible();
-        const text = (await value.innerText()).trim();
-        await page.keyboard.press('Escape');
-        await expect(details).toBeHidden();
-        if (!text) throw new Error(`${fixture.evidence.stage} page omitted ${label}`);
-        return text;
       },
       async fillTitle(page, label, value) {
         const field = page.getByLabel(label, { exact: true });
@@ -458,17 +455,19 @@ export async function startKnowledgeJourneyFixture({
         const read: KnowledgeJourneyDocument = {
           notebookId: String(member(document, 'notebookId') ?? ''),
           documentId: String(member(document, 'documentId') ?? ''),
-          placementId: '',
+          placementId: String(member(member(document, 'placement'), 'placementId') ?? ''),
           revisionId: String(member(document, 'revisionId') ?? ''),
           publicationId: (member(document, 'publicationId') as string | null) ?? null,
           title: String(member(document, 'title') ?? ''),
           body: decoded.text,
           sha256: String(member(document, 'sha256') ?? ''),
+          provenance: member(document, 'provenance'),
           mediaSources: managedImageSources(decoded.snapshot),
         };
         if (
           read.notebookId !== notebookId ||
           read.documentId !== documentId ||
+          !isKnowledgeJourneyId(read.placementId) ||
           !isKnowledgeJourneyId(read.revisionId) ||
           (read.publicationId !== null && !isKnowledgeJourneyId(read.publicationId)) ||
           !read.title ||
@@ -501,6 +500,7 @@ export async function startKnowledgeJourneyFixture({
           sha256: String(member(document, 'sha256') ?? ''),
           mediaSources: managedImageSources(decoded.snapshot),
           sourceSha256: String(member(document, 'sourceSha256') ?? ''),
+          projectionSha256: String(member(document, 'projectionSha256') ?? ''),
         };
         if (
           read.documentId !== documentId ||
@@ -511,6 +511,7 @@ export async function startKnowledgeJourneyFixture({
           !read.title ||
           !/^[0-9a-f]{64}$/.test(read.sha256) ||
           !/^[0-9a-f]{64}$/.test(read.sourceSha256) ||
+          !/^[0-9a-f]{64}$/.test(read.projectionSha256) ||
           read.sha256 !== createHash('sha256').update(decoded.source).digest('hex') ||
           (record(document) && 'notebookId' in document)
         )
@@ -565,6 +566,43 @@ export async function startKnowledgeJourneyFixture({
 
 export async function knowledgeJourneyClick(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click();
+}
+
+export async function createPrivateSibling(
+  fixture: KnowledgeJourneyFixture,
+  notebookId: string,
+  parentPlacementId: string,
+  expectedStructureRevisionId: string,
+) {
+  const path = `/v1/knowledge/notebooks/${notebookId}/documents`;
+  const created = await kernelJson<{ documentId: string }>(
+    await fixture.stack.kernel(
+      path,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+        body: JSON.stringify({
+          title: knowledgeJourneyText.siblingTitle,
+          body: fromPlainText(knowledgeJourneyText.siblingBody, 'blocks'),
+          licence: knowledgeJourneyLicence,
+          subjectIds: [fixture.subject.id],
+          parentPlacementId,
+          expectedStructureRevisionId,
+        }),
+      },
+      'alice',
+    ),
+    'private-save',
+    `POST ${path}`,
+    201,
+  );
+  return fixture.requirePrivateDocument(
+    'private-save',
+    'alice',
+    fixture.alice.accountId,
+    notebookId,
+    created.documentId,
+  );
 }
 
 export function knowledgeJourneyCopy() {

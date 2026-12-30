@@ -223,15 +223,22 @@ NATIVE_WEB_COLLECTION_FILTERS=1 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
 
 ## Knowledge first-public journey
 
-The mounted native witness is `tests/native/knowledge-journey.host.test.ts`, prepared by
-`tests/native/knowledge-journey-fixture.ts`. An author creates a private notebook with a nested
-document, saves two distinguishable revisions, publishes the exact saved revision, and later private
-edits leave public reading frozen on that selection. An anonymous reader and another native member
-see only disclosed public text. Reuse copies the selected public revision into a second owned
-notebook. Kernel readback is independent of the page. Content native first-loop and focused
-private/publication/transfer tests remain the source owners.
+The [W38 journey](./knowledge-journey.host.test.ts) uses the [native fixture](./knowledge-journey-fixture.ts)
+with the first-public Search gate closed. It checks that general Subject search is denied. Alice
+publishes one saved revision from a nested private notebook. An anonymous visitor opens the exact
+publication from the public Character overview, signs in as Bob and returns to the same Subject.
+Bob copies the selected publication into his own notebook after Alice edits her private draft.
+Kernel reads check the copy's provenance and public responses exclude the private parent, sibling
+and other revisions.
 
-Controller invocation after integration:
+The [discovery helper](./knowledge-journey-discovery.ts) holds the effects checkpoint for the
+document's partition in the isolated database. A continuation issued before withdrawal and an
+already displayed link must both hide the withdrawn document while the old association is still
+indexed. The helper checks that the withdrawal reaches Search after it releases the checkpoint.
+Alice then trashes a second published document and restores it. Its private head returns and the
+Subject stays empty.
+
+The controller can run the journey after integration.
 
 ```
 bun apps/web/scripts/check.ts --host tests/native/knowledge-journey.host.test.ts
