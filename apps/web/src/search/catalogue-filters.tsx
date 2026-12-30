@@ -1,0 +1,210 @@
+import { FILTER_LIMITS, type BookCharacterBand, type FilterDocument } from '@rezics/filter';
+import { FilterGroup, FilterLink, FilterOption, FilterPanel, type FilterPlacement } from '@rezics/ui/filter-panel';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useState, type ReactNode } from 'react';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { BookCharacterChoices } from '../subject/book-character-choices';
+import { assetFormatName, assetValueLabel, releasedCodeOptions } from '../features/catalogue/asset-codes';
+import type { ConditionMetadata } from './contracts/condition-metadata';
+import type { RefinementProperty, RefinementData } from './refinement/model';
+import type { FacetPage } from './refinement/request';
+import { bookConditions, bookKeywords, type BookTag } from './book-criteria-model';
+import { languageDisplayName } from './language-display-name';
+import { localizedLabel } from './results';
+
+type Values = FacetPage['facets'][number]['values'];
+type Choice = { value: string; name: string };
+type Group = { property: string; label: string; choices: Choice[] };
+type Facets = Record<string, string[]>;
+
+/** Only offer values from the active release, its matching facet window or validated page examples.
+ * The full property and value pagers live in the editor. */
+export function catalogueGroups({
+  metadata,
+  fields,
+  initial,
+  examples,
+  pageValues,
+  labels,
+  locale,
+}: {
+  metadata: ConditionMetadata;
+  fields: readonly RefinementProperty[];
+  initial: RefinementData['initial'];
+  examples?: ReadonlyMap<string, Values> | undefined;
+  pageValues?: ReadonlyMap<string, string[]> | undefined;
+  labels(property: string): string | undefined;
+  locale: Locale;
+}): Group[] {
+  const groups: Group[] = [];
+  for (const field of fields) {
+    if (field.mode !== 'values') continue;
+    const { property } = field;
+    const definition = metadata.properties[property];
+    const codes = definition?.datatype === 'string' ? releasedCodeOptions(definition.value?.pattern) : [];
+    const entries =
+      initial?.status === 'ready'
+        ? initial.page.facets.find((entry) => entry.property === property)?.values
+        : examples?.get(property);
+    const values = new Map<string, string>();
+    for (const entry of entries ?? []) {
+      const name = localizedLabel(entry.labels, locale).text.trim();
+      if (name || field.datatype !== 'wikibase-item') values.set(entry.value, name);
+    }
+    for (const code of pageValues?.get(property) ?? codes) if (!values.has(code)) values.set(code, '');
+    if (!values.size) continue;
+    const choices = [...values].map(([value, text]) => ({
+      value,
+      name:
+        property === 'schema:inLanguage'
+          ? languageDisplayName(value, locale)
+          : (property === 'schema:encodingFormat' && assetFormatName(value)) ||
+            assetValueLabel(property, value, locale) ||
+            text ||
+            value,
+    }));
+    const peers = identityPeers(
+      choices,
+      (item) => item.value,
+      (item) => [item.name],
+    );
+    for (const item of choices)
+      if (peers.has(item.value)) item.name += ' · ' + shortenIdentifier(item.value, peers.get(item.value));
+    groups.push({
+      property,
+      label: labels(property) || localizedLabel(field.labels, locale).text || property,
+      choices,
+    });
+  }
+  return groups;
+}
+
+type Action = { facets: Facets } | { condition: FilterDocument | undefined } | { lengths: BookCharacterBand[] };
+type Selection = { facets: Facets; condition?: FilterDocument | undefined };
+
+function changeFacet(facets: Facets, property: string, value?: string) {
+  const current = facets[property] ?? [];
+  const next = !value ? [] : current.includes(value) ? current.filter((item) => item !== value) : [...current, value];
+  const result = { ...facets };
+  if (next.length) result[property] = next;
+  else delete result[property];
+  return result;
+}
+
+type Props = {
+  placement: FilterPlacement;
+  locale: Locale;
+  groups: Group[];
+  selection: Selection;
+  lengths?: { selected: BookCharacterBand[]; custom: boolean } | undefined;
+  tags?: ReadonlyMap<string, string> | undefined;
+  moreTags?: ReactNode;
+} & ({ hrefFor(change: Action): string | undefined } | { onChange(change: Action): void });
+
+export function CatalogueFilters(props: Props) {
+  const { placement, locale, groups, selection, lengths, tags, moreTags } = props;
+  const book = bookConditions(selection.condition);
+  const [excluded, setExcluded] = useState(() => book.tags.length > 0 && book.tags.every((tag) => tag.excluded));
+  const options = { locale };
+  function choice(key: string, name: string, selected: boolean, change: Action, disabled = false) {
+    if ('hrefFor' in props) {
+      const href = disabled ? undefined : props.hrefFor(change);
+      return (
+        <FilterLink key={key} selected={selected} href={href} aria-disabled={!href || undefined}>
+          {name}
+        </FilterLink>
+      );
+    }
+    return (
+      <FilterOption key={key} selected={selected} disabled={disabled} onClick={() => props.onChange(change)}>
+        {name}
+      </FilterOption>
+    );
+  }
+  function group({ property, label, choices }: Group) {
+    const picked = selection.facets[property] ?? [];
+    const entries = [...choices].sort((a, b) => Number(picked.includes(b.value)) - Number(picked.includes(a.value)));
+    return (
+      <FilterGroup key={property} label={label}>
+        {choice('any', m.search_book_band_any({}, options), !picked.length, {
+          facets: changeFacet(selection.facets, property),
+        })}
+        {entries.slice(0, placement === 'stack' ? 15 : 8).map(({ value, name }) => {
+          const selected = picked.includes(value);
+          return choice(
+            'value:' + value,
+            name,
+            selected,
+            { facets: changeFacet(selection.facets, property, value) },
+            !selected && picked.length >= FILTER_LIMITS.in,
+          );
+        })}
+      </FilterGroup>
+    );
+  }
+
+  const tagChoices = groups.find((item) => item.property === bookKeywords)?.choices ?? [];
+  const selectedTags = book.tags.filter((item) => item.excluded === excluded);
+  const availableTags = tagChoices.filter((item) => !book.tags.some((tag) => tag.id === item.value));
+  const tagName = (tag: BookTag) =>
+    tags?.get(tag.id) || tagChoices.find((item) => item.value === tag.id)?.name || shortenIdentifier(tag.id);
+  const tagButton = (tag: BookTag, name: string, index?: number) =>
+    choice('tag:' + (index ?? JSON.stringify(tag)), name, index !== undefined, {
+      condition: index === undefined ? book.add(tag) : book.without(index),
+    });
+  const regular = groups.filter((item) => !tags || item.property !== bookKeywords);
+  return (
+    <FilterPanel placement={placement}>
+      {regular.slice(0, placement === 'stack' ? 6 : 4).map(group)}
+      {lengths && (
+        <BookCharacterChoices
+          locale={locale}
+          compact
+          {...lengths}
+          {...('hrefFor' in props
+            ? { hrefFor: (lengths: BookCharacterBand[]) => props.hrefFor({ lengths }) }
+            : { onChange: (lengths: BookCharacterBand[]) => props.onChange({ lengths }) })}
+        />
+      )}
+      {tags && (
+        <FilterGroup label={m.search_book_tags({}, options)}>
+          <div className={placement === 'top' ? 'flex gap-2 me-2' : 'flex w-full gap-4'}>
+            {[false, true].map((negative) => {
+              const count = book.tags.filter((item) => item.excluded === negative).length;
+              return (
+                <button
+                  key={String(negative)}
+                  type="button"
+                  className="ui-touch-target min-h-8 border-b-2 border-transparent text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:font-semibold aria-pressed:text-foreground"
+                  aria-label={
+                    m.search_book_tags({}, options) +
+                    ' · ' +
+                    (negative ? m.search_book_exclude : m.search_book_require)({}, options) +
+                    (count ? ' ' + count : '')
+                  }
+                  aria-pressed={negative === excluded}
+                  onClick={() => setExcluded(negative)}
+                >
+                  {(negative ? m.search_book_exclude : m.search_book_require)({}, options)}
+                  {count ? ' ' + count : ''}
+                </button>
+              );
+            })}
+          </div>
+          {selectedTags
+            .slice(0, placement === 'stack' ? FILTER_LIMITS.leaves : 4)
+            .map((tag) => tagButton(tag, tagName(tag), tag.index))}
+          {book.tags
+            .filter((tag) => tag.excluded !== excluded)
+            .slice(0, 4)
+            .map((tag) => tagButton({ ...tag, excluded }, tagName(tag)))}
+          {availableTags
+            .slice(0, placement === 'stack' ? 12 : 5)
+            .map(({ value, name }) => tagButton({ id: value, includeChildren: false, excluded }, name))}
+          {moreTags}
+        </FilterGroup>
+      )}
+    </FilterPanel>
+  );
+}

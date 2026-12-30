@@ -20,7 +20,21 @@ export const reviewGenres = [
   { id: reviewId(303), label: 'Life by the sea', labels: { 'zh-Hans': '海滨生活', 'zh-Hant': '海濱生活' } },
 ] as const;
 
-type ReviewType = 'schema:Book' | 'schema:VideoGame' | 'rezics:AnimeRelease' | 'schema:BookSeries' | 'bf:Instance';
+type ReviewType =
+  | 'schema:ComicSeries'
+  | 'schema:Movie'
+  | 'schema:TVSeries'
+  | 'schema:SoftwareApplication'
+  | 'rezics:AIModel'
+  | 'rezics:AIModelFamily'
+  | 'rezics:AIModelRelease'
+  | 'rezics:VideoWork'
+  | 'rezics:Benchmark'
+  | 'schema:Book'
+  | 'schema:VideoGame'
+  | 'rezics:AnimeRelease'
+  | 'schema:BookSeries'
+  | 'bf:Instance';
 type Facts = NonNullable<CollectionMember['facts']>;
 type Reference = { id: string; label: string };
 export type ReviewItem = {
@@ -31,7 +45,7 @@ export type ReviewItem = {
   creator?: Reference;
   translator?: Reference;
   publisher?: Reference;
-  creatorProperty?: 'schema:author' | 'schema:director';
+  creatorProperty?: 'schema:author' | 'schema:director' | 'wdt:P178';
   year?: number;
   words?: number;
   characters?: number;
@@ -315,6 +329,8 @@ export function reviewFacts(entry: ReviewItem): Facts {
     const party = entry[property];
     if (party) facts['schema:' + property] = [{ kind: 'item', id: party.id, labels: { en: party.label } }];
   }
+  if (entry.keywords)
+    facts['schema:keywords'] = entry.keywords.map(({ id, label }) => ({ kind: 'item', id, labels: { en: label } }));
   if (entry.genre)
     facts['schema:genre'] = [
       { kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label, ...entry.genre.labels } },

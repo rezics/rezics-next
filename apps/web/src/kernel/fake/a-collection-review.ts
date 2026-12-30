@@ -922,6 +922,17 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         }
       : {};
   if (!discovery) return { status: 200, subjects: selected.map(subject), next, as_of: reviewDate, ...recovery };
+  const catalogue = selectedCatalogue();
+  const kinds =
+    catalogue && catalogue.some((entry) => !['schema:Book', 'schema:BookSeries', 'bf:Instance'].includes(entry.type))
+      ? [...new Set(catalogue.map((entry) => entry.type))]
+      : (['schema:Book', 'schema:BookSeries', 'bf:Instance'] as const);
+  const presentation = (entry: ReviewItem) => {
+    const definition = definitions.release.types[entry.type];
+    if ('listPresentation' in definition)
+      return { listPresentation: definition.listPresentation as NonNullable<CatalogueHit['listPresentation']> };
+    return {};
+  };
   const page: DiscoveryPage = {
     ...recovery,
     applicability: { type: 'all', statement: 'all' },
@@ -933,15 +944,13 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       descriptions: entry.description ? { en: entry.description } : {},
       facts: cardFacts(entry),
       ...(activeBookList === 'ready' || selectedCatalogue() ? {} : { figure: rating(entry) }),
-      listPresentation: definitions.release.types[entry.type].listPresentation as NonNullable<
-        CatalogueHit['listPresentation']
-      >,
+      ...presentation(entry),
     })),
     kinds: {
-      values: ['schema:Book', 'schema:BookSeries', 'bf:Instance'].map((id) => ({
+      values: kinds.map((id) => ({
         id,
-        labels: definitions.release.types[id as 'schema:Book'].labels,
-        icon: 'book',
+        labels: definitions.release.types[id].labels,
+        icon: id === 'schema:Book' ? 'book' : 'catalogue',
       })),
       next: null,
     },

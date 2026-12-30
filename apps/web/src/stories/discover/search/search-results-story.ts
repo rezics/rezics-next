@@ -39,8 +39,8 @@ export async function openStoryFilters(canvasElement: HTMLElement) {
     expect(editor).toBeVisible();
     return editor!;
   });
-  const more = within(form).queryByText(m.search_book_other_filters(), { selector: 'summary' });
-  if (more && !more.closest('details')?.open) await userEvent.click(more);
+  const advanced = within(form).queryByRole('button', { name: m.search_advanced_filters(), pressed: false });
+  if (advanced) await userEvent.click(advanced);
   return form;
 }
 

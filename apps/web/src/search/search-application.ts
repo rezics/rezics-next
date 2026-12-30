@@ -387,7 +387,10 @@ async function assemblePage(
   const priority = (property: string) => {
     if (property === RESOURCE_LANGUAGE_PROPERTY) return 0;
     if (property === 'type') return 1;
-    return data.facetValues[property]?.length || conditionProperties.has(property) ? 2 : 3;
+    if (data.facetValues[property]?.length || conditionProperties.has(property)) return 2;
+    if (data.standalone && knownType === 'schema:Book' && (property === 'schema:genre' || property === bookKeywords))
+      return 3;
+    return 4;
   };
   const orderedFacets = roster
     .filter((entry) => entry.mode === 'values' || entry.mode === 'types')

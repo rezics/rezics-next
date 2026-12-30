@@ -1,12 +1,10 @@
 import { bookCharacters, bookChapters, type BookCount } from '../subject/book-count-properties';
-import { BookCharacterChoices } from '../subject/book-character-choices';
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { bookCharacterRange, type BookCharacterBand, type FilterDocument, type FilterRange } from '@rezics/filter';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { XIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
@@ -95,7 +93,7 @@ export function countRangeLabel(property: BookCount, range: FilterRange, options
 }
 
 export function tagLabels(tags: readonly BookTag[], labels: Labels, options: Options) {
-  const ids = [...new Set(tags.flatMap(({ id, scheme }) => [id, scheme]))];
+  const ids = [...new Set(tags.flatMap(({ id, scheme }) => (scheme ? [id, scheme] : [id])))];
   const peers = identityPeers(
     ids,
     (id) => id,
@@ -109,7 +107,7 @@ export function tagLabels(tags: readonly BookTag[], labels: Labels, options: Opt
   return (tag: BookTag) => {
     const text = [
       name(tag.id),
-      name(tag.scheme),
+      ...(tag.scheme ? [name(tag.scheme)] : []),
       ...(tag.includeChildren ? [m.search_book_descendants({}, options)] : []),
     ].join(' · ');
     return tag.excluded
@@ -120,30 +118,8 @@ export function tagLabels(tags: readonly BookTag[], labels: Labels, options: Opt
 
 /** Resolve public names in bounded batches, including on a page with no facet values. */
 export function useBookTagLabels(tags: readonly BookTag[], enabled: boolean) {
-  return useSubjectLabels(enabled ? [...new Set(tags.flatMap(({ id, scheme }) => [id, scheme]))] : []);
-}
-
-export function MoreFilters({
-  hidden,
-  compact,
-  reveal,
-  options,
-  children,
-}: {
-  compact: boolean;
-  hidden?: boolean;
-  reveal: boolean;
-  options: Options;
-  children: ReactNode;
-}) {
-  if (!compact) return children;
-  return (
-    <details hidden={hidden} open={reveal} className="min-w-0 border-t border-border/60 pt-2">
-      <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium">
-        {m.search_book_other_filters({}, options)}
-      </NativeDisclosureSummary>
-      <div className="min-w-0 space-y-4 pt-2">{children}</div>
-    </details>
+  return useSubjectLabels(
+    enabled ? [...new Set(tags.flatMap(({ id, scheme }) => (scheme ? [id, scheme] : [id])))] : [],
   );
 }
 
@@ -284,6 +260,7 @@ function CountRange({
 
 type BookTagCriteriaProps = {
   tagOnly?: boolean;
+  compactTags?: boolean;
   tagDraft: BookTagDraft;
   condition: FilterDocument | undefined;
   lookup: ConditionConceptLookup;
@@ -295,6 +272,7 @@ type BookTagCriteriaProps = {
 
 export function BookTagCriteria({
   tagOnly = false,
+  compactTags = false,
   tagDraft,
   condition,
   lookup,
@@ -310,13 +288,13 @@ export function BookTagCriteria({
 
   return (
     <div className="min-w-0 space-y-2">
-      {!tagOnly && (
+      {!compactTags && !tagOnly && (
         <>
           <h3 className="text-sm font-medium">{m.search_book_tags({}, options)}</h3>
           <p className="text-xs leading-relaxed text-muted-foreground">{m.search_book_tags_help({}, options)}</p>
         </>
       )}
-      {!tagOnly && selection.tags.length > 0 && (
+      {!compactTags && !tagOnly && selection.tags.length > 0 && (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <ul role="list" className="contents">
             {selection.tags.map((tag) => {
@@ -354,7 +332,7 @@ export function BookTagCriteria({
                         value={tag.id}
                         locale={options.locale}
                       />
-                      {labels.has(tag.scheme) && (
+                      {tag.scheme && labels.has(tag.scheme) && (
                         <IdentifierDetail
                           label={m.condition_concept_scheme({}, options)}
                           value={tag.scheme}
@@ -381,10 +359,10 @@ export function BookTagCriteria({
           tagOnly,
           matching: selection.matching,
           add(tag) {
-            const selected = new Set(selection.tags.flatMap(({ id, scheme }) => [id, scheme]));
+            const selected = new Set(selection.tags.flatMap(({ id, scheme }) => (scheme ? [id, scheme] : [id])));
             const next = new Map([...labels].filter(([id]) => selected.has(id)));
             next.set(tag.id, tag.label);
-            if (tag.schemeLabel) next.set(tag.scheme, tag.schemeLabel);
+            if (tag.scheme && tag.schemeLabel) next.set(tag.scheme, tag.schemeLabel);
             onCondition(selection.add(tag), next);
           },
         }}
@@ -396,7 +374,7 @@ export function BookTagCriteria({
 export function BookCriteria({
   counts,
   lengths,
-  choices,
+  advanced,
   tags,
   ranges,
   drafts,
@@ -405,7 +383,7 @@ export function BookCriteria({
   ...tagProps
 }: BookTagCriteriaProps & {
   counts: readonly BookCount[];
-  choices?: ReactNode;
+  advanced: boolean;
   lengths?:
     | {
         selected: BookCharacterBand[];
@@ -420,23 +398,9 @@ export function BookCriteria({
   accessHint: boolean;
 }) {
   const { options, tagOnly } = tagProps;
-  const precise = useRef<HTMLDetailsElement>(null);
-  const grouped = !!lengths && tags && accessHint && counts.length > 0;
+  const precise = useRef<HTMLDivElement>(null);
   const multiple = lengths && lengths.selected.length > 1;
   const single = lengths?.selected.length === 1 ? bookCharacterRange(lengths.selected[0]!) : undefined;
-  const reveal =
-    !!lengths?.custom ||
-    (grouped && (tagProps.tagDraft.active || !!bookConditions(tagProps.condition).tags.length)) ||
-    counts.some((property) => {
-      const input = drafts.properties[property];
-      if (input && (!input.removed || input.invalid)) return true;
-      if (property === bookCharacters && lengths) return false;
-      return !input && !!ranges?.[property];
-    });
-  // Removing the last digit is part of editing a bound. Never close the focused input on that render.
-  useLayoutEffect(() => {
-    if (reveal && precise.current) precise.current.open = true;
-  }, [reveal]);
   const visibleCounts = multiple ? counts.filter((key) => key !== bookCharacters) : counts;
   const columns =
     counts.includes(bookCharacters) && characterUnits(bookCharacters, options)
@@ -504,49 +468,18 @@ export function BookCriteria({
   );
   return (
     <section className="min-w-0 space-y-3" data-book-criteria aria-label={m.books_catalogue_title({}, options)}>
-      <div hidden={tagOnly} className="min-w-0 space-y-3">
-        {lengths &&
-          (lengths.custom ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-touch-target h-auto max-w-full whitespace-normal"
-              onClick={() => lengths.onChange([])}
-            >
-              {m.search_book_range_presets({}, options)}
-            </Button>
-          ) : (
-            <BookCharacterChoices locale={options.locale} {...lengths} />
-          ))}
-        {choices}
-      </div>
-      {counts.length > 0 && (
-        <details ref={precise} hidden={tagOnly && !grouped} className="min-w-0">
-          <NativeDisclosureSummary
-            hidden={tagOnly}
-            className="ui-touch-target cursor-pointer content-center text-sm font-medium"
-          >
-            {grouped ? m.search_book_advanced_choices({}, options) : m.search_book_precision({}, options)}
-          </NativeDisclosureSummary>
-          <div hidden={tagOnly} className="space-y-2 pt-1">
-            {accessHint && (grouped || !tags) && (
-              <p className="text-xs text-muted-foreground">
-                {lengths ? m.search_book_range_access({}, options) : m.search_book_access({}, options)}
-              </p>
-            )}
-            {fields}
-          </div>
-          {grouped && <BookTagCriteria {...tagProps} />}
-        </details>
-      )}
-      {tags && !grouped && (
-        <>
-          {accessHint && !tagOnly && (
-            <p className="text-xs text-muted-foreground">{m.search_book_access({}, options)}</p>
+      {advanced && counts.length > 0 && (
+        <div ref={precise} hidden={tagOnly} className="min-w-0 space-y-2">
+          <h3 className="text-sm font-medium">{m.search_book_precision({}, options)}</h3>
+          {accessHint && (
+            <p className="text-xs text-muted-foreground">
+              {lengths ? m.search_book_range_access({}, options) : m.search_book_access({}, options)}
+            </p>
           )}
-          <BookTagCriteria {...tagProps} />
-        </>
+          {fields}
+        </div>
       )}
+      {tags && <BookTagCriteria {...tagProps} />}
     </section>
   );
 }

@@ -53,6 +53,26 @@ export const PublicEntry: Story = {
   },
 };
 
+export const CatalogueFilters: Story = {
+  name: 'Choose genres, character ranges and public tags',
+  render: () => <BookListVisit key={getLocale()} scenario={publicBooks} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const rail = await waitFor(
+      () => {
+        const panel = canvasElement.querySelector<HTMLElement>('[data-filter-panel="side"]');
+        expect(panel).toHaveTextContent('Archives');
+        return panel!;
+      },
+      { timeout: 15000 },
+    );
+    if (rail.getClientRects().length) return;
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('#search-filter-entry')!);
+    await waitFor(() =>
+      expect(canvasElement.ownerDocument.querySelector('[role="dialog"] [data-filter-panel="stack"]')).toBeVisible(),
+    );
+  },
+};
+
 export const LongBooks: Story = {
   name: 'Browse long books before searching by title',
   render: () => (

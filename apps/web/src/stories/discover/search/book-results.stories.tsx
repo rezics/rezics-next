@@ -8,18 +8,12 @@ import { fantasyBookCondition } from '../../../kernel/fake/search-link';
 import { prepareTideArchive } from '../../../kernel/fake/book-catalogue-stress';
 import { prepareBookVisit } from '../../support/book-showcase-story';
 import { bookEditions, bookSeries, editionSpecs, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
-import {
-  classicCatalogueBooks,
-  reviewBooks,
-  reviewGenres,
-  reviewId,
-  reviewLiterary,
-} from '../../../kernel/fixtures/collection-showcase';
+import { reviewBooks, reviewGenres, reviewId, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { bookCharacterBandLabel } from '../../../subject/book-character-choices';
-import { BookListVisit } from '../../book/book-list-visit';
+import { BookListVisit, browseBooks } from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 import {
   almanacCatalogue,
@@ -31,7 +25,7 @@ import {
   stargazing,
   warfare,
 } from './glass-almanac';
-import { searchStoryField, searchStoryResults, searchPageAction } from './search-results-story';
+import { openStorySearch, searchStoryField, searchStoryResults, searchPageAction } from './search-results-story';
 
 const meta = {
   title: 'Discover/Search/Book Results',
@@ -50,19 +44,6 @@ type Story = StoryObj<typeof meta>;
 
 const bookSearchPath = '/search?type=schema%3ABook';
 const searchExamples = { admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'] };
-
-// Keep the classics unmeasured. Invented titles give each band a match, including one beyond the first page.
-const browseBooks = {
-  catalogue: [
-    ...classicCatalogueBooks,
-    { ...reviewBooks[0]!, characters: 710400 },
-    { ...reviewBooks[1]!, characters: 168000 },
-    { ...reviewBooks[2]!, characters: 200000 },
-    { ...reviewBooks[3]!, characters: 500000 },
-    { ...reviewBooks[5]!, characters: 99999 },
-    { ...reviewBooks[6]!, characters: 1000000 },
-  ],
-};
 
 export const CompleteBookList: Story = {
   name: 'Book Results',
@@ -154,7 +135,7 @@ export const EmptyLengthReturn: Story = {
     await userEvent.click(
       await dialog.findByRole('button', { name: bookCharacterBandLabel('100k-200k', getLocale()) }),
     );
-    await userEvent.click(await dialog.findByRole('checkbox', { name: genre }));
+    await userEvent.click(await dialog.findByRole('button', { name: genre }));
     await userEvent.click(dialog.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
     const clear = await page.findByRole('link', { name: m.search_book_remove_characters() });
     const retained = () => expect(canvasElement.querySelector('[data-search-constraints]')).toHaveTextContent(genre);
@@ -376,7 +357,26 @@ function almanacTag({ id, scheme }: typeof stargazing) {
   return { statement: { property: 'schema:keywords', in: [id], concept: { scheme: scheme.id } } };
 }
 
-function almanacPath(excludeWarfare: boolean) {
+const extraThemes = [
+  'Shipwrecks',
+  'Storms',
+  'Floods',
+  'Ice',
+  'Forests',
+  'Islands',
+  'Mountains',
+  'Harvest',
+  'Tides',
+].map((label, index) => ({ id: reviewId(2260 + index), label, scheme: warfare.scheme }));
+
+function prepareManyThemes() {
+  selectBookListReview({
+    catalogue: almanacCatalogue.map((item) => (item.id === orchards.id ? { ...item, keywords: extraThemes } : item)),
+  });
+  return () => selectBookListReview(undefined, false);
+}
+
+function almanacPath(excludeWarfare: boolean, extra: typeof extraThemes = []) {
   const required = almanacTag(stargazing);
   const minimum = (gte: string) => JSON.stringify({ type: 'quantity', unit: '1', gte });
   return (
@@ -386,15 +386,21 @@ function almanacPath(excludeWarfare: boolean) {
       q: almanacQuery,
       'r.rezics:characterCount': minimum('1000000'),
       'r.rezics:chapterCount': minimum('100'),
-      condition: JSON.stringify(excludeWarfare ? { and: [required, { not: almanacTag(warfare) }] } : required),
+      condition: JSON.stringify(
+        excludeWarfare
+          ? { and: [required, { not: almanacTag(warfare) }, ...extra.map((tag) => ({ not: almanacTag(tag) }))] }
+          : required,
+      ),
     })
   );
 }
 
 async function almanacResults(canvasElement: HTMLElement) {
-  const results = within(await searchStoryResults(canvasElement));
-  await results.findByRole('link', { name: miraWork.creator.label }, { timeout: 10_000 });
-  return results.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+  const region = await searchStoryResults(canvasElement);
+  await waitFor(() => expect(region.querySelector('[data-search-results]')).toHaveTextContent(miraWork.creator.label), {
+    timeout: 10_000,
+  });
+  return within(region).findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
 }
 
 export const GlassAlmanac: Story = {
@@ -404,7 +410,7 @@ export const GlassAlmanac: Story = {
     docs: {
       description: {
         story:
-          'Two authors use the same title. In Length & tags, set minimums of 1,000,000 characters and 100 chapters. Require Stargazing and exclude Warfare. Remove only Warfare to compare the surviving books.',
+          'Two authors use the same title. Choose Advanced filters in Length & tags. Set minimums of 1,000,000 characters and 100 chapters. Require Stargazing and exclude Warfare. Remove only Warfare to compare the surviving books.',
       },
     },
   },
@@ -437,6 +443,33 @@ export const MatchingAlmanac: Story = {
   play: async ({ canvasElement }) => {
     await almanacResults(canvasElement);
   },
+};
+
+export const AdvancedRanges: Story = {
+  ...MatchingAlmanac,
+  name: 'Edit exact character and chapter limits',
+  play: async ({ canvasElement, userEvent }) => {
+    const filters = await almanacResults(canvasElement);
+    await userEvent.click(filters);
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(
+      dialog.queryByRole('textbox', { name: m.search_book_characters() + ' · ' + m.search_book_min() }),
+    ).toBeNull();
+    await userEvent.click(await dialog.findByRole('button', { name: m.search_advanced_filters() }));
+    await expect(
+      await dialog.findByRole('textbox', { name: m.search_book_characters() + ' · ' + m.search_book_min() }),
+    ).toHaveValue('1000000');
+  },
+};
+
+export const TenExclusions: Story = {
+  ...MatchingAlmanac,
+  play: async ({ canvasElement }) => {
+    await almanacResults(canvasElement);
+    await openStorySearch(canvasElement);
+  },
+  name: 'Review ten excluded themes without crowding the search field',
+  render: () => <BookResultsReturn path={almanacPath(true, extraThemes)} prepare={prepareManyThemes} />,
 };
 
 export const GlassAlmanacReturn: Story = {
@@ -506,7 +539,9 @@ export const GlassAlmanacReturn: Story = {
       await userEvent.click(
         await canvas.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) }),
       );
-      await userEvent.click(await page.findByText(m.search_book_precision(), { selector: 'summary' }));
+      await userEvent.click(
+        await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+      );
       const minimum = (label: string) => page.findByRole('textbox', { name: label + ' · ' + m.search_book_min() });
       await userEvent.type(await minimum(m.search_book_characters()), '1000000');
       await userEvent.type(await minimum(m.search_book_chapters()), '100');
@@ -748,9 +783,11 @@ export const EditionPageReturn: Story = {
     await userEvent.keyboard('{Enter}');
     const browse = await readyLink('[data-book-type="bf:Instance"] a');
     const first = browse.getAttribute('href')!;
-    expect(first).toBe('/en/search?type=bf%3AInstance');
+    expect(first).toBe('/en/books?view=catalogue&type=bf%3AInstance');
     browse.focus();
     await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.publicHref).toBe(first));
+    await pageReady({ canvasElement });
     const page = within(await searchStoryResults(canvasElement));
     const next = await page.findByRole('link', searchPageAction(m.search_window_next()));
     const second = next.getAttribute('href')!;

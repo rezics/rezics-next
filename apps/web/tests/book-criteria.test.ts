@@ -19,6 +19,20 @@ const keyword = (id: string, scheme: string, branch = false) => ({
   statement: { property: 'schema:keywords', in: [id], concept: { scheme, ...(branch && { includeChildren: true }) } },
 });
 
+test('an exact facet exclusion preserves a separate scheme and the character filter', () => {
+  const band = bookCharacterFilter(['1m-plus'])!;
+  const scoped = keyword(tag.id, tag.scheme, true);
+  const exact = { id: tag.id, includeChildren: false, excluded: true };
+  const initial = { and: [band, scoped] };
+  const added = bookConditions(initial).add(exact);
+  const statement = { property: 'schema:keywords', in: [tag.id] };
+  expect(added).toEqual({ and: [band, scoped, { not: { statement } }] });
+  const picks = bookConditions(added, { lengths: true });
+  expect(picks.matching(exact)?.excluded).toBe(true);
+  expect(picks.without(2)).toEqual(initial);
+  expect(picks.add({ ...exact, excluded: false })).toEqual({ and: [band, scoped, { statement }] });
+});
+
 test('required tags and excluded branches stay independent beside a named alternative', () => {
   const original = { or: [{ saved: 'book/before-2000' }, keyword(tag.id, tag.scheme)] };
   const first = bookConditions(original).add(tag);

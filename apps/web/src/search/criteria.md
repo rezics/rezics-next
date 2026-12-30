@@ -5,8 +5,9 @@
 ## Filters and condition authoring
 
 [SearchPage](search.tsx) owns one draft for the [header](header.md), desktop dialog and phone
-sheet. [Header registration](header-search/filter-region.tsx) supplies Filters and its count on the
-second row. Keep Apply reachable. Closing, reopening or crossing a breakpoint preserves unfinished
+sheet. [Header registration](header-search/filter-region.tsx) supplies a short scope and selection
+summary below the keyword input. A tag direction has one count. Its individual destinations live on
+the result page. Keep Apply reachable. Closing, reopening or crossing a breakpoint preserves unfinished
 operands, range strings and validation. Mark unapplied changes while the chips, result kinds, sort,
 option requests and results still describe the submitted search.
 
@@ -63,9 +64,24 @@ value. The 100K–200K choice ends at 199,999.
 
 After a successful Subject-only page, offer released fields if all requested types are available.
 Edit this Type group in a single released picker without fetching facet values. The header removes
-the group. Results can remove one alternative. Mixed results need their own applicability metadata
+the scope when the reader chooses site-wide Search. Results can remove one alternative. Mixed results need their own applicability metadata
 even if every displayed row is a Book. [Book recovery](reuse.md#correct-and-save-a-search) always
 leaves switching populations to the reader.
+
+## Browse with filters
+
+[CatalogueFilters](catalogue-filters.tsx) maps admitted value choices into the shared
+[FilterPanel](../../../../packages/ui/src/components/filter-panel.tsx). Place the groups in the
+content sidebar for an empty typed query and above the list for a keyword search. Books keeps
+its directory address for local changes. Typing a title in the site header starts Search with
+the same Type and applied predicates, dropping only the hit cursor. Browser Back restores the
+catalogue visit. A private shelf, a Collection and a Realm keep their own scope rules.
+
+Use only the released fields applicable to the current request. The native Books result carries
+cards. Once admitted, its visible panel can request up to five relevant facets in one bounded
+read. Other public catalogues use the existing facet preview or released code choices.
+Keep full value paging and manual fields in the advanced editor. A desktop link changes results
+immediately. A sheet stages its selection until Apply. Reset preserves the keyword and Type.
 
 ## Edit a Book search
 
@@ -83,14 +99,14 @@ the last band includes books missing the amount, subject to the remaining criter
 When available, show [type-specific options](book-criteria-model.ts) beside the draft. Books can
 offer genre. Series can offer genre and publisher. [Editions](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters)
 can offer the edition language, translator and publisher. Show at most six current examples per
-field and load the admitted options on request. Every selected row applies. Values within one row
+field before the admitted facet window arrives. Every selected row applies. Values within one row
 are alternatives. Keep display languages independent. When a finished public search has no
 label for an applied genre, translator or publisher, use at most one [batch](../subject/public-labels.tsx)
 of four current anonymous references. Keep this separate from result hydration. Reset the names
 on a changed reader, request, locale or release. Never fall back to a previous visit's names or
 use this lookup for scoped or private filters.
 
-Under **Enter exact counts**, keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
+Under **Advanced filters**, keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
 words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A chapter may be
 unavailable for reading here. Each total can be an estimate. Never borrow a translation's
 count, sum Editions or convert between characters, words, chapters and pages.
@@ -105,7 +121,7 @@ Zero is a value. An unknown count fails its bound. Every selected range must mat
 the same record. Clearing one row keeps all other criteria.
 
 For an unscoped Book, [direct tags](book-criteria-model.ts) are single-Concept
-`schema:keywords` statements. Preserve each scheme and opt into narrower tags separately.
+`schema:keywords` statements. An exact facet choice carries its ID. Preserve any scheme and opt into narrower tags separately.
 Require A and B and exclude C and D as `A AND B AND NOT C AND NOT D`. A repeated facet
 admits alternatives. A minus in a text expression excludes text. Only the native
 [negative evidence rules](../../../../docs/capabilities/search/conditions.md) can establish absence.
@@ -120,7 +136,7 @@ Retry the requested page or return to suggestions. Read the selected Concept's s
 single scheme, keep its disclosed name beside that result while the page remains open. Read the
 current reference again on selection. Never fetch details for every suggestion to identify namesakes.
 Keep the same short identifier beside the chosen name in the question and staged requirement or exclusion.
-After Apply or a fresh visit, use **Details** next to the selected public tags in **Length & tags**
+After Apply or a fresh visit, use **Details** next to the selected public tags in **Advanced filters**
 to check the exact Concept and scheme for each requirement or exclusion. Show identifiers there only
 for names disclosed to this public search. Keep chips compact. Never retain a result list, search term
 or identifying hint in the address or browser storage to reconstruct a selection.

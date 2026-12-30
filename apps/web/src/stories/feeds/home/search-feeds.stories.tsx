@@ -176,6 +176,9 @@ export const SavedAlmanac: StoryObj<typeof meta> = {
       await userEvent.click(
         await canvas.findByRole('button', { name: (label) => label.includes(m.search_book_length_tags()) }),
       );
+      await userEvent.click(
+        await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+      );
       const min = await page.findByRole('textbox', { name: m.search_book_chapters() + ' · ' + m.search_book_min() });
       await userEvent.clear(min);
       await userEvent.type(min, '102');

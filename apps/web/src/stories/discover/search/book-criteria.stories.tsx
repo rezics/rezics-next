@@ -164,7 +164,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Length & tags or choose Edit search in Search options. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Enter 猫 and choose Search all matches, then Next to find the ninth tag in Settings. Paste 018f0000-0000-7000-8001-000000000009 to reach it directly. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
+          'Open Length & tags or choose Edit search in Search options. Choose Advanced filters. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Enter 猫 and choose Search all matches, then Next to find the ninth tag in Settings. Paste 018f0000-0000-7000-8001-000000000009 to reach it directly. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
       },
     },
   },
@@ -213,7 +213,9 @@ export const NinthTag: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
     await userEvent.click(filters);
-    await userEvent.click(await page.findByText(m.search_book_precision(), { selector: 'summary' }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     const minimum = await page.findByRole('textbox', { name: m.search_book_words() + ' · ' + m.search_book_min() });
     await userEvent.type(minimum, '250');
     const book = within(minimum.closest<HTMLElement>('[data-book-criteria]')!);
@@ -288,6 +290,9 @@ export const RevisitNinthTag: Story = {
     const current = await page.findByRole('list', { name: filterApplicationCopy(getLocale()).current });
     await waitFor(() => expect(current).toHaveTextContent(title));
     await userEvent.click(page.getByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     const chip = await page.findByRole('button', { name: m.refinement_remove({ value: title }) });
     const editor = chip.closest<HTMLElement>('[data-book-criteria]')!;
     const label = m.subject_details() + ' · ' + m.search_book_tags();

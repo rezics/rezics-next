@@ -25,6 +25,8 @@ type SearchQueryRouteOwner = Readonly<{
   cursorParam?: string;
   realmId?: string;
   standalone?: boolean;
+  /** Reconstruct an embedded catalogue's exact request, including fixed predicates and defaults. */
+  readLocation?: ((search: Record<string, unknown>) => SearchLoaderDeps | undefined) | undefined;
 }>;
 type SearchLocation = Readonly<{ pathname: string; publicHref: string; search: Record<string, unknown> }>;
 
@@ -37,6 +39,7 @@ function ownedSearchLocation(location: SearchLocation, routeOwner?: SearchQueryR
   const pathname = location.pathname.replace(/\/$/, '');
   if (!routeOwner) return pathname.endsWith('/search') ? searchLoaderDeps(location.search) : undefined;
   if (pathname !== routeOwner.pathname.replace(/\/$/, '')) return undefined;
+  if (routeOwner.readLocation) return routeOwner.readLocation(location.search);
   if (!routeOwner.standalone) return locationSearchDeps(location.search, routeOwner);
   const address = new URL(location.publicHref, 'https://rezics.invalid');
   if (!isGeneralSearchPath(address.pathname) || location.publicHref.length > SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT)
@@ -166,6 +169,7 @@ export function useSearchQuery(
     routeOwner?.cursorParam,
     routeOwner?.realmId,
     routeOwner?.standalone,
+    routeOwner?.readLocation,
     spellingFor,
     key,
   ]);

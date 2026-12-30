@@ -1,3 +1,4 @@
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { gameId } from '../../../kernel/fixtures/game-showcase';
@@ -25,7 +26,7 @@ function browse(prepareFixture: typeof prepareAssetSearch, path = '/discover') {
 
 const meta = {
   title: 'Discover/Search/Creative assets',
-  parameters: { layout: 'fullscreen' },
+  parameters: { layout: 'fullscreen', admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'] },
   render: () => browse(prepareAssetSearch),
 } satisfies Meta;
 export default meta;
@@ -87,12 +88,20 @@ const prepareWithoutOptions = () => prepareAssetSearch({ firstFacetStatus: 503, 
 const preparePendingOptions = () => prepareAssetSearch({ firstFacetStatus: 202 });
 const assetSearch = '/search?f.type=rezics%3ACreativeAsset&f.type=rezics%3AAssetVersion&f.rezics%3AassetKind=';
 
+export const ModelCatalogue: Story = {
+  name: 'Filter the 3D model catalogue',
+  render: () => browse(prepareAssetSearch, assetSearch + 'model'),
+};
+
 export const ModelWithoutOptions: Story = {
   name: 'Choose a GLB and a declared licence while options are unavailable',
   render: () => browse(prepareWithoutOptions, assetSearch + 'model'),
   play: async ({ canvas, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     const limits = await page.findByRole('group', { name: m.asset_search_triangles() });
     await userEvent.type(within(limits).getByRole('textbox', { name: m.refinement_upper() }), '35000');
     await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
@@ -114,6 +123,9 @@ export const SheetWhilePreparing: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     await userEvent.click(await page.findByRole('checkbox', { name: m.asset_search_packed() }));
     await expect(page.getByLabelText(m.asset_search_edge())).toBeVisible();
     await userEvent.click(page.getByRole('checkbox', { name: 'PNG' }));
@@ -132,6 +144,9 @@ export const RecoverLicence: Story = {
     const format = 'GLB (glTF) · model/gltf-binary';
     const licence = 'CC-BY-4.0';
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     await userEvent.click(await page.findByRole('checkbox', { name: format }));
     await userEvent.click(page.getByRole('button', { name: m.search_facet_retry() }));
     await waitFor(() => expect(page.queryByText(m.search_choices_from_results())).toBeNull());
@@ -306,6 +321,9 @@ export const LanternVersion: Story = {
     await canvas.findByRole('link', { name: parent });
     await canvas.findByRole('link', { name: earlier });
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     const limits = await page.findByRole('group', { name: m.asset_search_triangles() });
     await userEvent.type(within(limits).getByRole('textbox', { name: m.refinement_upper() }), '35000');
     await userEvent.click(page.getByRole('checkbox', { name: 'glTF' }));
@@ -356,6 +374,9 @@ export const MimeFormat: Story = {
       await canvas.findByText('GLB (glTF)', { selector: '[data-property="schema:encodingFormat"]' }),
     ).toHaveAttribute('title', 'model/gltf-binary');
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     await userEvent.click(await page.findByRole('checkbox', { name: format }));
     await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
     await waitFor(() =>
@@ -383,6 +404,9 @@ export const PackedSheet: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: m.asset_search_sheets() }));
     await canvas.findByRole('link', { name: other });
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     await userEvent.click(await page.findByRole('checkbox', { name: 'PNG' }));
     await userEvent.click(page.getByRole('button', apply));
     const plain = [types, code('rezics:assetKind', 'sprite'), code('schema:encodingFormat', 'PNG')];
@@ -390,6 +414,9 @@ export const PackedSheet: Story = {
     await canvas.findByRole('link', { name: other });
     await canvas.findByRole('link', { name: moth });
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
+    await userEvent.click(
+      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
+    );
     await userEvent.click(await page.findByRole('checkbox', { name: m.asset_search_packed() }));
     await userEvent.type(page.getByLabelText(m.asset_search_edge()), '32');
     await userEvent.click(page.getByRole('button', apply));

@@ -165,7 +165,7 @@ export function plainBookSearch(state: SearchLoaderDeps): SearchLoaderDeps | und
 
 export type BookTag = {
   id: string;
-  scheme: string;
+  scheme?: string;
   includeChildren: boolean;
   excluded: boolean;
 };
@@ -179,15 +179,14 @@ function bookTag(clause: FilterDocument): BookTag | undefined {
     !('in' in field) ||
     field.in.length !== 1 ||
     !field.in[0] ||
-    !field.concept ||
     field.inverse ||
     field.qualifiers?.length
   )
     return;
   return {
     id: field.in[0],
-    scheme: field.concept.scheme,
-    includeChildren: field.concept.includeChildren === true,
+    ...(field.concept && { scheme: field.concept.scheme }),
+    includeChildren: field.concept?.includeChildren === true,
     excluded: 'not' in clause,
   };
 }
@@ -243,7 +242,7 @@ export function bookConditions(condition: FilterDocument | undefined, options?: 
         statement: {
           property: bookKeywords,
           in: [tag.id],
-          concept: { scheme: tag.scheme, ...(tag.includeChildren && { includeChildren: true }) },
+          ...(tag.scheme && { concept: { scheme: tag.scheme, ...(tag.includeChildren && { includeChildren: true }) } }),
         },
       };
       const next = tag.excluded ? { not: leaf } : leaf;

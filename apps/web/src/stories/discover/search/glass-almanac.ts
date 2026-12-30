@@ -1,5 +1,5 @@
 import { illustratedCover } from '../../../../../../fixtures/storybook/artwork';
-import type { ReviewItem } from '../../../kernel/fixtures/collection-showcase';
+import { reviewGenres, type ReviewItem } from '../../../kernel/fixtures/collection-showcase';
 
 // Public, synthetic subjects from the settled book-search pilot. Eric's Work has no chapter count.
 export const almanacQuery = 'Glass Almanac';
@@ -14,6 +14,7 @@ export const miraWork = {
   id: '01a2b470-4473-722f-82b9-4726b6fbcffc',
   labels: { en: 'The Glass Almanac' },
   creator: { id: '01a2b470-43f5-72ab-90ad-e8363685f000', label: 'Mira Vale' },
+  genre: reviewGenres[0]!,
   characters: 1400000,
   chapters: 120,
   keywords: [stargazing],
@@ -24,6 +25,7 @@ export const ericWork = {
   id: '01a2b470-44b6-77f6-9f2e-d19dd269def1',
   labels: { en: 'The Glass Almanac' },
   creator: { id: '01a2b470-4439-76b0-a764-bdf6b5d0f31f', label: 'Eric Lin' },
+  genre: reviewGenres[1]!,
   characters: 1100000,
   keywords: [stargazing],
 };

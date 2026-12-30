@@ -27,11 +27,24 @@ them before changing type. You can also look up an ISBN in **Books**.
 Want to keep seeing new matches? Choose **Save as feed** to keep this search in
 [Feeds](../personal/feeds.md#return-to-a-live-list). You can put it on Home or in the sidebar.
 
+## Browse a catalogue
+
+Open [Books → Catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--public-entry)
+or choose a type such as [games](https://storybook.rezics.com/?path=/story/discover-search-type-catalogues--games)
+or [creative assets](https://storybook.rezics.com/?path=/story/discover-search-creative-assets--model-catalogue).
+On desktop, choose filters beside the list. On a phone, open the filters and apply your choices.
+Available filters depend on the type and the recorded information.
+
+Select the search field to see the current scope and filters. Enter a keyword to search within
+that selection. Clear the text to keep browsing with the same filters. Use Back to return to
+the catalogue. To start over across the site, choose **Search REZICS**.
+
 ## Choose a length
 
 Choose **Book**. On a phone, open **Length & tags**. When you browse all books on a
-wide screen, the character ranges also appear above the results. You can choose more
-than one. **Apply all filters** starts a fresh list. Closing the panel leaves your draft
+wide screen, choose character ranges beside the catalogue or above your keyword results.
+You can choose more than one. Each link updates the list immediately. In the panel,
+**Apply all filters** starts a fresh list. Closing the panel leaves your draft
 intact. **Revert edits** restores the applied choices.
 
 Try the [book catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
@@ -56,7 +69,7 @@ another requirement. Public tags have separate **Require** and **Exclude** contr
 Suppose you remember part of a title and want a long story about stargazing without
 warfare. Start in **Books**, choose **Book** and search for the words you remember.
 
-1. Open **Length & tags** or **Filters**, then **Enter exact counts**. Set the **Character count**
+1. Open **Length & tags** or **Filters**, then **Advanced filters**. Set the **Character count**
    minimum to `1000000` and the **Chapter count** minimum to `100`. You can also paste
    `100 万字` into the character field. Use **Word count** for a count in words.
 2. Under **Public tags**, select **Add tag**. Find the tag for stargazing and choose

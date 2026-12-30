@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentProps } from 'react';
+import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -88,7 +88,32 @@ export function SearchVisit() {
   );
 }
 
-type ResultsProps = {
+type CatalogueProps = {
+  request: SearchLoaderDeps;
+  readLocation(search: Record<string, unknown>): SearchLoaderDeps | undefined;
+  hrefForState(state: SearchLoaderDeps): string;
+  heading?: ReactNode;
+};
+
+/** A public type directory keeps its own address until the reader submits a keyword. */
+export function CatalogueResults(props: CatalogueProps) {
+  const location = useLocation();
+  const router = useRouter();
+  const composer = useSearchComposer();
+  const visit = router.state.location;
+  return (
+    <VisitResults
+      {...props}
+      locale={getLocale()}
+      pathname={location.pathname}
+      searchHref={location.publicHref}
+      isCurrent={() => router.state.location === visit}
+      onEditQuery={(range) => composer?.current?.editQuery(range)}
+    />
+  );
+}
+
+type ResultsProps = Partial<Pick<CatalogueProps, 'heading' | 'readLocation'>> & {
   request: SearchLoaderDeps;
   locale: string;
   pathname: string;
@@ -123,28 +148,32 @@ function VisitResults(props: ResultsProps) {
   const requiresReader = searchRequiresCurrentReader(request);
   return (
     <div data-search-page>
-      <div className="flex flex-wrap justify-end gap-x-4 text-sm text-primary">
-        <Exposure operation="subject.search_about">
-          <ShellPathLink
-            className="ui-touch-target underline"
-            path="/search/about"
-            href={'/' + locale + '/search/about'}
-          >
-            {m.search_about_title()}
-          </ShellPathLink>
-        </Exposure>
-        <Exposure operation="music.view">
-          <ShellPathLink className="ui-touch-target underline" path="/music" href={'/' + locale + '/music'}>
-            {m.open_music_title()}
-          </ShellPathLink>
-        </Exposure>
-      </div>
+      {!props.readLocation && (
+        <div className="flex flex-wrap justify-end gap-x-4 text-sm text-primary">
+          <Exposure operation="subject.search_about">
+            <ShellPathLink
+              className="ui-touch-target underline"
+              path="/search/about"
+              href={'/' + locale + '/search/about'}
+            >
+              {m.search_about_title()}
+            </ShellPathLink>
+          </Exposure>
+          <Exposure operation="music.view">
+            <ShellPathLink className="ui-touch-target underline" path="/music" href={'/' + locale + '/music'}>
+              {m.open_music_title()}
+            </ShellPathLink>
+          </Exposure>
+        </div>
+      )}
       {requiresReader && reader === null ? (
         <SearchResultsView
           query={request.query}
           data={{ ...searchUnavailablePage(request), recovery: { status: 'session' } }}
           locale={locale}
           session={null}
+          catalogueHost={!!props.readLocation}
+          heading={props.heading}
           searchHref={searchHref}
           hrefForState={hrefForState}
           isCurrent={isCurrent}
@@ -170,6 +199,7 @@ function LoadedVisitResults({
   locale,
   reader,
   session,
+  readLocation,
   ...presentation
 }: ResultsProps & {
   reader: string | undefined;
@@ -180,11 +210,13 @@ function LoadedVisitResults({
   const { data, readerOwner, retry, checkSpelling } = useSearchQuery(locale, request, reader, {
     pathname,
     standalone: true,
+    readLocation,
   });
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });
   return (
     <SearchResultsView
       {...presentation}
+      catalogueHost={!!readLocation}
       query={request.query}
       data={data}
       locale={locale}

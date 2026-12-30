@@ -39,6 +39,13 @@ and verify that the form submits the chosen ID.
 Use [Checkbox or RadioGroup](docs/controls.md#choice-controls) for visible options. Keep a server-rendered
 checkbox operable while scripts load with [NativeCheckbox](https://storybook.rezics.com/ui/?path=/story/forms-native-checkbox--comparison).
 
+### Catalogue filters
+
+Use [FilterPanel](src/components/filter-panel.tsx) for labelled groups of visible choices above results,
+beside a catalogue or inside a sheet. Each [placement](https://storybook.rezics.com/ui/?path=/story/forms-filter-panel--catalogue-sidebar)
+uses the same groups. Use FilterLink for a new result address and FilterOption for a local change.
+The caller owns selection, labels, admission, paging and the decision to apply a draft.
+
 ### Bounded values
 
 Use [Slider](docs/controls.md#bounded-values) to adjust a value such as zoom. Use [StarRating](docs/feedback.md#work-ratings)
