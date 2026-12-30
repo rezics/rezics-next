@@ -6,7 +6,8 @@ Subject when adding the studio’s external upload, a REZICS stream or a second 
 A Movie or Episode can host its own main feature. A separately named trailer has its own Subject.
 
 Write a one-sentence Summary and a formatted [Description](../catalogue/text.md) for the video.
-A separately selected About article opens on demand. Put a viewing guide for the entire sequence
+For a regular video, show the Summary next to **More**. Expand it to read the Description.
+A selected About post opens separately. Put a viewing guide for the entire sequence
 on the series or [curated playlist](../library/collection-editor.md#introduce-a-curated-collection).
 
 ## Choose the reference
