@@ -12,6 +12,7 @@ import type { SelectedRuntime } from './selected-runtime.ts';
 import type { WorkService } from './contract/index.ts';
 
 export type { WorkService } from './contract/index.ts';
+export { startPageService } from './polling.ts';
 
 export type WorkerAuthorization = Readonly<{ access: Access; readConsent: CurrentConsentReader }>;
 

@@ -4,6 +4,31 @@ import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { inspectWorkerHealth, publishWorkerHealth } from '../../src/composition/worker-health.ts';
 import { observeRelayHealth, registerRelayObservation } from '../../src/events/relay-health.ts';
+import { startPageService } from '../../src/work/registry.ts';
+
+test('shutdown waits for the outstanding native page and retires its observation', async () => {
+  const pool = new Pool();
+  const health = observeRelayHealth(pool);
+  const page = Promise.withResolvers<boolean>();
+  let calls = 0;
+  const service = startPageService(pool, { consumer: 'library_account_erasure', activeMs: 0, idleMs: 250 }, () => {
+    calls++;
+    return page.promise;
+  });
+  const stopping = service.stop();
+  try {
+    expect(health.snapshot(Date.now())[0]?.state).toBe('unknown');
+    page.resolve(true);
+    await stopping;
+    expect(calls).toBe(1);
+    expect(health.snapshot(Date.now())).toEqual([]);
+  } finally {
+    page.resolve(false);
+    await stopping;
+    health.close();
+    await pool.end();
+  }
+});
 
 test('a live polling process cannot cover a stalled relay or a stale peer executor', async () => {
   const main = new Pool();

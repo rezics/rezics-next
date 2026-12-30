@@ -41,6 +41,11 @@ counts. A null blocked count means the scan failed. Timestamps are Unix millisec
 raw errors are stored.
 The probe does no database work and exposes no network listener.
 
+Library and Commerce erasure workers report the last successful page poll, activity and failures.
+They share one scheduler implementation. Each worker still owns its durable retry date, evidence and
+acknowledgement. `idle` means no work was due at that poll. A future retry or outstanding obligation
+can still exist. A worker with no successful poll in 60 seconds cannot establish readiness.
+
 - `unknown` requires a usable first poll. A paused generation stays `paused` until resumed and reread.
 - `unavailable` means no new poll or confirmed progress for 60 seconds or three poll intervals, whichever
   is longer. Check executor health, connectivity and the failure class.

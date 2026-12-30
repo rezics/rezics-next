@@ -3,12 +3,13 @@ import type { Pool } from 'pg';
 type RelayFailure = 'scan' | 'priority' | 'dependency' | 'apply' | 'stopped';
 type Backlog = readonly { partition_no: number; oldest_pending_at: Date | string | null }[];
 
-const observations = new WeakMap<Pool, Set<RelayObservation>>();
+type Consumer = RelayObservation | PageObservation;
+const observations = new WeakMap<Pool, Set<Consumer>>();
 
 /** Only the owning worker enables observation. Each generation leaves with its scheduler. */
 export function observeRelayHealth(pool: Pool) {
   if (observations.has(pool)) throw new Error('Relay observation already installed');
-  const rows = new Set<RelayObservation>();
+  const rows = new Set<Consumer>();
   observations.set(pool, rows);
   return {
     snapshot: (now: number) => Array.from(rows, (row) => row.snapshot(now)),
@@ -17,6 +18,48 @@ export function observeRelayHealth(pool: Pool) {
       rows.clear();
     },
   };
+}
+
+// A durable page worker has no outbox checkpoint. Report actual settled polls
+// without manufacturing a watermark or inferring that an account was erased.
+export function registerPageObservation(pool: Pool, consumer: string) {
+  const rows = observations.get(pool);
+  if (!rows) return;
+  const observation = new PageObservation(consumer);
+  rows.add(observation);
+  return { observation, retire: () => rows.delete(observation) };
+}
+
+class PageObservation {
+  private polledAt: number | null = null;
+  private active = false;
+  private lastFailure: { at: number; kind: 'poll' } | null = null;
+  private failures = 0;
+
+  constructor(private readonly consumer: string) {}
+
+  settle(at: number, active: boolean) {
+    this.polledAt = at;
+    this.active = active;
+  }
+
+  failure(at: number) {
+    this.lastFailure = { at, kind: 'poll' };
+    this.failures++;
+  }
+
+  snapshot(now: number) {
+    const { consumer, polledAt, lastFailure, failures } = this;
+    const state =
+      polledAt === null || now < polledAt
+        ? 'unknown'
+        : now - polledAt >= 60_000
+          ? 'unavailable'
+          : this.active
+            ? 'working'
+            : 'idle';
+    return { consumer, state, polledAt, lastFailure, failures };
+  }
 }
 
 export function registerRelayObservation(pool: Pool, consumer: string, intervalMs: number, paused: boolean) {

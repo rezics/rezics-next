@@ -1,5 +1,5 @@
 import { routeOf } from '../route/route.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
 import claim from './erasure-claim.sql';
 import initialize from './erasure-progress.sql';
 import obligation from './erasure-obligation.sql';
@@ -47,27 +47,7 @@ export function registerCommerceErasureService(
     return true;
   }
 
-  context.addService(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let running: Promise<void>;
-    const poll = () => {
-      running = step()
-        .catch(() => {
-          console.error('commerce_erasure_retry');
-          return false;
-        })
-        .then((active) => {
-          if (!stopped) timer = setTimeout(poll, active ? 10 : 500);
-        });
-    };
-    poll();
-    return {
-      async stop() {
-        stopped = true;
-        if (timer) clearTimeout(timer);
-        await running;
-      },
-    };
-  });
+  context.addService(() =>
+    startPageService(context.pool, { consumer: 'commerce_erasure', activeMs: 10, idleMs: 500 }, step),
+  );
 }

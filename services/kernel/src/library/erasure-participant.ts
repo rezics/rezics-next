@@ -5,7 +5,7 @@ import { withConnection } from '../database/pool.ts';
 import type { NativeEffect } from '../events/effects.ts';
 import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
 import { partitionOf } from '../route/route.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
 import { acknowledgeErasure } from './access-port.ts';
 import { purgeAccountFactsPage } from './account-fact-purge.ts';
 import { requireRoute, workStepDeadline } from './collection-command-work.ts';
@@ -259,27 +259,7 @@ export function registerLibraryErasure(context: WorkContext): void {
   context.addNativeEffects([
     { name: 'library_account_erasure', types: [TOMBSTONED], delivery: 'native', admit: admitLibraryErasure },
   ]);
-  context.addService(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let running: Promise<void>;
-    const tick = () => {
-      running = advanceLibraryErasure(context)
-        .catch(() => {
-          console.error('Native Library erasure page failed. The due job remains eligible for recovery.');
-          return false;
-        })
-        .then((active) => {
-          if (!stopped) timer = setTimeout(tick, active ? 25 : 250);
-        });
-    };
-    tick();
-    return {
-      async stop() {
-        stopped = true;
-        if (timer) clearTimeout(timer);
-        await running;
-      },
-    };
-  });
+  context.addService(() =>
+    startPageService(context.pool, { consumer: 'library_account_erasure', activeMs: 25, idleMs: 250 }, () => advanceLibraryErasure(context)),
+  );
 }
