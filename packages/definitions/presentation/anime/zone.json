@@ -122,7 +122,7 @@
                   "type": "Text",
                   "props": {
                     "id": "intro",
-                    "text": "Animated films, including features and shorts."
+                    "text": "Feature films and shorts, including live action and animation."
                   }
                 },
                 {
@@ -275,7 +275,7 @@
                   "type": "Text",
                   "props": {
                     "id": "intro",
-                    "text": "Animated television series."
+                    "text": "TV and web series, including dramas, variety shows and animation."
                   }
                 },
                 {
