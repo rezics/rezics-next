@@ -234,7 +234,11 @@ async function deferSelectedJob(tx: CommandTransaction, jobId: string) {
 
 /** Each dispatch has a separate reservation. Callers can only settle the full charge. */
 export function dispatchIndependentHistoryWork(
-  reservationId: 'selected-history-admission' | 'semantic-link-history' | 'library-resource-history',
+  reservationId:
+    | 'selected-history-admission'
+    | 'semantic-link-history'
+    | 'library-resource-history'
+    | 'account-copy-history',
   remaining: WorkDimensions,
   deadline: number,
 ): () => void {
@@ -262,7 +266,9 @@ export async function withSelectedHistoryOriginal<T>(
   // below must commit before any capability can leave this producer.
   const settleAdmission = dispatchIndependentHistoryWork('selected-history-admission', allocation.total, deadline);
   settleAdmission();
-  // Released point discovery does not lease or authorize the selected native job.
+  // Lease only the scheduling point before attempting an account command. A fenced
+  // home rolls back even a no-effect command. Its retry must therefore survive in
+  // this independent transaction. The timestamp is never a grant or a successor.
   const candidate = await withConnection(deps.pool, async (tx) => {
     if (Date.now() >= deadline) throw new IdentityOriginalUnavailable('identity-history-original-expired');
     await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
@@ -270,14 +276,30 @@ export async function withSelectedHistoryOriginal<T>(
       await tx.query("SET LOCAL lock_timeout='200ms'");
       await tx.query(`SET LOCAL statement_timeout='${Math.max(1, deadline - Date.now())}ms'`);
       const selected = (
-        await tx.query<{ job_id: string; partition_no: number }>(
-          `SELECT job_id,partition_no FROM core.preference_history_job
-         WHERE phase IN ('scan','verify') AND next_run<=now() ORDER BY next_run,job_id LIMIT 1`,
+        await tx.query<{ job_id: string; partition_no: number; ticket: string }>(
+          `WITH head AS MATERIALIZED (
+             SELECT job_id FROM core.preference_history_job
+             WHERE phase IN ('scan','verify') AND next_run<=now()
+             ORDER BY next_run,job_id LIMIT 1
+           ), due AS MATERIALIZED (
+             SELECT j.job_id FROM core.preference_history_job j JOIN head USING(job_id)
+             FOR UPDATE OF j SKIP LOCKED
+           )
+           UPDATE core.preference_history_job j SET next_run=now()+interval '10 seconds'
+           FROM due WHERE j.job_id=due.job_id RETURNING j.job_id,j.partition_no,j.next_run::text AS ticket`,
         )
       ).rows[0];
+      const active =
+        selected &&
+        (
+          await tx.query(
+            "SELECT 1 FROM core.partition WHERE partition_no=$1 AND write_state='active' AND moved_to IS NULL FOR SHARE SKIP LOCKED",
+            [selected.partition_no],
+          )
+        ).rowCount === 1;
       await tx.query('COMMIT');
       if (Date.now() >= deadline) throw new IdentityOriginalUnavailable('identity-history-original-expired');
-      return selected;
+      return active ? selected : undefined;
     } catch (error) {
       await tx.query('ROLLBACK');
       throw error;
@@ -299,8 +321,8 @@ export async function withSelectedHistoryOriginal<T>(
         `SELECT job_id,partition_no,account_route,account_id,barrier_id,barrier_version,barrier_at,
         phase,deferred_original,scan_partition,verify_partition,scan_type,scan_locator,registry_digest,registry_generation::text
        FROM core.preference_history_job WHERE job_id=$1 AND partition_no=$2
-         AND phase IN ('scan','verify') AND next_run<=now() FOR UPDATE SKIP LOCKED`,
-        [candidate.job_id, candidate.partition_no],
+         AND phase IN ('scan','verify') AND next_run=$3::timestamptz AND next_run>now() FOR UPDATE SKIP LOCKED`,
+        [candidate.job_id, candidate.partition_no, candidate.ticket],
       )
     ).rows[0];
     if (!job) return null;

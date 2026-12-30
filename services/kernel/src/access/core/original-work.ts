@@ -90,7 +90,7 @@ export function admitOriginalWorkDeclaration(declaration: AccessWorkDeclaration 
 
 export const ORIGINAL_NATIVE_CONTROL = originalControlWork(3, 1, 8, 256);
 export const HISTORY_ORIGINAL_CONTROL = Object.freeze({
-  discovery: originalControlWork(1, 1, 1, 64, 1),
+  discovery: originalControlWork(4, 4, 2, 256, 2),
   native: ORIGINAL_NATIVE_CONTROL,
   registry: originalControlWork(1, 1, 1, 128, 1),
   select: originalControlWork(1, 1, 1, 2048, 1),
@@ -140,7 +140,9 @@ export const HISTORY_SELECTED_LOCAL_CONTROL = Object.freeze({
   emptySeal: sumOriginalControl(originalControlWork(2, 2, 1, 0), originalControlWork(12, 12, 4, 0)),
   nextHome: originalControlWork(1, 1, 1, 0),
   phaseChange: originalControlWork(1, 1, 1, 0),
-  verifyHome: originalControlWork(2, 2, 1, 4096, 1),
+  verifyHome: originalControlWork(3, 3, 1, 4096, 2),
+  // The domain capture, locked barrier, root and nine coverage/definition pairs.
+  verifyAggregate: originalControlWork(25, 25, 4, 8192, 25),
   verifyTransition: originalControlWork(1, 1, 1, 0),
   authProof: originalControlWork(1, 1, 1, 128, 1),
   pending: originalControlWork(1, 1, 1, 0),
