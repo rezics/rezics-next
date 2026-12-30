@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnonymousSessionContext } from '../../../session/query';
+import { sampleStream } from '../../support/video-stream';
 import { VideoView } from '../../../video/view';
 import { VideoReaderContext, type VideoReader } from '../../../video/sources';
 import type { Release } from '@rezics/definitions';
@@ -75,12 +76,14 @@ const concealed: Stmt = {
   ],
 };
 
-const timelineId = '0192f3a0-6c1e-7b2a-9d4e-000000000022';
+const stream = sampleStream(selectedVideo);
+const timelineId = stream.source.timelineId;
 const statementId = '0192f3a0-6c1e-7b2a-9d4e-000000000025';
 const secondStatement = '0192f3a0-6c1e-7b2a-9d4e-000000000026';
-type State = 'external' | 'mixed' | 'withheld' | 'unavailable' | 'empty' | 'retired' | 'replaced' | 'timed';
+type State = 'external' | 'mixed' | 'failed' | 'withheld' | 'unavailable' | 'empty' | 'retired' | 'replaced' | 'timed';
 function fixture(state: State): VideoReader {
   let reads = 0;
+  const hosted = state === 'mixed' || state === 'failed';
   return {
     async resolve({ reference, occurrence, use, spoilerLevel }) {
       if (state === 'unavailable') throw new Error('Simulated read failure');
@@ -103,9 +106,9 @@ function fixture(state: State): VideoReader {
                 {
                   statementId: state === 'replaced' && reads > 1 ? secondStatement : statementId,
                   url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
-                  timelineId,
+                  ...(state === 'timed' && { timelineId }),
                 },
-                ...(state === 'mixed'
+                ...(hosted
                   ? [
                       {
                         statementId: secondStatement,
@@ -117,30 +120,15 @@ function fixture(state: State): VideoReader {
                   : []),
               ],
         nextCursor: null,
-        sources:
-          state === 'mixed'
-            ? [
-                {
-                  subjectId: selectedVideo,
-                  featured: true,
-                  label: 'Festival cut',
-                  revision: 1,
-                  durationMs: 96000,
-                  publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
-                  timelineId,
-                  packageRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000023',
-                  tracks: [
-                    { id: 1, kind: 'video', height: 720, width: 1280 },
-                    { id: 2, kind: 'audio', language: 'en' },
-                    { id: 3, kind: 'subtitle', language: 'fr', captions: true },
-                  ],
-                },
-              ]
-            : [],
+        sources: hosted ? [stream.source] : [],
       };
     },
-    async begin() {
-      throw new Error('Simulated delivery failure');
+    async begin(input, options) {
+      if (state !== 'mixed') throw new Error('Simulated delivery failure');
+      return stream.begin(input, options);
+    },
+    async appearances() {
+      return { items: [], nextCursor: null };
     },
   };
 }
@@ -263,6 +251,17 @@ export const SingleVideo: Story = { args: { sparse: true } };
 
 export const MultipleSources: Story = {
   args: { sparse: true, state: 'mixed' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Play Apple’s public Bip Bop HLS test stream, switch quality, enable captions or jump to the second chapter.',
+      },
+    },
+  },
+};
+export const StreamFailure: Story = {
+  args: { sparse: true, state: 'failed' },
   parameters: {
     docs: { description: { story: 'The simulated stream fails on activation. No provider loads until selected.' } },
   },

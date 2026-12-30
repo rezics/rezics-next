@@ -201,6 +201,10 @@ function assertion(
   };
 }
 
+export function walkthroughVideo(subjectId: string) {
+  if (subjectId === walkthrough.id) return subjectRead(walkthrough, 'en').subject;
+}
+
 function subjectRead(target: Item, locale: string): SubjectRead {
   const rich = target.id === fieldnotes.id;
   const release = 'version' in target ? target : undefined;

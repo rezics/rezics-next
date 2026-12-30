@@ -188,7 +188,7 @@ The shelf shows a summary. These examples supply the Continue region with positi
 ### Video positions
 
 The [trailer](subjects.md#video-works-and-placements) has separate positions for different cuts.
-The playback pattern uses a slider for the player clock.
+Start the online test stream and resume at the saved time. Seeking leaves the private position unchanged until Save position.
 
 | Decision | Viewer | Story |
 | --- | --- | --- |

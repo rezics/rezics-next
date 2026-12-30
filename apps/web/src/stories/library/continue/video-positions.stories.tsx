@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { journal, scope, setSyncEnabled } from '@rezics/account-sync/core';
 import { encodeVideoPosition, videoPositionId, type VideoPosition } from '@rezics/operations/account-sync';
-import { useState } from 'react';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { VideoView } from '../../../video/view';
+import { VideoReaderContext } from '../../../video/sources';
+import { storyVideoReader, trailerStream } from '../../support/video-reader';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareSyncEntries } from '../../../kernel/fake/account-sync';
 import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
@@ -107,24 +110,39 @@ export const Conflict: Story = {
   render: directory,
 };
 
-function PlaybackClock() {
-  const [ms, setMs] = useState(17500);
-  return (
-    <div className="mx-auto grid max-w-2xl gap-3 p-4">
-      <h2 className="text-lg font-semibold">{trailer.title}</h2>
-      <label className="flex min-w-0 items-center gap-3 text-sm tabular-nums">
-        <input
-          type="range"
-          className="min-h-11 min-w-0 flex-1"
-          min="0"
-          max={trailer.durationMs}
-          step={1}
-          aria-label={trailer.title}
-          value={ms}
-          onChange={(event) => setMs(event.currentTarget.valueAsNumber)}
-        />
-        {videoTime(ms)}
-      </label>
+const { subjectId, timelineId, durationMs } = trailerStream.source;
+export const Playback: Story = {
+  name: 'Resume or save a different moment',
+  parameters: {
+    docs: {
+      description: {
+        story: 'Start Apple’s Bip Bop test stream. Resume at 00:42.137 or save the current time on this device.',
+      },
+    },
+  },
+  beforeEach: prepare([{ ...trailer, subjectId, timelineId, durationMs }]),
+  render: () => (
+    <PatternStory visitor="Signed In" accountId={viewer}>
+      <div className="mx-auto grid max-w-2xl gap-3 p-4">
+        <h2 className="text-lg font-semibold">{trailer.title}</h2>
+        <VideoReaderContext.Provider value={storyVideoReader}>
+          <VideoView
+            reference={{ subjectId, timelineId }}
+            context={PAGE_GLOBAL_CONTEXT}
+            title={trailer.title}
+            locale={getLocale()}
+            standaloneHref={'/' + getLocale() + '/subjects/' + subjectId}
+          />
+        </VideoReaderContext.Provider>
+      </div>
+    </PatternStory>
+  ),
+};
+
+export const StaleClear: Story = {
+  beforeEach: prepare([trailer]),
+  render: () => (
+    <PatternStory visitor="Signed In" accountId={viewer}>
       <VideoPositionControls
         target={{
           subjectId: trailer.subjectId,
@@ -133,33 +151,11 @@ function PlaybackClock() {
           durationTicks: trailer.durationMs,
         }}
         title={trailer.title}
-        position={() => ms / 1000}
-        seek={(seconds) => setMs(Math.round(seconds * 1000))}
+        position={() => null}
+        seek={() => {}}
       />
-    </div>
-  );
-}
-
-export const Playback: Story = {
-  name: 'Resume or save a different moment',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The slider simulates the verified player clock. Moving it leaves the private position unchanged until Save position.',
-      },
-    },
-  },
-  beforeEach: prepare([trailer]),
-  render: () => (
-    <PatternStory visitor="Signed In" accountId={viewer}>
-      <PlaybackClock />
     </PatternStory>
   ),
-};
-
-export const StaleClear: Story = {
-  ...Playback,
   name: 'Interaction · a later save arrives during confirmation',
   tags: ['!dev', 'interaction'],
   play: async ({ canvas, canvasElement }) => {

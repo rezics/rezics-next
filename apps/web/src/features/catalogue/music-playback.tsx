@@ -34,6 +34,8 @@ function publicAudio(recording: string) {
     return '/recordings/' + recording + '.' + format;
 }
 
+export const PublicAudioContext = createContext(publicAudio);
+
 type Playback = { queue: QueueEntry[]; play: (index: number) => void; locale: string };
 const PlaybackContext = createContext<Playback | null>(null);
 
@@ -123,6 +125,7 @@ function Player({
 }) {
   const o = { locale: locale as never };
   const dock = useDock();
+  const recordingUrl = useContext(PublicAudioContext);
   const [local, setLocal] = useState(new Map<string, File>());
   const [current, setCurrent] = useState<QueueEntry>();
   const [failed, setFailed] = useState(false);
@@ -132,7 +135,7 @@ function Player({
   const active = useRef<{ source: string; local: boolean } | undefined>(undefined);
   const recordings = [...new Map(tracks.map((track) => [track.recording, track])).values()];
   const queue = tracks.flatMap((track) => {
-    const file = local.get(track.recording) ?? publicAudio(track.recording);
+    const file = local.get(track.recording) ?? recordingUrl(track.recording);
     return file ? [{ ...track, audio: file }] : [];
   });
   const index = queue.findIndex((entry) => entry.occurrence === current?.occurrence);

@@ -2,14 +2,14 @@ import { isVideoReference, videoInterval } from '@rezics/document/snapshot';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { browserSessionOwner } from '../reader/lifetime/index';
 import { videoPostHref } from '../threads/thread-href';
-import { videoClient } from './client';
+import { VideoReaderContext, type VideoReader } from './sources';
 
 type Props = { subjectId: string; locale: string };
-type Page = Awaited<ReturnType<typeof videoClient.appearances>>;
+type Page = Awaited<ReturnType<VideoReader['appearances']>>;
 type Request = { cursor?: string };
 
 /** Mount only for a disclosed Global work. A changed reader must never see the last reader's links. */
@@ -26,6 +26,7 @@ export function VideoPostAppearances({ subjectId, locale }: Props) {
 
 function Appearances({ subjectId, locale }: Props) {
   const o = { locale: locale as never };
+  const client = useContext(VideoReaderContext);
   const heading = useId();
   const title = useRef<HTMLHeadingElement>(null);
   function changePage(next: Request) {
@@ -38,7 +39,7 @@ function Appearances({ subjectId, locale }: Props) {
   const page = response?.request === request ? response.result : undefined;
   useEffect(() => {
     const controller = new AbortController();
-    void videoClient.appearances({ subjectId, ...request }, { signal: controller.signal }).then(
+    void client.appearances({ subjectId, ...request }, { signal: controller.signal }).then(
       (result) => {
         if (!controller.signal.aborted) show({ request, result });
       },
@@ -47,7 +48,7 @@ function Appearances({ subjectId, locale }: Props) {
       },
     );
     return () => controller.abort();
-  }, [subjectId, request]);
+  }, [client, subjectId, request]);
   // Each continued read replaces the page. A filtered page can have no items and a valid next cursor.
   const rows =
     page && page !== 'error'

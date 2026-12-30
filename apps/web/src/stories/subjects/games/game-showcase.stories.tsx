@@ -823,7 +823,12 @@ export const Releases: Story = {
   name: 'All releases',
   args: { view: 'editions' },
 };
-export const VideoWork: Story = { args: { entry: 'trailer' } };
+export const VideoWork: Story = {
+  args: { entry: 'trailer' },
+  async play({ canvas }) {
+    await expect(await canvas.findByRole('button', { name: m.video_player_play() })).toBeVisible();
+  },
+};
 export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
 export const IndependentArtwork: Story = {
   name: 'Independent illustration and its component model',

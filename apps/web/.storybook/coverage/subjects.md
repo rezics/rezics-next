@@ -7,8 +7,11 @@ A pattern demonstrates only its own controls.
 
 ## Video works and placements
 
-Start on the work or on a gallery entry. Pattern stories simulate source decisions.
-The game story checks that expansion keeps the selected frame. Provider playback requires a separate visit.
+Start on the work or on a gallery entry. Storybook supplies the source list and playback grant.
+Play on REZICS loads a [text playlist](../media/video/play/storybook/master.m3u8) that selects three
+AVC renditions and stereo AAC from [Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/).
+The segments require network access. Captions and chapters are illustrative. Use Stream Failure to
+exercise recovery without a provider. The game story checks that expansion keeps the selected frame.
 
 | Decision | Viewer | Story |
 | --- | --- | --- |
@@ -18,10 +21,24 @@ The game story checks that expansion keeps the selected frame. Provider playback
 | Move from the first screenshot to the trailer with the keyboard. Select YouTube and expand the same frame. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#GalleryNavigation (interaction) |
 | Select the Fieldnotes walkthrough on Overview and check its address without embedding it. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#OverviewVideo (interaction) |
 | Follow the same walkthrough from Gallery and check the credit. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#GalleryVideoSelection |
-| Choose an external option after a simulated stream failure. | simulated viewer | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
+| Play a stream, change quality and seek by chapter. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
+| Choose an external option after a simulated stream failure. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#StreamFailure |
 | See that a withdrawn source no longer opens. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#RemovedBeforeOpening |
 | Check the new statement before opening a replacement link. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#ReplacedWatchStatement |
 | Inspect the checked link at eight seconds. The destination can continue beyond the excerpt. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#TimedWatchLink |
+
+## Audio playback
+
+Play or download to request CC0 [birdsong](https://freesound.org/people/myrinvp/sounds/423711/)
+or [waves](https://freesound.org/people/3bagbrew/sounds/59564/) from Freesound. The open music
+fixture repeats both recordings across a page boundary. A changed preview must pass the same
+byte count and digest checks as a published recording. Verify any replacement against its source
+before updating [the metadata](../../src/stories/support/audio-samples.ts).
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Play the first recording, loop a selection and skip to the second recording. | member | apps/web/src/music/open-music.stories.tsx#Listening |
+| Play an online sample or select a local file for Low Water. | anonymous | apps/web/src/stories/subjects/music/music-showcase.stories.tsx#Recording |
 
 ## Creative assets and software
 

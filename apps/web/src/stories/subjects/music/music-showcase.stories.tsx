@@ -15,20 +15,29 @@ import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
+import { PublicAudioContext } from '../../../features/catalogue/music-playback';
+import { audioSamples } from '../../support/audio-samples';
 import { PageStory } from '../../page';
+
+function previewAudio(id: string) {
+  if (id === musicSubjects.recording.id) return audioSamples[0].url;
+  if (id === musicSubjects.early.id) return audioSamples[1].url;
+}
 
 function MusicShowcase({ entry = 'album', member = false }: { entry?: keyof typeof musicSubjects; member?: boolean }) {
   const item = musicSubjects[entry];
   const path = subjectHref({ id: item.id, label: item.labels.en! }, getLocale());
   return (
-    <PageStory
-      path={path.href}
-      visitor={member ? 'Signed In' : 'Signed Out'}
-      {...(member ? { accountId: entry === 'songbook' ? catalogueContributor : accounts.accounts[0]!.id } : {})}
-      credentialMode={member ? 'session' : 'anonymous'}
-      audienceFixture="music"
-      ratingsFixture={entry === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-    />
+    <PublicAudioContext.Provider value={previewAudio}>
+      <PageStory
+        path={path.href}
+        visitor={member ? 'Signed In' : 'Signed Out'}
+        {...(member ? { accountId: entry === 'songbook' ? catalogueContributor : accounts.accounts[0]!.id } : {})}
+        credentialMode={member ? 'session' : 'anonymous'}
+        audienceFixture="music"
+        ratingsFixture={entry === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+      />
+    </PublicAudioContext.Provider>
   );
 }
 
@@ -41,7 +50,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'An invented live album, its editions, recordings and concert on the public Subject routes. All examples use the released catalogue vocabulary and synthetic responses.',
+          'An invented live album, its editions, recordings and concert on the public Subject routes. The two Low Water recordings use CC0 bird and wave previews from Freesound in place of the fictional performances.',
       },
     },
   },

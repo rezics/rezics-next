@@ -36,7 +36,7 @@ export type ViewProps = {
   | { occurrence?: never; post?: VideoPostOccurrence | undefined }
 );
 
-export type VideoReader = Pick<VideoClient, 'resolve' | 'begin'>;
+export type VideoReader = Pick<VideoClient, 'resolve' | 'begin' | 'appearances'>;
 export const VideoReaderContext = createContext<VideoReader>(videoClient);
 
 export function playbackTarget({

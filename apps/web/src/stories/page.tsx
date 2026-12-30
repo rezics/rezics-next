@@ -1,5 +1,7 @@
 import { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
 import { checkoutCurrentVisit } from '../session/index';
+import { VideoReaderContext } from '../video/sources';
+import { storyVideoReader } from './support/video-reader';
 import { WorkAudienceProvider, workAudienceFixtures } from './support/work-audience-fixture';
 import { StorySavedResources } from './support/story-saved-resources';
 import { SettingsAccounts } from '../routes/-settings-accounts';
@@ -334,7 +336,9 @@ export function PageStory({
           <WorkAudienceProvider value={audienceFixture && workAudienceFixtures[audienceFixture]}>
             {!retiringDocument && (
               <LocaleProvider locale={getLocale()}>
-                <RouterProvider router={visit.router} />
+                <VideoReaderContext.Provider value={storyVideoReader}>
+                  <RouterProvider router={visit.router} />
+                </VideoReaderContext.Provider>
               </LocaleProvider>
             )}
           </WorkAudienceProvider>
