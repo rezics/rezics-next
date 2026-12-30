@@ -16,8 +16,7 @@ import {
   hasSubjectNameOrder,
   readCalendarPhysicalIndexUuid,
   readDiscoveryPhysicalIdentity,
-  readSubjectSortFormat,
-  SUBJECT_SORT_FORMAT,
+  readSubjectSortAllocation,
   subjectAlias,
   subjectGenerations,
   subjectIndexName,
@@ -36,6 +35,8 @@ import { readSingleTypePublication } from './type-collection-rank.ts';
 
 type Window = Readonly<{
   rows: readonly Readonly<{ id: string; key: ScopeNameSortTuple }>[];
+  /** Private, independently anchored successor. The Zone must authorize it before issuing Next. */
+  lookahead?: string;
   basis: string;
   confirm(allowance: WorkAllowance): Promise<WorkReceipt>;
 }>;
@@ -107,9 +108,8 @@ function phase(allowance: WorkAllowance, engine: OpenSearch, deadline: number) {
   return { search, charge, run, receipt: () => work.receipt() };
 }
 
-/** A complete, bounded public Book population, before the Zone applies its own
- * pinned predicate and reader authority. A Collection rank only proves the set.
- * Only the actual exhausted NAME query supplies order and keys. */
+/** A complete public Book population, or the next NAME range of an Edition type
+ * covered by the saved union. The actual engine order must match the publication. */
 export async function readZoneBookWindow(
   runtime: BoundScopeRuntime,
   options: LeafOptions,
@@ -117,13 +117,16 @@ export async function readZoneBookWindow(
   pageSize: number,
   allowance: WorkAllowance,
   type: 'schema:Book' | 'bf:Instance' = 'schema:Book',
+  after: ScopeNameSortTuple | null = null,
 ): Promise<CompleteBookWindow> {
   const { pool, client, prefix, source } = runtime;
   const { deadline } = options;
   const start = phase(allowance, client, deadline);
+  const editions = type === 'bf:Instance';
   const anchors = source.readBookAnchorsOnSnapshot?.bind(source);
   if (
     (type !== 'schema:Book' && type !== 'bf:Instance') ||
+    (after && !editions) ||
     !runtime.publicFilters ||
     !anchors ||
     !options.actor ||
@@ -136,15 +139,15 @@ export async function readZoneBookWindow(
   )
     return { work: start.receipt() };
 
-  // A render page is not the proof limit. START pays for the rank,
-  // Subject anchors and NAME hits. FINAL rereads the rank and anchors.
-  // Keep both phases in this slot, including the actual NAME lookahead.
-  const proofLimit = Math.min(
-    32,
-    type === 'bf:Instance' ? pageSize : 2 * pageSize,
-    Math.floor(allowance.remaining.candidateKeys / 5),
-  );
+  // Works must exhaust the type before applying a predicate. Editions seek the
+  // same ordered range at START and FINAL. Each phase proves P + 1 rank keys
+  // and anchors. The engine supplies P display tuples and, when affordable,
+  // a second observation of the rank's independently authorized lookahead.
+  const keys = allowance.remaining.candidateKeys;
+  const proofLimit = Math.min(32, editions ? pageSize : 2 * pageSize, Math.floor(keys / 5));
   if (proofLimit < 1) return { work: start.receipt() };
+  // Outside the configured TypeList bounds a smaller, exhausted set may still fit.
+  const canWitnessNext = editions && pageSize + 1 <= 32 && keys >= 5 * pageSize + 4;
   const result = await start.run(async (): Promise<Window | undefined> => {
     if (!runtime.publicFilters?.().publication) return;
     const { active } = await subjectGenerations(start.search, prefix);
@@ -157,10 +160,18 @@ export async function readZoneBookWindow(
 
     const snapshot = (meter: ReturnType<typeof phase>) =>
       withBoundedReadOnlyTransaction(pool, deadline, async (db) => {
-        const rank = await readSingleTypePublication(db, target, incarnation, consumer, type, proofLimit);
+        const rank = await readSingleTypePublication(
+          db,
+          target,
+          incarnation,
+          consumer,
+          type,
+          proofLimit,
+          editions ? after : undefined,
+        );
         if (!rank) return;
         meter.charge({ candidateKeys: rank.examined });
-        if (!rank.exhausted || rank.cut.release !== releaseDigest) return;
+        if (!rank.hits || (!rank.exhausted && !canWitnessNext) || rank.cut.release !== releaseDigest) return;
         const published = new Map(rank.hits.map((hit) => [hit.id, hit]));
         if (published.size !== rank.hits.length) return unavailable();
         // Stable input only for native evidence, never used as the output order.
@@ -204,7 +215,10 @@ export async function readZoneBookWindow(
         const basis = createHash('sha256')
           .update(JSON.stringify([rank.cut, identity.basis, evidence]))
           .digest('hex');
-        return { basis, published, ids };
+        // Only the immutable publication coordinates span ranges. The exact
+        // identities and keys are fresh, request-local evidence on every visit.
+        const publication = createHash('sha256').update(JSON.stringify(rank.cut)).digest('hex');
+        return { basis, publication, published, ids, ordered: rank.hits };
       });
 
     const opening = await withBoundedIndependentReads(pool, deadline, async () => {
@@ -234,26 +248,31 @@ export async function readZoneBookWindow(
     });
     if (!opening) return;
     if (!(await hasSubjectNameOrder(start.search, prefix, active))) return;
-    if ((await readSubjectSortFormat(start.search, prefix, active)) !== SUBJECT_SORT_FORMAT) return unavailable();
+    // Check the full sort admission on the same UUID as the ranked publication.
+    if ((await readSubjectSortAllocation(start.search, prefix, active)) !== incarnation) return unavailable();
+    const lookahead = editions ? opening.ordered[pageSize]?.id : undefined;
+    const size = lookahead ? Math.min(pageSize + 1, keys - 4 * opening.ids.length) : proofLimit + 1;
     // The first visitor may reach Books before any text search installs the hit template.
     // Share the service's installation state and charge cold installation to this slot.
     const response = await runtime.runIndexRequest(start.search, () =>
       searchSubjectHits(start.search, prefix, {
         generation: active,
         sort: 'name',
-        size: proofLimit + 1,
+        size,
+        ...(after ? { after } : {}),
         filter: filter.query,
       }),
     );
     const { hits } = response;
     start.charge({ candidateKeys: hits.length, nativeRows: hits.length });
-    if (response.generation !== active || hits.length !== opening.published.size) return unavailable();
+    if (response.generation !== active || hits.length !== Math.min(size, opening.published.size)) return unavailable();
     const rows = hits.map((hit, index) => {
       const expected = opening.published.get(hit.id);
       validateScopeOrderedHit('name', hit, target);
       const name = hit.sort[0];
       if (
         !expected ||
+        (editions && opening.ordered[index]?.id !== hit.id) ||
         (name !== null && typeof name !== 'string') ||
         expected.partition !== hit.partition ||
         expected.securityRevision !== hit.securityRevision ||
@@ -265,8 +284,9 @@ export async function readZoneBookWindow(
     });
     let closed = false;
     return {
-      rows: Object.freeze(rows),
-      basis: opening.basis,
+      rows: Object.freeze(lookahead ? rows.slice(0, pageSize) : rows),
+      ...(lookahead ? { lookahead } : {}),
+      basis: editions ? opening.publication : opening.basis,
       async confirm(remaining) {
         const final = phase(remaining, client, deadline);
         await final.run(async () => {

@@ -56,6 +56,14 @@ menu. Its UUID traversal cannot reorder the list. Retained pages bind to the key
 must obtain fresh observations. Larger catalogues continue through native streaming. A reservation that
 cannot cover the next operation yields readiness without a partial document.
 
+For an exact Edition list, expand the saved union under its pinned release. A disjunct covering
+all Editions and no mounts permits a [published NAME range](../../../../docs/capabilities/catalogue/book-discovery-queries.md#capacity-and-maintenance).
+The ordered stream exposes only the page's IDs. Its extra key must pass the same summary,
+Access and final checks before the page can issue Next. The private position keeps the last
+displayed tuple as the next opening. Store the previous opening separately for replay, so a
+reader can reopen a middle page without consuming its successor. A changed publication or
+identity generation invalidates the old continuation.
+
 A Work range or direct literary form needs the ordered Scope reader. The catalogue point
 observation can prove type and exact classifications only. Send the entire selected predicate
 through the same saved union and each authorized mount. Multiple character ranges cost one
@@ -64,7 +72,7 @@ list still supplies the menu. A streaming result supplies no exact Hero total.
 
 After final confirmation, the [configured Hero list](../../../../docs/capabilities/zones/reading.md#hero-statistics) can carry `zoneStatistic: { count, relation: 'exact' }`.
 Books count the whole authorized selection across the complete NAME population, even when only a preview
-is displayed. Editions require a saved disjunct covering the type, an exhausted rank and a current canonical
+is displayed. Editions require a saved disjunct covering the type, an exhausted first range and a current canonical
 summary for every original. Each response obtains fresh proof. Streaming unions, page lengths and retained
 positions provide no total. An exact zero requires the same complete observation as a positive count.
 

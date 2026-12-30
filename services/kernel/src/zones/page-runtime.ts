@@ -70,7 +70,12 @@ import {
   validateBookSelections,
   type PreparedBookClassifications,
 } from './book-classification.ts';
-import { cataloguePoint, prepareCompleteBookWindow, prepareCompleteEditionWindow } from './complete-book-window.ts';
+import {
+  cataloguePoint,
+  coversEditionList,
+  prepareCompleteBookWindow,
+  prepareCompleteEditionWindow,
+} from './complete-book-window.ts';
 import { readBookEditorial } from './book-editorial.ts';
 import type { ZoneBookContentPort } from './book-content-port.ts';
 import { readZoneBookOrder } from './book-orders.ts';
@@ -480,6 +485,18 @@ async function composeZonePage(
     route !== null &&
     plan !== null &&
     Object.values(plan.reads).filter((read) => read.kind === 'search' || read.kind === 'members').length === 1;
+  const boundDocument =
+    catalogue ||
+    asset ||
+    (plan &&
+      Object.values(plan.reads).some(
+        (read) =>
+          read.kind === 'search' &&
+          !read.body.geo &&
+          read.body.sort === 'name' &&
+          coversEditionList(selected.sources, parseFilter(read.body.filter)),
+      ));
+  const boundList = (key: string) => catalogue || asset || editions.has(key);
   const preparation = await zonePageWork(dependencies, {
     id: input.id,
     actor: input.actor,
@@ -490,9 +507,9 @@ async function composeZonePage(
     basis: zoneDigest({
       sources: selected.sources,
       profile: active.digest,
-      ...(catalogue || asset ? { document } : {}),
+      ...(boundDocument ? { document } : {}),
     }),
-    ...(catalogue || asset ? { unusable: 'stale' } : {}),
+    ...(boundDocument ? { unusable: 'stale' } : {}),
     ...(cursor ? { cursor } : {}),
   });
   const opening = asset
@@ -603,7 +620,7 @@ async function composeZonePage(
       });
     }
     if (
-      !catalogue &&
+      !isCatalogue &&
       descriptor.kind === 'search' &&
       descriptor.body.geo === undefined &&
       descriptor.body.sort === 'name'
@@ -612,6 +629,7 @@ async function composeZonePage(
         ...base,
         pageSize: readCost(descriptor),
         filter: parseFilter(descriptor.body.filter),
+        after: (preparation.replay?.position ?? position.reads[key])?.editionAfter,
       });
       if (edition) editions.set(key, edition);
     }
@@ -631,7 +649,7 @@ async function composeZonePage(
       continue;
     }
     const membership = preparedMembership;
-    if ((catalogue || asset) && descriptor.kind === 'search') {
+    if (boundList(key) && descriptor.kind === 'search') {
       // Collection-backed search may use the current definition. Never mix it with the Zone's pinned release.
       for (const { basis } of membership.streams)
         if (
@@ -645,12 +663,12 @@ async function composeZonePage(
     if (preparation.replay) {
       const replay = preparation.replay;
       if (replay.key !== key || replay.position.basis !== membership.basis)
-        return catalogue || asset ? zoneCursorFailure('stale') : zoneUnavailable();
+        return boundList(key) ? zoneCursorFailure('stale') : zoneUnavailable();
       prepared.push({ key, membership, position: replay.position, kind: descriptor.kind });
       continue;
     }
     const saved = position.reads[key];
-    if ((catalogue || asset) && saved && saved.basis !== membership.basis) return zoneCursorFailure('stale');
+    if (boundList(key) && saved && saved.basis !== membership.basis) return zoneCursorFailure('stale');
     const before = saved?.basis === membership.basis ? saved : initialUnionPosition(membership.basis);
     const step = await advanceZoneUnion(
       membership,
@@ -740,14 +758,19 @@ async function composeZonePage(
     if (await revalidateZoneUnion(read.membership, read.position)) return true;
     // Only a native negative removes a row. A pending seek can also change the digest.
     if (preparation.replay) {
-      if ((catalogue || asset) && read.position.rows.length < count) return zoneCursorFailure('stale');
+      if (boundList(read.key) && read.position.rows.length < count) return zoneCursorFailure('stale');
       return zoneUnavailable();
     }
     if (zoneDigest(read.position) === prior) return zoneUnavailable();
     return false;
   };
-  // One native summaries batch over actual selected canonical IDs. It is not a Search page surrogate.
-  const ids = [...new Set(prepared.flatMap((read) => read.position.rows.map((row) => row.id)))];
+  // The positive successor of each Edition range also needs reader authority.
+  // Even 16 distinct lists add at most 16 keys to the shared 128-slot batch.
+  const ids = [
+    ...new Set(
+      prepared.flatMap((read) => editions.get(read.key)?.witnesses ?? read.position.rows.map((row) => row.id)),
+    ),
+  ];
   const summaryDependencies = { ...dependencies, actor: input.actor, deadline: input.deadline };
   const display = languages ? { languages } : {};
   const observation = editions.size
@@ -760,12 +783,12 @@ async function composeZonePage(
     const edition = editions.get(read.key);
     if (
       edition &&
-      (!read.position.exhausted ||
+      (read.position.exhausted !== edition.exhausted ||
         !isDeepStrictEqual(
           read.position.rows.map((row) => row.id),
           edition.ids,
         ) ||
-        edition.ids.some((id) => {
+        edition.witnesses.some((id) => {
           const summary = summaries.get(id);
           return summary?.id !== id || summary.type !== 'bf:Instance';
         }))
@@ -1020,7 +1043,7 @@ async function composeZonePage(
     components.push(...observation.components);
     // Each Edition key matched its canonical, readable summary and passed final currentness.
     const edition = statisticKey && editions.get(statisticKey);
-    if (edition) exactCount = edition.ids.length;
+    if (edition) exactCount = edition.count;
   }
   // The unfiltered menu has witnesses outside the selected rows. Verify them after all other page reads.
   if (classificationScan) {
@@ -1042,6 +1065,11 @@ async function composeZonePage(
     for (const read of prepared)
       if (!read.position.exhausted) {
         const cursor = following.reads[read.key]!;
+        const edition = editions.get(read.key);
+        if (edition) {
+          if (!edition.last || !isDeepStrictEqual(cursor.after, edition.last)) return zoneUnavailable();
+          cursor.editionAfter = edition.last;
+        }
         cursor.rows = [];
       }
   }

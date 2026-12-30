@@ -4,6 +4,7 @@ import { admitFilter, FilterError, parseFilter, walkFilter, type FilterDocument 
 import { verifiedBaseReleaseBody } from '../semantic/definition-release-read.ts';
 import { readCompleteBookWindow } from '../search/service-scope.ts';
 import { evaluateZoneCatalogue } from '../search/zone-catalogue-membership.ts';
+import type { ZoneReplayPosition } from './union.ts';
 import {
   bookListScopeFilter,
   compareZoneKeys,
@@ -63,8 +64,14 @@ export function cataloguePoint(
 }
 
 // These locators live for this request only. A retained page still needs the same
-// complete population, the predicate proof and fresh authority on final use.
-function windowMembership(input: Base, basis: string, order: 'name' | 'id', rows: ZoneCandidate[]): ZoneMembership {
+// published set or range, the predicate proof and fresh authority on final use.
+function windowMembership(
+  input: Base,
+  basis: string,
+  order: 'name' | 'id',
+  rows: ZoneCandidate[],
+  exhausted = true,
+): ZoneMembership {
   const admitted = new Set(rows.map(({ id }) => id));
   const member = async (id: string): Promise<ZoneVerdict> =>
     admitted.has(id) ? { value: true, source: 0 } : { value: false };
@@ -74,7 +81,11 @@ function windowMembership(input: Base, basis: string, order: 'name' | 'id', rows
     async prefix(after, quota) {
       const remaining = after ? rows.filter(({ key }) => compareZoneKeys(order, key, after) > 0) : rows;
       const page = remaining.slice(0, quota);
-      return { rows: page, covered: page.at(-1)?.key ?? after, exhausted: page.length === remaining.length };
+      return {
+        rows: page,
+        covered: page.at(-1)?.key ?? after,
+        exhausted: exhausted && page.length === remaining.length,
+      };
     },
   };
   return { streams: [stream], basis, order, prefixAvailable: () => true, contains: member };
@@ -222,11 +233,11 @@ export function coversEditionList(sources: Base['sources'], filter: FilterDocume
   }
 }
 
-/** One exhausted NAME page only. Every original must be hydrated, individually
- * authorized and revalidated by the page's own Subject summary observation. */
+/** A NAME range plus one undisclosed successor. The page's summary observation
+ * must authorize and revalidate every original, including the positive lookahead. */
 export async function prepareCompleteEditionWindow(
   dependencies: ZoneSourceDependencies,
-  input: Base & { pageSize: number; filter: FilterDocument },
+  input: Base & { pageSize: number; filter: FilterDocument; after: ZoneReplayPosition['editionAfter'] },
 ) {
   const { search, access, routeKey } = dependencies;
   const { sources, work, actor, at, deadline, pageSize, filter } = input;
@@ -239,16 +250,24 @@ export async function prepareCompleteEditionWindow(
       pageSize,
       allowance,
       'bf:Instance',
+      input.after,
     ),
   );
   if (!('rows' in window)) return;
   work.orderedCost(1);
   const ids = window.rows.map(({ id }) => id);
-  if (ids.length > pageSize || new Set(ids).size !== ids.length) return zoneUnavailable();
+  const exhausted = window.lookahead === undefined;
+  const witnesses = window.lookahead ? [...ids, window.lookahead] : ids;
+  if (ids.length > pageSize || (!exhausted && ids.length !== pageSize) || new Set(witnesses).size !== witnesses.length)
+    return zoneUnavailable();
   const rows = window.rows.map(({ id, key }) => ({ id, key, source: 0 }));
   return {
-    list: windowMembership(input, zoneDigest({ sources, filter, window: window.basis, ids }), 'name', rows),
+    list: windowMembership(input, zoneDigest({ sources, filter, publication: window.basis }), 'name', rows, exhausted),
     ids,
+    witnesses,
+    exhausted,
+    count: !input.after && exhausted ? ids.length : undefined,
+    last: window.rows.at(-1)?.key,
     async confirm() {
       await work.run(async (allowance) => ({ work: await window.confirm(allowance) }));
     },

@@ -5217,6 +5217,8 @@ CREATE INDEX type_collection_rank_dirty_target ON search.type_collection_rank_di
 
 CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key (partition_no, physical_target, incarnation, subject_type, count_key, name_key, subject) INCLUDE (security_revision);
 
+CREATE INDEX type_edition_name_page ON search.type_collection_rank_key (partition_no, physical_target, incarnation, name_key, subject) INCLUDE (security_revision, count_key) WHERE subject_type='bf:Instance';
+
 -- Initial state
 INSERT INTO search.book_rank_admission (erasure_revision) VALUES (0);
 INSERT INTO search.freshness_home (partition_no) SELECT generate_series(0, 4095);
