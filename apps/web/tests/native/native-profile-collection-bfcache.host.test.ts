@@ -31,17 +31,20 @@ type ProfileRead = {
   kind: 'document' | 'profile server function';
   path: string;
   status: number | null;
+  noStore: boolean;
   state: 'pending' | 'finished' | 'failed';
 };
 type ReturnEvidence = Awaited<ReturnType<typeof observeProfileCollectionBack>> & { reads: ProfileRead[] };
+type NoStoreResponses = { fetch: number; xhr: number };
 type Admission = {
   document: 'overview' | 'named' | 'collection';
   compiledEntry: boolean;
   viteClientRequested: boolean;
   webSocketsSoFar: number;
   noStore: boolean;
-  noStoreResponses?: { fetch: number; xhr: number };
+  noStoreResponses?: NoStoreResponses;
   localeCookiePresent: boolean;
+  persistentLocaleMatches: boolean;
   localeExpiryAdvanced: boolean;
   otherCookies: number;
 };
@@ -58,17 +61,47 @@ type Evidence = {
   directReopen?: { status: number | null; path: string };
 };
 
+function hasNoStore(header: string | undefined) {
+  return header?.split(',').some((directive) => directive.trim().toLowerCase() === 'no-store') ?? false;
+}
+
+function missingPolicyControl(evidence: Evidence) {
+  for (const document of ['overview', 'named', 'collection'] as const) {
+    const admission = evidence.admissions.find((entry) => entry.document === document);
+    if (!admission?.persistentLocaleMatches) return `${document} lacks the persistent locale for its address`;
+    if (document !== 'overview' && !admission.localeExpiryAdvanced) return `${document} lacks locale renewal`;
+    if (document === 'collection') continue;
+    if (!admission.noStore) return `${document} lacks a no-store document`;
+    const counts = admission.noStoreResponses;
+    if (!counts || counts.fetch + counts.xhr === 0) return `${document} lacks a no-store server function response`;
+    const refreshed = evidence[document]?.reads.some(
+      (read) =>
+        read.kind === 'profile server function' && read.state === 'finished' && read.status === 200 && read.noStore,
+    );
+    if (!refreshed) return `${document} lacks a completed no-store Profile read on return`;
+  }
+  return undefined;
+}
+
 function observeAdmissions(page: Page, admissions: Admission[]) {
   let webSocketsSoFar = 0;
   let viteClientRequested = false;
   let previousExpiry: number | undefined;
+  let nextVisitAt = 0;
   // Associate each Fetch/XHR with its initiating Profile even when it finishes after departure.
-  const requests = new WeakMap<Request, NonNullable<Admission['noStoreResponses']>>();
-  let tracking: Admission['noStoreResponses'];
+  const requests = new WeakMap<Request, NoStoreResponses>();
+  let tracking: { profile: URL; counts: NoStoreResponses } | undefined;
   page.on('websocket', () => webSocketsSoFar++);
   page.on('request', (request) => {
-    if (tracking && (request.resourceType() === 'fetch' || request.resourceType() === 'xhr'))
-      requests.set(request, tracking);
+    if (
+      tracking &&
+      page.url() === tracking.profile.href &&
+      (request.resourceType() === 'fetch' || request.resourceType() === 'xhr')
+    ) {
+      const url = new URL(request.url());
+      if (url.origin === tracking.profile.origin && url.pathname.startsWith('/_serverFn/'))
+        requests.set(request, tracking.counts);
+    }
     if (request.resourceType() === 'script' && new URL(request.url()).pathname === '/@vite/client')
       viteClientRequested = true;
   });
@@ -76,15 +109,15 @@ function observeAdmissions(page: Page, admissions: Admission[]) {
     const request = response.request();
     const counts = requests.get(request);
     const type = request.resourceType();
-    if (
-      counts &&
-      (type === 'fetch' || type === 'xhr') &&
-      /\bno-store\b/iu.test(response.headers()['cache-control'] ?? '')
-    )
+    if (counts && (type === 'fetch' || type === 'xhr') && hasNoStore(response.headers()['cache-control']))
       counts[type]++;
   });
   return async (document: Admission['document'], href: string) => {
-    tracking = document === 'collection' ? undefined : { fetch: 0, xhr: 0 };
+    // A same-value Max-Age renewal can share the previous expiry at whole-second precision.
+    const remaining = nextVisitAt - performance.now();
+    if (remaining > 0) await Bun.sleep(Math.ceil(remaining));
+    const address = new URL(href);
+    tracking = document === 'collection' ? undefined : { profile: address, counts: { fetch: 0, xhr: 0 } };
     const response = await settledPage(page, href);
     expect(response?.status()).toBe(200);
     const compiledEntry = /<script\b[^>]*\ssrc="\/assets\/index-[\w-]+\.js"/u.test((await response?.text()) ?? '');
@@ -95,13 +128,15 @@ function observeAdmissions(page: Page, admissions: Admission[]) {
       compiledEntry,
       viteClientRequested,
       webSocketsSoFar,
-      noStore: /\bno-store\b/iu.test(response?.headers()['cache-control'] ?? ''),
-      ...(tracking && { noStoreResponses: tracking }),
+      noStore: hasNoStore(response?.headers()['cache-control']),
+      ...(tracking && { noStoreResponses: tracking.counts }),
       localeCookiePresent: !!locale,
+      persistentLocaleMatches: !!locale && locale.expires > 0 && locale.value === address.pathname.split('/')[1],
       localeExpiryAdvanced: previousExpiry !== undefined && !!locale && locale.expires > previousExpiry,
       otherCookies: cookies.length - Number(!!locale),
     });
     previousExpiry = locale?.expires;
+    nextVisitAt = performance.now() + 1_000;
     expect(compiledEntry, 'The document names the compiled hydration entry').toBe(true);
     expect(viteClientRequested, 'The observer must not load the Vite HMR client').toBe(false);
   };
@@ -122,12 +157,15 @@ function observeProfileReads(page: Page, profile: URL, handle: string) {
         kind: document ? 'document' : 'profile server function',
         path: url.pathname,
         status: null,
+        noStore: false,
         state: 'pending',
       });
   });
   page.on('response', (response) => {
     const read = reads.get(response.request());
-    if (read) read.status = response.status();
+    if (!read) return;
+    read.status = response.status();
+    read.noStore = hasNoStore(response.headers()['cache-control']);
   });
   page.on('requestfinished', (request) => {
     const read = reads.get(request);
@@ -301,6 +339,11 @@ nativeTest(caseName, 660_000, async () => {
           throw new Error(
             'BFCache control missing: both original Profile documents require a confirmed rendered return',
           );
+        }
+        const missing = missingPolicyControl(evidence);
+        if (missing) {
+          evidence.status = 'INCONCLUSIVE';
+          throw new Error(`BFCache control missing: ${missing}`);
         }
       } finally {
         await auth.stop();
