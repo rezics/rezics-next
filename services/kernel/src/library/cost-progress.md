@@ -103,6 +103,18 @@ moves an indexed Post reference and verifies owner isolation and replay.
   probes and up to two index keys reclaimed with the generation. Existing Everything capture, owner
   bootstrap and release loading remain separate costs. These bounds assume matching index access.
 
+## Split Main admission
+
+On a configured split pool, each [disclosure check](../command/main-stage.ts) adds one local actor
+lock probe and one deadline-bound private call. The issuer probes one actor, at most two homes,
+one Global opening and two exact grant and denial keys. The direct session and checkpoint paths
+check before and after reading or writing. A fresh command adds one exclusive actor probe and a
+bounded check of at most 256 prepared slots, one delivery marker, preparation, one private decision
+and settlement. The decision addresses one home and attempt. These fixed costs are independent of
+library size, prior revisions and prior decisions. Reconciliation uses one reverse key per delivery
+sweep, one forward seek per step and the same slot limit for prepared transactions.
+[Recovery](../../../platform/README.md#storage-and-recovery-prerequisites) never replays the domain body.
+
 ## Session start
 
 An empty preview can become stale when another reader session starts before import confirmation.

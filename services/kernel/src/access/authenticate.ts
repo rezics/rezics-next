@@ -1,4 +1,6 @@
 export { readNativeAccessTime } from './native-time.ts';
+import { mainAuthority, verifyMainActor } from '../command/main-protocol.ts';
+import { assertMainReadable } from '../command/main-stage.ts';
 import { within, remaining } from './deadline.ts';
 export { deadlineClient, within } from './deadline.ts';
 import {
@@ -511,10 +513,12 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       if (Object.hasOwn(payload, 'requested_by')) {
         const request = typeof payload.requested_by === 'string' ? requestedByPattern.exec(payload.requested_by) : null;
         if (!request || request[0] !== payload.requested_by) throw invalid();
-        const assignment = await readAuthenticationIdentity(context, (client) =>
-          readAssignment(client, payload.requested_by as string, accountId, clock, context.work),
-        );
-        if (assignment.kind !== 'resolved') throw invalid();
+        if (!mainAuthority(context.pool)) {
+          const assignment = await readAuthenticationIdentity(context, (client) =>
+            readAssignment(client, payload.requested_by as string, accountId, clock, context.work),
+          );
+          if (assignment.kind !== 'resolved') throw invalid();
+        }
         requestedBy = payload.requested_by as string;
       }
       const expires = payload.exp! * 1000;
@@ -545,6 +549,11 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
         requestedBy,
         authnEpoch: payload.authn_epoch as number,
       });
+      const authority = mainAuthority(context.pool);
+      if (authority) {
+        await verifyMainActor(authority, actor, account.minimumAuthnEpoch, expires, context.deadline);
+        await assertMainReadable(context.pool, accountId, context.deadline);
+      }
       identities.set(actor, {
         account: Object.freeze(account),
         pool: context.pool,
@@ -652,6 +661,11 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
         );
         remaining(deadline);
         authoritativeTimeValue(time);
+        const authority = mainAuthority(context.pool);
+        if (authority && current) {
+          await verifyMainActor(authority, actor, current.minimumAuthnEpoch, proof.expires, deadline);
+          await assertMainReadable(context.pool, actor.accountId, deadline);
+        }
         return (
           !identityExpired(proof, clock) &&
           !!current &&
@@ -676,6 +690,8 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       context: AccessContext,
       time: AuthoritativeTime,
     ): Promise<AccountActor> {
+      // Main v1 has no durable/delegated command protocol.
+      if (mainAuthority(context.pool)) throw invalid();
       const facts = consumeDurableIdentity(proof, durableScope, context, time);
       if (!facts) throw invalid();
       const { actor, account, deadline } = facts;
@@ -699,6 +715,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
     /** Internal native approval proof only. Reconstructed actors have no proof. */
     async restoreApproval(proof: ApprovedIdentity, context: AccessContext): Promise<AccountActor> {
       try {
+        if (mainAuthority(context.pool)) throw invalid();
         const facts = approvedIdentityClaims(proof, approvalScope, context.pool);
         if (!facts) throw invalid();
         const { actor, expires } = facts;

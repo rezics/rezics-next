@@ -280,6 +280,11 @@ export function createLibraryCommandRunner(config: {
         )
       : undefined;
     const authorization: CommandAuthorization = {
+      ...(request.sessionOperation !== undefined ||
+      request.kind === 'library.hosted_reading.save' ||
+      request.kind === 'library.hosted_reading.clear'
+        ? { mainActor: owner }
+        : {}),
       action: request.action,
       resource: Object.freeze({ route, id: owner.accountId }),
       denied: () => (receiptOnly ? new ReceiptNotFoundError() : new GrantDeniedError()),

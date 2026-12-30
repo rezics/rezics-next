@@ -1,4 +1,6 @@
 import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import { mainAuthority } from '../../command/main-protocol.ts';
+import { checkMainRead } from '../../command/command.ts';
 import { PlatformClosedError } from '../contract/index.ts';
 import { applicationDataClient } from '../../application-data/access.ts';
 export { PlatformClosedError } from '../contract/index.ts';
@@ -55,7 +57,8 @@ export function canObserveGuestSearchGroups(
 }
 
 export async function admitAnonymousGroups(pool: Pool, groups: readonly string[], at: Date, deadline: number) {
-  if (!(await areExposureGroupsOpen(pool, groups, at, deadline))) throw new PlatformClosedError();
+  if (mainAuthority(pool) || !(await areExposureGroupsOpen(pool, groups, at, deadline)))
+    throw new PlatformClosedError();
 }
 
 export function exposureClientScope(
@@ -141,6 +144,15 @@ export async function admitGroup(input: {
 }): Promise<void> {
   let ownedTime: AuthoritativeTime | undefined;
   try {
+    if (mainAuthority(input.pool)) {
+      if (
+        input.group !== 'reading_progress' ||
+        !exposureClientScope(input.actor, input.group, input.clientAction) ||
+        input.actor.kind !== 'account'
+      )
+        throw new PlatformClosedError();
+      return await checkMainRead(input.pool, input.actor, input.deadline, true);
+    }
     const time = input.work ? (input.time ?? (ownedTime = await readNativeAccessTime(input, input.clock))) : undefined;
     const at = time ? new Date(authoritativeTimeValue(time)) : input.clock();
     const state = await readExposure(input.pool, input.group, at, input.deadline, input.work, time);

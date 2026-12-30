@@ -4,6 +4,57 @@
 -- Resolve SQL function bodies after their tables and peer routines are installed.
 SET LOCAL check_function_bodies = false;
 
+-- Main erasure delivery. Only the nine Main owners can open this queue.
+-- Both the coordinator and acknowledgement already lock the same barrier.
+-- A new retention resolution replaces the token even during a delivery.
+CREATE TABLE access.main_erasure_dispatch (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    revision bigint DEFAULT 1 NOT NULL CHECK (revision > 0),
+    token uuid DEFAULT gen_random_uuid() NOT NULL,
+    next_attempt timestamp with time zone DEFAULT clock_timestamp(),
+    PRIMARY KEY (route, account_id),
+    FOREIGN KEY (route, account_id) REFERENCES access.erasure (route, account_id)
+);
+
+CREATE INDEX main_erasure_due ON access.main_erasure_dispatch (next_attempt, route, account_id)
+    WHERE next_attempt IS NOT NULL;
+
+CREATE FUNCTION access.queue_main_erasure() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE owners constant text[] := ARRAY['library','commerce','content','community','semantic','search',
+                                        'imports','shared-history','delivery'];
+BEGIN
+  IF EXISTS (SELECT 1 FROM access.erasure
+             WHERE route=NEW.route AND account_id=NEW.account_id AND version=1 AND workflow_until IS NOT NULL)
+     AND (SELECT count(*) FROM access.erasure_acknowledgement
+          WHERE route=NEW.route AND account_id=NEW.account_id AND participant=ANY(owners))=cardinality(owners) THEN
+    INSERT INTO access.main_erasure_dispatch AS d(route,account_id) VALUES (NEW.route,NEW.account_id)
+    ON CONFLICT (route,account_id) DO UPDATE
+    SET revision=d.revision+1, token=excluded.token, next_attempt=LEAST(d.next_attempt,excluded.next_attempt);
+  END IF;
+  RETURN NULL;
+END $$;
+
+CREATE TRIGGER main_erasure_owner_changed AFTER INSERT OR UPDATE OF resolutions ON access.erasure_acknowledgement
+    FOR EACH ROW WHEN (NEW.participant NOT IN ('access','auth')) EXECUTE FUNCTION access.queue_main_erasure();
+
+CREATE TRIGGER main_erasure_frontier_delivered AFTER UPDATE OF workflow_until ON access.erasure
+    FOR EACH ROW WHEN (NEW.workflow_until IS NOT NULL) EXECUTE FUNCTION access.queue_main_erasure();
+
+CREATE TRIGGER main_erasure_late_changed AFTER INSERT OR UPDATE OF resolved_at ON access.erasure_late_item
+    FOR EACH ROW EXECUTE FUNCTION access.queue_main_erasure();
+
+-- Acknowledgement can only follow local visibility. Crash recovery scans this
+-- unacknowledged set, never the historical receipt or event population.
+CREATE TABLE access.main_authority_delivery (
+    partition_no integer NOT NULL CHECK (partition_no BETWEEN 0 AND 4095),
+    attempt_id uuid NOT NULL,
+    binding text NOT NULL CHECK (binding ~ '^[A-Za-z0-9_-]{43}$'),
+    PRIMARY KEY (partition_no, attempt_id)
+);
+
 CREATE FUNCTION access.account_discovery_after() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -842,6 +893,14 @@ ALTER TABLE access.agent_identity_recovery
     ADD CONSTRAINT agent_identity_recovery_route_account_id_direction_receipt_fkey
     FOREIGN KEY (route, account_id, direction, receipt_id)
     REFERENCES access.agent_identity_intent(route, account_id, direction, receipt_id);
+
+-- Local progress only. Platform's discovery revisions never authorize a request.
+CREATE TABLE access.main_lifecycle_checkpoint (
+    partition_no integer NOT NULL CHECK (partition_no BETWEEN 0 AND 4095),
+    source_epoch integer NOT NULL CHECK (source_epoch > 0),
+    revision bigint NOT NULL CHECK (revision > 0),
+    PRIMARY KEY (partition_no)
+);
 
 -- migrate:down
 DO $$ BEGIN

@@ -1,3 +1,9 @@
+import {
+  MAIN_REQUEST_BYTES,
+  mainAuthorityHandler,
+  validMainSecret,
+  type MainService,
+} from './composition/main-transport.ts';
 import { timingSafeEqual } from 'node:crypto';
 import type { Pool } from 'pg';
 import { within } from './access/deadline.ts';
@@ -57,17 +63,33 @@ export function vaultAccessHandler(secret: string | undefined, read: ReadGenerat
   };
 }
 
+export function platformHandler(
+  vault: ReturnType<typeof vaultAccessHandler>,
+  main: ReturnType<typeof mainAuthorityHandler>,
+) {
+  return (request: Request) =>
+    new URL(request.url).pathname.startsWith('/internal/main/') ? main(request) : vault(request);
+}
+
 if (import.meta.main) {
   const { DATABASE_URL, VAULT_ACCESS_ENABLED, VAULT_ACCESS_SECRET, HOST, PORT } = process.env;
   if (VAULT_ACCESS_ENABLED !== 'true' && VAULT_ACCESS_ENABLED !== 'false')
     throw new Error('Set VAULT_ACCESS_ENABLED to true or false');
+  const { MAIN_AUTHORITY_ENABLED = 'false', MAIN_AUTHORITY_SECRET } = process.env;
+  const mainEnabled = MAIN_AUTHORITY_ENABLED === 'true';
+  if (!mainEnabled && MAIN_AUTHORITY_ENABLED !== 'false') {
+    if (VAULT_ACCESS_ENABLED !== 'true') throw new Error('Invalid MAIN_AUTHORITY_ENABLED');
+    console.error('Invalid MAIN_AUTHORITY_ENABLED. Main authority remains disabled.');
+  }
   const port = Number(PORT ?? 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
   if (HOST !== undefined && !HOST.trim()) throw new Error('Invalid HOST');
   let pool: Pool | undefined;
   let read: ReadGeneration | undefined;
-  if (VAULT_ACCESS_ENABLED === 'true') {
-    if (!validSecret(VAULT_ACCESS_SECRET))
+  let mainPool: Pool | undefined;
+  let service: MainService | undefined;
+  if (VAULT_ACCESS_ENABLED === 'true' || mainEnabled) {
+    if (VAULT_ACCESS_ENABLED === 'true' && !validSecret(VAULT_ACCESS_SECRET))
       throw new Error('VAULT_ACCESS_SECRET must contain 32 bytes in unpadded base64url');
     const address = DATABASE_URL && URL.canParse(DATABASE_URL) ? new URL(DATABASE_URL) : undefined;
     if (!DATABASE_URL || !address?.hostname || !['postgres:', 'postgresql:'].includes(address.protocol))
@@ -79,20 +101,49 @@ if (import.meta.main) {
     const marker = await database.query('SELECT singleton FROM platform_control.installation WHERE singleton');
     if (marker.rowCount !== 1) throw Error('Expected the Platform database');
     pool = database;
-    read = (account, deadline) => readVaultGeneration(database, account, deadline);
+    if (VAULT_ACCESS_ENABLED === 'true') read = (account, deadline) => readVaultGeneration(database, account, deadline);
+    if (mainEnabled) {
+      try {
+        if (!validMainSecret(MAIN_AUTHORITY_SECRET) || MAIN_AUTHORITY_SECRET === VAULT_ACCESS_SECRET)
+          throw new Error('Set an independent 32-byte MAIN_AUTHORITY_SECRET');
+        // A separate admission limit and checkout pool keep Vault independent of Main load.
+        const main = createPool(DATABASE_URL, { max: CONCURRENCY, connectionTimeoutMillis: DEADLINE_MS });
+        mainPool = main;
+        const { platformMainAuthority, verifyPlatformDecisions } = await import('./access/main-authority.ts');
+        const { readMainLifecycle } = await import('./access/main-lifecycle.ts');
+        const { receiveMainErasureEvidence, enableMainErasureReceiving } = await import('./access/main-erasure.ts');
+        await verifyPlatformDecisions(main, Date.now() + DEADLINE_MS);
+        await enableMainErasureReceiving(main, Date.now() + DEADLINE_MS);
+        service = {
+          ...platformMainAuthority(main),
+          lifecycle: (request, deadline) => readMainLifecycle(main, request, deadline),
+          erasure: (evidence, deadline) => receiveMainErasureEvidence(main, evidence, deadline),
+        };
+      } catch (error) {
+        if (!read) throw error;
+        // A Main-only readiness failure must never withdraw existing Vault
+        // access. No Main request can fall through to the Vault handler.
+        console.error('Main authority unavailable. Check Main credentials, schema and database durability.');
+        await mainPool?.end();
+        mainPool = undefined;
+      }
+    }
   }
   const server = Bun.serve({
     hostname: HOST ?? '0.0.0.0',
     port,
     development: false,
     idleTimeout: 3,
-    maxRequestBodySize: BODY_LIMIT,
-    fetch: vaultAccessHandler(VAULT_ACCESS_SECRET, read),
+    maxRequestBodySize: service ? MAIN_REQUEST_BYTES : BODY_LIMIT,
+    fetch: platformHandler(
+      vaultAccessHandler(VAULT_ACCESS_SECRET, read),
+      mainAuthorityHandler(MAIN_AUTHORITY_SECRET, service),
+    ),
     error: () => empty(503),
   });
   const stop = async () => {
     await server.stop();
-    await pool?.end();
+    await Promise.all([pool?.end(), mainPool?.end()]);
   };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);

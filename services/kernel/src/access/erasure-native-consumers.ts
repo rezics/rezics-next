@@ -149,14 +149,26 @@ export async function terminalStoreBlocker(
     // A different discovered role can have committed the same row's purge.
     // Absence clears only this stale page key, never another live dependency.
     const selected = await tx.query<{ awaiting_community: boolean }>(
-      `SELECT f.kind='tombstone' AND NOT EXISTS (
-         SELECT 1 FROM access.erasure_acknowledgement a
-         WHERE a.route=f.route AND a.account_id=f.account_id AND a.participant='community'
-       ) AS awaiting_community FROM access.lifecycle_fence_receipt f
+      `SELECT f.kind='tombstone' AND CASE
+         WHEN EXISTS (SELECT FROM access.main_erasure_receiving WHERE partition_no=0 AND singleton)
+         THEN NOT EXISTS (
+           SELECT FROM access.main_erasure_evidence d
+           JOIN access.erasure e USING (route,account_id,version,at)
+           JOIN access.auth_erasure_obligation o USING (route,account_id,version,at,receipt_id,minimum_authn_epoch)
+           WHERE d.route=f.route AND d.account_id=f.account_id AND d.receipt_id=f.receipt_id
+             AND d.minimum_authn_epoch=f.minimum_authn_epoch AND NOT d.late_items
+             AND d.outcomes ? 'community'
+         )
+         ELSE NOT EXISTS (
+           SELECT FROM access.erasure_acknowledgement a
+           WHERE a.route=f.route AND a.account_id=f.account_id AND a.participant='community'
+         ) END AS awaiting_community FROM access.lifecycle_fence_receipt f
        WHERE f.route=$1 AND f.account_id=$2 AND f.receipt_id=$3 FOR UPDATE OF f`,
       [...key],
     );
     if (!selected.rowCount) return null;
+    // On an enrolled issuer only the matching Main observation proves
+    // that its collector and Community consumed this exact tombstone.
     // Even after grant removal, a lost locator unlink must requalify the
     // original tombstone. Auth closure alone cannot release that evidence.
     if (!forwardComplete || selected.rows[0]!.awaiting_community) return 'native-terminal-consumer';
