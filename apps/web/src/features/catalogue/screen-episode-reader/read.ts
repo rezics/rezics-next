@@ -10,6 +10,7 @@ import {
 import { readScreenProfile, type ScreenRead } from '../screen-profile';
 import { WORK_PARTS_PAGE_CAP, partStreams } from '../work-parts';
 import { screenParent, type ParentWindow } from './parent';
+import { seasonRanges } from './ranges';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type LinkPage = NonNullable<Awaited<ReturnType<Endpoint['links']['get']>>['data']>;
@@ -37,7 +38,13 @@ export type ScreenEpisodeEntry = {
 
 export type ScreenEpisodeRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'stale' | 'unavailable' | 'unsupported' }
-  | { ok: true; state: 'empty' | 'ready' | 'withheld'; entries: ScreenEpisodeEntry[]; next: string | null };
+  | {
+      ok: true;
+      state: 'empty' | 'ready' | 'withheld';
+      entries: ScreenEpisodeEntry[];
+      next: string | null;
+      boundary?: { index: number; cursor: string; startsHere: boolean };
+    };
 
 export type NearbyEpisode = Pick<ScreenEpisodeEntry, 'id' | 'membershipId' | 'language' | 'position' | 'cover'> & {
   title: string;
@@ -242,15 +249,12 @@ export async function readScreenProfileForReader(
   if (!profile.public) return { profile, episodes: { ok: false, reason: 'unavailable' } };
   if (profile.public.subject.id !== input.id || profile.public.subject.type !== input.expectedType)
     return { profile, episodes: { ok: false, reason: 'stale' } };
+  const parent = profile.public;
+  const load = (cursor?: string) =>
+    readScreenEpisodePage(client, profile.release, parent, input.locale, input.context, cursor);
+  const episodes = await load(input.cursor);
   return {
     profile,
-    episodes: await readScreenEpisodePage(
-      client,
-      profile.release,
-      profile.public,
-      input.locale,
-      input.context,
-      input.cursor,
-    ),
+    episodes: input.expectedType === 'schema:TVSeason' ? await seasonRanges(episodes, input.cursor, load) : episodes,
   };
 }

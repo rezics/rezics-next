@@ -31,19 +31,20 @@ In `Episode`, the second window opens at episode 21. Choose episode 22, return t
 membership and open **Season ratings** from the episode to inspect the season’s own reviews.
 `ChooseNearbyEpisode` covers the keyboard return. In `DirectEpisode`, a guest opens episode 10 without
 a prior list visit. Browse the first window horizontally or choose **See all** beside discussion.
-Go to the next page and choose episode 21. The list stays open and the return link targets that window.
+Choose **Later entries** and then episode 21. The list stays open and the return link targets that window.
 
 In `EpisodeWithVideo`, episodes 12 and 13 use the sample stream. Browse the same list beside the
 player and switch to chapters or transcript. Closing returns focus to the control that opened it.
 The series reuses its local landscape illustrations as sample episode artwork.
 
-In `PublicRecovery`, open Season One of The Last Observatory as a visitor. Jump to 16–20, open
-The Winter Triangle and go Back. The same range and episode should be in focus. Follow Next page,
-retry the failed read, then continue past the page with no visible entries. The finale is episode 22.
-Its return link restores the exact window and the episode. The next return leads to Season One on the
-series page. `PublicEpisodeReturn` exercises that route with the mounted router. `SignedOut` shows
-the uninterrupted path. Use `SeriesWithSpecialAndPartialOrder` and `SpoilerChoice` to compare
-non-numeric, unnumbered and concealed entries.
+In `Season`, swipe the range choices on a phone. The first group lists episodes 1–5 vertically.
+Choose 16–20, open The Winter Triangle and go Back. The same range and row should be in view.
+Choose 21–22 and open the finale. Its return restores 21–22 with a light background on episode 22.
+The next return leads to Season One on the series page. `PublicEpisodeReturn` exercises that
+journey on the mounted router. In `PublicRecovery`, retry the failed read and follow the right
+arrow past an empty range. `RecoverLaterEpisode` checks that the finale is still available.
+Use `SeriesWithSpecialAndPartialOrder` and `SpoilerChoice` to compare non-numeric, unnumbered
+and concealed entries.
 
 ## Film reference coverage
 

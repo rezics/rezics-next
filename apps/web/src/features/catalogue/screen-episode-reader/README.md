@@ -1,19 +1,26 @@
 # Screen reading, preparation and return
 
 `ScreenProfileOverview` is the ordinary Movie, TVSeries, TVSeason and Episode caller. It owns one current
-profile and its episode window. `visit/owner.ts` owns bounded navigation and keyboard return. The native
+profile and its admitted episode ranges. `visit/owner.ts` owns bounded navigation and keyboard return. The native
 `actions.ts` / `read.ts` operands are Subject, Type, locale, Context, opaque cursor and an optional exact parent window.
 Display preferences do not authorize or parameterize a native read. An admitted membership can render the
 cover supplied on its exact native summary. The reader's suitability setting applies to the cover and adds
 no native read.
 Episodes and seasons lead into the cast. Cast links open the corresponding actor or voice
 credits for visible roles. Principal production rows also open their own Credits stream.
-A window containing only seasons uses a poster grid. A long season offers five-episode ranges only
-when every row is a disclosed episode with a consecutive positive whole-number position. Every range
-uses the returned positions and switches locally. Specials, missing numbers, mixed membership, restricted
-entries and gaps retain native order and literal positions. Those lists initially show six entries and
-expand in place. Native continuation stays available independently. An empty continuation describes this
-page only. An admitted Contents view supplies the full-list link with the same Realm and return address.
+A window containing only seasons uses a poster grid. The [season carousel](range-carousel.tsx)
+scrolls a single row of five-episode choices above a vertical list. Use the exact disclosed first
+and last positions in each group. A return reveals the group containing the selected membership,
+focuses its row and gives it a soft background without changing its alignment. Use the arrow keys
+or Home and End to select another group. Choosing a group leaves the return address unchanged.
+
+[Season ranges](ranges.ts) can join two verified consecutive reads at a five-entry boundary.
+The second range keeps its own cursor. A return at the end can prepend the start only when its
+next cursor is the incoming address. A duplicate membership, failed read or numbering gap keeps
+the requested window intact. Further issued addresses use the carousel edge controls.
+Specials, missing numbers, mixed membership and restricted entries retain native order and literal
+positions. These lists initially show six entries and expand in place. An admitted Contents view
+supplies the full-list link with the same Realm and return address.
 
 [Parent navigation](nearby.tsx) projects one native window into the shared
 [media sequence](../../../media/sequence.tsx). The same entries back the carousel and the list.
@@ -76,8 +83,10 @@ The [navigation owner](navigation.ts) owns cursor, selection and bounded episode
 [Subject address owner](../../pages/subject-visit-navigation.ts) validates return addresses, and the
 [session owner](../../../session/README.md) owns browser observations and address leases.
 
-Cost remains one replacing native episode page, `WORK_PARTS_PAGE_CAP`, a 1 MiB retained-page ceiling,
-an 8192-character opaque cursor and eight recent addresses including the current one.
+The reader replaces its window on navigation. Each read uses `WORK_PARTS_PAGE_CAP` and a 1 MiB
+retained-page ceiling. A numbered season can use one additional read for neighbouring choices
+(40 native rows and 2 MiB total). Other readers load a single window. Each cursor is at most
+8192 characters. Retain at most eight recent addresses including the current one.
 Each address retains at most one [cycle checkpoint](../../../search/visited-pages.ts) of the same size.
 The oldest address leaves as the list advances. Preparation adds no read, hydration,
 prefetch, body copy or page scan. Current and episode regressions cover pending/ready preparation, native call

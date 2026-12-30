@@ -619,7 +619,20 @@ export const Discussion: Story = { render: () => <AnimeStory view="discussion" /
 export const Lists: Story = { render: () => <AnimeStory view="lists" /> };
 export const Details: Story = { render: () => <AnimeStory view="details" /> };
 export const PublicRecovery: Story = {
-  render: () => <AnimeStory member={false} scenario="episode-page-recovery" />,
+  render: () => <AnimeStory entry="later-window" member={false} scenario="episode-page-recovery" />,
+};
+export const RecoverLaterEpisode: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <AnimeStory entry="later-window" member={false} scenario="episode-page-recovery" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const list = await page.findByRole('region', { name: m.screen_episode_reader_episodes_title() });
+    await userEvent.click(await within(list).findByRole('button', { name: m.status_retry() }, { timeout: 15000 }));
+    await page.findByText(m.screen_episode_reader_empty_range(), {}, { timeout: 15000 });
+    await userEvent.click(page.getByRole('link', { name: m.screen_episode_reader_continue() }));
+    const finale = animeSummary(animeEpisodes[21]!.id, getLocale()).label.value;
+    await expect(await page.findByRole('link', { name: finale }, { timeout: 15000 })).toBeVisible();
+  },
 };
 let episodePage: PageStoryContext | undefined;
 function rememberEpisodePage(context: PageStoryContext) {
@@ -631,7 +644,7 @@ function rememberEpisodePage(context: PageStoryContext) {
 
 export const PublicEpisodeReturn: Story = {
   tags: ['!dev', 'interaction'],
-  render: () => <AnimeStory member={false} scenario="episode-page-recovery" onReady={rememberEpisodePage} />,
+  render: () => <AnimeStory member={false} onReady={rememberEpisodePage} />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const season = animeSeasons[0]!;
@@ -656,15 +669,15 @@ export const PublicEpisodeReturn: Story = {
     if (!episodePage) throw new Error('The season router did not mount.');
     episodePage.router.history.back();
     await returned(middle);
-    await open(m.screen_episode_reader_continue());
-    const list = await page.findByRole('region', { name: m.screen_episode_reader_episodes_title() });
-    const retry = await within(list).findByRole('button', { name: m.status_retry() }, { timeout: 15000 });
-    await userEvent.click(retry);
-    await page.findByText(m.public_read_sparse(), {}, { timeout: 15000 });
-    await open(m.screen_episode_reader_continue());
+    const range = (name: string) => page.getByRole('button', { name });
+    await expect(range('16–20')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(range('21–22'));
+    await expect(page.queryByRole('link', { name: label(middle) })).toBeNull();
     await open(label(finale));
     await open(m.screen_episode_reader_return());
     await returned(finale);
+    await expect(range('21–22')).toHaveAttribute('aria-pressed', 'true');
+    await expect(range('1–5')).toBeInTheDocument();
     await open(m.screen_episode_reader_return());
     await returned(season);
   },
@@ -745,6 +758,32 @@ export const ChooseNearbyEpisode: Story = {
     );
     await waitFor(() => expect(restored).toHaveFocus());
     await expect(restored).toHaveAttribute('aria-current', 'true');
+    const active = canvas.getByRole('button', { name: '21–22', pressed: true });
+    const viewport = active.closest('[data-slot="carousel-content"]')!.getBoundingClientRect();
+    const chip = active.getBoundingClientRect();
+    await expect(chip.left).toBeGreaterThanOrEqual(viewport.left - 1);
+    await expect(chip.right).toBeLessThanOrEqual(viewport.right + 1);
+  },
+};
+// A signed-in Back visit may prepare the reader again after rendering an earlier URL selection.
+export const MemberEpisodeBack: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <AnimeStory entry="episode" onReady={rememberEpisodePage} />,
+  async play({ canvas, userEvent }) {
+    const back = () => canvas.findByRole('link', { name: m.screen_episode_reader_return() }, { timeout: 15000 });
+    const episode = (index: number) =>
+      canvas.getByRole('link', {
+        name: animeSummary(animeEpisodes[index]!.id, getLocale()).label.value,
+      });
+    await userEvent.click(await back());
+    await waitFor(() => expect(episode(20).closest('li')).toHaveFocus(), { timeout: 15000 });
+    await userEvent.click(canvas.getByRole('button', { name: '16–20' }));
+    await userEvent.click(episode(17));
+    await canvas.findByRole('link', { name: m.screen_episode_reader_season_ratings() }, { timeout: 15000 });
+    if (!episodePage) throw new Error('The season router did not mount.');
+    episodePage.router.history.back();
+    await waitFor(() => expect(episode(17).closest('li')).toHaveFocus(), { timeout: 15000 });
+    await expect(canvas.getByRole('button', { name: '16–20' })).toHaveAttribute('aria-pressed', 'true');
   },
 };
 export const LaterEpisodeWindow: Story = { name: 'Later episodes', render: () => <AnimeStory entry="later-window" /> };

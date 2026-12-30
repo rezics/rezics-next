@@ -425,9 +425,9 @@ test('unknown totals keep a sparse disclosed window continuable and oversized ev
       />,
     ),
   );
-  expect(continuationHtml).toContain(m.subject_relation_empty_page({}, { locale: 'en' }));
-  expect(continuationHtml).toContain('Previous');
-  expect(continuationHtml).not.toContain('Continue');
+  expect(continuationHtml).toContain(m.screen_episode_reader_empty_range({}, { locale: 'en' }));
+  expect(continuationHtml).toContain(m.screen_episode_reader_previous({}, { locale: 'en' }));
+  expect(continuationHtml).not.toContain(m.screen_episode_reader_continue({}, { locale: 'en' }));
   expect(continuationHtml).not.toContain('This film or series has no admitted profile facts yet.');
 
   const membership = statement(seasonMembership, profile.public.subject.id, ' 1/2 ');

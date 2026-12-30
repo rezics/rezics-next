@@ -407,10 +407,10 @@ export function useScreenEpisodeVisit({
     admittedEntry?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
   }, [loading, read, settledKey, sourceKey, currentAddress, readerSpoilerLevel, historyReturn]);
 
-  // Browser Back returns to the original URL, without a screenSelection parameter.
-  // Choose its range first, then apply the same disclosure and focus checks as the explicit link.
+  // Back can revisit a URL that still selects an earlier episode. The signed-in
+  // reader may remount during preparation. Consume its opener only on the settled view.
   useLayoutEffect(() => {
-    if (!router || !historyScope || loading || !owner.lease.current()) return;
+    if (!router || !historyScope || loading || preparingReader || !owner.lease.current()) return;
     const list = document.getElementById('screen-episode-list');
     if (!list) return;
     restoreHistoryReturnFocus(router, historyScope, list, sourceKey, (membership) => {
@@ -425,7 +425,7 @@ export function useScreenEpisodeVisit({
       setHistoryReturn({ page: pageKey, membership });
       return undefined;
     });
-  }, [router, historyScope, owner, sourceKey, pageKey, loading, currentAddress]);
+  }, [router, historyScope, owner, sourceKey, pageKey, loading, preparingReader, currentAddress]);
 
   const currentDescriptor = addresses.find((address) => address.key === currentAddress);
   const pendingPrevious =
@@ -446,6 +446,7 @@ export function useScreenEpisodeVisit({
     read?.ok &&
     read.next !== null &&
     (read.next === (currentCursor.kind === 'cursor' ? currentCursor.cursor : undefined) ||
+      read.next === read.boundary?.cursor ||
       read.next === currentDescriptor?.checkpoint?.anchor ||
       (!!next && next.previous !== currentAddress));
   const canContinue = read?.ok && read.next !== null && !repeatedCursor;

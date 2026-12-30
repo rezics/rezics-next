@@ -33,8 +33,10 @@ reviews. **Series ratings** opens the programme, including for a special directl
 Open [episode 21](https://storybook.rezics.com/?path=/story/pages-library-anime--episode) in the sample
 season. Choose episode 22 in the carousel or choose **See all** to open the list beside discussion.
 On a phone the list comes first. The title, selected episode and discussion change together. The list
-stays open and progress remains independent. Use **First page** if the previous window is unknown.
-**Back to seasons and episodes** returns to the exact list, window and membership.
+stays open and progress remains independent. **Back to seasons and episodes** reveals the exact
+membership. On the [season](https://storybook.rezics.com/?path=/story/pages-library-anime--season),
+the range carousel scrolls to **21–22** and the selected row has a soft background. Swipe or use the
+arrows to browse ranges. Selecting **16–20** replaces only the rows below the carousel.
 
 On [an episode with video](https://storybook.rezics.com/?path=/story/pages-library-anime--episode-with-video),
 **See all** opens the watch panel. Switch between episodes, chapters and the transcript when available.
@@ -74,11 +76,15 @@ return at `OverviewRoot` and `ScreenReadingBoundary`.
 
 ### Screen episode reader cost
 
-One screen profile read and at most one inverse link page suffice for a visit. The reader requests `WORK_PARTS_PAGE_CAP` (20)
-rows from the current `/links` endpoint, whose input accepts 1–100. The public link response has no aggregate UTF-8
-ceiling. Before retaining evidence, the adapter measures the complete decoded page and refuses it above 1 MiB without
-dropping qualifiers or references. Native statement admission bounds one statement to 16 qualifiers, 16 references
-and 16 parts per reference. This retained-page budget does not claim a native query or wire-byte bound; the adapter
+Read one screen profile and one inverse link window. A consecutively numbered season may read
+one neighbour to join five-episode groups across the boundary. Join only when the earlier cursor
+leads directly to the later window and all positions are disclosed and consecutive. Keep each
+group's own cursor for opening an episode. A failed neighbour leaves the requested window available.
+Each `/links` request uses `WORK_PARTS_PAGE_CAP` (20) rows, up to 40 rows and 2 MiB for a joined season.
+The public link response has no aggregate UTF-8 ceiling. Before retaining evidence, the adapter measures
+the complete decoded page and refuses it above 1 MiB without dropping qualifiers or references.
+Native statement admission bounds one statement to 16 qualifiers, 16 references and 16 parts per reference.
+This retained-page budget does not claim a native query or wire-byte bound; the adapter
 does not enumerate unrelated subjects, hydrate members or read historical membership versions.
 
 An Episode reads one inverse page on the linked parent, using the admitted source cursor or the first
@@ -95,14 +101,14 @@ native relation order and position strings, and return with the same context and
 
 ### Screen work membership cost
 
-A TVSeries or TVSeason visit reads one current Screen profile, its active and released definitions, and one work-parts
-page capped at 20 rows. A deliberate continuation repeats those bounded reads for its opaque cursor; the reader does
-not refill sparse pages, hydrate each member or traverse a season's episodes from the series. The native relation page
+A TVSeries or TVSeason visit uses the [reader bounds](#screen-episode-reader-cost) and the active
+and released definitions. Each continuation uses its issued cursor. Avoid refilling sparse pages,
+hydrating each member or traversing a season's episodes from the series. The native relation page
 supplies each disclosed member summary, its admitted order and any string `schema:position`; absent positions remain
 absent and specials keep their exact identity and position. Withheld, stale or unavailable membership remains distinct
 from an exact empty page. An empty continuation with no count ends only that cursor window when `next` is
-null; it keeps Previous available and does not imply the whole Work has no episodes. The reader exposes navigation
-only; personal completion, current advice and mutation stay with the existing progress checklist. No Screen reader
+null. Keep the left arrow available to return to earlier entries. Personal completion, current advice
+and mutation stay with the existing progress checklist. No Screen reader
 read or navigation grants checklist authority.
 
 ## Create and correct a screen work
@@ -271,11 +277,10 @@ One already-loaded Movie overview uses one ordinary Subject read, then the Scree
 Subject in the selected Context, active Definition and immutable Definition. The installed correction visit adds
 one canonical Subject lookup and the same three current Screen reads. A fresh return performs one ordinary Subject
 read and the three Screen reads again. Therefore a complete Movie overview → correction → fresh return uses 12
-Screen/Subject/Definition requests including the initial overview. TVSeries and TVSeason overviews add one current
-inverse-membership links page per public admission: at most 20 rows and 1 MiB retained JSON each; the correction
-session adds no episode page. Existing signed-in correction advice and any deliberate candidate comparison remain
-with their current owners. A candidate page keeps its native `limit: 20`; no Screen entry adds per-row hydration,
-automatic refill or a broader scan.
+Screen/Subject/Definition requests including the initial overview. TVSeries and TVSeason overviews add the bounded
+[episode reads](#screen-episode-reader-cost) per admission. The correction session adds no episode read.
+Existing signed-in correction advice and any deliberate candidate comparison remain with their current owners.
+A candidate page keeps its native `limit: 20`. No Screen entry adds per-row hydration or automatic refill.
 
 An exact visit is admitted only when the statement ID, holder ID and property still occur together in the fresh
 reading. Equal values remain separate statements. Current rank, qualifiers and each reference group render with

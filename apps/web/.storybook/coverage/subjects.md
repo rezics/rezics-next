@@ -25,8 +25,11 @@ a standalone HTTPS canvas with browser permission. Use Stream Failure to exercis
 | --- | --- | --- |
 | Give the work two cited viewing destinations. Mark only the studio link official. | contributor | apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx#CitedWatchLinks (interaction) |
 | Open episode 10 directly, browse nearby episodes and expand the list alongside the discussion. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#DirectEpisode |
+| Use Back from episode 18, switch from 16–20 to 21–22 and return from the finale. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#PublicEpisodeReturn (interaction) |
+| Retry a failed episode read and move past a range without visible entries. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#RecoverLaterEpisode (interaction) |
+| Return from episode 21, open episode 18 and go Back after reader preparation. | member | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#MemberEpisodeBack (interaction) |
 | Inspect the last two episodes and return to the season. | member | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Episode |
-| Select episode 22 by keyboard, close the list and return to the matching season row. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#ChooseNearbyEpisode (interaction) |
+| Select episode 22 by keyboard, close the list and return to its visible 21–22 range and row. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#ChooseNearbyEpisode (interaction) |
 | Seek to a chapter, switch to Transcript and select the next episode in the same panel. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#EpisodeWithVideo |
 | Start the trailer. Toggle settings twice, widen the picture and return from browser and device fullscreen. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
 | Expand three lines, browse chapters before Play and return focus after folding the description. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript (interaction) |
