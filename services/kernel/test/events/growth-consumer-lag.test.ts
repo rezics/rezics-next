@@ -5,6 +5,7 @@ import upsertConsumerLag from '../../src/events/upsert-consumer-lag.sql';
 import { checkGrowth, costOf, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 
 const scales = [64, 512, 4096] as const;
+const heartbeat = (minute: number) => new Date(Date.UTC(2000, 0, 1, 0, minute)).toISOString();
 let db: GrowthDatabase;
 
 beforeAll(async () => {
@@ -25,8 +26,8 @@ async function growConsumerRows(prefix: string, target: string, scale: number, p
   if (previous === 0) {
     await db.admin.query(
       `INSERT INTO core.consumer_lag (consumer, oldest_pending_at, observed_at)
-       VALUES ($1, NULL, clock_timestamp())`,
-      [target],
+       VALUES ($1, NULL, $2)`,
+      [target, heartbeat(0)],
     );
   }
   await settle(db, { relations: ['core.consumer_lag'], analyze: true });
@@ -56,6 +57,9 @@ test('Consumer lag read stays within its bound as consumer rows grow', async () 
 test('Consumer lag record stays within its bound as consumer rows grow', async () => {
   const prefix = `lag_record_${crypto.randomUUID().replaceAll('-', '')}`;
   const target = `${prefix}_target`;
+  const { rows } = await db.admin.query<{ revision: string }>(
+    'SELECT revision::text FROM core.relay_checkpoint_reset WHERE singleton',
+  );
   await checkGrowth(db, {
     name: 'Consumer lag record',
     scales,
@@ -63,16 +67,23 @@ test('Consumer lag record stays within its bound as consumer rows grow', async (
     async grow(_database, scale, previous) {
       await growConsumerRows(prefix, target, scale, previous);
     },
-    async operation(database) {
+    async operation(database, _scale, repetition) {
       const client = await database.pool.connect();
       try {
         await upsertConsumerLag.run(client, {
           consumers: [target],
           oldest_pending_ats: [''],
+          observed_ats: [heartbeat(repetition + 1)],
+          expected_ats: [heartbeat(repetition)],
+          revisions: [rows[0]!.revision],
         });
       } finally {
         client.release();
       }
+    },
+    async verify(database, _scale, repetition) {
+      const lag = await readConsumerLag(database.admin, target);
+      expect(lag?.observedAt.toISOString()).toBe(heartbeat(repetition + 1));
     },
   });
 });

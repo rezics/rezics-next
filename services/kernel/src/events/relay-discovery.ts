@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
+import readCut from './read-relay-cut.sql';
 import scanChanged from './scan-changed-partitions.sql';
 import scanAll from './scan-partitions.sql';
 import upsertLag from './upsert-consumer-lag.sql';
@@ -9,7 +11,9 @@ type Found = Map<string, readonly Home[]>;
 type Cut = { snapshot: string; revision: string | null };
 type Previous = Cut & { pending: number[] };
 type Subscription = { consumer: string; previous?: Previous };
-type Observation = { homes: readonly Home[]; cut: Cut; due: boolean };
+// Preserve PostgreSQL's microseconds across the read and the conditional write.
+type LagSample = { observed_at: string; expected_at: string | null };
+type Observation = LagSample & { homes: readonly Home[]; cut: Cut; due: boolean };
 type Scan = Map<string, Observation>;
 const POINT_LIMIT = 128;
 const MAX_CONSUMERS = 16;
@@ -18,13 +22,16 @@ async function fullScan(client: PoolClient, consumers: readonly string[], result
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     const {
-      rows: [cut],
-    } = await client.query<Cut>(
-      'SELECT pg_current_snapshot()::text AS snapshot, (SELECT revision::text FROM core.relay_checkpoint_reset WHERE singleton) AS revision',
+      rows: [sample],
+    } = await client.query<Cut & { observed_at: string; expected_ats: (string | null)[] }>(
+      readCut.sql,
+      nativeQueryValues(readCut, { consumers: [...consumers] }),
     );
-    for (const consumer of consumers) {
+    const { snapshot, revision, observed_at, expected_ats } = sample!;
+    const cut = { snapshot, revision };
+    for (const [index, consumer] of consumers.entries()) {
       const homes = await scanAll.run(client, { consumer });
-      result.set(consumer, { homes, cut: cut!, due: true });
+      result.set(consumer, { homes, cut, due: true, observed_at, expected_at: expected_ats[index] ?? null });
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -55,24 +62,27 @@ async function discover(pool: Pool, subscriptions: Subscription[]) {
         revision,
         pending,
       }));
-      const { rows } = await client.query<{
-        consumer: string;
-        snapshot: string;
-        positions: [number, string][];
-        oldest: Date | string | null;
-        due: boolean;
-      }>({
-        name: 'events_discover_changes_v1',
+      const { rows } = await client.query<
+        LagSample & {
+          consumer: string;
+          snapshot: string;
+          positions: [number, string][];
+          oldest: Date | string | null;
+          due: boolean;
+        }
+      >({
+        name: 'events_discover_changes_v2',
         text: scanChanged.sql,
         values: [JSON.stringify(requests), POINT_LIMIT],
       });
-      for (const { consumer, snapshot, positions, oldest, due } of rows) {
+      for (const { consumer, snapshot, positions, oldest, due, observed_at, expected_at } of rows) {
         const homes = positions.map(([partition_no, position]) => ({
           partition_no,
           position,
           oldest_pending_at: oldest,
         }));
-        found.set(consumer, { homes, cut: { snapshot, revision: warm.get(consumer)!.revision }, due });
+        const cut = { snapshot, revision: warm.get(consumer)!.revision };
+        found.set(consumer, { homes, cut, due, observed_at, expected_at });
       }
     }
     const missing = subscriptions.map((s) => s.consumer).filter((consumer) => !found.has(consumer));
@@ -81,6 +91,9 @@ async function discover(pool: Pool, subscriptions: Subscription[]) {
     if (polled.length)
       await upsertLag.run(client, {
         consumers: polled.map(([consumer]) => consumer),
+        observed_ats: polled.map(([, entry]) => entry.observed_at),
+        expected_ats: polled.map(([, entry]) => entry.expected_at ?? ''),
+        revisions: polled.map(([, entry]) => entry.cut.revision ?? ''),
         oldest_pending_ats: polled.map(([, entry]) => {
           const oldest = entry.homes[0]?.oldest_pending_at;
           return oldest ? new Date(oldest).toISOString() : '';

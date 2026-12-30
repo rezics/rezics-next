@@ -28,6 +28,7 @@ WITH requests AS MATERIALIZED (
   SELECT * FROM candidates WHERE cardinality(homes) <= (SELECT points FROM bounds)
 )
 SELECT c.consumer, pg_current_snapshot()::text AS snapshot, waiting.positions, waiting.oldest,
+       statement_timestamp()::text AS observed_at, lag.observed_at::text AS expected_at,
        lag.consumer IS NULL OR lag.oldest_pending_at IS DISTINCT FROM date_trunc('milliseconds',waiting.oldest)
          OR lag.observed_at <= statement_timestamp() - interval '60 seconds' AS due
 FROM covered c

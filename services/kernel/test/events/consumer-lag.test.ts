@@ -1,7 +1,8 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import pg from 'pg';
-import { createPool, withConnection } from '../../src/database/pool.ts';
+import { createPool, withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { consumerReady, readConsumerLag } from '../../src/events/consumer-lag.ts';
+import { createRelayDiscovery } from '../../src/events/relay-discovery.ts';
 import { startRelays } from '../../src/events/relays.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -44,6 +45,29 @@ async function append(partition: number): Promise<void> {
   } finally {
     client.release();
   }
+}
+
+async function beforeLagWrite(
+  scan: ReturnType<typeof createRelayDiscovery>,
+  consumer: string,
+  interleave: () => Promise<void>,
+) {
+  let raced = false;
+  const found = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      async query(sql, _operands, dispatch) {
+        if (!raced && sql.includes('INSERT INTO core.consumer_lag')) {
+          raced = true;
+          await withoutQueryAccounting(interleave);
+        }
+        return dispatch();
+      },
+    },
+    () => scan([consumer]),
+  );
+  expect(raced).toBe(true);
+  return found.get(consumer)!;
 }
 
 async function until(
@@ -196,6 +220,61 @@ test('relay ticks record the oldest pending envelope across partitions and a cau
     errorSpy.mockRestore();
   }
 }, 50_000);
+
+test('a delayed first scan cannot mark a newer peer backlog as caught up', async () => {
+  const consumer = await consumerAtHead();
+  const peer = createRelayDiscovery(admin);
+  const idle = await beforeLagWrite(createRelayDiscovery(pool), consumer, async () => {
+    await append(1001);
+    await peer([consumer]);
+  });
+  expect(idle).toHaveLength(0);
+  expect((await readConsumerLag(admin, consumer))?.oldestPendingAt).toBeInstanceOf(Date);
+});
+
+test('a warm scan compares exact versions even when the competing clock sorts earlier', async () => {
+  const consumer = await consumerAtHead();
+  const scan = createRelayDiscovery(pool);
+  await scan([consumer]);
+  await append(1002);
+  await admin.query("UPDATE core.consumer_lag SET observed_at='2000-01-01T00:00:00.000001Z' WHERE consumer=$1", [
+    consumer,
+  ]);
+  const pending = await beforeLagWrite(scan, consumer, async () => {
+    // A peer committed a heartbeat after the read, one microsecond beyond the prior version.
+    await admin.query(
+      "UPDATE core.consumer_lag SET observed_at=observed_at+interval '1 microsecond' WHERE consumer=$1",
+      [consumer],
+    );
+  });
+  expect(pending.map((home) => home.partition_no)).toEqual([1002]);
+  expect((await readConsumerLag(admin, consumer))?.oldestPendingAt).toBeNull();
+
+  let afterScan: string;
+  await beforeLagWrite(scan, consumer, async () => {
+    afterScan = (await admin.query<{ at: string }>('SELECT statement_timestamp()::text AS at')).rows[0]!.at;
+  });
+  const { rows } = await admin.query<{ sampled: boolean }>(
+    'SELECT observed_at <= $2::timestamptz AS sampled FROM core.consumer_lag WHERE consumer=$1',
+    [consumer, afterScan!],
+  );
+  expect(rows[0]!.sampled).toBe(true);
+  expect((await readConsumerLag(admin, consumer))?.oldestPendingAt).toBeInstanceOf(Date);
+});
+
+test('a checkpoint reset between discovery and publication invalidates the idle sample', async () => {
+  await append(1003);
+  const consumer = await consumerAtHead();
+  const scan = createRelayDiscovery(pool);
+  const idle = await beforeLagWrite(scan, consumer, async () => {
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=1003', [consumer]);
+  });
+  expect(idle).toHaveLength(0);
+  expect(await readConsumerLag(admin, consumer)).toBeNull();
+  const refreshed = await scan([consumer]);
+  expect(refreshed.get(consumer)?.map((home) => home.partition_no)).toEqual([1003]);
+  expect((await readConsumerLag(admin, consumer))?.oldestPendingAt).toBeInstanceOf(Date);
+});
 
 test('an admitted last home does not hide later discoveries while its turn is held', async () => {
   const consumer = await consumerAtHead();
