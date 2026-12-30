@@ -8,6 +8,7 @@ import { canonicalLanguageKey } from '@rezics/definitions/language';
 
 const digest = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
 const revision = v.pipe(v.string(), v.regex(/^[1-9][0-9]{0,18}$/));
+const observedRevision = v.union([v.literal('0'), revision]);
 const bodyLanguage = v.pipe(
   v.string(),
   v.check((value) => canonicalLanguageKey(value) === value),
@@ -73,7 +74,7 @@ const metadata = v.variant('availability', [
   }),
 ]);
 const responseSchema = v.variant('state', [
-  v.strictObject({ state: v.literal('none'), subjectId: hostedId }),
+  v.strictObject({ state: v.literal('none'), subjectId: hostedId, revision: observedRevision }),
   v.strictObject({
     state: v.literal('saved'),
     ...savedAddress,
@@ -102,7 +103,7 @@ export function sameCheckpointAddress(left: CheckpointAddress, right: Checkpoint
 
 /** The metadata response contains no body; the browser needs only its exact address and availability. */
 export type CheckpointView =
-  | { state: 'none'; subjectId: string }
+  | Extract<WireView, { state: 'none' }>
   | {
       state: 'saved';
       subjectId: string;
@@ -119,7 +120,7 @@ export const checkpointCommandSchema = v.variant('kind', [
     kind: v.literal('save'),
     subjectId: hostedId,
     address: checkpointAddressSchema,
-    expectedRevision: v.nullable(revision),
+    expectedRevision: observedRevision,
   }),
   v.strictObject({ kind: v.literal('clear'), subjectId: hostedId, expectedRevision: revision }),
 ]);

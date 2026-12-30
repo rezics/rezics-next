@@ -187,7 +187,7 @@ export type HostedQuery = Readonly<{
   revisionId?: string;
   parentId?: string;
   around?: string;
-  outlineWindow?: '1';
+  outlineWindow?: '1' | 'last';
   cursor?: string;
   limit?: string;
   direction?: 'previous' | 'next';

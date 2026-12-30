@@ -40,7 +40,11 @@ test('private resume holds one narrow account observation per visit as neighbour
     const content = createNativeHostedReadingPort({ pool, access, tokens, clock: () => new Date() });
     const reads = createHostedReadingReads({ pool, access, tokens, content });
     const operation = async () => {
-      expect(await reads.get(actor, subjectId, Date.now() + 10_000)).toEqual({ state: 'none', subjectId });
+      expect(await reads.get(actor, subjectId, Date.now() + 10_000)).toEqual({
+        state: 'none',
+        subjectId,
+        revision: '0',
+      });
     };
     await db.admin.query(
       `INSERT INTO access.account

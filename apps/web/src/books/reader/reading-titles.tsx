@@ -6,8 +6,9 @@ import type { BookChapterPage } from './source';
 
 export type ReadingDestinations = {
   bookHref: string | undefined;
+  lookupScope: string;
   navigate: (href: string) => void;
-  chapter: (page: BookChapterPage, signal: AbortSignal) => Promise<ChapterRecordResult>;
+  chapter: (page: BookChapterPage, signal: AbortSignal, cursor?: string) => Promise<ChapterRecordResult>;
 };
 
 type Fit = 'both' | 'chapter' | 'truncated';
@@ -26,17 +27,19 @@ export function useReadingTitles(
   const chapter = useRef<HTMLElement>(null);
   const [fit, setFit] = useState<Fit>('both');
   const request = useRef<AbortController | null>(null);
+  const cursor = useRef<string | undefined>(undefined);
   const [pending, setPending] = useState<Target>();
   const [failure, setFailure] = useState<{ from: Target; unlinked: boolean }>();
   const hasBook = !!page?.publicationTitle && page.publicationTitle !== page.title;
   useLayoutEffect(() => {
+    cursor.current = undefined;
     setPending(undefined);
     setFailure(undefined);
     return () => {
       request.current?.abort();
       request.current = null;
     };
-  }, [page, current, locale]);
+  }, [page, current, locale, destinations?.lookupScope]);
   useLayoutEffect(() => {
     const space = bar.current;
     const first = book.current;
@@ -87,13 +90,26 @@ export function useReadingTitles(
     setPending(from);
     setFailure(undefined);
     try {
-      const result = await openChapter(page, controller.signal);
-      if (controller.signal.aborted || !current()) return;
-      if (result.state === 'ready') {
-        const href = from === 'comments' ? result.commentsHref : result.href;
-        leave(href);
-        destinations.navigate(href);
-      } else setFailure({ from, unlinked: result.state === 'unlinked' });
+      for (;;) {
+        const result = await openChapter(page, controller.signal, cursor.current);
+        if (controller.signal.aborted || !current()) return;
+        if (result.state === 'preparing') {
+          if (!result.next || result.next === cursor.current) {
+            setFailure({ from, unlinked: false });
+            return;
+          }
+          // A failed next request must leave this retry point intact.
+          cursor.current = result.next;
+          continue;
+        }
+        if (result.state !== 'unavailable' || result.restart) cursor.current = undefined;
+        if (result.state === 'ready') {
+          const href = from === 'comments' ? result.commentsHref : result.href;
+          leave(href);
+          destinations.navigate(href);
+        } else setFailure({ from, unlinked: result.state === 'unlinked' });
+        return;
+      }
     } catch {
       if (!controller.signal.aborted && current()) setFailure({ from, unlinked: false });
     } finally {

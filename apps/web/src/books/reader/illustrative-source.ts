@@ -330,7 +330,12 @@ export function createIllustrativeHostedBook(
           return { state: 'ready', value: { ...release, items, nextCursor: null } };
         }
         if (extended && query.parentId === ids.nested) {
-          const target = query.around ? extended.findIndex((row) => row.occurrenceId === query.around) : -1;
+          const target =
+            query.outlineWindow === 'last'
+              ? extended.length - 1
+              : query.around
+                ? extended.findIndex((row) => row.occurrenceId === query.around)
+                : -1;
           const frontier =
             target >= 0
               ? Math.floor(target / HOSTED_BOOK_PAGE_LIMIT) - 1

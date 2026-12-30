@@ -170,7 +170,8 @@ export type HostedReadingSavedView = Readonly<{
   resume: HostedReadingResume;
 }>;
 
-export type HostedReadingNoneView = Readonly<{ state: 'none'; subjectId: string }>;
+/** '0' before the first save. A cleared checkpoint retains the revision of its clear. */
+export type HostedReadingNoneView = Readonly<{ state: 'none'; subjectId: string; revision: string }>;
 
 export type HostedReadingView = HostedReadingSavedView | HostedReadingNoneView;
 
@@ -202,7 +203,7 @@ export type HostedReadingListView = Readonly<{
   nextCursor: string | null;
 }>;
 
-export type HostedReadingSaveInput = HostedReadingSelection & Readonly<{ expectedRevision: string | null }>;
+export type HostedReadingSaveInput = HostedReadingSelection & Readonly<{ expectedRevision: string }>;
 
 export type HostedReadingClearInput = Readonly<{
   subjectId: string;

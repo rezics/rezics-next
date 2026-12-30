@@ -1,4 +1,4 @@
-import type { ChapterQuery } from '@rezics/composition/chapter-discovery';
+import type { ChapterQuery, ExactChapterReading } from '@rezics/composition/chapter-discovery';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
@@ -13,7 +13,7 @@ type Reader = HostedDependencies & ReadContext & { subject: string; record: (com
 
 /** The exact public reader link is the only identity bridge. No title, ordinal,
  * latest-revision fallback or URL fetch participates in this operation. */
-export function chapterSelection(href: string, publication: Publication) {
+export function chapterSelection(href: string, publication: Publication): ExactChapterReading | undefined {
   if (href.length > 1024) return;
   const path = /^\/([A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)\/books\/([^/]+)\/read\?(.+)$/.exec(href);
   if (!path || path[2] !== publication.catalogueId) return;
@@ -47,10 +47,16 @@ export function chapterSelection(href: string, publication: Publication) {
     ...(language ? { bodyLanguage: language } : {}),
   });
   if (canonical.toString() !== path[3]) return;
-  return { occurrence, post, document, revision, digest, language };
+  return {
+    occurrenceId: occurrence,
+    ...(post ? { targetPostId: post } : { targetDocumentId: document! }),
+    targetRevisionId: revision,
+    targetSha256: digest,
+    ...(language ? { language } : {}),
+  };
 }
 
-export async function prepareChapterPublication(reader: Reader, scope: Publication) {
+export async function prepareChapterPublication(reader: Reader, scope: Publication, exact?: ExactChapterReading) {
   const current = await readHostedReadingSubjectAssociation(
     reader,
     reader.actor,
@@ -58,27 +64,24 @@ export async function prepareChapterPublication(reader: Reader, scope: Publicati
     scope.catalogueId,
     reader.deadline,
   );
-  if (current?.publicationId !== scope.revisionId || current.sourceRevisionId !== scope.sourceRevisionId) return null;
+  if (!current) return null;
+  // Discovery lists the current publication. A reader can already be on an
+  // older release. Admit that exact selection under today's disclosure rules.
+  if (exact) {
+    if (!(await publishedChapter(reader, scope, exact))) return null;
+  } else if (current.publicationId !== scope.revisionId || current.sourceRevisionId !== scope.sourceRevisionId)
+    return null;
   return { verify: current.verify };
 }
 
-export async function publishedChapter(reader: Reader, scope: Publication, href: string) {
-  const selection = chapterSelection(href, scope);
-  if (!selection) return;
-  const { occurrence, post, document, revision, digest, language } = selection;
+export async function publishedChapter(reader: Reader, scope: Publication, selection: ExactChapterReading) {
+  const { occurrenceId, ...body } = selection;
   try {
     const { value, anchors } = await resolveHostedOccurrenceMetadata(
       reader,
       scope.catalogueId,
-      occurrence,
-      {
-        kind: 'publication',
-        revisionId: scope.revisionId,
-        ...(post ? { targetPostId: post } : { targetDocumentId: document! }),
-        targetRevisionId: revision,
-        targetSha256: digest,
-        ...(language ? { language } : {}),
-      },
+      occurrenceId,
+      { kind: 'publication', revisionId: scope.revisionId, ...body },
       reader,
     );
     const item = value.occurrence;
@@ -89,20 +92,22 @@ export async function publishedChapter(reader: Reader, scope: Publication, href:
       value.sourceRevisionId !== scope.sourceRevisionId ||
       item.availability !== 'available' ||
       item.kind !== 'chapter' ||
-      item.occurrenceId !== occurrence ||
-      (item.selectedLanguage ?? null) !== language
+      item.occurrenceId !== occurrenceId ||
+      (item.selectedLanguage ?? null) !== (body.language ?? null)
     )
       return;
     const { target } = item;
     if (
-      target.revisionId !== revision ||
-      target.sha256 !== digest ||
-      ('postId' in target ? target.postId !== post : target.documentId !== document)
+      target.revisionId !== body.targetRevisionId ||
+      target.sha256 !== body.targetSha256 ||
+      ('postId' in target
+        ? !('targetPostId' in body) || target.postId !== body.targetPostId
+        : !('targetDocumentId' in body) || target.documentId !== body.targetDocumentId)
     )
       return;
     for (const a of anchors)
       reader.record({ partition: a.partition.partitionNo, epoch: a.epoch, position: a.position });
-    return { title: item.title, language, href };
+    return { title: item.title, language: body.language };
   } catch (error) {
     if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError) return;
     throw error;

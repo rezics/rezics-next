@@ -36,7 +36,7 @@ function prepareBooks(visit: Visit) {
     if (url.pathname === '/v1/libraryHostedReading/metadata') {
       const subjectId = query.get('subjectId');
       if (subjectId === harborBook.id || seriesVolumes.some((volume) => volume.id === subjectId))
-        return Response.json({ state: 'none', subjectId });
+        return Response.json({ state: 'none', subjectId, revision: '0' });
     }
     if (url.pathname === '/v1/follows' && query.get('targetType') === 'subject' && !query.has('accountKind'))
       return Response.json({

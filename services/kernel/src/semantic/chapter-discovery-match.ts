@@ -1,10 +1,12 @@
 import {
   chapterPlacementMatch,
+  sameChapterReading,
   type ChapterFacetQuery,
   type ChapterQuery,
   type ChapterSearchPage,
 } from '@rezics/composition/chapter-discovery';
 import { chapterSelection, publishedChapter } from '../content/chapter-discovery.ts';
+import { ProblemError } from '../http/problem.ts';
 import { routeOf } from '../route/route.ts';
 import {
   type DiscoveryReader,
@@ -83,6 +85,7 @@ function related(facts: Map<string, Statement[]>, { row }: Placement) {
 async function linkPublication(reader: DiscoveryReader, item: Placement, facts: Map<string, Statement[]>) {
   const { scope } = reader.query;
   if (scope.kind !== 'hosted') return true;
+  const exact = 'exactReading' in reader.query ? reader.query.exactReading : undefined;
   const { chapter, placement } = item.row;
   const members =
     facts.get(placement.holder)?.filter((s) => s.property.id === chapters && value(s) === chapter.id) ?? [];
@@ -94,11 +97,13 @@ async function linkPublication(reader: DiscoveryReader, item: Placement, facts: 
     const href = value(statement);
     if (!href) return [];
     const selection = chapterSelection(href, scope);
-    if (!selection) return [];
+    // Language preference must not hide a second occurrence or revision on this same placement.
+    if (!selection || (exact && !sameChapterReading(selection, exact))) return [];
     const language = selection.language ? reader.query.languages.indexOf(selection.language) : -1;
     return [
       {
         href,
+        selection,
         explicit: Number(match === 'explicit'),
         priority: language < 0 ? reader.query.languages.length : language,
       },
@@ -106,10 +111,11 @@ async function linkPublication(reader: DiscoveryReader, item: Placement, facts: 
   });
   // Prefer an explicit placement, then the selected language. Storage order cannot choose a reading.
   links.sort((a, b) => b.explicit - a.explicit || a.priority - b.priority || a.href.localeCompare(b.href));
-  for (const { href } of links) {
-    const current = await publishedChapter(reader, scope, href);
+  for (const { href, selection } of links) {
+    const current = await publishedChapter(reader, scope, selection);
+    if (!current && exact) throw new ProblemError('not_found');
     if (!current) continue;
-    item.row.hostedHref = current.href;
+    item.row.hostedHref = href;
     chapter.label = { value: current.title, language: current.language ?? chapter.label.language };
     return true;
   }
@@ -204,6 +210,7 @@ export async function evaluate(reader: DiscoveryReader, points: Locator[]) {
       ...(appearances.size ? { appearances: [...appearances.values()] } : {}),
     };
     matches.push({ ...item, options });
+    if ('exactReading' in query && query.exactReading) break;
   }
   await targets.verify();
   await batch.verify();

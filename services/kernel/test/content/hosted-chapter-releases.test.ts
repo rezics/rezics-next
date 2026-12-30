@@ -8,6 +8,9 @@ import {
   type HostedChapterStream,
 } from '../../src/content/hosted-chapter-releases.ts';
 import readChain from '../../src/content/read-chain.sql';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
@@ -142,6 +145,128 @@ async function book(title: string, existing?: string, firstRole?: 'main' | 'bonu
     },
   };
 }
+
+test('a sparse chapter lookup pins one of two citations to the same published Post', async () => {
+  const { native } = f;
+  const opening = await native.thread();
+  const catalogueId = opening.firstPost.id;
+  const target = f.target(await native.thread());
+  const occurrences = [0, 1, 2].map(() => f.newOccurrenceIdFor(catalogueId));
+  const structure = await native.command('/v1/hostedCatalogues', {
+    postId: catalogueId,
+    threadId: opening.id,
+    placements: occurrences.map((occurrenceId, position) => ({
+      occurrenceId,
+      parentId: null,
+      position,
+      kind: 'chapter',
+      title: 'Reprint',
+      target,
+    })),
+  });
+  const publish = (expectedPublicationId: string | null, occurrenceIds: string[]) =>
+    native.command(
+      '/v1/hostedCatalogues/' + catalogueId + ':publish',
+      { expectedRevisionId: structure.revisionId, expectedPublicationId, occurrenceIds },
+      200,
+    );
+  const release = await publish(null, occurrences);
+  const statement = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
+  const href = (occurrence: string, locale: string) =>
+    '/' +
+    locale +
+    '/books/' +
+    catalogueId +
+    '/read?' +
+    new URLSearchParams({
+      view: 'chapter',
+      release: release.revisionId,
+      occurrence,
+      bodyPost: target.postId,
+      bodyRevision: target.revisionId,
+      bodySha256: target.sha256,
+    });
+  const cited = href(occurrences[1]!, 'fr');
+  const reading = 'rezics:hostedChapter';
+  const placement = 'rezics:chapter';
+  const chapterIds: string[] = [];
+  // Four full native windows precede the only linked placement.
+  for (let position = 1; position <= 49; position++) {
+    const { subject } = await native.command('/v1/subjects', {
+      type: 'schema:Chapter',
+      labels: { en: 'Chapter ' + position },
+      ...(position === 49 && {
+        statements: { [reading]: [statement(reading, href(occurrences[0]!, 'en')), statement(reading, cited)] },
+      }),
+    });
+    chapterIds.push(subject.id);
+  }
+  const { subject: holder } = await native.command('/v1/subjects', {
+    type: 'schema:Book',
+    labels: { en: 'Collected letters' },
+    statements: {
+      [placement]: chapterIds.map((id, i) => ({
+        ...statement(placement, id),
+        qualifiers: [statement('schema:position', i === 48 ? '100' : String(i + 1))],
+      })),
+    },
+  });
+  const linked = await native.revise(opening.firstPost, { subjectIds: [holder.id] });
+  expect(linked.status).toBe(200);
+  await f.projectSubjectThread(opening.id);
+  const links = linkProjection(native.pool);
+  for (const home of new Set([holder.id, ...chapterIds].map((id) => partitionOf(routeOf(id)!)))) {
+    for (let i = 0; i < 200; i++) {
+      const batch = await links.run(home);
+      if (batch.status === 'read' && !batch.envelopes) break;
+      if (i === 199 || batch.status === 'stopped') throw new Error('Chapter links did not catch up');
+    }
+  }
+  const exact = (occurrenceId: string) => ({
+    occurrenceId,
+    targetPostId: target.postId,
+    targetRevisionId: target.revisionId,
+    targetSha256: target.sha256,
+  });
+  const search = (occurrenceId: string, cursor?: string, anonymous = true) =>
+    native.call(
+      'POST',
+      '/v1/subjects/' + holder.id + '/chapters:search',
+      {
+        context: GLOBAL_CONTEXT,
+        languages: ['en'],
+        spoilerThreshold: 0,
+        scope: { kind: 'hosted', catalogueId, revisionId: release.revisionId, sourceRevisionId: structure.revisionId },
+        exactReading: exact(occurrenceId),
+        ...(cursor && { cursor }),
+      },
+      { anonymous },
+    );
+  const selected = occurrences[1]!;
+  const first = await search(selected);
+  expect(first.status, JSON.stringify(first.value)).toBe(202);
+  const cursor = first.value.next;
+  expect((await search(occurrences[0]!, cursor)).status).toBe(400);
+  expect((await search(selected, cursor, false)).status).toBe(400);
+  // The reader still holds the original published selection after the head changes.
+  await publish(release.revisionId, [occurrences[0]!]);
+  const found = await search(selected, cursor);
+  expect(found.status, JSON.stringify(found.value)).toBe(200);
+  expect(found.value.items).toMatchObject([
+    {
+      chapter: { id: chapterIds[48] },
+      placement: { holder: holder.id, position: '100' },
+      hostedHref: cited,
+    },
+  ]);
+  expect(found.value.next).toBeNull();
+  const uncited = occurrences[2]!;
+  const pending = await search(uncited);
+  expect(pending.status).toBe(202);
+  expect((await search(uncited, pending.value.next)).value).toMatchObject({ items: [], next: null });
+  expect((await native.revise(linked.value.post, { subjectIds: [] })).status).toBe(200);
+  expect((await search(selected, cursor)).status).toBe(404);
+});
 
 // Given two admitted Books and a later second chapter of A.
 // When the author corrects, reorders, withdraws and restores that occurrence.

@@ -43,7 +43,7 @@ function saveBody(overrides: Record<string, unknown> = {}) {
     targetRevisionId: id,
     targetSha256: digest,
     documentPosition: { blockId: 'opening', offset: 0 as const },
-    expectedRevision: null,
+    expectedRevision: '0',
     ...overrides,
   };
 }
@@ -51,7 +51,9 @@ function saveBody(overrides: Record<string, unknown> = {}) {
 test('save input keeps exact identities and optional bounded position', () => {
   const parsed = validateHostedReadingSave(saveBody());
   expect(parsed.documentPosition).toEqual({ blockId: 'opening', offset: 0 });
-  expect(parsed.expectedRevision).toBeNull();
+  expect(parsed.expectedRevision).toBe('0');
+  for (const expectedRevision of [null, undefined, 0, '00', '-1', '9223372036854775808'])
+    expect(() => validateHostedReadingSave(saveBody({ expectedRevision }))).toThrow(ProblemError);
   expect(parsed.targetPostId).toBe(id);
   for (const targetPostId of [undefined, null, 'not-a-post'])
     expect(() => validateHostedReadingSave(saveBody({ targetPostId }))).toThrow(ProblemError);

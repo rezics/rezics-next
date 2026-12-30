@@ -184,10 +184,27 @@ export function contentsExample(example: ContentsExample, start: Path) {
     return label ? { state: 'available', title: label, address: chapter(path) } : { state: 'unavailable' };
   }
 
+  const searchContents: NonNullable<HostedBookSource['searchContents']> = async ({ address, text, cursor }, signal) => {
+    signal.throwIfAborted();
+    const query = normalize(text);
+    const offset = Number(cursor ?? 0);
+    const end = Math.min(count, offset + pageSize);
+    const rows: BookOccurrence[] = [];
+    for (let number = offset + 1; number <= end; number++) {
+      const path = pathOf(number);
+      if (normalize(title(path)).includes(query)) rows.push(row(path, address.selection));
+    }
+    return {
+      rows,
+      ...(offset > 0 ? { previousCursor: offset === pageSize ? null : String(offset - pageSize) } : {}),
+      nextCursor: end < count ? String(end) : null,
+    };
+  };
+
   const source: HostedBookSource = {
     getSnapshot: () => observation,
     subscribe: () => () => {},
-    async read({ address, around }, signal) {
+    async read({ address, around, outlineWindow }, signal) {
       signal.throwIfAborted();
       const { selection } = address;
       if (address.kind === 'chapter') {
@@ -229,7 +246,12 @@ export function contentsExample(example: ContentsExample, start: Path) {
       const size = children(parent);
       const anchor = around ? decode(around) : null;
       if (anchor && occurrence(anchor.slice(0, -1)) !== occurrence(parent)) return { state: 'not-found' };
-      const offset = anchor ? Math.floor((anchor.at(-1)! - 1) / pageSize) * pageSize : Number(address.cursor ?? 0);
+      const offset =
+        outlineWindow === 'last'
+          ? Math.floor((size - 1) / pageSize) * pageSize
+          : anchor
+            ? Math.floor((anchor.at(-1)! - 1) / pageSize) * pageSize
+            : Number(address.cursor ?? 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset >= size) return { state: 'not-found' };
       const end = Math.min(offset + pageSize, size);
       const rows: BookOccurrence[] = [];
@@ -244,7 +266,7 @@ export function contentsExample(example: ContentsExample, start: Path) {
           title: parent.length ? title(parent) : book.publicationTitle,
           ancestors: ancestors(parent.slice(0, -1), selection),
           rows,
-          ...(offset > 0 ? { previousCursor: String(offset - pageSize) } : {}),
+          ...(offset > 0 ? { previousCursor: offset === pageSize ? null : String(offset - pageSize) } : {}),
           continuation: end < size ? { state: 'more', cursor: String(end) } : { state: 'end' },
           selected:
             selected && selection
@@ -257,20 +279,8 @@ export function contentsExample(example: ContentsExample, start: Path) {
         },
       };
     },
-    async searchContents({ address, text, cursor }, signal) {
-      const query = normalize(text);
-      const rows: BookOccurrence[] = [];
-      for (let number = Number(cursor ?? 1); number <= count; number++) {
-        if (number % 1024 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
-        signal.throwIfAborted();
-        const path = pathOf(number);
-        const label = title(path);
-        if (!label || !normalize(label).includes(query)) continue;
-        if (rows.length === pageSize) return { rows, nextCursor: String(number) };
-        rows.push(row(path, address.selection));
-      }
-      return { rows, nextCursor: null };
-    },
+    // Nested and mixed examples exercise the same bidirectional metadata walk as the native source.
+    ...(example === 'flat' ? { searchContents } : {}),
   };
   return { source, address: chapter(start) };
 }

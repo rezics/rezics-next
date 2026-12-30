@@ -106,7 +106,7 @@ export async function observePilot(
     const saved = await writeHostedCheckpoint(
       first.client,
       first.authorization,
-      { kind: 'save', subjectId, address, expectedRevision: null },
+      { kind: 'save', subjectId, address, expectedRevision: empty.value.revision },
       crypto.randomUUID(),
       deadline(),
     );

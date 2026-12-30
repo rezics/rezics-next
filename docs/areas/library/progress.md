@@ -29,7 +29,10 @@ Subject, occurrence identity, recorded time and accepted meaning must remain dis
    Subject UUID. Bind each opaque cursor to owner account, caller, limit and owner partition
    epoch. Check current disclosure and metadata-only responses. From a later page open the exact
    saved chapter. [Resume a translation after a correction](../content/books.md#resume-a-translated-chapter)
-   and check the saved address again after withdrawal.
+   and check the saved address again after withdrawal. From two devices observing an empty position,
+   save and clear on one, then deliver the other's pending save. It must conflict. Replay the committed
+   save with its original key and recover its receipt while the position remains empty. A new save using
+   the observed clear revision must succeed.
 
 ```sh
 bun run --cwd services/kernel check test/library/progress-http.test.ts \

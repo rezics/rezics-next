@@ -241,8 +241,9 @@ test('an opening, foreign target or mixed pin cannot select a chapter or fall ba
   expect(
     v.is(hostedBookVisitSchema, { locale: 'en', catalogueId, search: { ...search, bodyDocument: catalogueId } }),
   ).toBe(false);
-  const save = { kind: 'save', subjectId, address, expectedRevision: null };
+  const save = { kind: 'save', subjectId, address, expectedRevision: '0' };
   expect(v.is(checkpointCommandSchema, save)).toBe(true);
+  expect(v.is(checkpointCommandSchema, { ...save, expectedRevision: null })).toBe(false);
   expect(v.is(checkpointCommandSchema, { ...save, address: { ...address, targetPostId: documentId } })).toBe(false);
 
   replace(post);

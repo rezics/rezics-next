@@ -34,8 +34,11 @@ shortened chapter title clickable and include chapter details in the menu if tha
 
 [Resolve the Chapter](chapter-record.ts) only on activation. Validate the exact released text and the
 accepted reading against the live placement, keeping that placement for the return to Contents.
-Printed numbers help seek candidates. Titles and numbers alone never establish a match. If the text
-has no verified Chapter, explain this in place and keep the current passage open.
+Printed numbers help seek candidates. Titles and numbers alone never establish a match. If the return
+or printed position misses, [look up the exact occurrence](../../../../../services/kernel/src/semantic/chapter-discovery.md)
+in its holder, release and language. Continue each sparse preparation using its cursor. The title and
+discussion actions share that position on retry. Only an exhausted search proves absence. Explain it in
+place and keep the current passage open.
 In both reading modes the only **Contents** button sits by the chapter slider. The other footer
 controls step between chapters in scrolling mode and turn pages in paged mode.
 
@@ -48,8 +51,10 @@ If a volume also has text, give it separate expand and read actions.
 The [tree](reading-tree.ts) flattens the expanded branches into one scroll area. Measure wrapped
 titles and render only the viewport plus nearby rows. Seek each ancestor and the active chapter
 by occurrence in the selected release. Load earlier and later windows at the edges, preserving the
-visible occurrence when rows are prepended. Use the title index where available. Other providers
-scan bounded batches of metadata and let the reader continue a sparse search. The standalone
+visible occurrence when rows are prepended. [Title search](../../../../../packages/reader/src/title-search.ts)
+uses an index when available and walks sibling metadata otherwise. Both directions offer an explicit
+step at the edge. Keep partial results through an interruption. **Retry** resumes at the failed window.
+Search again after a visit expires. The standalone
 [contents visit](contents.md) keeps its own return position and cursor history.
 
 **Tools** has a single menu. Find, language, progress, downloads and publication details use secondary
@@ -65,7 +70,9 @@ when a newer publication repeats its title. Capture the passage before asking ab
 catalogue or publication changes, the same occurrence resolves to another body, the saved place is withheld,
 a chapter-only save would lose a passage, or a [reread](progress.md#reread-without-moving-a-saved-passage)
 would replace a passage. Render no withheld metadata. Cancel leaves the saved place intact.
-Confirmation uses the original selection and observed revision. Keep the explicit device choice separate and
+Confirmation uses the original selection and observed revision, including the revision of an empty position
+after a clear. A delayed save based on an older empty position conflicts. Repeating a committed command
+returns its receipt and the reader checks the current position independently. Keep the explicit device choice separate and
 ordinary saves in the same publication immediate.
 Keep a chapter-only confirmation explicit when there was no visible passage to save. A failed checkpoint read has
 one alert-marked Retry action with the explanation as its accessible description. Keep uncertain or conflicting

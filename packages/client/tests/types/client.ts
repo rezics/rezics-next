@@ -26,6 +26,19 @@ export async function subjectRoutes(client: KernelClient) {
   // @ts-expect-error Discovery has its own kind directory, separate from the Subject cursor.
   await search.post({ representation: 'discovery-v1', kindCursor: 'other' });
 
+  const chapters = subjects({ id: ID }).chapters.$search;
+  const hosted = {
+    context: ID,
+    scope: { kind: 'hosted' as const, catalogueId: ID, revisionId: ID, sourceRevisionId: ID },
+    languages: ['en'],
+    spoilerThreshold: 0 as const,
+  };
+  const reading = { occurrenceId: ID, targetRevisionId: ID, targetSha256: 'a'.repeat(64) };
+  await chapters.post({ ...hosted, exactReading: { ...reading, targetPostId: ID, language: 'fr' } });
+  await chapters.post({ ...hosted, exactReading: { ...reading, targetDocumentId: ID }, cursor: 'resume' });
+  // @ts-expect-error A digest and revision cannot identify the body without its Post or manuscript document.
+  await chapters.post({ ...hosted, exactReading: reading });
+
   // @ts-expect-error a create needs its idempotency key
   await client.subjects.post(body);
   // @ts-expect-error an item needs labels
@@ -73,6 +86,7 @@ export async function subjectRoutes(client: KernelClient) {
 
 export async function publicationPreparations(client: KernelClient) {
   const book = client.hostedCatalogues({ id: ID });
+  await book.children.get({ query: { kind: 'publication', revisionId: ID, limit: '20', outlineWindow: 'last' } });
   const stage = book.publicationPreparations({ stageId: ID });
   const options = { headers: { 'idempotency-key': '"prepare-1"' } };
 
@@ -132,11 +146,15 @@ export async function publicationPreparations(client: KernelClient) {
 
 // These are the mounted response types that determine actual recovery decisions.
 export async function recoverCheckpoint(client: KernelClient) {
+  type Save = Parameters<KernelClient['libraryHostedReading']['put']>[0];
+  expectTypeOf<Save['expectedRevision']>().toEqualTypeOf<string>();
+  type Resume = NonNullable<Awaited<ReturnType<KernelClient['libraryHostedReading']['get']>>['data']>;
+  expectTypeOf<Resume['revision']>().toEqualTypeOf<string>();
   const read = await client.libraryHostedReading.metadata.get({ query: { subjectId: ID } });
   if (read.error) {
     expectTypeOf(read.error.status).toEqualTypeOf<400 | 401 | 403 | 500 | 503>();
     if (read.error.status === 403) expectTypeOf(read.error.value.code).toEqualTypeOf<'forbidden' | 'platform_closed'>();
-  }
+  } else expectTypeOf(read.data.revision).toEqualTypeOf<string>();
   type Clear = NonNullable<Awaited<ReturnType<KernelClient['libraryHostedReading']['$clear']['post']>>['error']>;
   expectTypeOf<Extract<Clear, { status: 410 }>['value']['effect_status']>().toEqualTypeOf<'applied'>();
   expectTypeOf<Extract<Clear, { status: 422 }>['value']['code']>().toEqualTypeOf<'idempotency_conflict'>();

@@ -27,6 +27,7 @@ import {
   validateHostedReadingSave,
 } from './hosted-reading.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
+import { HOSTED_READING_REVISION } from './hosted-reading-validate.ts';
 import {
   createPassageBookmarks,
   PASSAGE_BOOKMARK_LIMIT,
@@ -36,6 +37,7 @@ import {
 
 const closed = { additionalProperties: false } as const;
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
+const observedRevision = t.String({ pattern: HOSTED_READING_REVISION.source });
 const readPosition = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 function hostedReadingSchemas() {
   return memoizedValue(hostedReadingSchemas, () => {
@@ -125,7 +127,7 @@ function getResponse() {
   return memoizedValue(getResponse, () => {
     const { id, address, resume } = hostedReadingSchemas();
     return t.Union([
-      t.Object({ state: t.Literal('none'), subjectId: id }, closed),
+      t.Object({ state: t.Literal('none'), subjectId: id, revision: observedRevision }, closed),
       t.Object(
         {
           state: t.Literal('saved'),
@@ -144,7 +146,7 @@ function metadataResponse() {
   return memoizedValue(metadataResponse, () => {
     const { id, address, metadata } = hostedReadingSchemas();
     return t.Union([
-      t.Object({ state: t.Literal('none'), subjectId: id }, closed),
+      t.Object({ state: t.Literal('none'), subjectId: id, revision: observedRevision }, closed),
       t.Object(
         {
           state: t.Literal('saved'),
@@ -533,7 +535,7 @@ export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependenc
           hostedChapterAddressSchema({
             subjectId: id,
             documentPosition: t.Optional(t.Union([hostedReadingSchemas().position, t.Null()])),
-            expectedRevision: t.Union([revision, t.Null()]),
+            expectedRevision: observedRevision,
           }),
         ),
         response: {

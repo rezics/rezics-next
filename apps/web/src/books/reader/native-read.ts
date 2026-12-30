@@ -54,7 +54,7 @@ export const nativeBookChapterAddressSchema = v.pipe(
 );
 const request = v.strictObject({
   around: v.exactOptional(hostedId),
-  outlineWindow: v.exactOptional(v.literal(true)),
+  outlineWindow: v.exactOptional(v.union([v.literal(true), v.literal('last')])),
   address: v.variant('kind', [
     nativeBookChapterAddressSchema,
     v.strictObject({

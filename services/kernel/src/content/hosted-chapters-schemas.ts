@@ -282,7 +282,7 @@ function buildHostedPagingSchemas() {
       ...paging,
       parentId: t.Optional(HostedIdSchema),
       around: t.Optional(HostedIdSchema),
-      outlineWindow: t.Optional(t.Literal('1')),
+      outlineWindow: t.Optional(t.Union([t.Literal('1'), t.Literal('last')])),
     },
     closed,
   );

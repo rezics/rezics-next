@@ -272,6 +272,8 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
   );
   expect(publication.status).toBe(200);
 
+  const firstObservation = await ownerCall('GET', `/v1/libraryHostedReading?subjectId=${subjectOne}`, undefined);
+  expect(firstObservation.value).toEqual({ state: 'none', subjectId: subjectOne, revision: '0' });
   const saveOne = {
     subjectId: subjectOne,
     catalogueId,
@@ -281,7 +283,7 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     targetRevisionId: firstTarget.revisionId,
     targetSha256: firstTarget.sha256,
     documentPosition: { blockId: 'opening-block', offset: 12 },
-    expectedRevision: null,
+    expectedRevision: firstObservation.value.revision,
   };
   const saveTwo = {
     ...saveOne,
@@ -463,14 +465,14 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
       other: true,
     });
     expect(none.status).toBe(200);
-    expect(none.value).toEqual({ state: 'none', subjectId: noneSubject });
+    expect(none.value).toEqual({ state: 'none', subjectId: noneSubject, revision: '0' });
     expect(readingPort.counts()).toEqual({ metadata: 0, exact: 0 });
 
     const anonymous = await f.native.call('GET', metadataPath, undefined, { anonymous: true });
     expect(anonymous.status).toBe(401);
     const privateRead = await f.native.call('GET', metadataPath);
     expect(privateRead.status).toBe(200);
-    expect(privateRead.value).toEqual({ state: 'none', subjectId: subjectOne });
+    expect(privateRead.value).toEqual({ state: 'none', subjectId: subjectOne, revision: '0' });
     expect(readingPort.counts()).toEqual({ metadata: 0, exact: 0 });
 
     const metadataRead = await f.native.call('GET', metadataPath, undefined, { other: true });
@@ -720,29 +722,41 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
   expect(historicalSave.status, JSON.stringify(historicalSave.value)).toBe(200);
   expect(historicalSave.value.address.publicationRevisionId).toBe(publication.value.revisionId);
 
-  // Rebuild the migration seed from a checkpoint that predates its durable fence.
-  await f.native.pool.query(
-    `DELETE FROM library.hosted_reading_fence WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
-    [ownerRoute, ownerId, subjectOne],
-  );
-  await f.native.pool.query(
-    `INSERT INTO library.hosted_reading_fence (route,account_id,subject_id,revision)
-     SELECT route,account_id,subject_id,revision FROM library.hosted_reading
-     WHERE route=$1 AND account_id=$2 AND subject_id=$3
-     ON CONFLICT (route,account_id,subject_id) DO UPDATE SET revision=EXCLUDED.revision`,
-    [ownerRoute, ownerId, subjectOne],
-  );
   const clearAKey = 'hosted-reading-clear-A';
   const clearAInput = { subjectId: subjectOne, expectedRevision: historicalSave.value.revision };
   const clearA = await ownerCall('POST', '/v1/libraryHostedReading:clear', clearAInput, clearAKey);
+  expect(clearA.status).toBe(200);
+  const emptyAfterClear = await ownerCall(
+    'GET',
+    `/v1/libraryHostedReading/metadata?subjectId=${subjectOne}`,
+    undefined,
+  );
+  expect(emptyAfterClear.value).toEqual({ state: 'none', subjectId: subjectOne, revision: expect.any(String) });
+  expect(BigInt(emptyAfterClear.value.revision)).toBeGreaterThan(BigInt(historicalSave.value.revision));
+
+  // Two devices saw the first empty checkpoint. Only one save committed before the clear.
+  const delayed = await ownerCall('PUT', '/v1/libraryHostedReading', saveOne, 'hosted-reading-delayed-first-save');
+  expect(delayed.status).toBe(409);
+  const replayedA = await ownerCall('PUT', '/v1/libraryHostedReading', saveOne, 'hosted-reading-save-one');
+  expect(replayedA.value).toEqual(savedOne.value);
+  const changedRetry = await ownerCall(
+    'PUT',
+    '/v1/libraryHostedReading',
+    { ...saveOne, expectedRevision: emptyAfterClear.value.revision },
+    'hosted-reading-save-one',
+  );
+  expect(changedRetry.status).toBe(422);
+  expect((await ownerCall('GET', `/v1/libraryHostedReading?subjectId=${subjectOne}`, undefined)).value).toEqual(
+    emptyAfterClear.value,
+  );
 
   const saveBInput = {
     ...saveOne,
     documentPosition: { blockId: 'new-checkpoint', offset: 73 },
-    expectedRevision: null,
+    expectedRevision: emptyAfterClear.value.revision,
   };
   const savedB = await ownerCall('PUT', '/v1/libraryHostedReading', saveBInput, 'hosted-reading-save-B');
-  expect(BigInt(savedB.value.revision)).toBeGreaterThan(BigInt(historicalSave.value.revision));
+  expect(BigInt(savedB.value.revision)).toBeGreaterThan(BigInt(emptyAfterClear.value.revision));
 
   const staleUpdate = await ownerCall(
     'PUT',
@@ -763,8 +777,6 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
   );
   expect(staleClear.status).toBe(409);
 
-  const replayedA = await ownerCall('PUT', '/v1/libraryHostedReading', saveOne, 'hosted-reading-save-one');
-  expect(replayedA.value).toEqual(savedOne.value);
   const replayedClearA = await ownerCall('POST', '/v1/libraryHostedReading:clear', clearAInput, clearAKey);
   expect(replayedClearA.value).toEqual(clearA.value);
   const afterOldReplays = await ownerCall('GET', `/v1/libraryHostedReading?subjectId=${subjectOne}`, undefined);
@@ -822,6 +834,8 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     crypto.randomUUID(),
   );
   expect(withdrawnSave.status, JSON.stringify(withdrawnSave.value)).toBe(404);
+  const priorReceipt = await ownerCall('PUT', '/v1/libraryHostedReading', saveTwo, 'hosted-reading-save-two');
+  expect(priorReceipt.value).toEqual(savedTwo.value);
   expect(await storedCheckpoint()).toEqual(beforeRejectedSave);
 
   {
@@ -948,10 +962,10 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
   expect((await ownerCall('GET', `/v1/libraryHostedReading?subjectId=${subjectOne}`, undefined)).value).toEqual({
     state: 'none',
     subjectId: subjectOne,
+    revision: String(BigInt(currentWrite.value.revision) + 1n),
   });
   const absentPage = await ownerCall('GET', '/v1/libraryHostedReading/checkpoints', undefined);
   expect(absentPage.value).toEqual({ items: [], nextCursor: null });
-  expect(absentPage.value.items.map((item: { subjectId: string }) => item.subjectId)).not.toContain(subjectOne);
   const exported = await readHostedReadingExportPage(
     f.native.pool,
     ownerRoute,
@@ -1028,7 +1042,7 @@ test('checkpoint languages retain the exact published body and advance the exist
     targetRevisionId: alternativeTarget.revisionId,
     targetSha256: alternativeTarget.sha256,
     documentPosition: { blockId: 'alternate-block', offset: 9 },
-    expectedRevision: null,
+    expectedRevision: '0',
   };
   const { documentPosition, expectedRevision: _revision, ...selection } = input;
   const { subjectId: _subject, ...chapter } = selection;

@@ -72,7 +72,7 @@ test('a manuscript checkpoint, Progress source and passage stay bound to the sel
     };
     const documentPosition = { blockId, offset: 3 };
     const address = { ...source, documentPosition };
-    const save = { ...address, subjectId, expectedRevision: null };
+    const save = { ...address, subjectId, expectedRevision: '0' };
     const start = { subjectId, mode: 'scalar_amount', unit: 'page', hostedSource: source };
     const passage = { ...source, documentPosition: { blockId, offset: 0 } };
     const reader = { other: true };
@@ -85,7 +85,7 @@ test('a manuscript checkpoint, Progress source and passage stay bound to the sel
     const { targetDocumentId, ...incomplete } = source;
     const hybrid = { ...source, targetPostId: targetDocumentId };
     for (const invalid of [hybrid, incomplete]) {
-      expect((await native.call('PUT', path, { ...invalid, subjectId, expectedRevision: null }, reader)).status).toBe(
+      expect((await native.call('PUT', path, { ...invalid, subjectId, expectedRevision: '0' }, reader)).status).toBe(
         400,
       );
       expect((await native.call('POST', progress, { ...start, hostedSource: invalid }, reader)).status).toBe(400);
@@ -116,7 +116,7 @@ test('a manuscript checkpoint, Progress source and passage stay bound to the sel
       address,
       metadata: { target },
     });
-    expect((await native.call('GET', point)).value).toEqual({ state: 'none', subjectId });
+    expect((await native.call('GET', point)).value).toEqual({ state: 'none', subjectId, revision: '0' });
 
     const session = await native.call('POST', progress, start, reader);
     expect(session.status, JSON.stringify(session.value)).toBe(201);

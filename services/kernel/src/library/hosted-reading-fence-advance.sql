@@ -12,4 +12,10 @@ WHERE stored.route = input.route
   AND stored.subject_id = input.subject_id
   AND stored.revision = input.expected_revision
   AND stored.revision < 9223372036854775807
-RETURNING stored.revision::text AS revision;
+RETURNING stored.revision::text AS revision,
+          EXISTS (
+            SELECT 1 FROM library.hosted_reading AS saved
+            WHERE saved.route = stored.route
+              AND saved.account_id = stored.account_id
+              AND saved.subject_id = stored.subject_id
+          ) AS has_checkpoint;

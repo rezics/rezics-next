@@ -102,8 +102,8 @@ function controlHostedReadingPort() {
   };
 }
 
-/** Move the owner home after the selection commits and releases its connection, before the final read. */
-async function changePartitionAfterCheckpointSelection<T>(
+/** Change the owner state after the selection releases its connection, before the final read. */
+async function changeAfterCheckpointSelection<T>(
   subjectId: string,
   change: () => Promise<void>,
   read: () => Promise<T>,
@@ -168,22 +168,47 @@ async function pointCurrentness(bodyReads: ChapterBodyReads) {
   );
   expect(publication.status).toBe(200);
   await f.projectSubjectThread(opening.id);
-  const saved = await f.native.call(
-    'PUT',
-    '/v1/libraryHostedReading',
-    {
-      subjectId,
-      catalogueId,
-      publicationRevisionId: publication.value.revisionId,
-      occurrenceId,
-      targetPostId: target.postId,
-      targetRevisionId: target.revisionId,
-      targetSha256: target.sha256,
-      documentPosition: { blockId: 'keep-this-position', offset: 27 },
-      expectedRevision: null,
+  const getPath = `/v1/libraryHostedReading?subjectId=${subjectId}`;
+  const metadataPath = `/v1/libraryHostedReading/metadata?subjectId=${subjectId}`;
+  const ownerRead = (path: string) => f.native.call('GET', path, undefined, { other: true });
+  const save = (expectedRevision: string) =>
+    f.native.call(
+      'PUT',
+      '/v1/libraryHostedReading',
+      {
+        subjectId,
+        catalogueId,
+        publicationRevisionId: publication.value.revisionId,
+        occurrenceId,
+        targetPostId: target.postId,
+        targetRevisionId: target.revisionId,
+        targetSha256: target.sha256,
+        documentPosition: { blockId: 'keep-this-position', offset: 27 },
+        expectedRevision,
+      },
+      { other: true, key: crypto.randomUUID() },
+    );
+
+  // The checkpoint is empty at both cuts. The intervening clear invalidates the first observation.
+  const obsolete = await changeAfterCheckpointSelection(
+    subjectId,
+    async () => {
+      const first = await save('0');
+      expect(first.status).toBe(200);
+      const clear = await f.native.call(
+        'POST',
+        '/v1/libraryHostedReading:clear',
+        { subjectId, expectedRevision: first.value.revision },
+        { other: true, key: crypto.randomUUID() },
+      );
+      expect(clear.status).toBe(200);
     },
-    { other: true, key: crypto.randomUUID() },
+    () => ownerRead(metadataPath),
   );
+  expect(obsolete.status).toBe(503);
+  const empty = await ownerRead(metadataPath);
+  expect(empty.value).toEqual({ state: 'none', subjectId, revision: '2' });
+  const saved = await save(empty.value.revision);
   expect(saved.status).toBe(200);
   const { documentPosition, ...chapterAddress } = saved.value.address;
   expect(documentPosition).toEqual({ blockId: 'keep-this-position', offset: 27 });
@@ -200,9 +225,6 @@ async function pointCurrentness(bodyReads: ChapterBodyReads) {
   const account = accountBefore.rows[0]!;
   const partition = partitionBefore.rows[0]!;
   const controlled = controlHostedReadingPort();
-  const getPath = `/v1/libraryHostedReading?subjectId=${subjectId}`;
-  const metadataPath = `/v1/libraryHostedReading/metadata?subjectId=${subjectId}`;
-  const ownerRead = (path: string) => f.native.call('GET', path, undefined, { other: true });
   const updatePartition = async (state: string, movedTo: string | null) =>
     f.native.pool.query('UPDATE core.partition SET write_state=$2,moved_to=$3 WHERE partition_no=$1', [
       partitionNo,
@@ -243,10 +265,12 @@ async function pointCurrentness(bodyReads: ChapterBodyReads) {
     expect((await ownerRead(`/v1/libraryHostedReading?subjectId=${absentSubject}`)).value).toEqual({
       state: 'none',
       subjectId: absentSubject,
+      revision: '0',
     });
     expect((await ownerRead(`/v1/libraryHostedReading/metadata?subjectId=${absentSubject}`)).value).toEqual({
       state: 'none',
       subjectId: absentSubject,
+      revision: '0',
     });
     expect(controlled.calls).toHaveLength(2);
 
@@ -255,7 +279,7 @@ async function pointCurrentness(bodyReads: ChapterBodyReads) {
       `/v1/libraryHostedReading/metadata?subjectId=${absentSubject}`,
     ]) {
       try {
-        const response = await changePartitionAfterCheckpointSelection(
+        const response = await changeAfterCheckpointSelection(
           absentSubject,
           async () => {
             await updatePartition('moved', 'hosted-reading-point-test');

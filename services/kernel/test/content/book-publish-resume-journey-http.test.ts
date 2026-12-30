@@ -118,7 +118,7 @@ test('Book readers keep their checkpoint when consent for a translated Post is r
       native.call(
         'PUT',
         '/v1/libraryHostedReading',
-        { subjectId, ...address, expectedRevision: null },
+        { subjectId, ...address, expectedRevision: '0' },
         { ...reader, key: saveKey },
       );
     const saved = await save();
@@ -128,7 +128,7 @@ test('Book readers keep their checkpoint when consent for a translated Post is r
     const checkpoint = `/v1/libraryHostedReading?subjectId=${subjectId}`;
     const authorRead = await native.call('GET', checkpoint);
     expect(authorRead.status).toBe(200);
-    expect(authorRead.value).toEqual({ state: 'none', subjectId });
+    expect(authorRead.value).toEqual({ state: 'none', subjectId, revision: '0' });
 
     const edit = await native.revise(source.firstPost, { body: fromPlainText('后来写下的段落。') });
     expect(edit.status, JSON.stringify(edit.value)).toBe(200);

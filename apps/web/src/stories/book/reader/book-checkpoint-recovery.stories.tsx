@@ -55,7 +55,9 @@ function recoveryTransport(
     },
   };
   let value: CheckpointView =
-    scenario === 'saved' || scenario === 'unknown-clear' ? saved : { state: 'none', subjectId: ids.subject };
+    scenario === 'saved' || scenario === 'unknown-clear'
+      ? saved
+      : { state: 'none', subjectId: ids.subject, revision: '0' };
   let reads = 0;
   let writes = 0;
   return {
@@ -64,13 +66,14 @@ function recoveryTransport(
       return { state: 'ready', value, csrfToken: 'illustrative-checkpoint-csrf' };
     },
     write: async ({ data: { command } }) => {
-      let next: CheckpointView = { state: 'none', subjectId: ids.subject };
+      const revision = String(BigInt(command.expectedRevision) + 1n);
+      let next: CheckpointView = { state: 'none', subjectId: ids.subject, revision };
       if (command.kind === 'save') {
         const { bodyLanguage, ...address } = command.address;
         next = {
           ...saved,
           address: { ...address, ...(bodyLanguage === undefined ? {} : { bodyLanguage }) },
-          revision: '8',
+          revision,
         };
       }
       const result = { state: 'ready', value: next } as const;

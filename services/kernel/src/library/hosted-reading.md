@@ -49,7 +49,10 @@ chapter disclosure. Restoring a passage notebook requires a new exact check for 
 
 Checkpoint pages hydrate independent saved addresses through the shared database ordered read window, with at most four active Content metadata reads. The page limit, raw cursor, saved coordinates, item order, body-free disclosure and final owner/partition authorization stay unchanged; cancellation or dependency failure stops queued reads and propagates after active reads settle.
 
-`GET /v1/libraryHostedReading/metadata?subjectId={id}` reads one owner-private checkpoint and returns either `{state: 'none', subjectId}` or `{state: 'saved', subjectId, revision, address, metadata}`. It reuses the exact point read and Content metadata port, preserves the saved address when current authority withholds metadata, and never resolves chapter bytes. The original `GET /v1/libraryHostedReading` remains the exact byte-bearing resume operation; Web consumes this additive response in its receiving brief.
+`GET /v1/libraryHostedReading/metadata?subjectId={id}` returns either `{state: 'none', subjectId, revision}`
+or `{state: 'saved', subjectId, revision, address, metadata}`. It preserves the saved address when current
+authority withholds metadata and never resolves chapter bytes. `GET /v1/libraryHostedReading` uses the same
+empty response and resolves the exact chapter for a saved position.
 
 Point resume and metadata share list's locked account and active home admission before checkpoint selection and after Content, preserving the selected home epoch and exact saved address through unavailable responses.
 
@@ -60,7 +63,15 @@ its supplied publication, occurrence and chapter source.
 
 Available hosted-reading occurrence positions use Content's nonnegative safe-integer read contract in point resume, point metadata and checkpoint-list responses; Library preserves the returned position exactly. Document block offsets retain their separate existing bound, and Content remains the owner of publication and full-replacement limits. The focused Library witness projects position 512 through the existing Content port over an admitted exact chapter selection because published manifests currently assign dense positions to at most 512 selected occurrences.
 
-Hosted-reading write revisions use one durable opaque fence per owner and Subject. The migration seeds each fence from any existing checkpoint revision; every successful save, update or clear advances it while holding the fence row lock. Clear deletes the saved address, and account erasure removes both checkpoint and fence rows. A later save therefore gets a revision beyond every cleared incarnation, so delayed updates and clears from an older revision conflict while exact command receipt retries replay unchanged.
+Both point reads return an opaque decimal revision per owner and Subject. Before the first save it is
+`"0"`. Save sends the observed string as `expectedRevision`, even for an empty position. Clear requires
+the saved revision. Every successful write advances the locked fence and emits the resulting revision.
+Clear removes the address and retains the new revision. Account erasure removes both rows.
+
+If another device saves and clears after an empty observation, an uncommitted save from that observation
+conflicts. An authorized retry of a committed command with its original key and input returns the original
+receipt without writing again. Changing the revision under the same key conflicts with that receipt.
+Only a new save using the newly observed empty revision can replace the cleared position.
 
 ## Account bookmark directory
 

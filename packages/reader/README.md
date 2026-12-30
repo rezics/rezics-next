@@ -13,6 +13,18 @@ including equal-value replacements. Call `createBookReader(source, address, loca
 and connect it during the host's mounted lifetime. Disconnect on departure. The host owns disclosure, request
 transport, navigation, and any saved position. The same package works with an in-memory source.
 
+For one drawer query, connect [`createBookTitleSearch`](src/title-search.ts) with the admitted chapter,
+locale, query and visit guard. Subscribe to its snapshot and request `load('after')` or `load('before')`.
+Render the returned pages in order. A `paused` edge can continue after a sparse batch. A `failed` edge
+retries the same read. Only `end` proves exhaustion on a live visit. Disconnect on dismissal or a query
+change. Replacing the source observation cancels the read and retires both edges and all results.
+
+A title index must return disjoint occurrence windows for this publication, query and language preference.
+Otherwise the reader walks bounded sibling metadata in reading order. Both sources supply a previous
+cursor on every noninitial page, using null for the way back to the first page. A sibling source also
+supports `around` to return from a child and `outlineWindow: 'last'` to enter the previous branch at its
+tail. Each revisit checks access again. Keep body revisions distinct even for equal titles.
+
 For a chapter, pass `page.body` directly to `DocumentBody` from `@rezics/editor/reader`. The reader uses
 `@rezics/editor/reader-input` and React only for types. The Web app owns the native Kernel adapter, shell,
 reading controls, view, and Library integration. This is not an e-book decoder or a standalone app.

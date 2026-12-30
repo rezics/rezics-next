@@ -13,6 +13,7 @@ import {
 
 const MAX_REVISION = 9_223_372_036_854_775_807n;
 export const HOSTED_READING_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const HOSTED_READING_REVISION = /^(0|[1-9][0-9]{0,18})$/;
 const DIGEST = /^[0-9a-f]{64}$/;
 
 export type HostedReadingRow = Readonly<{
@@ -61,7 +62,10 @@ export function hostedReadingPositionFromRow(
   return position;
 }
 
-export function addressFromRow(row: HostedReadingRow): HostedReadingAddress {
+// A point read joins the optional saved address to its durable fence.
+export function addressFromRow(
+  row: { [K in keyof HostedReadingRow]: HostedReadingRow[K] | null },
+): HostedReadingAddress {
   const chapter = validateHostedProgressSource(
     {
       catalogueId: row.catalogue_id,
@@ -143,10 +147,9 @@ export function validateHostedReadingSave(value: unknown): HostedReadingSaveInpu
   const { subjectId, documentPosition, expectedRevision, ...chapter } = value;
   if (
     !hostedReadingUuid(subjectId) ||
-    (expectedRevision !== null &&
-      (typeof expectedRevision !== 'string' ||
-        !/^[1-9][0-9]{0,18}$/.test(expectedRevision) ||
-        BigInt(expectedRevision) > MAX_REVISION))
+    typeof expectedRevision !== 'string' ||
+    !HOSTED_READING_REVISION.test(expectedRevision) ||
+    BigInt(expectedRevision) > MAX_REVISION
   )
     throw new ProblemError('invalid_request');
   return {
