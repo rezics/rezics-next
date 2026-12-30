@@ -39,7 +39,7 @@ predicates operate on the Subject projection of a mixed Collection. Sorting or g
 does not change stored occurrences, order, private records or publication. Canonical browsing can combine
 matching originals into one card while each original remains available to reverse a catalogue merge.
 
-The Collection identity ties together its curator, title, description, visibility, follow target,
+The Collection identity ties together its curator, title, [Summary](collection-editor.md#introduce-a-curated-collection), visibility, follow target,
 Zone mount and schema.org `ItemList`. One members service and its shared page serve curated lists,
 Everything, state and Liked with shared filters, sorting, summaries, cursors and actions.
 [Presentation and editing](collection-presentation.md) owns the fields and operations. The Web

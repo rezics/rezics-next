@@ -7,7 +7,7 @@ import {
   type Release,
 } from './portable.ts';
 import { Compile } from 'typebox/schema';
-import { checkDocument, serializeDocument } from '@rezics/document/snapshot';
+import { checkDocument, documentContainsMedia, serializeDocument } from '@rezics/document/snapshot';
 import spdxLicenseIds from 'spdx-license-ids';
 import { catalogueDestinationUrl, catalogueWebUrl, isGameDestinationProperty } from './game-destinations.ts';
 import { isPostPlacement, aboutPostPath, aboutPostStatement } from './about-post.ts';
@@ -430,6 +430,7 @@ export function checkSubjectRelease(
       if (!record(content.document) || !checkDocument(content.document)) add(`${pointer}/document`, 'invalid_format');
       else if (new TextEncoder().encode(serializeDocument(content.document)).byteLength > 2 * 1024 * 1024)
         add(`${pointer}/document`, 'out_of_range');
+      else if (documentContainsMedia(content.document.doc)) add(`${pointer}/document`, 'unsupported');
       if (
         typeof content.licence === 'string' &&
         !licenceIds.has(content.licence) &&

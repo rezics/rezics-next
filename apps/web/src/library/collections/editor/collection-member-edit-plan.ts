@@ -1,4 +1,5 @@
 import type { CollectionCapability } from '@rezics/definitions';
+import type { CollectionIntroduction, CollectionIntroductionPatch } from '../collection-introduction';
 import type { CollectionMoveAnchor } from './collection-placement-journey/destination';
 import type { CollectionMember, CollectionVisibility } from '../../reads';
 
@@ -84,11 +85,18 @@ export type CollectionMetadataSnapshot = {
 
 export type CollectionMetadataField = keyof CollectionMetadataSnapshot;
 
-export type CollectionMetadataChange = {
-  field: CollectionMetadataField;
-  before: CollectionMetadataSnapshot[CollectionMetadataField];
-  after: CollectionMetadataSnapshot[CollectionMetadataField];
+type IntroductionChange = {
+  before: Partial<CollectionIntroduction>;
+  after: Partial<CollectionIntroduction>;
 };
+
+export type CollectionMetadataChange =
+  | ({ field: 'introduction' } & IntroductionChange)
+  | {
+      field: CollectionMetadataField;
+      before: CollectionMetadataSnapshot[CollectionMetadataField];
+      after: CollectionMetadataSnapshot[CollectionMetadataField];
+    };
 
 /** Keeps the exact loaded occurrence identity and both sides of the reviewed change. */
 export type ReviewedCollectionMemberOperation = {
@@ -144,6 +152,7 @@ export type CollectionSaveReviewPlanInput = {
   movedIds?: ReadonlySet<string>;
   before: CollectionMetadataSnapshot;
   after: CollectionMetadataSnapshot;
+  introduction?: { current: CollectionIntroduction | undefined; patch: CollectionIntroductionPatch };
   batchRemovalIds?: ReadonlySet<string>;
   transfer?: CollectionTransferReviewSnapshot | null;
 };
@@ -208,6 +217,17 @@ export function buildCollectionSaveReviewPlan(input: CollectionSaveReviewPlanInp
   const usesBatchRemoval =
     removals.length > 1 || removals.some((entry) => input.batchRemovalIds?.has(entry.operation.memberId));
   const metadataChangesList = metadataChanges(input.before, input.after);
+  if (input.introduction) {
+    // A post change should not copy an unchanged document into the review and receipt.
+    const { current, patch } = input.introduction;
+    const before: Partial<CollectionIntroduction> = {};
+    if (patch.description !== undefined) before.description = current?.description ?? null;
+    if (patch.about !== undefined) {
+      before.about = current?.about ?? null;
+      if (current?.aboutUnavailable) before.aboutUnavailable = true;
+    }
+    metadataChangesList.push({ field: 'introduction', before, after: patch });
+  }
   const hasNonRemoval = operations.some((entry) => entry.operation.kind !== 'remove');
   const metadataCommandRequired =
     metadataChangesList.length > 0 || hasNonRemoval || (!usesBatchRemoval && removals.length > 0);

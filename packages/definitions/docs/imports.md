@@ -121,9 +121,9 @@ of attribution and zero to four distinct CC REL obligations from `cc:Attribution
 `cc:ShareAlike`, `cc:Notice` and `cc:SourceCode`. Keep source name, URL and licence
 attribution separate from fact rights. Never infer a licence from an identifier.
 
-Use the `text` or `blocks` profile accepted by `@rezics/document`, with
+Use a `text` or `blocks` snapshot without image, video or media nodes, with
 `serializeDocument` at most 32,768 UTF-8 bytes. `schema:abstract` is multivalued
-with one summary per language by convention. Content stores the body and its
+with one Description per language by convention. Content stores the body and its
 licence. Semantic stores only the document ID and digest or the media ID.
 [Single-Subject document writes](evidence.md#how-to-documents) require an explicit
 licence and language. Media contents remain unsupported on those writes.

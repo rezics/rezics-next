@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { allowedWebsiteScope } from '@rezics/auth-contract';
 import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { fromPlainText, withDocumentIds } from '@rezics/document';
+import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { realmAwareContentAccess } from '../../src/http/kernel.ts';
 import { prepareAboutText } from '../../src/content/adapters/about-text.ts';
 import { composeContentFeed } from '../../src/composition/content.ts';
@@ -209,6 +210,75 @@ test('a game release can introduce itself with a reviewed paragraph or photos fr
     expect(await selected()).toEqual([]);
   } finally {
     storage.close();
+    await native.close();
+  }
+}, 180_000);
+
+test('a curator pins a public Post independently of list membership and can remove it after withdrawal', async () => {
+  const native = await postPublicationFixture();
+  try {
+    const { kernel, actors } = native.system;
+    for (const viewer of [actors.author, actors.other])
+      await grantAccountActions(kernel, nativeOperator(native.system), PLATFORM_RESOURCE, viewer.actor.accountId, [
+        'gate:collections',
+      ]);
+    const { collection } = await native.command('/v1/collections', {
+      title: 'Field reports',
+      description: 'Follow the research voyage',
+      visibility: 'public',
+    });
+    const path = '/v1/collections/' + collection.id;
+    const detail = async (editor = false) => {
+      const result = await native.call('GET', path + (editor ? '?ownerManagement=true' : ''), undefined, {
+        other: !editor,
+      });
+      expect(result.status, JSON.stringify(result.value)).toBe(200);
+      return result.value.collection;
+    };
+    const patch = (revision: number, introduction: unknown, status = 200) =>
+      native.command(path, { revision, introduction }, status, 'PATCH');
+    const { id, firstPost } = await native.thread('draft');
+    const pin = (post: PublicationPost) => ({ postId: post.id, revisionId: post.revisionId, language: 'en' });
+    await patch(1, { about: pin(firstPost) }, 404);
+    await patch(1, { description: fromPlainText('No uploads', 'blocks') }, 400);
+    await patch(1, { description: fromPlainText('海'.repeat(22_000)) }, 400);
+
+    const published = await native.revise(firstPost, { visibility: 'published' });
+    expect(published.status).toBe(200);
+    const about = pin(published.value.post);
+    const description = fromPlainText('Begin with the arrival.\nThen watch the interviews.');
+    const body = { revision: 1, introduction: { about, description } };
+    const key = crypto.randomUUID();
+    const receipt = await native.call('PATCH', path, body, { key });
+    expect(receipt.status).toBe(200);
+    expect(receipt.value.collection).not.toHaveProperty('introduction');
+    expect(
+      (await native.revise(published.value.post, { body: fromPlainText('Newer draft of the guide') })).status,
+    ).toBe(200);
+    await native.command(path, { revision: 2, title: 'The voyage' }, 200, 'PATCH');
+    expect(await detail()).toMatchObject({
+      description: 'Follow the research voyage',
+      introduction: { description, about },
+    });
+    const history = await native.call('GET', path + '/metadata-history/2');
+    expect(history.value.changedFields).toEqual(['introduction']);
+    expect(JSON.stringify(history.value)).not.toContain(about.postId);
+    const directory = await native.call('GET', '/v1/collections?curatorAccountId=' + actors.author.actor.accountId);
+    expect(directory.value.collections.find((entry: { id: string }) => entry.id === collection.id)).toMatchObject({
+      id: collection.id,
+    });
+    expect(JSON.stringify(directory.value)).not.toContain(about.postId);
+
+    await native.command('/v1/threads/' + id + ':takeDown', { reason: 'Withdraw the guide' }, 200);
+    expect((await detail()).introduction).toEqual({ description, about: null });
+    expect((await native.call('PATCH', path, body, { key })).value).toEqual(receipt.value);
+    await patch(3, { description: null });
+    expect(await detail()).not.toHaveProperty('introduction');
+    expect((await detail(true)).introduction).toEqual({ description: null, about: null, aboutUnavailable: true });
+    await patch(3, { about: null }, 409);
+    await patch(4, { about: null });
+    expect(await detail(true)).not.toHaveProperty('introduction');
+  } finally {
     await native.close();
   }
 }, 180_000);

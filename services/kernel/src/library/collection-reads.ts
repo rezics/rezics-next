@@ -1,4 +1,10 @@
 import { COLLECTION_TYPE, type CollectionCapability } from '@rezics/definitions';
+import {
+  readIntroduction,
+  disclosedIntroduction,
+  type CollectionIntroduction,
+  type CollectionPostCheck,
+} from './collection-introduction.ts';
 import { collectionCapabilities } from './collection-capabilities.ts';
 import { createHmac } from 'node:crypto';
 import { GrantDeniedError } from '../access/contract/errors.ts';
@@ -155,6 +161,7 @@ export type CollectionView = CollectionPresentation &
     attribution?: ContributionAttribution;
     generation?: string;
     subjectIds?: string[];
+    introduction?: CollectionIntroduction;
     /** The queue detail always remains private, including outside owner-management reads. */
     readNext?: true;
     reading?: CollectionReading;
@@ -172,6 +179,7 @@ export type SavedDynamicCollectionView = Omit<
   | 'createdAt'
   | 'updatedAt'
   | 'copiedFrom'
+  | 'introduction'
   | 'reading'
   | 'readNext'
 > & {
@@ -376,6 +384,7 @@ function readOnly<T>(pool: Pool, deadline: number, work: (client: QueryClient) =
 
 export function createCollectionReads(
   dependencies: PreviewPreparationDependencies & {
+    checkCollectionPost?: CollectionPostCheck;
     readResources?: ResourceReader;
     tokens: KeyRing;
     search?: SearchService;
@@ -598,6 +607,7 @@ export function createCollectionReads(
       deadline,
       async (client, row, account) => ({
         row,
+        introduction: includeDetail && row.membershipKind === 'curated' ? await readIntroduction(client, row) : null,
         origin: includeDetail ? await readCopyOrigin(client, row, account, viewer) : null,
         reading:
           includeDetail && readingOwner(viewer, row) && account
@@ -626,6 +636,21 @@ export function createCollectionReads(
     }
     if (includeDetail && value.membershipKind === 'curated' && isReadNextCollection(row.id, row.curatorAccountId))
       value.readNext = true;
+    if (result.introduction && value.membershipKind === 'curated') {
+      const introduction = await disclosedIntroduction(
+        result.introduction,
+        viewer,
+        canManageUnavailable(viewer, row.curatorAccountId) && !!value.allowedVisibilityActions?.length,
+        dependencies.checkCollectionPost,
+        deadline,
+      );
+      if (result.introduction.about) {
+        const current = await loadCollection(viewer, id, deadline);
+        if (!current) throw notFound();
+        if (current.revision !== row.revision) throw new ProblemError('dependency_unavailable');
+      }
+      if (introduction) value.introduction = introduction;
+    }
     if (value.membershipKind === 'curated' && result.reading) value.reading = result.reading;
     if (!origin || !origin.id || value.membershipKind !== 'curated') return value;
     const sourceId = origin.id;

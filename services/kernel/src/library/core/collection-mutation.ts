@@ -5,12 +5,13 @@ import { COLLECTION_METADATA_FIELDS } from '../contract/index.ts';
 export function collectionMetadataChangedFields(
   before: CollectionMetadataSnapshot,
   after: CollectionMetadataSnapshot,
+  introductionChanged = false,
 ): CollectionMetadataField[] {
-  return COLLECTION_METADATA_FIELDS.filter((field) =>
-    field === 'capabilities'
-      ? (before.capabilities ?? []).join() !== (after.capabilities ?? []).join()
-      : before[field] !== after[field],
-  );
+  return COLLECTION_METADATA_FIELDS.filter((field) => {
+    if (field === 'introduction') return introductionChanged;
+    if (field === 'capabilities') return (before.capabilities ?? []).join() !== (after.capabilities ?? []).join();
+    return before[field] !== after[field];
+  });
 }
 
 export function collectionMetadataMutationPlan(before: Collection, after: Collection) {

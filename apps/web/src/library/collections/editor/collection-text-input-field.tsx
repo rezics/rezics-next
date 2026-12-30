@@ -15,6 +15,7 @@ export function CollectionTextInputHelp(input: TextInput) {
   const issue = input.submitted ? collectionTextIssue(input.field, input.value) : null;
   const help = {
     title: m.library_collection_text_input_title_help,
+    summary: m.collection_summary_help,
     description: m.library_collection_text_input_description_help,
     note: m.library_collection_text_input_note_help,
   }[input.field];

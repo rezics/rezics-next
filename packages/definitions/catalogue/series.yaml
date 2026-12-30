@@ -43,7 +43,6 @@ classes:
       - numberOfParts
       - bangumiSubjectId
       - datePublished
-      - abstract
     annotations:
       collection: { property: wdt:P179, direction: inverse, capabilities: [series, reading] }
       facets: genre keywords startDate publisher contributor partOfSeries distributedOn

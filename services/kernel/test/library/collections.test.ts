@@ -227,7 +227,7 @@ test('an active account creates its collection and receives the owner role', asy
   const requestKey = key();
   const created = await commands.createCollection(
     owner,
-    { title: 't'.repeat(200), description: 'd'.repeat(2000), visibility: 'private' },
+    { title: 't'.repeat(200), description: 'd'.repeat(250), visibility: 'private' },
     requestKey,
   );
   expect(created.replayed).toBe(false);
@@ -235,7 +235,7 @@ test('an active account creates its collection and receives the owner role', asy
   expect(created.value).toMatchObject({
     curatorAccountId: owner.accountId,
     title: 't'.repeat(200),
-    description: 'd'.repeat(2000),
+    description: 'd'.repeat(250),
     visibility: 'private',
     state: 'active',
     revision: 1,
@@ -260,7 +260,7 @@ test('an active account creates its collection and receives the owner role', asy
   const beforeReplay = await footprint();
   const replay = await commands.createCollection(
     owner,
-    { title: 't'.repeat(200), description: 'd'.repeat(2000), visibility: 'private' },
+    { title: 't'.repeat(200), description: 'd'.repeat(250), visibility: 'private' },
     requestKey,
   );
   expect(replay.replayed).toBe(true);
@@ -508,7 +508,7 @@ test('invalid collection fields change nothing', async () => {
     { title: 't'.repeat(201), visibility: 'private' },
     { title: 'a\0b', visibility: 'private' },
     { title: 'Ok', visibility: 'secret' },
-    { title: 'Ok', description: 'd'.repeat(2001), visibility: 'public' },
+    { title: 'Ok', description: 'd'.repeat(251), visibility: 'public' },
   ];
   for (const sample of samples) {
     await expect(

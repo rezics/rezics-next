@@ -5,6 +5,7 @@ import type { Release } from '@rezics/definitions';
 import { checkStatementInput, type Violation } from '@rezics/definitions/validate';
 import {
   checkDocument,
+  documentContainsMedia,
   fromPlainText,
   hasDocumentContent,
   serializeDocument,
@@ -99,15 +100,7 @@ export function authoredDocumentErrors(document: unknown): Violation['code'][] {
   if (!valid || !hasDocumentContent(document)) errors.push('invalid_format');
   if (valid) {
     if (new TextEncoder().encode(serializeDocument(document)).byteLength > 2 * 1024 * 1024) errors.push('out_of_range');
-    const pending = [document.doc];
-    while (pending.length) {
-      const node = pending.pop()!;
-      if (node.type === 'image' || node.type === 'media' || node.type === 'video') {
-        errors.push('unsupported');
-        break;
-      }
-      pending.push(...(node.content ?? []));
-    }
+    if (documentContainsMedia(document.doc)) errors.push('unsupported');
   }
   return errors;
 }
@@ -120,8 +113,9 @@ export function validateAuthored(statement: unknown, release?: Release): Violati
   const errors = checkStatementInput(statement, release, { authoredDocuments: true }).violations;
   const value = statement as { value?: { content?: { document?: unknown } } } | null;
   const document = value?.value?.content?.document;
+  const pointer = '/statement/value/content/document';
   for (const code of authoredDocumentErrors(document))
-    errors.push({ pointer: '/statement/value/content/document', code });
+    if (!errors.some((error) => error.pointer === pointer && error.code === code)) errors.push({ pointer, code });
   return errors;
 }
 

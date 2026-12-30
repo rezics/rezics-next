@@ -12,7 +12,7 @@ artwork, linked contributors and a few identifying facts. Omit a visible About h
 Offer an optional one-sentence Summary beside every title or name in the catalogue editor. Each language
 has its own `description` term of up to 250 characters. Select it independently of the title using the same
 language preferences. Show that sentence once with the identity, in its actual language, including when a
-longer synopsis or an official About post exists. Omit a missing Summary. Keep language and version choices,
+longer Description or a selected About post exists. Omit a missing Summary. Keep language and version choices,
 spoiler controls and unavailable-document recovery with the longer passage.
 Expand long text in place. A short tag or credit list uses More and Less at its end. When the complete list
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
@@ -71,12 +71,12 @@ the name when available. Closing the list returns to the group. Omit an unavaila
   the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
-- **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
+- **Games and visual novels.** Put the Summary under the title. Keep the cover, studio, score, Description, tags
   and publication facts in the narrow left column. Pair Library state with progress above Collections.
   Put the mixed gallery on the right, with playing and want-to-play counts in one strip directly beneath it.
   Preserve the reader's desktop navigation setting. Keep personal ratings and the invitation to write a
-  review in the shared community section. Below the tabs, preview the contents and show the long introduction
-  with platform, language and player facts on the right. Contents owns Play, Buy and Download.
+  review in the shared community section. Below the tabs, preview the contents, then show the selected About
+  post. Place platform, language and player facts on the right. Contents owns Play, Buy and Download.
 - **Manga, series and story arcs.** Lead from the work to its volumes, chapters or members in native order.
   Keep the parent series and the return to an exact volume or chapter available.
 - **Music.** Show artists, album artwork, publication facts, editions and track order. A recording keeps its
@@ -171,7 +171,7 @@ even when the link is hidden.
    Public reaction counts include both audiences. The overflow menu carries copy link and report.
    Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
    page-scoped observation, stays disabled while pending and keeps public counts visible.
-2. **About.** Show the synopsis, key facts chosen by the type's template, genres, the most-used tags
+2. **Description.** Show the [formatted passage](text.md), key facts chosen by the type's template, genres, the most-used tags
    and content warnings. A standalone About section can show the short Summary if it has no synopsis or
    identity header.
    Long synopses start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked

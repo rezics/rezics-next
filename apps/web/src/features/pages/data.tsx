@@ -741,7 +741,12 @@ function subjectHeader(
     if (detail.family === 'game')
       return (
         <GameLeadLayout
-          title={heading}
+          title={
+            <>
+              {heading}
+              {introduction}
+            </>
+          }
           menu={detail.menu}
           portrait={coverOf(summary) ? cover('fill', '15:7') : null}
           identity={

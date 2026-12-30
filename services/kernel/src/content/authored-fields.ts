@@ -1,8 +1,9 @@
+import { documentContainsMedia } from '@rezics/document';
 import type { PoolClient } from 'pg';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { creationDeclares } from './access-port.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { admitAuthoredLanguage, admitAuthoredRevision, authoredFieldContainsMedia } from './core/index.ts';
+import { admitAuthoredLanguage, admitAuthoredRevision } from './core/index.ts';
 import { validateContentDocument } from './document.ts';
 import append from './append-authored-field.sql';
 import read from './read-authored-field.sql';
@@ -69,7 +70,7 @@ export async function appendAuthoredField(
     licence: input.licence,
     subjectIds: [input.subject],
   });
-  if (authoredFieldContainsMedia(document.snapshot.doc))
+  if (documentContainsMedia(document.snapshot.doc))
     throw new TypeError('Authored field documents cannot contain image or media nodes');
 
   const id = newId(route);

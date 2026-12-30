@@ -151,7 +151,7 @@ suite.test('Manga creation uses current parent authority, exact identity review 
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
   const seriesLabel = `Native Manga series ${crypto.randomUUID()}`;
   const seriesText = `An independently authored account for ${seriesLabel}.`;
-  await chooseBrowserSelect(page.getByRole('combobox', { name: m.authored_title() }), 'abstract');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: m.authored_title() }), m.authored_summary());
   await page.getByRole('button', { name: m.correction_add(), exact: true, disabled: false }).click();
   await page.getByRole('textbox', { name: m.authored_language() }).fill('en');
   await page.getByRole('textbox', { name: m.authored_licence() }).fill('CC-BY-4.0');

@@ -1,3 +1,4 @@
+import { documentContainsMedia } from '@rezics/document';
 import { Type } from 'typebox';
 import { jsonObjectParameter } from '../database/json.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -140,13 +141,8 @@ export async function appendImportedField(
     licence: input.rights.license,
     subjectIds: [input.subject],
   });
-  const pending = [document.snapshot.doc];
-  while (pending.length) {
-    const node = pending.pop()!;
-    if (node.type === 'image' || node.type === 'media' || node.type === 'video')
-      throw new TypeError('Imported summaries cannot contain hotlinked media');
-    pending.push(...(node.content ?? []));
-  }
+  if (documentContainsMedia(document.snapshot.doc))
+    throw new TypeError('Imported summaries cannot contain media');
   const id = newId(route);
   await append.run(tx, {
     route,

@@ -139,7 +139,15 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(headline.querySelector('strong')?.textContent).toBe('8.40/10');
     expect(headline.textContent).toContain('1,203');
     expect(document.querySelectorAll('#work-ratings')).toHaveLength(1);
-    expect(document.querySelector('[data-slot=subject-summary]')).not.toBeNull();
+    expect(header.querySelector('[data-slot="subject-introduction"]')?.textContent).toContain(fixture.identity.summary);
+    const description = document.querySelector('[data-slot="subject-summary"]')!;
+    const opening = {
+      book: 'A box of letters',
+      game: 'Restore an abandoned lighthouse',
+      anime: 'At the edge of a quiet city',
+    };
+    expect(description.textContent).toContain(opening[domain]);
+    expect(description.textContent).not.toContain(fixture.identity.summary);
     const reviews = document.querySelector('[data-slot=review-list]')!;
     expect(reviews.textContent).toContain('A quiet story with a lasting afterglow');
     expect(reviews.textContent).toContain('A place I wanted to return to');
@@ -147,7 +155,6 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const review = fixture.page.community!.regions.review!;
     if (review.state !== 'ready') throw new Error('Expected a review preview');
     expect(reviews.querySelector(`a[href="${threadLocation('en', review.threads[0]!)}"]`)).not.toBeNull();
-    expect(document.querySelector('[data-slot=subject-summary]')?.textContent).toContain(m.disclosure_show_more());
 
     const community = document.querySelector('[data-slot=reading-community]')!;
     expect(community.querySelector('[data-view=discussion]')).not.toBeNull();

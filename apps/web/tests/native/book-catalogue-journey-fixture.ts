@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bundledDigest } from '@rezics/definitions/bundled';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
-import { authoredProperties } from '../../src/features/catalogue/authored-properties.ts';
 import type { KernelClient } from '@rezics/client';
 import { Pool } from 'pg';
 import { withBoundedReadOnlyTransaction } from '../../../../services/kernel/src/database/pool.ts';
@@ -228,10 +227,8 @@ async function createSubject(
   text: string,
   { relations = {}, authorization }: { relations?: Record<string, unknown[]>; authorization?: string } = {},
 ): Promise<BookCatalogueIdentity> {
-  const hasSynopsis = authoredProperties(bundledRelease, type).includes('schema:abstract');
-  if (hasSynopsis !== (type !== 'bf:Instance'))
-    throw new Error(`Bundled ${type} changed its authored synopsis admission; review its fixture prose contract`);
-  // Edition prose describes this publication; Book and Series prose is an authored work synopsis.
+  // Exercise a Summary-only edition alongside works with an independently authored Description.
+  const hasSynopsis = type !== 'bf:Instance';
   const input = {
     type,
     labels: { en: label },

@@ -1,17 +1,31 @@
 # Introductions, authored text and quotations
 
-An introduction may be a selected Post. A catalogue passage is a statement backed by its own document. A
-quotation is a Subject with an attribution and a source. Choose the right one before writing or comparing versions.
+Choose the space that fits what a reader needs. The three introductions are optional and independent.
+A quotation is a separate Subject with an attribution and a source.
+
+| What the reader needs | Where to write | What the reader sees |
+| --- | --- | --- |
+| Recognize the Subject | **Summary** in [names and summaries](names.md#correct-names-and-descriptions) | One sentence of plain text, up to 250 characters per language. The `description` term travels with the identity. |
+| Understand the Subject | **Description** in [original text](#original-authored-catalogue-text) | A few formatted paragraphs with links, stored as a `schema:abstract` document. Keep images, video and attachments out of this passage. A Person uses **Biography**. |
+| Explore a topic in depth | **About post** in [Edit facts](#select-an-introduction) | A published Post with its own revision, language, licence, citations and media. |
+
+A Description and a Post use the same document format. Each keeps its own allowed content and editing
+workflow. Adding an article leaves both shorter texts intact. Missing fields take no space.
 
 [Catalogue guide](README.md) · [Names and summaries](names.md) · [Supplied synopsis](sources.md#choose-a-supplied-work-synopsis) · [Review summaries](community.md#editorial-review-summaries)
 
 ## Long introductions
 
-Every Subject can have an About article. It can introduce a novel’s world, explain a concept or show how
-software works. Keep the description short enough for the lead and catalogue lookups. A synopsis stays
-with its work. Only the selected About article supplies a [Home introduction](../community/feeds.md#subject-introductions).
-Book puts the article below the tabs before the author section. Game places it beside the work facts.
-Other Subject overviews place it at the start of the detail panel.
+Every catalogue Subject can select a published Post. A Book places the article below the tabs before the
+author section. Games and visual novels keep the Description by the gallery and the article after Contents.
+A series or software work can use an article for a reading guide or an illustrated tour.
+
+A single Video Work, Episode or Chapter leads with its own content and Description. Offer **About post**
+among the ordinary optional fields. If an editor explicitly selects one, put the article behind a disclosure.
+Other Subject overviews open their selected article in the detail panel. A Content Post already has its
+own body. A [curated Collection](../library/collection-editor.md#introduce-a-curated-collection) can introduce
+the whole sequence independently of any member. Only a Global catalogue selection can supply a
+[Home introduction](../community/feeds.md#subject-introductions).
 
 The released `rezics:aboutPost` statement selects one published Post revision for one article language.
 Its value holds a canonical language tag and the path `/posts/{postId}/revisions/{revisionId}`. Only a
@@ -30,7 +44,7 @@ place the same question-mark button used for review summaries beside it. Put the
 byline, language badge and independent language picker on the Subject. Preserve inline links and media credits.
 
 With two or more disclosed headings, show **Outline** below the title. Preview the first three and let the
-reader expand or collapse a longer outline in place. Keep the article open. A section moves focus to its
+reader expand or collapse a longer outline in place. Preserve the article’s open state. A section moves focus to its
 heading below the sticky navigation. The return action there focuses the same outline entry. These headings
 belong to the article and are independent of the work’s contents.
 
@@ -44,7 +58,7 @@ Choose a living [review summary](community.md#editorial-review-summaries) in tha
 Reviews section. The catalogue decision here applies only to the introduction.
 
 Open the published Post’s history and copy the link from the exact revision. On any existing Subject,
-open **Edit facts** and find **Introduction post**. Add a translation or edit the selected value, paste the
+open **Edit facts** and find **About post**. Add a translation or edit the selected value, paste the
 link and specify the language of the article. Open the revision to check it. The editor can fill the citation
 from the link and keeps separately entered sources. The URL’s interface locale does not set the article language.
 
@@ -117,7 +131,7 @@ changes, background reads, moved focus and retired intent stay quiet.
 
 In Details, open **Subject views and actions → Contribute → Edit this subject → Write original text**.
 Choose a field in the editor to add text or propose a revision. The chooser offers every document field
-admitted by the active Type, including empty fields, and keeps the synopsis first when supported.
+admitted by the active Type, including empty fields, and puts the Description or specialist document before optional background sections.
 Returning restores Details and the selected Background, History or Cultural impact section, even if the
 contributor chose another field. A Realm or non-Global reading offers an explicit fresh Global visit
 that keeps the return address. The

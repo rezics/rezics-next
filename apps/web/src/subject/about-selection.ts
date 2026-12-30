@@ -5,6 +5,11 @@ import { subjectCatalogueTagDefinitions } from '../features/pages/subject-catalo
 import { originalLanguage } from './language';
 import type { Subject } from './read-contract';
 
+// A watch or reading visit leads with the item itself. Keep an explicitly selected feature available on demand.
+export function secondaryIntroduction(type: string) {
+  return type === 'rezics:VideoWork' || type === 'schema:Episode' || type === 'schema:Chapter';
+}
+
 /** Only the ordinary selected Subject projection can place an article. A translation is its own decision. */
 export function subjectIntroduction(
   page: Pick<SubjectPageData, 'subject' | 'account' | 'context' | 'catalogue'>,
@@ -24,6 +29,7 @@ export function subjectIntroduction(
   return {
     owner: { kind: 'subject' as const, id: subject.id, context: subject.context },
     ...target,
+    secondary: secondaryIntroduction(subject.type),
     release: subject.release,
     revision: subject.revision,
   };

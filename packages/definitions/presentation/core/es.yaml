@@ -63,7 +63,7 @@ properties:
   schema:version: 'versión'
   schema:dateModified: 'última actualización'
   schema:inLanguage: 'idioma'
-  schema:abstract: 'resumen'
+  schema:abstract: 'Descripción'
   wdt:P106: ocupación
   schema:knowsLanguage: idioma conocido
   wdt:P749: organización matriz
@@ -173,7 +173,7 @@ typeDescriptions:
   schema:Country: 'Un país con nombre representado como área administrativa.'
   schema:Event: 'Un acontecimiento delimitado con identidad propia, distinto de su lugar y sus participantes.'
 propertyDescriptions:
-  rezics:aboutPost: 'Pega el enlace a una revisión publicada que mencione esta ficha. Elige el idioma de la publicación.'
+  rezics:aboutPost: 'Para una introducción detallada con contenido multimedia opcional, pega el enlace a la versión pública exacta de una publicación vinculada a esta ficha. Elige el idioma de la publicación.'
   rezics:background: 'Explica el origen o la creación del tema y cita las fuentes.'
   rezics:history: 'Describe su evolución a lo largo del tiempo y cita las fuentes.'
   rezics:culturalImpact: 'Describe su recepción e influencia con referencias.'
@@ -219,7 +219,7 @@ propertyDescriptions:
   schema:version: 'El identificador de revisión del registro de origen; no designa un montaje ni una edición de la obra.'
   schema:dateModified: 'La fecha de la última actualización del registro de origen, no la publicación de la obra.'
   schema:inLanguage: 'El código de idioma del recurso, como en o ja, independiente del idioma de la interfaz.'
-  schema:abstract: 'Un documento de resumen redactado, normalmente uno por idioma; acepta un valor de documento y no texto simple.'
+  schema:abstract: 'Amplía el resumen de una frase en unos párrafos. Puedes dar formato al texto y añadir enlaces. Incluye las imágenes, los vídeos y los adjuntos en la publicación de introducción.'
   wdt:P106: 'Un concepto que nombra la ocupación de esta persona, como director o escritor; los créditos de las obras no aportan este hecho.'
   schema:knowsLanguage: 'Un idioma que esta persona conoce, registrado como un concepto admitido; no es competencia oral ni el idioma de una obra acreditada.'
   wdt:P749: 'La organización matriz de este productor. La declaración se guarda en el hijo y puede llevar fechas de inicio y fin con citas.'

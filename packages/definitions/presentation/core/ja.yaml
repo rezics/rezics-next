@@ -63,7 +63,7 @@ properties:
   schema:version: バージョン
   schema:dateModified: 最終更新日
   schema:inLanguage: 言語
-  schema:abstract: アブストラクト
+  schema:abstract: '説明'
   wdt:P106: 職業
   schema:knowsLanguage: 使用言語
   wdt:P749: 親組織
@@ -161,7 +161,7 @@ inverseProperties:
   rezics:releaseGroup: 'このリリースグループのファイル'
   schema:containedInPlace: '含まれる場所'
 propertyDescriptions:
-  rezics:aboutPost: 'この項目に言及している公開済みの版へのリンクを貼り付け、記事の言語を選んでください。'
+  rezics:aboutPost: '画像や動画を交えて詳しく紹介できます。この項目に紐づく記事の公開済みの版へのリンクを貼り付け、記事の言語を選択してください。'
   rezics:background: '成立の経緯や創作の背景を、出典を示して説明します。'
   rezics:history: '時代とともにどう変化したかを、出典を示して説明します。'
   rezics:culturalImpact: 'どのように受け止められ、どんな影響を与えたかを、出典を示して説明します。'
@@ -207,7 +207,7 @@ propertyDescriptions:
   schema:version: '出典レコードの改訂識別子。作品の編集版や刊行版を示す名前ではありません。'
   schema:dateModified: '出典レコードが最後に更新された日付。作品の公表日とは別です。'
   schema:inLanguage: 'enやjaなど、リソースの言語コード。画面の表示言語とは区別します。'
-  schema:abstract: '執筆された要約のドキュメント。通常は言語ごとに一つを用い、単なる文字列ではなくドキュメント値を指定します。'
+  schema:abstract: '一文の概要を数段落で補足します。文字の装飾やリンクを使えます。画像や動画、添付ファイルは紹介記事に追加してください。'
   wdt:P106: 'この人物の職業を示す概念。監督や作家など。作品クレジットはこの事実を供給しません。'
   schema:knowsLanguage: 'この人物が知る言語を、採用済みの概念として記録します。会話能力でも、クレジットされた作品の言語でもありません。'
   wdt:P749: 'この制作組織の親組織。文は子側に保存し、開始日・終了日と出典を付けられます。'

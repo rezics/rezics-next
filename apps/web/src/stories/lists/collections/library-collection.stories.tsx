@@ -580,6 +580,11 @@ export const MixedAlbum: Story = {
   render: () => render('mixed-album', 'Signed Out'),
 };
 
+export const VideoSeries: Story = {
+  name: 'Video series with a selected About post',
+  render: () => render('video-series', 'Signed Out'),
+};
+
 export const MixedPlaylist: Story = {
   name: 'Mixed playlist with a repeated recording',
   render: () => render('mixed-playlist'),

@@ -235,6 +235,20 @@ export function concealedForPreview(node: DocumentNode): boolean {
   return node.attrs?.conceal === true || !!node.marks?.some((mark) => mark.type === 'spoiler');
 }
 
+/** Catalogue text can contain links but cannot own media, even inside a concealed block or a preview. */
+export function documentContainsMedia(root: unknown): boolean {
+  const pending = [root];
+  while (pending.length) {
+    const value = pending.pop();
+    if (!value || typeof value !== 'object') continue;
+    const node = value as DocumentNode;
+    if (node.type === 'image' || node.type === 'media' || node.type === 'video' || previewUploads(node).length)
+      return true;
+    if (Array.isArray(node.content)) for (const child of node.content) pending.push(child);
+  }
+  return false;
+}
+
 /** First occurrence of each image in document order, including only visible branches unless spoilers are revealed. */
 export function documentPhotoAlts(doc: DocumentNode, revealSpoilers: boolean): Map<string, string> {
   const photos = new Map<string, string>();

@@ -1,5 +1,5 @@
 /** Mirrors the native Collection text contract without normalizing command operands. */
-export const collectionTextLimits = { title: 200, description: 2000, note: 1000 } as const;
+export const collectionTextLimits = { title: 200, summary: 250, description: 2000, note: 1000 } as const;
 export type CollectionTextField = keyof typeof collectionTextLimits;
 export type CollectionTextIssue = 'required' | 'limit' | 'nul';
 

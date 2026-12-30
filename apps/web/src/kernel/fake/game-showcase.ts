@@ -38,6 +38,7 @@ import {
   gameReleases,
   gameSynopsisDocument,
   gameSynopsisId,
+  trailerDescriptionId,
   isGameShowcase,
 } from '../fixtures/game-showcase';
 import type { FakeRoute } from '../fake-modules';
@@ -75,6 +76,7 @@ export type GameShowcaseState =
   | 'release-withheld'
   | 'review-failure'
   | 'theme-failure'
+  | 'description-missing'
   | 'gallery-failure'
   | 'gallery-correction'
   | 'covers';
@@ -446,7 +448,9 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
-      const body = gamePageSubjectRead(id, locale);
+      const missing = scenario === 'description-missing' && id === game.id;
+      const body = missing ? gameSubjectRead(id, locale) : gamePageSubjectRead(id, locale);
+      if (missing) body.subject.descriptions = {};
       if (scenario === 'invalid-channels' && id === game.id) {
         const statements = { ...body.subject.statements };
         for (const property of ['rezics:gamePlayUrl', 'rezics:gameStoreUrl']) {
@@ -913,7 +917,10 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/documents\/([^/]+)$/,
     story: ({ match }) => {
       const id = match![1]!;
-      const document = id === gameSynopsisId ? gameSynopsisDocument() : gameProfiles.documents.get(id);
+      const document =
+        id === gameSynopsisId || id === trailerDescriptionId
+          ? gameSynopsisDocument(id)
+          : gameProfiles.documents.get(id);
       if (document) return { status: 200, document };
     },
   },

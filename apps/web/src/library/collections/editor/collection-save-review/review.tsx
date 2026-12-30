@@ -13,6 +13,7 @@ import type { CollectionTypeOption } from '../../collection-presentation';
 import type { EditableCollectionPage } from '../../reader/collection-load';
 import { useState, useLayoutEffect, useRef } from 'react';
 import { remainingCollectionMemberOperations } from '../collection-member-edit-plan';
+import { IntroductionPreview } from '../collection-introduction-preview';
 import type {
   CollectionMetadataChange,
   CollectionSaveReviewPlan,
@@ -30,6 +31,7 @@ export type CollectionSaveCurrentBasis = Pick<
   | 'revision'
   | 'title'
   | 'description'
+  | 'introduction'
   | 'visibility'
   | 'members'
   | 'capabilities'
@@ -85,7 +87,11 @@ function metadataLabel(change: CollectionMetadataChange): string {
     case 'title':
       return m.collection_review_title();
     case 'description':
-      return m.collection_review_description();
+      return m.subject_short_description();
+    case 'introduction':
+      if (change.after.description === undefined) return m.collection_about_post();
+      if (change.after.about === undefined) return m.authored_summary();
+      return m.collection_introduction();
     case 'visibility':
       return m.collection_review_visibility();
     case 'capabilities':
@@ -118,7 +124,7 @@ function ReviewPresentationSummary({
 
 function metadataValue(
   change: CollectionMetadataChange,
-  value: CollectionMetadataChange['before'],
+  value: Exclude<CollectionMetadataChange, { field: 'introduction' }>['before'],
   types: readonly CollectionTypeOption[] | null | undefined,
   members: readonly CollectionMember[],
 ): string {
@@ -159,18 +165,38 @@ function MetadataChanges({
         <div key={change.field} className="contents" data-metadata-field={change.field}>
           <dt className="font-medium">{metadataLabel(change)}</dt>
           <dd className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-            <p>
-              <span className="text-muted-foreground">{m.collection_review_before()}: </span>
-              <span data-metadata-before={String(change.before ?? '')}>
-                {metadataValue(change, change.before, types, members)}
-              </span>
-            </p>
-            <p>
-              <span className="text-muted-foreground">{m.collection_review_after()}: </span>
-              <span data-metadata-after={String(change.after ?? '')}>
-                {metadataValue(change, change.after, types, members)}
-              </span>
-            </p>
+            {change.field === 'introduction' ? (
+              (['before', 'after'] as const).map((side) => {
+                const value = change[side];
+                return (
+                  <div className="min-w-0 space-y-1" key={side}>
+                    <p className="text-muted-foreground">
+                      {side === 'before' ? m.collection_review_before() : m.collection_review_after()}
+                    </p>
+                    {value?.description || value?.about || value?.aboutUnavailable ? (
+                      <IntroductionPreview value={value} />
+                    ) : (
+                      m.collection_review_no_value()
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <>
+                <p>
+                  <span className="text-muted-foreground">{m.collection_review_before()}: </span>
+                  <span data-metadata-before={String(change.before ?? '')}>
+                    {metadataValue(change, change.before, types, members)}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{m.collection_review_after()}: </span>
+                  <span data-metadata-after={String(change.after ?? '')}>
+                    {metadataValue(change, change.after, types, members)}
+                  </span>
+                </p>
+              </>
+            )}
           </dd>
         </div>
       ))}
@@ -507,6 +533,7 @@ function BasisMembers({
     | 'revision'
     | 'title'
     | 'description'
+    | 'introduction'
     | 'visibility'
     | 'members'
     | 'capabilities'
@@ -524,6 +551,7 @@ function BasisMembers({
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
           {page.description || m.collection_review_no_value()}
         </p>
+        <IntroductionPreview value={page.introduction} />
         <p>
           {page.visibility === 'public'
             ? m.library_visibility_public()

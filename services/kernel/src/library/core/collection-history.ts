@@ -1,7 +1,12 @@
 import { COLLECTION_CAPABILITIES, type CollectionCapability } from '@rezics/definitions/contract';
 /** Pure plans over producer-measured statement sizes. No SQL loader or runtime adapter is evaluated here. */
 import { declareBound, sumBounds, withinCeiling, type Bound } from '@rezics/bounds';
-import type { CollectionMetadataHistorySqlPlan, CollectionMetadataHistoryCapturePlan } from '../contract/index.ts';
+import {
+  COLLECTION_METADATA_FIELDS,
+  type CollectionMetadataField,
+  type CollectionMetadataHistorySqlPlan,
+  type CollectionMetadataHistoryCapturePlan,
+} from '../contract/index.ts';
 import { collectionMetadataChangedFields } from './collection-mutation.ts';
 
 export const COLLECTION_METADATA_HISTORY_LIMIT = 128;
@@ -16,13 +21,7 @@ export type CollectionMetadataSnapshotInput = Readonly<{
   presentationKind: string | null;
   coverMediaId: string | null;
 }>;
-export type CollectionMetadataFieldInput =
-  | 'title'
-  | 'description'
-  | 'visibility'
-  | 'presentationKind'
-  | 'capabilities'
-  | 'coverMediaId';
+export type CollectionMetadataFieldInput = CollectionMetadataField;
 
 function ZERO() {
   return declareBound({
@@ -116,7 +115,7 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
       revision: 2_147_483_647,
       transactionId: 'f'.repeat(36),
       recordedAt: 'x'.repeat(64),
-      changedFields: ['capabilities', 'presentationKind', 'coverMediaId', 'description', 'visibility', 'title'],
+      changedFields: COLLECTION_METADATA_FIELDS,
     },
     { recordedAt: 64 },
   );
@@ -125,7 +124,7 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
       revision: 2_147_483_647,
       transactionId: 'f'.repeat(36),
       recordedAt: 'x'.repeat(64),
-      changedFields: ['capabilities', 'presentationKind', 'coverMediaId', 'description', 'visibility', 'title'],
+      changedFields: COLLECTION_METADATA_FIELDS,
       beforeTitle: 'x',
       afterTitle: 'x',
       beforeDescription: 'x',
@@ -206,13 +205,17 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
 
   function collectionMetadataHistoryCapturePlan(input: {
     route: number;
+    introductionChanged?: boolean;
     before: CollectionMetadataSnapshotInput & Readonly<{ id: string }>;
     after: CollectionMetadataSnapshotInput &
       Readonly<{ id: string; curatorAccountId: string | null; revision: number }>;
     transactionId: string;
     time: string;
   }): CollectionMetadataHistoryCapturePlan {
-    const changedFields = Object.freeze(collectionMetadataChangedFields(input.before, input.after));
+    // Record the change without retaining an unavailable Post or another copy of the document.
+    const changedFields = Object.freeze(
+      collectionMetadataChangedFields(input.before, input.after, input.introductionChanged),
+    );
     const curatorAccountId = input.after.curatorAccountId;
     const frozenInput = Object.freeze({
       route: input.route,

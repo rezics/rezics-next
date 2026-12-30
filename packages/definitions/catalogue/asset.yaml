@@ -25,7 +25,6 @@ classes:
     slots:
       - author
       - alternateName
-      - abstract
       - inLanguage
       - datePublished
       - galleryImage
@@ -189,7 +188,6 @@ classes:
       - usesElement
       - keywords
       - alternateName
-      - abstract
       - galleryImage
       - galleryVideo
       - galleryArtwork

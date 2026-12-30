@@ -38,8 +38,15 @@ work accounting, cancellation and unknown-COMMIT handling. The application prese
 order and immutable operands, repeated occurrence order, exact pending-output cancellation, retention expiry,
 terminal obligation and Source/destination custody. It never infers Library authority from Collection access.
 
-Fewest tests: `collection-mutation-application.test.ts` pins original transaction custody, immutable journal operands,
-CAS/no-op behavior, rule and publication sequencing, and ordered retained cleanup. The composition case pins native
-binding and override identity. Existing native outcome assertions remain unchanged. Workspace typing runs in the
-worker. The focused suite is the landing test command; the worker wrapper defers test execution to the dev verifier.
-Broader runtime acceptance runs after integration.
+## Curated introductions
+
+Create a list with an optional one-line Summary in `description` (250 code points). Its curator can
+then PATCH `introduction.description` with a nonempty Text snapshot and `introduction.about` with
+`{postId, revisionId, language}`. Omission preserves each value independently. Null clears one field.
+The normal collection revision and idempotency key cover the entire edit. History records
+`introduction` only for a change. Neither history nor a receipt retains either field.
+
+Library owns these two columns on the list. Purging the list removes both. Content checks the
+exact published revision for both the caller and a guest. A placement does not grant access, assert
+catalogue membership or add a list item. The [native case](../../test/content/about-post.test.ts)
+follows this selection through a new head, withdrawal, replay and removal.

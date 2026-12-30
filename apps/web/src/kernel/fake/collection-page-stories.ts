@@ -1,5 +1,10 @@
 import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { CollectionDesignation, CollectionDesignationChange } from '@rezics/client/collection-designation';
+import { gameId, gameIntroduction, gameSummary } from '../fixtures/game-showcase';
+import {
+  collectionIntroductionPatch,
+  type CollectionIntroduction,
+} from '../../library/collections/collection-introduction';
 import { collectionCapabilities } from '../../library/collections/collection-capabilities';
 import { isCatalogueTarget, isCollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
 import recordedThread from '../recorded/thread.json';
@@ -42,6 +47,7 @@ export type CollectionStoryMode =
   | 'shift-conflict'
   | 'notes-duplicates'
   | 'reading-replies'
+  | 'video-series'
   | 'mixed-playlist'
   | 'mixed-album'
   | 'transfer-review'
@@ -133,7 +139,8 @@ const baseCollection: Omit<typeof collection.collection, keyof CollectionPresent
   ...curatedCollectionFields(),
   presentationKindSource: 'mixed',
 };
-let editedCollection: typeof baseCollection & CollectionPresentationData & { coverMediaId?: string | null } =
+let editedCollection: typeof baseCollection &
+  CollectionPresentationData & { coverMediaId?: string | null; introduction?: CollectionIntroduction } =
   clone(baseCollection);
 let editedMembers: StoryMember[] = clone(members);
 const removed = new Map<
@@ -201,6 +208,29 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   if (next === 'one-page') {
     editedMembers = editedMembers.slice(0, 1);
     editedCollection.memberCount = 1;
+  }
+  if (next === 'video-series') {
+    editedMembers = [930, 934].map((number, index) => {
+      const id = gameId(number);
+      const { label } = gameSummary(id);
+      return {
+        ...clone(members[index]!),
+        target: { family: 'subject', id },
+        subjectId: id,
+        subject: { id, type: 'rezics:VideoWork', types: ['rezics:VideoWork'], label, creativeWork: true, cover: null },
+        facts: {},
+      };
+    });
+    editedCollection.title = 'Harbour Lights on film';
+    editedCollection.description = 'Two short films about the last ferry and the new lighthouse keeper.';
+    editedCollection.introduction = {
+      description: fromPlainText(
+        'Start with the launch trailer for a view across the bay. Then follow Iona through her first night on duty, from lighting the lamp to deciphering the keeper’s log.',
+      ),
+      about: { ...gameIntroduction.en!, language: 'en' },
+    };
+    editedCollection.memberCount = editedMembers.length;
+    editedCollection.capabilities = ['playlist', 'series'];
   }
   if (next === 'reading-replies' || next === 'mixed-playlist' || next === 'mixed-album') {
     const reply = recordedPosts.posts[1]!;
@@ -838,6 +868,15 @@ async function writeStory(request: Request) {
         return { status: 400, code: 'invalid_request' };
     } else {
       if (typeof body.title !== 'string' || !body.title.trim()) return { status: 400, code: 'invalid_request' };
+      if (body.introduction !== undefined) {
+        const patch = collectionIntroductionPatch(body.introduction);
+        if (!patch) return { status: 400, code: 'invalid_request' };
+        const previous = editedCollection.introduction ?? { description: null, about: null };
+        const updated = { ...previous, ...patch };
+        if ('about' in patch) delete updated.aboutUnavailable;
+        if (updated.description || updated.about || updated.aboutUnavailable) editedCollection.introduction = updated;
+        else delete editedCollection.introduction;
+      }
       editedCollection.title = body.title;
       editedCollection.description = typeof body.description === 'string' ? body.description : '';
     }

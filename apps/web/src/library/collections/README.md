@@ -9,6 +9,14 @@ the age of the Post. Club assignments keep their reading dates beside the chapte
 [comparison contract](collection-comparison/README.md) for paired inspection and
 [Collection editing](editor/README.md) for changing membership.
 
+## Introductions
+
+A curator edits the [three optional introductions](../../../../../docs/capabilities/library/collection-editor.md#introduce-a-curated-collection)
+on the managed Collection. The header uses the ordinary document passage for the Description and
+the exact Post reader for a selected About article. The article starts closed so the reader can reach
+the list immediately. Keep the plain Summary in cards, directories and exports. Never fetch a member
+or substitute a newer article to fill a missing field.
+
 ## REZICS Fic
 
 Open [Fic](../fic/README.md) in Lists at `/collections?view=fic`. The shelf stores the reader's

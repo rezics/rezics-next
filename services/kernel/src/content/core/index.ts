@@ -16,7 +16,6 @@ export {
   admitAuthoredFieldInput,
   admitAuthoredLanguage,
   admitAuthoredRevision,
-  authoredFieldContainsMedia,
 } from './authored-field.ts';
 export {
   admitCollectionPartitions,

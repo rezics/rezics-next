@@ -74,6 +74,7 @@ import { economyPredictionRoutes } from '../economy/prediction-routes.ts';
 import type { PredictionParticipantPort } from '../economy/prediction/contract.ts';
 import type { EconomyInventoryPort, EconomyWalletPort } from '../economy/contract.ts';
 import { listFavorites } from '../content/index.ts';
+import { canCiteCollectionPost } from '../content/about-post.ts';
 import { collectionRoutes } from '../library/collection-routes.ts';
 import { continueRoutes } from '../library/continue-routes.ts';
 import { feedRoutes } from '../content/feed-routes.ts';
@@ -1016,6 +1017,8 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   // Collection FULL facts use this server route key and the admitted route job deadline.
   collectionRoutes(app, {
     exposeSubjects: host.exposeCollectionSubjects,
+    checkCollectionPost: (actor, target, deadline) =>
+      canCiteCollectionPost(contentDependencies, target, { actor, deadline }),
     readFavorites: (actor, options, deadline) => listFavorites(contentDependencies, actor, options, deadline),
     readResources,
     pool: dependencies.pool,

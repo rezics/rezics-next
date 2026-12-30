@@ -58,7 +58,9 @@ function fieldLabel(field: CollectionMetadataHistoryField): string {
     case 'title':
       return m.library_collection_title();
     case 'description':
-      return m.library_collection_description();
+      return m.subject_short_description();
+    case 'introduction':
+      return m.collection_introduction();
     case 'visibility':
       return m.library_collection_visibility();
     case 'capabilities':
@@ -70,7 +72,10 @@ function fieldLabel(field: CollectionMetadataHistoryField): string {
   }
 }
 
-function value(snapshot: CollectionMetadataHistorySnapshot, field: CollectionMetadataHistoryField) {
+function value(
+  snapshot: CollectionMetadataHistorySnapshot,
+  field: Exclude<CollectionMetadataHistoryField, 'introduction'>,
+) {
   switch (field) {
     case 'title':
       return snapshot.title || m.library_collection_metadata_history_empty_value();
@@ -291,7 +296,8 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
   if (!isCurrent()) return null;
   const selectedDetails =
     comparison.state === 'available' && currentComparison(comparison.request) ? comparison.value : [];
-  const fields = [...new Set(selectedDetails.flatMap((change) => change.changedFields))];
+  const changed = new Set(selectedDetails.flatMap((change) => change.changedFields));
+  const fields = [...changed].filter((field) => field !== 'introduction');
 
   return (
     <details
@@ -427,7 +433,11 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
             {comparison.state === 'available' ? (
               <p role="status">{m.library_collection_metadata_history_compared()}</p>
             ) : null}
-            {selectedDetails.length === 2 ? (
+            {(changed.has('introduction') ||
+              page.value.items.some((item) => item.changedFields.includes('introduction'))) && (
+              <p className="text-sm text-muted-foreground">{m.collection_introduction_history()}</p>
+            )}
+            {selectedDetails.length === 2 && fields.length > 0 ? (
               <>
                 <div className="divide-y divide-border lg:hidden">
                   {fields.map((field) => (

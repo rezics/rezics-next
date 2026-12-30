@@ -201,6 +201,8 @@ export const Main: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="about-post"]')).toBeVisible(), {
       timeout: 15000,
     });
+    await expect(header.querySelector('[data-slot="subject-introduction"]')).toBeVisible();
+    await expect(header.querySelector('#subject-summary-reading')).toHaveTextContent('Iona returns to North Quay');
     const invitation = await page.findByRole('link', { name: m.subject_community_review() });
     await expect(invitation.closest('[data-slot="subject-ratings-and-reviews"]')).toBeVisible();
     await expect(invitation).toHaveAttribute('href', expect.stringContaining('/review'));
@@ -1151,7 +1153,30 @@ export const Sparse: Story = {
     },
   },
 };
+export const RetryDescription: Story = {
+  tags: ['!dev'],
+  args: { state: 'description-missing' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const retry = await page.findByRole('link', { name: m.subject_synopsis_retry() }, { timeout: 15000 });
+    const article = await waitFor(
+      () => {
+        const about = canvasElement.querySelector('[data-slot="about-post"]');
+        expect(about).toBeVisible();
+        return about;
+      },
+      { timeout: 15000 },
+    );
+    await expect(canvasElement.querySelector('[data-slot="subject-introduction"]')).toBeNull();
+    await userEvent.click(retry);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('#subject-summary-reading')).toHaveTextContent('Iona returns to North Quay'),
+    );
+    await expect(article).toBeVisible();
+  },
+};
 export const ShortAbout: Story = {
+  name: 'Summary only',
   args: { entry: 'short' },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole(
@@ -1163,7 +1188,7 @@ export const ShortAbout: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'A related work with a short description, one credited studio and an empty release window.',
+        story: 'A related work with a Summary, one credited studio and an empty release window.',
       },
     },
   },

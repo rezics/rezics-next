@@ -1,3 +1,6 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import type { SubjectRead } from '@rezics/client';
 import { releaseDigest } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -20,9 +23,27 @@ const id = (n: number) => `0193d000-0000-7000-8000-${String(n).padStart(12, '0')
 const context = subjectRecording.subject.context;
 const digest = releaseDigest(bundledRelease);
 const identities = {
-  book: { id: id(7801), type: 'schema:Book', title: 'Letters from the Harbour', language: 'en' },
-  game: { id: id(7802), type: 'schema:VideoGame', title: 'Harbour Lights', language: 'en' },
-  anime: { id: id(7803), type: 'schema:TVSeries', title: 'The Last Observatory', language: 'en' },
+  book: {
+    id: id(7801),
+    type: 'schema:Book',
+    title: 'Letters from the Harbour',
+    language: 'en',
+    summary: 'A novel about a translator piecing together the lives of strangers from a box of letters.',
+  },
+  game: {
+    id: id(7802),
+    type: 'schema:VideoGame',
+    title: 'Harbour Lights',
+    language: 'en',
+    summary: 'A coastal adventure where each light you repair brings a different ship home.',
+  },
+  anime: {
+    id: id(7803),
+    type: 'schema:TVSeries',
+    title: 'The Last Observatory',
+    language: 'en',
+    summary: 'An animated series about the visitors to an observatory in its final season.',
+  },
 };
 
 function statement(n: number, property: string, value: Statement['value']): Statement {
@@ -102,17 +123,7 @@ export function readingOverviewExample(domain: ReadingExampleDomain, state: Read
     relationCounts: {},
     resolution: {},
     sourceRecords: [],
-    descriptions:
-      state === 'sparse'
-        ? {}
-        : {
-            en:
-              domain === 'book'
-                ? 'A box of letters draws a young translator back to the coastal town she once left behind. As she pieces together the lives of the people who wrote them, the familiar streets become a map of unexpected friendships.'
-                : domain === 'game'
-                  ? 'Restore an abandoned lighthouse and explore a changing coastal town. Each evening brings a new visitor, a small mystery and a choice about what to keep shining.'
-                  : 'At the edge of a quiet city, an apprentice astronomer keeps watch over an observatory due to close. A series of unexpected visitors turns her final season into a journey through the lives of her neighbours.',
-          },
+    descriptions: state === 'sparse' ? {} : { en: identity.summary },
   });
   const artwork =
     domain === 'game'
@@ -125,7 +136,12 @@ export function readingOverviewExample(domain: ReadingExampleDomain, state: Read
           };
   publicRead.summary =
     state !== 'sparse' && artwork
-      ? { ...artwork, id: identity.id, label: { value: identity.title, language: identity.language } }
+      ? {
+          ...artwork,
+          id: identity.id,
+          label: { value: identity.title, language: identity.language },
+          description: { value: identity.summary, language: identity.language },
+        }
       : null;
   for (const statements of Object.values(publicRead.subject.statements))
     for (const value of statements) value.rezics.release = digest;
@@ -164,23 +180,48 @@ export function readingOverviewExample(domain: ReadingExampleDomain, state: Read
       [id(8102)]: { type: 'schema:Person', labels: { ja: '山田 葵' } },
     };
   }
-  // Exercise expansion with a different story for each work.
   if (state !== 'sparse') {
-    const continuation = {
+    const descriptions = {
       book: [
+        'A box of letters draws a young translator back to the coastal town she once left behind. As she pieces together the lives of the people who wrote them, the familiar streets become a map of unexpected friendships.',
         'One envelope has no stamp. Inside is a sketch of the quay before the sea wall was built, with a cross marking a house that never appeared on the town plans.',
         'The only person who remembers the house is the ferry captain. She agrees to take the translator across at low tide, on condition that they leave the letters behind.',
       ],
       game: [
+        'Restore an abandoned lighthouse and explore a changing coastal town. Each evening brings a new visitor, a small mystery and a choice about what to keep shining.',
         'Plot a course through the shoals at low tide, repair the lamps along the breakwater and listen for the foghorn. Each signal changes which boats can reach the quay.',
         'Keep a log of the boats that return. A missing name may explain why the light went out in the first place. Explore at your own pace or try to bring the whole fleet home before the winter storms.',
       ],
       anime: [
+        'At the edge of a quiet city, an apprentice astronomer keeps watch over an observatory due to close. A series of unexpected visitors turns her final season into a journey through the lives of her neighbours.',
         'An old woman brings a page from a school notebook. A boy asks to see the sky as it was on the night he was born. A bus driver comes every Friday but never looks through the telescope.',
         'As the city lights creep up the hill, the apprentice starts a new logbook. Instead of stars, she records the visitors and the nights they want to remember.',
       ],
     };
-    publicRead.subject.descriptions.en += '\n\n' + continuation[domain].join('\n\n');
+    let block = 8300;
+    const body = fromPlainText(descriptions[domain].join('\n'), 'text', () => id(block++));
+    const content = {
+      document: id(8008),
+      digest: bytesToHex(sha256(utf8ToBytes(serializeDocument(body)))),
+      language: identity.language,
+    };
+    const description = statement(8007, 'schema:abstract', { type: 'value', content });
+    publicRead.subject.statements['schema:abstract'] = [description];
+    publicRead.documents = {
+      [description.id]: {
+        id: content.document,
+        subjectId: identity.id,
+        candidateId: description.id,
+        revision: 1,
+        origin: 'account',
+        author: id(7950),
+        licence: 'CC0-1.0',
+        language: content.language,
+        digest: content.digest,
+        availability: 'available',
+        body,
+      },
+    };
   }
   const page = structuredClone(pageRecording) as unknown as SubjectPageData;
   page.subject = identity.id;

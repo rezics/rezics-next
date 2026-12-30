@@ -520,7 +520,10 @@ function projectArchive(records: readonly ArchiveRecord[]) {
           record.description === null ? null : typeof record.description === 'string' ? record.description : null,
         metadataValid:
           validText(record.title, 200, 800, false) &&
-          (record.description === null || validText(record.description, 2_000, 8_000, true)),
+          (record.description === null ||
+            (record.membership_kind === 'curated'
+              ? validText(record.description, 250, 1_000, true)
+              : validText(record.description, 2_000, 8_000, true))),
         visibility: safeString(record.visibility),
         membershipKind: safeString(record.membership_kind),
         builtinKind: safeString(record.builtin_kind),
@@ -1112,7 +1115,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     if (
       !collection.metadataValid ||
       !validText(collection.title, 200, 800, false) ||
-      (collection.description !== null && !validText(collection.description, 2_000, 8_000, true))
+      (collection.description !== null && !validText(collection.description, 250, 1_000, true))
     )
       throw new ProblemError('invalid_request');
     const validSubjectIds = [

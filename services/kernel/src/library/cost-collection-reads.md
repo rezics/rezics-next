@@ -428,6 +428,14 @@ separately required through the common Collection reader and its frozen native s
 
 ## Owner-selected Collection presentation
 
+The first illustrated guide on a playlist would put long prose in every directory row if it were
+stored in the Summary. Only the curated [detail and explicit edits](collection-mutation.md#curated-introductions)
+add one indexed read by route, ID and revision. They accept at most 64 KiB of canonical Text and
+256 bytes for one Post selection. A selected revision adds one thread lookup and at most two exact
+Content metadata reads, followed on detail by a fresh Collection check. A failed Post disclosure
+withholds the pin. A curator with current update authority can still clear it in owner management.
+Directory, discovery, member, pin and ordinary header reads carry no rich body or selected Post.
+
 Collection lists opt into an ordered preview with `view=FULL&preview=3` and a limit of at most 20.
 The default list remains 20 and the ordinary maximum remains 100. Only opted-in entries add
 `previewMembers: {subjectId, subject}[]` and `previewStatus: 'ready' | 'pending'`. Occurrence notes and
