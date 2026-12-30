@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import type { WorkerStatusTarget } from './composition/worker-health.ts';
 import { RELATION_SUBJECT_BUDGET, subjectSupervisor, type SubjectExecutor } from './search/subject-placement.ts';
 import type { KeyRing } from './tokens/seal.ts';
 import type { WorkService } from './work/registry.ts';
@@ -6,6 +7,7 @@ import type { WorkService } from './work/registry.ts';
 export type RelationRuntime = Readonly<{
   databaseUrl: string;
   sessions: number;
+  status?: WorkerStatusTarget;
   subject?: { url: string; prefix: string };
   receiptKeys: KeyRing;
   routeKey: Uint8Array;

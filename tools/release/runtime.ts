@@ -153,10 +153,10 @@ export function containers(p: Profile, c: Candidate, dir: string) {
               },
             }
           : {}),
-        ...(worker ? { tmpfs: ['/tmp'], environment: { REZICS_WORKER_READY_FILE: '/tmp/worker-ready' } } : {}),
+        ...(worker ? { tmpfs: ['/tmp'], environment: { REZICS_WORKER_STATUS_FILE: '/tmp/worker-status' } } : {}),
         healthcheck: {
           test: worker
-            ? ['CMD', 'test', '-s', '/tmp/worker-ready']
+            ? ['CMD', 'bun', 'src/composition/worker-health.ts']
             : ['CMD', 'bun', '-e', "process.exit((await fetch('http://127.0.0.1:8080/health')).ok?0:1)"],
           interval: '5s',
           timeout: '4s',

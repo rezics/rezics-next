@@ -2,10 +2,13 @@ import { channel } from 'node:diagnostics_channel';
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
+import { registerRelayObservation } from './relay-health.ts';
 import { CHANGE_SCAN_LIMIT, settleReadyChanges, type Opening, type ProjectionPage } from './change-page.ts';
 import type { BatchResult, ProjectionTrace } from './log.ts';
 import { type RelayTransportPhase, withRelayTransportParking } from './relay-transport.ts';
 import { withScheduledRelay } from './relay-context.ts';
+
+export { observeRelayHealth } from './relay-health.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
 type QueuedRelayHome = RelayHome & { checkpoint?: bigint };
@@ -149,6 +152,11 @@ export function startRelays(
     throw new RangeError('maxParkedVisibilityHomes requires bounded ordinary admission');
   const discover = createRelayDiscovery(pool, intervalMs);
   const slots = sharedRelaySlots(pool);
+  const health = new Map(
+    relays.map(
+      (relay) => [relay, registerRelayObservation(pool, relay.consumer, intervalMs, options.paused ?? false)] as const,
+    ),
+  );
   let observeSchedule = options.observeSchedule;
   let observeProjection = options.observeProjection;
   const session = observeSchedule ? crypto.randomUUID() : '';
@@ -216,10 +224,14 @@ export function startRelays(
         client,
         homes.map(({ partition_no }) => partition_no),
       );
-      return homes.filter(({ partition_no }) => !blocked.has(partition_no));
+      const ready = homes.filter(({ partition_no }) => !blocked.has(partition_no));
+      health.get(relay)?.observation.dependencies(homes.length, homes.length - ready.length, Date.now());
+      return ready;
     } catch (error) {
       if (!(max <= 1 && isPoolAcquireTimeout(error)))
         console.error(`Relay ${relay.consumer} dependency scan failed`, error);
+      health.get(relay)?.observation.dependencies(homes.length, null, Date.now());
+      health.get(relay)?.observation.failure('dependency', Date.now());
       return homes;
     }
   };
@@ -331,7 +343,10 @@ export function startRelays(
         outcome = result.status;
         const advanced = result.status === 'read' && (covered === undefined || result.position > covered);
         if (result.status === 'read') covered = result.position;
+        if (result.status === 'read' && advanced && result.envelopes > 0)
+          health.get(relay)?.observation.progress(Date.now());
         if (result.status === 'stopped') {
+          health.get(relay)?.observation.failure('stopped', Date.now());
           if (stopPositions.get(identity) !== String(result.position)) {
             stopPositions.set(identity, String(result.position));
             console.warn(
@@ -350,6 +365,7 @@ export function startRelays(
       }
     } catch (error) {
       outcome = 'failed';
+      health.get(relay)?.observation.failure('apply', Date.now());
       if (!(max <= 1 && isPoolAcquireTimeout(error)))
         console.error(`Relay ${relay.consumer} failed on partition ${partition}`, error);
     } finally {
@@ -449,6 +465,7 @@ export function startRelays(
             return readyHomes(client, relay, demand);
           }).catch((error: unknown) => {
             priorityBusy.add(relay);
+            health.get(relay)?.observation.failure('priority', Date.now());
             if (!(max <= 1 && isPoolAcquireTimeout(error)))
               console.error(`Relay ${relay.consumer} priority scan failed`, error);
             return [];
@@ -476,13 +493,16 @@ export function startRelays(
       if (paused || stopped) return;
       const available = relays.filter((relay) => !pending.has(relay));
       if (!available.length) return;
+      const sampledAt = Date.now();
       const backlogs = await discover(
         available.filter((relay) => !remainder.has(relay)).map((relay) => relay.consumer),
       );
       const readyByRelay = new Map<Relay, readonly RelayHome[]>();
       const tails = new Map<Relay, readonly RelayHome[]>();
       for (const relay of available) {
-        const ordered = remainder.get(relay) ?? backlogs.get(relay.consumer)!;
+        const fresh = backlogs.get(relay.consumer);
+        if (fresh && !paused && !stopped) health.get(relay)?.observation.poll(fresh, sampledAt);
+        const ordered = remainder.get(relay) ?? fresh!;
         const backlog =
           relay.projectionPage && ordered.length > CHANGE_SCAN_LIMIT ? ordered.slice(0, CHANGE_SCAN_LIMIT) : ordered;
         if (backlog !== ordered) tails.set(relay, ordered.slice(CHANGE_SCAN_LIMIT));
@@ -568,6 +588,7 @@ export function startRelays(
       if (paused || stopped) return;
       for (const [index, relay] of available.entries()) {
         const ready = readyByRelay.get(relay)!;
+        if (settled[index]?.accepted.size) health.get(relay)?.observation.progress(Date.now());
         const continuation = remainder.has(relay);
         const tail = tails.get(relay);
         if (tail) remainder.set(relay, tail);
@@ -591,6 +612,7 @@ export function startRelays(
         }
       }
     } catch (error) {
+      for (const entry of health.values()) entry?.observation.failure('scan', Date.now());
       if (!(max <= 1 && isPoolAcquireTimeout(error))) console.error('Relay partition scan failed', error);
     } finally {
       ticking = false;
@@ -604,6 +626,7 @@ export function startRelays(
     async pause(): Promise<void> {
       const reset = !paused && !stopped;
       paused = true;
+      for (const entry of health.values()) entry?.observation.pause(true);
       for (const finish of waitingPages) finish(false);
       remainder.clear();
       if (!resumptions.length) slots.cancel(resume);
@@ -618,11 +641,13 @@ export function startRelays(
     resume(): void {
       if (stopped || !paused) return;
       paused = false;
+      for (const entry of health.values()) entry?.observation.pause(false);
       void tick();
     },
     async stop(): Promise<void> {
       const reset = !stopped;
       stopped = true;
+      for (const entry of health.values()) entry?.retire();
       for (const finish of waitingPages) finish(false);
       remainder.clear();
       if (!resumptions.length) slots.cancel(resume);

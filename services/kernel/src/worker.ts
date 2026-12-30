@@ -27,7 +27,8 @@ import { privateWorkAuth } from './composition/work-auth-transport.ts';
 import { installIdentityRatingRepairProducer } from './composition/identity-rating-repair.ts';
 import type { WorkModule } from './work/registry.ts';
 import { effectsRelay, type EffectsRelayProbe } from './events/effects.ts';
-import { relayConcurrencyForPool, startRelays } from './events/relays.ts';
+import { observeRelayHealth, relayConcurrencyForPool, startRelays } from './events/relays.ts';
+import { publishWorkerHealth, type WorkerStatusTarget } from './composition/worker-health.ts';
 import { startRelationService } from './worker-relations.ts';
 import { readSearchConfig } from './search/config.ts';
 import { RELATION_SUBJECT_BUDGET, type SubjectExecutor } from './search/subject-placement.ts';
@@ -71,6 +72,8 @@ function shutdownPhase(phase: string) {
 
 export type WorkerConfig = {
   databaseUrl: string;
+  /** Local diagnostics requested by the standalone worker. */
+  status?: WorkerStatusTarget;
   executorId?: string;
   poolSize: number;
   /** Included in poolSize. Zero keeps both consumers in the main executor. */
@@ -248,6 +251,7 @@ export async function startWorker(
               {
                 databaseUrl: config.databaseUrl,
                 sessions: relationSessions,
+                ...(config.status && { status: config.status }),
                 routeKey,
                 receiptKeys,
                 ...(subject && { subject }),
@@ -316,12 +320,14 @@ export async function startWorker(
     }
     throw error;
   }
+  const status = config.status && publishWorkerHealth(config.status, 'main', observeRelayHealth(pool));
   let work: Awaited<ReturnType<typeof composeWork>> | undefined;
   let relays: ReturnType<typeof startRelays> | undefined;
   let starting: Promise<void> | undefined;
   let stopping: Promise<void> | undefined;
   const stop = (deadline?: number): Promise<void> => {
     return (stopping ??= (async () => {
+      status?.stop();
       try {
         // A signal during registration or launch drains the runtime once startup settles.
         await starting?.catch(() => {});
@@ -389,6 +395,7 @@ export async function startWorker(
     })();
     await starting;
     if (projectionFailed) throw new Error('Projection service failed during worker startup');
+    if (!stopping) status?.start();
     return { stop };
   } catch (error) {
     await stop();
@@ -398,7 +405,10 @@ export async function startWorker(
 
 if (import.meta.main) {
   try {
-    await startWorker(readWorkerConfig(process.env));
+    const file = process.env.REZICS_WORKER_STATUS_FILE;
+    const config = readWorkerConfig(process.env);
+    if (file) config.status = { file, run: crypto.randomUUID() };
+    await startWorker(config);
     if (process.env.REZICS_WORKER_READY_FILE)
       await Bun.write(process.env.REZICS_WORKER_READY_FILE, String(process.pid));
     console.info('Worker ready');

@@ -5,6 +5,8 @@ import { configureReceiptKeys } from './command/receipt-key.ts';
 import { installNativeHistory } from './composition/history.ts';
 import { accountPoolQueries } from './database/pool.ts';
 import { initializeEventTypes } from './events/catalogue.ts';
+import { observeRelayHealth } from './events/relays.ts';
+import { publishWorkerHealth } from './composition/worker-health.ts';
 import { startRelationRelays } from './semantic/relation-relays.ts';
 import type { RelationRuntime } from './worker-relations.ts';
 
@@ -21,6 +23,7 @@ export async function runRelations(port: MessagePort, config: RelationRuntime): 
     }),
   );
   pool.on('error', () => {});
+  const health = config.status && publishWorkerHealth(config.status, 'relations', observeRelayHealth(pool));
   try {
     configureReceiptKeys(pool, config.receiptKeys);
     await pool.query('SELECT 1');
@@ -53,6 +56,7 @@ export async function runRelations(port: MessagePort, config: RelationRuntime): 
     port.once('close', lost);
     const relays = startRelationRelays(pool, systemClock, config.routeKey);
     try {
+      health?.start();
       port.postMessage('ready');
       await stopped.promise;
     } finally {
@@ -64,6 +68,7 @@ export async function runRelations(port: MessagePort, config: RelationRuntime): 
     }
     if (failure) throw failure;
   } finally {
+    health?.stop();
     await pool.end();
   }
 }

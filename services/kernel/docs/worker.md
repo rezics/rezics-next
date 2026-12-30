@@ -25,6 +25,31 @@ lock. Jobs need a third checkout to run. The module pool, enqueue client and SDK
 share this bounded pool. SIGINT and SIGTERM stop dispatch and drain in-flight workflows before closing it.
 Migrations create and upgrade the `dbos` schema.
 
+## Relay health
+
+Main deployment sets `REZICS_WORKER_STATUS_FILE` on private container tmpfs. Inside that worker,
+run `bun src/composition/worker-health.ts --details` to inspect the latest report. The same command
+without arguments is the container health check. Exit zero requires the active effects, review, ballot,
+links and Subject page relays and all currently registered projection generations to be idle or working.
+Drain-only mode cannot satisfy active worker readiness. Keep the PID marker for startup observations only.
+
+Each executor replaces its report every five seconds. An absent, unreadable or older-than-15-second
+report fails the check. The optional relation thread must report the same worker run. Each relay keeps
+one record covering the latest discovery, oldest pending envelope, number of pending homes, last progress,
+latest dependency scan and most recent failure class. A dependency scan records its own checked and blocked
+counts. A null blocked count means the scan failed. Timestamps are Unix milliseconds. No event bodies or
+raw errors are stored.
+The probe does no database work and exposes no network listener.
+
+- `unknown` requires a usable first poll. A paused generation stays `paused` until resumed and reread.
+- `unavailable` means no new poll or confirmed progress for 60 seconds or three poll intervals, whichever
+  is longer. Check executor health, connectivity and the failure class.
+- `stalled` means polling continues with a backlog and no observed progress over that interval. Check
+  dependency repair, stopped checkpoints and failed applications. Busy grants do not establish progress.
+
+Inspect the same consumer after recovery. Confirm progress and read back the expected effect independently.
+This local diagnostic cannot establish end-to-end delivery, Search coverage or workflow completion.
+
 ## Place relation and Subject consumers
 
 By default, inverse links, Page dependencies and provider review share a scheduler.

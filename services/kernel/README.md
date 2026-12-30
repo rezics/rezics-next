@@ -185,6 +185,7 @@ the availability of the core API independently of Redis. [Hosted setup](../../to
 - `KERNEL_EXECUTOR_ID` overrides the `NOMAD_JOB_NAME` and `NOMAD_ALLOC_INDEX` pair.
   `KERNEL_WORKER_MODE` selects active or drain-only work. Size the pool with `KERNEL_WORKER_POOL_SIZE`,
   `KERNEL_WORKER_RELATION_SESSIONS` and `KERNEL_WORKER_SUBJECT_PLACEMENT`.
+  The standalone worker can publish [private relay health](docs/worker.md#relay-health) to `REZICS_WORKER_STATUS_FILE`.
   `KERNEL_WORKFLOW_RETENTION_DAYS` sets the workflow lifetime after completion.
   `KERNEL_WRITE_RATE_EXPIRY_PARTITION` and `KERNEL_WRITE_RATE_EXPIRY_NODE` admit one local cleanup schedule.
 
