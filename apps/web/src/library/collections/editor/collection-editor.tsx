@@ -42,6 +42,7 @@ export function CollectionMetadataEditor({
   description,
   disabled,
   textSubmitted = false,
+  curated = false,
   initiallyOpen = false,
   onTitleChange,
   onDescriptionChange,
@@ -52,6 +53,7 @@ export function CollectionMetadataEditor({
   description: string;
   disabled: boolean;
   textSubmitted?: boolean;
+  curated?: boolean;
   initiallyOpen?: boolean;
   onTitleChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
@@ -62,8 +64,9 @@ export function CollectionMetadataEditor({
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const detailsSummaryRef = useRef<HTMLElement>(null);
   const previousDetailsOpen = useRef(initiallyOpen);
+  const field = curated ? 'summary' : 'description';
   const invalidText =
-    textSubmitted && (!!collectionTextIssue('title', title) || !!collectionTextIssue('description', description));
+    textSubmitted && (!!collectionTextIssue('title', title) || !!collectionTextIssue(field, description));
   useEffect(() => {
     if (invalidText) setDetailsOpen(true);
   }, [invalidText]);
@@ -112,24 +115,26 @@ export function CollectionMetadataEditor({
             <CollectionTextInputHelp id="collection-edit-title" field="title" value={title} submitted={textSubmitted} />
           </Field>
           <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor="collection-edit-description">{m.library_collection_description()}</FieldLabel>
+            <FieldLabel htmlFor="collection-edit-description">
+              {curated ? m.subject_short_description() : m.library_collection_description()}
+            </FieldLabel>
             <Textarea
               id="collection-edit-description"
               disabled={disabled}
               {...collectionTextInputAttributes({
                 id: 'collection-edit-description',
-                field: 'description',
+                field,
                 value: description,
                 submitted: textSubmitted,
               })}
-              className="min-h-28"
+              className={curated ? 'min-h-20' : 'min-h-28'}
               onChange={(event) => onDescriptionChange(event.target.value)}
-              rows={4}
+              rows={curated ? 2 : 4}
               value={description}
             />
             <CollectionTextInputHelp
               id="collection-edit-description"
-              field="description"
+              field={field}
               value={description}
               submitted={textSubmitted}
             />

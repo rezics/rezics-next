@@ -1,4 +1,5 @@
 import { collectionCapabilities } from '../collection-capabilities';
+import { collectionIntroductionPatch } from '../collection-introduction';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -79,7 +80,10 @@ function validateCreate(input: unknown) {
 
 function validateUpdate(input: unknown) {
   const value = record(input);
+  const introduction = collectionIntroductionPatch(value.introduction);
+  if (value.introduction !== undefined && !introduction) throw new Error('Invalid collection introduction');
   return {
+    ...(introduction ? { introduction } : {}),
     collectionId: identifier(value, 'collectionId'),
     revision: value.revision === 0 ? 0 : revision(value),
     ...selection(value),

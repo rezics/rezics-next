@@ -98,10 +98,9 @@ test('malformed authored documents stay unchanged and grouped evidence stays exa
   bunExpect(statement.references).toEqual(references);
   bunExpect(statement.references).not.toBe(references);
 
-  const oversizedWithMedia = fromPlainText('x'.repeat(2 * 1024 * 1024)) as unknown as {
-    doc: { content: { type: string }[] };
-  };
-  oversizedWithMedia.doc.content.push({ type: 'media' });
+  const prose = fromPlainText('x'.repeat(2 * 1024 * 1024), 'blocks');
+  const image = { type: 'image', attrs: { id: 'cover', src: 'cover.png' } };
+  const oversizedWithMedia = { ...prose, doc: { ...prose.doc, content: [...prose.doc.content!, image] } };
   bunExpect(authoredDocumentErrors(oversizedWithMedia)).toEqual(['out_of_range', 'unsupported']);
 });
 

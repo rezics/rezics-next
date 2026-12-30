@@ -39,7 +39,7 @@ action meanings within the existing Subject request and native budgets.
 The optional one-sentence Summary is the `description` identity term. Subject creation writes it in
 `descriptions` alongside `labels`. The ordinary terms patch edits or removes each translation independently.
 An omitted language is unchanged and a null value removes that translation. A Subject may have a Summary,
-an authored `schema:abstract` synopsis and a longer introduction at the same time.
+an authored `schema:abstract` Description and a selected `rezics:aboutPost` revision at the same time.
 
 [Long introductions](../../../../../docs/capabilities/catalogue/text.md#long-introductions) use the ordinary candidate slot
 for `rezics:aboutPost` on every Subject type. Content owns [living review summaries](../../content/reviews-contract.md#living-review-summaries).

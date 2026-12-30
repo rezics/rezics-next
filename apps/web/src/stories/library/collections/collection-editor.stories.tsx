@@ -48,7 +48,12 @@ const meta = {
           <ul>
             <li>
               <a href="/?path=/story/patterns-collection-editor--details" target="_parent">
-                Change the title or description
+                Change the title or summary
+              </a>
+            </li>
+            <li>
+              <a href="/?path=/story/patterns-collection-editor--introduction" target="_parent">
+                Write a description or choose an About post
               </a>
             </li>
             <li>
@@ -208,10 +213,20 @@ async function reviewDuplicateTransfer(canvasElement: HTMLElement) {
 }
 
 export const Details: Story = {
-  name: 'Edit title and description',
+  name: 'Edit title and summary',
   render: () => renderEditor(),
   play: async ({ canvasElement }) => {
     await openEditor(canvasElement);
+  },
+};
+export const Introduction: Story = {
+  name: 'Write a description or choose an About post',
+  render: () => renderEditor(),
+  play: async ({ canvasElement }) => {
+    await openEditor(canvasElement, false);
+    const fields = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-introduction-editor]')!;
+    await userEvent.click(fields.querySelector('summary')!);
+    await waitFor(() => expect(fields.querySelector('[contenteditable=true]')).toBeVisible());
   },
 };
 export const Members: Story = {

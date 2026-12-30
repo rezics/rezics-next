@@ -33,6 +33,7 @@ export type CuratedCollectionRead = {
   membershipKind: 'curated';
   title: string;
   description: string | null;
+  introduction?: unknown;
   memberCount: number | null;
   createdAt: string;
   updatedAt: string;

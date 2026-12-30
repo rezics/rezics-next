@@ -85,8 +85,8 @@ alternate names, publisher, start and end dates, part count, links and source ev
 
 - `wdt:P5732` records the exact Bangumi subject identifier of the series.
 - `schema:datePublished` records its own publication or first release at the supplied precision.
-- `schema:abstract` contains its summary as a language-tagged Content document. Content owns
-  the body and disclosure. A member’s summary or date cannot stand in for the series.
+- `schema:abstract` contains its [Description](evidence.md#subject-reading-and-citations) as a
+  language-tagged Content document. A series keeps its own description and date independently of its members.
 
 The [series profile cases](../test/series-profile.test.ts) cover admission, citations, datatypes
 and historical loading. Native publication needs a separate catalogue journey.

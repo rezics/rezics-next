@@ -23,6 +23,7 @@ classes:
       - name
       - sameAs
       - editorialNote
+      - abstract
       - aboutPost
     annotations:
       list_presentation:
@@ -176,7 +177,6 @@ classes:
       - penNameOf
       - birthDate
       - deathDate
-      - abstract
       - occupation
       - knowsLanguage
       - openLibraryId
@@ -198,7 +198,6 @@ classes:
       - furtherReadingUrl
       - descriptiveLink
       - penNameOf
-      - abstract
       - parentOrganization
       - replaces
       - replacedBy
@@ -288,7 +287,6 @@ classes:
       - furtherReadingUrl
       - descriptiveLink
       - alternateName
-      - abstract
       - operatedBy
     annotations:
       facets: operatedBy
@@ -978,7 +976,7 @@ slots:
       datatype: time
   abstract:
     slot_uri: schema:abstract
-    description: A summary document, with one value per language by convention.
+    description: A formatted description of the subject without embedded media, usually one per language.
     multivalued: true
     annotations:
       datatype: document

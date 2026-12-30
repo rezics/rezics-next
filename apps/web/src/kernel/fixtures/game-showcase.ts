@@ -1,3 +1,6 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import type { KernelClient, SubjectRead, WorkReleaseCard } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -133,15 +136,14 @@ primary.labels = {
 };
 primary.aliases = { en: ['Harbor Lights', 'North Quay Stories: Harbour Lights'], ja: ['みなとのあかり'] };
 primary.descriptions = {
-  en: 'Keep the lighthouse shining in a town that only comes together at low tide. As apprentice keeper Iona, mend the lamp, read the harbour charts, and trace the missing evening ferry. Walk the coast at your own pace, solve small environmental puzzles, and learn who still watches for the light.',
-  ja: '灯台の明かりを守り、潮の満ち引きとともに変わる港町を歩く物語。見習い灯台守イオナが、島々を巡り、住人たちの声に耳を傾けます。',
-  'zh-Hant':
-    '讓燈塔繼續發光。回到北碼頭，修復舊路、探索島嶼，在潮汐之間聆聽居民的故事。沒有戰鬥，也沒有倒數；錯過的對話會在下一次潮水回來。',
-  'zh-Hans': '让灯塔继续发光。回到北码头，修复旧路、探索岛屿，在潮汐之间聆听居民的故事。没有战斗，也没有倒数。',
-  ko: '등대의 불빛을 지키세요. 조수에 따라 달라지는 항구를 탐험하고 이웃의 이야기를 듣는 게임입니다.',
-  de: 'Halte das Leuchtfeuer am Brennen. Erkunde eine Küstenstadt im Wechsel der Gezeiten und lerne die Menschen kennen, die bleiben oder weiterziehen.',
-  fr: 'Gardez le phare allumé. Explorez une ville côtière au rythme des marées et écoutez les histoires de ses habitants.',
-  es: 'Mantén encendido el faro. Explora un pueblo costero al ritmo de las mareas y escucha las historias de sus habitantes.',
+  en: 'Explore a seaside town where the tide changes the paths you can take.',
+  ja: '潮の満ち引きで道が変わる港町を歩くアドベンチャーゲーム。',
+  'zh-Hant': '一款探索海港小鎮的冒險遊戲，潮起潮落會改變腳下的路。',
+  'zh-Hans': '一款探索海港小镇的冒险游戏，潮起潮落会改变脚下的路。',
+  ko: '밀물과 썰물에 따라 길이 달라지는 항구 마을을 탐험하는 어드벤처 게임입니다.',
+  de: 'Erkunde eine Hafenstadt, in der sich die Wege mit den Gezeiten verändern.',
+  fr: 'Explorez une ville portuaire dont les chemins changent au gré des marées.',
+  es: 'Explora un pueblo costero donde los caminos cambian con las mareas.',
 };
 
 const concepts = [
@@ -443,7 +445,7 @@ export const gameRelated = [
       gameStatement('wdt:P178', gameStudio.id),
       gameStatement('wdt:P179', gameSeries.id, [gameSnak('schema:position', '2')]),
     ],
-    'A companion adventure set on the next island. A separate work in Stories from the North Quay.',
+    'A companion adventure set on the next island in Stories from the North Quay.',
   ),
   subject(
     72,
@@ -917,11 +919,10 @@ export const visualNovel = subject(
     gameStatement('rezics:sameSetting', game.id),
     gameStatement('schema:downloadUrl', 'https://files.north-quay.example/letters'),
   ],
-  'Tariq finds a letter for a passenger who never came aboard. Choose who reads it before the ferry reaches the next island. Each reply changes the story waiting at the last stop.',
+  'A visual novel about a letter for a passenger who never boarded the ferry.',
 );
 visualNovel.labels['zh-Hant'] = '渡船人的信';
-visualNovel.descriptions['zh-Hant'] =
-  '塔里克找到一封寫給未登船旅客的信。在渡輪抵達下一座島之前，你得決定讓誰先讀這封信。每一封回信都會改變終點站的故事。';
+visualNovel.descriptions['zh-Hant'] = '一部以未登上渡輪的旅客收到的信為線索的視覺小說。';
 
 // The same title ships in two Windows releases. Only one has a Traditional Chinese translation.
 export const letterReleases = [
@@ -965,12 +966,38 @@ const trailer = subject(930, 'rezics:VideoWork', 'Harbour Lights · Launch trail
   gameStatement('rezics:watchUrl', 'https://north-quay.example/harbour-lights/trailer'),
 ]);
 trailer.descriptions = {
-  en: 'When the last ferry fails to arrive, a new lighthouse keeper heads out into the fog.\n\nWatch the launch trailer for Harbour Lights.\n\nMend the lamp with Iona, trace the footprints on the tidal flats and unravel the mystery of the missing crossing before the water returns.',
-  'zh-Hant':
-    '末班渡輪遲遲沒有靠岸，新任燈塔看守人走進了濃霧。\n\n《港灣燈火》上市預告片\n\n和伊歐娜一起修好燈塔，沿著潮間帶的腳印，在海水淹沒小徑之前找出渡輪失蹤的真相。',
-  'zh-Hans':
-    '末班渡轮迟迟没有靠岸，新任灯塔看守人走进了浓雾。\n\n《港湾灯火》发售预告片\n\n和伊欧娜一起修好灯塔，沿着潮间带的脚印，在海水淹没小径之前找出渡轮失踪的真相。',
+  en: 'When the last ferry fails to arrive, a new lighthouse keeper heads out into the fog.',
+  'zh-Hant': '末班渡輪遲遲沒有靠岸，新任燈塔看守人走進了濃霧。',
+  'zh-Hans': '末班渡轮迟迟没有靠岸，新任灯塔看守人走进了浓雾。',
 };
+export const trailerDocuments = new Map<string, GameDocument>();
+const trailerText = {
+  en: 'Watch the launch trailer for Harbour Lights. Mend the lamp with Iona, trace the footprints on the tidal flats and unravel the mystery of the missing crossing before the water returns.',
+  'zh-Hant':
+    '《港灣燈火》上市預告片帶你走進港灣。和伊歐娜一起修好燈塔，沿著潮間帶的腳印，在海水淹沒小徑之前找出渡輪失蹤的真相。',
+  'zh-Hans':
+    '《港湾灯火》发售预告片带你走进港湾。和伊欧娜一起修好灯塔，沿着潮间带的脚印，在海水淹没小径之前找出渡轮失踪的真相。',
+};
+trailer.statements['schema:abstract'] = Object.entries(trailerText).map(([language, text], index) => {
+  const id = gameId(2091 + index);
+  const body = fromPlainText(text, 'text', () => gameId(2095 + index));
+  const digest = bytesToHex(sha256(utf8ToBytes(serializeDocument(body))));
+  const statement = gameStatement('schema:abstract', { language, document: id, digest });
+  trailerDocuments.set(id, {
+    id,
+    body,
+    digest,
+    language,
+    subjectId: trailer.id,
+    candidateId: statement.id,
+    revision: 1,
+    author: '01a17a3a-20f5-72aa-9f14-f4cc56678188',
+    origin: 'account',
+    licence: 'CC0-1.0',
+    availability: 'available',
+  });
+  return statement;
+});
 export const gameSubjects = [
   trailer,
   subject(931, 'rezics:VideoWork', 'Lantern turntable', [
@@ -1324,7 +1351,8 @@ const settingArt = new Map([
 export function gameSummary(id: string, locale = 'en'): Summary {
   const item = gameSubjectMap.get(id)!;
   const label = pickText(item.labels, locale);
-  const description = item.type === 'wd:Q95074' && pickText(item.descriptions, locale);
+  const description =
+    (item.type === 'wd:Q95074' || item.type === 'rezics:VideoWork') && pickText(item.descriptions, locale);
   const creativeWork =
     gameAssets.includes(item) || item.type === 'rezics:VideoWork'
       ? gameDefinitions.types[item.type]!.bases.includes('schema:CreativeWork')
@@ -1450,6 +1478,12 @@ export function gamePageSubjectRead(id: string, locale: string) {
   const read = gameSubjectRead(id, locale);
   const biography = gameProfiles.bySubject.get(id);
   if (biography) return { ...read, documents: biography };
+  if (id === trailer.id) {
+    const documents = Object.fromEntries(
+      [...trailerDocuments.values()].map((document) => [document.candidateId, document]),
+    );
+    return { ...read, documents };
+  }
   if (id !== game.id) return read;
   const document = gameSynopsisDocument();
   return { ...read, documents: { [document.candidateId]: document } };

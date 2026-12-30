@@ -36,7 +36,6 @@ classes:
       - descriptiveLink
       - citation
       - alternateName
-      - abstract
       - exampleOfWork
       - animeReleaseContains
       - associatedMedia
@@ -105,7 +104,6 @@ classes:
       - galleryVideo
       - galleryArtwork
       - bangumiSubjectId
-      - abstract
       - alternateName
       - datePublished
       - inLanguage

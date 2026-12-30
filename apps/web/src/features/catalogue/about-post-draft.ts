@@ -1,5 +1,5 @@
 import { aboutPostPath } from '@rezics/definitions/about-post';
-import { exactRevisionHref, isExactRevisionCitation } from '../../threads/exact-revision-href';
+import { exactRevisionHref, isExactRevisionCitation, revisionPath } from '../../threads/exact-revision-href';
 import { isStatementRecord, type StatementInput } from './statement-editor-contract';
 
 export function introductionFields(draft: StatementInput) {
@@ -11,19 +11,16 @@ export function introductionFields(draft: StatementInput) {
   };
 }
 
-/** Only a shared link from this site or the stored path can identify a revision. */
-function revisionPath(input: string, origin: string) {
-  const href = input.startsWith('/') ? origin + input : input;
-  return isExactRevisionCitation(href, origin) ? href.slice(href.indexOf('/posts/', origin.length)) : input;
-}
-
 function dedicatedCitation(draft: StatementInput, path: string, origin: string) {
   const [reference] = draft.references;
   const part = reference?.parts[0];
-  if (draft.references.length !== 1 || reference?.parts.length !== 1 || part?.property.id !== 'schema:url') return false;
+  if (draft.references.length !== 1 || reference?.parts.length !== 1 || part?.property.id !== 'schema:url')
+    return false;
   const value = part.value.type === 'value' ? part.value.content : undefined;
-  return value === '' ||
-    (typeof value === 'string' && isExactRevisionCitation(value, origin) && revisionPath(value, origin) === path);
+  return (
+    value === '' ||
+    (typeof value === 'string' && isExactRevisionCitation(value, origin) && revisionPath(value, origin) === path)
+  );
 }
 
 export function changeIntroductionLink(

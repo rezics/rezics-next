@@ -1,5 +1,5 @@
 import { isPostPlacement } from './about-post.ts';
-import { checkDocument, serializeDocument } from '@rezics/document/snapshot';
+import { checkDocument, documentContainsMedia, serializeDocument } from '@rezics/document/snapshot';
 import spdxLicenseIds from 'spdx-license-ids';
 import { Type, type Static } from 'typebox';
 import { valueSchema, type Release } from './portable.ts';
@@ -383,6 +383,7 @@ export function checkBatchWrite(input: unknown, release?: Release): { pointer: s
       if (!record(document) || !checkDocument(document)) errors.push({ pointer: documentPath, code: 'invalid_format' });
       else if (Buffer.byteLength(serializeDocument(document), 'utf8') > 32_768)
         errors.push({ pointer: documentPath, code: 'out_of_range' });
+      else if (documentContainsMedia(document.doc)) errors.push({ pointer: documentPath, code: 'unsupported' });
     }
   });
   return errors;

@@ -27,7 +27,6 @@ classes:
       - representativeEdition
       - datePublished
       - inLanguage
-      - abstract
   MusicAlbum:
     is_a: LaunchWork
     class_uri: schema:MusicAlbum
@@ -64,7 +63,6 @@ classes:
       - descriptiveLink
       - citation
       - alternateName
-      - abstract
       - datePublished
       - inLanguage
       - duration
@@ -98,7 +96,6 @@ classes:
     class_uri: schema:MusicComposition
     description: A musical work that can be performed and recorded many times.
     slots:
-      - abstract
       - citation
       - alternateName
       - inLanguage
@@ -157,7 +154,6 @@ classes:
       - furtherReading
       - furtherReadingUrl
       - descriptiveLink
-      - abstract
       - inLanguage
       - quotationText
       - spokenByCharacter

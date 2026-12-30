@@ -24,5 +24,5 @@ export function capabilityLabel(capability: CollectionCapability): string {
 }
 
 export function capabilityLabels(capabilities: readonly CollectionCapability[]): string {
-  return new Intl.ListFormat(getLocale(), { type: 'unit' }).format(capabilities.map(capabilityLabel));
+  return new Intl.ListFormat(getLocale()).format(capabilities.map(capabilityLabel));
 }

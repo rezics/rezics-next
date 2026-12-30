@@ -63,7 +63,7 @@ properties:
   schema:version: '版本'
   schema:dateModified: '最后更新'
   schema:inLanguage: '语言'
-  schema:abstract: '摘要'
+  schema:abstract: '简介'
   wdt:P106: 职业
   schema:knowsLanguage: 通晓语言
   wdt:P749: 上级组织
@@ -173,7 +173,7 @@ typeDescriptions:
   schema:Country: '以行政区表示的具名国家。'
   schema:Event: '具有自身身份和时间范围的事件，与地点及参与者分别识别。'
 propertyDescriptions:
-  rezics:aboutPost: '粘贴提及此条目的已发布版本链接，选择帖子语言。'
+  rezics:aboutPost: '如需图文或视频详解，请粘贴已关联此条目的公开帖子版本链接，并选择帖子语言。'
   rezics:background: '介绍起源或创作背景，并注明出处。'
   rezics:history: '梳理发展历程，并注明出处。'
   rezics:culturalImpact: '根据资料介绍各界反响及后续影响，并注明出处。'
@@ -219,7 +219,7 @@ propertyDescriptions:
   schema:version: '来源记录的修订标识，不是作品的剪辑版本或出版版本名称。'
   schema:dateModified: '来源记录最后更新的日期，与作品出版日期分开。'
   schema:inLanguage: '资源所用的语言代码，如 en、ja，与界面语言分开。'
-  schema:abstract: '作者撰写的摘要文档，惯例上每种语言一个；接受文档值，而非普通字符串。'
+  schema:abstract: '用几段文字展开一句话简介，可设置文字格式、添加链接。图片、视频和附件请放在介绍帖中。'
   wdt:P106: '表示此人职业的概念，如导演或作家；作品署名不能代替这一事实。'
   schema:knowsLanguage: '此人通晓的语言，记为已采纳的概念；既非口语能力，也非署名作品所用语言。'
   wdt:P749: '此制作方的上级组织。陈述记在下级一侧，可附起止日期与出处。'

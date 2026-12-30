@@ -36,6 +36,14 @@ export function isExactRevisionCitation(href: string, origin: string): boolean {
   return base === origin + exactRevisionHref({ postId, revisionId }, locale);
 }
 
+/** Only a shared link from this site or the stored path can identify a revision. */
+export function revisionPath(input: string, origin: string) {
+  const href = input.startsWith('/') ? origin + input : input;
+  return isExactRevisionCitation(href, origin)
+    ? href.slice(href.indexOf('/posts/', origin.length)).replace(/#translation$/, '')
+    : input;
+}
+
 /** Same-tab route intent. Immutable copy and new-tab links continue to use exactRevisionHref without a receipt. */
 export function exactRevisionRoute(
   { postId, revisionId }: ExactRevisionIdentity,

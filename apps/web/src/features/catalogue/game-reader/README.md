@@ -4,11 +4,15 @@
 the current item. The artwork inspector supports zoom, image navigation, credits, suitability, retry and focus
 return. Video playback requires a deliberate choice. The desktop navigation keeps its usual expanded
 or collapsed state. Size the columns from the available page width after navigation.
-With a gallery, group the cover, studio, public score, short description, tags, form, platforms and
-first release date in the narrow column. Keep the gallery and current player counts together in the
-wider column. On narrow screens this media group follows the title.
-Without a gallery, place the introduction beside the cover and its actions where space permits. Let
-the introduction use the full width when there is no cover. Link the Details heading to the complete facts.
+Keep the optional one-sentence Summary with the title. With a gallery, group the cover, studio,
+public score, Description, tags, form, platforms and first release date in the narrow column.
+Keep the gallery and current player counts together in the wider column. On narrow screens this media
+group follows the title and Summary.
+Without a gallery, place the Description beside the cover and its actions where space permits. Let
+it use the full width when there is no cover. Link the Details heading to the complete facts.
+Keep the [Description](../../../../../../docs/capabilities/catalogue/sources.md#choose-a-supplied-work-synopsis)
+and its language choices, expansion and retry independent of the Summary and About. A selected
+About article never displaces the Description. Skip missing text without repeating another field.
 Use one [Collections control](../../../library/subject-collection-journey.md#placement-on-subject-pages)
 for playing state and lists. Show the saved state on that control.
 The common review section owns personal ratings and the invitation to write a review.
@@ -372,7 +376,8 @@ Gallery, Requirements and release routes with the original Harbour Lights fixtur
 for signed-in and signed-out visits. Eleven synthetic screenshots, one external video, six game releases, 58 related add-ons,
 eleven languages, 4,257 ratings and 128 reviews exercise bounded previews and their full destinations.
 The PC requirements example covers minimum and recommended tiers. The Switch example exercises missing
-requirements. Short About, Sparse and Artwork Consent cover description, cover and permission fallbacks.
+requirements. Summary only, Sparse and Artwork Consent cover missing text, artwork and permissions.
+Retry Description recovers a missing document while its separately selected About article stays open.
 
 **Exact Release Return** exercises the ordinary companion, its base work link and evidence. **Release Section Failure**
 and **Withheld Release Evidence** retain operation-specific recovery and withheld states. Launcher package selection

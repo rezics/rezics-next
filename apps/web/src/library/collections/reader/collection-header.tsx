@@ -1,3 +1,8 @@
+import { CollectionAboutPost } from '../../../about-post';
+import { DocumentBody } from '../../../document-body';
+import { documentExcerpt } from '../../../features/pages/document-excerpt';
+import { SubjectPassage } from '../../../features/pages/subject-passage';
+import type { CollectionIntroduction } from '../collection-introduction';
 import { capabilityLabels } from '../collection-capabilities';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { ReactNode, Ref } from 'react';
@@ -31,6 +36,7 @@ type CollectionHeaderIdentity = CollectionPresentationData & {
 export function CollectionHeader({
   collection,
   description,
+  introduction,
   curator,
   curatorHref,
   headingRef,
@@ -47,6 +53,7 @@ export function CollectionHeader({
 }: {
   collection: CollectionHeaderIdentity;
   description: string | null;
+  introduction?: CollectionIntroduction | undefined;
   curator?: AccountReference | null;
   curatorHref?: string | undefined;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -176,7 +183,7 @@ export function CollectionHeader({
         </div>
         {designation}
       </div>
-      {description || attribution ? (
+      {description || introduction?.description || attribution ? (
         <div className={`col-span-full min-w-0 max-w-prose space-y-2 ${cover ? 'sm:col-start-2' : ''}`}>
           {description ? (
             <CollectionDescriptionReader
@@ -184,6 +191,16 @@ export function CollectionHeader({
               description={description}
             />
           ) : null}
+          {introduction?.description && (
+            <SubjectPassage
+              key={id}
+              excerpt={documentExcerpt(introduction.description)}
+              language={undefined}
+              locale={getLocale()}
+            >
+              <DocumentBody document={introduction.description} labels={{ revealSpoiler: m.thread_reveal_spoiler() }} />
+            </SubjectPassage>
+          )}
           {attribution}
         </div>
       ) : null}
@@ -195,6 +212,11 @@ export function CollectionHeader({
           {actions}
         </div>
       ) : null}
+      {introduction?.about && (
+        <div className="col-span-full min-w-0 empty:hidden">
+          <CollectionAboutPost id={id} title={m.subject_about_article({ title })} article={introduction.about} />
+        </div>
+      )}
       {children ? <div className="col-span-full min-w-0 space-y-3">{children}</div> : null}
     </header>
   );

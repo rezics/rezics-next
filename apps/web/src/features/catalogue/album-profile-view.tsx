@@ -389,7 +389,7 @@ function AlbumCorrectionWorkspaceLive({
   const factsHeading = useId();
   const creditsHeading = useId();
   const classificationHeading = useId();
-  const summaryHeading = useId();
+  const authoredHeading = useId();
   const wasVisible = useRef(visible);
   if (wasVisible.current !== visible) {
     wasVisible.current = visible;
@@ -416,7 +416,7 @@ function AlbumCorrectionWorkspaceLive({
     ...((enabled ? classifications : fields.classifications).length
       ? [{ label: m.album_classification({}, o), id: classificationHeading }]
       : []),
-    ...(fields.authored.length ? [{ label: m.album_summary({}, o), id: summaryHeading }] : []),
+    ...(fields.authored.length ? [{ label: m.authored_title({}, o), id: authoredHeading }] : []),
   ];
   // Inclusion selects a batch, not which private assertions the contributor wants to keep.
   // Observe the whole assertion without validating or preparing a new command.
@@ -712,10 +712,10 @@ function AlbumCorrectionWorkspaceLive({
       )}
       {visible && !!fields!.authored.length && (
         <section className="space-y-3 border-t border-border pt-4">
-          <h2 id={summaryHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
-            {m.album_summary({}, o)}
+          <h2 id={authoredHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
+            {m.authored_title({}, o)}
           </h2>
-          <p className="text-sm text-muted-foreground">{m.album_summary_help({}, o)}</p>
+          <p className="text-sm text-muted-foreground">{m.literary_authored_help({}, o)}</p>
           <AuthoredFieldEntry id={subject!.id} title={title} locale={locale} />
         </section>
       )}

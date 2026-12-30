@@ -7,6 +7,10 @@ Give a new list a distinct catalogue Type only when it has independent facts, co
 or behavior, such as a release's format, catalogue number and issue date. A personal mix
 can use the album and playlist capabilities on one `rezics:Collection`.
 
+For [catalogue descriptions and About posts](../catalogue/text.md), edit the catalogue Subject.
+For a [curated list introduction](collection-editor.md#introduce-a-curated-collection), edit the list.
+Membership never supplies an introduction automatically.
+
 ## Where to write a membership
 
 | What a reader sees | The one authoritative occurrence | Where to edit |

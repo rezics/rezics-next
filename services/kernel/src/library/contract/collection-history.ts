@@ -5,6 +5,7 @@ import type { LibraryCoverSummary } from './capabilities.ts';
 export const COLLECTION_METADATA_FIELDS = [
   'title',
   'description',
+  'introduction',
   'visibility',
   'presentationKind',
   'capabilities',

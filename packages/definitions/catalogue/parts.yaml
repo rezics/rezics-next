@@ -23,7 +23,6 @@ classes:
     class_uri: rezics:VideoWork
     description: An identified video such as a clip, tutorial or video essay, with optional access links.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -80,7 +79,6 @@ classes:
     class_uri: rezics:Scene
     description: An independently cited sequence or segment of a screen work.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -95,7 +93,6 @@ classes:
     class_uri: rezics:GameRoute
     description: An identifiable route in a game or visual novel.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -112,7 +109,6 @@ classes:
     class_uri: rezics:GameQuest
     description: An identifiable quest in a game or visual novel.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -129,7 +125,6 @@ classes:
     class_uri: rezics:GameLevel
     description: An identifiable level in a game or visual novel.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -146,7 +141,6 @@ classes:
     class_uri: rezics:GameEnding
     description: An identifiable ending in a game or visual novel.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -160,7 +154,6 @@ classes:
     class_uri: rezics:GameEdition
     description: A named edition of a game with its own contents.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -178,7 +171,6 @@ classes:
     class_uri: rezics:GameBundle
     description: A named collection of games or add-ons.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -196,7 +188,6 @@ classes:
     class_uri: rezics:Performance
     description: One performance at a particular event, independent of any recording.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -213,7 +204,6 @@ classes:
     class_uri: rezics:DocumentWork
     description: A guide, manual or release note that can be cited independently.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -228,7 +218,6 @@ classes:
     class_uri: rezics:SoftwareComponent
     description: An independently named module or plug-in.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage
@@ -244,7 +233,6 @@ classes:
     class_uri: rezics:RecipeStep
     description: A named cooking step that can be discussed independently.
     slots:
-      - abstract
       - author
       - citation
       - inLanguage

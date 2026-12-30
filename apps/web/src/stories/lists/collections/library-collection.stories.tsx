@@ -580,6 +580,25 @@ export const MixedAlbum: Story = {
   render: () => render('mixed-album', 'Signed Out'),
 };
 
+export const VideoSeries: Story = {
+  name: 'Video series with a selected About post',
+  render: () => render('video-series', 'Signed Out'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const title = 'Harbour Lights on film';
+    await view.findByRole('heading', { name: title, level: 1 });
+    const about = (await view.findByText(m.subject_about_article({ title }))).closest('summary')!;
+    await expect(view.getByText(/Two short films about/)).toBeVisible();
+    await expect(view.getByText(/Start with the launch trailer/)).toBeVisible();
+    await expect(about.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(about);
+    await expect(await view.findByRole('heading', { name: 'Between two tides', level: 3 })).toBeVisible();
+    await userEvent.click(about);
+    await expect(about.closest('details')).not.toHaveAttribute('open');
+  },
+};
+
 export const MixedPlaylist: Story = {
   name: 'Mixed playlist with a repeated recording',
   render: () => render('mixed-playlist'),

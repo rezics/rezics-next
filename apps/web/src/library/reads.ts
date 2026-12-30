@@ -1,3 +1,4 @@
+import { parseCollectionIntroduction, type CollectionIntroduction } from './collections/collection-introduction';
 import {
   isCatalogueTarget,
   sameResource,
@@ -44,6 +45,7 @@ export type CollectionPageData = {
   id: string;
   title: string;
   description: string | null;
+  introduction?: CollectionIntroduction;
   memberCount: number | null;
   updatedAt: string;
   curator: LibraryAccount | null;
@@ -58,6 +60,7 @@ type RawAccount = { id?: string; handle: string | null; displayName: string | nu
 type RawCollection = {
   id: string;
   curatorAccountId: string | null;
+  introduction?: unknown;
   title: string;
   description: string | null;
   visibility: CollectionVisibility;
@@ -121,11 +124,13 @@ async function readMembers(client: KernelClient, id: string, cursor?: string): P
 }
 
 function present(identity: SessionIdentity, collection: RawCollection, members: RawMemberPage): CollectionPageData {
+  const introduction = parseCollectionIntroduction(collection.introduction);
   const owner = identity.state === 'signed-in' && identity.subject === collection.curatorAccountId;
   return {
     id: collection.id,
     title: collection.title,
     description: collection.description,
+    ...(introduction ? { introduction } : {}),
     memberCount: collection.memberCount,
     updatedAt: collection.updatedAt,
     curator: accountOf(collection.curator),

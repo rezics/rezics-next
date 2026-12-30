@@ -47,6 +47,7 @@ export type CollectionHistoryCaptureInput = CollectionWriteContext &
     route: number;
     before: Collection;
     after: Collection;
+    introductionChanged?: boolean;
   }>;
 
 /** Native effects execute only on the transaction supplied by the owning command. */
@@ -102,6 +103,7 @@ export interface CollectionMutationApplication<Connection = unknown> {
         before: Collection;
         revision: number;
         changes: CollectionChanges;
+        introductionChanged?: boolean;
       }>,
     effects: Readonly<{
       write(): Promise<Collection | null>;

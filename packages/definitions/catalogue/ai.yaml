@@ -26,7 +26,6 @@ classes:
       - furtherReadingUrl
       - descriptiveLink
       - alternateName
-      - abstract
       - developer
       - keywords
     annotations:
@@ -41,7 +40,6 @@ classes:
     description: A distinct AI model that can be used in different applications and released in several snapshots.
     slots:
       - alternateName
-      - abstract
       - modelInFamily
       - developer
       - datePublished
@@ -61,7 +59,6 @@ classes:
     slots:
       - releaseNotes
       - alternateName
-      - abstract
       - releaseOfAIModel
       - versionLabel
       - datePublished

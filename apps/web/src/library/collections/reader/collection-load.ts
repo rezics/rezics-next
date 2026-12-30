@@ -1,3 +1,4 @@
+import { parseCollectionIntroduction } from '../collection-introduction';
 import { CollectionReadError } from './collection-public-reading/failure';
 import type { CollectionComparisonDefinitions } from '../collection-comparison/model';
 import {
@@ -598,6 +599,7 @@ export async function loadEditableCollectionPage(
     };
   }
   const curatedCollection = collection;
+  const introduction = parseCollectionIntroduction(curatedCollection.introduction);
   const memberStatus = resultStatus(membersResult);
   const memberState =
     memberStatus === 202
@@ -686,6 +688,7 @@ export async function loadEditableCollectionPage(
     id: curatedCollection.id,
     title: curatedCollection.title,
     description: curatedCollection.description,
+    ...(introduction ? { introduction } : {}),
     memberCount,
     updatedAt: curatedCollection.updatedAt,
     curator: accountOf(curatedCollection.curator),

@@ -13,7 +13,7 @@ types:
   schema:Country: 'country'
   schema:Event: 'event'
 properties:
-  rezics:aboutPost: 'Introduction post'
+  rezics:aboutPost: 'About post'
   rezics:background: 'Background'
   rezics:history: 'History'
   rezics:culturalImpact: 'Cultural impact'
@@ -63,7 +63,7 @@ properties:
   schema:version: version
   schema:dateModified: last update
   schema:inLanguage: language
-  schema:abstract: abstract
+  schema:abstract: 'Description'
   wdt:P106: occupation
   schema:knowsLanguage: known language
   wdt:P749: parent organization
@@ -161,7 +161,7 @@ inverseProperties:
   rezics:releaseGroup: 'files from this release group'
   schema:containedInPlace: 'Contains places'
 propertyDescriptions:
-  rezics:aboutPost: 'Paste the link to a published revision that names this subject. Choose the language of the post.'
+  rezics:aboutPost: 'For an in-depth introduction with optional media, paste a link to the exact public revision of a post linked to this subject. Choose the language of the post.'
   rezics:background: 'Explain how the subject originated or was created, citing sources.'
   rezics:history: 'Trace the subject’s development over time, citing sources.'
   rezics:culturalImpact: 'Describe documented reception and influence with references.'
@@ -211,7 +211,7 @@ propertyDescriptions:
   schema:version: "The revision identifier of the source record; not a work's cut or an edition designation."
   schema:dateModified: 'When the source record was last updated, rather than when the work was published.'
   schema:inLanguage: "The resource's language code, such as en or ja; keep it separate from the interface language."
-  schema:abstract: 'An authored summary document, conventionally one per language; supply a document value rather than plain text.'
+  schema:abstract: 'Expand on the one-sentence summary in a few paragraphs. You can format text and add links. Use an About post for images, videos or attachments.'
   wdt:P106: "A Concept naming this person's occupation, such as director or writer; credits on works do not supply this fact."
   schema:knowsLanguage: "A language this person knows, recorded as an admitted Concept; this is not spoken proficiency and not a credited work's language."
   wdt:P749: 'The parent organization of this producer. The statement is stored on the child and may carry start and end dates with citations.'

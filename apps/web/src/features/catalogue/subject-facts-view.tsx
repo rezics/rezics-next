@@ -15,6 +15,7 @@ import {
 } from './book-counts';
 import { sendCountDrafts } from './book-count-submission';
 import type { CountSuggestion } from './book-count-estimate';
+import { secondaryIntroduction } from '../../subject/about-selection';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { useReplyCitation, type ReplySource } from './reply-citation';
 import { EditionChapterCheck, SerialBasis, verifyEditionSerial } from './edition-chapter-check';
@@ -1783,6 +1784,11 @@ function SubjectFactsLive({
           }),
         )
       : [];
+  // Promote an unfilled About post for works and series. Item pages keep it in the ordinary field chooser.
+  if (subject && !secondaryIntroduction(subject.type)) {
+    const promoted = (key: string) => Number(optional.has(key) && isPostPlacement(key));
+    indexFields.sort((a, b) => promoted(b.property) - promoted(a.property));
+  }
   const canAdd =
     !guestTarget && !busy && !staleDraft && drafts.length < factLimit && (direct || proposalAvailability === 'allowed');
   if (!visible || !workspace.active()) return null;

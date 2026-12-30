@@ -37,7 +37,6 @@ classes:
       schema_org_type: https://schema.org/ComicSeries
     slots:
       - chapterEntry
-      - abstract
       - author
       - illustrator
       - publisher
@@ -88,7 +87,6 @@ classes:
       - partOfSeries
       - isbn
       - numberOfPages
-      - abstract
       - bangumiSubjectId
       - datePublished
       - inLanguage

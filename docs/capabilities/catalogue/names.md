@@ -155,6 +155,9 @@ new tabs still restart honestly. The consumer adds no other handoff, source read
 
 ## Correct names and descriptions
 
+Edit **Summary** here for each language. The underlying `description` term holds one sentence of
+plain text. Use [original text](text.md#original-authored-catalogue-text) for the formatted Description.
+
 The subject header and compact view frame link to `/{locale}/subjects/{id}/{slug}/terms`. This private companion
 editor follows the [multilingual terms workflow](#multilingual-subject-terms),
 keeping the exact native subject, explicit per-language changes and recoverable drafts through conflicts.

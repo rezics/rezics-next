@@ -63,7 +63,7 @@ properties:
   schema:version: 'version'
   schema:dateModified: 'date de mise à jour ou de changement'
   schema:inLanguage: 'langue'
-  schema:abstract: 'résumé'
+  schema:abstract: 'Description'
   wdt:P106: métier
   schema:knowsLanguage: langue connue
   wdt:P749: organisation mère
@@ -173,7 +173,7 @@ typeDescriptions:
   schema:Country: 'Un pays nommé représenté comme une zone administrative.'
   schema:Event: 'Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.'
 propertyDescriptions:
-  rezics:aboutPost: 'Collez le lien vers une version publiée qui cite cette fiche. Choisissez la langue de la publication.'
+  rezics:aboutPost: 'La présentation détaillée peut inclure des médias. Collez le lien vers la version publique souhaitée d’une publication associée à cette fiche et choisissez sa langue.'
   rezics:background: 'Présentez les origines ou la création du sujet en citant vos sources.'
   rezics:history: 'Retracez son évolution dans le temps en citant vos sources.'
   rezics:culturalImpact: 'Décrivez son accueil et son influence en citant vos sources.'
@@ -219,7 +219,7 @@ propertyDescriptions:
   schema:version: 'L’identifiant de révision de la fiche source ; il ne désigne ni un montage ni une édition de l’œuvre.'
   schema:dateModified: 'La date de dernière modification de la fiche source, distincte de la publication de l’œuvre.'
   schema:inLanguage: 'Le code de langue de la ressource, comme en ou ja, indépendamment de la langue de l’interface.'
-  schema:abstract: 'Un document de résumé rédigé, habituellement un par langue ; la valeur attendue est un document et non du texte brut.'
+  schema:abstract: 'Développez le résumé en quelques paragraphes. Vous pouvez mettre en forme le texte et ajouter des liens. Réservez les images, vidéos et pièces jointes à la publication de présentation.'
   wdt:P106: 'Un concept nommant le métier de cette personne, par exemple réalisateur ou auteur ; les crédits d’œuvres ne fournissent pas ce fait.'
   schema:knowsLanguage: 'Une langue que cette personne connaît, enregistrée comme concept admis ; ce n’est ni une compétence orale ni la langue d’une œuvre créditée.'
   wdt:P749: 'L’organisation mère de ce producteur. L’énoncé est porté par l’enfant et peut porter des dates de début et de fin avec des sources.'

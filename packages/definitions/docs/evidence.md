@@ -10,16 +10,20 @@ Subject express different relationships.
 [Review summaries](../../../docs/capabilities/catalogue/community.md#editorial-review-summaries) belong to the Content
 review place and are independent of the Subject Type.
 
-Release 1.0.38 admits `rezics:aboutPost` on every Subject type. Types inherit the property from
-`schema:Thing`. Video Game Release (`wd:Q20631656`) declares it directly because it has no base type.
-The value pairs the exact path `/posts/{postId}/revisions/{revisionId}` with a canonical article language.
-[Long introductions](../../../docs/capabilities/catalogue/text.md#long-introductions) require an existing Subject and a
-reviewed selection. The path carries no host, display locale or visit state.
+Keep the one-sentence Summary in the `description` term of each language. Release 1.0.47 also
+admits two independent, optional statements on every catalogue Type. Both come from `schema:Thing`.
+Video Game Release (`wd:Q20631656`) declares them directly because it has no base type.
+
+- **Description** (`schema:abstract`) is a formatted document without embedded media. A video can
+  explain what happens in one episode while its series describes the viewing order.
+- **About** (`rezics:aboutPost`) pairs the exact path `/posts/{postId}/revisions/{revisionId}` with
+  a canonical article language. A [reviewed selection](../../../docs/capabilities/catalogue/text.md#long-introductions)
+  on an existing Subject can show the full Post with media. The path carries no host, display locale or visit state.
 
 Profiles that admit further reading also allow three independent longer accounts.
 Use `rezics:background` for origins or creation, `rezics:history` for developments over time and
 `rezics:culturalImpact` for documented reception and influence. Each property has its own language
-selection, licence, citations and editorial decisions. Keep the short synopsis in `schema:abstract`.
+selection, licence, citations and editorial decisions.
 
 A Book or Movie can identify a narrative setting with `wdt:P840` targeting a Place, including a
 fictional place. Record an award with `wdt:P166` targeting a Concept. Qualify the award date with
@@ -188,8 +192,7 @@ qualifiers. Content owns their representation. Semantic stores a document refere
 The bulk `summary` field group accepts any catalogue property with datatype
 `document`, including instructions, with the same rights and source evidence.
 Single-subject writes use `{ document, licence, language }` for those properties.
-Both routes accept Text and Blocks snapshots. Existing content restrictions on
-image and media nodes still apply to these field writes.
+Both routes accept Text and Blocks snapshots [without embedded media](authoring.md#portable-input-validation).
 
 Recipes declare structured materials through the general `wdt:P186` relation.
 Each target has its own slot. `schema:position` orders the list. `wdt:P1114`
