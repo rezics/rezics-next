@@ -58,15 +58,31 @@ function Entry({ item }: { item: SequenceItem }) {
 export function MediaSequence<T>({ items, strategy, strip, overlay, slot, label, locale, visible = true }: Props<T>) {
   const entries = items.map(strategy);
   const active = entries.findIndex((entry) => entry.current);
-  const startIndex = useRef(Math.max(0, active));
+  const startIndex = useRef(Math.max(0, active - 2));
+  const positioned = useRef<CarouselApi>(undefined);
   const [api, setApi] = useState<CarouselApi>();
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!visible || active < 0) return;
     if (strip) {
-      if (!api || api.rootNode().matches(':focus-within, :hover')) return;
-      if (!api.slidesInView().includes(active)) api.scrollTo(active, true);
-      return;
+      if (!api) return;
+      // Start at a complete tile. Leave space for earlier choices only when they fit.
+      const reveal = () => {
+        const slide = api.slideNodes()[active];
+        if (!slide?.offsetWidth) return;
+        const visible = Math.floor(api.rootNode().clientWidth / slide.offsetWidth);
+        api.scrollTo(Math.max(0, active - Math.floor((visible - 1) / 2)), true);
+      };
+      if (
+        positioned.current !== api ||
+        (!api.rootNode().matches(':focus-within, :hover') && !api.slidesInView().includes(active))
+      )
+        reveal();
+      positioned.current = api;
+      api.on('reInit', reveal);
+      return () => {
+        api.off('reInit', reveal);
+      };
     }
     const container = list.current;
     const item = container?.children[active];
@@ -100,21 +116,21 @@ export function MediaSequence<T>({ items, strategy, strip, overlay, slot, label,
       data-slot={slot}
       aria-label={label}
       setApi={setApi}
-      opts={{ align: 'center', startIndex: startIndex.current, dragFree: true, containScroll: 'keepSnaps' }}
+      opts={{ align: 'start', startIndex: startIndex.current, skipSnaps: true }}
     >
-      <CarouselContent className="ml-0 gap-3 py-1">
+      <CarouselContent className="-ml-3 py-1">
         {entries.map((item) => (
-          <CarouselItem key={item.key} className="basis-(--item-width) pl-0">
+          <CarouselItem key={item.key} className="basis-(--item-width) pl-3">
             <Entry item={item} />
           </CarouselItem>
         ))}
       </CarouselContent>
       <CarouselPrevious
-        className={arrow + ' -left-1 top-(--arrow-top) bottom-auto'}
+        className={arrow + ' -left-2 top-(--arrow-top) bottom-auto'}
         aria-label={m.library_workspace_previous({}, o)}
       />
       <CarouselNext
-        className={arrow + ' -right-1 top-(--arrow-top) bottom-auto'}
+        className={arrow + ' -right-2 top-(--arrow-top) bottom-auto'}
         aria-label={m.library_workspace_next({}, o)}
       />
     </Carousel>

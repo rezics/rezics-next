@@ -17,7 +17,7 @@
   --label: #ffffff17;
 }
 .strip {
-  --item-width: clamp(9rem, 17%, 11.5rem);
+  --item-width: min(50%, clamp(9.75rem, 18%, 12.25rem));
   --arrow-top: clamp(2.8rem, 5.1vw, 3.6rem);
 }
 .strip:not(:has(.thumbnail)) {
