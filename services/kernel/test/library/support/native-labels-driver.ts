@@ -201,9 +201,7 @@ export async function createLibraryLabelsDriver(): Promise<LibraryLabelsDriver> 
             [account.partition, account.id],
           )
         ).rows,
-        cleanup: unavailable(
-          'ordinary label withdrawals have no cleanup worker',
-        ),
+        cleanup: unavailable('ordinary label withdrawals have no cleanup worker'),
         ...collectionObservations,
         publicSubjectRows,
       };

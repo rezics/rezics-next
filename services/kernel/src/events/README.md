@@ -248,8 +248,8 @@ subject/data to the closed minimized storage form. Log readers validate count an
 `com.rezics.history.minimized.v1` at that same index. Generic effects persist exact source-slot consumer dispositions
 outside DBOS; their checkpoint still proves only enqueue. Native effects admit on the consumer transaction without
 creating a generic personal DBOS input. Actual projection inventory and complete effect/workflow copy conversion
-remain gaps. `com.rezics.library.entry.purged.v1` and label retention purge remain personal(subject), including
-mechanical maintenance without an active Actor. Missing classification still throws.
+remain gaps. Personal Trash changes carry an empty event scoped to the acting account. Clearing and
+expiry grant no permission to minimize a content source. Missing classification still throws.
 
 A successful separate shared-history ACK emits only `com.rezics.history.erasure-acknowledged.v1` with version and
 outcome, without account subject, actor basis or generic effect subscription. Its native proof gate currently keeps

@@ -218,8 +218,13 @@ export async function replaceEntry(db: Db, owner: Owner, id: string, input: Entr
 export async function deleteEntry(db: Db, owner: Owner, id: string, revision: number) {
   const row = await entryDelete.run(db, { route: owner.route, account: owner.accountId, id, revision });
   if (!row?.deletion_id) return;
-  await registerTrash(db, { route: owner.route, ownerId: owner.accountId, kind: 'footprint_entry', id,
-    deletionId: row.deletion_id });
+  await registerTrash(db, {
+    route: owner.route,
+    ownerId: owner.accountId,
+    kind: 'footprint_entry',
+    id,
+    deletionId: row.deletion_id,
+  });
   return { id, revision };
 }
 
@@ -245,7 +250,12 @@ export async function upsertProvider(db: Db, owner: Owner, id: string, input: Pr
 export async function deleteProvider(db: Db, owner: Owner, id: string) {
   const row = await providerDelete.run(db, { route: owner.route, account: owner.accountId, id });
   if (!row?.deletion_id) return;
-  await registerTrash(db, { route: owner.route, ownerId: owner.accountId, kind: 'footprint_provider_total', id,
-    deletionId: row.deletion_id });
+  await registerTrash(db, {
+    route: owner.route,
+    ownerId: owner.accountId,
+    kind: 'footprint_provider_total',
+    id,
+    deletionId: row.deletion_id,
+  });
   return { id };
 }

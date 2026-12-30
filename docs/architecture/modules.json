@@ -988,6 +988,10 @@
         "services/kernel/src/content/cover-reference.ts",
         "services/kernel/src/content/cover-reference-read.ts",
         "services/kernel/src/content/imported-contract.ts",
+        "services/kernel/src/content/files/hash.ts",
+        "services/kernel/src/content/files/objects.ts",
+        "services/kernel/src/content/files/policy.ts",
+        "services/kernel/src/content/files/object-store.ts",
         "services/kernel/src/content/media.ts",
         "services/kernel/src/content/schema-validation.ts",
         "services/kernel/src/content/source-fence-schemas.ts",
@@ -1059,6 +1063,9 @@
         "services/kernel/src/content/turnstile.ts",
         "services/kernel/src/content/zone-presentation-media.ts",
         "services/kernel/src/content/post-trash.ts",
+        "services/kernel/src/content/discussion-trash.ts",
+        "services/kernel/src/content/favorites.ts",
+        "services/kernel/src/content/files/trash.ts",
         "services/kernel/src/content/other-trash.ts"
       ]
     },
@@ -1457,6 +1464,7 @@
         "services/kernel/src/library/geo-subscription-application.ts",
         "services/kernel/src/library/geo-subscription-work.ts",
         "services/kernel/src/library/shelf-title-inputs-composition.ts",
+        "services/kernel/src/library/archive-trash.ts",
         "services/kernel/src/library/trash.ts"
       ]
     },
@@ -4470,6 +4478,10 @@
         "apps/web/src/session/state.ts",
         "apps/web/src/kernel/client.ts",
         "apps/web/src/kernel/exposure.ts",
+        "apps/web/src/drive/address.ts",
+        "apps/web/src/drive/public-release.tsx",
+        "apps/web/src/drive/transport.ts",
+        "apps/web/src/drive/workspace.tsx",
         "apps/web/src/music/dock.tsx",
         "apps/web/src/music/catalogue.tsx",
         "apps/web/src/music/visit.tsx",
@@ -5271,6 +5283,7 @@
       "paths": [
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
+        "packages/operations/src/drive.ts",
         "packages/operations/src/music.ts",
         "packages/operations/src/subject-choice.ts",
         "packages/operations/src/scene-vocabulary.ts",
@@ -5297,6 +5310,7 @@
       "publicEntries": [
         "@rezics/operations/inference",
         "@rezics/operations/reading-choice",
+        "@rezics/operations/drive",
         "@rezics/operations/music",
         "@rezics/operations/subject-choice",
         "@rezics/operations/account-sync",
@@ -5351,6 +5365,7 @@
       "excludes": [
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
+        "packages/operations/src/drive.ts",
         "packages/operations/src/music.ts",
         "packages/operations/src/subject-choice.ts",
         "packages/operations/src/scene-vocabulary.ts",
@@ -5744,6 +5759,7 @@
         "@rezics/client/reading-signals",
         "@rezics/client/inference",
         "@rezics/client/reading-choice",
+        "@rezics/client/drive",
         "@rezics/client/music",
         "@rezics/client/music-library",
         "@rezics/client/subject-choice",

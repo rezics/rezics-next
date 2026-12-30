@@ -1,4 +1,4 @@
-import type {Pool} from 'pg';
+import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/grant-commands.ts';
 import { resourceAuthorization } from '../access/resource-authorization.ts';
 import type { Access, AccountActor, Resource } from '../request/access.ts';
@@ -6,7 +6,7 @@ import type { CommandAuthorization } from '../command/command.ts';
 import { partitionOf } from '../route/route.ts';
 import { globalContextAnchor } from './context.ts';
 
-export function createContributionAuthorization(pool:Pool,access:()=>Access){
+export function createContributionAuthorization(pool: Pool, access: () => Access) {
   return function contributionAuthorization(
     actor: AccountActor,
     action: 'statement:delete' | 'statement:restore',
@@ -56,5 +56,5 @@ export function createContributionAuthorization(pool:Pool,access:()=>Access){
         return 'execute';
       },
     };
-  }
+  };
 }

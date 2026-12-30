@@ -20,7 +20,8 @@ export async function restoreBenchmark(item: TrashItem, ctx: TrashContext) {
   const { id, route, ownerId: owner, parentId: parent, kind, deletionId } = item;
   const { actor, deadline, pool } = ctx;
   const address = { id, route, owner };
-  const change = await benchmarkChange(ctx, actor, owner, { kind: 'restore', ...address, parent, deletionId }, ctx);
+  const command = { kind: 'restore', ...address, parent, deletionId };
+  const change = await benchmarkChange(ctx, actor, owner, command, ctx);
   if (kind === 'benchmark_report') {
     return change.commit(owner, id, {
       async prepare() {

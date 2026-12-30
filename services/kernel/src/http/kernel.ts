@@ -776,6 +776,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         return contentDependencies.access;
       },
       storage: dependencies.content?.videoStorage,
+      fileStore: dependencies.content?.fileStore,
     },
     content: contentDependencies,
     notice: {
@@ -1100,6 +1101,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   templateRoutes(app, publicationReaders);
   privateFileRoutes(app, {
+    fileStore: dependencies.content?.fileStore,
     pool: dependencies.pool,
     clock,
     routeKey: dependencies.routeKey,
@@ -1110,7 +1112,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
   };
-  trashRoutes(app, {...privateAccountOperations, routeKey:dependencies.routeKey, ...(dependencies.achievementNode === undefined ? {} : {node:dependencies.achievementNode})});
+  trashRoutes(app, {
+    ...privateAccountOperations,
+    routeKey: dependencies.routeKey,
+    ...(dependencies.achievementNode === undefined ? {} : { node: dependencies.achievementNode }),
+  });
   libraryResourceRoutes(app, privateAccountOperations);
   applicationDataRoutes(app, privateAccountOperations);
   atlasExplorationRoutes(app, privateAccountOperations);

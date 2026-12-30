@@ -25,7 +25,7 @@ import nativeCapture from './erasure-owned-native-source-capture.sql';
 import { purgeReadingFeedback } from './reading-feedback.ts';
 import nativeFences from './erasure-owned-native-source-fence.sql';
 import bulkTarget from './erasure-owned-bulk-target.sql';
-import { removeCopyArchivePage } from './copy-archive.ts';
+import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
 import {
   prepareCollectionBulkHistoryDispositions,
   verifyCollectionBulkHistoryDispositions,
@@ -253,20 +253,18 @@ export async function purgeOwnedGraphPage(
       if (kind === 'copy_archive') {
         const root = (
           await tx.query<{ upload_id: string }>(
-            'SELECT upload_id FROM library.copy_archive_upload WHERE route=$1 AND account_id=$2 FOR UPDATE',
+            'SELECT upload_id FROM library.copy_archive_upload WHERE route=$1 AND account_id=$2 ORDER BY upload_id LIMIT 1 FOR UPDATE',
             [route, accountId],
           )
         ).rows[0];
-        const page = root
-          ? await removeCopyArchivePage(tx, route, accountId, root.upload_id)
-          : { removed: 0, complete: true };
+        const page = root ? await removeCopyArchivePage(tx, route, accountId, root.upload_id) : { removed: 0 };
         return noEffect({
           kind,
           removed: page.removed,
           parent: null,
           retain: false,
           blocked: false,
-          hasMore: !page.complete,
+          hasMore: Boolean(root),
         });
       }
       if (kind === 'library_export') {
@@ -326,7 +324,7 @@ export async function purgeOwnedGraphPage(
       if (kind === 'library_archive_merge') {
         const root = (
           await tx.query<{ upload_id: string }>(
-            'SELECT upload_id FROM library.library_archive_merge_upload WHERE route=$1 AND account_id=$2 FOR UPDATE',
+            'SELECT upload_id FROM library.library_archive_merge_upload WHERE route=$1 AND account_id=$2 ORDER BY upload_id LIMIT 1 FOR UPDATE',
             [route, accountId],
           )
         ).rows[0];
@@ -357,7 +355,23 @@ export async function purgeOwnedGraphPage(
         if (!removed)
           return noEffect({ kind, removed: 0, parent: null, retain: false, blocked: false, hasMore: false });
         return {
-          value: { kind, removed, parent: null, retain: false, blocked: false, hasMore: Boolean(remaining.rowCount) },
+          value: {
+            kind,
+            removed,
+            parent: null,
+            retain: false,
+            blocked: false,
+            hasMore:
+              Boolean(remaining.rowCount) ||
+              Boolean(
+                (
+                  await tx.query(
+                    'SELECT 1 FROM library.library_archive_merge_upload WHERE route=$1 AND account_id=$2 LIMIT 1',
+                    [route, accountId],
+                  )
+                ).rowCount,
+              ),
+          },
           events: [
             {
               type: 'com.rezics.library.account-graph.purged.v1',
@@ -413,10 +427,17 @@ export async function purgeOwnedGraphPage(
       if (kind === 'list_import_mal') {
         const removed = await tx.query(
           `DELETE FROM library.list_import_mal WHERE route=$1 AND account_id=$2
-          AND id IN (SELECT id FROM library.list_import_mal WHERE route=$1 AND account_id=$2 ORDER BY id LIMIT 100)`,
+          AND id=(SELECT id FROM library.list_import_mal WHERE route=$1 AND account_id=$2 ORDER BY id LIMIT 1)`,
           [route, accountId],
         );
-        return noEffect({ kind, removed: removed.rowCount ?? 0, parent: null, retain: false, blocked: false });
+        return noEffect({
+          kind,
+          removed: removed.rowCount ?? 0,
+          parent: null,
+          retain: false,
+          blocked: false,
+          hasMore: removed.rowCount === 1,
+        });
       }
       if (kind === 'native_source_capture') {
         const capture =
@@ -503,8 +524,14 @@ export async function purgeOwnedGraphPage(
       let hasMore = false;
       if (kind === 'vndb_import') {
         removed =
-          (await tx.query(`DELETE FROM library.vndb_import WHERE route=$1 AND account_id=$2`, [route, accountId]))
-            .rowCount ?? 0;
+          (
+            await tx.query(
+              `DELETE FROM library.vndb_import WHERE route=$1 AND account_id=$2
+          AND upload_id=(SELECT upload_id FROM library.vndb_import WHERE route=$1 AND account_id=$2 ORDER BY upload_id LIMIT 1)`,
+              [route, accountId],
+            )
+          ).rowCount ?? 0;
+        hasMore = removed === 1;
       } else if (kind in childQueries()) {
         if (parent === null) throw new TypeError('Graph child requires an exact parent');
         // Fixed dispatch, never runtime SQL construction or a table-name query API.
@@ -681,4 +708,44 @@ export async function purgeOwnedGraphPage(
     },
   );
   return result.value;
+}
+
+/** Caller holds the root lock and owns account/terminal admission. Never cascade an unbounded child set. */
+async function removeCopyArchivePage(
+  tx: import('../command/command.ts').CommandTransaction,
+  route: number,
+  accountId: string,
+  id: string,
+) {
+  let budget = COPY_ARCHIVE_LIMITS.cleanup,
+    removed = 0;
+  for (const child of [
+    { table: 'library.copy_archive_progress_apply', key: 'review_id' },
+    { table: 'library.copy_archive_progress_review', key: 'review_id' },
+    { table: 'library.copy_archive_row', key: 'ordinal' },
+  ]) {
+    if (!budget) break;
+    const count = await tx.query(
+      `WITH keys AS MATERIALIZED (SELECT ${child.key} FROM ${child.table}
+      WHERE route=$1 AND account_id=$2 AND upload_id=$3 ORDER BY ${child.key} LIMIT $4)
+      DELETE FROM ${child.table} child USING keys k WHERE child.route=$1 AND child.account_id=$2
+        AND child.upload_id=$3 AND child.${child.key}=k.${child.key}`,
+      [route, accountId, id, budget],
+    );
+    const countRemoved = count.rowCount ?? 0;
+    removed += countRemoved;
+    budget -= countRemoved;
+  }
+  const root = await tx.query(
+    `DELETE FROM library.copy_archive_upload u
+    WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND NOT EXISTS
+    (SELECT 1 FROM library.copy_archive_row r WHERE r.route=u.route AND r.account_id=u.account_id
+      AND r.upload_id=u.upload_id)
+      AND NOT EXISTS (SELECT 1 FROM library.copy_archive_progress_review r
+        WHERE r.route=u.route AND r.account_id=u.account_id AND r.upload_id=u.upload_id)
+      AND NOT EXISTS (SELECT 1 FROM library.copy_archive_progress_apply a
+        WHERE a.route=u.route AND a.account_id=u.account_id AND a.upload_id=u.upload_id)`,
+    [route, accountId, id],
+  );
+  return { removed: removed + (root.rowCount ?? 0) };
 }

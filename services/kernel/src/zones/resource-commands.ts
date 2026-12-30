@@ -1,4 +1,4 @@
-import { registerTrash,consumeTrash } from '../command/trash.ts';
+import { registerTrash, consumeTrash } from '../command/trash.ts';
 import { enrollResourceRecordSources } from '../semantic/record-purge-custody.ts';
 import { planReads, platformRegistry, validateZoneConfiguration } from '@rezics/composition';
 import {
@@ -369,7 +369,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies, media:
     expected: string,
     key: string,
     deadline: number,
-    episode?:string,
+    episode?: string,
   ) {
     requireZoneAccount(actor);
     const resource = zoneIdentity(id);
@@ -457,7 +457,17 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies, media:
           const nextVersion = String(BigInt(row.revision) + 1n);
           if (operation === 'restore') {
             if (row.state !== 'deleted' || !row.restoreUntil) throw new ProblemError('conflict');
-            if(!row.ownerId || !await consumeTrash(tx,{route:resource.route,ownerId:row.ownerId,kind:'zone',id,deletionId:episode??row.deletionGeneration})) throw new ProblemError('conflict');
+            if (
+              !row.ownerId ||
+              !(await consumeTrash(tx, {
+                route: resource.route,
+                ownerId: row.ownerId,
+                kind: 'zone',
+                id,
+                deletionId: episode ?? row.deletionGeneration,
+              }))
+            )
+              throw new ProblemError('conflict');
             next.state = 'active';
             next.deletedAt = null;
             next.restoreUntil = null;
@@ -490,9 +500,15 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies, media:
           await enrollResourceRecordSources(tx, [{ kind: 'zone', zoneId: id }], { kind: `zone.${operation}` });
           const updated = await compareAndSetZone(tx, row, next, { at, transactionId: command.transactionId });
           if (!updated) throw new ProblemError('precondition_failed');
-          if(operation==='delete'){
-            if(!updated.ownerId||!updated.deletionGeneration) throw new ProblemError('conflict');
-            await registerTrash(tx,{route:resource.route,ownerId:updated.ownerId,kind:'zone',id,deletionId:updated.deletionGeneration});
+          if (operation === 'delete') {
+            if (!updated.ownerId || !updated.deletionGeneration) throw new ProblemError('conflict');
+            await registerTrash(tx, {
+              route: resource.route,
+              ownerId: updated.ownerId,
+              kind: 'zone',
+              id,
+              deletionId: updated.deletionGeneration,
+            });
           }
           if (operation === 'configure') {
             await media.claimZonePresentationMedia(tx, resource, row.configuration, updated.configuration!);
@@ -539,7 +555,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies, media:
     input: ZoneHoldInput | ZonePurgeInput | Record<string, never>,
     key: string,
     deadline: number,
-    episode?:string,
+    episode?: string,
   ) {
     requireZoneAccount(actor);
     const resource = zoneIdentity(id);

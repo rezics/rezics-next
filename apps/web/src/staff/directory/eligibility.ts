@@ -35,7 +35,9 @@ async function directoryDuty(
   const unavailable = { state: 'unavailable' } as const;
   const denied = { state: 'denied' } as const;
   try {
-    const page = await readInitialModerationDirectory(client, authorization, (read) => withReviewDeadline(read, signal));
+    const page = await readInitialModerationDirectory(client, authorization, (read) =>
+      withReviewDeadline(read, signal),
+    );
     if (page.state === 'denied') return { moderation: denied, catalogue: denied };
     if (page.state !== 'ready') return { moderation: unavailable, catalogue: unavailable };
     const validUntil = Date.parse(page.validUntil);

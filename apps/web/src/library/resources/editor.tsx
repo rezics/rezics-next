@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -194,10 +195,14 @@ export function Editor({
           {m.library_copy_note()}
           <Textarea rows={2} name="description" maxLength={2048} defaultValue={initial?.description} />
         </label>
-        <details open={source && (!!source.subjectId || !!source.tags?.length) ? true : undefined}>
-          <summary className="cursor-pointer py-2 text-sm font-medium">
-            {m.subject_tags()} · {m.publication_work_link()}
-          </summary>
+        <DisclosureSection
+          label={
+            <>
+              {m.subject_tags()} · {m.publication_work_link()}
+            </>
+          }
+          open={source && (!!source.subjectId || !!source.tags?.length) ? true : undefined}
+        >
           <div className="grid min-w-0 gap-4 pt-2">
             <label className={field}>
               {m.library_resource_tags()}
@@ -205,7 +210,7 @@ export function Editor({
             </label>
             <CatalogueField label={m.publication_work_link()} name="subjectId" current={initial?.subjectId} />
           </div>
-        </details>
+        </DisclosureSection>
         <div className="space-y-1">
           <h3 className="font-semibold">{m.library_resource_targets()}</h3>
           <p className={muted}>{m.library_resource_target_hint()}</p>

@@ -382,7 +382,7 @@ test('mounted generated journey pages a completed export and creates distinct eq
   expect((await response('GET', `/v1/progressSessions/${ids[0]}`)).progressSession.id).toBe(ids[0]);
 }, 120000);
 
-test('effect-before-checkpoint and response loss replay original routes/keys; cancellation preserves accepted partial Session and deletion stays bounded', async () => {
+test('effect-before-checkpoint and response loss replay original routes/keys; cancellation preserves accepted partial Session and Trash keeps the review history', async () => {
   const before = await independent(),
     j = await journey();
   await j.review(body(sessions[0]!));
@@ -413,12 +413,12 @@ test('effect-before-checkpoint and response loss replay original routes/keys; ca
   await second.retry();
   expect(second.snapshot().result!.progressSession!.state).toBe('completed');
   expect(originals.at(-1)).toEqual(originals.at(-2));
-  // Retain over one child-page of reviews; bounded removal must make multiple native calls.
+  // A single withdrawal hides the upload without walking the review history.
   for (let n = 0; n < 101; n++)
     ok(await port.review(second.snapshot().upload!.uploadId, body(sessions[2]!), entryKey()));
   const removed = ok(await port.remove(second.snapshot().upload!.uploadId));
-  expect(removed.removed).toBeLessThanOrEqual(100);
-  expect(removed.complete).toBe(false);
+  expect(removed.trashed).toBe(true);
+  expect(await port.holdings(removed.uploadId)).toMatchObject({ kind: 'refused', status: 404 });
   await second.remove();
   expect(second.snapshot().notice).toBe('removed');
   assertIndependent(await independent(), before);

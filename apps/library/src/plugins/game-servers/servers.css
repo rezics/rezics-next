@@ -24,11 +24,6 @@
   justify-content: end;
   gap: 4px;
 }
-.server-filters summary {
-  cursor: pointer;
-  font-weight: 550;
-  overflow-wrap: anywhere;
-}
 .server-empty {
   display: grid;
   gap: 12px;

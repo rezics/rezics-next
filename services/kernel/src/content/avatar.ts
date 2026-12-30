@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
-import readAvatar from './read-avatar-media.sql';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import claimAvatar from './claim-avatar-media.sql';
 import readSummaries from './read-avatar-summaries.sql';
 
 export type AvatarSummary = Readonly<{
@@ -13,15 +14,19 @@ export type AvatarSummary = Readonly<{
   credit: null;
 }>;
 
-/** Access calls this fact read on the account's transaction when setting its avatar. */
-export async function checkAvatarMedia(
+/** Access calls this claim inside the profile transaction after account authorization. */
+export async function claimAvatarMedia(
   client: Pick<PoolClient, 'query'>,
   mediaId: string,
   accountId: string,
 ): Promise<boolean> {
   const route = routeOf(accountId);
   if (route === null || routeOf(mediaId) !== route) return false;
-  return (await readAvatar.run(client, { route, media_id: mediaId, account_id: accountId })) !== null;
+  const result = await client.query(
+    claimAvatar.sql,
+    nativeQueryValues(claimAvatar, { route, media_id: mediaId, account_id: accountId }),
+  );
+  return result.rowCount === 1;
 }
 
 /** One statement per media partition; unavailable or malformed identities remain null. */

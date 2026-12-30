@@ -5,7 +5,8 @@ import { galleryItemHref } from './return';
 import { GalleryBoundary } from './view';
 
 export { GalleryReturn, useGalleryOverviewHref } from './return';
-export { VideoOverview } from './video';
+export { VideoDiscussion, VideoOverview, videoTools } from './video';
+export { videoType } from './model';
 
 type AssetPreview = Pick<
   Parameters<typeof GalleryBoundary>[0],

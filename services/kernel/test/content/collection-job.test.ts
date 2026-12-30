@@ -324,7 +324,7 @@ test('only incomplete and rejected uploads collect at 24 hours, including when a
 for (const failAfter of [0, 1])
   test(`prefix failure after ${failAfter} keys leaves a durable fence and retries all variants`, async () => {
     const m = await media('reserved');
-    storage.keys.set(`m/${m.id}/draft`,Buffer.from('unconfirmed'));
+    storage.keys.set(`m/${m.id}/draft`, Buffer.from('unconfirmed'));
     storage.failAfter = failAfter;
     await expect(job().collectPartition(partition, 1)).rejects.toThrow('remote prefix deletion failed');
     expect(await row(m)).toMatchObject({ collection_pending: true, claimed_at: null });
@@ -443,8 +443,8 @@ test('the collector cannot interrupt an uploaded object during processing', asyn
   selection.release();
   barrier.release();
   await image;
-  expect(await collection).toMatchObject({collected:0});
-  expect(await row(m)).toMatchObject({state:'available',collection_pending:false});
+  expect(await collection).toMatchObject({ collected: 0 });
+  expect(await row(m)).toMatchObject({ state: 'available', collection_pending: false });
   expect(storage.keys.size).toBeGreaterThan(1);
   expect(storage.deletions).toEqual([]);
 });

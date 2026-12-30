@@ -71,7 +71,7 @@ function forgetBatch(s: Submission, progress: Cleanup): CommitBatch {
       return 'continue';
     }
     await query(db)(forgetPlaylists, { id });
-    await query(db)(uncharge, { id, route: s.route, bytes: s.reserved_bytes });
+    await query(db)(uncharge, { id, route: s.route });
     return 'done';
   };
 }

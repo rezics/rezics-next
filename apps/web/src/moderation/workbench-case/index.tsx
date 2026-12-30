@@ -348,15 +348,21 @@ export function WorkbenchCaseDetail({
           coordination={
             origin && canTriage ? (
               <>
-              {canInspectRestricted && report.revisionId && (
-                <RestrictedOriginal key={report.id} origin={origin} reportId={report.id} revisionId={report.revisionId} isCurrent={canTriage} />
-              )}
-              <TriagePanel
-                report={report}
-                origin={origin}
-                canWrite={!!actionAdvice?.dismiss && !settled && report.outcome === null}
-                isCurrent={canTriage}
-              />
+                {canInspectRestricted && report.revisionId && (
+                  <RestrictedOriginal
+                    key={report.id}
+                    origin={origin}
+                    reportId={report.id}
+                    revisionId={report.revisionId}
+                    isCurrent={canTriage}
+                  />
+                )}
+                <TriagePanel
+                  report={report}
+                  origin={origin}
+                  canWrite={!!actionAdvice?.dismiss && !settled && report.outcome === null}
+                  isCurrent={canTriage}
+                />
               </>
             ) : null
           }

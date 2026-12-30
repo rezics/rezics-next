@@ -1,8 +1,5 @@
 import { runLibraryBoundedStep } from './collection-command-work.ts';
-import {
-  collectionRetentionQueryBound,
-  type StatementId,
-} from './collection-retention-bounds.ts';
+import { collectionRetentionQueryBound, type StatementId } from './collection-retention-bounds.ts';
 
 /** Bind the actual occurrence's SQL, ordered serialized operands, schema projection and result cap. */
 export function executeCollectionRetentionQuery<Client, Input extends object, Result>(

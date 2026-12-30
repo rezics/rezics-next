@@ -2469,10 +2469,13 @@ CREATE TABLE content.discussion_view (
     CHECK (route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11))),
     CHECK (route = ((get_byte(uuid_send(view_id), 10) * 256) + get_byte(uuid_send(view_id), 11))),
     CHECK (enrolled_at IS NULL OR isfinite(enrolled_at)),
-    PRIMARY KEY (route, account_id, view_id),
-    UNIQUE (route, account_id, slot),
-    UNIQUE (route, account_id, name)
+    trashed boolean NOT NULL DEFAULT false,
+    CHECK (NOT trashed OR enrolled_at IS NULL),
+    PRIMARY KEY (route, account_id, view_id)
 );
+
+CREATE UNIQUE INDEX discussion_view_active_slot ON content.discussion_view(route,account_id,slot) WHERE NOT trashed;
+CREATE UNIQUE INDEX discussion_view_active_name ON content.discussion_view(route,account_id,name) WHERE NOT trashed;
 
 -- One necessary anchor for a conjunction, one range per alternative for a union.
 CREATE TABLE content.discussion_view_alert (
@@ -2500,8 +2503,11 @@ CREATE TABLE content.discussion_list (
     CONSTRAINT discussion_list_realm_ids_check CHECK (((array_ndims(realm_ids) = 1) AND (cardinality(realm_ids) BETWEEN 1 AND 4) AND (array_position(realm_ids, NULL::uuid) IS NULL))),
     CONSTRAINT discussion_list_slot_check CHECK ((slot BETWEEN 1 AND 8)),
     CONSTRAINT discussion_list_title_check CHECK ((char_length(title) BETWEEN 1 AND 64)),
-    CONSTRAINT discussion_list_pkey PRIMARY KEY (route, account_id, slot)
+    deletion_id uuid,
+    CONSTRAINT discussion_list_pkey PRIMARY KEY (route, account_id, version)
 );
+CREATE UNIQUE INDEX discussion_list_active ON content.discussion_list (route, account_id, slot)
+    WHERE deletion_id IS NULL;
 
 CREATE TABLE content.edition (
     route integer NOT NULL,
@@ -2577,14 +2583,14 @@ CREATE TABLE content.favorite (
     updated_at timestamp with time zone NOT NULL,
     ranked_at timestamp with time zone NOT NULL,
     audience text DEFAULT 'private'::text NOT NULL,
+    deleted_at timestamp with time zone,
     CONSTRAINT favorite_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT favorite_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
     CONSTRAINT favorite_id_route_check CHECK ((route = ((get_byte(uuid_send(favorite_id), 10) * 256) + get_byte(uuid_send(favorite_id), 11)))),
     CONSTRAINT favorite_note_check CHECK ((char_length(note) <= 1000)),
     CONSTRAINT favorite_target_family_check CHECK ((target_family = ANY (ARRAY['subject'::text, 'thread'::text, 'post'::text, 'realm'::text, 'zone'::text, 'collection'::text, 'conversation'::text]))),
     CONSTRAINT favorite_time_check CHECK ((isfinite(created_at) AND isfinite(updated_at) AND isfinite(ranked_at) AND (updated_at >= created_at) AND (ranked_at >= created_at))),
-    CONSTRAINT favorite_pkey PRIMARY KEY (route, account_id, favorite_id),
-    CONSTRAINT favorite_target_key UNIQUE (route, account_id, target_family, target_id)
+    CONSTRAINT favorite_pkey PRIMARY KEY (route, account_id, favorite_id)
 );
 
 CREATE TABLE content.feed_activity (
@@ -5556,8 +5562,11 @@ CREATE TABLE content.thread_read_frontier (
     version uuid NOT NULL,
     CONSTRAINT thread_read_frontier_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT thread_read_frontier_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
-    CONSTRAINT thread_read_frontier_pkey PRIMARY KEY (route, account_id, thread_id)
+    deletion_id uuid,
+    CONSTRAINT thread_read_frontier_pkey PRIMARY KEY (route, account_id, version)
 );
+CREATE UNIQUE INDEX thread_read_frontier_active ON content.thread_read_frontier (route, account_id, thread_id)
+    WHERE deletion_id IS NULL;
 
 CREATE TABLE content.thread_reading_position (
     route integer NOT NULL,
@@ -5566,8 +5575,12 @@ CREATE TABLE content.thread_reading_position (
     post_id uuid NOT NULL,
     CONSTRAINT thread_reading_position_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT thread_reading_position_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
-    CONSTRAINT thread_reading_position_pkey PRIMARY KEY (route, account_id, thread_id)
+    row_id uuid NOT NULL DEFAULT gen_random_uuid(),
+    deletion_id uuid,
+    CONSTRAINT thread_reading_position_pkey PRIMARY KEY (route, account_id, row_id)
 );
+CREATE UNIQUE INDEX thread_reading_position_active ON content.thread_reading_position (route, account_id, thread_id)
+    WHERE deletion_id IS NULL;
 
 CREATE TABLE content.thread_watch (
     route integer NOT NULL,
@@ -5714,11 +5727,13 @@ CREATE INDEX conversation_owned ON content.conversation (route, owner_account_id
 
 CREATE INDEX conversation_subject_public ON content.conversation_subject (public_id);
 
-CREATE INDEX favorite_created_idx ON content.favorite (route, account_id, created_at, favorite_id);
+CREATE UNIQUE INDEX favorite_target_key ON content.favorite (route, account_id, target_family, target_id) WHERE deleted_at IS NULL;
 
-CREATE INDEX favorite_ranked_idx ON content.favorite (route, account_id, ranked_at, favorite_id);
+CREATE INDEX favorite_created_idx ON content.favorite (route, account_id, created_at, favorite_id) WHERE deleted_at IS NULL;
 
-CREATE INDEX favorite_record_audience_page ON content.favorite (route, account_id, audience, created_at, favorite_id);
+CREATE INDEX favorite_ranked_idx ON content.favorite (route, account_id, ranked_at, favorite_id) WHERE deleted_at IS NULL;
+
+CREATE INDEX favorite_record_audience_page ON content.favorite (route, account_id, audience, created_at, favorite_id) WHERE deleted_at IS NULL;
 
 CREATE INDEX feed_activity_expiry ON content.feed_activity (partition_no, occurred_at, route, target_type, target_id, activity_id);
 

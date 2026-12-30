@@ -135,19 +135,27 @@ test('ordinary expiry grants no disposal authority for a receipt, event or sched
   const made = await copy(input, key, { workId, outbox: true });
   const ref = await deleted(input);
   const before = await rows(input);
-  expect(before.map(({artifact_type})=>artifact_type)).toContain('durable-work/v1');
+  expect(before.map(({ artifact_type }) => artifact_type)).toContain('durable-work/v1');
   const deps = { pool: f.db.pool, clock: native.clock };
-  expect(await prepareRecordPurgeAuthority(deps,ref,context())).toBeNull();
+  expect(await prepareRecordPurgeAuthority(deps, ref, context())).toBeNull();
   expire();
-  expect(await prepareRecordPurgeAuthority(deps,ref,context())).toBeNull();
+  expect(await prepareRecordPurgeAuthority(deps, ref, context())).toBeNull();
   expect(await rows(input)).toEqual(before);
   expect((await f.stored(person, key, input.partition)).response).not.toBeNull();
-  expect((await f.db.admin.query(
-    'SELECT payload_state,data FROM core.outbox WHERE partition_no=$1 AND position=$2',
-    [input.partition, made.position.toString()],
-  )).rows).toEqual([{ payload_state: 'present', data: { subjectId: input.record.subject } }]);
-  expect((await f.db.admin.query(
-    'SELECT state,request,scope FROM core.history_work WHERE partition_no=$1 AND work_id=$2',
-    [input.partition,workId],
-  )).rows[0]).toMatchObject({state:'pending', request:expect.any(Object), scope:expect.any(Object)});
+  expect(
+    (
+      await f.db.admin.query('SELECT payload_state,data FROM core.outbox WHERE partition_no=$1 AND position=$2', [
+        input.partition,
+        made.position.toString(),
+      ])
+    ).rows,
+  ).toEqual([{ payload_state: 'present', data: { subjectId: input.record.subject } }]);
+  expect(
+    (
+      await f.db.admin.query('SELECT state,request,scope FROM core.history_work WHERE partition_no=$1 AND work_id=$2', [
+        input.partition,
+        workId,
+      ])
+    ).rows[0],
+  ).toMatchObject({ state: 'pending', request: expect.any(Object), scope: expect.any(Object) });
 });

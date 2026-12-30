@@ -7,8 +7,9 @@ into its existing provider journey; there is no additional importer page or cros
 
 Decision: admit at most eight selected source rows and eight explicit source-name mappings per consent; new names
 must already equal the native normalized spelling, and one upload retains one consent until source removal/expiry.
-A reviewed consent may be replaced before apply starts. Applying or cancelled consent is immutable. Its expiry is
-the producer's 24-hour expiry, with at most four uploads/consents per owner. The owner can remove the source and
+Before apply starts, edits replace the current preview in place. Reads and application stop at the current item count.
+Applying or cancelled consent is immutable. Its expiry is
+the producer's 24-hour expiry, with at most four active uploads per owner. The owner can remove the source and
 start another upload; adopted native effects survive source removal. No source privacy flag implies publication.
 
 ## Installed methods for Web303
@@ -38,7 +39,7 @@ producer page and `:review` to inspect and explicitly resolve each row. A retain
 - `POST /v1/libraryImports/vndb/{uploadId}/labels:cancel` with `{previewId}` and quoted `Idempotency-Key` stops
   subsequent dispatch. A request abort or five-second scheduling budget also stops new items; `stopped` distinguishes
   cancellation and deadline, and omitted items remain pending. Acknowledged effects persist. Source cancellation
-  also fences native admission. Source DELETE removes this entire consent and its items through foreign-key cascade.
+  also fences native admission. Moving the source to Trash hides its consent and items.
 
 An unknown native response returns refused/native-unavailable with `retryable:true`, preserving original operands.
 Known capacity refusal returns refused/assignment-capacity. Stale evidence requires a new source review and consent
@@ -82,8 +83,8 @@ Creation uses one fixed reviewed operand per target, shared by duplicate mapping
 creation/assignment keys; result acknowledgements use native owner commands. Include their no-op, uncertain retry,
 History, receipts, events, index maintenance and cleanup work in whole-caller comparisons.
 
-Source DELETE, next-upload expiry pruning and the existing `vndb_import` terminal-erasure phase cascade through at
-most one consent and 64 items per upload (four uploads per owner). No native label/assignment is a cascade child.
+Withdrawal or expiry hides the consent and its items. The terminal `vndb_import` account-erasure phase
+drains one upload with at most one consent and 64 items. Native labels and assignments remain independent.
 Their native erasure phases remain independent. Expired/deleted consent returns 404 and grants no read authority
 from receipts. Cancellation uses the same source row lock as fresh effects. Final active-account checks clear read
 authority at terminal account fences, including native receipt replay. No additional erasure or receipt engine exists.

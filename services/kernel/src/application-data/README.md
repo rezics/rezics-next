@@ -57,6 +57,13 @@ all changes in one transaction. A competing write rolls the batch back. A clear
 requires a fully read, still-current cursor and advances the generation, so a
 returning browser cannot silently restore a cleared set.
 
+Deleting a document moves its original head and all pieces into one private Trash item.
+Every replacement tombstone carries the same deletion ID, so even a matching revision
+after a category reset cannot restore stale data. Clearing a category retains its complete
+generation. Recovery checks quota, ownership and the original product permissions.
+Field edits within a live document, such as switching off the Study grade log while
+keeping cards and schedules, do not create a separate recoverable document.
+
 ### Private video positions
 
 The Website uses `application_data.sync_read` and `application_data.sync_write`
@@ -69,9 +76,10 @@ save time in Unix milliseconds. The position starts at zero and excludes the end
 
 Both directions validate the exact encoding and key. The title and device clock
 help find a save. They grant no playback access and cannot settle competing edits.
-Use the observed revision for a replacement or a null deletion. A deletion keeps
-only the opaque key and revision metadata. The account [erasure path](../access/lifecycle-fence.sql)
-covers the namespace. [Continue watching](../../../../docs/products/personal/progress.md#continue-watching-a-video)
+Use the observed revision for a replacement or a null deletion. The active view
+shows only the opaque key and revision after deletion. Trash holds the private position
+until restoration. Clearing or expiring Trash leaves it in platform custody. The
+account [erasure path](../access/lifecycle-fence.sql) covers the namespace. [Continue watching](../../../../docs/products/personal/progress.md#continue-watching-a-video)
 describes the separate decisions to seek, save or clear.
 
 ## Gamebook progress
@@ -186,15 +194,19 @@ Only the device can approve an installation, launch, change to a game file or ac
 5. GET `/export` pages the same records and deletion markers. Use its own cursors. An intervening write
    returns 409 on continuation. Discard the partial export and begin again.
 6. POST `/clear` with a fresh command UUID and `{ cursor }` from the end of the reviewed list or export.
-   An incomplete review or an intervening write returns 409. Success moves this namespace's records
-   and tombstones into one Trash item, releases its quota and advances its generation even when empty. An older cursor or
+   An incomplete review or an intervening write returns 409. Success moves any existing records
+   and tombstones into one Trash item and releases their active quota. Even an empty clear
+   advances the generation. An older cursor or
    queued write now conflicts, including a queued creation with revision zero. Refresh and review before
    uploading again. Cloud deletion leaves local data untouched.
 
 ## Trash and recovery
 
-The [shared recovery API](trash.ts) enforces the same client, direct owner, product gate
-and account permissions as the source. A null write keeps a revision tombstone in the live
+The [shared recovery API](trash.ts) checks the direct owner, product gate and action.
+Native client restrictions apply. A named Launcher device cannot request `account:update`.
+The signed-in owner can restore a Launcher snapshot through Website Trash with
+`account:update` and `app_data:write`. The Website preview needs `app_data:read` and
+shows only “Launcher”. Only a Launcher client can read its keys, metadata and values. A null write keeps a revision tombstone in the live
 namespace. Its previous value moves to a private, immutable snapshot. Multi-piece sync entries
 share one ticket, so restore checks every current tombstone before writing any piece. A
 replacement save, changed revision or exhausted quota returns a conflict without an overwrite.

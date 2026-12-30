@@ -14,6 +14,7 @@ import { authority, cacheControl, commandHeaders, hostedMediaFailures, success }
 import { strictContentSchema } from '../schema-validation.ts';
 import type { VideoDependencies } from '../video/model.ts';
 import { runMusicOperation } from './operations.ts';
+import { quotaError } from '../files/objects.ts';
 import { musicSchemas } from './schemas.ts';
 
 type Verb = keyof MusicRequest;
@@ -56,7 +57,9 @@ export function musicRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
         return await admission.run('normal', job, () => runMusicOperation(deps, actor, verb, body, options));
       } catch (error) {
         if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
-        throw error;
+        if (error instanceof ProblemError && error.code === 'private_file_integrity')
+          throw new ProblemError('conflict');
+        quotaError(error);
       }
     };
   }
@@ -71,7 +74,7 @@ export function musicRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
   }
 
   function write<K extends Exclude<Verb, Read>>(verb: K, action: MusicAuthorityAction, summary: string) {
-    const family = verb === 'create' ? 'upload' : verb === 'upload' ? 'video_part' : 'write';
+    const family = verb === 'create' ? 'music_upload' : verb === 'upload' ? 'music_part' : 'write';
     const options = {
       headers: commandHeaders(),
       body: strictContentSchema(requests[verb]),

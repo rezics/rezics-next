@@ -2,11 +2,7 @@ import { requireLibraryDomain } from './domain-binding.ts';
 import { collectionMutationApplication } from './collection-mutation.ts';
 import type { CollectionCleanupPage, CollectionRetirementEpisode } from './contract/index.ts';
 import type { Pool } from 'pg';
-import {
-  noEffect,
-  runCommand,
-  type CommandTransaction,
-} from '../command/command.ts';
+import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
 import { partitionOf } from '../route/route.ts';
 import { requireRoute } from './collection-command-work.ts';
 import { withCollectionRetentionDeclaration } from './collection-retention-bounds.ts';
@@ -29,7 +25,6 @@ function retentionNative() {
   if (!native) throw new TypeError('Collection retention effects are not composed');
   return native;
 }
-
 
 /** Caller holds the current owning head and native account fence through commit.
  * Repeated first-remaining indexed pages are their own crash-safe physical frontier.

@@ -46,7 +46,7 @@ export async function restorePost(
     ...access,
     async authorize(tx, attempt, evidence) {
       if ((await access.authorize(tx, attempt, evidence)) !== 'execute') throw new ContentNotFoundError();
-      const row = await read.run(tx, { route, post_id: postId });
+      const [row] = await read.run(tx, { route, post_id: postId });
       if (!row || row.author_account_id !== actor.accountId || row.purge_started_at !== null || row.purge_completed)
         throw new ContentNotFoundError();
       // An available post permits a same-key receipt replay. A new key still
@@ -96,9 +96,17 @@ export async function restorePost(
             restore.params.map((name) => parameters[name as keyof typeof parameters]),
           )
         ).rows[0];
-        if (!changed || !(await consumeTrash(tx, {
-          route, ownerId: actor.accountId, kind: 'post', id: postId, deletionId,
-        }))) throw new ContentNotFoundError();
+        if (
+          !changed ||
+          !(await consumeTrash(tx, {
+            route,
+            ownerId: actor.accountId,
+            kind: 'post',
+            id: postId,
+            deletionId: deletionId ?? null,
+          }))
+        )
+          throw new ContentNotFoundError();
         await restoreReview.run(tx, { route, thread_id: changed.thread_id, post_id: postId });
         const value = { postId, securityRevision: changed.security_revision };
         return {

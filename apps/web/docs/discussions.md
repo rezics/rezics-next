@@ -192,7 +192,7 @@ uses [the original reservation](media.md#resume-a-known-reservation) when availa
 first and send the original file only if bytes are still needed.
 A failure before reservation supplies no ID. Never guess an ID or silently reserve again.
 A target or session change invalidates the old upload. Ask the author to remove or reselect the file.
-The native service retains its 24-hour abandoned-object collection window. Rejection requires
+Only abandoned reservations expire after 24 hours. The collector preserves completed uploads. Rejection requires
 a deliberate fresh file selection. Success, Editor dismissal/abort and unmount release pending entries and abort work.
 
 After native `media_unavailable`, the draft keeps its text, alternative text, title, subject/citation selections, target
@@ -339,7 +339,7 @@ The binding consumes the generated `threads({id}).$trash.post({authorId}, option
 mounted `moderation-routes.ts`. The POST server function uses the ordinary server session and CSRF preparation,
 derives the author exclusively from that session's subject and passes its credential to native Content. One explicit
 intent retains its key after an uncertain enqueue response. Only a valid 202 with the matching native selection and
-an actual operation name can open `/operations/{id}`. A successful enqueue is not completed cleanup. A lost or
+an actual operation name can open `/operations/{id}`. A successful enqueue starts the withdrawal operation. A lost or
 malformed response keeps the original request available for explicit retry.
 
 The authenticated operation route uses a private, no-store native GET. Rendering allowlists native AIP-151 metadata

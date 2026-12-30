@@ -134,12 +134,14 @@ test('a membership removed after review is never restored by adoption', async ()
   await remove(r.id);
 }, 120000);
 
-test('partial cancellation preserves acknowledged labels, source deletion cascades previews/results, retired review cannot reinstall consent', async () => {
+test('partial cancellation preserves acknowledged labels, withdrawal hides retained previews and results, retired review cannot reinstall consent', async () => {
   const r = await retained(['One', 'Two']),
     mappings = ['One', 'Two'].map((source) => ({ source, target: { name: `Cancel ${entryKey()}` } }));
   const oldKey = entryKey(),
-    old = await consent(r, mappings, oldKey),
-    c = await consent(r, mappings);
+    old = await consent(r, mappings, oldKey);
+  await consent(r, mappings.slice(0, 1));
+  expect((await page(r.id)).items).toHaveLength(1);
+  const c = await consent(r, mappings);
   await json('POST', `${base}/${r.id}/labels:review`, { rows: r.rows, mappings }, 409, 'owner', oldKey);
   const first = await apply(r.id, c.previewId, [0]);
   expect(first.outcomes[0].status).toBe('applied');
@@ -156,7 +158,7 @@ test('partial cancellation preserves acknowledged labels, source deletion cascad
           r.id,
         ])
       ).rows,
-    ).toEqual([]);
+    ).toHaveLength(table === 'vndb_label_adoption' ? 1 : 2);
   expect((await json('GET', `/v1/libraryLabelAssignments?subjectId=${r.subjectId}`)).assignments).toHaveLength(1);
   expect(old.previewId).not.toBe(c.previewId);
 }, 120000);

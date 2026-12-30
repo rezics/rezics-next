@@ -306,7 +306,7 @@ test('Zone pages use closed shared appearance and current viewer access', async 
   });
 }, 600_000);
 
-test('Zone deletion restoration and least-data purge obey the owner window while takedown retains data', async () => {
+test('Zone expiry withholds owner access without purging content, grants or takedown evidence', async () => {
   await f.available();
   const body = createBody();
   body.configuration.labels.en = 'Personal Zone title to erase';
@@ -338,13 +338,8 @@ test('Zone deletion restoration and least-data purge obey the owner window while
   expect(costOf(measured.capture).rows).toBeLessThan(256);
   await finishPurge(zone.id);
   const skeleton = (await f.raw(zone.id))!;
-  expect(skeleton).toMatchObject({
-    zone_id: zone.id,
-    state: 'purged',
-    owner_id: null,
-    configuration: null,
-    mounts: null,
-  });
+  expect(skeleton).toMatchObject({ zone_id: zone.id, state: 'deleted', owner_id: f.accounts.owner });
+  expect(JSON.stringify(skeleton.configuration)).toContain('Personal payload to erase');
   expect(skeleton.deleted_at).not.toBeNull();
   const purgedEvents = await f.events(zone.id);
   await finishPurge(zone.id);
@@ -353,7 +348,7 @@ test('Zone deletion restoration and least-data purge obey the owner window while
     'SELECT * FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2',
     [routeOf(zone.id), zone.id],
   );
-  expect(rolePayload.rows).toEqual([]);
+  expect(rolePayload.rows.length).toBeGreaterThan(0);
   const serialized = JSON.stringify(await f.events(zone.id));
   expect(serialized).not.toContain('Personal payload to erase');
   expect(serialized).not.toContain(f.accounts.owner);
@@ -363,7 +358,7 @@ test('Zone deletion restoration and least-data purge obey the owner window while
   expect(JSON.stringify(receipts.rows)).not.toContain('Personal payload to erase');
   expect(JSON.stringify(receipts.rows)).not.toContain('Personal Zone title to erase');
   expect((await f.call('owner', 'POST', `${path(zone.id)}:restore`, {}, f.conditional(skeleton.revision))).status).toBe(
-    404,
+    409,
   );
 
   const privateZone = await f.create(body);

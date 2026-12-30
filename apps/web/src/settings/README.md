@@ -12,6 +12,7 @@ to retire stale private reads without loading the Settings shell.
 | Task | Guide | Main code |
 | --- | --- | --- |
 | Find a section, switch panels or leave safely | [Navigation and recovery](navigation.md) | [Finder](section-finder.tsx), [draft state](settings-draft-state.ts) |
+| Restore items or empty Trash | [Recovery and retention](data-access.md#trash) | [Panel](trash.tsx), [authenticated transport](trash-actions.ts) |
 | Change a public profile, avatar or activity setting | [Profile and public view](profile.md) | [Profile model](profile-model.ts), [avatar](profile-avatar.tsx) |
 | Request verification or representation | [Applications](verification.md) | [Verification](verification.tsx), [recovery](verification-recovery.ts) |
 | Set Collection visibility, Shelf defaults or Reading preferences | [Privacy and reading](privacy.md) | [Library adapter](adapters/library.ts), [preferences](reading-preferences.ts) |

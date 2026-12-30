@@ -783,6 +783,9 @@ CREATE TABLE core.trash_recovery (
     owner_id uuid NOT NULL,
     actor_id uuid NOT NULL,
     ticket uuid NOT NULL,
+    kind text NOT NULL,
+    resource_id text NOT NULL,
+    deletion_id uuid NOT NULL,
     reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 512),
     recorded_at timestamptz NOT NULL,
     PRIMARY KEY (route, id)

@@ -40,6 +40,7 @@ grow the history of a single post as well as the number of posts.
 | Publish a Book or sell a fixed edition | [Book publication](books-contract.md), [manuscripts](manuscript.md), [hosted chapters](hosted-chapters.md) |
 | Preview, copy or restore a notebook document | [Knowledge publication and recovery](knowledge-contract.md) |
 | Upload a file or attach an image | [Claims, covers and avatars](media-contract.md), [Realm presentation](realm-contract.md) |
+| Manage private files, storage limits, projects, releases or transfers | [Files and ownership](files/README.md) |
 | Upload, review, publish or play open music | [Hosted music](music/operations.md) |
 | Play a cited cut, submit a video or change its release | [Video operations and recovery](video/operations.md) |
 

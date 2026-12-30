@@ -20,10 +20,15 @@ export const inspectRestrictedOriginal = createServerFn({ method: 'POST' })
     const authorization = viewerCredential(request);
     if (!authorization || !samePrivateReader(data.origin, await preparedPrivateReaderOrigin(request, authorization)))
       return null;
-    const result = await kernelClient().reports({ id: data.reportId }).$inspectRestricted.post({}, {
-      headers: { authorization },
-      fetch: { cache: 'no-store', signal: request.signal },
-    });
+    const result = await kernelClient()
+      .reports({ id: data.reportId })
+      .$inspectRestricted.post(
+        {},
+        {
+          headers: { authorization },
+          fetch: { cache: 'no-store', signal: request.signal },
+        },
+      );
     if (result.error || result.data?.reportId !== data.reportId) return null;
     return { revisionId: result.data.revisionId, text: result.data.text };
   });

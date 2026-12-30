@@ -31,6 +31,26 @@ report partial progress and refresh after an uncertain result. A subsequent dele
 A staff member needs `trash:recover` on Global and a reason to return an individual item. The retained
 directory exposes references and dates. This action grants no right to open originals.
 
+## Coverage and exclusions
+
+Use the owning recovery command for each kind. Preserve the original payload in that store and register
+only a reference in the shared index.
+
+| Area | What a withdrawal protects |
+| --- | --- |
+| [Discussion and publishing](../../../services/kernel/src/content/revisions-contract.md#deletion) | Posts, comments, reviews, author batches, eligible manuscripts and uploads. [Personal discussion items](../../../services/kernel/src/content/watches-contract.md#remove-or-restore-a-personal-discussion-item) include saved views, lists, favorites, reading positions and unread markers. |
+| [Catalogue](../../../services/kernel/src/semantic/deletion-contract.md) and [Zones](../zones/lifecycle.md) | Individual contributions, eligible community Contexts and owned Zones. Collective catalogue identities remain outside personal Trash. |
+| [Library](../../../services/kernel/src/library/deletion.md) and [imports](../../../services/kernel/src/library/archive-trash.ts) | Entries, copies, labels, collections and members, workspace resources, reading activity, imported evidence and review results. Restoring an upload never replays its import. |
+| [Other publications and private work](../../../services/kernel/src/content/other-trash.ts) | Music, video, benchmark submissions, saved conversations, notes, documents and tables. |
+| [Drive](../../../services/kernel/src/content/files/trash.ts) and [private files](../../../services/kernel/src/private-files/trash.ts) | Files, folders, versions and registered private snapshots. Keep withdrawn data outside object garbage collection. |
+| [App data](../../../services/kernel/src/application-data/trash.ts), [Footprint](../../../services/kernel/src/footprint/trash.ts) and [requests](../../../services/kernel/src/openings/trash.ts) | Synced records and namespaces, game saves, activity and standing requests. Keep app and device permissions intact. |
+
+The recovery unit is a saved resource. Editing a field, changing a vote or leaving a group does not
+withdraw the whole resource. Caches, derived indexes, unused authentication challenges, unfinished
+transfer buffers with no saved source and unsaved local drafts have separate lifetimes. A cleanup
+command must prove that distinction at the point of deletion. Preserve the source and all required
+dependencies even if an old task is retried. Keep the separate account-erasure barriers below.
+
 ## Independent visibility and evidence
 
 - Preserve comment IDs, parent links, order, reply pages and existing deep links. Render a stable author

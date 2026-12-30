@@ -52,12 +52,27 @@ export async function readAccountDetail(
     handle && identity && !('publicViews' in identity)
       ? resolveAccount(client, authorization, { handle }, signal).catch(() => null)
       : identity,
-    client.viewerActions.post({resources:[{type:'semantic.context',id:PAGE_GLOBAL_CONTEXT}]},
-      {headers:{authorization},fetch:{cache:'no-store',signal}}).then(result=>{
-       const global=result.data?.resources[0];
-       return !!global && global.type==='semantic.context' && global.id===PAGE_GLOBAL_CONTEXT && 'viewerActions' in global &&
-         global.viewerActions.some(entry=>entry.action==='trash:recover' && entry.operations.includes('trash.retained') && entry.operations.includes('trash.return'));
-      }).catch(()=>false),
+    client.viewerActions
+      .post(
+        { resources: [{ type: 'semantic.context', id: PAGE_GLOBAL_CONTEXT }] },
+        { headers: { authorization }, fetch: { cache: 'no-store', signal } },
+      )
+      .then((result) => {
+        const global = result.data?.resources[0];
+        return (
+          !!global &&
+          global.type === 'semantic.context' &&
+          global.id === PAGE_GLOBAL_CONTEXT &&
+          'viewerActions' in global &&
+          global.viewerActions.some(
+            (entry) =>
+              entry.action === 'trash:recover' &&
+              entry.operations.includes('trash.retained') &&
+              entry.operations.includes('trash.return'),
+          )
+        );
+      })
+      .catch(() => false),
   ]);
   signal.throwIfAborted();
   const selected = lifecycle.status === 'ready' ? lifecycle : null;
@@ -97,7 +112,7 @@ export async function readAccountDetail(
       currentState: selected?.currentState ?? null,
       deleted,
       verification: verification === 'ready',
-      recover:!deleted&&recover,
+      recover: !deleted && recover,
       erasure: erasure.status === 'ready',
       unavailable,
     },

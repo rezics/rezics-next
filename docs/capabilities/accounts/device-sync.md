@@ -90,7 +90,10 @@ as described below, even after choosing every category.
 - **Clear account copy** asks for confirmation for one entire category.
   It requires a current account read. It stops sync here and leaves local
   copies on each device. Other enrolled copies pause when they next see the
-  reset. Check local work before deliberately enabling again.
+  reset. Check local work before deliberately enabling again. The server moves
+  the category to Trash. Restore within 30 days while the category is empty,
+  unless you clear its Trash item earlier. Edits to fields inside a saved
+  document, such as switching off a Study log, have no separate Trash entry.
 - If access is unavailable, storage is full or a save failed, keep the original
   device. Reconnect, reduce the affected selection or use its file transfer.
   A document can use up to 1 MiB in sync. Product limits and the account's

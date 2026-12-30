@@ -41,10 +41,7 @@ export {
 
 export { followCountScalar, followCountHealthCurrent } from './follow-counts.ts';
 
-export {
-  collectionMetadataChangedFields,
-  collectionMetadataMutationPlan,
-} from './collection-mutation.ts';
+export { collectionMetadataChangedFields, collectionMetadataMutationPlan } from './collection-mutation.ts';
 
 export {
   createCollectionHistoryPlans,

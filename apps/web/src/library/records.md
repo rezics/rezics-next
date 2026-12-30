@@ -25,7 +25,8 @@ verifying the owner and distinguishes a disabled switch from an unavailable prof
 **Save** always starts private. The owner can change an individual record’s audience in Favorites
 or Record visibility. Removing a bookmark leaves curated entries intact.
 Removing a bookmark without a note from its source takes one tap. If a private note exists,
-review it before removing both. A confirmation in [Favorites](../../../../services/kernel/src/content/private-favorites.md#returning-to-saved-content)
+review it before moving both to [Trash](../../../../docs/capabilities/accounts/deletion.md).
+Restoring a link keeps the original private note and resets sharing to private. A confirmation in [Favorites](../../../../services/kernel/src/content/private-favorites.md#returning-to-saved-content)
 applies only to the displayed note. A change on another device requires a fresh review.
 **Add to collection** lists the reader’s editable curated collections with their current audiences.
 Confirming adds a new occurrence with the reviewed visibility. Retry an uncertain result with the same key.

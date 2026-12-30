@@ -15,13 +15,7 @@ import { failOneSerializableCommit } from './support/serializable-commit.ts';
 
 const { pool, admin } = openSemanticTestDatabase();
 const accounts = { editor: newId(0x5100) };
-const actions = [
-  'subject:create',
-  'subject:read',
-  'statement:propose',
-  'moderation:hide',
-  'subject:batch_write',
-];
+const actions = ['subject:create', 'subject:read', 'statement:propose', 'moderation:hide', 'subject:batch_write'];
 const realAccess = await createRealAccess(admin, accounts, actions);
 
 const commitFailure = failOneSerializableCommit(pool);

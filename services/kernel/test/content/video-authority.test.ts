@@ -295,6 +295,15 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     await queue(uninspected, 4, { delayed: 'verify' });
     await finish();
     const approved = await review(id);
+    const usage = (
+      await pool.query(
+        `SELECT used_bytes::integer, reserved_bytes::integer, physical_bytes::integer, files::integer
+       FROM content.file_usage WHERE owner_kind='account' AND owner_id=$1 AND category='video'`,
+        [owner.accountId],
+      )
+    ).rows[0]!;
+    expect(usage).toMatchObject({ used_bytes: 5000, reserved_bytes: 10000, files: 1 });
+    expect(usage.physical_bytes).toBeGreaterThan(15000);
     const slot = { id, subjectId, context, digest: approved.digest, audience: 'public', featured: true } as const;
     const firstEnd = Date.now() + 3_600_000;
     const window = (offset: number) => new Date(firstEnd + offset * 3_600_000).toISOString();
@@ -369,6 +378,10 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     await video('playback-admission', first, 404);
     const restored = await begin();
     expect(await video('playback-admission', restored)).toMatchObject({ key: master!.key });
+    const downloads = await pool.query(
+      "SELECT sum(bytes)::integer AS bytes FROM content.file_traffic WHERE category='video' AND operation='download'",
+    );
+    expect(downloads.rows[0]!.bytes).toBe(2 * master!.byteCount);
     expect((await video('list', { queue: 'managed', subjectId })).items).toMatchObject([{ id }]);
 
     // Stop at the Access tombstone, before Content retires the packages.

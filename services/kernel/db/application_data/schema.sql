@@ -91,6 +91,7 @@ CREATE TABLE application_data.record (
     bytes integer NOT NULL,
     row_id uuid DEFAULT gen_random_uuid() NOT NULL,
     deletion_id uuid,
+    tombstone_id uuid,
     active_app text GENERATED ALWAYS AS (
 CASE
     WHEN (deletion_id IS NULL) THEN app
@@ -99,6 +100,7 @@ END) STORED COLLATE pg_catalog."C",
     CONSTRAINT record_bytes_check CHECK (((bytes >= 0) AND (bytes <= 196608))),
     CONSTRAINT record_change_no_check CHECK (((change_no >= 1) AND (change_no <= '9007199254740991'::bigint))),
     CONSTRAINT record_check CHECK ((((value IS NULL) AND (bytes = 0)) OR ((value IS NOT NULL) AND (jsonb_typeof(value) = 'object'::text) AND (bytes > 0)))),
+    CONSTRAINT record_check1 CHECK (((tombstone_id IS NULL) OR (value IS NULL))),
     CONSTRAINT record_revision_check CHECK ((revision > 0))
 );
 

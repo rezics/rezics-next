@@ -12,7 +12,7 @@ import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier'
 import { CandidateSourceIdentity, candidateProviderName } from '../../subject/candidate-source-identity';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { DisclosureSection, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime, useCurrentReadingVisible } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -2094,53 +2094,52 @@ function RelationEditorLive({
                         {!composition && (
                           <>
                             {!!current.public.subject.statements[field.id]?.length && (
-                              <details
+                              <DisclosureSection
+                                label={m.relation_existing({}, options)}
+                                hint={current.public.subject.statements[field.id]!.length}
                                 open={!chapterFact && !focusedPart && (!artist || !opened.current)}
-                                className="space-y-2"
                               >
-                                <summary className="ui-control cursor-pointer text-sm font-medium">
-                                  {m.relation_existing({}, options)} (
-                                  {current.public.subject.statements[field.id]!.length})
-                                </summary>
-                                {current.public.subject.statements[field.id]!.map((statement) => (
-                                  <ContentItemFrame
-                                    key={statement.id}
-                                    as="div"
-                                    className="grid min-w-0 items-start gap-3 border-b py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:[&>h3]:col-span-2"
-                                  >
-                                    <ContentItemHeading level={3} className="text-base font-semibold">
-                                      {artist ? targetLabel : name(statement.property.id)}
-                                    </ContentItemHeading>
-                                    <Statement
-                                      id={formId + '-existing-' + statement.id}
-                                      statement={statement}
-                                      publicRead={current.public}
-                                      names={current.names}
-                                      locale={locale}
-                                    />
-                                    <Button
-                                      aria-describedby={formId + '-existing-' + statement.id}
-                                      className="ui-control"
-                                      variant="outline"
-                                      onClick={(event) => {
-                                        if (!editable()) return;
-                                        const replacement = relationDraft(statement);
-                                        if (hasLocalDraftWork())
-                                          requestDraftDecision(
-                                            { kind: 'edit-existing', statement, replacement },
-                                            event.currentTarget,
-                                          );
-                                        else {
-                                          edit(replacement);
-                                          setCitation('');
-                                        }
-                                      }}
+                                <div className="space-y-2">
+                                  {current.public.subject.statements[field.id]!.map((statement) => (
+                                    <ContentItemFrame
+                                      key={statement.id}
+                                      as="div"
+                                      className="grid min-w-0 items-start gap-3 border-b py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:[&>h3]:col-span-2"
                                     >
-                                      {m.relation_edit_existing({}, options)}
-                                    </Button>
-                                  </ContentItemFrame>
-                                ))}
-                              </details>
+                                      <ContentItemHeading level={3} className="text-base font-semibold">
+                                        {artist ? targetLabel : name(statement.property.id)}
+                                      </ContentItemHeading>
+                                      <Statement
+                                        id={formId + '-existing-' + statement.id}
+                                        statement={statement}
+                                        publicRead={current.public}
+                                        names={current.names}
+                                        locale={locale}
+                                      />
+                                      <Button
+                                        aria-describedby={formId + '-existing-' + statement.id}
+                                        className="ui-control"
+                                        variant="outline"
+                                        onClick={(event) => {
+                                          if (!editable()) return;
+                                          const replacement = relationDraft(statement);
+                                          if (hasLocalDraftWork())
+                                            requestDraftDecision(
+                                              { kind: 'edit-existing', statement, replacement },
+                                              event.currentTarget,
+                                            );
+                                          else {
+                                            edit(replacement);
+                                            setCitation('');
+                                          }
+                                        }}
+                                      >
+                                        {m.relation_edit_existing({}, options)}
+                                      </Button>
+                                    </ContentItemFrame>
+                                  ))}
+                                </div>
+                              </DisclosureSection>
                             )}
                           </>
                         )}
@@ -2538,15 +2537,13 @@ function RelationEditorLive({
                             hidden={chapterFact ? !field.qualifiers.some(qualifierAvailable) : !field.qualifiers.length}
                             open={!artist && !partHeading && !chapterFact}
                           >
-                            <summary
-                              className={
-                                artist || partHeading || chapterFact ? 'ui-control cursor-pointer text-sm' : 'hidden'
-                              }
+                            <NativeDisclosureSummary
+                              className={artist || partHeading || chapterFact ? 'ui-control text-sm' : 'hidden'}
                             >
                               {partHeading || chapterFact
                                 ? m.relation_add_qualifier({}, options)
                                 : m.relation_credit_details({}, options)}
-                            </summary>
+                            </NativeDisclosureSummary>
                             {field.slotKey === 'wdt:P642' && (
                               <p className="text-sm text-muted-foreground">
                                 {m.work_parts_placement({}, options)}{' '}
@@ -2689,9 +2686,9 @@ function RelationEditorLive({
                           </div>
                         )}
                         <details open={!partSource || !!citation} className="space-y-2">
-                          <summary className={partSource ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
+                          <NativeDisclosureSummary className={partSource ? 'ui-control text-sm' : 'hidden'}>
                             {m.relation_citation({}, options)}
-                          </summary>
+                          </NativeDisclosureSummary>
                           <Field>
                             <FieldLabel htmlFor={`${formId}-citation`}>{m.relation_citation({}, options)}</FieldLabel>
                             <Input

@@ -19,7 +19,8 @@ import { newId, partitionOf } from '../../route/route.ts';
 import type { MusicVersion } from '../../semantic/music.ts';
 import { lockKnowledgeRevisionAccounts, shareAccount } from '../access-port.ts';
 import { lockErasureFence } from '../erasure-fence.ts';
-import { hostedMediaAuthorization, requireHostedMedia } from '../video/authority.ts';
+import { fetchChunk, claimChunk, stageChunk, type HeldChunk } from '../files/objects.ts';
+import { hostedMediaAuthorization, independentContributor, requireHostedMedia } from '../video/authority.ts';
 import { query, read, requireVideoHomes, videoCoverage } from '../video/database.ts';
 import {
   conflict,
@@ -28,15 +29,15 @@ import {
   missing,
   route,
   stale,
+  unavailable,
   type RequestContext,
   type VideoDependencies,
 } from '../video/model.ts';
 import { readMusic, type Details } from './authority.ts';
-import { getSubmission, independent, present, readChunks, type Submission } from './database.ts';
+import { getSubmission, present, readChunks, type Submission } from './database.ts';
 import append from './append.sql';
 import decide from './decide.sql';
 import insert from './insert.sql';
-import reserved from './reserved.sql';
 import submit from './submit.sql';
 import withdraw from './withdraw.sql';
 
@@ -55,23 +56,29 @@ function draftOf(draft: MusicRequest['create']) {
 
 function allowed(actor: AccountActor, item: Submission, op: Write) {
   if (op === 'review') {
-    if (!independent(actor, item)) denied();
+    if (!independentContributor(actor, item)) denied();
   } else {
     if (item.owner_id !== actor.accountId) missing();
     if (op !== 'withdraw' && actor.requestedBy !== item.contributor_principal) denied();
   }
 }
 
-async function verify(db: CommandTransaction, item: Submission, version: MusicVersion): Promise<Details> {
+async function verify(
+  deps: VideoDependencies,
+  item: Submission,
+  version: MusicVersion,
+  deadline: number,
+): Promise<Details> {
   const { draft, next_index: count } = item;
   if (count !== Math.ceil(draft.byteCount / MUSIC_CHUNK_BYTES)) conflict('Incomplete upload');
   async function* parts() {
     for (let index = 0; index < count;) {
-      const page = await readChunks(db, item.id, index, 8);
+      const page = await read(deps.pool, deadline, (db) => readChunks(db, item.id, index, 8));
       if (!page.length) conflict('Missing chunk');
-      for (const row of page) {
+      const parts = await Promise.all(page.map((row) => fetchChunk(deps.fileStore, row)));
+      for (const [i, row] of page.entries()) {
         if (row.part_index !== index++) conflict('Out of order chunk');
-        yield row.bytes;
+        yield Buffer.from(parts[i]!);
       }
     }
   }
@@ -99,16 +106,15 @@ async function transition(
   command: Exclude<Command, { op: 'create' }>,
   at: string,
   verified: Details | undefined,
+  held: HeldChunk | undefined,
 ) {
   const { id, state, draft, next_index: next } = item;
   const target = { id, route: route(id) };
   if (command.op === 'upload') {
-    const { index, base64 } = command.input;
-    if (state !== 'uploading' || index !== next) stale();
-    const length = Math.min(MUSIC_CHUNK_BYTES, draft.byteCount - index * MUSIC_CHUNK_BYTES);
-    const bytes = Buffer.from(base64, 'base64');
-    if (length <= 0 || bytes.length !== length || bytes.toString('base64') !== base64) invalid('Invalid chunk');
-    await query(db)(append, { ...target, index, base64 });
+    const { index } = command.input;
+    if (state !== 'uploading' || index !== next || !held) stale();
+    await claimChunk(db, item.owner_id, held);
+    await query(db)(append, { ...target, index, object: held.id, sha256: held.sha256, size: held.size });
   } else if (command.op === 'submit') {
     if (state !== 'uploading' || !verified) stale();
     await query(db)(submit, { ...target, details: jsonObjectParameter(verified) });
@@ -163,6 +169,7 @@ export async function changeMusic(
   const kind = 'content.music.' + command.op;
   let snapshot: Submission | undefined;
   let verified: Details | undefined;
+  let held: HeldChunk | undefined;
   const authorization = hostedMediaAuthorization(deps, actor, action, partition, deadline, async (time) => {
     verified = undefined;
     // The withdrawal receipt contains no draft fields. A retry needs no private source lookup.
@@ -170,9 +177,17 @@ export async function changeMusic(
     if (command.op === 'upload') {
       snapshot = await read(deps.pool, deadline, (db) => getSubmission(db, home));
       allowed(actor, snapshot, command.op);
+      if (snapshot.state === 'uploading' && command.input.index === snapshot.next_index) {
+        const { index, base64 } = command.input;
+        const length = Math.min(MUSIC_CHUNK_BYTES, snapshot.draft.byteCount - index * MUSIC_CHUNK_BYTES);
+        const bytes = Buffer.from(base64, 'base64');
+        if (length <= 0 || bytes.length !== length || bytes.toString('base64') !== base64) invalid('Invalid chunk');
+        await requireHostedMedia(deps, actor, action, deadline, time);
+        held ??= await stageChunk(deps.pool, deps.fileStore, snapshot.owner_id, bytes, deadline);
+      }
       return true;
     }
-    return readMusic(
+    const selected = await readMusic(
       deps,
       actor,
       deadline,
@@ -185,11 +200,15 @@ export async function changeMusic(
         allowed(actor, snapshot, command.op);
         const version = (await select([snapshot])).get(snapshot);
         if (!version) return false;
-        if (command.op === 'submit' && snapshot.state === 'uploading') verified = await verify(db, snapshot, version);
+        if (command.op === 'submit' && snapshot.state === 'uploading') return { item: snapshot, version };
         return true;
       },
       time,
     );
+    if (typeof selected === 'boolean') return selected;
+    await requireHostedMedia(deps, actor, action, deadline, time);
+    verified = await verify(deps, selected.item, selected.version, deadline);
+    return true;
   });
 
   const outcome = await runCommand<{ id: string }>(
@@ -215,8 +234,7 @@ export async function changeMusic(
       if (command.op === 'create') {
         const draft = draftOf(command.input);
         if (await lockErasureFence(db, owner)) denied();
-        if ((await query(db)(reserved, { owner })).rows.length >= 128)
-          conflict('Withdraw a submission to free storage');
+        if (!deps.fileStore) unavailable();
         await query(db)(insert, {
           id,
           route: route(owner),
@@ -235,7 +253,7 @@ export async function changeMusic(
         )
           stale();
         allowed(actor, current, command.op);
-        await transition(db, actor, current, command, at, verified);
+        await transition(db, actor, current, command, at, verified, held);
       }
       return { value: { id }, events: [{ type: 'com.rezics.content.music.changed.v1', subject: id, data: {} }] };
     },
@@ -247,7 +265,7 @@ export async function changeMusic(
     if (review) {
       return await readMusic(deps, actor, deadline, async (db, select) => {
         const entry = await getSubmission(db, id);
-        if (!independent(actor, entry) || !(await select([entry])).has(entry)) missing();
+        if (!independentContributor(actor, entry) || !(await select([entry])).has(entry)) missing();
         return present(entry);
       });
     }

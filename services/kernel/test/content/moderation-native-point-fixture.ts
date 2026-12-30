@@ -156,7 +156,11 @@ async function startPointWork(pool: Pool, databaseUrl: string, routeKey: Uint8Ar
             await client
               .retrieveWorkflow(effectWorkflowId(envelope, index, effect.name))
               .getResult({ pollingIntervalMs: 10 });
-          if (event.type === 'com.rezics.content.post.erased.v1' && (event.data as {accountErasure?:boolean}).accountErasure === true && names.includes('content_post_erased'))
+          if (
+            event.type === 'com.rezics.content.post.erased.v1' &&
+            (event.data as { accountErasure?: boolean }).accountErasure === true &&
+            names.includes('content_post_erased')
+          )
             await client.retrieveWorkflow(`content.erasePost:${event.id}`).getResult({ pollingIntervalMs: 10 });
         }
       },

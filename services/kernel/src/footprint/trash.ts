@@ -18,8 +18,13 @@ const denied = () => new ProblemError('forbidden');
 const missing = () => new ProblemError('not_found');
 
 function owner(item: TrashItem, ctx: TrashContext, action: string) {
-  if (item.ownerId !== ctx.actor.accountId || routeOf(item.ownerId) !== item.route ||
-    ctx.actor.requestedBy !== null || !ctx.actor.scopes.includes(action)) throw denied();
+  if (
+    item.ownerId !== ctx.actor.accountId ||
+    routeOf(item.ownerId) !== item.route ||
+    ctx.actor.requestedBy !== null ||
+    !ctx.actor.scopes.includes(action)
+  )
+    throw denied();
   return { accountId: item.ownerId, route: item.route };
 }
 
@@ -29,8 +34,13 @@ function locator(item: TrashItem) {
 
 async function retained(tx: CommandTransaction, item: TrashItem) {
   const { rows } = await tx.query<{
-    target_id: string; device_id: string | null; software_id: string | null; platform_id: string | null;
-    progress_session_id: string | null; title: string; seconds: string | null;
+    target_id: string;
+    device_id: string | null;
+    software_id: string | null;
+    platform_id: string | null;
+    progress_session_id: string | null;
+    title: string;
+    seconds: string | null;
   }>(read.sql, nativeQueryValues(read, { ...locator(item), entry: item.kind === 'footprint_entry' }));
   return rows[0];
 }
@@ -46,8 +56,14 @@ const footprints: TrashAdapter = {
   async restoreNative(item, ctx) {
     const account = owner(item, ctx, 'footprint:write');
     const { actor, pool, clock, deadline } = ctx;
-    const authorization = await accessCommandAuthorization(ctx.access, actor, 'footprint:write',
-      { route: account.route, id: account.accountId }, ctx, denied);
+    const authorization = await accessCommandAuthorization(
+      ctx.access,
+      actor,
+      'footprint:write',
+      { route: account.route, id: account.accountId },
+      ctx,
+      denied,
+    );
     const partition = partitionOf(account.route);
     const saved = await withBoundedReadOnlyTransaction(pool, deadline, async (db) =>
       retained(await partitionReadClient(db, partition), item),
@@ -59,24 +75,38 @@ const footprints: TrashAdapter = {
     await subjects.verify();
     const kind = 'footprint.restore';
     const input = locator(item);
-    return runCommand(pool, {
-      partition, clock, deadline, authorization, ...principalCommandIdentity(actor),
-      receipt: { kind, key: ctx.idempotencyKey, digest: requestDigest(kind, actor, input) },
-    }, async (tx) => {
-      await lockOwner(tx, account);
-      if (saved.progress_session_id) {
-        if (!actor.scopes.includes('progress_session:read')) throw denied();
-        if (!(await canLinkFootprintProgress(tx, { ...account, sessionId: saved.progress_session_id,
-          targetId: saved.target_id }))) throw missing();
-      }
-      if (!(await consumeTrash(tx, item))) throw missing();
-      const write = item.kind === 'footprint_entry' ? restoreEntry : restoreProvider;
-      if (!(await write.run(tx, input))) throw new ProblemError('conflict');
-      return {
-        value: { id: item.id },
-        events: [{ type: FOOTPRINT_CHANGED, subject: account.accountId, data: { id: item.id } }],
-      };
-    });
+    return runCommand(
+      pool,
+      {
+        partition,
+        clock,
+        deadline,
+        authorization,
+        ...principalCommandIdentity(actor),
+        receipt: { kind, key: ctx.idempotencyKey, digest: requestDigest(kind, actor, input) },
+      },
+      async (tx) => {
+        await lockOwner(tx, account);
+        if (saved.progress_session_id) {
+          if (!actor.scopes.includes('progress_session:read')) throw denied();
+          if (
+            !(await canLinkFootprintProgress(tx, {
+              ...account,
+              sessionId: saved.progress_session_id,
+              targetId: saved.target_id,
+            }))
+          )
+            throw missing();
+        }
+        if (!(await consumeTrash(tx, item))) throw missing();
+        const write = item.kind === 'footprint_entry' ? restoreEntry : restoreProvider;
+        if (!(await write.run(tx, input))) throw new ProblemError('conflict');
+        return {
+          value: { id: item.id },
+          events: [{ type: FOOTPRINT_CHANGED, subject: account.accountId, data: { id: item.id } }],
+        };
+      },
+    );
   },
 };
 

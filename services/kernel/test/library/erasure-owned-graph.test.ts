@@ -222,9 +222,11 @@ test('default native worker removes private sessions/history, labels, archives, 
   );
   await f.db.admin.query(
     `WITH owned AS (
-       INSERT INTO library.resource(route,account_id,resource_id,revision,draft)
+       INSERT INTO library.resource(route,account_id,resource_id,revision,draft,retained_draft,deletion_id)
        SELECT $1,$2,gen_random_uuid(),2,
-              CASE WHEN i=1 THEN '{"kind":"project","name":"Private","targets":[]}'::jsonb END
+              CASE WHEN i=1 THEN '{"kind":"project","name":"Private","targets":[]}'::jsonb END,
+              CASE WHEN i>1 THEN '{"kind":"project","name":"Withdrawn","targets":[]}'::jsonb END,
+              CASE WHEN i>1 THEN gen_random_uuid() END
        FROM generate_series(1,101) AS i RETURNING route,account_id,resource_id
      )
      INSERT INTO library.resource_target(route,account_id,resource_id,target_id)
@@ -255,6 +257,8 @@ test('default native worker removes private sessions/history, labels, archives, 
       note: 'Erase this reading',
       postIds,
     });
+  const withdrawn = await f.json(as, 'POST', '/v1/libraryFic', 201, { label: 'Private archive', postIds });
+  expect((await f.request(as, 'DELETE', `/v1/libraryFic/${withdrawn.id}?revision=1`)).status).toBe(204);
   const mal = await f.json(as, 'POST', '/v1/libraryImports/mal:preview', 200, {
     xml: '<myanimelist><anime><series_animedb_id>1</series_animedb_id><series_title>Private retained tags</series_title><my_tags>erase this evidence</my_tags></anime></myanimelist>',
   });
@@ -313,6 +317,7 @@ test('default native worker removes private sessions/history, labels, archives, 
     'reading_feedback',
     'fic',
     'fic_post',
+    'private_withdrawal',
     'reading_day',
     'resource_target',
     'resource',
@@ -368,6 +373,7 @@ test('default native worker removes private sessions/history, labels, archives, 
     'reading_feedback',
     'fic',
     'fic_post',
+    'private_withdrawal',
     'reading_day',
     'resource_target',
     'resource',

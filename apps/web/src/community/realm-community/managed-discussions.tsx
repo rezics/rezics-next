@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import type { ManagedPage } from './classification-labels';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -158,10 +159,9 @@ function Conditions({
       sortLabels()[query.sort ?? 'newest'],
     ];
     return (
-      <details className="text-muted-foreground">
-        <summary className="ui-control-sm cursor-pointer py-1.5">{m.rcv_current()}</summary>
+      <NativeDisclosure label={m.rcv_current()} className="text-muted-foreground">
         <p className="pb-2">{options.filter(Boolean).join(' · ')}</p>
-      </details>
+      </NativeDisclosure>
     );
   }
   if (!list.length) return null;

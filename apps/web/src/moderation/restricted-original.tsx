@@ -36,7 +36,9 @@ export function RestrictedOriginal({ reportId, revisionId, origin, isCurrent }: 
           <Button variant="outline" size="sm" onClick={() => setOriginal(undefined)}>
             {m.moderation_evidence_close()}
           </Button>
-          <p className="max-h-96 overflow-y-auto whitespace-pre-wrap wrap-anywhere" dir="auto">{original}</p>
+          <p className="max-h-96 overflow-y-auto whitespace-pre-wrap wrap-anywhere" dir="auto">
+            {original}
+          </p>
         </>
       ) : (
         <>

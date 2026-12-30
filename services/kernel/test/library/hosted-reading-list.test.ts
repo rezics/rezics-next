@@ -199,8 +199,7 @@ function projectHostedReadingPosition(occurrenceId: string, position: number) {
 // When the reader lists private checkpoints and opens a selected saved address.
 // Then the list is bounded and body-free, and opening keeps the saved history subject to current disclosure.
 test('owner checkpoint pages keep exact history, current disclosure and body-free metadata', () =>
-  withChapterBodyReads(checkpointPages),
-);
+  withChapterBodyReads(checkpointPages));
 
 async function checkpointPages(bodyReads: ChapterBodyReads) {
   const firstDocument = fromPlainText('Saved exact chapter');

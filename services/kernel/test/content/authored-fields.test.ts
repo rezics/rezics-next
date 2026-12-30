@@ -395,9 +395,7 @@ beforeAll(async () => {
     [GLOBAL_CONTEXT, actorId, propose],
   );
   creationAccess = admittedAccess({
-    actions: new Map([
-      [propose, { anonymous: false, 'x-resource-types': ['semantic.communal'] }],
-    ]),
+    actions: new Map([[propose, { anonymous: false, 'x-resource-types': ['semantic.communal'] }]]),
     resourceRoles: { roles: {}, types: { 'semantic.communal': { standing: [] } } },
   });
   creationActor = await authenticateAccount(

@@ -386,8 +386,7 @@ test('composition one action over the bound fails before Access is resolved and 
   const mounted = actionCatalogue(site.kernel);
   const count = accessActionCatalogue(mounted).size;
   try {
-    for (let i = count; i <= MAX_CONSENTED_SCOPES; i++)
-      internal.set(`scope-bound:action-${i}`, { anonymous: false });
+    for (let i = count; i <= MAX_CONSENTED_SCOPES; i++) internal.set(`scope-bound:action-${i}`, { anonymous: false });
     expect(() => createKernel({ pool: site.database.pool, routeKey: site.routeKey })).toThrow(
       `Kernel action catalogue has ${MAX_CONSENTED_SCOPES + 1} actions; consented scope bound is ${MAX_CONSENTED_SCOPES}`,
     );

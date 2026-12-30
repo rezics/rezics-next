@@ -1,4 +1,4 @@
-import { registerTrash,consumeTrash } from '../command/trash.ts';
+import { registerTrash, consumeTrash } from '../command/trash.ts';
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
 import { principalCommandIdentity, authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
@@ -33,7 +33,7 @@ export async function changeContextLifecycle(
     access: ContextAccessHandle;
     idempotencyKey: string;
     digest: Uint8Array;
-    deletionId?:string;
+    deletionId?: string;
     deadline: number;
     clock: () => Date;
   },
@@ -92,9 +92,10 @@ export async function changeContextLifecycle(
         at: authoritativeTimeValue(time),
       });
       if (!changed) throw new ContextLifecycleConflictError();
-      const source={route,ownerId:actor.accountId,kind:'context',id:context};
-      if(state==='deleted') await registerTrash(tx,{...source,deletionId:changed.generation});
-      else if(!await consumeTrash(tx,{...source,deletionId:options.deletionId??changed.generation})) throw new ContextLifecycleConflictError();
+      const source = { route, ownerId: actor.accountId, kind: 'context', id: context };
+      if (state === 'deleted') await registerTrash(tx, { ...source, deletionId: changed.generation });
+      else if (!(await consumeTrash(tx, { ...source, deletionId: options.deletionId ?? changed.generation })))
+        throw new ContextLifecycleConflictError();
       return {
         value,
         events: [

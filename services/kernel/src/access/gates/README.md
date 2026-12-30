@@ -88,6 +88,31 @@ Ordinary grant commands issue Geo gate grants to individual active accounts on t
 assign them through its existing delegation authority. A platform opening, a wildcard, a resource role, or a
 group grant confers no Geo admission. In-process Geo call sites use the same gate for every protected result.
 
+### Drive
+
+Every row starts closed. Use the exact client scope and Global action together with its direct Global gate.
+A delegated request needs separate gate grants for the represented account and the principal.
+The [file service](../../content/files/README.md) checks ownership and release state on each operation.
+Use account:read for current capabilities and reads whose role depends on the selected item.
+
+| Scope and action | Direct Global gate | Capability |
+| --- | --- | --- |
+| `drive:read` | `gate:drive_read` | Browse private files, storage, sent links and changes |
+| `drive:write` | `gate:drive_write` | Organize, restore, retire and revoke |
+| `drive:upload` | `gate:drive_upload` | Reserve, resume, settle or cancel uploads |
+| `drive:transfer` | `gate:drive_transfer` | Offer, receive or decline ownership |
+| `drive:share` | `gate:drive_share` | Share one version with a named account |
+| `drive:download` | `gate:drive_download` | Retrieve a received share or signed-in release |
+| `drive:publish` | `gate:drive_publish` | Create project roots and submit releases |
+| `drive:review` | `gate:drive_review` | Inspect pending bytes and review a specific digest |
+| `drive:anonymous` | `gate:drive_anonymous` | Request guest delivery in addition to publishing |
+| `drive:admin` | `gate:drive_admin` | Inspect storage across scopes, review traffic and set quota policies |
+
+Start with private storage for a pilot group. Add named recipients and transfers independently.
+Enable publishers and reviewers before admitting signed-in downloads. Issue guest distribution to selected
+publishers last. Remove the relevant direct grants to stop subsequent deliveries. A quota change never opens
+a gate. Native music, video, image and save workflows keep their own operation authority.
+
 ### Hosted music
 
 The [three music actions](../contract/hosted-media.ts) use independent gates. Each represented

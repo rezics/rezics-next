@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { claimChunk, type HeldChunk } from '../content/files/objects.ts';
+import { storagePolicy } from '../content/files/policy.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { chunkBytes, quotaBytes, snapshotLimit, type Chunk, type Input, type Snapshot } from './contract.ts';
-import { ArchiveHash } from './hash.ts';
+import { chunkBytes, pageSize, type Chunk, type Input, type Snapshot } from './contract.ts';
+import { ArchiveHash } from '../content/files/hash.ts';
 import list from './list.sql';
+import usage from './usage.sql';
+import find from './find.sql';
+import progress from './progress.sql';
 import reserve from './reserve.sql';
 import create from './create.sql';
 import lock from './lock.sql';
@@ -35,54 +41,63 @@ export function declareFileHistory(db: Db, owner: Owner, changed: boolean) {
   });
 }
 
-export async function listFiles(db: Db, owner: Owner) {
-  const { rows } = await db.query<Row>(list.sql, [owner.route, owner.id]);
-  if (rows.length > snapshotLimit) throw new ProblemError('dependency_unavailable');
-  const snapshots = rows.map((row) => ({ ...row, bytes: Number(row.bytes), createdAt: row.createdAt.toISOString() }));
-  return { snapshots, usedBytes: snapshots.reduce((sum, file) => sum + file.bytes, 0), quotaBytes };
+function snapshot(row: Row): Snapshot {
+  return { ...row, bytes: Number(row.bytes), createdAt: row.createdAt.toISOString() };
 }
 
-export async function beginFile(db: Db, owner: Owner, input: Input, now: string): Promise<Change> {
+export async function findFile(db: Db, owner: Owner, id: string) {
+  const input = { ...owner, snapshot: id };
+  const row = (await db.query<Row>(find.sql, nativeQueryValues(find, input))).rows[0];
+  return row && snapshot(row);
+}
+
+export async function listFiles(db: Db, owner: Owner, before = 2147483647) {
+  const { rows } = await db.query<Row>(list.sql, nativeQueryValues(list, { ...owner, before }));
+  const policy = await storagePolicy(db, owner.id, 'save');
+  const totals = (
+    await db.query<{ used_bytes: string; reserved_bytes: string }>(
+      usage.sql,
+      nativeQueryValues(usage, { id: owner.id }),
+    )
+  ).rows[0];
+  return {
+    snapshots: rows.slice(0, pageSize).map(snapshot),
+    next: rows[pageSize]?.generation ?? null,
+    usedBytes: Number(totals?.used_bytes ?? 0),
+    reservedBytes: Number(totals?.reserved_bytes ?? 0),
+    quotaBytes: policy.mode === 'enforce' ? policy.limitBytes : null,
+  };
+}
+
+export async function beginFile(db: Db, owner: Owner, input: Input, now: string, configured: boolean): Promise<Change> {
   if ((input.kind === 'minecraft-world') !== (input.worldId !== null) || input.parentId === input.snapshotId)
     throw new ProblemError('invalid_request');
-  const { snapshots, usedBytes } = await listFiles(db, owner);
-  const existing = snapshots.find((file) => file.snapshotId === input.snapshotId);
+  const existing = await findFile(db, owner, input.snapshotId);
   if (existing) {
-    if (
-      Object.entries(input).some(([key, value]) => existing[key as keyof Input] !== value)
-    )
+    if (Object.entries(input).some(([key, value]) => existing[key as keyof Input] !== value))
       throw new ProblemError('conflict');
     return 'unchanged';
   }
-  if (
-    input.parentId !== null &&
-    !snapshots.some(
-      (file) =>
-        file.snapshotId === input.parentId &&
-        file.state === 'complete' &&
-        file.kind === input.kind &&
-        file.profileId === input.profileId &&
-        file.worldId === input.worldId,
+  if (!configured) throw new ProblemError('dependency_unavailable');
+  if (input.parentId !== null) {
+    const parent = await findFile(db, owner, input.parentId);
+    if (
+      parent?.state !== 'complete' ||
+      parent.kind !== input.kind ||
+      parent.profileId !== input.profileId ||
+      parent.worldId !== input.worldId
     )
-  )
-    throw new ProblemError('conflict');
-  if (usedBytes + input.bytes > quotaBytes || snapshots.length >= snapshotLimit)
-    throw new ProblemError('content_too_large');
+      throw new ProblemError('conflict');
+  }
 
-  // The unique generation serializes competing reservations on this account inside runCommand.
+  // The generation serializes competing reservations. The owner usage trigger
+  // checks both file and byte budgets inside this transaction.
   const key = [owner.route, owner.id, input.snapshotId];
   await declareFileHistory(db, owner, true);
-  if (!(await db.query(reserve.sql, key)).rowCount) throw new ProblemError('conflict');
-  await db.query(create.sql, [
-    ...key,
-    input.profileId,
-    input.kind,
-    input.worldId,
-    input.parentId,
-    input.bytes,
-    input.sha256,
-    now,
-  ]);
+  const reserved = (await db.query<{ generation: number }>(reserve.sql, key)).rows[0];
+  if (!reserved) throw new ProblemError('conflict');
+  const values = { ...owner, ...input, bytes: BigInt(input.bytes), now, generation: reserved.generation };
+  await db.query(create.sql, nativeQueryValues(create, values));
   return 'changed';
 }
 
@@ -90,22 +105,14 @@ function digest(bytes: Buffer) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-async function storedChunk(db: Db, key: (string | number)[], index: number, retry: boolean) {
-  const { rows } = await db.query<{ payload: Buffer; sha256: string }>(readChunk.sql, [...key, index, retry]);
-  const chunk = rows[0];
+export async function downloadChunk(db: Db, owner: Owner, id: string, index: number, retry = false) {
+  const input = { ...owner, snapshot: id, index, retry };
+  const chunk = (await db.query<HeldChunk>(readChunk.sql, nativeQueryValues(readChunk, input))).rows[0];
   if (!chunk) throw new ProblemError('not_found');
-  if (digest(chunk.payload) !== chunk.sha256) throw new ProblemError('private_file_integrity');
   return chunk;
 }
 
-export async function downloadChunk(db: Db, owner: Owner, id: string, index: number): Promise<Chunk> {
-  const chunk = await storedChunk(db, [owner.route, owner.id, id], index, false);
-  return { base64: chunk.payload.toString('base64'), sha256: chunk.sha256 };
-}
-
-export async function uploadChunk(db: Db, owner: Owner, id: string, index: number, chunk: Chunk): Promise<Change> {
-  const key = [owner.route, owner.id, id];
-  const file = (await db.query<Locked>(lock.sql, key)).rows[0];
+function inspect(file: Locked | undefined, index: number, chunk: Chunk) {
   if (!file) throw new ProblemError('not_found');
   if (index > file.next_chunk) throw new ProblemError('conflict');
   const payload = Buffer.from(chunk.base64, 'base64');
@@ -117,19 +124,43 @@ export async function uploadChunk(db: Db, owner: Owner, id: string, index: numbe
   )
     throw new ProblemError('invalid_request');
   if (digest(payload) !== chunk.sha256) throw new ProblemError('private_file_integrity');
-  if (index < file.next_chunk) {
-    const previous = await storedChunk(db, key, index, true);
-    if (!previous.payload.equals(payload)) throw new ProblemError('conflict');
-    return 'unchanged';
-  }
+  if (index < file.next_chunk) return;
   if (file.state !== 'uploading') throw new ProblemError('conflict');
-  const hash = new ArchiveHash(index, file.hash_state);
+  const hash = new ArchiveHash(index, file.hash_state, chunkBytes);
   hash.update(payload);
   const last = remaining <= chunkBytes;
   if (last && Buffer.from(hash.digest()).toString('hex') !== file.sha256)
     throw new ProblemError('private_file_integrity');
+  return { payload, checkpoint: last ? null : hash.checkpoint() };
+}
+
+/** Reject wrong-length, out-of-order or corrupt writes before allocating any storage. */
+export async function prepareChunk(db: Db, owner: Owner, id: string, index: number, chunk: Chunk) {
+  const key = { ...owner, snapshot: id };
+  const file = (await db.query<Locked>(progress.sql, nativeQueryValues(progress, key))).rows[0];
+  return inspect(file, index, chunk)?.payload;
+}
+
+export async function uploadChunk(
+  db: Db,
+  owner: Owner,
+  id: string,
+  index: number,
+  chunk: Chunk,
+  held: HeldChunk | undefined,
+): Promise<Change> {
+  const file = (await db.query<Locked>(lock.sql, [owner.route, owner.id, id])).rows[0];
+  const part = inspect(file, index, chunk);
+  if (!part) {
+    const previous = await downloadChunk(db, owner, id, index, true);
+    if (previous.sha256 !== chunk.sha256) throw new ProblemError('conflict');
+    return 'unchanged';
+  }
+  if (!held || held.sha256 !== chunk.sha256) throw new ProblemError('conflict');
+  await claimChunk(db, owner.id, held);
   await declareFileHistory(db, owner, true);
-  await db.query(append.sql, [...key, index, chunk.sha256, payload, last ? null : hash.checkpoint()]);
+  const values = { ...owner, snapshot: id, index, sha256: held.sha256, object: held.id, checkpoint: part.checkpoint };
+  await db.query(append.sql, nativeQueryValues(append, values));
   return 'changed';
 }
 

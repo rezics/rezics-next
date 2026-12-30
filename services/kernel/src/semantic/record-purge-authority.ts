@@ -22,7 +22,6 @@ export type RecordPurgeSource = Readonly<{
   purgeAfter: string;
 }>;
 
-
 /** Historical record locators confer no disposal authority. Fail closed both on initial
  * admission and on every locked retry, including a job saved before this policy changed.
  * Terminal account erasure uses its own identity, fences and statutory holds. */

@@ -1,9 +1,7 @@
 import type { Pool, PoolClient, QueryResult } from 'pg';
 import { accountToken } from '../../support/admitted-access.ts';
 import { deadlineFor } from '../../../src/request/deadline.ts';
-import {
-  type NativeProfileFixture,
-} from './profile-entry-fixture.ts';
+import { type NativeProfileFixture } from './profile-entry-fixture.ts';
 
 export async function observeRetentionQueries(
   pool: Pool,

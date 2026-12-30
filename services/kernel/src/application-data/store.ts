@@ -179,8 +179,9 @@ export function createApplicationDataStore<K extends string, V>({
 
     // A null write still publishes the normal revision tombstone. Keep a complete private
     // document under one episode, including every piece of a multi-row sync entry.
+    let episode: string | null = null;
     if (input.value === null && row?.value != null && (input.key.kind !== 'piece' || documentEpisode)) {
-      const episode =
+      episode =
         documentEpisode ??
         (
           await registerTrash(tx, {
@@ -204,6 +205,7 @@ export function createApplicationDataStore<K extends string, V>({
       id: input.key.id,
       revision,
       value: encoded,
+      episode,
       record_count: count,
       used_bytes: used,
       bytes,

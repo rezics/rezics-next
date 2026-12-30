@@ -64,33 +64,41 @@ test('semantic takedown withholds only covered fields and retains reversible dat
 });
 
 test('manual clear and expiry end self-service without disposing of a contribution or reopening it on a staff return', async () => {
-  const base='/v1/accounts/'+accounts.owner+'/trash';
-  const retained='/v1/platform/accounts/'+accounts.owner+'/retained';
-  const record=await proposal(await person());
-  const source=async()=> (await admin.query('SELECT statement FROM semantic.candidate WHERE subject_id=$1 AND candidate_id=$2',[record.subject,record.candidate])).rows[0].statement.value.content;
-  status(await call('DELETE',path(record),'owner'),200);
-  const listed=await call('GET',base,'owner');
-  status(listed,200);
-  const ticket=listed.body.items[0].ticket;
-  status(await call('GET',base+'/'+ticket,'stranger'),403);
-  status(await call('POST',base+'/'+ticket+'/clear','owner'),200);
-  status(await call('GET',base+'/'+ticket,'owner'),404);
-  status(await call('POST',base+'/'+ticket+'/restore','owner'),404);
-  status(await call('POST',path(record)+':restoreDeleted','owner',{}),409);
-  status(await call('GET',retained,'owner'),403);
-  const returned=await call('POST',retained+'/'+ticket+'/return','platform',{reason:'Verified recovery request'});
-  status(returned,200);
-  expect((await call('GET',base,'owner')).body.items[0].ticket).not.toBe(ticket);
-  status(await call('POST',base+'/'+ticket+'/clear','owner'),404);
+  const base = '/v1/accounts/' + accounts.owner + '/trash';
+  const retained = '/v1/platform/accounts/' + accounts.owner + '/retained';
+  const record = await proposal(await person());
+  const source = async () =>
+    (
+      await admin.query('SELECT statement FROM semantic.candidate WHERE subject_id=$1 AND candidate_id=$2', [
+        record.subject,
+        record.candidate,
+      ])
+    ).rows[0].statement.value.content;
+  status(await call('DELETE', path(record), 'owner'), 200);
+  const listed = await call('GET', base, 'owner');
+  status(listed, 200);
+  const ticket = listed.body.items[0].ticket;
+  status(await call('GET', base + '/' + ticket, 'stranger'), 403);
+  status(await call('POST', base + '/' + ticket + '/clear', 'owner'), 200);
+  status(await call('GET', base + '/' + ticket, 'owner'), 404);
+  status(await call('POST', base + '/' + ticket + '/restore', 'owner'), 404);
+  status(await call('POST', path(record) + ':restoreDeleted', 'owner', {}), 409);
+  status(await call('GET', retained, 'owner'), 403);
+  const returned = await call('POST', retained + '/' + ticket + '/return', 'platform', {
+    reason: 'Verified recovery request',
+  });
+  status(returned, 200);
+  expect((await call('GET', base, 'owner')).body.items[0].ticket).not.toBe(ticket);
+  status(await call('POST', base + '/' + ticket + '/clear', 'owner'), 404);
   expect(await source()).toBe(record.payload);
-  status(await call('POST',path(record)+':restoreDeleted','owner',{}),200);
-  status(await call('DELETE',path(record),'owner'),200);
-  const newTicket=(await call('GET',base,'owner')).body.items[0].ticket;
+  status(await call('POST', path(record) + ':restoreDeleted', 'owner', {}), 200);
+  status(await call('DELETE', path(record), 'owner'), 200);
+  const newTicket = (await call('GET', base, 'owner')).body.items[0].ticket;
   expect(newTicket).not.toBe(ticket);
-  setNow(new Date(clock().getTime()+30*day));
-  status(await call('GET',base+'/'+newTicket,'owner'),404);
-  status(await call('POST',path(record)+':restoreDeleted','owner',{}),409);
-  expect((await call('GET',retained,'platform')).body.items[0].ticket).toBe(newTicket);
+  setNow(new Date(clock().getTime() + 30 * day));
+  status(await call('GET', base + '/' + newTicket, 'owner'), 404);
+  status(await call('POST', path(record) + ':restoreDeleted', 'owner', {}), 409);
+  expect((await call('GET', retained, 'platform')).body.items[0].ticket).toBe(newTicket);
   expect(await source()).toBe(record.payload);
 });
 

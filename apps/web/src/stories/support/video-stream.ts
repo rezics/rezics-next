@@ -6,6 +6,7 @@ export function sampleStream(subjectId: string) {
   const source: VideoSource = {
     subjectId,
     featured: true,
+    posterUrl: base + 't6-1.jpg',
     label: 'Apple · Bip Bop',
     revision: 1,
     durationMs: 600000,

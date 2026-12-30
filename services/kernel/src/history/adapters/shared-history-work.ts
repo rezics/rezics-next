@@ -1,10 +1,7 @@
 import { pollHistoryWork } from './poll-work.ts';
 import type { WorkModule } from '../../work/registry.ts';
 import { verifyAgentIdentityRecoveryArtifactReadiness } from '../application/identity.ts';
-import {
-  admitSharedHistory,
-  advanceSelectedHistoryOriginal,
-} from '../application/shared.ts';
+import { admitSharedHistory, advanceSelectedHistoryOriginal } from '../application/shared.ts';
 import {
   advancePendingContextRoleProvenance,
   readNextPendingContextRoleHome,

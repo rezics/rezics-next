@@ -262,19 +262,19 @@ export function copyArchiveRoutes(
         return admission.run('normal', job, () => service().cancel(actor, params.id, job.signal));
       },
     )
-    .delete(
-      '/v1/libraryCopyArchives/:id',
+    .post(
+      '/v1/libraryCopyArchives/:id/trash',
       {
         params,
         response: {
-          200: t.Object({ uploadId: id, removed: t.Integer(), complete: t.Boolean() }, closed),
+          200: t.Object({ uploadId: id, trashed: t.Literal(true) }, closed),
           ...failures(),
         },
-        detail: detail('remove', true),
+        detail: detail('trash', true),
       },
       async ({ actor, params, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
-        return admission.run('normal', job, () => service().remove(actor, params.id, job.signal));
+        return admission.run('normal', job, () => service().trash(actor, params.id, job.signal));
       },
     );
 }

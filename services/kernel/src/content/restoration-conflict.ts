@@ -42,7 +42,7 @@ export async function readCurrentRestorationConflict(
         clock: deps.clock,
       },
       async (tx, { time }) => {
-        const original = await originalReview.run(tx, {
+        const [original] = await originalReview.run(tx, {
           route,
           post_id: postId,
           author_id: actor.accountId,

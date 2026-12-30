@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { GameShelfNavigation } from '../playlog-links';
 import { EmptyBookShelf } from '../../books/catalogue/empty-shelf';
 import { ShelfPagination, VisitedPages } from './shelf-pagination';
@@ -442,7 +443,7 @@ export function PersonalLibraryPage({
       </a>
       {presentation ? (
         <details>
-          <summary className="ui-menu-row cursor-pointer">{m.library_shelf_view_details()}</summary>
+          <NativeDisclosureSummary className="ui-menu-row">{m.library_shelf_view_details()}</NativeDisclosureSummary>
           <div className="max-w-xs px-3 py-2">
             <PresentationNotice display={shelfDisplay} presentation={presentation} />
           </div>

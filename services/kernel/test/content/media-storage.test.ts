@@ -590,7 +590,7 @@ test('collection fences and erased tombstones survive committed transactions', a
         collection_pending: true,
         erased: false,
         state: 'reserved',
-        sha256:null,
+        sha256: null,
       }),
       expect.objectContaining({
         media_id: erased.mediaId,

@@ -19,7 +19,12 @@ import {
 export type ReportInspection = Readonly<{
   reportedRevision: ReportTargetInspection;
   currentTarget: ReportTargetInspection;
-  viewer: Readonly<{ canDismiss: boolean; canTakeDown: boolean; canRestrictRevision?: true; canInspectRestricted?: true }>;
+  viewer: Readonly<{
+    canDismiss: boolean;
+    canTakeDown: boolean;
+    canRestrictRevision?: true;
+    canInspectRestricted?: true;
+  }>;
   notes?: TriageNotes;
   relatedCases?: readonly RelatedReportCase[];
 }>;
@@ -68,8 +73,8 @@ export async function readReportInspection(
         return { revision: row.revision, actorId: row.actor_id, writtenAt: row.written_at, text: row.note };
       })
     : [];
-  const inspectRestricted = target.reportedRevision.state !== 'available' &&
-    await canInspectOriginal(dependencies, selected.value, context);
+  const inspectRestricted =
+    target.reportedRevision.state !== 'available' && (await canInspectOriginal(dependencies, selected.value, context));
   const final = await readModerationReportReference(dependencies, reportId, context);
   if (!final.value || !sameSource(selected.value, final.value)) return { ...final, value: null };
   return {

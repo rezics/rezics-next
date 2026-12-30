@@ -626,7 +626,8 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
     await kernel(stack, 'DELETE', `/v1/posts/${asId(disposable.id, 'erasable post')}`, {
       bearer: author.bearer,
     }),
-    'post withdrawal', 204,
+    'post withdrawal',
+    204,
   );
   const erasedRead = await kernel(stack, 'GET', `/v1/posts/${asId(disposable.id, 'erasable post')}`);
   if (
@@ -1491,7 +1492,8 @@ async function walkTakedownErasure(context: WalkContext): Promise<Json> {
     await kernel(stack, 'DELETE', `/v1/posts/${created.postId}`, {
       bearer: author.bearer,
     }),
-    'post withdrawal', 204,
+    'post withdrawal',
+    204,
   );
   const erasedRead = await kernel(stack, 'GET', `/v1/posts/${created.postId}`);
   if (

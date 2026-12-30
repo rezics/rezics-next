@@ -1,6 +1,9 @@
 -- Drain package roles first. Only an empty package page opens the two
--- work-decision ranges, so one step never exceeds 36 raw role keys.
+-- work-decision ranges, so one step never exceeds 48 raw role keys.
 WITH packages AS MATERIALIZED (
+  (SELECT id,NULL::integer AS revision FROM content.video_submission
+   WHERE contributor_principal=:account::uuid ORDER BY id LIMIT 12)
+  UNION ALL
   (SELECT id,NULL::integer AS revision FROM content.video_submission
    WHERE reviewed_by=:account::uuid ORDER BY id LIMIT 12)
   UNION ALL

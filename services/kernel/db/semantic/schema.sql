@@ -8356,7 +8356,14 @@ CREATE FUNCTION semantic.relation_publication_source_wait(input jsonb, withdrawn
                    AND candidate.slot_id = (input ->> 'slot')::uuid AND candidate.relation
                    AND NOT candidate.erasure_private
                    AND COALESCE(lifecycle.state, 'active') IN ('active', 'deleted')), true),
-         (array_agg(source.candidate_id) FILTER (WHERE lifecycle.state = 'deleted'))[1]
+         (array_agg(source.candidate_id) FILTER (WHERE lifecycle.state = 'deleted' AND NOT EXISTS (
+            SELECT FROM semantic.record_retention_commit AS proof
+            JOIN core.partition AS home ON home.partition_no = proof.route / 16
+            WHERE (proof.route, proof.subject_id, proof.candidate_id, proof.deletion_generation) =
+              (candidate.route, holder.subject_id, source.candidate_id, lifecycle.deletion_generation)
+              AND proof.transaction_id = lifecycle.deletion_transaction_id
+              AND home.write_state='active' AND proof.epoch=home.epoch AND proof.position<=home.position
+         )))[1]
   FROM (SELECT (input ->> 'subject')::uuid AS subject_id) AS holder
   CROSS JOIN LATERAL (
     SELECT DISTINCT (change ->> 'statement')::uuid AS candidate_id
@@ -8370,7 +8377,7 @@ CREATE FUNCTION semantic.relation_publication_source_wait(input jsonb, withdrawn
     ORDER BY candidate_id LIMIT 1
   ) AS candidate ON true
   LEFT JOIN LATERAL (
-    SELECT state FROM semantic.record_lifecycle
+    SELECT state,deletion_generation,deletion_transaction_id FROM semantic.record_lifecycle
     WHERE (route, subject_id, candidate_id) = (candidate.route, holder.subject_id, candidate.candidate_id) LIMIT 1
   ) AS lifecycle ON true;
 $$;

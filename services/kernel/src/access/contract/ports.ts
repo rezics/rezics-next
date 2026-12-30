@@ -21,7 +21,7 @@ export type AvatarSummary = Readonly<{
 }>;
 
 export type AvatarMediaPort = {
-  checkAvatarMedia(client: AccessQueryClient, mediaId: string, accountId: string): Promise<boolean>;
+  claimAvatarMedia(client: AccessQueryClient, mediaId: string, accountId: string): Promise<boolean>;
   readAvatarSummaries(
     client: AccessQueryClient,
     ids: readonly string[],
@@ -258,7 +258,7 @@ export type AccessApplicationPorts = {
   readonly clock?: () => Date;
 };
 
-export type QualifyAvatarInput = {
+export type ClaimAvatarInput = {
   readonly client: AccessQueryClient;
   readonly mediaId: string;
   readonly accountId: string;
@@ -316,7 +316,7 @@ export type KindAudiencePlan = {
 
 export type AccessApplication = {
   readonly ports: AccessApplicationPorts;
-  qualifyAvatar(input: QualifyAvatarInput): Promise<boolean>;
+  claimAvatar(input: ClaimAvatarInput): Promise<boolean>;
   readAvatarSummaries(
     client: AccessQueryClient,
     ids: readonly string[],

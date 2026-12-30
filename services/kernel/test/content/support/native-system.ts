@@ -1,3 +1,4 @@
+import { memoryFileStore } from '../../support/file-store.ts';
 import { retainedReactionSetEnabled } from '../../support/retained-reaction-policy.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../../support/test-kernel.ts';
@@ -280,6 +281,7 @@ async function createNativeContentSystemWithOptions(
     };
     // Compile the shared Access instance from Kernel's completed native catalogue.
     // Route-only reconstruction omits internal actions referenced by owner roles.
+    const fileStore = memoryFileStore();
     const kernel = createKernel({
       receiptKeys: testReceiptKeys(),
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
@@ -288,6 +290,7 @@ async function createNativeContentSystemWithOptions(
       tokens: tokenKeys,
       clock,
       content: {
+        fileStore,
         cursorNow: () => clock().getTime(),
         ...(options.includeRetainedReactionSets ? { reactionSetEnabled: retainedReactionSetEnabled } : {}),
       },
@@ -317,6 +320,7 @@ async function createNativeContentSystemWithOptions(
         tokens: tokenKeys,
         clock,
         content: {
+          fileStore,
           cursorNow: () => clock().getTime(),
           ...(options.includeRetainedReactionSets ? { reactionSetEnabled: retainedReactionSetEnabled } : {}),
         },

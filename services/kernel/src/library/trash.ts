@@ -15,6 +15,7 @@ import { createPublishedLogCommands } from './published-logs.ts';
 import { admitGroup } from './access-port.ts';
 import { resourceTrash } from './resource-authority.ts';
 import { sessionTrash } from './trash-session.ts';
+import { importTrash } from './trash-imports.ts';
 import { privateTrash } from './trash-private.ts';
 import nativeRead from './trash-native-read.sql';
 
@@ -30,26 +31,45 @@ const nativeScopes: Record<string, readonly [string, string]> = {
 async function requireScope(item: TrashItem, ctx: TrashContext, index: 0 | 1) {
   const resource = item.kind === 'library_resource';
   const workspace = item.kind === 'library_workspace';
-  const group = item.kind.startsWith('library_collection') ? 'collections'
+  const group = item.kind.startsWith('library_collection')
+    ? 'collections'
     : resource || workspace || ['library_entry', 'library_label', 'library_copy'].includes(item.kind)
-      ? 'personal_library' : 'reading_progress';
-  const action = nativeScopes[item.kind]?.[index] ?? (resource
-    ? ['library_resource:read', 'library_resource:write']
-    : workspace ? ['asset_workspace:read', 'asset_workspace:write']
-    : [item.kind === 'library_session' ? 'progress_session:read' : 'progress_session:list', 'progress_session:update'])[index];
-  if (!action || ctx.actor.accountId !== item.ownerId || routeOf(item.ownerId) !== item.route ||
-      ctx.actor.requestedBy !== null || !ctx.actor.scopes.includes(action))
+      ? 'personal_library'
+      : 'reading_progress';
+  const action =
+    nativeScopes[item.kind]?.[index] ??
+    (resource
+      ? ['library_resource:read', 'library_resource:write']
+      : workspace
+        ? ['asset_workspace:read', 'asset_workspace:write']
+        : [
+            item.kind === 'library_session' ? 'progress_session:read' : 'progress_session:list',
+            'progress_session:update',
+          ]
+    )[index];
+  if (
+    !action ||
+    ctx.actor.accountId !== item.ownerId ||
+    routeOf(item.ownerId) !== item.route ||
+    ctx.actor.requestedBy !== null ||
+    !ctx.actor.scopes.includes(action)
+  )
     throw new ProblemError('forbidden');
   await admitGroup({ ...ctx, access: () => ctx.access, group, clientAction: action });
 }
 
 async function retained(tx: CommandTransaction, item: TrashItem) {
   const values = nativeQueryValues(nativeRead, {
-    route: item.route, owner_id: item.ownerId, kind: item.kind, id: item.id,
-    parent: item.parentId, episode: item.deletionId,
+    route: item.route,
+    owner_id: item.ownerId,
+    kind: item.kind,
+    id: item.id,
+    parent: item.parentId,
+    episode: item.deletionId,
   });
   const { rows } = await tx.query<{ revision: number; title: string | null; detail: string | null; visible: boolean }>(
-    nativeRead.sql, values,
+    nativeRead.sql,
+    values,
   );
   return rows[0];
 }
@@ -89,7 +109,9 @@ const nativeTrash: TrashAdapter = {
   kinds: Object.keys(nativeScopes),
   async preview(tx, item, ctx) {
     const row = await retained(tx, item);
-    return row ? { title: row.title || item.id, ...(row.detail ? { text: row.detail } : {}), public: row.visible } : null;
+    return row
+      ? { title: row.title || item.id, ...(row.detail ? { text: row.detail } : {}), public: row.visible }
+      : null;
   },
   async restoreNative(item, ctx) {
     try {
@@ -97,16 +119,20 @@ const nativeTrash: TrashAdapter = {
     } catch (error) {
       if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
       if (error instanceof LibraryNotFoundError) throw new ProblemError('not_found');
-      if (error instanceof LibraryConflictError || error instanceof CopyConflictError ||
-          (error instanceof ProblemError && (error.code.includes('_restore_') || error.code === 'collection_full')))
+      if (
+        error instanceof LibraryConflictError ||
+        error instanceof CopyConflictError ||
+        (error instanceof ProblemError && (error.code.includes('_restore_') || error.code === 'collection_full'))
+      )
         throw new ProblemError('conflict');
       throw error;
     }
   },
 };
 
-export const libraryTrash: readonly TrashAdapter[] = [nativeTrash, privateTrash, resourceTrash, sessionTrash].map(
-  (adapter): TrashAdapter => ({
+export const libraryTrash: readonly TrashAdapter[] = [
+  importTrash,
+  ...[nativeTrash, privateTrash, resourceTrash, sessionTrash].map((adapter): TrashAdapter => ({
     kinds: adapter.kinds,
     async preview(tx, item, ctx) {
       await requireScope(item, ctx, 0);
@@ -116,5 +142,5 @@ export const libraryTrash: readonly TrashAdapter[] = [nativeTrash, privateTrash,
       await requireScope(item, ctx, 1);
       return adapter.restoreNative!(item, ctx);
     },
-  }),
-);
+  })),
+];

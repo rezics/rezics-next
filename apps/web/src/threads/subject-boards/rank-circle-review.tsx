@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import type { BoardItem } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -27,8 +28,7 @@ export function OutsideChoices({ source, roster, name }: Roster & { source: Cont
   const outside = source.board.items.filter((item) => !roster.has(identity(item)));
   if (!outside.length) return null;
   return (
-    <details>
-      <summary className="cursor-pointer py-2">{m.rank_circle_outside({ count: outside.length })}</summary>
+    <NativeDisclosure label={m.rank_circle_outside({ count: outside.length })}>
       <ul>
         {outside.map((item) => (
           <li key={item.key}>
@@ -36,7 +36,7 @@ export function OutsideChoices({ source, roster, name }: Roster & { source: Cont
           </li>
         ))}
       </ul>
-    </details>
+    </NativeDisclosure>
   );
 }
 

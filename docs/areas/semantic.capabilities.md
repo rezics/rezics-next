@@ -329,10 +329,11 @@ Use a contribution, a Context and a Zone with an unrelated surviving resource. C
 undo, protected material, takedown and account erasure independently under each
 [resource policy](../capabilities/accounts/deletion.md).
 
-1. For a Zone require the current owner with restore authority strictly before the original
-   30-day deadline. At the deadline expect 409 even if cleanup is late. Holds do not extend the
-   clock. A successful restore preserves withholding. Verify both schedules where restoration
-   races the first destructive change. Neither delete nor restore changes a mounted Collection.
+1. Require the current owner and restore authority strictly before the Trash deadline.
+   Clear or reach the deadline with workers stopped. Verify denial on both direct and Trash routes,
+   intact originals and no disposal queued. A staff return opens a fresh 30-day window and keeps
+   the resource withdrawn. Race restore against clear. Preserve holds and mounted Collections.
+   Verify comment placeholders and authorized editorial history independently.
 2. Apply the committed account barrier before cleanup. Deny private reads, writes, retries and
    restoration, including an individual deletion still in its undo period. Recheck saved
    continuations and work already accepted for publication or import. A surviving public

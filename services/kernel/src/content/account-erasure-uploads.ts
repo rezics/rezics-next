@@ -1,12 +1,10 @@
 import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { createAccess, recordLateErasureItem, resolveLateErasureItem } from './access-port.ts';
-import { withConnection } from '../database/pool.ts';
 import { runCommand, noEffect } from '../command/command.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
-import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readDocument } from './document-read.ts';
 import type { MediaStorage } from './media-storage.ts';
@@ -17,6 +15,7 @@ import page from './account-erasure-uploads-page.sql';
 import add from './account-erasure-uploads-add.sql';
 import remove from './account-erasure-uploads-remove.sql';
 import readMedia from './account-erasure-uploads-media.sql';
+import eraseCredit from './account-erasure-uploads-credit.sql';
 import readPost from './account-erasure-uploads-post.sql';
 import { purgeObject } from './erasure-job.ts';
 import { lockErasureFence } from './erasure-fence.ts';
@@ -49,73 +48,51 @@ export async function eraseAccountUploadItem(
 ): Promise<UploadDisposition> {
   const sourceRoute = route(id);
   if (phase === 'media') {
-    const source = await withConnection(deps.pool, async (client) => {
-      const anchor = await readPartition(client, partitionOf(sourceRoute));
-      if (!anchor || anchor.writeState === 'moved') throw new Error('Content partition is unavailable');
-      return readMedia.run(client, { route: sourceRoute, id });
-    });
-    if (!source || source.uploader_id !== accountId) return 'absent';
-    if (source.erased && !source.trashed) {
-      await purgeObject(deps.pool, deps.storage, id as MediaId);
-      return 'erased';
-    }
-    if (source.collection_pending) return 'pending';
-    if (source.purpose === 'knowledge-image') {
-      const decision = await runCommand(
-        deps.pool,
-        { maintenance: true, partition: partitionOf(sourceRoute) },
-        async (tx) => {
-          // Publication acquires this same row lock before setting retention evidence.
-          await tx.query('SELECT media_id FROM content.media WHERE route=$1 AND media_id=$2 FOR UPDATE', [
-            sourceRoute,
-            id,
-          ]);
-          const current = await readMedia.run(tx, { route: sourceRoute, id });
-          if (!current || current.uploader_id !== accountId) return noEffect('absent' as const);
-          if (current.erased && !current.trashed) return noEffect('erased' as const);
-          if (current.collection_pending) return noEffect('pending' as const);
-          const selection = await knowledgeMediaRetentionSelection(tx, sourceRoute, current.container_id);
-          if (selection?.disposition === 'pending') return noEffect('pending' as const);
+    // Hold the same row as all claim, publication, adoption and collection
+    // commands until the disposition commits. A late claim cannot lose its bytes.
+    const decision = await runCommand<UploadDisposition>(
+      deps.pool,
+      { maintenance: true, partition: partitionOf(sourceRoute) },
+      async (tx) => {
+        const source = await readMedia.run(tx, { route: sourceRoute, id });
+        if (!source || source.uploader_id !== accountId) return noEffect('absent');
+        if (source.erased && !source.trashed) return noEffect('erased');
+        if (source.collection_pending) return noEffect('pending');
+        if (source.wiki_adopted) {
+          if (!source.wiki_credit_erased) await eraseCredit.run(tx, { route: sourceRoute, id, account_id: accountId });
+          return noEffect('retained');
+        }
+        if (
+          source.claimed_realm_id ||
+          (source.claimed_at && (source.purpose === 'zone-avatar' || source.purpose === 'zone-header-artwork'))
+        )
+          return noEffect('retained');
+        if (source.claimed_item_id) {
+          const post = await readPost.run(tx, { route: sourceRoute, id: source.claimed_item_id });
+          if (post && post.author_account_id !== accountId) return noEffect('retained');
+          if (post?.availability === 'available' && post.visibility === 'published') return noEffect('retained');
+          if (post?.availability !== 'erased') return noEffect('pending');
+        }
+        if (source.purpose === 'knowledge-image') {
+          const selection = await knowledgeMediaRetentionSelection(tx, sourceRoute, source.container_id);
+          if (selection?.disposition === 'pending') return noEffect('pending');
           if (
             selection?.disposition === 'retained' &&
-            current.knowledge_publication_generation !== null &&
-            current.knowledge_publication_generation === String(selection.lifecycle_generation)
+            source.knowledge_publication_generation !== null &&
+            source.knowledge_publication_generation === String(selection.lifecycle_generation)
           )
-            return noEffect('retained' as const);
-          const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
-          await tx.query(
-            erase.sql,
-            erase.params.map((name) => parameters[name as keyof typeof parameters]),
-          );
-          return noEffect('erased' as const);
-        },
-      );
-      if (decision.value !== 'erased') return decision.value;
-      await purgeObject(deps.pool, deps.storage, id as MediaId);
-      return 'erased';
-    }
-    // A native permanent Realm claim uses the existing retained-upload disposition.
-    // The locator remains available to the ordinary account-erasure proof pass.
-    if (source.claimed_realm_id) return 'retained';
-    if (source.claimed_item_id) {
-      const post = await withConnection(deps.pool, async (client) => {
-        const anchor = await readPartition(client, partitionOf(sourceRoute));
-        if (!anchor || anchor.writeState === 'moved') throw new Error('Content partition is unavailable');
-        return readPost.run(client, { route: sourceRoute, id: source.claimed_item_id! });
-      });
-      if (post?.availability === 'available' && post.visibility === 'published') return 'retained';
-      if (post?.availability !== 'erased') return 'pending';
-    }
-    await runCommand(deps.pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async (tx) => {
-      const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
-      await tx.query(
-        erase.sql,
-        erase.params.map((name) => parameters[name as keyof typeof parameters]),
-      );
-      return noEffect(null);
-    });
-    await purgeObject(deps.pool, deps.storage, id as MediaId);
-    return 'erased';
+            return noEffect('retained');
+        }
+        const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
+        await tx.query(
+          erase.sql,
+          erase.params.map((name) => parameters[name as keyof typeof parameters]),
+        );
+        return noEffect('erased');
+      },
+    );
+    if (decision.value === 'erased') await purgeObject(deps.pool, deps.storage, id as MediaId);
+    return decision.value;
   }
 
   // Worker adapter budget: the same wall-clock source bounds this read's deadline.
@@ -187,17 +164,28 @@ export async function eraseAccountUploadsPage(
 
 /** Event projection keeps account-home ownership seeks independent of source-partition growth. */
 export function createAccountUploadIndexEffect(pool: Pool, storage?: MediaStorage): Effect {
-  const types = ['com.rezics.content.media.reserved.v1', 'com.rezics.content.authored-field.created.v1'];
+  const imported = 'com.rezics.content.media.import-requested.v1';
+  const field = 'com.rezics.content.authored-field.created.v1';
+  const types = ['com.rezics.content.media.reserved.v1', imported, field];
   return {
     name: 'content_account_upload_index',
     types,
     async run(event: CloudEvent) {
       const data = event.data as Record<string, unknown>;
       const id = (data.mediaId ?? data.id) as string;
-      const accountId = (data.actorId ?? data.authorId) as string;
-      route(id);
+      const sourceRoute = route(id);
+      let accountId = (data.actorId ?? data.authorId) as string;
+      if (event.type === imported) {
+        // Import work carries only the ID. Recover the native uploader even if
+        // the reservation committed before its HTTP locator could be written.
+        const source = await runCommand(pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async (tx) =>
+          noEffect(await readMedia.run(tx, { route: sourceRoute, id })),
+        );
+        if (!source.value || source.value.purpose !== 'cover') return;
+        accountId = source.value.uploader_id;
+      }
       const accountRoute = route(accountId);
-      const phase = event.type === types[0] ? 'media' : 'fields';
+      const phase = event.type === field ? 'fields' : 'media';
       const locator = `${phase}:${id}`;
       const result = await runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute) }, async (tx) => {
         if (await lockErasureFence(tx, accountId)) {

@@ -253,7 +253,7 @@ export class MessagingStore {
     if (!existing) throw notFound();
     const member = await this.lockViewer(existing.id);
     await this.writes!.requireAccounts([this.viewer, accountId]);
-    if (member.direct_state==='closed' && !member.accepted) throw conflict();
+    if (member.direct_state === 'closed' && !member.accepted) throw conflict();
     const initial = await this.replay(member, input.clientMessageId, body);
     return { entry: await this.detail(existing.id), initialMessageId: initial?.id ?? null };
   }

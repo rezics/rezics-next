@@ -211,7 +211,9 @@ test('permanent opening erasure clears authored poll data and preserves subtract
   await erase(thread.firstPost.id, beforeClose);
   await transaction(async (client) => {
     await client.query('UPDATE content.post SET purge_started_at=$3 WHERE route=$1 AND post_id=$2', [
-      route, thread.firstPost.id, scheduledClose,
+      route,
+      thread.firstPost.id,
+      scheduledClose,
     ]);
   });
   expect(await readCommunityPoll(pool, route, id, voter)).toBeNull();

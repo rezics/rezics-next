@@ -56,7 +56,22 @@ test('write rate contract supports atomic multi-command spend without per-comman
 
 test('missing rate implementation fails closed', async () => {
   const limiter: WriteRateLimiter = createWriteRateLimiter();
-  const families = ['write', 'upload', 'video_part', 'report', 'correspondence', 'search', 'provider', 'address'] as const;
+  const families = [
+    'write',
+    'upload',
+    'video_part',
+    'video_upload',
+    'music_upload',
+    'music_part',
+    'drive_upload',
+    'drive_part',
+    'save_part',
+    'report',
+    'correspondence',
+    'search',
+    'provider',
+    'address',
+  ] as const;
   expectTypeOf<WriteRateFamily>().toEqualTypeOf<(typeof families)[number]>();
   for (const family of families) {
     for (const units of [undefined, 1, 100]) {

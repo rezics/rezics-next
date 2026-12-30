@@ -3325,12 +3325,12 @@ SET default_table_access_method = heap;
 --
 
 CREATE TABLE library.bangumi_upload (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     upload_id uuid NOT NULL,
     cancelled boolean DEFAULT false NOT NULL,
     expires_at timestamp with time zone DEFAULT (clock_timestamp() + '7 days'::interval) NOT NULL,
-    recovery_until timestamp with time zone,
     CONSTRAINT bangumi_upload_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -4798,7 +4798,7 @@ CREATE TABLE library.copy_archive_upload (
     holding_count integer NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     cancelled boolean DEFAULT false NOT NULL,
-    removing boolean DEFAULT false NOT NULL,
+    deleted_at timestamp with time zone,
     progress_count integer DEFAULT 0 NOT NULL,
     review_count integer DEFAULT 0 NOT NULL,
     review_bytes integer DEFAULT 0 NOT NULL,
@@ -6442,6 +6442,7 @@ CREATE TABLE library.library_archive_merge_upload (
     created_at timestamp with time zone NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     cancelled_at timestamp with time zone,
+    deleted_at timestamp with time zone,
     CONSTRAINT library_archive_merge_upload_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT library_archive_merge_upload_coverage_check CHECK ((octet_length((coverage)::text) <= 8192)),
     CONSTRAINT library_archive_merge_upload_id_route_check CHECK ((route = ((get_byte(uuid_send(upload_id), 10) * 256) + get_byte(uuid_send(upload_id), 11)))),
@@ -6476,6 +6477,7 @@ CREATE TABLE library.library_export (
 --
 
 CREATE TABLE library.list_import_anilist (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     import_id uuid NOT NULL,
@@ -6514,6 +6516,7 @@ END) STORED,
 --
 
 CREATE TABLE library.list_import_mal (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     id uuid NOT NULL,
@@ -8529,6 +8532,7 @@ COMMENT ON TABLE library.type_preparation_slot IS 'Active owner binding slot. Di
 --
 
 CREATE TABLE library.vndb_import (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     upload_id uuid NOT NULL,
@@ -8596,6 +8600,77 @@ CREATE TABLE library.vndb_label_adoption_item (
     CONSTRAINT vndb_label_adoption_item_result_check CHECK (((result IS NULL) OR (octet_length((result)::text) <= 1024))),
     CONSTRAINT vndb_label_adoption_item_status_check CHECK ((status = ANY (ARRAY['ready'::text, 'applied'::text, 'already_present'::text, 'stale'::text, 'unsupported'::text, 'refused'::text])))
 );
+
+
+--
+-- Name: working_anilist; Type: VIEW; Schema: library; Owner: -
+--
+
+CREATE VIEW library.working_anilist AS
+ SELECT deletion_id,
+    route,
+    account_id,
+    import_id,
+    ordinal,
+    payload,
+    export_source,
+    export_score_format,
+    export_cancelled,
+    export_count
+   FROM library.list_import_anilist a
+  WHERE ((deletion_id IS NULL) AND ((ordinal = '-1'::integer) OR (EXISTS ( SELECT 1
+           FROM library.list_import_anilist h
+          WHERE ((h.route = a.route) AND (h.account_id = a.account_id) AND (h.import_id = a.import_id) AND (h.ordinal = '-1'::integer) AND (h.deletion_id IS NULL))))));
+
+
+--
+-- Name: working_bangumi; Type: VIEW; Schema: library; Owner: -
+--
+
+CREATE VIEW library.working_bangumi AS
+ SELECT deletion_id,
+    route,
+    account_id,
+    upload_id,
+    cancelled,
+    expires_at,
+    (expires_at + '24:00:00'::interval) AS recovery_until
+   FROM library.bangumi_upload u
+  WHERE ((deletion_id IS NULL) AND ((expires_at + '24:00:00'::interval) > clock_timestamp()));
+
+
+--
+-- Name: working_mal; Type: VIEW; Schema: library; Owner: -
+--
+
+CREATE VIEW library.working_mal AS
+ SELECT deletion_id,
+    route,
+    account_id,
+    id,
+    document,
+    expires_at,
+    export_cancelled
+   FROM library.list_import_mal
+  WHERE ((deletion_id IS NULL) AND (expires_at > clock_timestamp()));
+
+
+--
+-- Name: working_vndb; Type: VIEW; Schema: library; Owner: -
+--
+
+CREATE VIEW library.working_vndb AS
+ SELECT deletion_id,
+    route,
+    account_id,
+    upload_id,
+    state,
+    expires_at,
+    xml,
+    rows,
+    decisions
+   FROM library.vndb_import
+  WHERE ((deletion_id IS NULL) AND ((expires_at + '24:00:00'::interval) > clock_timestamp()));
 
 
 --
@@ -9234,15 +9309,7 @@ ALTER TABLE ONLY library.copy_archive_row
 --
 
 ALTER TABLE ONLY library.copy_archive_upload
-    ADD CONSTRAINT copy_archive_upload_pkey PRIMARY KEY (route, account_id);
-
-
---
--- Name: copy_archive_upload copy_archive_upload_route_account_id_upload_id_key; Type: CONSTRAINT; Schema: library; Owner: -
---
-
-ALTER TABLE ONLY library.copy_archive_upload
-    ADD CONSTRAINT copy_archive_upload_route_account_id_upload_id_key UNIQUE (route, account_id, upload_id);
+    ADD CONSTRAINT copy_archive_upload_pkey PRIMARY KEY (route, account_id, upload_id);
 
 
 --
@@ -9826,15 +9893,7 @@ ALTER TABLE ONLY library.library_archive_merge_item
 --
 
 ALTER TABLE ONLY library.library_archive_merge_upload
-    ADD CONSTRAINT library_archive_merge_upload_pkey PRIMARY KEY (route, account_id);
-
-
---
--- Name: library_archive_merge_upload library_archive_merge_upload_route_account_id_upload_id_key; Type: CONSTRAINT; Schema: library; Owner: -
---
-
-ALTER TABLE ONLY library.library_archive_merge_upload
-    ADD CONSTRAINT library_archive_merge_upload_route_account_id_upload_id_key UNIQUE (route, account_id, upload_id);
+    ADD CONSTRAINT library_archive_merge_upload_pkey PRIMARY KEY (route, account_id, upload_id);
 
 
 --
@@ -10758,17 +10817,10 @@ ALTER TABLE ONLY library.yearly_completion_goal
 
 
 --
--- Name: bangumi_upload_expiry; Type: INDEX; Schema: library; Owner: -
+-- Name: bangumi_upload_owner_active; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX bangumi_upload_expiry ON library.bangumi_upload USING btree (expires_at, route, account_id, upload_id) WHERE (recovery_until IS NULL);
-
-
---
--- Name: bangumi_upload_recovery_expiry; Type: INDEX; Schema: library; Owner: -
---
-
-CREATE INDEX bangumi_upload_recovery_expiry ON library.bangumi_upload USING btree (recovery_until, route, account_id, upload_id) WHERE (recovery_until IS NOT NULL);
+CREATE INDEX bangumi_upload_owner_active ON library.bangumi_upload USING btree (route, account_id, expires_at) WHERE (deletion_id IS NULL);
 
 
 --
@@ -10901,7 +10953,7 @@ CREATE INDEX collection_archive_recovery_occurrence_page ON library.collection_a
 -- Name: collection_archive_recovery_owner_expiry; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX collection_archive_recovery_owner_expiry ON library.collection_archive_recovery USING btree (route, account_id, expires_at, upload_id);
+CREATE INDEX collection_archive_recovery_owner_expiry ON library.collection_archive_recovery USING btree (route, account_id, expires_at, upload_id) WHERE (state <> 'expired'::text);
 
 
 --
@@ -11395,10 +11447,10 @@ CREATE INDEX copy_archive_row_unit_lookup ON library.copy_archive_row USING btre
 
 
 --
--- Name: copy_archive_upload_expiry; Type: INDEX; Schema: library; Owner: -
+-- Name: copy_archive_upload_active; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX copy_archive_upload_expiry ON library.copy_archive_upload USING btree (expires_at, route, account_id);
+CREATE UNIQUE INDEX copy_archive_upload_active ON library.copy_archive_upload USING btree (route, account_id) WHERE (deleted_at IS NULL);
 
 
 --
@@ -12046,17 +12098,17 @@ CREATE INDEX library_archive_merge_item_source_label ON library.library_archive_
 
 
 --
--- Name: library_archive_merge_upload_expiry; Type: INDEX; Schema: library; Owner: -
+-- Name: library_archive_merge_upload_active; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX library_archive_merge_upload_expiry ON library.library_archive_merge_upload USING btree (expires_at, route, account_id);
+CREATE UNIQUE INDEX library_archive_merge_upload_active ON library.library_archive_merge_upload USING btree (route, account_id) WHERE (deleted_at IS NULL);
 
 
 --
 -- Name: library_export_anilist_header; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX library_export_anilist_header ON library.list_import_anilist USING btree (route, account_id, import_id) WHERE (ordinal = '-1'::integer);
+CREATE INDEX library_export_anilist_header ON library.list_import_anilist USING btree (route, account_id, import_id) WHERE ((ordinal = '-1'::integer) AND (deletion_id IS NULL));
 
 
 --
@@ -12084,7 +12136,7 @@ CREATE INDEX library_export_journal_seek ON library.progress_session USING btree
 -- Name: library_export_mal_expiry; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX library_export_mal_expiry ON library.list_import_mal USING btree (route, account_id, expires_at);
+CREATE INDEX library_export_mal_expiry ON library.list_import_mal USING btree (route, account_id, expires_at) WHERE (deletion_id IS NULL);
 
 
 --
@@ -12098,7 +12150,7 @@ CREATE INDEX library_export_unit_seek ON library.progress_unit USING btree (rout
 -- Name: library_export_vndb_expiry; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX library_export_vndb_expiry ON library.vndb_import USING btree (route, account_id, expires_at);
+CREATE INDEX library_export_vndb_expiry ON library.vndb_import USING btree (route, account_id, expires_at) WHERE (deletion_id IS NULL);
 
 
 --

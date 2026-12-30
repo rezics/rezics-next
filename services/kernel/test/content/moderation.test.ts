@@ -380,10 +380,10 @@ test('withdrawal fences even a previously queued prefix purge without reopening 
   expect(await createErasureJob(f.pool, storage).purgeObject(mediaId)).toMatchObject({ outcome: 'fenced' });
   expect(objects.size).toBe(3);
   const committed = await effects();
-  await f.reader.query(`DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='media:delete'`, [
-    routeOf(mediaId),
-    mediaId,
-  ]);
+  await f.reader.query(
+    `DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='media:delete'`,
+    [routeOf(mediaId), mediaId],
+  );
   await expect(eraseStandaloneMedia(deps(), actor, input, context(key))).rejects.toThrow();
   expect(await effects()).toEqual(committed);
   for (const [state, pending] of [
@@ -399,7 +399,9 @@ test('withdrawal fences even a previously queued prefix purge without reopening 
       expect(await effects()).toEqual(before);
       expect((await stored('media', id)).collection_pending).toBe(true);
     } else {
-      await expect(eraseStandaloneMedia(deps(), actor, { mediaId: id, reason: 'Already rejected' }, context())).rejects.toThrow();
+      await expect(
+        eraseStandaloneMedia(deps(), actor, { mediaId: id, reason: 'Already rejected' }, context()),
+      ).rejects.toThrow();
       expect(await stored('media', id)).toMatchObject({ erased: false, state: 'rejected', decision: 'unsafe' });
     }
   }

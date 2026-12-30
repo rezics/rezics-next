@@ -1,3 +1,5 @@
+import { registerTrash, type TrashItem } from '../command/trash.ts';
+import { restoreSavedDiscussion, withdrawSavedDiscussion } from './discussion-retention.ts';
 import { randomUUID } from 'node:crypto';
 import { noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -182,7 +184,7 @@ export async function listThreadFrontiers(
     snapshot(deps, owner.id, { deadline }, async (client) => {
       const result = await client.query<ReadingRow>(
         `SELECT thread_id, post_id, include_post, version FROM content.thread_read_frontier
-        WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid
+        WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid AND deletion_id IS NULL
         ORDER BY thread_id LIMIT $4`,
         [owner.route, owner.id, after, FRONTIER_PAGE_SIZE + 1],
       );
@@ -223,7 +225,7 @@ export async function readThreadFrontier(deps: WatchDependencies, actor: Actor, 
   const select = () =>
     snapshot(deps, owner.id, context, async (client) => {
       const result = await client.query<Row>(
-        'SELECT post_id, include_post, version FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2 AND thread_id=$3',
+        'SELECT post_id, include_post, version FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND deletion_id IS NULL',
         [owner.route, owner.id, threadId],
       );
       return result.rows[0];
@@ -248,6 +250,7 @@ export async function setThreadFrontier(
   threadId: string,
   { expectedVersion, mark }: Change,
   context: RequestContext,
+  retained?: TrashItem,
 ) {
   const owner = watchOwner(actor);
   const route = routeOf(threadId);
@@ -274,14 +277,20 @@ export async function setThreadFrontier(
       deadline: context.deadline,
       clock: deps.clock,
       authorization,
-      receipt: watchReceipt(actor, kind, context.idempotencyKey, [threadId, expectedVersion, mark?.postId, mark?.edge]),
+      receipt: watchReceipt(actor, kind, context.idempotencyKey, [
+        threadId,
+        expectedVersion,
+        mark?.postId,
+        mark?.edge,
+        retained?.deletionId,
+      ]),
     },
     async (tx) => {
       // The account fence also serializes two first writes where no frontier row exists yet.
       if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
       const key = [owner.route, owner.id, threadId];
       const result = await tx.query<Row>(
-        'SELECT post_id, include_post, version FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2 AND thread_id=$3 FOR UPDATE',
+        'SELECT post_id, include_post, version FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND deletion_id IS NULL FOR UPDATE',
         key,
       );
       const previous = result.rows[0];
@@ -290,16 +299,21 @@ export async function setThreadFrontier(
       const changed = mark ? previous?.post_id !== mark.postId || previous.include_post !== include : !!previous;
       await declareWatchHistory(tx, kind, owner, changed);
       if (!changed) return noEffect(null);
-      if (!mark) {
-        await tx.query(
-          'DELETE FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2 AND thread_id=$3',
-          key,
-        );
+      if (retained) {
+        await restoreSavedDiscussion(tx, retained);
+      } else if (!mark) {
+        const item = await registerTrash(tx, {
+          route: owner.route,
+          ownerId: owner.id,
+          kind: 'thread_frontier',
+          id: previous!.version,
+        });
+        await withdrawSavedDiscussion(tx, item);
       } else {
         await tx.query(
           `INSERT INTO content.thread_read_frontier (route, account_id, thread_id, post_id, include_post, version)
            VALUES ($1,$2,$3,$4,$5,$6)
-           ON CONFLICT (route, account_id, thread_id) DO UPDATE
+           ON CONFLICT (route, account_id, thread_id) WHERE deletion_id IS NULL DO UPDATE
              SET post_id=EXCLUDED.post_id, include_post=EXCLUDED.include_post, version=EXCLUDED.version`,
           [...key, mark.postId, include, randomUUID()],
         );

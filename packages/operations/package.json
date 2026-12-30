@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./music": "./src/music.ts",
+    "./drive": "./src/drive.ts",
     "./protocol": "./src/protocol.ts",
     "./inference": "./src/inference.ts",
     "./subject-choice": "./src/subject-choice.ts",

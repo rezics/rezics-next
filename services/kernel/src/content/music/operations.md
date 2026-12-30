@@ -60,9 +60,20 @@ protected read. Music responses use `private, no-store`.
   RIFF chunks or every MPEG frame and hashes the entire stream. Independent review covers decoded
   playback and the accuracy of the supplied credits.
 - Split into consecutive 384 KiB chunks starting at zero, ending with the exact remainder. Send
-  canonical base64. A chunk acknowledgment gives the next index. To resume, list `mine`, match ID
+  canonical base64. Creation spends one `music_upload` unit and each part spends one `music_part` unit.
+  A chunk acknowledgment gives the next index. To resume, list `mine`, match ID
   and digest, and restart at that boundary using the original file. Withdraw a mismatched upload.
-  A single account can retain up to 128 uploading, pending or published files.
+  An incomplete upload moves to Trash after seven days. Restoring it reopens the
+  same transfer with seven days to finish. The default `music` policy enforces 128 files on the
+  hosting account. Reserve one slot and the declared length on creation, settle it to owned bytes
+  when verification admits the file for review and release it on rejection, withdrawal or expiry.
+  Physical storage remains accounted for. Restoration checks current quota before resuming. Observing
+  or warning preserves the same measurements. A delegated principal receives contribution credit.
+  Referencing an existing file never charges the player or the catalogue editor.
+- The [private object store](../../../docs/content.md#private-file-objects) holds immutable chunks.
+  Verification reads eight at a time, outside metadata transactions, and checks each digest before
+  inspecting the audio. Protected reads recheck visibility after retrieval. Each successful preview
+  or playback part contributes its encoded audio length to admitted download traffic.
 - Page through up to 20 entries. Echo `next` in `cursor` while it exists, even on an empty page.
   The cursor is bound to the caller, queue and partition generation for 15 minutes. Restart the
   queue on an invalid or stale cursor. Resolve at most 20 IDs in total. Match entries by identity.
@@ -70,6 +81,5 @@ protected read. Music responses use `private, no-store`.
   again before playback or export. Use the public attribution, provenance, license and stable
   identities in exports. Withdrawal closes all audio reads. A restored publication goes back to
   independent review before it can play again. Clearing or expiring Trash retains the audio and
-  its evidence. Already delivered copies
-  remain outside server custody. [Account erasure](../erasure-contract.md#video-phase) purges
+  its evidence. Already delivered copies remain outside server custody. [Account erasure](../erasure-contract.md#video-phase) purges
   owner files and scrubs reviewer links in bounded pages.

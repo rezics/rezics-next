@@ -3,10 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { PoolClient } from 'pg';
 import type { AccountActor } from '../../src/request/access.ts';
 import { cutoverEntryIncarnationsPage } from '../../src/library/entry-incarnation-cutover.ts';
-import {
-  libraryWorkModule,
-  ENTRY_INCARNATION_CUTOVER_SCHEDULE,
-} from '../../src/library/work-module.ts';
+import { libraryWorkModule, ENTRY_INCARNATION_CUTOVER_SCHEDULE } from '../../src/library/work-module.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import { accountToken } from '../support/admitted-access.ts';

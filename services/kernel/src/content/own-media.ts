@@ -37,6 +37,7 @@ type MediaRow = Readonly<{
   claimed_at: string | null;
   erased: boolean;
   collection_pending: boolean;
+  former_uploader: boolean;
   taken_down: boolean;
   claimed_realm_id: string | null;
   container_kind: 'thread' | 'post' | 'realm' | 'account' | null;
@@ -285,7 +286,9 @@ function baseCandidate(
     actions: {
       read,
       remove:
-        authorized.remove && (isAvailable || (live && state === 'uploaded')) ? { operationId: 'media.delete' } : null,
+        authorized.remove && !row.former_uploader && (isAvailable || (live && state === 'uploaded'))
+          ? { operationId: 'media.delete' }
+          : null,
       resume: canResume
         ? {
             operationId: 'media.read_reservation',

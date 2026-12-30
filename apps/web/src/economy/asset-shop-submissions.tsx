@@ -1,3 +1,4 @@
+import { ActionDisclosure } from '@rezics/ui/action-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
 import type { ShopSubmission } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -261,6 +262,7 @@ export function ShopSubmissions({
         expectedFeeBps: feeBps,
       });
       setDraft(undefined);
+      setComposing(false);
       setFormRevision((current) => current + 1);
       for (const [index, pin] of proposal.files.entries()) {
         row = await uploadAsset(row, pin, review.selected[index]!, send, signal, progress);
@@ -297,44 +299,41 @@ export function ShopSubmissions({
       </div>
       <div className="space-y-4" inert={busy}>
         {admission.sales && admission.publish && (
-          <details
-            key={formRevision}
-            className="space-y-3"
-            onToggle={(event) => setComposing(event.currentTarget.open)}
-          >
-            <summary className="cursor-pointer font-medium">{m.creator_new_offer()}</summary>
-            <div hidden={!!draft}>
-              {currency ? (
-                <ProposalForm
-                  key={JSON.stringify([subject, currency.assetId])}
-                  AccountPicker={AccountPicker}
-                  subject={subject}
-                  review={start}
-                  currency={currency}
-                  locale={locale}
-                />
-              ) : sales.isPending ? (
-                m.economy_loading()
-              ) : (
-                <EconomyNotice kind="unavailable" retry={() => void sales.refetch()} />
+          <ActionDisclosure label={m.creator_new_offer()} key={formRevision} onOpenChange={setComposing}>
+            <div className="space-y-3">
+              <div hidden={!!draft}>
+                {currency ? (
+                  <ProposalForm
+                    key={JSON.stringify([subject, currency.assetId])}
+                    AccountPicker={AccountPicker}
+                    subject={subject}
+                    review={start}
+                    currency={currency}
+                    locale={locale}
+                  />
+                ) : sales.isPending ? (
+                  m.economy_loading()
+                ) : (
+                  <EconomyNotice kind="unavailable" retry={() => void sales.refetch()} />
+                )}
+              </div>
+              {draft && (
+                <div className="space-y-3">
+                  <SaleTerms value={draft} locale={locale} subject={subject} scale={draft.scale} />
+                  <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: draft.assetId })}</p>
+                  <p className="text-sm">{m.economy_shop_submit_terms()}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" className="ui-control-sm" onClick={() => submit(draft)}>
+                      {m.economy_shop_send_files()}
+                    </Button>
+                    <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setDraft(undefined)}>
+                      {m.economy_back()}
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
-            {draft && (
-              <div className="space-y-3">
-                <SaleTerms value={draft} locale={locale} subject={subject} scale={draft.scale} />
-                <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: draft.assetId })}</p>
-                <p className="text-sm">{m.economy_shop_submit_terms()}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" className="ui-control-sm" onClick={() => submit(draft)}>
-                    {m.economy_shop_send_files()}
-                  </Button>
-                  <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setDraft(undefined)}>
-                    {m.economy_back()}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </details>
+          </ActionDisclosure>
         )}
         {!pinned.length && !page.submissions.length && <p>{m.economy_shop_no_submissions()}</p>}
         <ul className="divide-y">

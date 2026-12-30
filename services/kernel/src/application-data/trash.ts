@@ -1,5 +1,6 @@
+import { WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import { shareAccount } from '../access/account-share.ts';
-import { admitGroup, PlatformClosedError } from '../access/gates/admission.ts';
+import { admitGroup } from '../access/gates/admission.ts';
 import { principalCommandIdentity, runCommand } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { consumeTrash, type TrashAdapter, type TrashContext, type TrashItem } from '../command/trash.ts';
@@ -35,7 +36,16 @@ async function target(item: TrashItem, ctx: TrashContext, mode: 'read' | 'write'
   const { route, ownerId: id, parentId: app, deletionId: episode } = item;
   if (!app || routeOf(id) !== route || ctx.actor.accountId !== id || ctx.actor.requestedBy !== null) throw denied();
   const product = productFor(app);
-  if (!product || ctx.actor.clientId !== product.clientId || !ctx.actor.scopes.includes(product[mode])) throw denied();
+  // A named Launcher device cannot request account:update. The direct Website
+  // owner can return its sealed snapshot without reading any Launcher data.
+  const websiteLauncher = product === launcherAccess && ctx.actor.clientId === WEBSITE_CLIENT_ID;
+  if (
+    !product ||
+    (!websiteLauncher && ctx.actor.clientId !== product.clientId) ||
+    !ctx.actor.scopes.includes(product[mode]) ||
+    (websiteLauncher && mode === 'write' && !ctx.actor.scopes.includes('account:update'))
+  )
+    throw denied();
   const action = product[mode];
   const group = product === gamebookAccess ? 'reading_progress' : 'application_data';
   await admitGroup({ ...ctx, access: () => ctx.access, group, clientAction: action });
@@ -45,20 +55,21 @@ async function target(item: TrashItem, ctx: TrashContext, mode: 'read' | 'write'
 export const applicationDataTrash: readonly TrashAdapter[] = [
   {
     kinds: ['gamebook_save', 'application_record', 'application_area'],
-    async preview(tx, item, ctx) {
-      try {
-        const { owner, action, params } = await target(item, ctx, 'read');
-        const check = await accessCheck(ctx.access, ctx.actor, action, owner, ctx);
+    async preparePreview(item, ctx) {
+      const { owner, action } = await target(item, ctx, 'read');
+      const check = await accessCheck(ctx.access, ctx.actor, action, owner, ctx);
+      return async (tx) => {
         const client = await partitionReadClient(tx, partitionOf(owner.route));
-        if (!(await check(client))) return null;
-        const row = await nativeSourceQuery(client, summary, params);
-        if (!row) return null;
-        return item.kind === 'application_area' ? { title: params.app } : { title: row.record_id, text: params.app };
-      } catch (error) {
-        if (error instanceof PlatformClosedError || (error instanceof ProblemError && error.code === 'forbidden'))
-          return null;
-        throw error;
-      }
+        if (!(await check(client))) throw denied();
+      };
+    },
+    async preview(tx, item, ctx) {
+      const { route, ownerId: owner, parentId: app, deletionId: episode } = item;
+      if (!app) return null;
+      const row = await nativeSourceQuery(tx, summary, { route, owner, app, episode });
+      if (!row) return null;
+      if (app === 'launcher' && ctx.actor.clientId === WEBSITE_CLIENT_ID) return { title: 'Launcher' };
+      return item.kind === 'application_area' ? { title: app } : { title: row.record_id, text: app };
     },
     async restoreNative(item, ctx) {
       const { owner, action, params } = await target(item, ctx, 'write');

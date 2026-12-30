@@ -67,12 +67,10 @@ Native assignment admission retains the 32-effective-assignment bound, same-row 
 and one deleted-parent reclamation at the parent's original deletion/deadline. No owner catalogue or History scan
 resolves an ID or name. Current native receipts, events, History and source fences supply their ordinary semantics.
 
-Request abort/deadline stops new items and returns exact completed outcomes and remaining indices. Source cancellation
-clears label review state and stops new effects; source deletion cascades the retained row. Both preserve accepted
-native labels and assignments. The scheduled seven-day source expiry and the terminal account graph's existing
-`bangumi_upload` phase remove the same rows in bounded windows; expiry removes at most 99 rows and one upload root,
-while terminal pages remove at most 100 keys. This clears label review, outcomes and temporary adoption state without
-deleting accepted native labels or assignments. Expiry is absolute during tag reads, review and fresh native admission.
+Request abort or deadline stops new items and returns exact completed outcomes and remaining indices.
+Cancellation stops new effects. Withdrawal hides the source, label review and outcomes while preserving
+accepted native labels and assignments. Expiry blocks tag reads, reviews and fresh native admission.
+Only the terminal account graph removes these records in its `bangumi_upload` phase, up to 100 keys per page.
 Full caller growth execution remains an integration responsibility.
 
 Comments, notes, source privacy, timestamps, progress counts, scores, state and unknown provider fields are excluded
@@ -114,9 +112,8 @@ Each assignment materializes <=32
 reservations and <=33 sorted parent locks, returns effective duplicates before capacity refusal, and may reclaim
 one reservation only when the current parent is deleted; missing/deleted targets fail instead of allocating a slot.
 Native receipt replay and source serialization remain inside the same caller cost. Failed native preparation cannot
-be counted as a measurement. Expiry adds one due-index keyset lookup per upload, at most two current-owner-fenced
-cleanup commands for the 100-row maximum, and exact receipts for command restart. A terminal owner is drained by the
-existing graph phase under its tombstone fence.
+be counted as a measurement. Expiry checks the source header on access. The existing graph phase drains a
+terminal owner under its tombstone fence.
 
 Focused native scenarios are `services/kernel/test/library/list-import-bangumi-labels.test.ts`; existing state scenarios
 are unchanged. Integration owns frozen acceptance, first/deep/final pages and native64/512/4096 whole-caller statements,

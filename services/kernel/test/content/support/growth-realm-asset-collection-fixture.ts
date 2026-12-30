@@ -95,7 +95,6 @@ export async function createRealmAssetHome(system: ContentSystem): Promise<Realm
     'POST',
     '/v1/realms',
     {
-
       title: `Realm asset collection ${suffix}`,
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
@@ -121,7 +120,7 @@ export async function createRealmAsset(
   home: RealmAssetHome,
   purpose: RealmAsset['purpose'],
   label: string,
-  complete=true,
+  complete = true,
 ): Promise<RealmAsset> {
   const bytes = await sharp({
     create: { width: 64, height: 48, channels: 3, background: { r: 61, g: 138, b: 47 } },
@@ -145,7 +144,15 @@ export async function createRealmAsset(
   if (routeOf(mediaId) !== home.route) throw new Error('Native Realm asset escaped its home route');
 
   await store.putOriginal(mediaId, bytes);
-  if (!complete) return {id:mediaId,purpose,reservationKey,sourceBytes:bytes,sourceDigest,image:{mediaId,state:'reserved',variants:[]}};
+  if (!complete)
+    return {
+      id: mediaId,
+      purpose,
+      reservationKey,
+      sourceBytes: bytes,
+      sourceDigest,
+      image: { mediaId, state: 'reserved', variants: [] },
+    };
   const completion = await nativeContentRequest(
     system,
     system.actors.worker,
@@ -319,7 +326,6 @@ export async function seedRetainedClaimHistory(
       const reservationRequestId = `${options.prefix}:history:${ordinal}:${crypto.randomUUID()}`;
       const digest = createHash('sha256').update(`${reservationRequestId}:source`).digest('hex');
       return {
-
         'community.realm': [
           {
             route: options.route,

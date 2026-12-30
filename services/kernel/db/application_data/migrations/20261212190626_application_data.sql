@@ -25,6 +25,9 @@ CREATE TABLE application_data.record (
     CHECK ((value IS NULL AND bytes = 0) OR (value IS NOT NULL AND jsonb_typeof(value) = 'object' AND bytes > 0)),
     row_id uuid DEFAULT gen_random_uuid() NOT NULL,
     deletion_id uuid,
+    -- Distinguish a new tombstone after a namespace reset from the exact
+    -- absence that replaced an archived value at the same revision.
+    tombstone_id uuid CHECK (tombstone_id IS NULL OR value IS NULL),
     -- Terminal account closure cascades through bounded active namespaces only.
     -- Retained generations are drained by key in the terminal participant.
     active_app text COLLATE "C" GENERATED ALWAYS AS (CASE WHEN deletion_id IS NULL THEN app END) STORED,

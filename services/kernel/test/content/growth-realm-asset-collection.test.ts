@@ -239,7 +239,8 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
           runtime!,
           home!,
           'realm-icon',
-          `${axis}-${scale}-${repetition}-icon-${serial++}`,false,
+          `${axis}-${scale}-${repetition}-icon-${serial++}`,
+          false,
         ),
         await createRealmAsset(
           system!,
@@ -247,7 +248,8 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
           runtime!,
           home!,
           'realm-banner',
-          `${axis}-${scale}-${repetition}-banner-${serial++}`,false,
+          `${axis}-${scale}-${repetition}-banner-${serial++}`,
+          false,
         ),
       ] as const;
       expect(targets.map(({ purpose }) => purpose).sort()).toEqual(['realm-banner', 'realm-icon']);

@@ -287,8 +287,18 @@ test('replacement, cancellation, expiry and removal win against a delayed review
         await expect(service.apply(actor, f.id, f.review.confirmation!)).rejects.toMatchObject({ code: 'conflict' });
       } else if (boundary === 'cancelled') await service.cancel(actor, f.id);
       else if (boundary === 'expired') {
+        const before = await persisted(f.id);
         now += 86_400_001;
-        expect((await service.status(actor, f.id)).state).toBe('expired');
+        expect(await service.status(actor, f.id)).toMatchObject({
+          state: 'expired',
+          manifest: null,
+          confirmation: null,
+        });
+        await expect(service.review(actor, f.id, f.original, f.key)).rejects.toMatchObject({ code: 'not_found' });
+        const after = await persisted(f.id);
+        expect(after.records).toEqual(before.records);
+        expect(after.root[0].review_snapshot).toEqual(before.root[0].review_snapshot);
+        expect(after.root[0].manifest).toEqual(before.root[0].manifest);
       } else
         await db.admin.query('DELETE FROM library.collection_archive_recovery WHERE account_id=$1 AND upload_id=$2', [
           owner,

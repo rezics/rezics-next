@@ -177,6 +177,19 @@ test('the declared kind controls admission, and clear and export act on one appl
   expect(snapshot.rows).toEqual([{ value: record.value }]);
   expect(remaining.rows).toEqual([{ app: 'game_saves', value: game.value }]);
   expect(await readGameSave(web, id, game.gameKey)).toEqual({ ...receipt, value: game.value, writable: true });
+  await installIdentityGrants(pool, id, id, ['account:read', 'account:update']);
+  const account = await website(id, 'account:read account:update app_data:read app_data:write');
+  const trash = account.accounts({ accountId: id }).trash;
+  const ticket = (await trash.get({ query: {} })).data?.items[0]?.ticket;
+  if (!ticket) throw new Error('Missing Launcher snapshot');
+  expect((await trash({ ticket }).get()).data).toEqual({ title: 'Launcher' });
+  await expect(readApplicationData(account, id, settings)).rejects.toMatchObject({ status: 403 });
+  expect(
+    (await trash({ ticket }).restore.post(undefined, { headers: { 'idempotency-key': JSON.stringify(uuid()) } }))
+      .status,
+  ).toBe(200);
+  await expect(readApplicationData(account, id, settings)).rejects.toMatchObject({ status: 403 });
+  expect((await readApplicationData(client, id, settings)).value).toEqual(record.value);
 });
 
 test('pages advance numerically from single to double digits without skipping changes', async () => {

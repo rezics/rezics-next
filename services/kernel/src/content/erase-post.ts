@@ -667,7 +667,7 @@ export async function erasePostLogicalPageAsInitiator(
         // Repeated selections never reopen an earlier deletion or reset its deadline.
         const movedPosts = changed.length;
         const events: CommandEvent[] = changed.map((row) => {
-          if (row.securityRevision === null) throw new Error('Erased post has no security revision');
+          if (row.postId === null || row.securityRevision === null) throw new Error('Missing post withdrawal identity');
           return {
             type: 'com.rezics.content.post.erased.v1',
             subject: row.postId,

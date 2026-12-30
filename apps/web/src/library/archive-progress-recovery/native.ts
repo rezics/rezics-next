@@ -77,7 +77,7 @@ export function progressRecoveryNative(client: KernelClient, authorization: stri
       return receive(() => root(id).$cancel.post(undefined, options()));
     },
     remove(id: string) {
-      return receive(() => root(id).delete(undefined, options()));
+      return receive(() => root(id).trash.post(undefined, options()));
     },
     subject(subjectId: string) {
       return receive(() =>

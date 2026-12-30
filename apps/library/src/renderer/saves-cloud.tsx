@@ -18,7 +18,7 @@ import {
 } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
-import { formatSize, RestoreReview, saveFolderNames, SnapshotDetails } from './saves';
+import { formatSaveUsage, formatSize, RestoreReview, saveFolderNames, SnapshotDetails } from './saves';
 
 function details(save: StoredSave) {
   const scope = save.worldId
@@ -283,10 +283,8 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
         <>
           <div className="section-heading">
             <div>
-              <h3>Private storage</h3>
-              <p className="muted">
-                {formatSize(data.usedBytes)} of {formatSize(data.quotaBytes)} across this account
-              </p>
+              <h3>Account save storage</h3>
+              <p className="muted">{formatSaveUsage(data)}</p>
             </div>
             <Button variant="ghost" disabled={disabled} onClick={inventory.reload}>
               Refresh
@@ -316,7 +314,10 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
               )}
             </div>
           )}
-          <p>Every generation stays until deleted. Review the same backup to resume an interrupted transfer.</p>
+          <p>
+            Completed backups stay until deleted. To resume an upload, review the same backup within seven days of
+            starting it.
+          </p>
           {data.remote.length === 0 && <p className="muted">No cloud backups for this profile yet.</p>}
           {data.remote.some((s) => s.diverged) && (
             <p role="status">
@@ -331,11 +332,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                   <div className="section-heading">
                     <div className="row-text wrap-anywhere">
                       <strong>#{save.generation}</strong> {save.diverged && <Badge variant="secondary">Variant</Badge>}
-                      {save.state !== 'complete' && (
-                        <Badge variant="secondary">
-                          Partial upload
-                        </Badge>
-                      )}
+                      {save.state !== 'complete' && <Badge variant="secondary">Partial upload</Badge>}
                       <MetaLine className="muted" items={[...details(save), parent && 'From #' + parent.generation]} />
                     </div>
                     <div className="actions">

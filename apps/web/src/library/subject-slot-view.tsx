@@ -1,3 +1,4 @@
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useReadingAction } from './activity/reading-finish/action';
 import { bookReading } from './activity/reading-finish/target';
 import { EditionReadRetry, EditionReceipt } from './subject-entry-state-review/edition-result';
@@ -118,7 +119,6 @@ import { assetShelfHref, isAssetShelf } from './asset-shelf';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import {
   BookOpen,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Folders,
@@ -2740,8 +2740,7 @@ function SubjectLibrarySlotView({
       {data.restore ? <EntryRestoreFeedback restore={data.restore} locale={locale} /> : null}
       {managing && entry && entryDeleteAdmitted && data.session === 'signed-in' && data.csrfToken ? (
         <noscript>
-          <details>
-            <summary>{m.library_entry_management_remove()}</summary>
+          <NativeDisclosure label={m.library_entry_management_remove()}>
             <p>{m.library_entry_removal_scope()}</p>
             <EntryRemoveForm
               subjectId={subject.id}
@@ -2752,7 +2751,7 @@ function SubjectLibrarySlotView({
               csrfToken={data.csrfToken}
               returnTo={returnTo}
             />
-          </details>
+          </NativeDisclosure>
         </noscript>
       ) : null}
       {managing ? (
@@ -2937,11 +2936,12 @@ function SubjectLibrarySlotView({
             className="min-w-0 basis-full"
             open={!!data.labelResult || !!data.labelUndo}
           >
-            <summary className="ui-control flex cursor-pointer list-none items-center gap-2 text-sm">
-              <LockKeyhole aria-hidden className="size-4" />
-              {labelTitle}
-              <ChevronDown aria-hidden className="size-4" />
-            </summary>
+            <NativeDisclosureSummary className="ui-control flex items-center gap-2 text-sm">
+              <span className="flex min-w-0 items-center gap-2">
+                <LockKeyhole aria-hidden className="size-4 shrink-0" />
+                {labelTitle}
+              </span>
+            </NativeDisclosureSummary>
             {manageLabels}
             {renderLabelControls()}
           </details>
@@ -3116,14 +3116,14 @@ function SubjectLibrarySlotView({
                 }}
                 className="min-w-0 max-w-md"
               >
-                <summary
+                <NativeDisclosureSummary
                   ref={labelPickerTrigger}
                   role="button"
                   aria-expanded={hydrated ? labelPickerOpen : undefined}
-                  className={`${buttonClass} ${labelButtonClass} cursor-pointer list-none`}
+                  className={`${buttonClass} ${labelButtonClass}`}
                 >
                   {m.library_subject_label_add()}
-                </summary>
+                </NativeDisclosureSummary>
                 {/* Keep the no-script form; hydrated closed pickers have no inactive required controls. */}
                 {(!hydrated || labelPickerOpen) && !uncertainLabel.current ? (
                   currentLabelReview ? (

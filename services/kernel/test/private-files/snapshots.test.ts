@@ -12,6 +12,9 @@ import {
   type PrivateFileInput,
 } from '@rezics/client';
 import { advanceNativeErasure, NATIVE_ERASURE_GROUPS, openNativeErasure } from '../../src/access/erasure-native.ts';
+import { expireTransferPage, purgeObjectPage } from '../../src/content/files/object-worker.ts';
+import { chunkKey } from '../../src/content/files/objects.ts';
+import { memoryFileStore } from '../support/file-store.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
 import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
@@ -21,7 +24,14 @@ import { createRealAccess } from '../semantic/real-access.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 
-const accounts = { player: newId(121), other: newId(121), full: newId(122), paged: newId(124), erased: newId(123) };
+const accounts = {
+  player: newId(121),
+  other: newId(121),
+  full: newId(122),
+  paged: newId(124),
+  erased: newId(123),
+  uncapped: newId(125),
+};
 const gate = 'gate:private_files';
 const sha256 = (value: Buffer) => createHash('sha256').update(value).digest('hex');
 const vn = (bytes: Buffer): PrivateFileInput => ({
@@ -36,9 +46,11 @@ const vn = (bytes: Buffer): PrivateFileInput => ({
 async function fixture() {
   const db = await openGrowthDatabase();
   const access = await createRealAccess(db.pool, accounts, ['private_file:read', 'private_file:write']);
-  for (const persona of ['player', 'full', 'erased', 'paged'] as const)
+  for (const persona of ['player', 'full', 'erased', 'paged', 'uncapped'] as const)
     await access.grant(PLATFORM_RESOURCE, persona, gate);
+  const fileStore = memoryFileStore();
   const kernel = createKernel({
+    content: { fileStore },
     pool: db.pool,
     access: access.access,
     routeKey: new Uint8Array(32).fill(7),
@@ -56,7 +68,7 @@ async function fixture() {
         return response;
       }) as typeof fetch,
     });
-  return { db, access, client };
+  return { db, access, client, fileStore };
 }
 
 let native: Awaited<ReturnType<typeof fixture>>;
@@ -85,6 +97,19 @@ test('the exact Global grant, scope and owner are independent and checked again 
   await expect(beginPrivateFile(writeOnly, player, item)).rejects.toMatchObject({ status: 403 });
   await access.grant(PLATFORM_RESOURCE, 'player', gate);
   await deletePrivateFile(writeOnly, player, item.snapshotId);
+  await native.db.admin.query(
+    "UPDATE access.private_file SET created_at=now()-interval '8 days' WHERE account_id=$1 AND snapshot_id=$2",
+    [player, item.snapshotId],
+  );
+  await expireTransferPage(native.db.pool, () => new Date(), 0);
+  expect(
+    (
+      await native.db.admin.query(
+        'SELECT trashed,state FROM access.private_file WHERE account_id=$1 AND snapshot_id=$2',
+        [player, item.snapshotId],
+      )
+    ).rows,
+  ).toEqual([{ trashed: true, state: 'uploading' }]);
 }, 60_000);
 
 test('a fresh client resumes the verified prefix and a corrupt final chunk never publishes', async () => {
@@ -113,19 +138,41 @@ test('a fresh client resumes the verified prefix and a corrupt final chunk never
   expect(await completePrivateFile(client(), owner, id)).toEqual(complete);
   expect(Buffer.from(await downloadPrivateFileChunk(client(), owner, id, 1))).toEqual(last);
   expect(sha256(Buffer.from(await downloadPrivateFileChunk(client(), owner, id, 0)))).toBe(sha256(first));
-  await native.db.admin.query(
-    'UPDATE access.private_file_chunk SET payload=$1 WHERE account_id=$2 AND snapshot_id=$3 AND chunk_index=1',
-    [Buffer.from('bad'), owner, id],
-  );
+  const objects = (
+    await native.db.admin.query<{ object_id: string }>(
+      'SELECT object_id FROM access.private_file_chunk WHERE account_id=$1 AND snapshot_id=$2 ORDER BY chunk_index',
+      [owner, id],
+    )
+  ).rows.map(({ object_id }) => chunkKey(object_id));
+  expect(objects).toHaveLength(2);
+  expect([...native.fileStore.data.keys()].sort()).toEqual([...objects].sort());
+  native.fileStore.data.set(objects[1]!, Buffer.from('bad'));
   await expect(downloadPrivateFileChunk(client(), owner, id, 1)).rejects.toMatchObject({ status: 422 });
   await deletePrivateFile(client(), owner, id);
   await expect(beginPrivateFile(client(), owner, input)).rejects.toMatchObject({ status: 409 });
+  await expect(downloadPrivateFileChunk(client(), owner, id, 0)).rejects.toMatchObject({ status: 404 });
+  await purgeObjectPage(native.db.pool, native.fileStore);
+  expect([...native.fileStore.data.keys()].sort()).toEqual([...objects].sort());
+  const state = await native.db.admin.query(
+    'SELECT state FROM content.file_object WHERE owner_id=$1 AND id=ANY($2::uuid[])',
+    [
+      owner,
+      (
+        await native.db.admin.query(
+          'SELECT object_id FROM access.private_file_chunk WHERE account_id=$1 AND snapshot_id=$2',
+          [owner, id],
+        )
+      ).rows.map((row) => row.object_id),
+    ],
+  );
+  expect(state.rows).toEqual([{ state: 'held' }, { state: 'held' }]);
 }, 60_000);
 
 test('two children survive independent of their parent, with no cross-world or cross-edition lineage', async () => {
   const client = native.client();
   const owner = accounts.player;
   const payload = Buffer.from('world');
+  const previous = (await listPrivateFiles(client, owner)).reservedBytes;
   const parent: PrivateFileInput = { ...vn(payload), kind: 'minecraft-world', worldId: 'a' };
   const child = { ...parent, snapshotId: randomUUID(), parentId: parent.snapshotId };
   await beginPrivateFile(client, owner, parent);
@@ -138,12 +185,13 @@ test('two children survive independent of their parent, with no cross-world or c
   await deletePrivateFile(client, owner, parent.snapshotId);
   const remaining = await listPrivateFiles(client, owner);
   expect(remaining.snapshots).toEqual([newer, older]);
-  expect(remaining.usedBytes).toBe(payload.length * 2);
+  expect(remaining.usedBytes).toBe(0);
+  expect(remaining.reservedBytes).toBe(previous + payload.length * 3);
   await deletePrivateFile(client, owner, child.snapshotId);
   await deletePrivateFile(client, owner, newer.snapshotId);
 }, 60_000);
 
-test('reserving a partial upload charges the full size and cancellation refunds only that reservation', async () => {
+test('a partial upload retains its reservation after a withdrawal and an idempotent retry', async () => {
   const owner = accounts.full;
   const client = native.client(native.access.bearer('full'));
   const huge = () => ({ ...vn(Buffer.from('x')), bytes: 2 * 1024 ** 3 });
@@ -151,11 +199,12 @@ test('reserving a partial upload charges the full size and cancellation refunds 
   await beginPrivateFile(client, owner, item);
   for (let i = 0; i < 3; i++) await beginPrivateFile(client, owner, huge());
   const current = await listPrivateFiles(client, owner);
-  expect(current.usedBytes).toBe(current.quotaBytes);
+  expect(current.usedBytes).toBe(0);
+  expect(current.reservedBytes).toBe(current.quotaBytes);
   await expect(beginPrivateFile(client, owner, huge())).rejects.toMatchObject({ status: 413 });
   await deletePrivateFile(client, owner, item.snapshotId);
   await deletePrivateFile(client, owner, item.snapshotId);
-  expect((await listPrivateFiles(client, owner)).usedBytes).toBe(3 * item.bytes);
+  expect((await listPrivateFiles(client, owner)).reservedBytes).toBe(4 * item.bytes);
 }, 60_000);
 
 test('native erasure consumes committed chunks, incomplete uploads and spent identities on the selected home', async () => {
@@ -200,9 +249,13 @@ test('native erasure consumes committed chunks, incomplete uploads and spent ide
     await advanceNativeErasure(db.pool, progress);
     expect((await rows()).rowCount).toBe(0);
   }
+  const pending = () => db.admin.query('SELECT state FROM content.file_object WHERE owner_id=$1', [owner]);
+  expect((await pending()).rows).toEqual([{ state: 'retired' }]);
+  await purgeObjectPage(db.pool, native.fileStore);
+  expect((await pending()).rowCount).toBe(0);
 }, 60_000);
 
-test('withdrawal hides every chunk, frees active quota and retains the entire snapshot across clear and retry', async () => {
+test('withdrawal hides every chunk, reserves its quota and retains the entire snapshot across clear and retry', async () => {
   const owner = accounts.paged;
   const client = native.client(native.access.bearer('paged'));
   const route = routeOf(owner)!;
@@ -222,8 +275,12 @@ test('withdrawal hides every chunk, frees active quota and retains the entire sn
     return rows.map((row) => row.chunk_index);
   };
   await native.db.admin.query(
-    'INSERT INTO access.private_file_chunk SELECT $1,$2,$3,i,$4,$5 FROM generate_series(0,64) i',
-    [...key, sha256(part), part],
+    `WITH held AS (
+       INSERT INTO content.file_object(id,route,owner_id,sha256,size_bytes,state)
+       SELECT id,$1,$2,$4,$6,'held' FROM unnest($5::uuid[]) id RETURNING route,owner_id,id,sha256
+     ) INSERT INTO access.private_file_chunk
+       SELECT route,owner_id,$3,(row_number() OVER (ORDER BY id)-1)::integer,sha256,id FROM held`,
+    [...key, sha256(part), Array.from({ length: 65 }, () => newId(route)), part.length],
   );
   await native.db.admin.query(
     "UPDATE access.private_file SET next_chunk=65,state='complete' WHERE route=$1 AND account_id=$2 AND snapshot_id=$3",
@@ -238,13 +295,15 @@ test('withdrawal hides every chunk, frees active quota and retains the entire sn
   }
   expect(await listPrivateFiles(client, owner)).toMatchObject({
     usedBytes: 0,
+    reservedBytes: item.bytes,
     snapshots: [],
   });
   await expect(downloadPrivateFileChunk(client, owner, item.snapshotId, 0)).rejects.toMatchObject({ status: 404 });
   await deletePrivateFile(client, owner, item.snapshotId);
   const cleared = await native.db.admin.query(
     `UPDATE core.trash_item SET cleared_at=statement_timestamp()
-     WHERE route=$1 AND owner_id=$2 AND resource_id=$3 AND kind='private_file'`, key,
+     WHERE route=$1 AND owner_id=$2 AND resource_id=$3 AND kind='private_file'`,
+    key,
   );
   expect(cleared.rowCount).toBe(1);
   await deletePrivateFile(client, owner, item.snapshotId);
@@ -267,4 +326,80 @@ test('a local-game generation cannot become the parent of a VN backup under the 
   expect((await listPrivateFiles(client, owner)).snapshots).toEqual([pending, complete]);
   await deletePrivateFile(client, owner, child.snapshotId);
   await deletePrivateFile(client, owner, parent.snapshotId);
+}, 60_000);
+
+test('an uncertain provider write is never visible and a stale transfer retains only the spent identity', async () => {
+  const { db, fileStore } = native;
+  const client = native.client();
+  const owner = accounts.player;
+  const bytes = Buffer.from('failed upload');
+  const item = vn(bytes);
+  const original = fileStore.put;
+  await beginPrivateFile(client, owner, item);
+  fileStore.put = async (key, payload) => {
+    await original(key, payload);
+    throw new Error('Lost response');
+  };
+  try {
+    await expect(uploadPrivateFileChunk(client, owner, item.snapshotId, 0, bytes)).rejects.toMatchObject({
+      status: 503,
+    });
+  } finally {
+    fileStore.put = original;
+  }
+  expect((await listPrivateFiles(client, owner)).snapshots[0]?.nextChunk).toBe(0);
+  await uploadPrivateFileChunk(client, owner, item.snapshotId, 0, bytes);
+  const { rows } = await db.admin.query(
+    'SELECT state,id FROM content.file_object WHERE owner_id=$1 AND sha256=$2 ORDER BY state',
+    [owner, item.sha256],
+  );
+  expect(rows.map((row) => row.state)).toEqual(['held', 'staged']);
+  await db.admin.query('UPDATE content.file_object SET due=now() WHERE id=$1', [rows[1]!.id]);
+  await db.admin.query(
+    "UPDATE access.private_file SET created_at=now()-interval '8 days' WHERE account_id=$1 AND snapshot_id=$2",
+    [owner, item.snapshotId],
+  );
+  await expireTransferPage(db.pool, () => new Date(), 0);
+  expect((await listPrivateFiles(client, owner)).snapshots).toEqual([]);
+  await expect(beginPrivateFile(client, owner, item)).rejects.toMatchObject({ status: 409 });
+  for (let page = 0; page < 3; page++) if (!(await purgeObjectPage(db.pool, fileStore))) break;
+  for (const { id } of rows) expect(fileStore.data.has(chunkKey(id))).toBeFalse();
+}, 60_000);
+
+test('account paging and reservations survive observing, warning and tightening an independent save policy', async () => {
+  const { db, access } = native;
+  const client = native.client(access.bearer('uncapped'));
+  const owner = accounts.uncapped;
+  await db.admin.query(
+    "INSERT INTO content.file_policy_rule(account_id,category,mode,limit_bytes,limit_files) VALUES($1,'save','observe',1,1)",
+    [owner],
+  );
+  await db.admin.query(
+    `WITH reserved AS (
+      INSERT INTO access.private_file_identity(route,account_id,snapshot_id,generation)
+      SELECT $1,$2,gen_random_uuid(),n FROM generate_series(1,128) n RETURNING *
+    )
+    INSERT INTO access.private_file(route,account_id,snapshot_id,generation,profile_id,kind,size_bytes,sha256,created_at,state)
+    SELECT route,account_id,snapshot_id,generation,'test','vn-save',1,$3,now(),'uploading' FROM reserved`,
+    [routeOf(owner), owner, sha256(Buffer.from('x'))],
+  );
+  const payload = Buffer.from('ab');
+  const first = await beginPrivateFile(client, owner, vn(payload));
+  const page = await listPrivateFiles(client, owner);
+  expect(page.snapshots).toHaveLength(129);
+  expect(page.snapshots[0]).toEqual(first);
+  expect(page.snapshots.at(-1)?.generation).toBe(1);
+  expect(page).toMatchObject({ usedBytes: 0, reservedBytes: 130, quotaBytes: null });
+  const change = (mode: string) =>
+    db.admin.query("UPDATE content.file_policy_rule SET mode=$2 WHERE category='save' AND account_id=$1", [
+      owner,
+      mode,
+    ]);
+  await change('warn');
+  await beginPrivateFile(client, owner, vn(payload));
+  await change('enforce');
+  await expect(beginPrivateFile(client, owner, vn(payload))).rejects.toMatchObject({ status: 413 });
+  await uploadPrivateFileChunk(client, owner, first.snapshotId, 0, payload);
+  await completePrivateFile(client, owner, first.snapshotId);
+  expect(await listPrivateFiles(client, owner)).toMatchObject({ usedBytes: 2, reservedBytes: 130, quotaBytes: 1 });
 }, 60_000);

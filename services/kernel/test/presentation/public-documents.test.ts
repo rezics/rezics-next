@@ -193,25 +193,29 @@ test('rank and selected language come from the disclosed observation, including 
 });
 
 test('withholding is rechecked even after an earlier successful aggregate', async () => {
-    const subject = await created();
-    const statement = subject.statements[property][0];
-    const reference = statement.value.content;
-    const before = await aggregate(subject.id, 'en', true);
-    expect(before.response.status).toBe(200);
-    expect(subjectRead(before.body, subject.id).documents[statement.id].body).toEqual(english);
-    const changed = await call('POST', `/v1/subjects/${subject.id}/candidates/${statement.id}:hide`,
-      { reason: 'Withheld publication.' }, true);
-    expect(changed.response.status).toBe(200);
-    const independent = await call('GET', `/v1/documents/${reference.document}`, undefined, true);
-    expect(independent.response.status).toBe(404);
-    const after = await aggregate(subject.id, 'en', true);
-    expect(after.response.status).toBe(200);
-    expect(after.response.headers.get('cache-control')).toBe('private, no-store');
-    expect(subjectRead(after.body, subject.id).documents).toEqual({});
-    const anonymous = await aggregate(subject.id);
-    expect(anonymous.response.status).toBe(200);
-    expect(subjectRead(anonymous.body, subject.id).documents).toEqual({});
-    expect(JSON.stringify(anonymous.body)).not.toContain('Simmer for 25 minutes.');
+  const subject = await created();
+  const statement = subject.statements[property][0];
+  const reference = statement.value.content;
+  const before = await aggregate(subject.id, 'en', true);
+  expect(before.response.status).toBe(200);
+  expect(subjectRead(before.body, subject.id).documents[statement.id].body).toEqual(english);
+  const changed = await call(
+    'POST',
+    `/v1/subjects/${subject.id}/candidates/${statement.id}:hide`,
+    { reason: 'Withheld publication.' },
+    true,
+  );
+  expect(changed.response.status).toBe(200);
+  const independent = await call('GET', `/v1/documents/${reference.document}`, undefined, true);
+  expect(independent.response.status).toBe(404);
+  const after = await aggregate(subject.id, 'en', true);
+  expect(after.response.status).toBe(200);
+  expect(after.response.headers.get('cache-control')).toBe('private, no-store');
+  expect(subjectRead(after.body, subject.id).documents).toEqual({});
+  const anonymous = await aggregate(subject.id);
+  expect(anonymous.response.status).toBe(200);
+  expect(subjectRead(anonymous.body, subject.id).documents).toEqual({});
+  expect(JSON.stringify(anonymous.body)).not.toContain('Simmer for 25 minutes.');
 });
 
 test('withdrawing the selected value leaves a readable candidate out of the aggregate', async () => {

@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -32,8 +33,7 @@ function TeamAddress({ navigate }: { navigate: Navigate }) {
   const [input, setInput] = useState('');
   const scope = `organization:${input.trim()}`;
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer py-3 font-medium">{m.acctdirectory_organization_id()}</summary>
+    <NativeDisclosure label={m.acctdirectory_organization_id()}>
       <form
         className="flex min-w-0 items-center gap-2"
         onSubmit={(event) => {
@@ -54,7 +54,7 @@ function TeamAddress({ navigate }: { navigate: Navigate }) {
           {m.collection_lists_go()}
         </Button>
       </form>
-    </details>
+    </NativeDisclosure>
   );
 }
 

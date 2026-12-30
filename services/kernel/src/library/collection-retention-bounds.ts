@@ -357,15 +357,7 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         0,
         RELEASE_LIMITS.bytes - 2,
       ),
-      lock: statement(
-        collectionLock,
-        { route: ROUTE, collection_id: UUID },
-        4,
-        4,
-        4,
-        4,
-        lockRow,
-      ),
+      lock: statement(collectionLock, { route: ROUTE, collection_id: UUID }, 4, 4, 4, 4, lockRow),
       titles: statement(
         collectionTitles,
         { route: ROUTE, collection_id: UUID, build: null, version: null },
@@ -1094,7 +1086,6 @@ export function withCollectionRetentionDeclaration<T>(path: CollectionRetentionP
   if (!withinCeiling(cost, cost)) throw new TypeError('Invalid Collection retention plan');
   return dispatch();
 }
-
 
 /** Export the pure arithmetic projection for tests and owner composition. */
 export function collectionRetentionMaximumStatement(id: StatementId): Bound {

@@ -61,7 +61,7 @@ async function changeContribution(
     actor: AccountActor;
     idempotencyKey: string;
     action: 'delete' | 'restore';
-    deletionId?:string;
+    deletionId?: string;
     authorization: CommandAuthorization;
     deadline: number;
     clock?: () => Date;
@@ -82,7 +82,11 @@ async function changeContribution(
       receipt: {
         kind,
         key: input.idempotencyKey,
-        digest: requestDigest(kind, input.actor, { subject: input.subject, candidate: input.candidate, deletionId: input.deletionId??null }),
+        digest: requestDigest(kind, input.actor, {
+          subject: input.subject,
+          candidate: input.candidate,
+          deletionId: input.deletionId ?? null,
+        }),
       },
     },
     async (tx, { transactionId }) => {
@@ -145,7 +149,8 @@ async function changeContribution(
             subject: input.subject,
             candidate: input.candidate,
             state: input.action === 'delete' ? 'deleted' : 'active',
-            transactionId,deletionId:input.deletionId??null,
+            transactionId,
+            deletionId: input.deletionId ?? null,
           }))
         )
           throw new ContributionLifecycleConflictError();

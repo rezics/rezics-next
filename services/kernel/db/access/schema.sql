@@ -4804,6 +4804,7 @@ END)
 --
 
 CREATE TABLE access.private_file (
+    resumed_at timestamp with time zone,
     trashed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     account_id uuid NOT NULL,
@@ -4818,16 +4819,19 @@ CREATE TABLE access.private_file (
     state text NOT NULL,
     next_chunk integer DEFAULT 0 NOT NULL,
     hash_state bytea,
+    generation integer NOT NULL,
+    storage_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT private_file_check CHECK (((next_chunk >= 0) AND (next_chunk <= ((size_bytes + 524287) / 524288)))),
     CONSTRAINT private_file_check1 CHECK (((world_id IS NOT NULL) = (kind = 'minecraft-world'::text))),
     CONSTRAINT private_file_check2 CHECK ((parent_id IS DISTINCT FROM snapshot_id)),
     CONSTRAINT private_file_check3 CHECK (((state <> 'complete'::text) OR (next_chunk = ((size_bytes + 524287) / 524288)))),
+    CONSTRAINT private_file_generation_check CHECK ((generation > 0)),
     CONSTRAINT private_file_hash_state_check CHECK ((octet_length(hash_state) = 32)),
     CONSTRAINT private_file_kind_check CHECK ((kind = ANY (ARRAY['vn-save'::text, 'minecraft-world'::text, 'local-save'::text]))),
     CONSTRAINT private_file_profile_id_check CHECK ((profile_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)),
     CONSTRAINT private_file_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT private_file_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= '2147483648'::bigint))),
-    CONSTRAINT private_file_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'complete'::text]))),
+    CONSTRAINT private_file_state_check CHECK (((state = ANY (ARRAY['uploading'::text, 'complete'::text])) OR ((state = 'expiring'::text) AND (NOT trashed)))),
     CONSTRAINT private_file_world_id_check CHECK ((world_id ~ '^[A-Za-z0-9_-]{1,128}$'::text))
 );
 
@@ -4842,12 +4846,10 @@ CREATE TABLE access.private_file_chunk (
     snapshot_id uuid NOT NULL,
     chunk_index integer NOT NULL,
     sha256 text NOT NULL,
-    payload bytea NOT NULL,
+    object_id uuid NOT NULL,
     CONSTRAINT private_file_chunk_chunk_index_check CHECK (((chunk_index >= 0) AND (chunk_index <= 4095))),
-    CONSTRAINT private_file_chunk_payload_check CHECK (((octet_length(payload) >= 1) AND (octet_length(payload) <= 524288))),
     CONSTRAINT private_file_chunk_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text))
 );
-ALTER TABLE ONLY access.private_file_chunk ALTER COLUMN payload SET STORAGE EXTERNAL;
 
 
 --
@@ -5956,6 +5958,14 @@ ALTER TABLE ONLY access.organization_member
 
 ALTER TABLE ONLY access.principal_assignment
     ADD CONSTRAINT principal_assignment_pkey PRIMARY KEY (route, principal_id, request_id);
+
+
+--
+-- Name: private_file_chunk private_file_chunk_object_id_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file_chunk
+    ADD CONSTRAINT private_file_chunk_object_id_key UNIQUE (object_id);
 
 
 --
@@ -7078,7 +7088,21 @@ CREATE INDEX principal_assignment_speakers ON access.principal_assignment USING 
 -- Name: private_file_active; Type: INDEX; Schema: access; Owner: -
 --
 
-CREATE INDEX private_file_active ON access.private_file USING btree (route, account_id, snapshot_id) WHERE (NOT trashed);
+CREATE INDEX private_file_active ON access.private_file USING btree (route, account_id, generation) WHERE ((NOT trashed) AND (state <> 'expiring'::text));
+
+
+--
+-- Name: private_file_expiry; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX private_file_expiry ON access.private_file USING btree (((route >> 4)), COALESCE(resumed_at, created_at), account_id, snapshot_id) WHERE ((state = ANY (ARRAY['uploading'::text, 'expiring'::text])) AND (NOT trashed));
+
+
+--
+-- Name: private_file_order; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE UNIQUE INDEX private_file_order ON access.private_file USING btree (route, account_id, generation);
 
 
 --
@@ -7942,6 +7966,13 @@ CREATE TRIGGER principal_assignment_publication_authority AFTER INSERT OR DELETE
 
 
 --
+-- Name: private_file private_file_storage; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER private_file_storage AFTER INSERT OR DELETE OR UPDATE OF state, next_chunk, trashed ON access.private_file FOR EACH ROW EXECUTE FUNCTION content.project_save_storage();
+
+
+--
 -- Name: account_discovery_population public_filter_ack_population_loss; Type: TRIGGER; Schema: access; Owner: -
 --
 
@@ -8065,6 +8096,13 @@ CREATE TRIGGER resource_role_provenance_old BEFORE DELETE ON access.resource_rol
 --
 
 CREATE TRIGGER resource_role_publication_authority AFTER INSERT OR DELETE OR UPDATE ON access.resource_role_grant FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+
+--
+-- Name: private_file_chunk retire_save_chunk; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER retire_save_chunk AFTER DELETE ON access.private_file_chunk FOR EACH ROW EXECUTE FUNCTION content.retire_chunk();
 
 
 --
@@ -8393,6 +8431,14 @@ ALTER TABLE ONLY access.private_file_chunk
 
 ALTER TABLE ONLY access.private_file
     ADD CONSTRAINT private_file_route_account_id_snapshot_id_fkey FOREIGN KEY (route, account_id, snapshot_id) REFERENCES access.private_file_identity(route, account_id, snapshot_id);
+
+
+--
+-- Name: private_file_chunk save_object; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file_chunk
+    ADD CONSTRAINT save_object FOREIGN KEY (object_id) REFERENCES content.file_object(id);
 
 
 --

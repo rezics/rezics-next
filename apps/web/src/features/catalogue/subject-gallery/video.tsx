@@ -1,25 +1,68 @@
+import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Ellipsis, ExternalLink } from 'lucide-react';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { useContext, useLayoutEffect, useRef } from 'react';
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import type { Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import { subjectHref } from '../../../subject/subject-href';
 import { readVideoLink } from '../../../video/links';
 import { VideoPostAppearances } from '../../../video/post-appearances';
-import { VideoView } from '../../../video/view';
+import { VideoCaption, VideoView } from '../../../video/view';
 import { pageText } from '../../pages/shared';
 import { candidateContext } from '../candidate-context';
 import { StatementCorrectionLink } from '../statement-editor-link';
 import { ArtworkReaderContext } from '../subject-artwork/session';
 import { videoType, watchProperty } from './model';
-import { StudioVideoLink } from './contribute';
+import { studioVideoHref } from './contribute';
+import style from './gallery.module.css';
 
 type Props = {
   subject: Subject;
   locale: string;
   reader: Reader;
   realm?: string | undefined;
+  caption?: ReactNode;
+  menu?: ReactNode;
 };
+
+function canEdit({ subject, realm }: Props) {
+  return subject.type === videoType && !realm && subject.context === candidateContext;
+}
+
+export function videoTools(props: Props): MenuEntry[] {
+  if (!canEdit(props)) return [];
+  const { subject, locale } = props;
+  const title = pageText(subject.labels, locale).text;
+  const address = subjectHref({ id: subject.id, label: title }, locale).href;
+  const o = { locale: locale as never };
+  return [
+    {
+      type: 'link',
+      label: m.subject_gallery_add_watch({}, o),
+      href: address + '/edit?' + new URLSearchParams({ property: watchProperty }),
+    },
+    {
+      type: 'item',
+      label: m.video_player_studio({}, o) + ' · ' + m.catalogue_context_new_tab({}, o),
+      icon: <ExternalLink aria-hidden />,
+      onSelect: () => window.open(studioVideoHref(locale, subject.id), '_blank', 'noopener,noreferrer'),
+    },
+  ];
+}
+
+export function VideoDiscussion(props: Props) {
+  const { incarnation } = useContext(ArtworkReaderContext);
+  const { subject, locale } = props;
+  return canEdit(props) ? (
+    <VideoPostAppearances
+      key={JSON.stringify([incarnation, subject.revision])}
+      subjectId={subject.id}
+      locale={locale}
+    />
+  ) : null;
+}
 
 export function VideoOverview(props: Props) {
   const router = useRouter({ warn: false });
@@ -31,16 +74,36 @@ function RoutedOverview(props: Props) {
   return <Work {...props} hash={hash} />;
 }
 
-function Work({ subject, locale, reader, realm, hash }: Props & { hash: string }) {
+function Work(props: Props & { hash: string }) {
+  const { subject, locale, reader, realm, hash, caption, menu } = props;
   const { incarnation } = useContext(ArtworkReaderContext);
   const root = useRef<HTMLDivElement>(null);
   const link = readVideoLink(subject.id, hash);
   const title = pageText(subject.labels, locale).text;
   const screen = subject.type !== videoType;
-  const edit = !screen && !realm && subject.context === candidateContext;
+  const edit = canEdit(props);
   const address = subjectHref({ id: subject.id, label: title }, locale).href;
   const href = address + (realm ? '?' + new URLSearchParams({ realm }) : '');
   const o = { locale: locale as never };
+  const actions =
+    menu ||
+    (edit && (
+      <Menu
+        title={m.report_more({}, o)}
+        entries={videoTools(props)}
+        trigger={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            className="ui-control bg-muted"
+            aria-label={m.report_more({}, o)}
+          >
+            <Ellipsis aria-hidden />
+          </Button>
+        }
+      />
+    ));
   useLayoutEffect(() => {
     if (!hash.startsWith('video?')) return;
     const frame = requestAnimationFrame(() => {
@@ -50,12 +113,19 @@ function Work({ subject, locale, reader, realm, hash }: Props & { hash: string }
     return () => cancelAnimationFrame(frame);
   }, [hash]);
   return (
-    <div ref={root} tabIndex={-1} data-slot="video-overview" className="min-w-0 scroll-mt-28 space-y-2 empty:hidden">
+    <div
+      ref={root}
+      tabIndex={-1}
+      data-slot="video-overview"
+      className={'min-w-0 scroll-mt-28 space-y-2 empty:hidden ' + (screen ? '' : style.watch)}
+    >
       {link ? (
         <VideoView
           reference={link.reference}
           requirements={link.sourceId ? { sourceId: link.sourceId } : undefined}
           title={title}
+          caption={caption}
+          captionAction={actions}
           locale={locale}
           realm={realm}
           context={subject.context}
@@ -85,25 +155,8 @@ function Work({ subject, locale, reader, realm, hash }: Props & { hash: string }
           <a href={href} className="ui-control inline-flex items-center text-destination underline underline-offset-4">
             {m.video_player_follow({}, o)}
           </a>
+          <VideoCaption caption={caption} captionAction={actions} />
         </div>
-      )}
-      {edit && (
-        <div className="flex flex-wrap items-center gap-x-5 text-sm text-destination">
-          <a
-            className="ui-control inline-flex items-center hover:underline"
-            href={address + '/edit?' + new URLSearchParams({ property: watchProperty })}
-          >
-            {m.subject_gallery_add_watch({}, o)}
-          </a>
-          <StudioVideoLink subjectId={subject.id} locale={locale} />
-        </div>
-      )}
-      {edit && (
-        <VideoPostAppearances
-          key={JSON.stringify([incarnation, subject.revision])}
-          subjectId={subject.id}
-          locale={locale}
-        />
       )}
     </div>
   );

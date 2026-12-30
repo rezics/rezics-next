@@ -11,7 +11,7 @@ WITH input AS NOT MATERIALIZED (
   JOIN content.media m ON m.route = i.route AND m.media_id = ref.media_id
   WHERE p.availability = 'erased' AND p.purge_started_at IS NOT NULL
     AND m.claimed_item_id = p.post_id
-    AND m.uploader_id = p.author_account_id
+    AND m.purpose = 'post-image'
     AND m.container_id IN (p.post_id, p.thread_id, p.reply_to_post_id)
     AND NOT m.collection_pending
   ORDER BY m.media_id

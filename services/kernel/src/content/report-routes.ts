@@ -155,7 +155,10 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
         body: strictContentSchema(t.Object({}, { additionalProperties: false })),
         response: {
           200: withHeaders(
-            t.Object({ reportId: t.String(), revisionId: t.String(), text: t.String() }, { additionalProperties: false }),
+            t.Object(
+              { reportId: t.String(), revisionId: t.String(), text: t.String() },
+              { additionalProperties: false },
+            ),
             privateHeaders(),
           ),
           ...writeFailures(),
@@ -175,11 +178,15 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
       async ({ params: { id }, actor, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         existingId(id);
-        return reportOperation(() => admission.run('normal', job, async () => {
-          const outcome = await inspectOriginal(dependencies, id, { actor, deadline: job.deadline });
-          session.record(outcome);
-          return outcome.value;
-        }), true);
+        return reportOperation(
+          () =>
+            admission.run('normal', job, async () => {
+              const outcome = await inspectOriginal(dependencies, id, { actor, deadline: job.deadline });
+              session.record(outcome);
+              return outcome.value;
+            }),
+          true,
+        );
       },
     )
     .post(

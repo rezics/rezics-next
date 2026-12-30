@@ -5,7 +5,7 @@
 On a laptop, mark a favorite for removal. It has no note. Before confirming,
 use a phone to add “Ask the translator about chapter four.” The laptop still
 shows the same book. A confirmation that covers *any* attached note would
-erase the one thing the reader just decided to keep.
+hide the one thing the reader just decided to keep.
 
 ## Two ways to protect another device’s work
 
@@ -44,6 +44,6 @@ Moving a bookmark to the top elsewhere should not block removal of the same
 note. The comparison deliberately allows a note changed from A to B and back
 to A. If a reader needs proof that **no intervening edit occurred**, prefer a
 monotonic item version like Zotero’s. If both devices have unsent drafts,
-Joplin’s separate copy can preserve work this comparison cannot see. Favorites
-protects the saved text until removal succeeds. It provides no recovery copy
-after a deliberate removal.
+Joplin’s separate copy can preserve work this comparison cannot see. A deliberate removal moves the saved text
+and link to [Trash](../../capabilities/accounts/deletion.md). The owner can still review
+the note during recovery, even when the original source has become unavailable.

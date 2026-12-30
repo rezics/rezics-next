@@ -111,8 +111,10 @@ async function readBookmarks(client: CommandTransaction, keys: ReturnType<typeof
 export async function restorePassageBookmark(tx: CommandTransaction, owner: Owner, bookmark: Bookmark) {
   const keys = coordinates(owner, editionOf(bookmark.address));
   const rows = await readBookmarks(tx, keys);
-  if (rows.length >= PASSAGE_BOOKMARK_LIMIT ||
-      rows.some((row) => row.id === bookmark.id || samePassage(row.address, bookmark.address)))
+  if (
+    rows.length >= PASSAGE_BOOKMARK_LIMIT ||
+    rows.some((row) => row.id === bookmark.id || samePassage(row.address, bookmark.address))
+  )
     throw new ProblemError('conflict');
   await storeBookmarks(tx, keys, [bookmark, ...rows]);
 }
@@ -372,11 +374,16 @@ export function createPassageBookmarks(dependencies: Dependencies) {
           const remaining = rows.filter((bookmark) => bookmark.id !== input.id);
           if (remaining.length === rows.length) return noEffect({ state: 'ready' as const });
           const ticket = await registerTrash(tx, {
-            route: keys[0], ownerId: owner.accountId, kind: 'library_passage_bookmark', id: input.id,
+            route: keys[0],
+            ownerId: owner.accountId,
+            kind: 'library_passage_bookmark',
+            id: input.id,
             parentId: edition.catalogueId,
           });
           await retain.run(tx, {
-            route: keys[0], account_id: owner.accountId, deletion_id: ticket.deletionId,
+            route: keys[0],
+            account_id: owner.accountId,
+            deletion_id: ticket.deletionId,
             payload: jsonObjectParameter(rows.find((row) => row.id === input.id)!),
           });
           if (remaining.length)

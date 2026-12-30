@@ -5,12 +5,7 @@ import { requestDigest } from '../command/request.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import {
-  accessCheck,
-  commandAccessContext,
-  resourceAuthorization,
-  shareAdmittedAccount,
-} from './access-port.ts';
+import { accessCheck, commandAccessContext, resourceAuthorization, shareAdmittedAccount } from './access-port.ts';
 import { RevisionPreconditionError } from './commands.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import type { RequestContext } from './model.ts';
@@ -124,16 +119,26 @@ async function changeManuscript(
            RETURNING security_revision::text`,
           [route, catalogueId, documentId],
         );
-        if (!restored.rows[0] || !(await consumeTrash(tx, {
-          route, ownerId: actor.accountId, kind: 'manuscript', id: documentId, deletionId: input.deletionId,
-        }))) throw new ProblemError('not_found');
+        if (
+          !restored.rows[0] ||
+          !(await consumeTrash(tx, {
+            route,
+            ownerId: actor.accountId,
+            kind: 'manuscript',
+            id: documentId,
+            deletionId: input.deletionId,
+          }))
+        )
+          throw new ProblemError('not_found');
         return {
           value: { securityRevision: restored.rows[0].security_revision },
-          events: [{
-            type: 'com.rezics.content.manuscript.untrashed.v1',
-            subject: documentId,
-            data: { catalogueId, documentId },
-          }],
+          events: [
+            {
+              type: 'com.rezics.content.manuscript.untrashed.v1',
+              subject: documentId,
+              data: { catalogueId, documentId },
+            },
+          ],
         };
       }
       const changed = await tx.query<{ security_revision: string }>(
@@ -144,7 +149,13 @@ async function changeManuscript(
         [route, catalogueId, documentId, input.expectedRevisionId],
       );
       if (!changed.rows[0]) throw new RevisionPreconditionError();
-      await registerTrash(tx, { route, ownerId: actor.accountId, kind: 'manuscript', id: documentId, parentId: catalogueId });
+      await registerTrash(tx, {
+        route,
+        ownerId: actor.accountId,
+        kind: 'manuscript',
+        id: documentId,
+        parentId: catalogueId,
+      });
       return {
         value: { securityRevision: changed.rows[0].security_revision },
         events: [

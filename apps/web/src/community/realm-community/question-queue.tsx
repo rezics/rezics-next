@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ChevronDown, CircleHelp } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
@@ -93,10 +94,10 @@ export function OtherQuestions(props: Context) {
       className="group/questions min-w-0 basis-full text-sm"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className={link + ' cursor-pointer font-medium'}>
+      <NativeDisclosureSummary className={link + ' font-medium'}>
         <ChevronDown aria-hidden className="size-4 shrink-0 group-open/questions:rotate-180" />
         {labels[getLocale()][0]}
-      </summary>
+      </NativeDisclosureSummary>
       {open && <CurrentQuestions {...props} query={query} />}
     </details>
   );

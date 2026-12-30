@@ -28,7 +28,7 @@ export async function admitVndbEntry(
   const result = await tx.query<{ active: boolean; review_id: string | null; status: string | null }>(
     `SELECT state='active' AND expires_at>clock_timestamp() AS active,
       decisions->$4->>'reviewId' AS review_id, decisions->$4->>'status' AS status
-     FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+     FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
     [route, accountId, review.uploadId, String(review.ordinal)],
   );
   const current = result.rows[0];

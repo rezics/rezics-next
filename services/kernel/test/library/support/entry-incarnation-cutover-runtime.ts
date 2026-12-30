@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
 import { createPool } from '../../../src/database/pool.ts';
-import {
-  libraryWorkModule,
-  ENTRY_INCARNATION_CUTOVER_SCHEDULE,
-} from '../../../src/library/work-module.ts';
+import { libraryWorkModule, ENTRY_INCARNATION_CUTOVER_SCHEDULE } from '../../../src/library/work-module.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/composition/work.ts';

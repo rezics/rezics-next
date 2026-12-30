@@ -15,8 +15,6 @@ export const libraryWorkModule: WorkModule = {
     registerLibraryWork(context, maintenance);
     const { registerFollowCountWork } = await import('./follow-count-work.ts');
     await registerFollowCountWork(context);
-    const { registerLibraryBangumiRetentionWork } = await import('./list-import-bangumi-retention.ts');
-    await registerLibraryBangumiRetentionWork(context);
     await registerLabelConsolidationRetention(context);
     await registerEntryAnnotationCorrectionRetention(context);
     await registerEntryIncarnationCutover(context);

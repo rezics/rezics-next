@@ -51,6 +51,25 @@ The documented local stack selects a confined file-backed `MediaStorage` at `.te
 and adds only the selected Bangumi media host `lain.bgm.tv`; production continues to require the complete validated
 R2 group.
 
+## Private file objects
+
+Music, private saves and Drive use the [same adapter](../src/content/files/object-store.ts).
+Configure matching private storage on the API and maintenance worker. Give the API read and
+conditional create access under `f/`. Give the worker delete access under that prefix. Keep this
+prefix private and exclude it from blanket age-based deletion. A key contains only a server-generated
+identifier. Access checks use current domain metadata on every read. The API validates byte length
+and SHA-256 before disclosure. Download counters measure admitted payload bytes before HTTP delivery.
+
+Each part is at most 1 MiB. A staging row commits before the provider write. A successful metadata
+command claims the row. A lost request leaves a ten-minute window before collection. Metadata removal
+queues collection in the same transaction. The [maintenance worker](../src/content/files/object-worker.ts)
+runs every minute. It processes up to 32 pages of 64 objects, eight concurrent deletes, with two-minute
+retry leases. An unavailable provider keeps the obligation and account proof pending. The same schedule
+rotates through partition windows for incomplete transfers older than seven days. An active, unfinished
+save transfer can expire in steps of up to 64 parts. Trashed saves and completed snapshots are excluded.
+An unfinished music upload moves to Trash in a single transaction. All its claimed chunks remain held.
+A restored upload resumes from the same checkpoint with a new seven-day window.
+
 ## Video object storage
 
 See [video operations](../src/content/video/operations.md) for exact actions, grants and playback
@@ -61,8 +80,7 @@ leases, page limits and retry behavior.
 The [video port](../src/content/video/storage/index.ts) uses the same private bucket or development
 root as images. Its keys always start with `v/<packageRevisionId>/`. Content owns that revision
 for its entire lifetime. A new encode receives a new revision and never reuses a retired key.
-Configure the four R2 variables in both the API and the job worker. Give the API a separate
-read credential for metadata checks. The job worker also needs list, range read, write and delete.
+Configure the four R2 variables in both the API and the job worker. Give the API read access for video metadata checks alongside its private file permissions. The job worker also needs list, range read, write and delete.
 Both must address the same private bucket as the Website's environment-specific MEDIA binding.
 Keep S3 credentials off the Website. Keep staging separate from production.
 

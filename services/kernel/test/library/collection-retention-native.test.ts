@@ -7,11 +7,13 @@ import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from '
 
 let f: NativeProfileFixture;
 let owner: Awaited<ReturnType<NativeProfileFixture['identity']>>;
-let now = Date.now();
+const now = Date.now();
 const clock = () => new Date(now);
 beforeAll(async () => {
   f = await createProfileEntryFixture({ clock });
   owner = await f.identity([
+    'account:read',
+    'account:update',
     'subject:read',
     'collection:create',
     'collection:read',
@@ -64,6 +66,26 @@ async function snapshot(id: string) {
     ])
   ).rows;
 }
+
+test('clearing the owner ticket closes direct Collection Undo while leaving the graph intact', async () => {
+  const { id, revision, title, description } = await make();
+  const episode = await remove(id, revision);
+  const before = await snapshot(id);
+  const base = '/v1/accounts/' + owner.actor.accountId + '/trash';
+  const point = await f.pool.query<{ ticket: string }>(
+    "SELECT ticket FROM core.trash_item WHERE owner_id=$1 AND kind='library_collection' AND deletion_id=$2",
+    [owner.actor.accountId, episode.deletionId],
+  );
+  const path = base + '/' + point.rows[0]!.ticket;
+  const preview = await f.send(owner.bearer, 'GET', path);
+  expect(preview.status).toBe(200);
+  expect(await preview.json()).toMatchObject({ title, text: description });
+  expect((await f.send(owner.bearer, 'POST', path + '/clear')).status).toBe(200);
+  expect((await f.send(owner.bearer, 'GET', path)).status).toBe(404);
+  expect((await f.send(owner.bearer, 'POST', path + '/restore')).status).toBe(404);
+  expect((await f.send(owner.bearer, 'POST', `/v1/collections/${id}:restore`, episode)).status).toBe(409);
+  expect(await snapshot(id)).toEqual(before);
+}, 120000);
 
 test('exact Undo does not revive an independently deleted duplicate; D1 cannot restore D3', async () => {
   const collection = await make(),

@@ -1,4 +1,4 @@
-import { admitGroup, PlatformClosedError } from '../access/gates/admission.ts';
+import { admitGroup } from '../access/gates/admission.ts';
 import { shareAccount } from '../access/account-share.ts';
 import { principalCommandIdentity, runCommand } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
@@ -30,20 +30,21 @@ async function ownerOf(item: TrashItem, ctx: TrashContext, clientAction: 'openin
 export const openingTrash: readonly TrashAdapter[] = [
   {
     kinds: ['opening_standing'],
-    async preview(db, item, ctx) {
-      try {
-        const owner = await ownerOf(item, ctx, 'opening:read');
-        const check = await accessCheck(ctx.access, ctx.actor, 'opening:read', owner, ctx);
-        const client = await partitionReadClient(db, 0);
-        if (!(await check(client))) return null;
-        const result = await db.query(retained.sql, nativeQueryValues(retained, { id: item.id, account_id: owner.id }));
-        // As in the saved list, the owner may see the record identifier without its Subject terms.
-        return result.rowCount ? { title: item.id } : null;
-      } catch (error) {
-        if (error instanceof PlatformClosedError || (error instanceof ProblemError && error.code === 'forbidden'))
-          return null;
-        throw error;
-      }
+    async preparePreview(item, ctx) {
+      const owner = await ownerOf(item, ctx, 'opening:read');
+      const check = await accessCheck(ctx.access, ctx.actor, 'opening:read', owner, ctx);
+      return async (db) => {
+        if (!(await check(db))) throw forbidden();
+        await partitionReadClient(db, 0);
+      };
+    },
+    async preview(db, item) {
+      const result = await db.query(
+        retained.sql,
+        nativeQueryValues(retained, { id: item.id, account_id: item.ownerId }),
+      );
+      // As in the saved list, the owner may see the record identifier without its Subject terms.
+      return result.rowCount ? { title: item.id } : null;
     },
     async restoreNative(item, ctx) {
       const owner = await ownerOf(item, ctx, 'opening:write');

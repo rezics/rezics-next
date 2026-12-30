@@ -13,7 +13,7 @@ import { readSnapshotPartitions } from '../../database/read-snapshot.ts';
 import { partitionOf } from '../../route/route.ts';
 import { activeContentActors } from '../access-port.ts';
 import { ProblemError } from '../../http/problem-error.ts';
-import { canReadVideoTarget, canVideo, type VideoAuthorityAction } from './authority.ts';
+import { canReadVideoTarget, canVideo, independentContributor, type VideoAuthorityAction } from './authority.ts';
 import { epoch, getSubmission, query, read, selectedSubmissions, videoCoverage, type Custody } from './database.ts';
 import { continuation, destination } from './locator.ts';
 import {
@@ -82,7 +82,7 @@ function available(
 ): VideoAction[] {
   const actions: VideoAction[] = [];
   const own = actor.accountId === s.owner_id;
-  const independent = !own && actor.requestedBy !== s.owner_id;
+  const independent = independentContributor(actor, s);
   if (own && grants.has('video:upload')) {
     const mayRetain = !s.draft.rights.retainMaster || grants.has('video:master');
     if (s.expires_at && s.expires_at.getTime() > now) {

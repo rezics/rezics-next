@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Identifier } from '../../identifier';
 import { editionNames } from '../model/library-model';
@@ -438,8 +439,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                 in the sync queue.
               </p>
               {changed && !!saved.ids.length && (
-                <details>
-                  <summary>Previously saved order</summary>
+                <NativeDisclosure label="Previously saved order">
                   <ol className="list-inside list-decimal text-sm wrap-anywhere">
                     {saved.ids.map((id) => {
                       const choice = original.find((row) => row.source.id === id);
@@ -454,7 +454,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                       );
                     })}
                   </ol>
-                </details>
+                </NativeDisclosure>
               )}
               <Button className="justify-self-start" disabled={pending || !changed} onClick={save}>
                 {ids.length || !changed ? 'Save selection' : 'Clear saved selection'}

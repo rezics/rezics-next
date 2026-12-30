@@ -130,10 +130,15 @@ export async function saveResource(
     ? await nativeSourceQuery(tx, save, { ...current, draft: jsonObjectParameter(draft) })
     : await nativeSourceQuery(tx, withdraw, {
         ...current,
-        deletion_id: (await registerTrash(tx, {
-          route: routeOf(actorId)!, ownerId: actorId, kind: 'library_resource', id,
-          parentId: owner.account_id,
-        })).deletionId,
+        deletion_id: (
+          await registerTrash(tx, {
+            route: routeOf(actorId)!,
+            ownerId: actorId,
+            kind: 'library_resource',
+            id,
+            parentId: owner.account_id,
+          })
+        ).deletionId,
       });
   if (!saved) throw new ProblemError('conflict');
   if (old.size) await nativeSourceQuery(tx, release, { ...key, targets: [...old.keys()] });
@@ -150,7 +155,11 @@ export async function withdrawnResource(tx: CommandTransaction, owner: ResourceO
   return row.draft;
 }
 
-export async function restoreResource(tx: CommandTransaction, owner: ResourceOwner, item: TrashItem): Promise<LibraryReceipt> {
+export async function restoreResource(
+  tx: CommandTransaction,
+  owner: ResourceOwner,
+  item: TrashItem,
+): Promise<LibraryReceipt> {
   await nativeSourceQuery(tx, advance, owner);
   const draft = await withdrawnResource(tx, owner, item);
   if (!(await consumeTrash(tx, item))) throw new ProblemError('not_found');

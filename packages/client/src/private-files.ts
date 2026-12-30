@@ -1,7 +1,7 @@
 import type { KernelClient } from './index.ts';
 
 export const PRIVATE_FILE_CHUNK_BYTES = 524_288;
-const quotaBytes = 8 * 1024 ** 3;
+const pageSize = 128;
 const maxBytes = 2 * 1024 ** 3;
 
 export type PrivateFileInput = {
@@ -19,7 +19,13 @@ export type PrivateFileSnapshot = PrivateFileInput & {
   nextChunk: number;
   state: 'uploading' | 'complete';
 };
-export type PrivateFileList = { snapshots: PrivateFileSnapshot[]; usedBytes: number; quotaBytes: number };
+export type PrivateFileList = {
+  snapshots: PrivateFileSnapshot[];
+  usedBytes: number;
+  reservedBytes: number;
+  quotaBytes: number | null;
+};
+export type PrivateFilePage = PrivateFileList & { next: number | null };
 
 export class PrivateFileError extends Error {
   constructor(readonly status: number) {
@@ -109,28 +115,80 @@ function done(value: unknown) {
   return value.done;
 }
 
+/** The continuation is the first generation to inspect on the next page. */
+export async function listPrivateFilePage(
+  client: KernelClient,
+  accountId: string,
+  before?: number,
+  signal?: AbortSignal,
+): Promise<PrivateFilePage> {
+  if (before !== undefined && (!count(before, 2147483647) || !before)) throw new PrivateFileError(400);
+  const query = before === undefined ? {} : { before: String(before) };
+  const result = data(await endpoint(client, accountId).get({ query, fetch: transport(signal) }));
+  if (
+    !object(result) ||
+    (result.quotaBytes !== null && !count(result.quotaBytes, Number.MAX_SAFE_INTEGER)) ||
+    !count(result.usedBytes, Number.MAX_SAFE_INTEGER) ||
+    !count(result.reservedBytes, Number.MAX_SAFE_INTEGER) ||
+    !Array.isArray(result.snapshots) ||
+    result.snapshots.length > pageSize ||
+    (result.next !== null && (!count(result.next, 2147483647) || !result.next || result.snapshots.length !== pageSize))
+  )
+    throw new PrivateFileError(502);
+  const snapshots = result.snapshots.map(snapshot);
+  if (
+    new Set(snapshots.map((file) => file.snapshotId)).size !== snapshots.length ||
+    snapshots.some((file, i) =>
+      i ? snapshots[i - 1]!.generation <= file.generation : file.generation > (before ?? 2147483647),
+    ) ||
+    (result.next !== null && result.next >= snapshots.at(-1)!.generation)
+  )
+    throw new PrivateFileError(502);
+  return {
+    snapshots,
+    next: result.next,
+    usedBytes: result.usedBytes,
+    reservedBytes: result.reservedBytes,
+    quotaBytes: result.quotaBytes,
+  };
+}
+
+/** Destructive and cross-profile reviews require a complete, consistent inventory. */
 export async function listPrivateFiles(
   client: KernelClient,
   accountId: string,
   signal?: AbortSignal,
 ): Promise<PrivateFileList> {
-  const result = data(await endpoint(client, accountId).get({ fetch: transport(signal) }));
+  const first = await listPrivateFilePage(client, accountId, undefined, signal);
+  const { snapshots, quotaBytes, usedBytes, reservedBytes } = first;
+  let next = first.next;
+  while (next !== null) {
+    if (snapshots.length >= usedBytes + reservedBytes) throw new PrivateFileError(502);
+    const page = await listPrivateFilePage(client, accountId, next, signal);
+    if (
+      page.usedBytes !== usedBytes ||
+      page.reservedBytes !== reservedBytes ||
+      page.quotaBytes !== quotaBytes ||
+      page.snapshots[0]?.generation !== next
+    )
+      throw new PrivateFileError(409);
+    snapshots.push(...page.snapshots);
+    next = page.next;
+  }
+  let used = 0;
+  let reserved = 0;
+  for (const file of snapshots) {
+    if (file.state === 'complete') used += file.bytes;
+    else reserved += file.bytes;
+  }
   if (
-    !object(result) ||
-    result.quotaBytes !== quotaBytes ||
-    !count(result.usedBytes, quotaBytes) ||
-    !Array.isArray(result.snapshots) ||
-    result.snapshots.length > 128
+    used !== usedBytes ||
+    // Only visible in-flight transfers are listed. Trash retains its reservations.
+    reserved > reservedBytes ||
+    new Set(snapshots.map((file) => file.snapshotId)).size !== snapshots.length
   )
     throw new PrivateFileError(502);
-  const snapshots = result.snapshots.map(snapshot);
-  if (
-    snapshots.reduce((total, file) => total + file.bytes, 0) !== result.usedBytes ||
-    new Set(snapshots.map((file) => file.snapshotId)).size !== snapshots.length ||
-    snapshots.some((file, index) => index > 0 && snapshots[index - 1]!.generation <= file.generation)
-  )
-    throw new PrivateFileError(502);
-  return { snapshots, usedBytes: result.usedBytes, quotaBytes };
+  return { snapshots, usedBytes, reservedBytes, quotaBytes };
 }
 
 export async function beginPrivateFile(
@@ -142,9 +200,7 @@ export async function beginPrivateFile(
   const body = structuredClone(input);
   if (!valid(body) || Object.keys(body).length !== 7) throw new PrivateFileError(400);
   const current = snapshot(data(await endpoint(client, accountId).post(body, command(signal))));
-  if (
-    Object.entries(body).some(([key, value]) => current[key as keyof PrivateFileInput] !== value)
-  )
+  if (Object.entries(body).some(([key, value]) => current[key as keyof PrivateFileInput] !== value))
     throw new PrivateFileError(502);
   return current;
 }

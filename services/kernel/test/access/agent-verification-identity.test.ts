@@ -42,7 +42,7 @@ function missingSourceError() {
 function ports(store: Partial<IdentityRecoveryStorePort> = {}): AccessApplicationPorts {
   return {
     avatar: {
-      async checkAvatarMedia() {
+      async claimAvatarMedia() {
         return false;
       },
       async readAvatarSummaries() {

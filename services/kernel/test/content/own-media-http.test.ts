@@ -105,7 +105,7 @@ test('the private uploader inventory follows reservation, processing, rejection 
         container: { id: media.containerId, kind: 'thread' },
         actions: {
           read: null,
-          remove: { operationId: 'media.delete' },
+          remove: null,
           resume: {
             operationId: 'media.read_reservation',
             mode: 'same-reservation',
@@ -191,11 +191,7 @@ test('the private uploader inventory follows reservation, processing, rejection 
   const erased = await call(system.actors.author, 'DELETE', `/v1/media/${media.mediaId}`);
   expect(erased.status).toBe(204);
   const afterErase = await inventory(system.actors.author);
-  expect(afterErase.entries[0]).toMatchObject({
-    id: media.mediaId,
-    state: 'erased',
-    actions: { read: null, remove: null, resume: null, retry: null },
-  });
+  expect(afterErase.entries).toEqual([]);
 });
 
 test('rejected media stays rejected and directs the uploader to choose a new file', async () => {
@@ -217,7 +213,7 @@ test('rejected media stays rejected and directs the uploader to choose a new fil
     state: 'rejected',
     actions: {
       read: null,
-      remove: { operationId: 'media.delete' },
+      remove: null,
       resume: null,
       retry: { operationId: 'media.create', guidance: 'choose-new-file' },
     },

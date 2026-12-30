@@ -215,7 +215,6 @@ test('undisclosed and retracted candidates, and unreadable subjects match an unk
     unreadable.subject,
     other,
   ]);
-
 });
 
 test('the author cannot delete a wiki document outside its semantic candidate', async () => {

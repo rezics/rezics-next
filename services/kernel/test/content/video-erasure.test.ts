@@ -102,7 +102,6 @@ test('video erasure removes work parties across partitions, preserves a newer re
        FROM unnest($4::uuid[]) AS v(id)`,
       [route, account, writing, [writing, newId(route), newId(route), newId(route)]],
     );
-    await pool.query('INSERT INTO content.video_quota(owner_id,reserved_bytes) VALUES ($1,2)', [account]);
     await pool.query(
       `INSERT INTO content.video_publication(id,package_id,subject_id,timeline_id,context_id,audience,featured,starts_at)
        VALUES ($1,$2,$3,$2,$4,'public',true,now()), ($5,$6,$3,$6,$4,'public',false,now())`,
@@ -219,7 +218,15 @@ test('video erasure removes work parties across partitions, preserves a newer re
       [account],
     );
     expect(progress.rows).toEqual([{ content_found: true, delivery_found: true }]);
-    expect((await pool.query('SELECT 1 FROM content.video_quota WHERE owner_id=$1', [account])).rows).toHaveLength(0);
+    expect(
+      (
+        await pool.query(
+          `SELECT 1 FROM content.file_usage WHERE owner_kind='account' AND owner_id=$1 AND category='video'
+         AND used_bytes+reserved_bytes+physical_bytes>0`,
+          [account],
+        )
+      ).rows,
+    ).toHaveLength(0);
     const mirrors = async (id: string) =>
       (
         await pool.query(

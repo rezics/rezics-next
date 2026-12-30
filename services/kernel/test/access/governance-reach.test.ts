@@ -367,8 +367,12 @@ test.serial(
     ).toBe(true);
     expect(await reachRows()).toEqual(rowsAfterTakedown);
 
-    await expect(erasePost(context, staff, {postId:secondPostId, reason:'Platform policy'}, commandContext())).rejects.toThrow();
-    await expect(eraseStandaloneMedia(context, staff, {mediaId, reason:'Platform policy'}, commandContext())).rejects.toThrow();
+    await expect(
+      erasePost(context, staff, { postId: secondPostId, reason: 'Platform policy' }, commandContext()),
+    ).rejects.toThrow();
+    await expect(
+      eraseStandaloneMedia(context, staff, { mediaId, reason: 'Platform policy' }, commandContext()),
+    ).rejects.toThrow();
     expect(await reachRows()).toEqual(rowsAfterTakedown);
 
     const grants = createGrantCommands({

@@ -56,11 +56,13 @@ export {
   completePrivateFile,
   deletePrivateFile,
   downloadPrivateFileChunk,
+  listPrivateFilePage,
   listPrivateFiles,
   uploadPrivateFileChunk,
   type PrivateFileInput,
   type PrivateFileSnapshot,
   type PrivateFileList,
+  type PrivateFilePage,
 } from './private-files.ts';
 export {
   isPlatformClosedError,

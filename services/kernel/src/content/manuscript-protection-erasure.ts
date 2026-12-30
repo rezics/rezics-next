@@ -98,4 +98,3 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
   }
   return { found: 1, next: value.more ? value.documentId : null };
 }
-

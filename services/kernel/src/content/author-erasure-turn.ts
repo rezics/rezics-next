@@ -44,4 +44,3 @@ export function decideErasurePage(
   const phase = denied || last.post_id === upperId ? 'complete' : 'logical';
   return { ...current, phase, progress, denied, committed: denied ? current.committed : position(last) };
 }
-

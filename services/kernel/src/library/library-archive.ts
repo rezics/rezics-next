@@ -35,7 +35,6 @@ export const LIBRARY_ARCHIVE_RECOVERY_LIMITS = {
   selectedOccurrences: 1_000,
   previewPage: 50,
   applyCommands: 25,
-  cleanupRows: 100,
 } as const;
 export const archiveMergeSections = [
   'entries',

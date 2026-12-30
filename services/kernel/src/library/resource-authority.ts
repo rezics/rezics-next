@@ -124,7 +124,8 @@ async function writeResource(context: Context, change: LibraryWrite | Restore) {
     { pool, deadline },
     denied,
   );
-  const kind = 'item' in change ? 'library.resource.restore' : 'library.resource.put';
+  // Both save and restore publish the same resource and use its registered history receiver.
+  const kind = 'library.resource.put';
   return runCommand(
     pool,
     {
@@ -160,7 +161,10 @@ async function writeResource(context: Context, change: LibraryWrite | Restore) {
         throw error;
       }
       return {
-        value: 'item' in change ? await restoreResource(tx, owner, change.item) : await saveResource(tx, owner, change, actor.accountId),
+        value:
+          'item' in change
+            ? await restoreResource(tx, owner, change.item)
+            : await saveResource(tx, owner, change, actor.accountId),
         events: [{ type: 'com.rezics.library.resource.changed.v1', subject: owner.account_id, data: {} }],
       };
     },
@@ -168,8 +172,13 @@ async function writeResource(context: Context, change: LibraryWrite | Restore) {
 }
 
 function restoreInputs(item: TrashItem, ctx: TrashContext): { context: Context; scope: LibraryScope } {
-  if (!item.parentId || ctx.actor.accountId !== item.ownerId || routeOf(item.ownerId) !== item.route ||
-      ctx.actor.requestedBy !== null) throw denied();
+  if (
+    !item.parentId ||
+    ctx.actor.accountId !== item.ownerId ||
+    routeOf(item.ownerId) !== item.route ||
+    ctx.actor.requestedBy !== null
+  )
+    throw denied();
   return {
     context: { ...ctx, accountId: item.ownerId, access: () => ctx.access },
     scope: item.ownerId === item.parentId ? 'personal' : `organization:${item.parentId}`,

@@ -16,10 +16,12 @@ require `private_file:write`. A write can return the selected snapshot's progres
 both permissions to review a change. Every response is private and uncached. Each chunk passes through
 Kernel and no public object, sharing token or download URL exists.
 
-An account can retain 128 snapshots and 8 GiB across all profiles, with 1 byte to 2 GiB per archive.
-Outstanding uploads reserve the full declared size. Partial deletions keep the reservation until finished.
-At either limit the player chooses which snapshots to remove. There is no automatic eviction of divergent
-saves. Each reservation creates a new account-wide generation. A snapshot ID is a random lowercase UUID
+Each archive contains 1 byte to 2 GiB. The default `save` policy enforces 128 snapshots and 8 GiB
+per account across all profiles. An account override can observe, warn or enforce different limits.
+Completed snapshots count as owned bytes. Outstanding uploads reserve one slot and the full declared
+size. Partial deletions retain that reservation until finished. The player chooses which completed saves
+to remove. After seven days from creation, maintenance reclaims unfinished uploads and finishes
+interrupted deletions. It never evicts a completed save. Each reservation creates a new account-wide generation. A snapshot ID is a random lowercase UUID
 within the account. Multiple children may point to a completed parent in the identical profile, game
 family and world. A null parent starts an independent branch. Deleting a parent leaves the children and
 their original parent references intact. Each snapshot stores its own complete bytes.
@@ -34,7 +36,8 @@ and chunk position enforcing convergence after an unknown outcome.
 
 | Client operation | Method and suffix | Effect |
 | --- | --- | --- |
-| `listPrivateFiles` | GET collection | Return all snapshots in descending generation order, `usedBytes` and `quotaBytes`. Filter locally by profile, kind and world. |
+| `listPrivateFilePage` | GET collection with optional `before` | Read up to 128 snapshots in descending generation order. Pass `next` as the inclusive next generation until null. |
+| `listPrivateFiles` | GET collection pages | Read all pages for cross-profile review. Filter locally by profile, kind and world. Refresh when the account inventory changes during review. |
 | `beginPrivateFile` | POST collection | Reserve the immutable input below or return current progress for identical input. Persist the UUID for retries. |
 | `uploadPrivateFileChunk` | PUT `/{snapshotId}/chunks/{index}` | Send canonical base64 and lowercase hex SHA-256 for exactly one 512 KiB chunk or the remaining tail. Only the next contiguous zero-based index or an identical retry is accepted. |
 | `completePrivateFile` | POST `/{snapshotId}:complete` with `{}` | Make the fully verified snapshot readable. Repetition returns the same completed snapshot. |
@@ -46,43 +49,49 @@ hex of the entire archive). Profile and world IDs have 1 to 128 ASCII letters, d
 underscores. Both `vn-save` and `local-save` require a null world ID and have independent ancestry,
 even under the same profile ID. A `minecraft-world` requires a world ID. Inventory and
 successful begin and completion responses add `generation`, `createdAt`, `state` and `nextChunk`.
+Inventory reports account-wide `usedBytes`, `reservedBytes` and the enforced byte limit `quotaBytes`.
+The latter is null without a hard byte limit. A reduced limit may be lower than existing usage.
 
 Resume an `uploading` file at `nextChunk`. The final append verifies the full archive digest before
 committing. Resume a download at the first missing local chunk and verify the assembled file against
 the reviewed size and digest before importing. A retired snapshot disappears from inventory and all chunk reads immediately.
 Its owner can restore it from account Trash for 30 days unless cleared earlier. A partial
-transfer resumes at the same checkpoint after restoration. Clearing and expiry only close
+transfer resumes at the same checkpoint with a fresh seven-day upload window after restoration. Clearing and expiry only close
 self-service access. Cloud changes never affect local game files or restore history.
 
 On 401 or 403 obtain fresh authorization for the same account before continuing. On 409 re-read the
 inventory and review changed identity, ancestry or position. On 413 review the quota or size limits.
-A 422 indicates integrity failure or conflicting wire key reuse. Preserve local data. Each command spends
-one ordinary write unit. After throttling (429), interruption or an uncertain response, refresh inventory
+A 422 indicates integrity failure or conflicting wire key reuse. Preserve local data. Each append spends one `save_part` unit.
+Other commands spend one ordinary write unit. After throttling (429), interruption or an uncertain response, refresh inventory
 before resuming. The client rejects redirects and returns only status in private service errors.
 
 ## Storage and erasure
 
-Access stores private rows on the account's PostgreSQL home. The serializable command checks quota against
-at most 128 active entries. A unique account generation index serializes competing reservations. Active
-inventory uses a routed account prefix and at most 128 identity probes. Each append locks one snapshot,
-stores a single chunk and advances a 32-byte SHA-256 checkpoint in the same transaction. All non-final
+Access stores private metadata on the account's PostgreSQL home. A unique account generation
+index serializes competing reservations. Inventory seeks at most 129 records on the routed account
+prefix and reads one aggregate. Quota enforcement and usage projection share the metadata transaction.
+The [private object store](../../docs/content.md#private-file-objects) holds the payload. Each append
+checks the grant, position and digest before staging a part. The command checks again, locks one
+snapshot, claims the object and advances a 32-byte SHA-256 checkpoint in the same transaction. All non-final
 chunks end on compression block boundaries. A restart needs only the eight words and committed length.
 The checkpoint format depends on the pinned SHA-256 implementation. Verify resumed digests against an
 independent implementation when updating it.
 
-Retirement changes the indexed active set and registers a Trash item atomically. Both
-retention stages preserve the identity, metadata, checkpoints and chunks. An inactive
-snapshot frees active quota, but its ID remains reserved. Restoration checks the current
-private file gate and write authority and re-admits its full declared bytes against the
-same serializable active quota and file limit. The user can free space and retry a conflict.
-Command
+Retirement registers the Trash item and removes a snapshot from active inventory in one transaction.
+Both retention stages preserve the identity, metadata, checkpoint and all claimed objects. The storage ledger
+keeps the slot and bytes reserved. Recovery rechecks the private file gate and current write authority and
+restores the same snapshot. Only incomplete, active uploads older than seven days enter the expiration worker.
+Once the first page retires an abandoned transfer, its remaining parts stay unreadable. Each worker step
+can release at most 64 parts. A spent identity prevents delayed retries from reusing the ID. Command
 receipts store a keyed request digest and a boolean acknowledgement. Events carry an empty payload.
 Replaying begin or complete rechecks current authorization and reads live progress, so historical
 receipts cannot return deleted metadata.
 
 The account fence denies further access. The native erasure worker consumes the chunk, metadata and
 identity inventories in that order in indexed pages of at most 100 keys. This includes partial uploads,
-both retention stages and spent IDs. Shared History records the
+both retention stages, interrupted transfer cleanup and spent IDs. Each chunk deletion queues its own provider removal.
+The [delivery proof](../content/video/erasure-proof.sql) waits for all outstanding objects, including
+failed uploads. Shared History records the
 owner for each command receipt and change event. Its account barrier and event dispatch requirements
 apply independently to these acknowledgements.
 

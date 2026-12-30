@@ -15,12 +15,7 @@ import readScope from '../../src/content/read-erasure-scope.sql';
 import { createKernel } from '../../src/http/kernel.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import {
-  checkGrowth,
-  openGrowthDatabase,
-  seed,
-  type Population,
-} from '../support/growth.ts';
+import { checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { openContentHttpAuth } from './support/http-auth.ts';
 import { assertSetupResponse } from './support/setup-response.ts';

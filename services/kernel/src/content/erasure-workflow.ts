@@ -2,10 +2,7 @@ import { nativeReceiptKeyCandidates } from '../command/receipt-key.ts';
 import { DBOS, DBOSWorkflowConflictError } from '@dbos-inc/dbos-sdk';
 import { setTimeout as delay } from 'node:timers/promises';
 import { erasureCheckpoints, type Checkpoint } from './author-erasure-checkpoint.ts';
-import {
-  decideErasurePage,
-  initialErasureCursor,
-} from './author-erasure-turn.ts';
+import { decideErasurePage, initialErasureCursor } from './author-erasure-turn.ts';
 import type { Pool } from 'pg';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { createInitiatorRestorer } from './access-port.ts';
@@ -226,8 +223,7 @@ export async function runAuthorErasure(
         initiator,
         { postIds: posts.map((post) => post.post_id), threadId: source.threadId, reason: 'Author erasure' },
         { deadline: Date.now() + 10_000, idempotencyKey: prefix + name, requestId: operationId },
-        (tx, moved) =>
-          journal.commitPage(tx, current, decideErasurePage(cursor, posts, moved, pageInput.upper_id)),
+        (tx, moved) => journal.commitPage(tx, current, decideErasurePage(cursor, posts, moved, pageInput.upper_id)),
       );
       if (!outcome.replayed) return;
     } catch (error) {

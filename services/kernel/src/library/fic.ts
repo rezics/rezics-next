@@ -126,7 +126,11 @@ export function createFicShelf(deps: Dependencies) {
           // The intent contains the reader's fields. The recoverable result and event omit them.
           const value =
             edit.kind === 'delete'
-              ? await nativeSourceQuery(tx, remove, { ...key, revision: edit.revision, at: authoritativeTimeValue(command.time) })
+              ? await nativeSourceQuery(tx, remove, {
+                  ...key,
+                  revision: edit.revision,
+                  at: authoritativeTimeValue(command.time),
+                })
               : edit.kind === 'create'
                 ? await nativeSourceQuery(tx, insert, {
                     ...key,

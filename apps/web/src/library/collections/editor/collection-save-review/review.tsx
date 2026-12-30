@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { capabilityLabels } from '../../collection-capabilities';
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -434,8 +435,7 @@ function OutcomeGroups({
                       <p>{m.collection_save_undo_available({ count: outcome.undo.length })}</p>
                     ) : null}
                     {outcome.targetId || outcome.undo?.length ? (
-                      <details className="text-sm text-muted-foreground">
-                        <summary className="ui-control-sm cursor-pointer">{m.catalogue_technical_details()}</summary>
+                      <NativeDisclosure label={m.catalogue_technical_details()} className="text-muted-foreground">
                         {outcome.targetId && (
                           <span data-native-target>
                             <ResourceIdentifier value={outcome.targetId} label={m.collection_save_target()} full />
@@ -480,7 +480,7 @@ function OutcomeGroups({
                             })}
                           </ul>
                         ) : null}
-                      </details>
+                      </NativeDisclosure>
                     ) : null}
                     {outcome.status === 'unknown' ? <p>{m.collection_save_unknown_help()}</p> : null}
                     {outcome.status === 'refused' ? <p>{m.collection_save_refused_help()}</p> : null}

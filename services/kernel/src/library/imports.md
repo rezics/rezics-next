@@ -4,6 +4,24 @@
 
 Resolve each accepted source, target and receipt independently. An exact replay cannot grant permission for a new effect.
 
+## Private upload lifetime
+
+AniList, Bangumi, MyAnimeList and VNDB store the original private upload and its review decisions together.
+An explicit removal, including Web replacement, withdraws only the owner header and registers the exact episode
+in [Trash](../command/trash.ts). The source views exclude it from reads, exports, labels and new admission.
+Clearing Trash or passing its deadline ends self-service access. The original evidence and decisions stay private.
+Only terminal account erasure disposes of these records.
+
+Recovery checks current ownership, Library portability and review permissions. It serializes with upload admission
+and rechecks active limits of five AniList, three MyAnimeList and four VNDB uploads. Restoration preserves the
+source identity and accepted native facts. It renews the normal readable window, preserving cancellation and
+marking a source that expired while in Trash as cancelled. Recovery never dispatches a saved choice.
+
+A source window ends by a time predicate. MyAnimeList and Bangumi allow seven days, VNDB allows 24 hours,
+and AniList has no source deadline. Expiry excludes uploads from normal reads and frees the active slot.
+Bangumi and VNDB allow another 24 hours for exact receipt reconciliation. No expiry worker, subsequent upload
+or receipt retry erases the stored source.
+
 ## VNDB retained-source admission and retry
 
 VNDB, Bangumi, MAL and AniList share `list-import-metadata-core.ts` for immutable selection, first-phase eligibility, monotone progress and expiry/receipt recovery, and `list-import-metadata-coordinator.ts` for review identity, history limits, field selection,
@@ -20,8 +38,8 @@ new label operands include the observed match digest. Notes and partial-date raw
 VNDB state, metadata and date reconciliation retries the original native operands and receipts after cancellation or
 expiry. Its native source fence rejects fresh effects; private reads independently require retained, unexpired source.
 Bangumi metadata confirmation retries use only the original receipt identity after its seven-day evidence deadline.
-The scheduled owner scrubs source evidence, provider values and comparison snapshots at expiry, then removes the
-opaque confirmation/receipt linkage 24 hours after the original deadline. Each started command phase is checked through
+Only the bounded confirmation fields and native receipt identities are projected for an expired retry.
+Each started command phase is checked through
 receipt-only authorization while the root and row locks are held; a started checkpoint cannot create a first effect.
 Personal annotation/observation commands reuse the trusted admission preparation/callback protocol after receipt
 lookup, preserving other callers' digests. Original in-flight VNDB metadata digests remain unchanged.
@@ -42,7 +60,7 @@ all-pool 64/512/4096, canonical export composition and terminal acceptance remai
 
 After Bangumi evidence expiry, metadata recovery replays only the exact started annotation or provenance
 receipt, and score recovery reconciles only the retained Rating receipt before an independent current Rating read.
-Neither path admits a new effect after source scrub; a not-started metadata intent remains unattempted. Native fixtures
+Both paths refuse new effects after source expiry. An unstarted metadata intent stays unattempted. Native fixtures
 bind their addressed ordinal as SQL `integer`, reuse Access command receipts for unchanged grant intents, and establish
 a current Rating review before injecting lost score delivery.
 

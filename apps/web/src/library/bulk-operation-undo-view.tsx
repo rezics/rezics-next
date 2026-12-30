@@ -1,3 +1,4 @@
+import { DisclosureSection, NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { IdentifierDetail } from '../resource-identifier';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { PageContent } from '../shell/page-content';
@@ -530,38 +531,45 @@ export function BulkOperationUndoView({
         </section>
       ) : null}
       {operation ? (
-        <details className="space-y-3 text-sm" open={operation.action !== 'remove_from_library' || undefined}>
-          <summary className="ui-control cursor-pointer py-2 font-medium">
+        <DisclosureSection
+          label={
+            <>
+              {operation.action === 'remove_from_library' ? (
+                <>
+                  {m.library_bulk_undo_history()} · {m.library_bulk_recovery_progress()}
+                </>
+              ) : (
+                m.library_bulk_recovery_heading()
+              )}
+            </>
+          }
+          className="text-sm"
+          open={operation.action !== 'remove_from_library' || undefined}
+        >
+          <div className="space-y-3">
+            <OperationSummary operation={operation} canLeave={!awaitingRestore} />
             {operation.action === 'remove_from_library' ? (
-              <>
-                {m.library_bulk_undo_history()} · {m.library_bulk_recovery_progress()}
-              </>
-            ) : (
-              m.library_bulk_recovery_heading()
-            )}
-          </summary>
-          <OperationSummary operation={operation} canLeave={!awaitingRestore} />
-          {operation.action === 'remove_from_library' ? (
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h2 className="font-semibold">{m.library_bulk_recovery_progress()}</h2>
-              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <div className="flex gap-2">
-                  <dt>{m.library_bulk_recovery_target_count()}</dt>
-                  <dd className="font-semibold tabular-nums">
-                    {operation.counts?.targets ?? m.rwmultiresult_unknown()}
-                  </dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt>{m.library_bulk_recovery_count_success()}</dt>
-                  <dd className="font-semibold tabular-nums">
-                    {operation.counts?.applied ?? m.rwmultiresult_unknown()}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          ) : null}
-          <OperationDates operation={operation} />
-        </details>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <h2 className="font-semibold">{m.library_bulk_recovery_progress()}</h2>
+                <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  <div className="flex gap-2">
+                    <dt>{m.library_bulk_recovery_target_count()}</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {operation.counts?.targets ?? m.rwmultiresult_unknown()}
+                    </dd>
+                  </div>
+                  <div className="flex gap-2">
+                    <dt>{m.library_bulk_recovery_count_success()}</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {operation.counts?.applied ?? m.rwmultiresult_unknown()}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ) : null}
+            <OperationDates operation={operation} />
+          </div>
+        </DisclosureSection>
       ) : null}
     </PageContent>
   );
@@ -592,8 +600,7 @@ function RemovalHistory({
   reason: BulkUndoOutcome['reason'] | undefined;
 }) {
   return (
-    <details className="min-w-0 text-sm text-muted-foreground">
-      <summary className="ui-control-sm cursor-pointer py-2">{m.library_bulk_undo_history()}</summary>
+    <NativeDisclosure label={m.library_bulk_undo_history()} className="text-muted-foreground">
       <div className="space-y-1">
         <p>{m.library_bulk_undo_removal_applied()}</p>
         {deadline && Number.isFinite(Date.parse(deadline)) && (
@@ -614,7 +621,7 @@ function RemovalHistory({
           )}
         </p>
       </div>
-    </details>
+    </NativeDisclosure>
   );
 }
 

@@ -71,7 +71,8 @@ authority to read this journal. No automated game or save detection supplies the
 
 The journal is one closed record of up to 192 KiB and 128 playthroughs. Three-way reconciliation can
 combine independent edits. Conflicting changes and an unexpected reset pause automatic writes for
-review. Deleting cloud progress cannot erase another device's local copy. See
+review. A full cloud reset moves the journal to Trash. It leaves other devices' local copies
+intact. Restore requires an empty cloud journal and starts a fresh generation. See
 [storage and recovery](../../../apps/web/src/atlas/progress.md) for the precise controls.
 
 ## Acceptance

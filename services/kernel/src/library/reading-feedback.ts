@@ -160,7 +160,11 @@ export function createReadingFeedback(deps: SignalDependencies & { clock?: Kerne
             ? edit.revision === null
               ? await nativeSourceQuery(tx, insert, values)
               : await nativeSourceQuery(tx, update, { ...values, expected: edit.revision })
-            : await nativeSourceQuery(tx, remove, { ...key, expected: edit.revision!, at: authoritativeTimeValue(_context.time) });
+            : await nativeSourceQuery(tx, remove, {
+                ...key,
+                expected: edit.revision!,
+                at: authoritativeTimeValue(_context.time),
+              });
           if (!written) throw new ProblemError('conflict');
           const events = await replaceReport(
             tx,

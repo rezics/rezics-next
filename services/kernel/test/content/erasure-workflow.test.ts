@@ -191,8 +191,7 @@ test('production Access requires native identity evidence even when a persisted 
   const deps = { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey };
   // Positive control: the real Auth-issued actor and actual native point command work.
   expect(
-    (await softDeletePost(deps, selected.actor, { postId: selected.ids[0]!, reason: 'Erase' }, context())).value
-      .postId,
+    (await softDeletePost(deps, selected.actor, { postId: selected.ids[0]!, reason: 'Erase' }, context())).value.postId,
   ).toBe(selected.ids[0]!);
   // A database snapshot has the same fields but no Access factory's private evidence.
   // The workflow needs an Accounts-owned restoration port; it cannot register JSON as authority.

@@ -53,16 +53,46 @@ const discover = (accountId: string, store: string, role: string, page = 0) =>
 async function residue(table: string, role: string, id: string, routing: string) {
   const route = routing === 'owner' ? routeOf(id)! : routing === 'zero' ? 0 : 1;
   const nativeId = newId(route);
-  if(table==='application_record'){
-    await insert(table,{route,account_id:id,app:'launcher',kind:'record',record_id:nativeId,revision:1,change_no:1,value:{},bytes:2,deletion_id:crypto.randomUUID()});
+  if (table === 'application_record') {
+    await insert(table, {
+      route,
+      account_id: id,
+      app: 'launcher',
+      kind: 'record',
+      record_id: nativeId,
+      revision: 1,
+      change_no: 1,
+      value: {},
+      bytes: 2,
+      deletion_id: crypto.randomUUID(),
+    });
     return;
   }
-  if(table==='trash_item'){
-    await insert(table,{route,owner_id:id,kind:'post',resource_id:nativeId,deleted_at:at,restore_until:later,deletion_id:crypto.randomUUID()});
+  if (table === 'trash_item') {
+    await insert(table, {
+      route,
+      owner_id: id,
+      kind: 'post',
+      resource_id: nativeId,
+      deleted_at: at,
+      restore_until: later,
+      deletion_id: crypto.randomUUID(),
+    });
     return;
   }
-  if(table==='trash_recovery'){
-    await insert(table,{route,owner_id:nativeId,actor_id:newId(16),ticket:crypto.randomUUID(),reason:'Requested',recorded_at:at,[role]:id});
+  if (table === 'trash_recovery') {
+    await insert(table, {
+      route,
+      owner_id: nativeId,
+      actor_id: newId(16),
+      ticket: crypto.randomUUID(),
+      kind: 'post',
+      resource_id: nativeId,
+      deletion_id: crypto.randomUUID(),
+      reason: 'Requested',
+      recorded_at: at,
+      [role]: id,
+    });
     return;
   }
   if (table === 'agent_claim') {
@@ -133,7 +163,8 @@ async function residue(table: string, role: string, id: string, routing: string)
         });
       return;
     }
-    if(table==='opening_retained_intent') await insert(table,{...common,intent_id:crypto.randomUUID(),request:{}});
+    if (table === 'opening_retained_intent')
+      await insert(table, { ...common, intent_id: crypto.randomUUID(), request: {} });
     else if (table === 'opening_intent') await insert(table, common);
     else {
       await db.admin.query(
@@ -209,6 +240,7 @@ async function residue(table: string, role: string, id: string, routing: string)
     if (table !== 'private_file_identity')
       await insert('private_file', {
         ...key,
+        generation: 1,
         profile_id: 'profile',
         kind: 'vn-save',
         size_bytes: 1,
@@ -217,8 +249,14 @@ async function residue(table: string, role: string, id: string, routing: string)
         state: 'complete',
         next_chunk: 1,
       });
-    if (table === 'private_file_chunk')
-      await insert(table, { ...key, chunk_index: 0, sha256: digest, payload: Buffer.from('a') });
+    if (table === 'private_file_chunk') {
+      await db.admin.query(
+        `INSERT INTO content.file_object(id,route,owner_id,sha256,size_bytes,state)
+         VALUES ($1,$2,$3,$4,1,'held')`,
+        [nativeId, route, id, digest],
+      );
+      await insert(table, { ...key, chunk_index: 0, sha256: digest, object_id: nativeId });
+    }
     return;
   }
   const base = { route, transaction_id: newId(route) };
@@ -464,9 +502,9 @@ async function residue(table: string, role: string, id: string, routing: string)
 const inventory: Record<string, string> = {
   live_copy_inventory: 'account_id',
   live_copy_business_inventory: 'account_id',
-  trash_item:'owner_id',
-  trash_recovery:'owner_id,actor_id',
-  application_record:'account_id',
+  trash_item: 'owner_id',
+  trash_recovery: 'owner_id,actor_id',
+  application_record: 'account_id',
   footprint_entry: 'account_id',
   footprint_provider_total: 'account_id',
   launcher_report: 'reporter',
@@ -476,7 +514,7 @@ const inventory: Record<string, string> = {
   opening_standing: 'account_id',
   opening_activation: 'host_id',
   opening_intent: 'account_id,host_id',
-  opening_retained_intent:'account_id,host_id',
+  opening_retained_intent: 'account_id,host_id',
   opening_seat: 'account_id,host_id',
   opening_notice: 'account_id,host_id',
   account_discovery_intent: 'account_id',
@@ -559,16 +597,18 @@ for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
       ]);
       if (store !== 'private_file_identity')
         await db.admin.query(
-          `INSERT INTO access.private_file(route,account_id,snapshot_id,profile_id,kind,size_bytes,sha256,created_at,state)
-           SELECT $1,n,n,'vn','vn-save',1,$3,now(),'uploading' FROM unnest($2::uuid[]) n`,
+          `INSERT INTO access.private_file(route,account_id,snapshot_id,profile_id,kind,size_bytes,sha256,created_at,state,generation)
+           SELECT $1,n,n,'vn','vn-save',1,$3,now(),'uploading',1 FROM unnest($2::uuid[]) n`,
           [routeOf(id), neighbors, digest],
         );
       if (store === 'private_file_chunk')
-        await db.admin.query("INSERT INTO access.private_file_chunk SELECT $1,n,n,0,$3,'a' FROM unnest($2::uuid[]) n", [
-          routeOf(id),
-          neighbors,
-          digest,
-        ]);
+        await db.admin.query(
+          `WITH objects AS (
+          INSERT INTO content.file_object(id,route,owner_id,sha256,size_bytes,state)
+          SELECT n,$1,n,$3,1,'held' FROM unnest($2::uuid[]) n RETURNING route,id,sha256
+        ) INSERT INTO access.private_file_chunk SELECT route,id,id,0,sha256,id FROM objects`,
+          [routeOf(id), neighbors, digest],
+        );
     }
     if (store === 'resource_initialization') {
       // Populate the same route so a point lookup can be distinguished from a table scan.

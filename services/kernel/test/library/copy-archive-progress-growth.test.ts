@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import {
-  CLEANUP_CHILD_BUDGET,
   COMMAND_JSON_CAP,
   createCopyArchiveProgressGrowthFixture,
   entryKey,
@@ -18,7 +17,6 @@ beforeAll(async () => {
   f.applyOwner.reviews = await f.addReviews(f.applyOwner, reviewPool);
   await f.uploadFor(f.rejectOwner);
   f.rejectOwner.reviews = await f.addReviews(f.rejectOwner, reviewPool);
-  for (const person of Object.values(f.cleanupOwners)) await f.uploadFor(person);
 }, 360_000);
 
 afterAll(async () => {
@@ -123,159 +121,38 @@ test.serial(
   600_000,
 );
 
-async function cleanupPerson(person: CopyArchiveProgressGrowthFixture['applyOwner']) {
-  await f.renew(person);
-  await f.finishRemoval(person);
-  await f.uploadFor(person);
-  return person;
-}
-
 test.serial(
-  'owner-remove all-application page deletes 100 children and retains known remainder at Native64/512/4096',
+  'one Trash operation preserves all review operands at Native64/512/4096',
   async () => {
-    const person = f.cleanupOwners.applications;
+    const person = f.archiveOwner;
     let retained: string[] = [];
-    let removed: string[] = [];
     let retainedBytes = 0;
     const report = await f.measure(
-      'archive progress cleanup all-application page',
+      'archive progress moves to Trash',
       person,
       'aa000005',
       async (actor) => {
-        if (!person.uploadId) throw new Error('Cleanup upload missing');
-        const page = await f.service.remove(actor, person.uploadId);
-        expect(page.removed).toBe(CLEANUP_CHILD_BUDGET);
-        expect(page.complete).toBe(false);
-        return page;
+        const moved = await f.service.trash(actor, person.uploadId!);
+        expect(moved.trashed).toBe(true);
+        return moved;
       },
       {
         async prepare(actor) {
-          await cleanupPerson(person);
+          await f.uploadFor(person);
           const seeded = await f.seedChildren(
             { actor, uploadId: person.uploadId! },
-            { apply: CLEANUP_CHILD_BUDGET + 20, commandBytes: 8000 },
+            { apply: 120, extraReviews: 20, extraRows: 40, commandBytes: 8000 },
           );
-          removed = seeded.applyIds.slice(0, CLEANUP_CHILD_BUDGET);
-          retained = seeded.applyIds.slice(CLEANUP_CHILD_BUDGET);
-          expect(removed).toHaveLength(CLEANUP_CHILD_BUDGET);
-          expect(retained).toHaveLength(20);
-          const doomed = await f.knownApplyBytes(actor.accountId, person.uploadId!, removed);
-          expect(doomed.ids).toEqual([...removed].sort());
-          expect(doomed.bytes).toBeGreaterThan(0);
-          expect(doomed.bytes).toBeLessThanOrEqual(CLEANUP_CHILD_BUDGET * COMMAND_JSON_CAP);
+          retained = seeded.applyIds.sort();
           const before = await f.knownApplyBytes(actor.accountId, person.uploadId!, retained);
           expect(before.ids).toEqual(retained);
           retainedBytes = before.bytes;
+          expect(retainedBytes).toBeGreaterThan(0);
         },
         async verify(actor) {
-          const deleted = await f.knownApplyBytes(actor.accountId, person.uploadId!, removed);
-          expect(deleted.ids).toEqual([]);
           const after = await f.knownApplyBytes(actor.accountId, person.uploadId!, retained);
           expect(after.ids).toEqual(retained);
           expect(after.bytes).toBe(retainedBytes);
-          expect(after.bytes).toBeLessThanOrEqual(CLEANUP_CHILD_BUDGET * COMMAND_JSON_CAP);
-        },
-      },
-    );
-    expectNoGrownScans(report);
-  },
-  600_000,
-);
-
-test.serial(
-  'owner-remove page shares the 100-child budget across tables at Native64/512/4096',
-  async () => {
-    const person = f.cleanupOwners.crossing;
-    let remainingApply: string[] = [];
-    const report = await f.measure(
-      'archive progress cleanup crossing child tables',
-      person,
-      'aa000006',
-      async (actor) => {
-        const page = await f.service.remove(actor, person.uploadId!);
-        expect(page.removed).toBe(CLEANUP_CHILD_BUDGET);
-        expect(page.complete).toBe(false);
-        return page;
-      },
-      {
-        async prepare(actor) {
-          await cleanupPerson(person);
-          const seeded = await f.seedChildren(
-            { actor, uploadId: person.uploadId! },
-            { apply: 40, extraReviews: 40, extraRows: 40, commandBytes: 8000 },
-          );
-          remainingApply = seeded.applyIds;
-        },
-        async verify(actor) {
-          const leftover = await f.knownApplyBytes(actor.accountId, person.uploadId!, remainingApply);
-          expect(leftover.ids).toEqual([]);
-        },
-      },
-    );
-    expectNoGrownScans(report);
-  },
-  600_000,
-);
-
-test.serial(
-  'exhausted final owner-remove page deletes remaining children plus the root at Native64/512/4096',
-  async () => {
-    const person = f.cleanupOwners.finalPage;
-    const report = await f.measure(
-      'archive progress cleanup exhausted final page',
-      person,
-      'aa000007',
-      async (actor) => {
-        const page = await f.service.remove(actor, person.uploadId!);
-        expect(page.complete).toBe(true);
-        expect(page.removed).toBeGreaterThan(0);
-        expect(page.removed).toBeLessThanOrEqual(CLEANUP_CHILD_BUDGET);
-        return page;
-      },
-      {
-        async prepare(actor) {
-          await cleanupPerson(person);
-          await f.seedChildren({ actor, uploadId: person.uploadId! }, { apply: 8, extraRows: 4 });
-        },
-        async verify(actor) {
-          const root = await f.db.admin.query(
-            `SELECT 1 FROM library.copy_archive_upload WHERE account_id=$1 AND upload_id=$2`,
-            [actor.accountId, person.uploadId],
-          );
-          expect(root.rowCount).toBe(0);
-          delete person.uploadId;
-        },
-      },
-    );
-    expectNoGrownScans(report);
-  },
-  600_000,
-);
-
-test.serial(
-  'expired owner-remove continues through the shared child budget until the root at Native64/512/4096',
-  async () => {
-    const person = f.cleanupOwners.continuation;
-    const report = await f.measure(
-      'archive progress cleanup repeated continuation',
-      person,
-      'aa000008',
-      async (actor) => {
-        const first = await f.service.remove(actor, person.uploadId!);
-        expect(first.complete).toBe(false);
-        expect(first.removed).toBe(CLEANUP_CHILD_BUDGET);
-        const second = await f.service.remove(actor, person.uploadId!);
-        expect(second.complete).toBe(true);
-        expect(second.removed).toBeGreaterThan(0);
-        expect(second.removed).toBeLessThanOrEqual(CLEANUP_CHILD_BUDGET);
-        delete person.uploadId;
-        return { first, second };
-      },
-      {
-        async prepare(actor) {
-          await cleanupPerson(person);
-          await f.seedChildren({ actor, uploadId: person.uploadId! }, { apply: 40, extraReviews: 20, extraRows: 10 });
-          f.setNow(f.now() + 7 * 86_400_000);
         },
       },
     );

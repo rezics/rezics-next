@@ -129,7 +129,7 @@ path to its first coordinate; retained acknowledged destinations remain bounded 
 ## Delivery, cancellation and readback
 
 `visit.ts` owns the existing bounded selection, immutable confirmation and cancellation checkpoints. `controller.ts`
-connects it to `KernelClient.libraryArchiveMerges` upload/status/preview/review/apply/results/cancel/prune. Unknown
+connects it to `KernelClient.libraryArchiveMerges` upload/status/preview/review/apply/results/cancel/trash. Unknown
 upload delivery retains the original text/key for explicit retry and disables replacement. After admission the text
 is released. Unknown apply retains the exact original upload, revisions and sender; native per-item custody retains
 its original key, canonical operands and started checkpoint. Reads of current facts never settle that uncertainty.
@@ -158,7 +158,9 @@ undo admitted Library changes.
 Result refresh retains the original selected mappings, bounded to twenty choices, alongside their acknowledged
 destinations across cancellation. Numeric reader coordinates never substitute for that selected target identity.
 Expiry clears private upload/replay state and retains accepted results until replacement or session retirement.
-Pruning is explicit and native-bounded to 100 evidence records per command.
+The Trash action closes inspection in one request. The server retains every record and review.
+Clearing or expiring Trash only closes the recovery window. A restore reopens cancelled inspection
+in an empty slot without resuming any of the reviewed effects.
 
 Every callback is fenced by upload identity and the existing visit requests, the live viewer/credential/CSRF epoch,
 route address, locale, exposure observation, actual private-admission identity and mounted lifetime. Monotonic query
@@ -179,7 +181,7 @@ Decision: keep independent preview and result coordinates inside the mounted vis
 per reader and one staged target; each navigation action performs exactly one explicit bounded native page read.
 
 This page adds one sender preparation, one upload, one first preview, a review plus a refresh of only the displayed
-coordinate, explicit apply/retry/cancel, and only requested status/result/current reads or cleanup. Previous, First,
+coordinate, explicit apply/retry/cancel, and only requested status/result/current reads or withdrawal. Previous, First,
 Next, Refresh and read Retry each add one preview or result request at the same `P+1≤101` complete-item bound. It
 never scans every page or account-wide labels and adds no smaller native cap. Source bounds are not observed
 byte/growth acceptance.

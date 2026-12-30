@@ -3,6 +3,18 @@ import { controlFindings, newFindings } from './ui-controls.ts';
 
 const file = 'packages/ui/src/components/example.tsx';
 
+test('browser disclosures need a shared trigger in both products and examples', () => {
+  const source = `const example = '<summary>'; // <details>
+    const raw = <details><summary>Chapters</summary></details>;
+    const unnamed = <details>{/* no control */}<p>Notes</p></details>;
+    const composed = <details><NativeDisclosureSummary>Notes</NativeDisclosureSummary></details>;`;
+  expect(controlFindings('apps/web/src/notes.stories.tsx', source)).toEqual([
+    { control: 'disclosure', token: '<summary>', line: 2 },
+    { control: 'disclosure', token: '<details>', line: 3 },
+  ]);
+  expect(controlFindings('packages/ui/src/patterns/native-disclosure.tsx', source)).toEqual([]);
+});
+
 test('a raw select needs a browser form owner, even without imports or in a story', () => {
   const source = `const example = '<select>'; // <select>
     export function GetChoiceField() { return <select name="sort" /> }

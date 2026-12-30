@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
 import { readVariant, type Variant } from '@rezics/narrata';
 import { ChevronDown } from 'lucide-react';
@@ -63,7 +64,7 @@ function Variations({ text, variant, locale }: { text: string; variant: Variant;
           setMissing(false);
         }}
       >
-        <summary
+        <NativeDisclosureSummary
           ref={(control) => {
             if (!control) return;
             return registerQuotationDisclosure(control, ({ offset, length }, follow) => {
@@ -77,7 +78,7 @@ function Variations({ text, variant, locale }: { text: string; variant: Variant;
             });
           }}
           onBlur={() => setRequest(undefined)}
-          className="ui-control inline-flex max-w-full cursor-pointer list-none items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="ui-control inline-flex max-w-full items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden />
           {request ? (
@@ -85,7 +86,7 @@ function Variations({ text, variant, locale }: { text: string; variant: Variant;
           ) : (
             labels[locale] + ' (' + passages.length + ')'
           )}
-        </summary>
+        </NativeDisclosureSummary>
         {missing && (
           <p role="status" className="text-sm text-muted-foreground">
             {m.book_reader_bookmarks_position_unavailable({}, { locale })}

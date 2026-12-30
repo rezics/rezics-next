@@ -101,7 +101,6 @@ test('Published Log command and read operations compose their full local envelop
     nativeRows: 202,
     emptySeeks: 2,
   });
-
 });
 
 test('a composed operation reserves once and its SQL leaves run on that reservation', async () => {

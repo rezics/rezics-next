@@ -87,7 +87,6 @@ test('Content application ranks, rejects media authored fields and budgets worke
     AuthoredFieldRejectedError,
   );
   expect(application.workerStepDeadline()).toBe(1_000 + CONTENT_WORKER_STEP_MS);
-
 });
 
 test('rank selection uses the Content clock and cannot add or repeat a requested home', async () => {

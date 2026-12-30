@@ -21,22 +21,21 @@ const preview: TrashAdapter['preview'] = async (tx, item, ctx) => {
   const { route, ownerId: owner_id, kind, id, parentId: parent, deletionId: episode } = item;
   if (ctx.actor.accountId !== owner_id) return null;
   if (route !== routeOf(owner_id)) await partitionReadClient(tx, partitionOf(route));
-  if (kind === 'music_submission' || kind === 'video_submission') {
-    try {
-      await requireHostedMedia(
-        ctx,
-        ctx.actor,
-        kind === 'music_submission' ? 'music:upload' : 'video:upload',
-        ctx.deadline,
-      );
-    } catch (error) {
-      if (error instanceof ProblemError && (error.code === 'platform_closed' || error.code === 'forbidden'))
-        return null;
-      throw error;
-    }
-  }
   const row = (await query<Row>(tx)(lookup, { route, owner_id, kind, id, parent, episode })).rows[0];
   return row ? { title: row.title, ...(row.detail ? { text: row.detail } : {}), public: row.exposed } : null;
+};
+
+const prepareHostedPreview: NonNullable<TrashAdapter['preparePreview']> = async (item, ctx) => {
+  await requireHostedMedia(
+    ctx,
+    ctx.actor,
+    item.kind === 'music_submission' ? 'music:upload' : 'video:upload',
+    ctx.deadline,
+  );
+  return async (tx) => {
+    if (ctx.actor.accountId !== item.ownerId) throw new ProblemError('not_found');
+    await partitionReadClient(tx, partitionOf(item.route));
+  };
 };
 
 async function restoreNative(item: TrashItem, ctx: TrashContext) {
@@ -85,15 +84,13 @@ async function restoreNative(item: TrashItem, ctx: TrashContext) {
 
 export const otherContentTrash: readonly TrashAdapter[] = [
   {
-    kinds: [
-      'knowledge_document',
-      'knowledge_memo',
-      'music_submission',
-      'video_submission',
-      'benchmark_entry',
-      'benchmark_report',
-      'benchmark_version',
-    ],
+    kinds: ['music_submission', 'video_submission'],
+    preparePreview: prepareHostedPreview,
+    preview,
+    restoreNative,
+  },
+  {
+    kinds: ['knowledge_document', 'knowledge_memo', 'benchmark_entry', 'benchmark_report', 'benchmark_version'],
     preview,
     restoreNative,
   },

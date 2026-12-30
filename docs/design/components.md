@@ -96,8 +96,15 @@ on cards, detail pages and replies.
 
 ## Expanding in place
 
-**Expand in place only if the closed section owns its full row in the card, column, sidebar, panel or page.**
-Ignore wrappers and incidental wrapping. An independent command such as Pin rules out inline expansion.
+**Keep the reading order intact.** Leave short facts, primary content, errors and frequent actions visible.
+Use a heading and body when people need both. A generic “More” row makes readers guess what is missing
+and pushes the next target away when opened. Group commands in a menu and give longer tasks room in a
+sheet, dialog or page. Keep playback choices and chapter navigation in the player, including in fullscreen.
+
+**Expand in place only if the closed section owns its full local row.** Ignore wrappers and incidental wrapping.
+An independent command such as Pin rules out inline expansion. Use the [shared controls](../../packages/ui/docs/controls.md#expanding-in-place)
+for a titled section with a useful hint, a compact supporting detail or a selectable excerpt. Never ship a bare
+browser disclosure or a local copy of its marker. Let the surface own separators and spacing between groups.
 
 **Let people open and close each section independently.** Opening a second group keeps the first
 one open, with its filters and place in the list intact. Allow every group to be closed. Keep
@@ -110,7 +117,7 @@ active destination does not limit how many inline groups someone can read.
 
 - A navigation group’s name, count and arrow can own one row. In [REZICS Library](../capabilities/launcher/library.md#navigation),
   the name opens the collection. Its arrow shows or hides games below it.
-- Give a [disclosure](../../packages/ui/docs/controls.md#form-fields) such as a score distribution its own row.
+- Give a [disclosure](../../packages/ui/docs/controls.md#expanding-in-place) such as a score distribution its own row.
 - Use a [menu or popover](../../packages/ui/docs/overlays.md#menu) for
   [Review filters](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--review-questions).
   Use a sheet, dialog or page for longer tasks. In

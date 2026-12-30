@@ -659,18 +659,6 @@
   background: var(--soft);
   color: var(--tint);
 }
-.shelf-filters summary::after {
-  content: '';
-  margin-inline-start: auto;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid;
-  border-bottom: 1.5px solid;
-  transform: rotate(45deg);
-}
-.shelf-filters[open] summary::after {
-  transform: rotate(225deg);
-}
 .shelf-filters .resource-filters {
   margin: 6px 0;
 }

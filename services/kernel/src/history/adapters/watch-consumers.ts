@@ -85,8 +85,18 @@ export function registerFavoriteHistoryConsumers(history: HistoryRegistry): void
 }
 
 export function registerPrivateFileHistoryConsumers(history: HistoryRegistry): void {
-  registerOwnerOnlyChange(history, ['access.trash.change'], 'com.rezics.access.trash.changed.v1',
-    'trash-owner-association-unavailable');
+  registerOwnerOnlyChange(
+    history,
+    ['content.drive.recover'],
+    'com.rezics.content.drive.changed.v1',
+    'drive-owner-association-unavailable',
+  );
+  registerOwnerOnlyChange(
+    history,
+    ['access.trash.change'],
+    'com.rezics.access.trash.changed.v1',
+    'trash-owner-association-unavailable',
+  );
   registerOwnerOnlyChange(
     history,
     ['access.private_file.change'],
@@ -95,7 +105,7 @@ export function registerPrivateFileHistoryConsumers(history: HistoryRegistry): v
   );
 }
 
-/** Memo expiry consumes only the native head and revisions. It never needs a command result or event. */
+/** Memo withdrawal retains its native head and revisions independently of command history. */
 export function registerKnowledgeMemoHistoryConsumers(history: HistoryRegistry): void {
   registerOwnerOnlyChange(
     history,

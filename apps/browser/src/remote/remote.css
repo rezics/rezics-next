@@ -53,13 +53,6 @@
   margin-top: 0.3rem;
   user-select: all;
 }
-.remote-edit summary {
-  cursor: pointer;
-  padding-block: 0.5rem;
-}
-.remote-edit[open] > :not(summary) {
-  margin-top: 1rem;
-}
 .remote-setup p:first-child:not(:only-child) {
   color: var(--foreground);
   margin-bottom: 0.5rem;

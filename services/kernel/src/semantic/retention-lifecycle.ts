@@ -1,4 +1,4 @@
-import { registerTrash,consumeTrash } from '../command/trash.ts';
+import { registerTrash, consumeTrash } from '../command/trash.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { authoritativeTimeValue, currentCommand } from '../command/command.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
@@ -12,7 +12,13 @@ import restoreContribution from './contribution-lifecycle-restore.sql';
  */
 export async function writeContributionRetentionLifecycle(
   tx: CommandTransaction,
-  input: Readonly<{ subject: string; candidate: string; state: 'active' | 'deleted'; transactionId: string; deletionId?:string|null }>,
+  input: Readonly<{
+    subject: string;
+    candidate: string;
+    state: 'active' | 'deleted';
+    transactionId: string;
+    deletionId?: string | null;
+  }>,
 ): Promise<boolean> {
   const command = currentCommand(tx);
   const route = routeOf(input.subject);
@@ -49,9 +55,10 @@ export async function writeContributionRetentionLifecycle(
   if (!candidate) return false;
   if (evidence.state === input.state) return false;
   const at = authoritativeTimeValue(command.time);
-  const target={route,ownerId:accountId,kind:'contribution',id:input.candidate,parentId:input.subject};
+  const target = { route, ownerId: accountId, kind: 'contribution', id: input.candidate, parentId: input.subject };
   if (input.state === 'active') {
-    if(!await consumeTrash(tx,{...target,deletionId:input.deletionId??null})) throw new Error('record_restore_expired');
+    if (!(await consumeTrash(tx, { ...target, deletionId: input.deletionId ?? null })))
+      throw new Error('record_restore_expired');
     const result = await restoreContribution.run(tx, {
       route,
       subject_id: input.subject,
@@ -78,6 +85,6 @@ export async function writeContributionRetentionLifecycle(
       [route, input.subject, input.candidate],
     )
   ).rows[0]!.deletion_generation;
-  await registerTrash(tx,{...target,deletionId:generation});
+  await registerTrash(tx, { ...target, deletionId: generation });
   return true;
 }

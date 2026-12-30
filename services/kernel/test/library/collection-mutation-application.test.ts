@@ -231,7 +231,6 @@ test('retention preserves custody, executes ordered child occurrences, and retir
     removed: 1,
   });
   expect(f.calls).toEqual(['child', 'child', 'head', 'fence']);
-
 });
 
 test('publication refusal cancels only the exact output after current admission and a successful phase CAS', async () => {

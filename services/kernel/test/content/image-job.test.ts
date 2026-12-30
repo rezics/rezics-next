@@ -300,8 +300,9 @@ test('malformed over-pixel and truncated images reject without retaining samples
     expect(snapshot.variants).toEqual([]);
     expect([...fixture.store.objects.keys()]).toEqual([]);
     expect(fixture.store.deletes).toEqual([`m/${fixture.id}/`]);
-    expect(snapshot.events).toHaveLength(1);
+    expect(snapshot.events).toHaveLength(2);
     expect(snapshot.events[0]).toMatchObject({ type: 'com.rezics.content.media.rejected.v1', subject: fixture.id });
+    expect(snapshot.events[1]).toMatchObject({ type: 'com.rezics.content.media.purged.v1', subject: fixture.id });
     expect(Value.Check(CONTENT_EVENTS()['com.rezics.content.media.rejected.v1'], snapshot.events[0].data)).toBe(true);
     expect((await processImage(pool, fixture.store, fixture.id)).state).toBe('already_terminal');
     expect(await inspect(fixture)).toEqual(snapshot);
@@ -386,7 +387,12 @@ test('failed deletion leaves durable rejection and pending purge for retry', asy
   fixture.store.onDelete = undefined;
   expect((await processImage(pool, fixture.store, fixture.id)).state).toBe('already_terminal');
   expect(fixture.store.objects.size).toBe(0);
-  expect(await inspect(fixture)).toEqual(rejected);
+  const purged = await inspect(fixture);
+  expect(purged.media).toEqual({ ...rejected.media, storage_purged: true });
+  expect(purged.events.map((event) => event.type)).toEqual([
+    'com.rezics.content.media.rejected.v1',
+    'com.rezics.content.media.purged.v1',
+  ]);
 });
 
 function barrier() {

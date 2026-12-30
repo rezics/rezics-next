@@ -771,7 +771,7 @@ function SettingsSections({
             {selected === 'account' && owner.isCurrent() && (
               <SyncSelection key={page.accountId} owner={page.accountId} />
             )}
-            {selected === 'account' && owner.isCurrent() && <TrashPanel key={page.accountId} owner={owner}/>}
+            {selected === 'account' && owner.isCurrent() && <TrashPanel key={page.accountId} owner={owner} />}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
           </AccountSafetySection>
         )}

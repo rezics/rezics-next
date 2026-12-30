@@ -226,4 +226,3 @@ test('missing native history enrollment and repeated or late outer source declar
   ).rejects.toThrow('Invalid or repeated command record source declaration');
   expect(await copies(source)).toEqual([]);
 });
-

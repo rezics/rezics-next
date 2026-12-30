@@ -4,5 +4,5 @@ SET state='erased',deleted_at=NULL,review='pending',revision=revision+1,expires_
     digest=NULL,reason=NULL,appeal=NULL,appealed=false,failure=NULL,counts=NULL,plan=NULL,
     draft='{}'::jsonb,
     subject_id=CASE WHEN state NOT IN ('ready','erased') THEN NULL ELSE subject_id END,
-    owner_id=NULL
+    contributor_principal=NULL,owner_id=NULL
 WHERE route=:route::integer AND id=:id::uuid;

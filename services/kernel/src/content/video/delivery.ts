@@ -9,6 +9,7 @@ import {
 } from '@rezics/definitions/video';
 import type { AccountActor } from '../../request/access.ts';
 import type { CommandTransaction } from '../../command/command.ts';
+import { recordDownload } from '../files/objects.ts';
 import { isActiveKnowledgeAccount } from '../access-port.ts';
 import { canReadVideoTarget, requireHostedMedia } from './authority.ts';
 import { epoch, getSubmission, query, read } from './database.ts';
@@ -201,7 +202,7 @@ export function masterVideo(
   });
 }
 
-export function authorizeVideoResource(
+export async function authorizeVideoResource(
   deps: VideoDependencies,
   actor: AccountActor,
   input: VideoOperationRequest['playback-admission'],
@@ -212,7 +213,7 @@ export function authorizeVideoResource(
     previous.kind === 'watch' || previous.kind === 'poster'
       ? { kind: 'watch', selection: previous.selection }
       : { kind: previous.kind, id: previous.packageId, digest: previous.digest };
-  return admitted(
+  const resource = await admitted(
     deps,
     actor,
     intent,
@@ -254,4 +255,6 @@ export function authorizeVideoResource(
     },
     previous,
   );
+  await recordDownload(deps.pool, 'video', previous.packageId, resource.byteCount, deadline);
+  return resource;
 }

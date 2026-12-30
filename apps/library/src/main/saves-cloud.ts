@@ -198,6 +198,7 @@ export function createCloud(
         profileId,
         ...(history.folder && { folder: history.folder.path, excluded: history.excluded }),
         usedBytes: all.usedBytes,
+        reservedBytes: all.reservedBytes,
         quotaBytes: all.quotaBytes,
         local,
         worlds,
@@ -234,7 +235,7 @@ export function createCloud(
         const session = await connection(instanceId, action !== 'download', profileId);
         const { signal, accountId, kind } = session;
         const { data, folderRevision } = await session.inventory();
-        const { remote, local, usedBytes, quotaBytes, folder } = data;
+        const { remote, local, usedBytes, reservedBytes, quotaBytes, folder } = data;
         if (kind === 'local-save' && action !== 'delete' && !folderRevision) throw new SaveProblem(localSaveChanged);
         const ticket = randomUUID();
         let review: SaveReview;
@@ -256,7 +257,7 @@ export function createCloud(
           const same = remote.filter((s) => s.worldId === worldId);
           const parents = same.filter((s) => s.state === 'complete');
           const matching = [...parents, ...same].find((s) => s.sha256 === result.sha256 && s.bytes === result.bytes);
-          if (!matching && usedBytes + result.bytes > quotaBytes) {
+          if (!matching && quotaBytes !== null && usedBytes + reservedBytes + result.bytes > quotaBytes) {
             throw new SaveProblem('There is not enough space. Delete a cloud copy or choose a smaller backup.');
           }
           review = {

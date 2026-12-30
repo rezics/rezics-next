@@ -1,3 +1,4 @@
+import { useOperation } from '../../kernel/exposure';
 import { PageContent } from '../../shell/page-content';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { Link, useRouter } from '@tanstack/react-router';
@@ -54,6 +55,7 @@ function OwnMediaVisit({
   origin: ReturnType<typeof useOwnMediaCurrentOrigin>;
   onErase: EraseCall;
 }) {
+  const storage = useOperation('drive.read');
   const path = useRef<Cursor[]>([]);
   const staged = useRef<Movement | null>(null);
   const { cursor, state, page, isCurrent } = origin;
@@ -80,6 +82,7 @@ function OwnMediaVisit({
   return (
     <OwnMediaInventoryWorkspace
       key={origin.viewKey}
+      storage={storage}
       state={state}
       page={page}
       cursor={cursor}
@@ -410,6 +413,7 @@ function RemovalConfirmation({
 }
 
 export function OwnMediaInventoryWorkspace({
+  storage = false,
   state,
   page,
   cursor,
@@ -424,6 +428,7 @@ export function OwnMediaInventoryWorkspace({
   focusAfterMove,
   onErase,
 }: {
+  storage?: boolean;
   state: OwnMediaRead['state'];
   page: OwnMediaInventoryPage | null;
   cursor: string | null;
@@ -650,10 +655,20 @@ export function OwnMediaInventoryWorkspace({
 
   return (
     <PageContent className="@container/media mx-auto grid w-full min-w-0 max-w-5xl gap-5 px-4 py-6 [overflow-wrap:anywhere] sm:px-6">
-      <header className="grid min-w-0 gap-2">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <PageHeading ref={heading} tabIndex={-1}>
           {m.own_media_heading()}
         </PageHeading>
+        {storage && (
+          <Link
+            to="/drive"
+            search={{ view: 'storage' }}
+            className={buttonVariants({ variant: 'outline' })}
+            preload={false}
+          >
+            {m.drive_storage()}
+          </Link>
+        )}
       </header>
 
       {episode || feedback ? (

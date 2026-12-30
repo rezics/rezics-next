@@ -10,7 +10,7 @@ review, admit at most 25 recovery steps per apply request, and restore a Collect
 pin when the current native pin revision can express it.
 
 Decision: The absolute-expiry cut is the root-row-locked `expires_at` check that records one exact native effect key
-and operand; expiry preserves that single custody record for receipt reconciliation and blocks all successor dispatch.
+and operand; expiry preserves the complete evidence for receipt reconciliation and blocks all successor dispatch.
 
 ## Installed journey
 
@@ -104,16 +104,14 @@ a lost acknowledgement. A receipt retry may add a native call in a later apply r
 those exact operands and adds no distinct effect or payer. Each completed step checkpoints its outcome row (and the
 root for create/member/pin), then clears the matching custody in the same transaction. Account/action admission runs
 before each call and after a successful return; the native command repeats target disclosure and authorization in its
-transaction. Lease renewal remains bounded by the immutable expiry. Expiry redacts other review evidence and keeps an
-admitted member/note/order occurrence indexed until its receipt is reconciled. Two roots retain at most 128 KiB of
-active JSON operands in total, plus row/TOAST overhead; bounded title, description and note inputs keep serialization
-below 64 KiB per operand.
+transaction. Lease renewal remains bounded by the immutable expiry. Expiry hides review, confirmation and outcome fields from the owner.
+The root retains the manifest, upload digest, review, selected IDs and child records. An admitted effect
+keeps its original key and bounded operands through receipt reconciliation. No later effect can start.
 
-An upload can retain at most 100,000 evidence rows; two roots bound an owner to 200,000 rows. Each expiry cleanup
-locks at most the owner's two indexed roots and deletes at most 100 indexed evidence/root rows; the one row backing an
-admitted member/note/order effect stays indexed until receipt reconciliation. Accepted Collections are independent
-native facts: expiring or erasing archive evidence does not undo them. Deleting a recovered Collection continues through
-ordinary Collection retention and its existing public-output independence.
+An upload can retain at most 100,000 evidence rows. The active owner index admits two current uploads.
+Expiry locks at most those two roots and releases their active slots without walking their child rows.
+Accepted Collections have their own lifecycle, including independent public output. Only terminal
+account erasure drains retained evidence, at most 100 indexed child and root rows at a time.
 
 ## Outcomes and lifecycle
 
@@ -189,8 +187,8 @@ its current account/epoch/authority, receipt, History, grants and event work rem
 command. Exact replay repeats native authority/preparation/receipt probes without another create, History, grant or
 event effect. Recovery retains its admission before/final response and after each accepted effect, root/lease reads,
 begin/checkpoint writes and at most 25 steps; a stale refusal adds one checkpoint and lease release. No R-sized
-presentation buffer, observation or history discovery is added. Root cleanup clears the failure and snapshot in the
-existing absolute-expiry pass, with child-first cleanup100 and two roots/24 hours unchanged. Upload buffers remain
+presentation buffer, observation or history discovery is added. The 24-hour window closes access to the original failure and snapshot.
+The active owner index excludes expired roots. Upload buffers remain
 bounded by U/N; preview51, selected R1000, native move respace and pin work keep their independent bounds. Personal
 merge P100 and export producer16/120000 bytes are separate interfaces and budgets.
 
@@ -209,7 +207,7 @@ must use those declarations and the mounted route.
 
 A native Collection command targets the newly created destination Collection. Its checkpoint addresses the
 original archived occurrence, using the owner/upload, original review and source occurrence key retained before
-dispatch. Source and destination Collection IDs never substitute for each other. The existing cleanup index
+dispatch. Source and destination Collection IDs never substitute for each other. The original-source index
 bounds this original-source lookup. Missing or ambiguous retained source custody keeps the original effect
 unresolved; it cannot authorize a replacement command. Success and failure checkpoints use the same source key,
 while the native command operands and idempotency key remain unchanged.

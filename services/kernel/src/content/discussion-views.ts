@@ -1,4 +1,9 @@
 import canonicalize from 'canonicalize';
+import { GrantDeniedError, PlatformClosedError } from '../access/contract/index.ts';
+import { consumeTrash, registerTrash, type TrashAdapter } from '../command/trash.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { ContentNotFoundError } from './command-errors.ts';
+import { ContentNotFoundError as ReadNotFoundError } from './read-errors.ts';
 import { Value } from 'typebox/value';
 import {
   authoritativeTimeValue,
@@ -25,7 +30,7 @@ import {
 import { openingTerm, selection } from './classification-reader.ts';
 import { DISCUSSION_VIEW_LIMIT, discussionViewSchemas, type DiscussionViewChange } from './discussion-view-schemas.ts';
 import { enrollmentKeys, selectionSubjects, viewSignals } from './discussion-view-selection.ts';
-import { storedViews } from './discussion-view-store.ts';
+import { storedSelection, storedViews } from './discussion-view-store.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import type { RequestContext } from './model.ts';
 import { snapshot } from './reads.ts';
@@ -42,6 +47,8 @@ import save from './discussion-view-save.sql';
 import clear from './discussion-view-clear.sql';
 import enroll from './discussion-view-enroll.sql';
 import remove from './discussion-view-remove.sql';
+import retained from './discussion-view-retained.sql';
+import restore from './discussion-view-restore.sql';
 
 const kind = 'content.discussion_view.change';
 
@@ -61,23 +68,43 @@ export async function listDiscussionViews(deps: WatchDependencies, actor: Actor,
   return { anchor: page.anchor, value: { views: page.value.map(({ boardId, ...view }) => view) } };
 }
 
-/** Saving and starting alerts both need current directory admission. Stopping or deleting never needs it. */
+type RestoreView = {action:'restore'; viewId:string; deletionId:string};
+
+async function savedTarget(
+  deps: ClassificationDependencies,
+  owner: ReturnType<typeof watchOwner>,
+  viewId: string,
+  restoring: boolean,
+  deadline: number,
+) {
+  await requireWatchOwner(deps, owner.actor, deadline, owner.id);
+  const { value } = await snapshot(deps, owner.id, { deadline }, async (client) => {
+    if (!restoring) return (await storedViews(client, owner)).find((view) => view.viewId === viewId);
+    const row = await retained.run(client, { route: owner.route, owner: owner.id, view_id: viewId });
+    if (!row) return null;
+    return {
+      realmId: row.realm_id,
+      boardId: row.board_id,
+      selection: storedSelection(row.selection),
+      revision: row.revision,
+    };
+  });
+  return value;
+}
+
+/** Saving, restoring and starting alerts need current directory admission.
+ * An owner who loses access can still stop alerts or remove a saved view. */
 async function targetOf(
   deps: ClassificationDependencies,
   owner: ReturnType<typeof watchOwner>,
-  change: DiscussionViewChange,
+  change: DiscussionViewChange | RestoreView,
   deadline: number,
 ) {
-  if (change.action !== 'subscribe' && change.action !== 'save') return null;
+  if (change.action !== 'subscribe' && change.action !== 'save' && change.action !== 'restore') return null;
   const { actor } = owner;
   await classificationGate(deps, actor, deadline, READ_CLASSIFICATIONS_ACTION);
-  if (change.action === 'subscribe') await requireWatchOwner(deps, actor, deadline, owner.id);
-  const saved =
-    change.action === 'subscribe'
-      ? (await snapshot(deps, owner.id, { deadline }, (client) => storedViews(client, owner))).value.find(
-          (v) => v.viewId === change.viewId,
-        )
-      : null;
+  const saved = change.action === 'save' ? null :
+    await savedTarget(deps, owner, change.viewId, change.action === 'restore', deadline);
   const request = change.action === 'save' ? change : saved;
   if (!request) throw new ProblemError('not_found');
   const { realmId, selection: query } = request;
@@ -108,7 +135,6 @@ export async function changeDiscussionView(
   input: DiscussionViewChange,
   context: RequestContext,
 ) {
-  const { deadline } = context;
   const owner = watchOwner(actor, accountId);
   const change = structuredClone(input);
   if (!Value.Check(discussionViewSchemas().DiscussionViewChangeSchema, change)) invalid();
@@ -125,6 +151,17 @@ export async function changeDiscussionView(
     )
       invalid();
   }
+  return applyViewChange(deps, owner, change, context);
+}
+
+async function applyViewChange(
+  deps: ClassificationDependencies,
+  owner: ReturnType<typeof watchOwner>,
+  change: DiscussionViewChange | RestoreView,
+  context: Pick<RequestContext,'deadline'|'idempotencyKey'>,
+) {
+  const { deadline } = context;
+  const { actor } = owner;
   const base = watchAuthorization(deps, actor, deadline);
   const target = await targetOf(deps, owner, change, deadline);
   const prepare = async (attempt: CommandAttempt) => {
@@ -168,6 +205,20 @@ export async function changeDiscussionView(
     },
     async (tx, command) => {
       if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
+      if (change.action === 'restore') {
+        const expected=target?.observedRevision;
+        if (!expected) throw new ProblemError('not_found');
+        const {viewId,deletionId}=change;
+        const input={route:owner.route,owner:owner.id,view_id:viewId,expected};
+        await declareWatchHistory(tx,kind,owner,true);
+        if (!(await tx.query(restore.sql,nativeQueryValues(restore,input))).rowCount) conflict();
+        if (!(await consumeTrash(tx,{route:owner.route,ownerId:owner.id,kind:'discussion_view',id:viewId,deletionId})))
+          throw new ProblemError('not_found');
+        return {
+          value:{viewId,revision:expected+1},
+          events:[{type:'com.rezics.content.discussion-view.changed.v1',subject:owner.id,data:{}}],
+        };
+      }
       const rows = await storedViews(tx, owner);
       const previous = rows.find((row) => row.viewId === change.viewId);
       if (change.viewId && !previous) throw new ProblemError('not_found');
@@ -188,7 +239,7 @@ export async function changeDiscussionView(
       await declareWatchHistory(tx, kind, owner, changed);
       if (!changed) return noEffect({ viewId, revision: change.expectedRevision });
       if (change.action !== 'remove' && change.expectedRevision >= 2147483647) conflict();
-      if (previous?.subscribed && change.action !== 'remove') await clear.run(tx, key);
+      if (previous?.subscribed) await clear.run(tx, key);
       if (change.action === 'save') {
         if (
           !(await save.run(tx, {
@@ -202,6 +253,7 @@ export async function changeDiscussionView(
           conflict();
       } else if (change.action === 'remove') {
         if (!(await remove.run(tx, key))) conflict();
+        await registerTrash(tx,{route:owner.route,ownerId:owner.id,kind:'discussion_view',id:viewId});
       } else {
         if (
           !(await enroll.run(tx, {
@@ -220,3 +272,31 @@ export async function changeDiscussionView(
     },
   );
 }
+
+export const discussionViewTrash: TrashAdapter = {
+  kinds: ['discussion_view'],
+  async preview(tx, item, ctx) {
+    const owner = watchOwner(ctx.actor,item.ownerId);
+    if (owner.route !== item.route || routeOf(item.id)!==owner.route) return null;
+    // The shared Trash read checks account:read. Preview only the owner's inputs.
+    const client=await partitionReadClient(tx,partitionOf(owner.route));
+    const row=await retained.run(client,{route:owner.route,owner:owner.id,view_id:item.id});
+    return row ? {title:row.name, text:storedSelection(row.selection).query ?? ''}:null;
+  },
+  async restoreNative(item,ctx) {
+    const owner=watchOwner(ctx.actor,item.ownerId);
+    if (owner.route!==item.route || routeOf(item.id)!==owner.route) throw new ProblemError('not_found');
+    try {
+      return await applyViewChange(
+        {...ctx,cursorNow:()=>ctx.clock().getTime()},owner,
+        {action:'restore',viewId:item.id,deletionId:item.deletionId},ctx,
+      );
+    } catch(error) {
+      if(error instanceof PlatformClosedError || error instanceof GrantDeniedError) throw new ProblemError('forbidden');
+      if(error instanceof ContentNotFoundError || error instanceof ReadNotFoundError) throw new ProblemError('not_found');
+      if(error instanceof ProblemError && error.code==='invalid_request') conflict();
+      if ((error as {code?:string}).code==='23505') conflict();
+      throw error;
+    }
+  },
+};

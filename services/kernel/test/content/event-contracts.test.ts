@@ -60,7 +60,11 @@ const valid = {
     decisionId: ids.revisionId,
   },
   'com.rezics.content.media.erased.v1': { mediaId: ids.mediaId, containerId: ids.containerId },
+  'com.rezics.content.drive.changed.v1': {},
+  'com.rezics.content.music.changed.v1': {},
+  'com.rezics.content.video.changed.v1': {},
   'com.rezics.content.media.collected.v1': { mediaId: ids.mediaId, containerId: ids.containerId },
+  'com.rezics.content.media.purged.v1': { mediaId: ids.mediaId, containerId: ids.containerId },
   'com.rezics.content.moderation.takedown.v1': {
     targetKind: 'post',
     targetId: ids.postId,

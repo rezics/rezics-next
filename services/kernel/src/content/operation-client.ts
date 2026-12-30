@@ -167,8 +167,7 @@ export function createContentOperationClient({
               }
             });
         }
-        const progress =
-          observed === null ? { processedPosts: 0, movedPosts: 0, steps: 0 } : counters(observed, true);
+        const progress = observed === null ? { processedPosts: 0, movedPosts: 0, steps: 0 } : counters(observed, true);
         if (workflow.status === 'SUCCESS') {
           const { processedPosts, movedPosts } = counters(workflow.output, false);
           const response: OperationResponse = { processedPosts, movedPosts };

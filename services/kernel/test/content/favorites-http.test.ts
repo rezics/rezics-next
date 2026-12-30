@@ -242,9 +242,49 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await remove(owner, bookmark.value.id, consent, replacementNote)).status).toBe(200);
     expect((await remove(owner, bookmark.value.id, consent, 'Revisit')).status).toBe(422);
 
-    expect((await remove(owner, saved.value.id)).status).toBe(200);
+    const trash = async (id: string) => {
+      const result = await fixture.db.admin.query<{ ticket: string }>(
+        "SELECT ticket FROM core.trash_item WHERE route=$1 AND owner_id=$2 AND kind='favorite' AND resource_id=$3",
+        [routeOf(owner), owner, id],
+      );
+      expect(result.rows).toHaveLength(1);
+      return `/v1/accounts/${owner}/trash/${result.rows[0]!.ticket}`;
+    };
+    const missingSource = await trash(bookmark.value.id);
+    expect((await page(owner, review)).entries).toEqual([]);
+    expect((await get(owner, missingSource)).value).toMatchObject({ text: replacementNote, public: false });
+    expect((await call(owner, 'POST', missingSource + '/restore')).status).toBe(404);
+    expect((await call(owner, 'POST', missingSource + '/clear')).status).toBe(200);
+    expect((await get(owner, missingSource)).status).toBe(404);
+    expect(
+      (
+        await fixture.db.admin.query(
+          'SELECT note FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3 AND deleted_at IS NOT NULL',
+          [routeOf(owner), owner, bookmark.value.id],
+        )
+      ).rows,
+    ).toEqual([{ note: replacementNote }]);
+
+    const personal = 'Keep my annotation';
+    expect((await change(owner, saved.value.id, { note: personal, expectedNote: null })).status).toBe(200);
+    expect((await call(owner, 'PATCH', favorites + '/' + saved.value.id, { audience: 'public' })).status).toBe(200);
+    expect((await remove(owner, saved.value.id, undefined, personal)).status).toBe(200);
     expect((await state(owner)).value).toEqual({ available: true, favorite: null, posts: [] });
     expect(await page(owner)).toEqual(empty);
+    expect((await get(owner, builtinMembers)).value.members).toEqual([]);
+    expect((await get(owner, favorites + '/records')).value.entries).toEqual([]);
+    expect((await change(owner, saved.value.id, { note: null, expectedNote: personal })).status).toBe(404);
+    const old = await trash(saved.value.id);
+    const again = await save(owner, resource);
+    expect(again.value.id).not.toBe(saved.value.id);
+    expect((await call(owner, 'POST', old + '/restore')).status).toBe(409);
+    expect((await page(owner)).entries).toMatchObject([{ id: again.value.id, note: null }]);
+    expect((await remove(owner, again.value.id)).status).toBe(200);
+    expect((await call(owner, 'POST', old + '/restore')).status).toBe(200);
+    expect((await page(owner)).entries).toMatchObject([{ id: saved.value.id, note: personal, audience: 'private' }]);
+    expect((await get(owner, shared)).value.entries).toEqual([]);
+    expect((await get(owner, old)).status).toBe(404);
+    expect((await remove(owner, saved.value.id, undefined, personal)).status).toBe(200);
     const items = (await get(owner, members)).value.members;
     expect(items).toHaveLength(2);
     expect(items).toEqual(

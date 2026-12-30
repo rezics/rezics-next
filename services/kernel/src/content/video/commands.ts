@@ -26,6 +26,7 @@ import {
   readVideoTarget,
   requireHostedMedia,
   hostedMediaAuthorization,
+  independentContributor,
   type VideoAuthorityAction,
 } from './authority.ts';
 import { epoch, getCustody, getSubmission, query, read, requireVideoHomes } from './database.ts';
@@ -145,6 +146,7 @@ async function createVideo(db: CommandTransaction, actor: AccountActor, draft: V
     id,
     route: home,
     owner,
+    principal: actor.requestedBy,
     draft: jsonObjectParameter(draft),
     subject: draft.subjectId ?? null,
     timeline: draft.timelineId ?? newId(home),
@@ -219,8 +221,7 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
   if (subject && (s.subject_id !== subject || s.state !== 'ready')) missing();
   if ('revision' in input && input.revision !== s.revision) stale();
   if (op === 'reserve' || op === 'confirm' || op === 'seal') requireTransfer(s, now);
-  if ((op === 'publish' || op === 'review') && (s.owner_id === actor.accountId || s.owner_id === actor.requestedBy))
-    denied();
+  if ((op === 'publish' || op === 'review') && !independentContributor(actor, s)) denied();
   if (op === 'confirm') return confirmVideo(db, s, input);
   if (op === 'reserve') return reserveVideo(db, s, input.parts);
   const key = { id: s.id, route: s.route, at };

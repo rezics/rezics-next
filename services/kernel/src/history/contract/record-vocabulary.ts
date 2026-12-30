@@ -73,6 +73,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'access.private_file.change': 6101,
   'access.trash.change': 6112,
   'content.contribution.claim': 2016,
+  'content.drive.recover': 2017,
   'access.external-identity.link': 6102,
   'access.external-identity.unlink': 6103,
   'access.agent-claim.create': 6104,

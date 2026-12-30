@@ -406,10 +406,10 @@ test('collection fences refuse both first completion and completion receipt repl
     const body = completion(media.request.idempotencyKey);
     const request = context();
     if (completed) await completeMedia(dependencies(), author, media.id, body, request);
-    await db.admin.query(`UPDATE content.media SET ${completed?'erased=true,trashed=true,security_revision=security_revision+1':'collection_pending=true'} WHERE route=$1 AND media_id=$2`, [
-      routeOf(media.id),
-      media.id,
-    ]);
+    await db.admin.query(
+      `UPDATE content.media SET ${completed ? 'erased=true,trashed=true,security_revision=security_revision+1' : 'collection_pending=true'} WHERE route=$1 AND media_id=$2`,
+      [routeOf(media.id), media.id],
+    );
     const before = await row(media.id);
     await unchanged(() => completeMedia(dependencies(), author, media.id, body, request));
     expect(await row(media.id)).toEqual(before);

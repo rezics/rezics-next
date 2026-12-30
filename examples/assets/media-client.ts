@@ -14,7 +14,7 @@ export function client(authenticated: boolean) {
     throw new UsageError('Set REZICS_ORIGIN to a bare HTTPS or loopback HTTP Kernel origin.');
   const token = authenticated && process.env.REZICS_ACCESS_TOKEN;
   if (authenticated && (!token || /\s/u.test(token)))
-    throw new UsageError('Set REZICS_ACCESS_TOKEN for the selected editor or music account.');
+    throw new UsageError('Set REZICS_ACCESS_TOKEN for the selected account.');
   return createKernelClient(origin, {
     ...(token && { headers: { authorization: 'Bearer ' + token } }),
     fetch: ((input, init) => {

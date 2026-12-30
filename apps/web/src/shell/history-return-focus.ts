@@ -228,6 +228,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     origin.scope === 'book-relations' ||
     origin.scope === 'book-directory' ||
     origin.scope === 'series-overview' ||
+    origin.scope === 'subject-gallery' ||
     origin.scope === 'work-rating-band' ||
     origin.scope === 'subject-community';
   let restoredLink: HTMLElement | undefined;

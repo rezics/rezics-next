@@ -269,7 +269,7 @@ beforeAll(async () => {
   differentSubjectId = differentSubject.body.subject.id;
   await setupContent(db.pool);
   placeId = GLOBAL_CONTEXT;
-  for (const action of [ 'realm:create', 'context:adopt', 'context:accept']) {
+  for (const action of ['realm:create', 'context:adopt', 'context:accept']) {
     await db.admin.query(
       `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
        VALUES (0,$1,$2,$3,'(,)',$2)`,
@@ -280,7 +280,6 @@ beforeAll(async () => {
     'POST',
     '/v1/realms',
     {
-
       title: 'Other publication place',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

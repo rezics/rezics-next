@@ -1,4 +1,4 @@
 SELECT view_id, name, realm_id, board_id, selection, revision, enrolled_at IS NOT NULL AS subscribed
 FROM content.discussion_view
-WHERE route = :route::integer AND account_id = :owner::uuid
+WHERE route = :route::integer AND account_id = :owner::uuid AND NOT trashed
 ORDER BY slot LIMIT 20;

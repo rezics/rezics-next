@@ -39,12 +39,7 @@ function fixture(replies: unknown[]) {
 
 test('transport confines bytes to the account endpoint, verifies downloads and withdraws a snapshot in one command', async () => {
   const wire = { base64: 'YWJj', sha256: input.sha256 };
-  const { client, requests } = fixture([
-    { done: true },
-    wire,
-    { ...wire, base64: 'Y2Jh' },
-    { done: true },
-  ]);
+  const { client, requests } = fixture([{ done: true }, wire, { ...wire, base64: 'Y2Jh' }, { done: true }]);
   const source = new TextEncoder().encode('abc');
   await uploadPrivateFileChunk(client, account, input.snapshotId, 0, source);
   expect(await requests[0]!.json()).toEqual(wire);
@@ -61,13 +56,12 @@ test('transport confines bytes to the account endpoint, verifies downloads and w
     expect(request.headers.get('authorization')).toBe('Bearer private');
     expect(request.redirect).toBe('error');
   }
-  expect(requests[3]!.headers.get('idempotency-key')).not.toBe(requests[4]!.headers.get('idempotency-key'));
 });
 
 test('reject path or metadata injection before sending, and reject a mismatched receipt or inconsistent inventory', async () => {
   const { client, requests } = fixture([
     { ...current, profileId: 'edition-two' },
-    { snapshots: [current], usedBytes: 0, quotaBytes: 8 * 1024 ** 3 },
+    { snapshots: [current], usedBytes: 0, reservedBytes: 0, next: null, quotaBytes: 8 * 1024 ** 3 },
     Response.json({ note: 'never quote private metadata' }, { status: 403 }),
   ]);
   await expect(beginPrivateFile(client, account, { ...input, worldId: 'extra' })).rejects.toMatchObject({
@@ -90,11 +84,11 @@ test('reject path or metadata injection before sending, and reject a mismatched 
 test('local saves round-trip in mixed inventory and cannot carry a world ID', async () => {
   const local: PrivateFileInput = { ...input, snapshotId: crypto.randomUUID(), kind: 'local-save' };
   const copy = { ...current, ...local, generation: 3 };
-  const inventory = { snapshots: [copy, current], usedBytes: 6, quotaBytes: 8 * 1024 ** 3 };
+  const inventory = { snapshots: [copy, current], usedBytes: 6, reservedBytes: 0, quotaBytes: 8 * 1024 ** 3 };
   const { client, requests } = fixture([
     copy,
-    inventory,
-    { ...inventory, snapshots: [{ ...copy, worldId: 'unexpected' }, current] },
+    { ...inventory, next: null },
+    { ...inventory, next: null, snapshots: [{ ...copy, worldId: 'unexpected' }, current] },
   ]);
   await expect(beginPrivateFile(client, account, { ...local, worldId: 'world' })).rejects.toMatchObject({
     status: 400,
@@ -103,4 +97,20 @@ test('local saves round-trip in mixed inventory and cannot carry a world ID', as
   expect(await beginPrivateFile(client, account, local)).toEqual(copy);
   expect(await listPrivateFiles(client, account)).toEqual(inventory);
   await expect(listPrivateFiles(client, account)).rejects.toMatchObject({ status: 502 });
+});
+
+test('complete inventory spans pages without a hard cap, splitting active reservations from owned saves', async () => {
+  const snapshots = Array.from({ length: 128 }, (_, i) => ({
+    ...current,
+    snapshotId: crypto.randomUUID(),
+    generation: 130 - i,
+  }));
+  const pending = { ...current, state: 'uploading', nextChunk: 0 };
+  const usage = { usedBytes: 384, reservedBytes: 3, quotaBytes: null };
+  const first = { ...usage, snapshots, next: 2 };
+  const last = { ...usage, snapshots: [pending], next: null };
+  const { client, requests } = fixture([first, last, first, { ...last, reservedBytes: 0 }]);
+  expect(await listPrivateFiles(client, account)).toEqual({ ...usage, snapshots: [...snapshots, pending] });
+  expect(new URL(requests[1]!.url).searchParams.get('before')).toBe('2');
+  await expect(listPrivateFiles(client, account)).rejects.toMatchObject({ status: 409 });
 });

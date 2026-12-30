@@ -22,7 +22,13 @@ function backup(n: number, overrides: Partial<PrivateFileSnapshot> = {}): Privat
 
 function Recovery({ linked }: { linked: boolean }) {
   const [preview, setPreview] = useState('');
-  const snapshots = [backup(1), backup(2), backup(3, { state: 'uploading' }), backup(4, { kind: 'vn-save' }), backup(5)];
+  const snapshots = [
+    backup(1),
+    backup(2),
+    backup(3, { state: 'uploading' }),
+    backup(4, { kind: 'vn-save' }),
+    backup(5),
+  ];
   return (
     <div className="mx-auto grid max-w-xl gap-3 p-4">
       <h2>Harbor Pilot · Game profiles</h2>

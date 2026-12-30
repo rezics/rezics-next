@@ -7,7 +7,7 @@ import { hostedMediaAuthorization } from './authority.ts';
 import { getCustody, query, requireVideoHomes } from './database.ts';
 import { conflict, missing } from './model.ts';
 import inflight from './inflight.sql';
-import reserved from '../music/reserved.sql';
+import { quotaError } from '../files/objects.ts';
 import restoreVideo from './restore.sql';
 import restoreMusic from '../music/restore.sql';
 
@@ -56,12 +56,11 @@ export async function restoreSubmission(item: TrashItem, ctx: TrashContext) {
           conflict();
         if ((await query(db)(restoreVideo, { ...args, at: authoritativeTimeValue(time) })).rowCount !== 1) missing();
       } else {
-        if ((await query(db)(reserved, { owner })).rows.length >= 128) conflict();
-        if ((await query(db)(restoreMusic, args)).rowCount !== 1) missing();
+        if ((await query(db)(restoreMusic, { ...args, at: authoritativeTimeValue(time) })).rowCount !== 1) missing();
       }
       if (!(await consumeTrash(db, item))) missing();
       const type = video ? 'com.rezics.content.video.changed.v1' : 'com.rezics.content.music.changed.v1';
       return { value: { id }, events: [{ type, subject: id, data: {} }] };
     },
-  );
+  ).catch(quotaError);
 }

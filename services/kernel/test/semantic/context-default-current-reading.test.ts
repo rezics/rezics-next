@@ -685,8 +685,27 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       },
     );
   }
+  // Sparse recovery still applies if a withdrawal has no proof in the current
+  // epoch. Exercise a native deletion with a stale proof, leaving ordinary
+  // committed withdrawals to supersede a pending projection immediately.
+  async function withdrawWithStaleProof(path: string) {
+    await f.admin.query(`
+      CREATE FUNCTION public.stale_deletion_epoch() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN NEW.epoch := NEW.epoch + 1; RETURN NEW; END $$;
+      CREATE TRIGGER stale_deletion_epoch BEFORE INSERT ON semantic.record_retention_commit
+        FOR EACH ROW EXECUTE FUNCTION public.stale_deletion_epoch();
+    `);
+    try {
+      await request('DELETE', path);
+    } finally {
+      await f.admin.query(`
+        DROP TRIGGER stale_deletion_epoch ON semantic.record_retention_commit;
+        DROP FUNCTION public.stale_deletion_epoch();
+      `);
+    }
+  }
   // A retained plan cannot deliver positive membership while the native Source is withheld.
-  await request('DELETE', `${candidatePath}/${original}`);
+  await withdrawWithStaleProof(`${candidatePath}/${original}`);
   expect(await retried.run(partition)).toEqual({ status: 'busy' });
   expect(await blockedHomes()).toEqual(new Set([partition]));
   await expectParkedOnRestart();
@@ -896,7 +915,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     ).rows[0]!;
   expect(await historicalMembers()).toEqual({ present: 36, inactive: 35 });
 
-  await request('DELETE', `${candidatePath}/${original}`);
+  await withdrawWithStaleProof(`${candidatePath}/${original}`);
   const sourceStates = async () =>
     new Map(
       (await readRelationPublicationSources(f.pool, withdrawalSource, [original, replacement])).map(
@@ -989,7 +1008,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     ).rows;
   const deferredOutward = await deferredCopies();
   expect(deferredOutward.map(({ side }) => side)).toEqual(['out']);
-  await request('DELETE', `/v1/subjects/${deferredHolder}/candidates/${deferredSlot.second}`);
+  await withdrawWithStaleProof(`/v1/subjects/${deferredHolder}/candidates/${deferredSlot.second}`);
   const independentSession = await independentSlot.update();
   expect(independentSession).toBeString();
   const independentOrigin = await latestOrigin();
@@ -1359,17 +1378,40 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await checkpoint()).toBeGreaterThanOrEqual(independentOrigin.position);
   const retainedCandidate = await propose('https://example.test/retained-after-expiry');
   await request('DELETE', `${candidatePath}/${retainedCandidate}`);
+  const pendingProjection = async () =>
+    (
+      await readRelationPublicationSources(f.pool, withdrawalSource, [retainedCandidate], {
+        revision: withdrawalSource.revision,
+        restoreSecurity: null,
+      })
+    )[0];
+  expect(await pendingProjection()).toMatchObject({ state: 'withheld', retained: true, superseded: true });
   f.setNow(new Date(f.clock().getTime() + 31 * 86_400_000));
-  expect((await readRelationPublicationSources(f.pool,withdrawalSource,[retainedCandidate]))[0]?.state).toBe('withheld');
-  const [deletion] = (await f.admin.query<{revision: number;deletion_generation:string}>(
-    'SELECT revision,deletion_generation FROM semantic.record_lifecycle WHERE route=$1 AND subject_id=$2 AND candidate_id=$3',
-    [route,subject,retainedCandidate],
-  )).rows;
-  expect(await prepareRecordPurgeAuthority(
-    {pool:f.pool,clock:f.clock},
-    {subjectId:subject,candidateId:retainedCandidate,revision:deletion!.revision,documentId:null,deletionGeneration:deletion!.deletion_generation},
-    {deadline: Date.now()+30_000},
-  )).toBeNull();
+  expect(await pendingProjection()).toMatchObject({ state: 'withheld', retained: true, superseded: true });
+  expect((await readRelationPublicationSources(f.pool, withdrawalSource, [retainedCandidate]))[0]).toMatchObject({
+    state: 'withheld',
+    retained: true,
+    superseded: false,
+  });
+  const [deletion] = (
+    await f.admin.query<{ revision: number; deletion_generation: string }>(
+      'SELECT revision,deletion_generation FROM semantic.record_lifecycle WHERE route=$1 AND subject_id=$2 AND candidate_id=$3',
+      [route, subject, retainedCandidate],
+    )
+  ).rows;
+  expect(
+    await prepareRecordPurgeAuthority(
+      { pool: f.pool, clock: f.clock },
+      {
+        subjectId: subject,
+        candidateId: retainedCandidate,
+        revision: deletion!.revision,
+        documentId: null,
+        deletionGeneration: deletion!.deletion_generation,
+      },
+      { deadline: Date.now() + 30_000 },
+    ),
+  ).toBeNull();
   const originalLink = (await readCommittedProjectionEnvelope(f.admin, laterOrigin, 64, 'projector'))!.events[
     laterLocator.eventSeq
   ]!;
@@ -1437,7 +1479,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
           [partition, laterOrigin.position.toString(), laterLocator.eventSeq],
         )
       ).rows,
-    ).toEqual([expect.objectContaining({payload_state: 'present',data: originalLink.data})]);
+    ).toEqual([expect.objectContaining({ payload_state: 'present', data: originalLink.data })]);
   } finally {
     await shutdownWork();
   }

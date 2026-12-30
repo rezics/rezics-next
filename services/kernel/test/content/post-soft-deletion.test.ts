@@ -183,7 +183,9 @@ test('the old permanent endpoint is unavailable to the author even with an activ
   const f = await fixture(author, 3);
   const before = await revisions(f.post);
   expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
-  expect((await request(`/posts/${f.post}:erase`, 'POST', author, randomUUID(), { reason: 'Bypass' })).status).toBe(404);
+  expect((await request(`/posts/${f.post}:erase`, 'POST', author, randomUUID(), { reason: 'Bypass' })).status).toBe(
+    404,
+  );
   expect(await revisions(f.post)).toEqual(before);
   expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(204);
 });

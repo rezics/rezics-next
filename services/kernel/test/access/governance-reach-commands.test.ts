@@ -60,10 +60,9 @@ function receiptKey(accountId: string, kind: string, key: string) {
 
 async function transactionFor(accountId: string, kind: string, key: string) {
   const rows = (
-    await system.database.pool.query(
-      'SELECT transaction_id::text FROM core.receipt WHERE idempotency_key=$1',
-      [receiptKey(accountId, kind, key)],
-    )
+    await system.database.pool.query('SELECT transaction_id::text FROM core.receipt WHERE idempotency_key=$1', [
+      receiptKey(accountId, kind, key),
+    ])
   ).rows;
   expect(rows).toHaveLength(1);
   return rows[0]!.transaction_id as string;
@@ -189,6 +188,10 @@ test.serial('mounted commands commit governance reach only with their successful
   expect(await reachFor(localTransaction)).toEqual([]);
 
   expect(await call(governance, 'DELETE', `/v1/posts/${post}`, crypto.randomUUID())).toMatchObject({ status: 403 });
-  expect(await call(governance, 'DELETE', `/v1/media/${erasedMedia}`, crypto.randomUUID())).toMatchObject({ status: 403 });
-  expect((await pool.query('SELECT count(*)::int AS count FROM access.governance_reach')).rows[0]!.count).toBe(deniedBefore);
+  expect(await call(governance, 'DELETE', `/v1/media/${erasedMedia}`, crypto.randomUUID())).toMatchObject({
+    status: 403,
+  });
+  expect((await pool.query('SELECT count(*)::int AS count FROM access.governance_reach')).rows[0]!.count).toBe(
+    deniedBefore,
+  );
 });

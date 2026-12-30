@@ -21,6 +21,8 @@ import {
 } from './support/profile-entry-fixture.ts';
 
 const scopes = [
+  'account:read',
+  'account:update',
   'subject:read',
   'progress_session:create',
   'progress_session:read',
@@ -258,6 +260,28 @@ test(title, async () => {
   expect((await contents(first.value.id)).changes.map((c) => c.intent)).toEqual([{ amount }]);
   expect((await commands.readSession(owner.actor, reread.id)).amount).toBeNull();
   independentFacts(before, await native.inspect(owner.actor.accountId));
+});
+
+test('restoring a retired completion recovers its original completion and accepted progress', async () => {
+  const subject = await native.createSubject('game');
+  const occurrence = await start(subject, 'scalar_amount', 'seed-tray.v2');
+  await commands.recordProgress(owner.actor, occurrence.id, { revision: 1, amount: '7' }, entryKey());
+  const completed = await commands.completeSession(owner.actor, occurrence.id, { revision: 2 }, entryKey());
+  await commands.retireSession(owner.actor, occurrence.id, { revision: 3 }, entryKey());
+  expect((await send('GET', path(occurrence.id))).status).toBe(404);
+  const base = '/v1/accounts/' + owner.actor.accountId + '/trash';
+  const page = await json(await send('GET', base), 200);
+  const ticket = page.items.find((row: { kind: string }) => row.kind === 'library_session').ticket;
+  await json(await send('POST', base + '/' + ticket + '/restore'), 200);
+  expect(await commands.readSession(owner.actor, occurrence.id)).toMatchObject({
+    id: occurrence.id,
+    state: 'completed',
+    revision: 5,
+    completedAt: completed.value.completedAt,
+    amount: '7',
+  });
+  expect((await fact(occurrence.id)).library_profile_pin).toEqual(pin());
+  expect((await send('GET', base + '/' + ticket)).status).toBe(404);
 });
 
 test('guarded session starts serialize the first occurrence and replay only with current history access', async () => {

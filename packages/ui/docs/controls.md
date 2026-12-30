@@ -80,21 +80,31 @@ Use `FileDropzone` from `@rezics/ui/file-dropzone` for a native file field that 
 Supply localized instructions and drop errors, a field label, and the accepted types. The caller owns file reads,
 validation for submission, and upload. The native input carries the selected files for both interactions.
 
-Check [expanding in place](../../../docs/design/components.md#expanding-in-place) in the closed layout.
-For independent sections, omit the shared `name` on sibling `details` elements. The
-[Accordion](../src/shadcn/accordion.tsx) wrapper allows multiple open sections by default.
-For a toolbar or Library rail popup that must stay inside its host for focus or navigation, pass the
-host ref to [LocalPopoverContent](../src/components/local-popover-content.tsx) as `container`.
-Use the whole row as `anchor` when a side placement could cover the adjacent destination.
+### Expanding in place
 
-Use `NativeTextDisclosure` from `@rezics/ui/native-disclosure` for an excerpt that can be read in full on the same
-page. Supply the excerpt, the admitted full text and localized “Read more” and “Show less” labels. The browser
-handles activation, focus and the open state before hydration. Use `NativeDisclosureSummary` inside an existing
-`details` to preserve its attributes and handlers, with localized open and close labels or its existing specific
-action. Text summaries include a state chevron. When supplying a direct SVG child, include the
-interaction cue in that custom layout. `NativeDisclosure` uses an inline, keyboard-focusable summary and a separator above the revealed body.
-Use `DisclosureLabels` inside a button with `aria-expanded` when the caller owns the open state. A row that
-leads to a full view uses a link with an end chevron.
+Check [placement](../../../docs/design/components.md#expanding-in-place) in the closed layout. Run
+`bun run guide disclosure` for the choices. Use the [shared family](../src/patterns/native-disclosure.tsx)
+from `@rezics/ui/native-disclosure`. Each trigger keeps native keyboard activation and focus before hydration.
+
+- [DisclosureSection](https://storybook.rezics.com/ui/?path=/story/layout-inline-disclosure--sections)
+  puts a title and optional `hint` on a full row. Supply a known count or current value. Let neighboring
+  sections stay open independently. Group dividers belong to the caller.
+- `NativeDisclosure` uses a compact label for secondary material such as a calculation or provenance.
+- [NativeTextDisclosure](https://storybook.rezics.com/ui/?path=/story/layout-inline-disclosure--reading-preview)
+  leaves the excerpt selectable. Supply `preview`, the admitted full text and localized `moreLabel` and `lessLabel`.
+- Reserve `NativeDisclosureSummary` inside `details` for a custom trigger that needs its own markup, ref or
+  behavior. Supply the cue when a direct SVG child replaces the shared chevron. Only the shared primitive
+  renders `summary`. `bun run lint:ui` flags bare triggers and unnamed disclosures in products and stories.
+
+When a script-driven form has its own row, use [ActionDisclosure](../src/components/action-disclosure.tsx)
+from `@rezics/ui/action-disclosure`. Its button mounts the form on first open and keeps the draft on close.
+Use a new key after submission to clear the form. Keep related commands together in a menu.
+
+Omit a shared `name` on independent sections. The [Accordion](../src/shadcn/accordion.tsx) wrapper also
+allows multiple open sections. Use `DisclosureLabels` in a button with `aria-expanded` when the caller owns state.
+A destination uses a link. For a toolbar or Library rail popup that must stay inside its host for focus or
+navigation, pass the host ref to [LocalPopoverContent](../src/components/local-popover-content.tsx) as
+`container`. Use the whole row as `anchor` when a side placement could cover the adjacent destination.
 
 ### Fixed choices
 

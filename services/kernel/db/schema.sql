@@ -3509,6 +3509,9 @@ CREATE TABLE core.trash_recovery (
     owner_id uuid NOT NULL,
     actor_id uuid NOT NULL,
     ticket uuid NOT NULL,
+    kind text NOT NULL,
+    resource_id text NOT NULL,
+    deletion_id uuid NOT NULL,
     reason text NOT NULL,
     recorded_at timestamp with time zone NOT NULL,
     CONSTRAINT trash_recovery_reason_check CHECK (((length(reason) >= 1) AND (length(reason) <= 512)))

@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useState } from 'react';
@@ -97,19 +98,17 @@ export function AcceptedAnswerLinks({ locale, ...links }: Links & { locale: stri
   const language = locales.find((value) => value === locale) ?? 'en';
   const text = labels[language];
   return (
-    <details
-      className="text-sm"
+    <NativeDisclosure
+      label={links.question ? text.title : m.post_references_revision_link({}, { locale: language })}
+
       open={open}
       onToggle={(event) => {
         const current = event.currentTarget.open && links.isCurrent() ? links.isCurrent : null;
         setVisit(() => current);
       }}
     >
-      <summary className="w-fit cursor-pointer py-2 font-medium">
-        {links.question ? text.title : m.post_references_revision_link({}, { locale: language })}
-      </summary>
       {open ? <LinkOptions {...links} locale={language} isCurrent={isCurrent} /> : null}
-    </details>
+    </NativeDisclosure>
   );
 }
 

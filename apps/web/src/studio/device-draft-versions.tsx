@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { fullDateTime } from '@rezics/ui/relative-time';
 import { LocalizedDocumentBody } from '../editor/localized-document-body';
 import { getLocale } from '../paraglide/runtime.js';
@@ -20,8 +21,7 @@ export function DeviceDraftVersions({
     ['receipt', draft.receipt],
   ] as const;
   return (
-    <details className="min-w-0">
-      <summary className="cursor-pointer py-2 font-medium">{copy.compare}</summary>
+    <DisclosureSection label={copy.compare}>
       {draft.submission === 'unknown' ? <p role="status">{copy.unknown}</p> : null}
       <p className="text-sm text-muted-foreground">{copy.compareHelp}</p>
       <div className="my-3 grid gap-4 md:grid-cols-2">
@@ -44,6 +44,6 @@ export function DeviceDraftVersions({
           ) : null,
         )}
       </div>
-    </details>
+    </DisclosureSection>
   );
 }

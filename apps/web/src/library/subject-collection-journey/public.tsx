@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useConfirmedPlacements } from './confirmed';
 import { ChevronDown } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -113,18 +114,18 @@ export function PublicCollectionsPanel({
   const previous = previousCollectionVisit(page.visit);
   return (
     <details data-public-collections className="group/public relative">
-      <summary
+      <NativeDisclosureSummary
         className={
           inline
-            ? 'flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-1 text-muted-foreground'
-            : buttonVariants({ variant: 'outline', className: `${controlClass} cursor-pointer list-none` })
+            ? 'flex min-h-11 items-center justify-between gap-2 px-1 text-muted-foreground'
+            : buttonVariants({ variant: 'outline', className: `${controlClass}` })
         }
       >
         {total.kind === 'exact'
           ? m.library_subject_public_collections({ count: total.value })
           : m.library_subject_public_collections_unknown()}
         {inline && <ChevronDown aria-hidden className="size-4 group-open/public:rotate-180" />}
-      </summary>
+      </NativeDisclosureSummary>
       <div
         className={
           inline

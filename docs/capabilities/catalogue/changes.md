@@ -181,6 +181,10 @@ cannot be presented as the origin of a selected scalar statement.
 
 ### Check withdrawal and restoration authority
 
+A contributor can withdraw the identified assertion and review it in [personal Trash](../accounts/deletion.md).
+Clear and expiry end personal recovery. The communal Subject, selections, attribution and revision history
+continue to follow their own editorial and disclosure rules. A staff return changes recovery access only.
+
 Withdrawal and restoration use the generated candidate `delete` and `$restoreDeleted.post` methods. Their closed
 `{subject, candidate, deleted}` result must match both requested UUIDs and the requested deletion state before
 success and a current read. Current availability comes only from that read; an absent bounded candidate row proves

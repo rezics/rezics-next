@@ -180,7 +180,8 @@ A route module reads Worker bindings only inside server functions; `head()` and 
 
 [Configure the website client](docs/auth.md) before using its sign-in, callback and sign-out routes.
 See [security headers and rate limits](docs/public-pages.md#security-headers) for response policies,
-[media access](docs/media.md) for uploads and downloads, and [account actions](docs/settings.md) for
+[media access](docs/media.md) for uploads and downloads,
+[Drive](src/drive/README.md) for versioned files, ownership and storage, and [account actions](docs/settings.md) for
 rename, organization access and delegated publishing. See [deletion and restoration](docs/discussions.md#deletion)
 for withdrawn content. The [engineering reference](../../docs/engineering/README.md)
 connects these boundaries to the service owners.

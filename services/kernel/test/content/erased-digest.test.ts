@@ -174,9 +174,13 @@ test('database refuses unpaired digests and any revision change except tombstone
     "body=NULL,body_sha256=NULL,search_text=NULL,availability='erased',licence='MIT'",
   ])
     await expect(update(set)).rejects.toMatchObject({ code: '23514' });
-  await expect(update("body=NULL,body_sha256=NULL,search_text=NULL,availability='erased'")).rejects.toMatchObject({ code: '23514' });
-  await db.admin.query('UPDATE content.post SET purge_started_at=statement_timestamp() WHERE route=$1 AND post_id=$2',
-    [routeOf(f.post), f.post]);
+  await expect(update("body=NULL,body_sha256=NULL,search_text=NULL,availability='erased'")).rejects.toMatchObject({
+    code: '23514',
+  });
+  await db.admin.query('UPDATE content.post SET purge_started_at=statement_timestamp() WHERE route=$1 AND post_id=$2', [
+    routeOf(f.post),
+    f.post,
+  ]);
   await update("body=NULL,body_sha256=NULL,search_text=NULL,availability='erased'");
   const forbidden: [string, unknown[]][] = [
     ["licence='MIT'", []],

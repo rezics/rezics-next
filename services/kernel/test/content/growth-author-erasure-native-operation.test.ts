@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
 import { erasePostLogicalPageAsInitiator, type ErasureInitiator } from '../../src/content/erase-post.ts';
 import { readErasureInitiatorSnapshot } from './support/erasure-initiator-reader.ts';
-import {
-} from '../../src/content/erasure-workflow.ts';
+import {} from '../../src/content/erasure-workflow.ts';
 import { partitionOf } from '../../src/route/route.ts';
 import {
   assertGrowthAccessPaths,
@@ -197,4 +196,3 @@ test('Original documented privacy, replay and raw growth bounds remain strict', 
     }
   }
 }, 240_000);
-

@@ -1,4 +1,7 @@
 import type { Pool } from 'pg';
+import { noEffect, runCommand } from '../command/command.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import confirmPurge from './confirm-media-purge.sql';
 import { withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -38,5 +41,18 @@ export async function purgeObject(pool: Pool, storage: MediaStorage, mediaId: Me
   // Release the read connection first; storage failures escape to the durable
   // worker's retry, while the media row retains the cleanup authority.
   await storage.deletePrefix(`m/${mediaId}/`);
+  // A missing measured source has no committed physical usage. A failed
+  // confirmation retries the idempotent prefix delete before retiring bytes.
+  if (!media.storage_purged && media.actual_byte_count !== null) {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
+      const { rows } = await tx.query<{ container_id: string }>(
+        confirmPurge.sql,
+        nativeQueryValues(confirmPurge, { route, media_id: mediaId }),
+      );
+      if (!rows[0]) return noEffect(null);
+      const data = { mediaId, containerId: rows[0].container_id };
+      return { value: null, events: [{ type: 'com.rezics.content.media.purged.v1', subject: mediaId, data }] };
+    });
+  }
   return { mediaId, outcome: 'purged' };
 }

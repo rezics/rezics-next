@@ -40,6 +40,20 @@ Account key takes at least 72 hours. Return with the original key and repeat the
 verification. You can cancel a pending request in Security while signed in.
 Replacing your credentials ends existing sessions.
 
+## Restore something you deleted
+
+On the website, open **Settings → Account → Trash**. Select an item to preview it or
+choose several to restore. Each item shows when its 30-day recovery window ends.
+Check who could see a restored item. A restored public post may be visible again.
+Existing restrictions still apply.
+
+**Remove from Trash** and **Empty Trash** end your access early. When time runs out,
+the same thing happens automatically. REZICS keeps the original. If staff return
+an item to your Trash, you have 30 days to decide whether to restore it.
+
+Deleting a comment leaves its replies in place. Removing your own contribution to
+a shared catalogue entry leaves the entry and other people's work in place.
+
 ## Get your data before leaving
 
 Download sign-in and app records from Account. On the website, open **Settings →

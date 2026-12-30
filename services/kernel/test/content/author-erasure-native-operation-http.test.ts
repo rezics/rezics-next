@@ -363,7 +363,12 @@ test('a revoked native post grant stops the next attributed page, retains truthf
     });
     const rows = await authorRows(f, scope);
     expect(rows.filter((row) => row.availability === 'erased')).toHaveLength(300);
-    for (const row of rows.slice(0, 300)) expect(row).toMatchObject({ body: expect.any(String), digest: expect.any(String), search_text: expect.any(String) });
+    for (const row of rows.slice(0, 300))
+      expect(row).toMatchObject({
+        body: expect.any(String),
+        digest: expect.any(String),
+        search_text: expect.any(String),
+      });
     expect(rows.slice(300).every((row) => row.availability === 'available' && row.body !== null)).toBe(true);
     expect(await otherRows(f, scope)).toEqual(survivors);
     const before = await effects(f, scope);

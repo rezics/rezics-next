@@ -76,18 +76,20 @@ export function createVndbLabelAdoption(config: Config) {
   async function readPlan(client: Client, account: AccountActor, id: string, lock = false) {
     const found = await client.query<VndbLabelPlan>(
       `SELECT preview_id,state,expires_at,mappings,item_count FROM library.vndb_label_adoption
-       WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND expires_at>clock_timestamp() ${lock ? 'FOR UPDATE' : ''}`,
+       WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND expires_at>clock_timestamp()
+         AND EXISTS (SELECT 1 FROM library.working_vndb WHERE route=$1 AND account_id=$2
+           AND upload_id=$3 AND expires_at>clock_timestamp()) ${lock ? 'FOR UPDATE' : ''}`,
       tuple(account, id),
     );
     if (!found.rows[0]) throw new LibraryNotFoundError();
     return found.rows[0];
   }
-  async function readItems(client: Client, account: AccountActor, id: string, after: number) {
+  async function readItems(client: Client, account: AccountActor, id: string, after: number, count: number) {
     return (
       await client.query<VndbLabelItem>(
         `SELECT item_no,operand,status,result FROM library.vndb_label_adoption_item
-       WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND item_no>$4 ORDER BY item_no LIMIT 9`,
-        [...tuple(account, id), after],
+       WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND item_no>$4 AND item_no<$5 ORDER BY item_no LIMIT 9`,
+        [...tuple(account, id), after, count],
       )
     ).rows;
   }
@@ -96,7 +98,7 @@ export function createVndbLabelAdoption(config: Config) {
     if (!Number.isInteger(after) || after < -1 || after >= limits.items) throw invalid();
     const account = owner(actor),
       plan = await readPlan(pool, account, id);
-    const rows = await readItems(pool, account, id, after),
+    const rows = await readItems(pool, account, id, after, plan.item_count),
       items = rows.slice(0, limits.page);
     await authorized(actor);
     // Recheck physical evidence after work; erasure/deletion never grants receipt-based read authority.
@@ -263,7 +265,7 @@ export function createVndbLabelAdoption(config: Config) {
     const result = await mutation(actor, 'review', key, { id, choice }, async (tx, a) => {
       // Parent-first ordering matches native dispatch and producer cancel/delete/review.
       const active = await tx.query(
-        `SELECT upload_id FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3
+        `SELECT upload_id FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3
          AND state='active' AND expires_at>clock_timestamp() FOR UPDATE`,
         tuple(a, id),
       );
@@ -277,7 +279,7 @@ export function createVndbLabelAdoption(config: Config) {
       if (encoded.rows[0]?.oversized) throw invalid();
       for (const selected of choice.rows) {
         const found = await tx.query<{ review_id: string }>(
-          `SELECT decisions->$4->>'reviewId' AS review_id FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
+          `SELECT decisions->$4->>'reviewId' AS review_id FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
           [...tuple(a, id), String(selected.ordinal)],
         );
         if (found.rows[0]?.review_id !== selected.reviewId) throw stale();
@@ -287,20 +289,23 @@ export function createVndbLabelAdoption(config: Config) {
         tuple(a, id),
       );
       if (old.rows[0] && old.rows[0].state !== 'reviewed') throw stale();
-      await tx.query(
-        'DELETE FROM library.vndb_label_adoption WHERE route=$1 AND account_id=$2 AND upload_id=$3',
-        tuple(a, id),
-      );
+      // Only an unconfirmed preview is editable. A shorter edit leaves old slots
+      // inaccessible past item_count. Starting apply freezes the complete selection.
       await tx.query(
         `INSERT INTO library.vndb_label_adoption(route,account_id,upload_id,preview_id,state,expires_at,mappings,item_count)
-         VALUES($1,$2,$3,$4,'reviewed',$5,$6::jsonb,$7)`,
+         VALUES($1,$2,$3,$4,'reviewed',$5,$6::jsonb,$7)
+         ON CONFLICT(route,account_id,upload_id) DO UPDATE SET
+           preview_id=EXCLUDED.preview_id,expires_at=EXCLUDED.expires_at,
+           mappings=EXCLUDED.mappings,item_count=EXCLUDED.item_count`,
         [...tuple(a, id), proposed, new Date(expiresAt), JSON.stringify(mappings), operands.length],
       );
       for (let n = 0; n < operands.length; n++) {
         const item = operands[n]!;
         await tx.query(
           `INSERT INTO library.vndb_label_adoption_item(route,account_id,upload_id,item_no,operand,status,result)
-           VALUES($1,$2,$3,$4,$5::jsonb,$6,$7::jsonb)`,
+           VALUES($1,$2,$3,$4,$5::jsonb,$6,$7::jsonb)
+           ON CONFLICT(route,account_id,upload_id,item_no) DO UPDATE SET
+             operand=EXCLUDED.operand,status=EXCLUDED.status,result=EXCLUDED.result`,
           [...tuple(a, id), n, JSON.stringify(item.operand), item.status, JSON.stringify(item.result)],
         );
       }
@@ -361,7 +366,7 @@ export function createVndbLabelAdoption(config: Config) {
             }>(
               `SELECT state,rows->$4::integer AS row,decisions->$5::text->>'reviewId' AS review_id,
              decisions->$5::text->>'targetId' AS target_id,
-             decisions->$5::text->>'matchDigest' AS match_digest FROM library.vndb_import
+             decisions->$5::text->>'matchDigest' AS match_digest FROM library.working_vndb
              WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND expires_at>clock_timestamp() FOR SHARE`,
               [...tuple(a, id), operand.ordinal, String(operand.ordinal)],
             );
@@ -440,7 +445,7 @@ export function createVndbLabelAdoption(config: Config) {
     if (initial.state === 'cancelled') return { uploadId: id, previewId, outcomes, stopped: 'cancelled' as const };
     const begun = await mutation(actor, 'start', `${previewId}:start`, { id, previewId }, async (tx, a) => {
       const found = await tx.query(
-        `SELECT upload_id FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND state='active' AND expires_at>clock_timestamp() FOR SHARE`,
+        `SELECT upload_id FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND state='active' AND expires_at>clock_timestamp() FOR SHARE`,
         tuple(a, id),
       );
       if (!found.rows[0]) throw stale();
@@ -465,7 +470,7 @@ export function createVndbLabelAdoption(config: Config) {
         stopped = 'cancelled';
         break;
       }
-      const item = (await readItems(pool, account, id, n - 1))[0];
+      const item = (await readItems(pool, account, id, n - 1, plan.item_count))[0];
       if (!item || item.item_no !== n) throw invalid();
       if (terminal(item)) {
         outcomes.push(publicItem(item));
@@ -538,7 +543,7 @@ export function createVndbLabelAdoption(config: Config) {
         }
       }
       record(await finish(actor, id, plan, item, status, result));
-      const saved = (await readItems(pool, account, id, n - 1))[0]!;
+      const saved = (await readItems(pool, account, id, n - 1, plan.item_count))[0]!;
       outcomes.push(publicItem(saved));
     }
     await authorized(actor);
@@ -550,7 +555,7 @@ export function createVndbLabelAdoption(config: Config) {
     return mutation(actor, 'cancel', key, { id, previewId }, async (tx, a) => {
       // This exclusive parent lock orders cancellation against every fresh native admission.
       await tx.query(
-        'SELECT upload_id FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
+        'SELECT upload_id FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
         tuple(a, id),
       );
       const plan = await readPlan(tx, a, id, true);

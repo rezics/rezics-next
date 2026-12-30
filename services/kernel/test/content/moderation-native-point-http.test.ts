@@ -327,5 +327,4 @@ test('Author withdrawal and restore keep canonical history intact', async () => 
     ...available.value!.post,
     securityRevision: String(BigInt(available.value!.post.securityRevision) + 2n),
   });
-
 }, 120_000);

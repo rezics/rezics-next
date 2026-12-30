@@ -99,12 +99,6 @@ export function SubjectPassage({
   return (
     <NativeTextDisclosure
       data-slot="summary-disclosure"
-      className={cn(
-        book && [
-          '[&>details[open]]:flex [&>details[open]]:flex-col [&>details[open]>div]:mt-0',
-          '[&>details[open]>summary]:order-last [&>details[open]>summary]:mt-2',
-        ],
-      )}
       open={open}
       onOpenChange={onOpenChange}
       moreLabel={
