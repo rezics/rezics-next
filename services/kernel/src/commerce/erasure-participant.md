@@ -1,9 +1,12 @@
 # Financial commerce erasure participant
 
-The default commerce work module registers `commerce_erasure` on the native account tombstone even when Stripe
-is unconfigured. The effect durably enqueues `commerce.eraseAccount` with identity
-`commerce:erasure:{accountId}:v1`. The existing executor and workflows queue own it. Dispatch is not acknowledgement.
-The native version 1 obligation and current deleted account are required for every page.
+The default Commerce module admits `commerce_erasure` in the effects relay transaction even without
+Stripe configuration. It requires a committed version 1 tombstone and a deleted, fenced account.
+The durable [queue](erasure-worker.ts) stores the subject only in its native progress row.
+A duplicate event cannot reset its cursor, and the relay creates no Commerce erasure workflow input.
+Each service turn leases one due row for 30 seconds. PostgreSQL compares the dispatch turn before
+rescheduling, so a stale worker cannot postpone newer progress. A crash leaves the original page due
+again. Each mutation separately checks the barrier, and progress events carry no account or profile key.
 
 A child phase reads and removes at most 100 raw keys (at most 1,600 UUID key bytes) from one account-leading index
 per page, including entitlements and acquisition slots. Reylo locator and page statements yield one row or a list;
@@ -11,7 +14,8 @@ the participant normalizes both before paging or purging. Physical deletion, sti
 the next cursor/phase commit in the same platform command. Progress contains only account/barrier identity,
 cursor, phase, a fixed blocker and explicit retention metadata; it never copies a source payload. It survives
 DBOS history expiry and is not a second coordinator. Replay cannot reopen a terminal phase or coordinator outcome.
-The participant acknowledges an actual local outcome only after its owned pages commit. The unused-actor `none` path
+A profile removal records applicability in the same transaction as the last delete.
+A child-only cleanup cannot enter Checkout retention or acknowledge through the exception path. The unused-actor `none` path
 still requires real shared-history and foreign-role coverage; local absence never attests whole-account no-data. The
 native unused-account fixture therefore asserts `pending` with an explicit history gap until that coverage exists. A
 data-bearing buyer can acknowledge a configured finite local Checkout exception while shared, foreign and provider
@@ -109,8 +113,9 @@ account-leading pages of at most 100 keys. Exact private readers and new Checkou
 The retained Checkout row is inspectable only by an exact internal owner locator; there is no buyer-facing read.
 Deadline instants are projected as UTC ISO with microseconds (`YYYY-MM-DDTHH24:MI:SS.USZ`), the same form as
 command T, so inspect, Access acknowledgement and `Date.parse` keep the configured millisecond. At
-its configured deadline, the existing Commerce workflow waits on durable work, purges eligible retained rows in
-bounded pages, and commits that purge before calling Access `resolveRetention` in a separate platform command. A
+its configured deadline, the native service purges eligible retained rows in bounded pages and checks that
+none remain. A lost response before retention acknowledgement still leaves the physical purge due. Only a
+committed Access exception can be resolved after that purge, in a separate platform command. A
 restart between minimization/checkpoint or purge/resolve replays the durable phase and exact owner locator. Late paid
 and refund reconciliation may update settlement and immutable transaction truth, but cannot restore benefits,
 Checkout URLs or deleted provider observations.
@@ -162,8 +167,8 @@ retained Checkout record, not a whole-account disposition.
 [Financial erasure coverage](../../test/commerce/erasure-participant.test.ts) uses two genuine quantity-one
 editions so late payment and refund operate on distinct purchases. Verify paid minimization, restricted
 readback and expiry. A living buyer can still purchase after deletion of the first buyer's entitlement.
-Seller termination must block new orders. A separate case covers acting-human and operator history without
-an order. Accounts uses `prepareNativeRetainedOrder` for terminal-graph coverage.
+Seller termination must block new orders. A separate worker without Stripe configuration covers acting-human and operator
+history without an order. Accounts uses `prepareNativeRetainedOrder` for terminal-graph coverage.
 
 Use published editions of actual Subjects from released metadata on a public Realm board. Share Content’s
 native Access, complete mounted catalogue, Auth handler and current-consent reader across grants,
@@ -193,6 +198,14 @@ payment and deletion release their holds, wait for that envelope to drain before
 SIGKILL and restarting for expiry. A moving partition head is not the completion signal.
 
 ## Cost
+
+### Recover a cleanup page
+
+- One partial due-index seek leases one progress row. The service advances one bounded page,
+  then reschedules under its original turn. Purchase and seller records blocked on an absent
+  financial schedule leave the due index. Pending evidence and provider retries inspect this
+  account only. The retention deadline is a scheduling input and can never acknowledge a purge.
+
 
 ### Attach native order-retention policy
 

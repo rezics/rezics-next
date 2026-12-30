@@ -2,11 +2,9 @@ import { expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
-import { commerceWorkModule } from '../../src/commerce/work-module.ts';
 import { readCommerceConfig, readCommerceWorkerConfig } from '../../src/commerce/config.ts';
 import { partitionOf, newId, routeOf } from '../../src/route/route.ts';
 import { readConfig, startServer } from '../../src/server.ts';
-import type { WorkContext } from '../../src/work/registry.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -149,20 +147,4 @@ test('partial commerce configuration still names its first missing or invalid va
   expect(() => readCommerceConfig({ STRIPE_SECRET_KEY: 'sk_test_partial' })).toThrow('STRIPE_WEBHOOK_SECRETS');
   expect(() => readCommerceWorkerConfig({ STRIPE_SECRET_KEY: 'sk_test_partial' })).toThrow('STRIPE_MANAGED_PAYMENTS');
   expect(() => readCommerceConfig({ STRIPE_SECRET_KEY: 'invalid' })).toThrow('STRIPE_SECRET_KEY');
-});
-
-test('without commerce variables the commerce worker module registers no work', async () => {
-  const registrations: string[] = [];
-  const context = {
-    env: {},
-    addEffects() {
-      registrations.push('effects');
-    },
-    addService() {
-      registrations.push('service');
-    },
-  } as unknown as WorkContext;
-
-  await expect(commerceWorkModule.register(context)).resolves.toBeUndefined();
-  expect(registrations).toEqual([]);
 });

@@ -3,6 +3,7 @@ import { noEffect, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { paymentProfileScope, type BuyerPaymentMethodsRail } from './buyer-payment-methods.ts';
+import initialize from './erasure-progress.sql';
 import removeMethods from './erasure-payment-methods.sql';
 import removeProfile from './erasure-payment-profile-delete.sql';
 import readProfile from './erasure-payment-profile-read.sql';
@@ -48,11 +49,7 @@ export async function eraseBuyerPaymentProfile(
     pool,
     {
       partition: partitionOf(route),
-      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
-      basis: {
-        clientId: 'internal-commerce-erasure',
-        requestedBy: null,
-      },
+      maintenance: true,
     },
     async (tx) => {
       const current = await readProfile.run(tx, key);
@@ -63,14 +60,14 @@ export async function eraseBuyerPaymentProfile(
         (!current.providerErased && current.customerId !== profile.customerId)
       )
         return noEffect('pending');
+      // Record applicability before removing the last row, including a one-page profile.
+      await initialize.run(tx, { route, account_id: accountId, had_data: true });
       if (!current.providerErased)
         await recordProviderErased.run(tx, { ...key, profile_revision: current.profileRevision });
 
       const changed = (value: 'more' | 'done') => ({
         value,
-        events: [
-          { type: 'com.rezics.commerce.payment_profile.updated.v1', subject: current.profileRevision, data: {} },
-        ],
+        events: [{ type: 'com.rezics.commerce.erasure-progressed.v1', data: {} }],
       });
       if ((await removeMethods.run(tx, key)).length === 100) return changed('more');
       if ((await removeSetups.run(tx, key)).length === 100) return changed('more');

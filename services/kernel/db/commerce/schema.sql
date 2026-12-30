@@ -981,7 +981,9 @@ CREATE TABLE commerce.erasure_progress (
     retention_fields text[],
     retention_purpose text,
     retention_expires_at timestamp with time zone,
-    CONSTRAINT erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['entitlements'::text, 'acquisitions'::text, 'money-observations'::text, 'orders'::text, 'retained'::text, 'resolve'::text, 'pending'::text, 'none'::text]))),
+    next_run timestamp with time zone DEFAULT now(),
+    dispatch_turn bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['entitlements'::text, 'acquisitions'::text, 'money-observations'::text, 'orders'::text, 'retained'::text, 'resolve'::text, 'pending'::text, 'none'::text, 'erased'::text]))),
     CONSTRAINT erasure_progress_retention_check CHECK ((((retention_store IS NULL) AND (retention_fields IS NULL) AND (retention_purpose IS NULL) AND (retention_expires_at IS NULL)) OR ((retention_store = 'commerce.purchase_order_retained'::text) AND (retention_fields IS NOT NULL) AND (retention_fields = ARRAY['buyer_account_id'::text, 'checkout_url'::text, 'expires_at'::text]) AND (array_position(retention_fields, NULL::text) IS NULL) AND (retention_purpose IS NOT NULL) AND (retention_expires_at IS NOT NULL))))
 );
 
@@ -2179,6 +2181,13 @@ CREATE INDEX entitlement_post_active ON commerce.entitlement USING btree (route,
 --
 
 CREATE INDEX entitlement_work_buyout_active ON commerce.entitlement USING btree (route, account_id, target_subject_id, ((work_buyout ->> 'programmeId'::text)), entitlement_id) WHERE ((work_buyout IS NOT NULL) AND (revoked_at IS NULL) AND (revoke_reason IS NULL));
+
+
+--
+-- Name: erasure_progress_due; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX erasure_progress_due ON commerce.erasure_progress USING btree (next_run, route, account_id) WHERE (next_run IS NOT NULL);
 
 
 --

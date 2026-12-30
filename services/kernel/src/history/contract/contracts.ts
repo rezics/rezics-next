@@ -252,6 +252,8 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.access.workflow-approvals-swept.v1': nonPersonal,
   'com.rezics.access.workflow-approved.v1': personal('subject'),
   'com.rezics.access.workflow-bound.v1': personal('subject'),
+  'com.rezics.commerce.erasure-progressed.v1': nonPersonal,
+  'com.rezics.commerce.payment_profile.updated.v1': nonPersonal,
   'com.rezics.commerce.entitlement.granted.v1': personal('buyer', 'creator'),
   'com.rezics.commerce.entitlement.restored.v1': personal('buyer', 'creator'),
   'com.rezics.commerce.entitlement.revoked.v1': personal('buyer', 'creator'),

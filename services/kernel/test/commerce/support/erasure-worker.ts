@@ -107,8 +107,12 @@ export async function drainTombstone(
 export async function startCommerceErasureWorker(pool: Pool, client: WorkClient, env: Record<string, string>) {
   let output = '';
   let errors = '';
+  // The unconfigured scenario must not inherit another fixture's provider or Checkout configuration.
+  const inherited = { ...process.env };
+  for (const key of Object.keys(inherited))
+    if (key.startsWith('STRIPE_') || key.startsWith('CHECKOUT_')) delete inherited[key];
   const running = Bun.spawn([process.execPath, new URL('./erasure-participant-runtime.ts', import.meta.url).pathname], {
-    env: workerTestEnv({ ...process.env, ...env }),
+    env: workerTestEnv({ ...inherited, ...env }),
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -146,7 +150,7 @@ export async function startCommerceErasureWorker(pool: Pool, client: WorkClient,
       return errors;
     },
     async close() {
-      // Erasure coordinators sleep through retention; production SIGTERM waits for them.
+      // Simulate a lost executor during retention. The next process reads the original native checkpoint.
       running.kill('SIGKILL');
       await running.exited;
       await reading;
