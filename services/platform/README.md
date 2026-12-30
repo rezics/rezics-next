@@ -36,6 +36,33 @@ service credentials and protocol capabilities. Protected resources remain subjec
 own resource checks. A private Platform outage must deny fresh approvals and remote disclosure.
 Local encrypted data stays usable offline.
 
+## Local erasure
+
+The [Account origin](../auth/scripts/production.ts) starts [Platform maintenance](../kernel/src/composition/account-runtime.ts)
+only while serving. Provisioning, migrations and offline binding checks do not start a worker.
+Reserve two additional Platform connections per serving process. The service polls one bounded
+page at a time on its own pool and drains the active page before Auth shuts down. The
+[Platform migration](../kernel/scripts/migrations.ts) installs the local DBOS schema. History
+opens a schedule-preserving client against that schema without launching another executor.
+Registry or client failures leave separate Access and effects turns available. Login and Vault
+readiness do not wait for cleanup.
+
+The [local relay](../kernel/src/composition/platform-effects.ts) discovers lagging homes, validates
+up to 32 consecutive envelopes in one home and stops at the first operation requiring native work.
+For a tombstone it checks the immutable Auth obligation, floor, receipt and deletion barrier.
+It admits Access progress and shared history alongside their exact source dispositions. The
+coordinator already owns the committed erasure row. Organization closure, operator pages and
+session revocation must finish their own work before the checkpoint passes them. A stale source
+or a former unresolved consumer holds that home. Check the `effects` checkpoint, the two due times
+on `access.erasure` and the native progress and history jobs when diagnosing a pending deletion.
+
+[Recovery](../../docs/operations/database-restore.md) calls the same [single-page operations](../kernel/src/composition/platform-erasure.ts)
+with its own Platform client and installed Access family. A missing live continuation authority
+keeps the source pending. Local dispatch and the workflow frontier can advance while other
+[v1 participants](../../docs/capabilities/accounts/deletion.md) still owe evidence. Leaving Main
+disabled never supplies an absent participant's acknowledgement. See the
+[standalone replay case](../kernel/test/composition/platform-erasure.test.ts).
+
 ## Future Main admission
 
 Main remains closed. The [v1 private protocol](../kernel/src/composition/main-transport.ts)

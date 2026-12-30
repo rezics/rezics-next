@@ -238,15 +238,27 @@ function settings() {
 /** Load the same native modules for serving and the offline image check. No settings, pools or listeners. */
 export async function loadAccountModules() {
   await import('reylo/register');
-  const [auth, { createAccess }, { createNativeAccountBindings }, { installAccountRuntime }, { remoteConnectLibrary }] =
-    await Promise.all([
-      import('../src/index.ts'),
-      import('../../kernel/src/access/factory.ts'),
-      import('../../kernel/src/access/native-account-bindings.ts'),
-      import('../../kernel/src/composition/account-runtime.ts'),
-      import('../../kernel/src/access/connect-reading.ts'),
-    ]);
-  return { auth, createAccess, createNativeAccountBindings, installAccountRuntime, remoteConnectLibrary };
+  const [
+    auth,
+    { createAccess },
+    { createNativeAccountBindings },
+    { installAccountRuntime, startAccountMaintenance },
+    { remoteConnectLibrary },
+  ] = await Promise.all([
+    import('../src/index.ts'),
+    import('../../kernel/src/access/factory.ts'),
+    import('../../kernel/src/access/native-account-bindings.ts'),
+    import('../../kernel/src/composition/account-runtime.ts'),
+    import('../../kernel/src/access/connect-reading.ts'),
+  ]);
+  return {
+    auth,
+    createAccess,
+    createNativeAccountBindings,
+    installAccountRuntime,
+    startAccountMaintenance,
+    remoteConnectLibrary,
+  };
 }
 
 async function run() {
@@ -291,8 +303,14 @@ async function run() {
   const production = { ...settings(), urls: databases() };
   if (production.libraryOrigin && AUTH_READING_PREVIEW_SCOPES.some((name) => !catalogue.has(name)))
     throw new ConfigurationError('Library action declarations');
-  const { auth, createAccess, createNativeAccountBindings, installAccountRuntime, remoteConnectLibrary } =
-    await loadAccountModules();
+  const {
+    auth,
+    createAccess,
+    createNativeAccountBindings,
+    installAccountRuntime,
+    startAccountMaintenance,
+    remoteConnectLibrary,
+  } = await loadAccountModules();
   let service: AuthService;
   const jwksUrl = production.host.issuer + '/.well-known/jwks.json';
   const verifier = {
@@ -311,6 +329,7 @@ async function run() {
   };
   const kernelPool = new Pool({ connectionString: production.urls.kernel, connectionTimeoutMillis: 5000 });
   let stopAuth: (() => Promise<void>) | undefined;
+  let maintenance: ReturnType<typeof startAccountMaintenance> | undefined;
   let publicServer: ReturnType<typeof Bun.serve> | undefined;
   let privateServer: ReturnType<typeof Bun.serve> | undefined;
   let vaultServer: ReturnType<typeof Bun.serve> | undefined;
@@ -324,13 +343,14 @@ async function run() {
     stopAuth = async () => {
       if (!database.ending && !database.ended) await database.end();
     };
+    const access = createAccess({ actions, auth: verifier });
     const bindings = createNativeAccountBindings({
       ...(production.libraryOrigin && {
         connectLibrary: remoteConnectLibrary(production.libraryOrigin, production.host.audience),
       }),
       pool: kernelPool,
       actions,
-      access: createAccess({ actions, auth: verifier }),
+      access,
       routeKey,
       referenceKeys: tokens,
       auth: () => service,
@@ -448,6 +468,7 @@ async function run() {
         return peer ? withAuthTransport(peer, () => host.handler(incoming)) : host.handler(incoming);
       },
     });
+    maintenance = startAccountMaintenance(kernelPool, { access, referenceKeys: tokens, sessions: host.workflows });
     console.info('Account origin ready');
     await new Promise<void>((resolve) => shutdown.signal.addEventListener('abort', () => resolve(), { once: true }));
   } finally {
@@ -457,7 +478,11 @@ async function run() {
       await Promise.all([publicServer?.stop(), privateServer?.stop(), vaultServer?.stop()]);
     } finally {
       try {
-        await stopAuth?.();
+        try {
+          await maintenance?.stop();
+        } finally {
+          await stopAuth?.();
+        }
       } finally {
         await kernelPool.end();
       }
