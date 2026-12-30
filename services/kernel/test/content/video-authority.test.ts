@@ -196,7 +196,7 @@ async function studio(native: Publication) {
   await grantAccountActions(system.kernel, grantor, global, owner.accountId, ['gate:video_upload', 'video:upload']);
   const video = <K extends keyof VideoOperationRequest>(op: K, input: VideoOperationRequest[K], status = 200) =>
     native.command('/v1/videos/' + op, input, status);
-  const upload = async <K extends 'create' | 'edit' | 'read' | 'master' | 'playback-admission'>(
+  const upload = async <K extends 'create' | 'edit' | 'read' | 'master' | 'playback-admission' | 'cancel' | 'trash'>(
     op: K,
     input: VideoOperationRequest[K],
     status = 200,
@@ -234,6 +234,47 @@ async function studio(native: Publication) {
   }
   return { storage, owner, video, upload, queue, finish, review, cleanup };
 }
+
+test('draft expiry pauses storage work and restores the same submission with a fresh revision', async () => {
+  const native = await postPublicationFixture();
+  let client: Awaited<ReturnType<typeof studio>> | undefined;
+  try {
+    client = await studio(native);
+    const { owner, upload, finish } = client;
+    const draft = draftFor((await trailer(native)).id);
+    const { id, revision } = await upload('create', draft);
+    await native.pool.query("UPDATE content.video_submission SET expires_at=now()-interval '1 minute' WHERE id=$1", [
+      id,
+    ]);
+    await native.pool.query("UPDATE content.video_job SET available_at=now()-interval '1 minute' WHERE package_id=$1", [
+      id,
+    ]);
+    await finish();
+    await upload('read', { id }, 404);
+    const retained = await native.pool.query(
+      `SELECT s.draft,j.phase,j.available_at='infinity' AS paused FROM content.video_submission s
+      JOIN content.video_job j ON s.id=j.package_id WHERE s.id=$1 AND s.deleted_at IS NOT NULL`,
+      [id],
+    );
+    expect(retained.rows).toEqual([{ draft, phase: 'expire', paused: true }]);
+    const path = '/v1/accounts/' + owner.accountId + '/trash';
+    const item = (await native.call('GET', path, undefined, { other: true })).value.items.find(
+      (row: { kind: string }) => row.kind === 'video_submission',
+    );
+    expect((await native.call('POST', path + '/' + item.ticket + '/restore', undefined, { other: true })).status).toBe(
+      200,
+    );
+    const restored = await upload('read', { id });
+    expect(restored).toMatchObject({ id, state: 'draft', revision: revision + 2 });
+    expect(await upload('cancel', { id, revision: restored.revision })).toMatchObject({ id, state: 'trashed' });
+    expect((await native.pool.query('SELECT phase FROM content.video_job WHERE package_id=$1', [id])).rows).toEqual([
+      { phase: 'expire' },
+    ]);
+  } finally {
+    await client?.cleanup();
+    await native.close();
+  }
+}, 180_000);
 
 test('work restoration requires a new handle and uploader erasure leaves only the cited external source', async () => {
   const native = await postPublicationFixture();

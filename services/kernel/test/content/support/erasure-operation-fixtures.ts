@@ -299,22 +299,22 @@ export async function createFixtureResources(
     await grant(resources, 'governance', {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: accountIds.unrelated },
-      actions: ['post:erase'],
+      actions: ['post:delete'],
     });
     await revokeGrant(resources, 'governance', {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: accountIds.unrelated },
-      actions: ['post:erase'],
+      actions: ['post:delete'],
     });
     await grant(resources, 'governance', {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: accountIds.suspended },
-      actions: ['post:erase'],
+      actions: ['post:delete'],
     });
     await grant(resources, 'governance', {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: accountIds.legal },
-      actions: ['post:erase', 'moderation:takedown'],
+      actions: ['post:delete', 'moderation:takedown'],
     });
     cursor = phase('governance-grants', cursor);
     await overlapped;

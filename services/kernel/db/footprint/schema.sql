@@ -46,7 +46,7 @@ CREATE FUNCTION footprint.project_entry() RETURNS trigger
     AS $$
 BEGIN
     -- Serialize projection updates per owner. A total can be deleted when its last entry leaves.
-    IF TG_OP <> 'INSERT' THEN
+    IF TG_OP <> 'INSERT' AND OLD.deletion_id IS NULL THEN
         DELETE FROM footprint.timeline WHERE route = OLD.route AND account_id = OLD.account_id AND id = OLD.id;
         UPDATE footprint.total AS total
         SET entry_count = entry_count - 1,
@@ -61,7 +61,7 @@ BEGIN
           AND bucket_day IN (SELECT footprint.buckets(OLD.started_at, OLD.reported_day))
           AND scope IN (SELECT footprint.scopes(OLD.target_id, OLD.device_id, OLD.software_id, OLD.platform_id, OLD.progress_session_id));
     END IF;
-    IF TG_OP <> 'DELETE' THEN
+    IF TG_OP <> 'DELETE' AND NEW.deletion_id IS NULL THEN
         INSERT INTO footprint.timeline (route, account_id, scope, sort_at, id)
         SELECT NEW.route, NEW.account_id, scope,
                COALESCE(NEW.started_at, NEW.reported_day::timestamp AT TIME ZONE 'UTC', '-infinity'::timestamptz),
@@ -115,6 +115,7 @@ CREATE TABLE footprint.entry (
     account_id uuid NOT NULL,
     id uuid NOT NULL,
     target_id uuid NOT NULL,
+    deletion_id uuid,
     device_id uuid,
     software_id uuid,
     platform_id uuid,
@@ -150,6 +151,7 @@ CREATE TABLE footprint.provider_total (
     account_id uuid NOT NULL,
     id uuid NOT NULL,
     target_id uuid NOT NULL,
+    deletion_id uuid,
     provider text NOT NULL,
     source_account text NOT NULL COLLATE pg_catalog."C",
     external_title text NOT NULL COLLATE pg_catalog."C",
@@ -223,14 +225,6 @@ ALTER TABLE ONLY footprint.provider_total
 
 
 --
--- Name: provider_total provider_total_route_account_id_provider_source_account_ext_key; Type: CONSTRAINT; Schema: footprint; Owner: -
---
-
-ALTER TABLE ONLY footprint.provider_total
-    ADD CONSTRAINT provider_total_route_account_id_provider_source_account_ext_key UNIQUE (route, account_id, provider, source_account, external_title, "window");
-
-
---
 -- Name: timeline timeline_pkey; Type: CONSTRAINT; Schema: footprint; Owner: -
 --
 
@@ -247,10 +241,17 @@ ALTER TABLE ONLY footprint.total
 
 
 --
+-- Name: footprint_provider_live; Type: INDEX; Schema: footprint; Owner: -
+--
+
+CREATE UNIQUE INDEX footprint_provider_live ON footprint.provider_total USING btree (route, account_id, provider, source_account, external_title, "window") WHERE (deletion_id IS NULL);
+
+
+--
 -- Name: footprint_provider_target; Type: INDEX; Schema: footprint; Owner: -
 --
 
-CREATE INDEX footprint_provider_target ON footprint.provider_total USING btree (route, account_id, target_id, id);
+CREATE INDEX footprint_provider_target ON footprint.provider_total USING btree (route, account_id, target_id, id) WHERE (deletion_id IS NULL);
 
 
 --

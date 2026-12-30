@@ -36,7 +36,7 @@ Mounted under `/v1/libraryImports/bangumi` after Commerce dependency `fd3f1482`.
 | Inspect  | `libraryEntries({ subjectId }).get(libraryFullQuery())` and, when supplied,                | One deliberate point read after an acknowledged effect; explicit Refresh can repeat it   |
 |          | `subjects({ id }).ratings({ questionId }).vote.get()`                                      | Current facts stay distinct from apply receipts                                          |
 | Stop     | `POST :uploadId:cancel`                                                                    | Stops new admission; acknowledged effects remain                                         |
-| Discard  | `DELETE :uploadId`                                                                         | Clears this upload's evidence and reviews now; Library facts stay                        |
+| Discard  | `DELETE :uploadId`                                                                         | Moves this upload and its reviews to Trash. Library facts stay                        |
 
 The envelope is `{ "format": "rezics.bangumi-collection.v1", "collections": [...] }`. It is a REZICS wrapper, not an
 official Bangumi export. Types 1/2/3/4/6 are book/anime/music/game/live action. Collection types 1–5 map to unique

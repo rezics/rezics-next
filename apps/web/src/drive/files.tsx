@@ -1,6 +1,7 @@
 import type { DriveNode, DriveProject, DriveVersion } from '@rezics/operations/drive';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { SelectableListRow, type useListSelection } from '@rezics/ui/selectable-list';
+import { Link } from '@tanstack/react-router';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -208,6 +209,16 @@ function FolderView({
               }
             />
           )}
+          {trash && (
+            <Link
+              to="/settings"
+              hash="account"
+              preload={false}
+              className="text-sm font-medium underline underline-offset-4"
+            >
+              {m.settings_account_heading()} · {m.trash_title()}
+            </Link>
+          )}
           <Pages
             operation="list"
             input={{
@@ -319,7 +330,6 @@ function Rows({
           >
             <Icon
               aria-hidden
-              strokeWidth={1.65}
               className={
                 (grid ? 'size-10 ' : 'me-2.5 size-5 ') +
                 (node.kind === 'file' ? 'shrink-0 text-muted-foreground' : 'shrink-0 text-primary')
@@ -604,7 +614,10 @@ function Version({ node, version, current }: { node: DriveNode; version: DriveVe
       </div>
       <VersionAccess version={version} name={node.name} />
       {!current && can('write') && (
-        <ActionBar label={m.drive_delete_version()}>
+        <ActionBar
+          label={m.drive_delete_version()}
+          context={remove && <p className="text-sm">{m.drive_version_trash_hint()}</p>}
+        >
           {remove ? (
             <>
               <ToolbarButton label={m.action_cancel()} disabled={command.busy} onClick={() => show(false)} />
@@ -616,7 +629,7 @@ function Version({ node, version, current }: { node: DriveNode; version: DriveVe
               />
             </>
           ) : (
-            <ToolbarButton label={m.library_collection_delete()} onClick={() => show(true)} />
+            <ToolbarButton label={m.drive_delete_version()} onClick={() => show(true)} />
           )}
         </ActionBar>
       )}

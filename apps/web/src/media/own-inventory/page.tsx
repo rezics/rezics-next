@@ -933,7 +933,7 @@ export function OwnMediaInventoryWorkspace({
                         {entry.actions.read === null && entry.state === 'available' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_no_read()}</p>
                         ) : null}
-                        {entry.actions.remove?.operationId === 'media.erase' &&
+                        {entry.actions.remove?.operationId === 'media.delete' &&
                         entry.state !== 'erased' &&
                         !entry.collectionPending ? (
                           confirmingId === entry.id ? (

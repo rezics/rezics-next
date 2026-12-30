@@ -27,7 +27,6 @@ export function productionCopy(locale: Locale) {
       'Échec de la vérification',
       'Verificación fallida',
     ),
-    cancelled: t('Cancelled', '已取消', '已取消', 'キャンセル済み', '취소됨', 'Abgebrochen', 'Annulé', 'Cancelado'),
     erased: t('Erased', '已清除', '已清除', '消去済み', '삭제됨', 'Gelöscht', 'Supprimé', 'Eliminado'),
     choose: t(
       'Choose source video',

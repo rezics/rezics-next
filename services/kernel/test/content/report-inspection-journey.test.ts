@@ -16,7 +16,6 @@ import relatedCasesPage from '../../src/content/page-related-report-cases.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import {
   createNativeContentSystemWithWriteRateOverrides,
-  nativeGrantor,
   nativeOperator,
   registerNativeContentAccount,
   type NativeContentSystem,
@@ -62,7 +61,7 @@ async function call(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: response.status === 204 ? {} : await response.json() };
 }
 
 async function realm(): Promise<string> {
@@ -405,8 +404,8 @@ test('a moderator can dismiss a retained report after the author erases the repo
   });
   expect(reported.status).toBe(201);
   const path = `/v1/reports/${reported.body.reportId}`;
-  const erased = await call(owner, 'POST', `/v1/posts/${post.id}:erase`, { reason: 'Author erasure' });
-  expect(erased.status).toBe(200);
+  const erased = await call(owner, 'DELETE', `/v1/posts/${post.id}`);
+  expect(erased.status).toBe(204);
 
   const readOnly = await call(moderator, 'GET', path);
   expect(readOnly.status).toBe(200);
@@ -421,6 +420,17 @@ test('a moderator can dismiss a retained report after the author erases the repo
     viewer: { canDismiss: true, canTakeDown: false },
   });
   expect(JSON.stringify(review.body)).not.toContain(replyBody);
+  const inspect = () => call(moderator, 'POST', path + ':inspectRestricted', {});
+  expect((await inspect()).status).toBe(404);
+  await grant(GLOBAL_CONTEXT, moderator, ['moderation:inspect_restricted']);
+  const original = await inspect();
+  expect(original.status).toBe(200);
+  expect(original.body.text).toContain(replyBody);
+  const audit = await system.database.pool.query(
+    "SELECT data FROM core.outbox WHERE type='com.rezics.content.report.restricted-inspected.v1' AND subject=$1",
+    [reported.body.reportId],
+  );
+  expect(audit.rows).toEqual([{ data: { reportId: reported.body.reportId, revisionId: post.revisionId } }]);
   expect((await call(moderator, 'POST', `${path}:dismiss`, {})).status).toBe(200);
   const own = await call(reporter, 'GET', path);
   expect(own.body.report).toMatchObject({ outcome: 'dismissed', targetAvailability: 'unavailable' });

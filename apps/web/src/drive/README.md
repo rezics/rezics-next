@@ -13,7 +13,8 @@ determine the visible actions. Removing an entry point leaves Kernel authorizati
 | `/drive?folder={id}` | Enter a folder or project. Open its details to rename, move or transfer eligible items. Move the children out before moving an occupied folder. |
 | `/drive?item={id}` | Inspect the item and previously issued links. Each retained version has its own download, share and publication controls. |
 | `/drive?view=uploads` | Resume a reservation with the original file or cancel it. |
-| `/drive?view=trash` | Restore a recoverable item. Restoration leaves its former links revoked. |
+| `/drive?view=trash` | Restore an eligible item or open account Trash for historical versions. |
+| `/settings#account` | Inspect, restore or clear your eligible files, folders, projects and historical versions. |
 | `/drive?view=sent` | Revoke a delivery or cancel an ownership offer. |
 | `/drive?view=received` | Download a share or inspect the sender and storage impact before accepting or declining ownership. |
 | `/drive?view=published` | Browse approved releases with download access. |
@@ -30,6 +31,15 @@ An administrator can inspect a specific account, Realm, Zone or platform. Other 
 In an account category, explicitly select the account override or all-accounts default, then review the target,
 mode and both ceilings before confirming. [Measurement and policy](../../../../services/kernel/src/content/files/README.md#measurement-and-policy)
 covers how existing data behaves when limits change.
+
+## Restore an item or version
+
+Trash releases available capacity immediately. A restore needs enough space under the
+current policy and an available destination. Restore a parent before restoring a child.
+Files and versions have independent 30-day recovery windows. Clearing an item ends
+owner access early. Restoration leaves old deliveries invalid. Restoring a version
+adds it to the file history and keeps the current version selected. A transfer
+excludes withdrawn records, which remain private to the previous owner.
 
 ## Working with several files
 

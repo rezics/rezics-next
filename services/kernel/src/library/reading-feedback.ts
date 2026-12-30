@@ -7,7 +7,7 @@ import {
 } from '@rezics/operations/reading-signals';
 import { Value } from 'typebox/value';
 import type { KernelClock } from '../clock.ts';
-import type { CommandEvent, CommandTransaction } from '../command/command.ts';
+import { authoritativeTimeValue, type CommandEvent, type CommandTransaction } from '../command/command.ts';
 import { jsonObjectParameter } from '../database/json.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -160,7 +160,11 @@ export function createReadingFeedback(deps: SignalDependencies & { clock?: Kerne
             ? edit.revision === null
               ? await nativeSourceQuery(tx, insert, values)
               : await nativeSourceQuery(tx, update, { ...values, expected: edit.revision })
-            : await nativeSourceQuery(tx, remove, { ...key, expected: edit.revision! });
+            : await nativeSourceQuery(tx, remove, {
+                ...key,
+                expected: edit.revision!,
+                at: authoritativeTimeValue(_context.time),
+              });
           if (!written) throw new ProblemError('conflict');
           const events = await replaceReport(
             tx,

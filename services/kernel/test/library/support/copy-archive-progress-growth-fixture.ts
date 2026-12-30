@@ -31,7 +31,6 @@ import { createWorkClient } from '../../../src/work/client.ts';
 
 export const SCALES = [64, 512, 4096] as const;
 export const COMMAND_JSON_CAP = 8 * 1024;
-export const CLEANUP_CHILD_BUDGET = 100;
 export const entryKey = () => randomUUID();
 const additionalUnits = ['volume', 'page', 'minute', 'episode', 'percent', 'plot-key.v2', 'edition.v1'] as const;
 const clientId = 'archive-progress-growth';
@@ -229,12 +228,7 @@ export async function createCopyArchiveProgressGrowthFixture() {
 
   const applyOwner = await identity();
   const rejectOwner = await identity();
-  const cleanupOwners = {
-    applications: await identity(),
-    crossing: await identity(),
-    finalPage: await identity(),
-    continuation: await identity(),
-  };
+  const archiveOwner = await identity();
   const requestKey = entryKey();
   const target = subjectTarget(routeKey, applyOwner.actor.accountId, requestKey);
   const created = await createSubject(db.pool, {
@@ -437,23 +431,6 @@ export async function createCopyArchiveProgressGrowthFixture() {
     };
   }
 
-  async function finishRemoval(person: GrowthPerson) {
-    if (!person.uploadId) return;
-    for (let n = 0; n < 64; n++) {
-      try {
-        const page = await service.remove(person.actor, person.uploadId);
-        if (page.complete) {
-          delete person.uploadId;
-          return;
-        }
-      } catch {
-        delete person.uploadId;
-        return;
-      }
-    }
-    throw new Error('Bounded cleanup did not exhaust the upload');
-  }
-
   async function knownApplyBytes(accountId: string, uploadId: string, reviewIds: readonly string[]) {
     if (!reviewIds.length) return { ids: [] as string[], bytes: 0 };
     const route = routeOf(accountId)!;
@@ -519,7 +496,7 @@ export async function createCopyArchiveProgressGrowthFixture() {
     reviewBody,
     applyOwner,
     rejectOwner,
-    cleanupOwners,
+    archiveOwner,
     goodDigest,
     staleDigest,
     activate,
@@ -528,7 +505,6 @@ export async function createCopyArchiveProgressGrowthFixture() {
     addReviews,
     growUnrelated,
     seedChildren,
-    finishRemoval,
     knownApplyBytes,
     measure,
     setNow(value: number) {

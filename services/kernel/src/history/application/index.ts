@@ -113,7 +113,6 @@ export {
 } from './records.ts';
 export {
   admitSharedHistory,
-  advanceOutstandingRecordHistory,
   advanceSelectedHistoryOriginal,
   advanceSharedHistory,
   localSharedHistoryWorkModule,

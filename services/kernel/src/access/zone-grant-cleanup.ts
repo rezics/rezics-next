@@ -5,7 +5,7 @@ import resourcePage from './zone-grant-cleanup-resource-page.sql';
 import rolePage from './zone-grant-cleanup-role-page.sql';
 import writerLock from './zone-grant-writer-lock.sql';
 
-export type ZoneCleanupBranch = 'ordinary-expiry' | 'early-privacy' | 'legal-order' | 'terminal-account';
+export type ZoneCleanupBranch = 'early-privacy' | 'legal-order' | 'terminal-account';
 
 export type ZoneGrantCleanupSource = Readonly<{
   zone: Readonly<{

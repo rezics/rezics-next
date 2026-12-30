@@ -11,6 +11,7 @@ SELECT placement.ready
   AND NOT EXISTS (SELECT 1 FROM content.video_work_decision WHERE principal_id=:account)
   AND NOT EXISTS (SELECT 1 FROM content.video_submission WHERE contributor_principal=:account)
   AND NOT EXISTS (SELECT 1 FROM content.drive_node WHERE workspace=:account)
+  AND NOT EXISTS (SELECT 1 FROM content.drive_node WHERE withdrawn_by=:account)
   AND NOT EXISTS (SELECT 1 FROM content.drive_version WHERE owner_id=:account OR contributor_id=:account)
   AND NOT EXISTS (SELECT 1 FROM content.drive_link WHERE owner_id=:account OR recipient_id=:account OR reviewer_id=:account OR principal_id=:account)
   AND NOT EXISTS (SELECT 1 FROM content.drive_clock WHERE owner_id=:account)

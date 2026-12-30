@@ -1,3 +1,4 @@
+import { registerTrash } from '../../command/trash.ts';
 import type { BenchmarkReportCommand } from '@rezics/document/benchmark-reports';
 import { jsonParameter } from '../../database/json.ts';
 import type { AccountActor } from '../../request/access.ts';
@@ -33,7 +34,8 @@ export async function changeBenchmarkReport(
     async write(tx, route) {
       const db = query<{ id: string }>(tx);
       if (!publication) {
-        if (!(await db(withdrawReport, { id, owner, route })).rowCount) missing();
+        const item = await registerTrash(tx, { route, ownerId: owner, kind: 'benchmark_report', id });
+        if (!(await db(withdrawReport, { id, owner, route, at: item.deletedAt })).rowCount) missing();
         return;
       }
       requireChange(

@@ -73,11 +73,11 @@ nor return accepting metadata.
 The constant bound includes two exact owner reads, account/Access/partition checks, at most two deduplicated accepted
 release reads, one current profile read and final source probes; no history walk or per-list-row release reads.
 Fixtures cover accepted/renamed/retired labels, unknown/unavailable, disclosure and final fences. Metadata, Undo
-and the 720-hour restore window retain their contracts.
+and the initial 720-hour restore window retain their contracts.
 Creation captures separate `kind_profile_pin` and `status_profile_pin`; explicit status edits replace only the latter,
 metadata edits preserve both, and `library_profile_pin` stays original.
 Restore resolves kind/status independently. Whole-row
-`copy-retention-purge.sql` and `account-fact-purge-copy.sql` erase both pins with no orphan store or participant.
+Terminal `account-fact-purge-copy.sql` erases both pins with no orphan store or participant.
 
 ## Copy page
 

@@ -18,6 +18,8 @@ export const MEDIA_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.content.media.erased.v1': Type.Object(mediaContainer, { additionalProperties: false }),
+  'com.rezics.content.media.trashed.v1': Type.Object(mediaContainer, { additionalProperties: false }),
+  'com.rezics.content.media.untrashed.v1': Type.Object(mediaContainer, { additionalProperties: false }),
   'com.rezics.content.media.collection-pending.v1': Type.Object(mediaContainer, { additionalProperties: false }),
   'com.rezics.content.media.collected.v1': Type.Object(mediaContainer, { additionalProperties: false }),
   'com.rezics.content.media.purged.v1': Type.Object(mediaContainer, { additionalProperties: false }),

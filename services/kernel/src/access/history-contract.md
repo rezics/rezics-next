@@ -25,11 +25,9 @@ redrive the affected pending job; changed registry generations redrive one job p
 `HistoryRegistry.registerOwner` binds versioned native readiness for each closed artifact type.
 `registerCoverage` declares which artifact types a family covers. It cannot establish absence.
 [Zones](../history/adapters/zone-consumers.ts) registers command receipts and outbox events and declares
-its family sources. Its durable work remains a separate gap. Preference and Library entry-retention purge receipts have no downstream response
-
-consumer and both are registered for the existing receipt minimizer. The Library entry-purged event has no
-projection subscriber; its exact effects dispositions are checked independently. Account-updated events await
-Search's actual generation-specific consumer inventory. Other command owners must bind their actual consumer proof.
+its family sources. Its durable work remains a separate gap. Preference and Trash command receipts have no downstream
+response consumer. Account-updated events await current Search consumer inventory. Each producer must
+prove its own consumer disposition.
 
 `stageHistoryWork` and `receiveHistoryWork` in [`work/history-enqueue.ts`](../work/history-enqueue.ts) retain exact opaque request/digest and scope
 custody at origin and destination. Destination guards, locators and SDK `enqueueInTransaction` use one client after
@@ -97,92 +95,11 @@ separate obligation.
 
 ## Purge an ordinary record
 
-Ordinary record purge imports Semantic's actual opaque `RecordPurgeAuthority` and its native read/lock ports,
-independently of account erasure. `prepareRecordHistoryPurge` captures the exact immutable source bindings and a
-fixed request deadline in a private process handle; `minimizeRecordHistoryPurge` rereads and locks the native
-source through one physical effect and its local progress. Hold, restore, generation/version changes, original
-committed deletion/expiry and current home epoch remain the source owner's authority. Source read failures
-propagate; only actual source ineligibility returns null. The native issuer in this checkout exposes contribution
-references; Context/Zone source authority remains the Semantic owner's dependency.
-
-[`history/adapters/record-resource-adapter.ts`](../history/adapters/record-resource-adapter.ts) accepts the agreed input union independently of authority:
-
-```ts
-type ResourceRecordPurgeReference =
-  | Readonly<{ kind: 'context'; contextId: string; deletionGeneration: string }>
-  | Readonly<{ kind: 'zone'; zoneId: string; deletionGeneration: string }>;
-type NativeRecordPurgeReference = RecordPurgeReference | ResourceRecordPurgeReference;
-```
-
-It maps only the original contribution tuple, `{kind:'context',contextId}` or `{kind:'zone',zoneId}` to the
-existing source key. The actual typed subject, Context or Zone ID determines the home via `routeOf`/`partitionOf`.
-The compatible `core.record_history_purge` discriminator defaults existing rows to `contribution`; those rows keep
-non-null subject/candidate/revision and optional document, with no resource ID. Context/Zone rows require a resource
-ID and null subject/candidate/revision/document. The union CHECK rejects mixed or incomplete locators; operational
-fields and the existing primary key are unchanged. Restart validates the stored key and home against that typed
-reference before requesting authority. No source observation or stored locator authorizes a physical effect.
-
-The required native extension belongs solely in [`services/kernel/src/semantic/record-purge-authority.ts`](../semantic/record-purge-authority.ts):
-`prepareRecordPurgeAuthority(deps: Readonly<{pool: Pool; clock?: () => Date}>, ref: NativeRecordPurgeReference,
-context: Readonly<{deadline: number}>): Promise<RecordPurgeAuthority | null>`, together with
-`RecordPurgeSource.reference: NativeRecordPurgeReference`. Its existing `readRecordPurgeAuthoritySource` and
-`lockRecordPurgeAuthoritySource` must retain the SAME opaque authority, native lifecycle/version/generation,
-original committed deletion, expiry, hold/restore locks and current home epoch checks for each variant.
-`prepareNativeRecordPurgeAuthority` delegates contribution, Context and Zone references to the delivered
-Semantic issuer through its exact `NativeRecordPurgeReference` union. History has no resource authority shim;
-native lifecycle ineligibility remains the issuer's decision.
-
-Original source writers enroll with the exact export
-`declareCommandRecordSources(tx: CommandTransaction, sources: readonly RecordHistorySourceReference[]): void`
-from [`history/adapters/record-source.ts`](../history/adapters/record-source.ts), before history serialization. The closed reference is
-`{kind:'contribution',subjectId,candidateId,revision,documentId}`,
-`{kind:'context',contextId}` or `{kind:'zone',zoneId}`. A command declares at most sixteen distinct immutable
-references, including old/new/current versions when each is copied. There is no deletion generation at original
-copy creation. This port associates ownership only; it confers no permission, validates no native source and
-asserts no completeness. Source owners retain native writer/lifecycle locking and source eligibility. Semantic
-owns adoption in its actual writers. No original command is inferred from a body, account role or guessed UUID.
-
-Receipt/outbox codec hooks and scoped durable staging record the actual generated locator with its original
-transaction, fence position and producer version before commit, preserving existing account associations.
-Durable receiving copies exact original associations after releasing the source checkout. Converted associations
-have explicit partial coverage. An empty page or one converted command cannot certify historical absence, a
-sealed original inventory or a finite source cut; unconverted older producers remain pending. The current
-implementation does not seal enrollment or claim late-copy exclusion: later real enrolled copies remain visible
-through the pending index rather than disappearing behind a completed cursor.
-
-Commands with a genuine complete compact native set use the mutually exclusive alternative
-`declareCommandRecordSourceSet(tx: CommandTransaction, sourceSet: SemanticRecordSourceSet): void`, also
-from `history/adapters/record-source.ts`, once before serialization. The sixteen-reference port keeps its original bound.
-The native set has at most the original command limit of 512 exact members, including old/current revisions
-actually copied and native terms without candidate IDs. No array, truncation, repeated declaration, fabricated
-candidate or per-fact callback supplies this set. The set is an ownership locator, never purge authority or a
-claim about older writers.
-
-History aliases the original opaque `SemanticRecordSourceSet` from [`semantic/record-source-set.ts`](../semantic/record-source-set.ts).
-Its source-owned `semanticRecordSourceSetLocator(tx,set)` validates the same command synchronously at declaration,
-before nested serialization. The [native locator](../semantic/docs/lifecycle.md#native-command-record-sources)
-is `{partition,transactionId,incarnation}`. History stores one header per source partition and original
-transaction. Its immutable set incarnation, the transaction and the source partition travel together on
-each actual codec or SDK artifact association, including Work receiving copies. The two UUIDs stay typed.
-Producer version 1 describes the artifact contract. It carries no set identity. Position finalization
-matches the exact set and original partition. A conflicting incarnation, position or artifact owner
-aborts enrollment. Purge retains one verified incarnation per deletion generation, source and original,
-checks that same identity through physical minimization and includes it in the restartable receiving ID.
-
-A declared set may still be building. History persists `metadata_state='building'` with null member count and
-digest, then finalizes the generated command position before COMMIT in the existing order. This is unresolved
-technical metadata, never immutable membership or completeness. Semantic's native seal-before-COMMIT guard must
-seal the source set or roll back the entire transaction, including generated artifacts and History associations.
-History neither seals Source nor registers a substitute guard. Source owns begin/append/seal and actual
-old/current/contribution/document/native-term membership with the unchanged 512 cap.
-
-After commit, the real `readSemanticRecordSourceSet` resolves `{locator,digest,members}`. Native reverse lookup
-uses `pageSemanticRecordSourceSets` with the actual narrowed original reference (including document/revision),
-a string frontier and `progress|complete`. All producer pool reads finish before History opens the live native
-source transaction for exact `verifySemanticRecordSourceSet(tx,locator,digest)` and enrollment. Only verified
-native snapshots enrich building metadata. Immutable digest and count then stay fixed; no member vector enters
-receipt, outbox or DBOS bytes. Reverse-index EOF does not certify older writers, a Source cut, receiving-copy
-closure or term purge authority.
+[Ordinary withdrawal](../../../../docs/capabilities/accounts/deletion.md) grants no disposal authority.
+Neither an elapsed deadline nor a manual clear may schedule a history minimizer. Disable the ordinary
+job selector and reject previously captured locators at preparation and again under the source lock.
+Keep shared-copy ownership evidence for terminal account processing, independent of the recovery clock.
+Trash receipts include the outcome only. A staff return has a separate reason and operator audit record.
 
 ## Bind the Semantic source set
 
@@ -193,8 +110,7 @@ record lineage, compact512 and term writers. Validate the source cut, physical i
 independently. Metadata alone cannot authorize removal.
 
 Each segment reads at most eight exact locator keys and applies one physical minimizer. Known co-located receipt
-responses with native no-consumer dispositions, the closed Library entry-purged outbox event after actual effect
-consumer closure, and native work already retired with verified SDK absence can make local progress. Other
+responses with native no-consumer dispositions and native work already retired with verified SDK absence can make local progress. Other
 consumer families remain pending until their actual owner supplies record-compatible closure. Receipt identity,
 request digest and the existing minimized-result 410/no-reexecution behavior survive. Existing irreversible
 payload/retirement seals still apply, and living accounts acquire no fabricated erasure barrier or receipt proof.

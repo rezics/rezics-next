@@ -15,6 +15,7 @@ import { acceptAudio, Introduction, Status, Upload } from './upload';
 
 function Submission({ initial, review, access }: { initial: MusicSubmission; review: boolean; access: MusicAccess }) {
   const [item, setItem] = useState(initial);
+  const [trashed, setTrashed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [action, confirm] = useState<'approve' | 'reject' | 'withdraw'>();
@@ -35,14 +36,15 @@ function Submission({ initial, review, access }: { initial: MusicSubmission; rev
     setBusy(true);
     try {
       const { id, sha256 } = item;
-      const key = 'music-' + id + '-' + action;
+      const key = crypto.randomUUID();
       const updated = file
         ? await sendRecording(access.music, item, file, controller.signal, setItem)
         : action === 'withdraw'
           ? await access.music('withdraw', { id }, key)
           : await access.music('review', { id, sha256, approve: action === 'approve' }, key);
       if (item.id === dock?.current) dock.close();
-      setItem(updated);
+      if (updated.state === 'trashed') setTrashed(true);
+      else setItem(updated);
       confirm(undefined);
     } catch {
       if (!controller.signal.aborted) setError(true);
@@ -51,7 +53,8 @@ function Submission({ initial, review, access }: { initial: MusicSubmission; rev
       task.current = null;
     }
   }
-  const canWithdraw = !review && ['pending', 'published', 'uploading'].includes(item.state);
+  if (trashed) return null;
+  const canWithdraw = !review;
   return (
     <li className="grid min-w-0 gap-3 py-5">
       <div className="flex items-center gap-3">

@@ -54,6 +54,7 @@ export type Submission = {
   created_at: Date;
   updated_at: Date;
   expires_at: Date | null;
+  deleted_at?: Date | null;
 };
 export type Policy = { work_suspended: boolean; work_revision: number };
 export type Release = {
@@ -112,6 +113,6 @@ export function trackOf(s: Submission, id: number): VideoTrack {
   return s.plan?.tracks.find((t) => t.id === id) ?? invalid('Unknown video track');
 }
 export const MEDIA = new Set<VideoTrack['kind']>(['video', 'audio', 'muxed']);
-export const CONTRIBUTOR: VideoAction[] = ['create', 'edit', 'start', 'upload', 'seal', 'cancel', 'appeal', 'erase'];
+export const CONTRIBUTOR: VideoAction[] = ['create', 'edit', 'start', 'upload', 'seal', 'cancel', 'appeal', 'trash'];
 export const MAX_RELEASES = 64;
 export const DAY = 86_400_000;

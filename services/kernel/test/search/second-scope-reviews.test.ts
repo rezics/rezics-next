@@ -250,7 +250,7 @@ describe('public review discovery adapter', () => {
     expect(revisedDocument.version).not.toBe(fifthDocument.version);
     expect((await adapter.currentSummaries([revisedDocument], context)).status).toBe('ready');
 
-    await fixture.grant(author.accountId, 'post:erase', {
+    await fixture.grant(author.accountId, 'post:delete', {
       route: routeOf(initial[4]!.postId)!,
       id: initial[4]!.postId,
     });

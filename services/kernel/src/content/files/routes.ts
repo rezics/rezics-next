@@ -6,7 +6,7 @@ import {
   type DriveResponse,
 } from '@rezics/operations/drive';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
-import { AuthenticationError, GrantDeniedError, type AccessActor } from '../../access/contract/index.ts';
+import { AuthenticationError, type AccessActor } from '../../access/contract/index.ts';
 import { idempotencyKeyOf } from '../../http/idempotency-key.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { requiresNativeAdmission, type Admission, type JobContext } from '../../http/request.ts';
@@ -15,7 +15,7 @@ import { authority, cacheControl, commandHeaders, hostedMediaFailures, success }
 import { strictContentSchema } from '../schema-validation.ts';
 import type { VideoDependencies } from '../video/model.ts';
 import { changeDrive, type Write } from './commands.ts';
-import { quotaError } from './objects.ts';
+import { driveFailure } from './failure.ts';
 import { readDrive, type DriveInput, type Read } from './reads.ts';
 
 type Gate = `drive:${DriveAction}`;
@@ -28,28 +28,6 @@ type Context<K extends DriveOperation> = {
   request: Request;
   set: { headers: Record<string, unknown> };
 };
-
-function failure(error: unknown): never {
-  if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
-  if (error instanceof ProblemError && error.code === 'private_file_integrity') throw new ProblemError('conflict');
-  if (error instanceof Error && 'code' in error)
-    switch (error.code) {
-      case 'RZ404':
-        throw new ProblemError('not_found');
-      case 'RZ400':
-      case '22007':
-      case '22008':
-      case '22P02':
-      case '22P05':
-        throw new ProblemError('invalid_request');
-      case 'RZ409':
-      case '23505':
-        throw new ProblemError('conflict');
-      case 'RZ412':
-        throw new ProblemError('precondition_failed');
-    }
-  quotaError(error);
-}
 
 function detail(name: string, action: Action, summary: string) {
   return {
@@ -83,7 +61,7 @@ export function driveRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
           readDrive(deps, guest ? null : viewer, { op, input: body } as DriveInput<Read>, job.deadline),
         )) as DriveResponse[K];
       } catch (error) {
-        failure(error);
+        driveFailure(error);
       }
     };
     const path = (guest ? `/v1/drive/public/${op}` : `/v1/drive/${op}`) as A extends 'subject:read'
@@ -114,7 +92,7 @@ export function driveRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
           changeDrive(deps, actor, action, { op, input: body } as DriveInput<Write>, context),
         )) as DriveResponse[K];
       } catch (error) {
-        failure(error);
+        driveFailure(error);
       }
     };
     return [`/v1/drive/${name}`, options, handle] as const;
@@ -128,7 +106,7 @@ export function driveRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
     .post(...write('trash', 'drive:write', 'Move an item to trash and invalidate its links'))
     .post(...write('restore', 'drive:write', 'Restore an item during its recovery window'))
     .post(...read('versions', 'drive:read', 'Page through retained immutable versions'))
-    .post(...write('removeVersion', 'drive:write', 'Retire a historical version and its deliveries'))
+    .post(...write('removeVersion', 'drive:write', 'Move a historical version to Trash and invalidate its links'))
     .post(...write('begin', 'drive:upload', 'Reserve storage for a new file or version'))
     .post(...read('uploads', 'drive:upload', 'Page through resumable transfers'))
     .post(...read('status', 'drive:upload', 'Find the first missing chunk of a transfer'))

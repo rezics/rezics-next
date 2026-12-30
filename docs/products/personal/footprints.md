@@ -14,6 +14,13 @@ interval, a calendar day or a duration with an unknown date. Add the device, app
 or platform if useful.
 A footprint stays private and leaves your progress unchanged.
 
+## Recover a removed record
+
+Removing a record hides it from the timeline and updates your totals immediately.
+Open **Trash** within 30 days to restore an activity or a provider total. Clearing
+the item early ends this option. If you already entered a replacement total for
+the same provider and Subject, restoring the older one cannot overwrite it.
+
 ## Find the right session
 
 On an app page, open **Subject views and actions** and choose **Usage footprints**.

@@ -84,7 +84,7 @@ function shelf(
         usedRecords: saved.length * 5,
       };
     },
-    async erase(item, key) {
+    async trash(item, key) {
       if (receipts.has(key)) return;
       const at = saved.indexOf(item);
       if (at < 0) throw new ReaderFailure('conflict');

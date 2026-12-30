@@ -94,8 +94,8 @@ export function archiveRecoveryNative(client: KernelClient, authorization: strin
     cancel(id: string, signal?: AbortSignal) {
       return receive(() => client.libraryArchiveMerges({ id }).delete(undefined, options(signal)));
     },
-    prune(id: string, signal?: AbortSignal) {
-      return receive(() => client.libraryArchiveMerges({ id }).prune.post(undefined, options(signal)));
+    trash(id: string, signal?: AbortSignal) {
+      return receive(() => client.libraryArchiveMerges({ id }).trash.post(undefined, options(signal)));
     },
     entry(subjectId: string, signal?: AbortSignal) {
       return receive(() => client.libraryEntries({ subjectId }).get({ ...options(signal), query: { view: 'FULL' } }));

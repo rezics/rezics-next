@@ -149,7 +149,7 @@ test('Opted-in namesakes remain separate and a stale locator never opens a withd
     );
     expect(await ids()).toEqual([c.book.catalogueId]);
     await f.post(
-      c.book.documentPath(c.book.catalogueId) + ':erase',
+      c.book.documentPath(c.book.catalogueId) + ':trash',
       {},
       { ifMatch: JSON.stringify(c.opening.revisionId) },
     );

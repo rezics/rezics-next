@@ -54,7 +54,7 @@ export async function readWithdrawnProposals(
         await client.query<Withdrawal>(
           `SELECT route, subject_id::text AS subject, candidate_id::text AS candidate,
                   to_char(purge_after AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "purgeKey"
-           FROM semantic.withdrawn_proposal
+           FROM (SELECT route,parent_id::uuid AS subject_id,resource_id::uuid AS candidate_id,owner_id AS account_id,restore_until AS purge_after FROM core.trash_item WHERE kind='contribution' AND cleared_at IS NULL) tickets
            WHERE account_id=$1 AND purge_after>$2::timestamptz
              AND (purge_after,subject_id,candidate_id)<($3::timestamptz,$4::uuid,$5::uuid)
            ORDER BY purge_after DESC,subject_id DESC,candidate_id DESC

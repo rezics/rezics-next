@@ -2,9 +2,8 @@
 
 In [Notes](../../products/personal/knowledge.md), open **Research table**.
 [Run local checks](../../../examples/opportunities/worksheets.md) on a backup or spreadsheet.
-Resume from **My tables** or choose **New table**. Use **Temporary table** to add records,
-define properties or import rows without saving. JSON backups open as temporary copies.
-Save a named copy.
+Open **My tables** or **New table**. Use **Temporary table** to work without saving.
+JSON backups open as temporary tables. Save a named copy to keep changes.
 
 ## Keep a working table
 
@@ -24,18 +23,17 @@ Save a named copy.
 4. Reopen the table. This device remembers filters, layout and page. Accounts
    and files open the last saved view on page one. Use **Save view** to keep
    a comparison. Selection, review panels and undo last only for this visit.
-5. Beside a name, choose **Rename**, **Duplicate** or **Delete table**. Copies
-   in any location are independent. Check the name and location before confirming
-   deletion. It removes the entire table permanently.
+5. Choose **Rename**, **Duplicate** or **Delete table** beside a name. Copies are
+   independent. Check the location first. Account Trash keeps the table, records
+   and views recoverable for 30 days unless cleared sooner. Device copies stay local.
 
-Account lists may be cached. Elsewhere check the ID in **In my account**. Offline edits to an open account table
-stay in this tab. Reconnect and wait for **Saved** or keep a device copy or
-a private [JSON backup](#keep-the-whole-table) before closing.
+Account lists may be cached. Check the ID in **In my account** on another device.
+Offline edits stay in this tab. Before closing, wait for **Saved** or keep a
+device copy or [JSON backup](#keep-the-whole-table).
 
-If the account copy changed, save separately or confirm **Open latest version**
-to replace local work. Cancel to keep editing. Save a deleted table as new.
-Check the list before retrying an uncertain save. Files and temporary tables
-work without account access.
+If the account copy changed, save separately or **Open latest version** to discard
+local edits. Save a deleted table as new. Check the list before retrying a save.
+Files and temporary tables work offline.
 
 Session renewal keeps the table and draft while permissions refresh.
 Switching accounts or losing read access closes the private table.

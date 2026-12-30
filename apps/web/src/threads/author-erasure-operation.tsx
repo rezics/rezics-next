@@ -413,7 +413,7 @@ export function AuthorErasureOperationPage({
             <dl className="grid min-w-0 gap-2 border-y border-border py-4 sm:grid-cols-3 sm:gap-4">
               {[
                 [m.author_erasure_processed(), counters.processedPosts],
-                [m.author_erasure_revisions(), counters.erasedRevisions],
+                [m.author_erasure_moved(), counters.movedPosts],
                 [m.author_erasure_steps(), operation.metadata.steps],
               ].map(([label, value]) => (
                 <div key={label} className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
@@ -465,7 +465,7 @@ export function AuthorErasureOperationPage({
       {operation ? (
         <footer className="space-y-2 border-t pt-4 text-sm leading-relaxed text-muted-foreground">
           <p>{m.author_erasure_scope()}</p>
-          {!operation.done ? <p>{m.author_erasure_irreversible()}</p> : null}
+          {!operation.done ? <p>{m.author_erasure_retention()}</p> : null}
         </footer>
       ) : null}
     </article>

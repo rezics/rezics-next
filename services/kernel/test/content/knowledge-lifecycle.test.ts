@@ -115,7 +115,10 @@ test('the private notebook trash lists searchable recoverable roots and reuses d
       200,
     );
   }
-  await setLifecycle(expired.documentId, "deleted_at=now()-interval '31 days'");
+  await f.pool.query(
+    "UPDATE core.trash_item SET restore_until=now()-interval '1 second' WHERE kind='knowledge_document' AND resource_id=$1",
+    [expired.documentId],
+  );
   await setLifecycle(purging.documentId, 'purge_started_at=now()');
 
   const path = `/v1/accounts/${f.author.actor.accountId}/knowledge/notebooks/${w.notebook.notebookId}/trash`;
@@ -512,11 +515,19 @@ test('retention, purge start and completed purge deny recovery and old receipts;
   ]);
   expect(competing.map((r) => r.status).sort()).toEqual([200, 412]);
   const winningKey = competing[0]!.status === 200 ? 'knowledge-race-a' : 'knowledge-race-b';
+  await f.pool.query("UPDATE core.trash_item SET cleared_at=now() WHERE kind='knowledge_document' AND resource_id=$1", [
+    note.documentId,
+  ]);
   for (const fault of [
-    "deleted_at=clock_timestamp()-interval '30 days',legal_hold=true",
+    'legal_hold=true',
     'deleted_at=clock_timestamp(),purge_started_at=clock_timestamp()',
     'purge_started_at=NULL,purge_completed=true',
   ]) {
+    if (fault !== 'legal_hold=true')
+      await f.pool.query(
+        "UPDATE core.trash_item SET cleared_at=NULL WHERE kind='knowledge_document' AND resource_id=$1",
+        [note.documentId],
+      );
     await setLifecycle(note.documentId, fault);
     expect((await f.call('POST', restorePath, w.input('1'))).status).toBe(404);
     expect((await f.call('POST', trashPath, w.input('0'), { key: winningKey })).status).toBe(404);

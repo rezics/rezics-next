@@ -12,7 +12,7 @@ Only the requesting account and the named recipient can see the pending request.
 first message and accept or decline. Ordinary history and further sending require acceptance. A closed direct
 conversation cannot send. An active remaining member may read their previously accepted history. For a closed
 direct conversation, a non-null latest message identifies previously accepted history, including an anonymous marker.
-Closing a request before acceptance erases its preview and returns a null latest message. A closed pair retains its custody claim
+Closing a request before acceptance withholds its stored preview and returns a null latest message. A closed pair retains its custody claim
 until Account erasure so a delayed initial request cannot recreate a conversation after both accounts leave.
 
 A group has one owner and at most 32 active or invited accounts. The owner invites and removes accounts and can
@@ -76,7 +76,7 @@ Account terminalization ends the account's access immediately and redacts its me
 read time. The tracked Account tombstone effect clears private message bodies, sender attribution and replay
 keys in bounded pages, removes the account's memberships and read state, clears direct-pair custody, and
 settles group ownership. Other participants' accepted history survives within their own authorization.
-Groups with no active members cancel outstanding invitations. The worker purges retired rooms in bounded pages.
+Groups with no active members cancel outstanding invitations. Retired rooms retain their messages under platform custody. Closing membership gives no authority to erase another participant's messages.
 The native PostgreSQL channel `rezics_messaging_change` emits committed `{conversationId, messageId}` hints.
 A null message ID signals a conversation change. Delivery rechecks current membership and visibility. History remains
 the authoritative source for reconnect. [Delivery, recovery and alerts](delivery.md)

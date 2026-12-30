@@ -1,3 +1,4 @@
+import { registerTrash, consumeTrash } from '../../command/trash.ts';
 import { documentChecklist } from '@rezics/document';
 import { createHmac } from 'node:crypto';
 import {
@@ -15,7 +16,6 @@ import { newId, partitionOf, routeOf } from '../../route/route.ts';
 import { lockKnowledgeRevisionAccounts, resourceAuthorization } from '../access-port.ts';
 import { RevisionPreconditionError } from '../commands.ts';
 import { DocumentTooLargeError, validateContentBody } from '../document.ts';
-import { KNOWLEDGE_RESTORE_WINDOW_MS } from '../knowledge-lifecycle.ts';
 import { declarePersonalHistory } from '../knowledge-personal-history.ts';
 import { currentPersonalAccount, personalOwner } from '../knowledge-personal.ts';
 import {
@@ -24,11 +24,7 @@ import {
   type KnowledgeCommandContext,
   type KnowledgeDependencies,
 } from '../knowledge-model.ts';
-import {
-  prepareMemoLinks,
-  MEMO_EXCERPT_LIMIT,
-  MEMO_SUBJECT_LIMIT,
-} from './authority.ts';
+import { prepareMemoLinks, MEMO_EXCERPT_LIMIT, MEMO_SUBJECT_LIMIT } from './authority.ts';
 import {
   foldMemoText,
   memoInstant,
@@ -174,7 +170,6 @@ export async function changeMemo(
             owner,
             ids: target ? [memo, target] : [memo],
             at: authoritativeTimeValue(attempt.time),
-            retention_ms: BigInt(KNOWLEDGE_RESTORE_WINDOW_MS),
           }),
         );
         locked = rows.find((row) => row.memo_id === memo);
@@ -272,6 +267,10 @@ export async function changeMemo(
         }),
       );
       if (moved.rowCount !== 1) throw new RevisionPreconditionError();
+      const item = { route, ownerId: owner, kind: 'knowledge_memo', id: memo };
+      if (change.kind === 'trash') await registerTrash(tx, { ...item, deletedAt: at, deletionId: version });
+      if (change.kind === 'restore' && !(await consumeTrash(tx, { ...item, deletionId: change.expectedVersionId })))
+        throw new KnowledgeNotFoundError();
     }
     if (relation) {
       const source = { route, owner, source: memo };

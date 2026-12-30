@@ -166,6 +166,14 @@ at most 32 timeline keys and 64 aggregate keys for one revision. A correction re
 and adds the new ones in the same transaction. Erasure pages keyset-seek original records and provider
 observations by owner. Record deletion removes timeline rows and decrements associated aggregate buckets.
 
+Owner withdrawal retains the original entry or provider total and registers
+one private [Trash ticket](lifecycle.md). Clearing it or reaching its 30-day
+deadline ends owner access and leaves the source intact. Restoring a record
+rechecks current Subject and linked progress access and updates derived timeline
+and aggregate rows exactly once. Launcher run identities stay reserved across
+withdrawal. A matching live provider total prevents restoring the older total.
+Terminal cleanup visits all states by owner.
+
 ## API
 
 Every operation requires the acting account and its `footprint:read` or `footprint:write` scope. Footprint

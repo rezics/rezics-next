@@ -4,14 +4,17 @@ CREATE TABLE openings.standing (
     route integer NOT NULL DEFAULT 0 CHECK (route = 0),
     account_id uuid NOT NULL,
     id uuid NOT NULL,
+    deleted_at timestamptz,
     revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
     subject_id uuid NOT NULL,
     region_key text COLLATE "C" NOT NULL,
     version_key text COLLATE "C" NOT NULL,
     preferences jsonb NOT NULL,
-    PRIMARY KEY (route, account_id, id),
-    CONSTRAINT standing_target UNIQUE (route, account_id, subject_id, region_key, version_key)
+    PRIMARY KEY (route, account_id, id)
 );
+CREATE UNIQUE INDEX standing_target ON openings.standing
+    (route, account_id, subject_id, region_key, version_key) WHERE deleted_at IS NULL;
+CREATE INDEX standing_active ON openings.standing (route,account_id,id) WHERE deleted_at IS NULL;
 
 -- One venue can offer the same format in multiple rooms. Index that venue once
 -- per distinct target and expand rooms and windows only after seeking a page.

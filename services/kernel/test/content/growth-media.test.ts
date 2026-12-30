@@ -173,7 +173,7 @@ async function makeAnchor(options: { partition?: number; tag?: string } = {}): P
   const route = partition * 16 + Math.floor(Math.random() * 16), actorId = newId(route), otherId = newId(route);
   const threadId = newId(route), postId = newId(route), revisionId = newId(route);
   const actor: AccountActor = { kind: 'account', accountId: actorId, clientId: 'rezics-website', scopes: [
-    'media:create', 'media:complete', 'media:read_reservation', 'media:import_from_url', 'media:erase', 'media:read',
+    'media:create', 'media:complete', 'media:read_reservation', 'media:import_from_url', 'media:delete', 'media:read',
     'post:create', 'source_fence:read', 'source_fence:takedown',
   ], requestedBy: null, authnEpoch: 1 };
   const accounts = new Map<string, Account>([

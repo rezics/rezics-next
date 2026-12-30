@@ -39,8 +39,9 @@ grant read access or grant read and write access for this connection. Closing or
 access. The game does not receive the player's identity, cookies, platform credentials or other saves.
 Use an exact registered origin, a live player session and a dedicated account permission. Keep the
 feature closed without configuration and admission. A shared hosting origin cannot distinguish its
-publishers and must not be enrolled. Users can inspect and erase their game's data independently of
-permission to run it. On a conflict the SDK reports a stale revision. The game keeps the local
+publishers and must not be enrolled. Users can inspect a game's saves or move them to Trash even
+without permission to run it. Recovery keeps all slots together and refuses to replace a newer save.
+On a conflict the SDK reports a stale revision. The game keeps the local
 attempt while the cloud retains the newer state.
 
 Game developers can use the same slot operations for different engines, including a

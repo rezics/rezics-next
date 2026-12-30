@@ -45,13 +45,13 @@ const actionNames = [
   'post:create',
   'post:read',
   'post:revise',
-  'post:erase',
+  'post:delete',
   'report:create',
   'media:create',
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
 ];
 const loginScopes = actionNames.filter((action) => action !== 'media:complete');
 const websiteScopes = ['openid', 'offline_access', ...actionNames];
@@ -269,7 +269,7 @@ beforeAll(async () => {
   differentSubjectId = differentSubject.body.subject.id;
   await setupContent(db.pool);
   placeId = GLOBAL_CONTEXT;
-  for (const action of [ 'realm:create', 'context:adopt', 'context:accept']) {
+  for (const action of ['realm:create', 'context:adopt', 'context:accept']) {
     await db.admin.query(
       `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
        VALUES (0,$1,$2,$3,'(,)',$2)`,
@@ -280,7 +280,6 @@ beforeAll(async () => {
     'POST',
     '/v1/realms',
     {
-
       title: 'Other publication place',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

@@ -30,7 +30,7 @@ const access = {
   publish: 'write',
   withdraw: 'write',
   appeal: 'write',
-  erase: 'write',
+  trash: 'write',
   moderate: 'write',
   policy: 'read',
   restrict: 'write',

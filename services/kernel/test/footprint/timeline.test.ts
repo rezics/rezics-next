@@ -9,6 +9,8 @@ import { checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '..
 
 const path = '/v1/footprints';
 const scopes = [
+  'account:read',
+  'account:update',
   'footprint:read',
   'footprint:write',
   'subject:read',
@@ -98,6 +100,29 @@ test('owners record indexed context, correct totals and keep provider and proces
   await send('POST', `${path}/${reported.id}:retire`, { revision: 2 });
   expect(await send('GET', `/v1/footprintTotals?deviceId=${deviceId}`)).toEqual([]);
   expect((await send('GET', `${path}?targetId=${softwareId}`)).entries[0]).toMatchObject({ durationSeconds: 1200 });
+  const base = '/v1/accounts/' + owner.actor.accountId + '/trash';
+  async function ticket(kind: string) {
+    const { items } = await send('GET', base);
+    return base + '/' + items.find((row: { kind: string }) => row.kind === kind).ticket;
+  }
+  await send('GET', path + '/' + reported.id, undefined, 404);
+  const entry = await ticket('footprint_entry');
+  expect(await send('GET', entry)).toMatchObject({ text: '900 s' });
+  await send('POST', entry + '/restore');
+  expect((await send('GET', path + '/' + reported.id)).record).toMatchObject({ revision: 3, durationSeconds: 900 });
+  expect(await send('GET', `/v1/footprintTotals?deviceId=${deviceId}`)).toEqual([
+    { measurement: 'reported', entries: '1', measuredEntries: '1', seconds: '900' },
+  ]);
+  await send('POST', entry + '/restore', undefined, 404);
+
+  await send('DELETE', '/v1/footprintProviderTotals/' + saved.id);
+  const previous = await ticket('footprint_provider_total');
+  const replacement = await send('PUT', '/v1/footprintProviderTotals', provider);
+  expect(replacement.id).not.toBe(saved.id);
+  await send('POST', previous + '/restore', undefined, 409);
+  expect(await send('GET', previous)).toMatchObject({ text: '345600 s' });
+  const after = (await send('GET', `/v1/footprintProviderTotals?targetId=${targetId}`)).observations;
+  expect(after).toMatchObject([{ ...replacement, durationSeconds: 360000 }]);
 }, 45_000);
 
 test('Steam preview, publication and replay stay bounded across unrelated timeline growth', async () => {

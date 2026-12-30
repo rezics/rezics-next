@@ -114,7 +114,7 @@ test('publishing creates a placement without changing topics and a readable olde
   expect(await page(reference.subjectId)).toEqual({ items: [], next: null });
   const revealed = target(id, replacement.value.post, nodeId, reference);
   expect(await point(revealed)).toBe(true);
-  await f.command('/v1/posts/' + post.id + ':erase', { reason: 'Remove the embedded source' }, 200);
+  await f.command('/v1/posts/' + post.id + '', undefined, 204, 'DELETE');
   expect(await point(revealed)).toBe(false);
   expect(await projection(post.id)).toEqual([]);
 });

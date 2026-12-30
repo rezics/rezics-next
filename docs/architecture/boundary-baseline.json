@@ -215,11 +215,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/authored-fields.ts",
-          "edge": "value import \"../access/resource-initialization.sql\" #1 => services/kernel/src/access/resource-initialization.sql"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/commands.ts",
           "edge": "value import \"../access/resource-roles.json\" #1 => services/kernel/src/access/resource-roles.json"
         },
@@ -747,16 +742,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/public-filter-source.ts",
           "edge": "value import \"../content/realm-of-board.sql\" #1 => services/kernel/src/content/realm-of-board.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/retention.ts",
-          "edge": "value import \"../content/authored-field-retention.ts\" #1 => services/kernel/src/content/authored-field-retention.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/retention.ts",
-          "edge": "value import \"../zones/resource-retention.ts\" #1 => services/kernel/src/zones/resource-retention.ts"
         },
         {
           "rule": "rule 2",

@@ -35,9 +35,9 @@ only to the contributor. An administrator sees usage across scopes. The platform
 
 ## Measurement and policy
 
-- Used bytes include each retained version of a file. Reusing the same digest on that file reselects
-  the retained version. Separate files have independent ownership and retention.
-- Reserved bytes and file slots cover outstanding transfers and recoverable trash. Available capacity
+- Used bytes include every available version of a file. Reusing the same digest on that file reselects
+  the available version. Separate files have independent ownership and retention.
+- Reserved bytes and file slots cover outstanding uploads. Available capacity
   subtracts both used and reserved amounts. Adding a version reserves its full size with no additional file slot.
   Image variants and generated playlists contribute to physical bytes only.
 - Physical bytes reflect the objects tracked by retained content. Retired chunks can still be waiting for a
@@ -81,8 +81,9 @@ Use `POST /v1/drive/{operation}`. Obtain the signed-in account's current actions
    The incremental hash checkpoint and part claim commit together. `complete` requires the verified final
    part and rechecks the destination. Use `cancel` to retire unfinished work.
 3. Use `edit` with the current revision for a rename or move within one project. Move children before
-   moving a folder to another parent. Use `versions` and `removeVersion` for historical files. Empty a folder
-   before trashing it. `trash` invalidates links. `restore` is available for 30 days and never restores links.
+   moving a folder to another parent. Use `versions` and `removeVersion` for historical files. Move the active
+   children out of a folder before trashing it. Use `restore` for an eligible node or the account Trash
+   operation for a historical version.
 4. `share` addresses one account and one immutable version, optionally expiring within 366 days.
    `publish` proposes a release with a label, license, credit, rights declaration and up to 32 approved
    dependency release IDs. For anonymous delivery use `publishAnonymous` and set anonymous to true.
@@ -100,11 +101,34 @@ Use `POST /v1/drive/{operation}`. Obtain the signed-in account's current actions
    `get` for updates and discard removed entries. Persist the returned sequence after applying the page.
    Restart with a fresh walk on reset or stale cursor. The last 4,096 changes are retained per account.
 
+### Withdrawal and restore
+
+`trash` withdraws a node and `removeVersion` withdraws one historical version.
+Each creates an independent account Trash ticket. The original owner can inspect the
+item for 720 hours or until they clear it. Clearing or reaching the deadline ends
+owner access. The private row, parts and provider objects stay intact. Staff can
+return an episode to Trash under the shared recovery policy. Drive folder pages
+filter by the same ticket and retain raw page boundaries. File downloads, sent links,
+version history, prefix search, current file reads and delivery decisions enforce
+native live state. Renewed delivery requires a fresh explicit share or release.
+
+Restoration checks direct Drive grants, current ownership and project, revision,
+destination, file name and quota. It consumes the exact ticket atomically with the
+native change and feed update. Restore a parent first. Restoring an older version
+preserves the current head. A duplicate digest already available on that file blocks
+the restore. Withdrawal detaches physical storage from a transferable project and
+releases active byte and file quotas. Original private custody stays with the
+withdrawing account if ownership later changes. A recipient cannot inspect a previous
+owner's withdrawn version. The old owner cannot restore it onto a transferred file.
+
+### Provider cleanup
+
 Private storage uses the configured [content provider](../work-config.ts) with opaque object keys.
 The server records a temporary intent before writing any bytes. Only a successful claim can serve them.
 An interrupted provider call leaves the intent to expire. The [worker](object-worker.ts) retires expired
-uploads, old trash and abandoned writes in bounded passes. Each Drive disposal page removes up to 64
-links or parts. Provider failures keep the deletion obligation open. Account erasure waits for delivery
+uploads and abandoned writes in bounded passes. Only staging and discarded upload
+scratch have due timestamps. Complete retained versions have no disposal deadline.
+Each terminal account disposal page removes up to 64 links or parts. Provider failures keep the deletion obligation open. Account erasure waits for delivery
 cleanup and scrubs remaining transfer, contributor and reviewer roles. Rerun the same maintenance page after
 interruption. No public bucket or direct storage URL is needed.
 

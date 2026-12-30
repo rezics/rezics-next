@@ -1,3 +1,4 @@
+import { registerTrash } from '../../command/trash.ts';
 import { randomInt } from 'node:crypto';
 import type { BenchmarkTaskCommand } from '@rezics/document/benchmark-tasks';
 import { benchmarkOptions } from '../../benchmarks/availability.ts';
@@ -44,11 +45,19 @@ async function amend(tx: CommandTransaction, v: Version, author: string, c: Chan
   const db = query<Record<string, unknown>>(tx);
   if (!(await db(lock, { route, id })).rowCount) missing();
   if (c.kind === 'withdraw') {
-    requireChange(await db(withdraw, { id, route, owner: author }));
+    const item = await registerTrash(tx, { route, ownerId: author, kind: 'benchmark_version', id });
+    requireChange(await db(withdraw, { id, route, owner: author, at: item.deletedAt }));
     return;
   }
   if (c.kind === 'retract') {
-    requireChange(await db(retract, { version: id, id: c.entryId, author }));
+    const item = await registerTrash(tx, {
+      route,
+      ownerId: author,
+      kind: 'benchmark_entry',
+      id: c.entryId,
+      parentId: id,
+    });
+    requireChange(await db(retract, { version: id, id: c.entryId, author, at: item.deletedAt }));
     return;
   }
   if (c.kind === 'vote') {

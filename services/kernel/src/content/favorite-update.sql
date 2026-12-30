@@ -4,4 +4,4 @@ SET note = :note::nullable(text), audience = :audience::text, updated_at = GREAT
     ranked_at = CASE WHEN :rank::nullable(timestamptz) IS NULL THEN f.ranked_at
                      ELSE GREATEST(t.at, :rank::nullable(timestamptz) + interval '1 microsecond') END
 FROM written_at AS t
-WHERE f.route = :route::integer AND f.account_id = :account_id::uuid AND f.favorite_id = :favorite_id::uuid;
+WHERE f.deleted_at IS NULL AND f.route = :route::integer AND f.account_id = :account_id::uuid AND f.favorite_id = :favorite_id::uuid;

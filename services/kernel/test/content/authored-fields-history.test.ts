@@ -7,11 +7,10 @@ import {
   type CommandResult,
   type CommandTransaction,
 } from '../../src/command/command.ts';
-import { appendAuthoredField, eraseAuthoredField, readAuthoredField } from '../../src/content/authored-fields.ts';
+import { appendAuthoredField } from '../../src/content/authored-fields.ts';
 import { readAuthoredFieldHistorySource } from '../../src/content/authored-fields-history.ts';
 import { ContentNotFoundError } from '../../src/content/commands.ts';
-import { ACCOUNT_ROLE_BITS, type HistoryArtifactType } from '../../src/history/contract/contracts.ts';
-import { decodeLocator } from '../../src/history/contract/locator.ts';
+import { type HistoryArtifactType } from '../../src/history/contract/contracts.ts';
 import { declareCommandHistory, registerCommandHistoryKind } from '../../src/history/adapters/record.ts';
 import {
   beginRecordHistorySerialization,
@@ -31,7 +30,7 @@ setDefaultTimeout(120_000);
 
 const route = 0xc120;
 const subject = newId(route);
-const actions = ['subject:update', 'document:erase'];
+const actions = ['subject:update'];
 const outerKind = 'content.authored_field.history_test';
 registerCommandHistoryKind(outerKind, 0xff000100);
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
@@ -157,93 +156,6 @@ async function copies(source: RecordHistorySourceReference) {
   ).rows;
 }
 
-test('actual standalone authored-field command enrolls exact original native source before serialization without a repeated outer declaration or source completeness permission claim', async () => {
-  const { stored, source } = await field();
-  expect(Object.keys(stored).sort()).toEqual(['digest', 'id']);
-  expect(await copies(source)).toEqual([]);
-  const request = context();
-  const erased = await eraseAuthoredField(
-    { clock: () => new Date(), pool: db.pool, access },
-    author,
-    stored.id,
-    request,
-  );
-  expect(erased).toMatchObject({ replayed: false, value: { id: stored.id, subject, authorId: author.accountId } });
-  if (!erased) throw new Error('Standalone erase did not commit');
-  expect(Object.keys(erased.value).sort()).toEqual(['authorId', 'id', 'subject']);
-  const enrolled = await copies(source);
-  expect(enrolled.map((row) => row.artifact_type)).toEqual(['command-receipt/v1', 'outbox-event/v1']);
-  for (const row of enrolled) {
-    expect(row.original_transaction).toBe(erased.transactionId);
-    expect(row.original_position).toBe(erased.position.toString());
-    const locator = decodeLocator(row.artifact_type, row.locator);
-    if (locator.artifactType === 'command-receipt/v1') {
-      expect(locator).toMatchObject({
-        partitionNo: partitionOf(route),
-        principalKind: 'account',
-        principalId: author.accountId,
-        commandKindId: 2000,
-      });
-      const receipt = (
-        await db.admin.query<{ idempotency_key: string }>(
-          'SELECT idempotency_key FROM core.receipt WHERE partition_no=$1 AND transaction_id=$2',
-          [partitionOf(route), erased.transactionId],
-        )
-      ).rows[0]!;
-      const [, version, token] = receipt.idempotency_key.split('.');
-      expect(locator.keyVersion).toBe(Number(version));
-      expect(locator.keyToken).toBe(Buffer.from(token!, 'base64url').toString('hex'));
-    } else if (locator.artifactType === 'outbox-event/v1') {
-      expect(locator).toEqual({
-        artifactType: 'outbox-event/v1',
-        partitionNo: partitionOf(route),
-        position: erased.position,
-        eventSeq: 0,
-      });
-    }
-    const accounts = (
-      await db.admin.query<{ account_id: string; roles: number }>(
-        'SELECT account_id,roles FROM core.history_locator WHERE partition_no=$1 AND artifact_type=$2 AND locator=$3',
-        [partitionOf(route), row.artifact_type, row.locator],
-      )
-    ).rows;
-    expect(accounts).toContainEqual({
-      account_id: author.accountId,
-      roles:
-        ACCOUNT_ROLE_BITS.author |
-        ACCOUNT_ROLE_BITS.actor |
-        ACCOUNT_ROLE_BITS.principal |
-        ACCOUNT_ROLE_BITS['acting-human'],
-    });
-  }
-  expect(await readAuthoredField(db.pool, route, stored.id)).toMatchObject({
-    availability: 'erased',
-    body: null,
-    digest: stored.digest,
-  });
-  expect((await outer(async (tx) => result(await readAuthoredFieldHistorySource(tx, stored.id)))).value).toEqual(
-    source,
-  );
-  expect(
-    await eraseAuthoredField({ clock: () => new Date(), pool: db.pool, access }, author, stored.id, request),
-  ).toMatchObject({
-    replayed: true,
-  });
-  expect(
-    await eraseAuthoredField({ clock: () => new Date(), pool: db.pool, access }, author, stored.id, context()),
-  ).toBeNull();
-  expect(await copies(source)).toEqual(enrolled);
-  expect(
-    (
-      await db.admin.query("SELECT id FROM core.outbox WHERE partition_no=$1 AND type=$2 AND data->>'id'=$3", [
-        partitionOf(route),
-        'com.rezics.content.authored-field.erased.v1',
-        stored.id,
-      ])
-    ).rows,
-  ).toHaveLength(1);
-});
-
 test('metadata absence grants no source evidence and the helper requires the actual home command', async () => {
   const missing = newId(route);
   expect((await outer(async (tx) => result(await readAuthoredFieldHistorySource(tx, missing)))).value).toBeNull();
@@ -313,25 +225,4 @@ test('missing native history enrollment and repeated or late outer source declar
     }),
   ).rejects.toThrow('Invalid or repeated command record source declaration');
   expect(await copies(source)).toEqual([]);
-});
-
-test('source metadata cannot bypass current erase permission, exact authorship or missing native rows', async () => {
-  const { stored, source } = await field();
-  await expect(
-    eraseAuthoredField({ clock: () => new Date(), pool: db.pool, access }, other, stored.id, context()),
-  ).rejects.toBeInstanceOf(ContentNotFoundError);
-  await grant(stored.id, other.accountId, 'document:erase');
-  await expect(
-    eraseAuthoredField({ clock: () => new Date(), pool: db.pool, access }, other, stored.id, context()),
-  ).rejects.toBeInstanceOf(ContentNotFoundError);
-  const missing = newId(route);
-  await grant(missing, author.accountId, 'document:erase');
-  await expect(
-    eraseAuthoredField({ clock: () => new Date(), pool: db.pool, access }, author, missing, context()),
-  ).rejects.toBeInstanceOf(ContentNotFoundError);
-  expect(await copies(source)).toEqual([]);
-  expect(await readAuthoredField(db.pool, route, stored.id)).toMatchObject({
-    availability: 'available',
-    body: expect.any(Buffer),
-  });
 });

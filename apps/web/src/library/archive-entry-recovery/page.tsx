@@ -132,7 +132,7 @@ export function ArchiveEntryRecoveryView({
 }) {
   const [, render] = useState(0);
   const workspace = useRef<HTMLElement>(null);
-  const pruneHelpId = useId();
+  const trashHelpId = useId();
   const cancelHelpId = useId();
   const focusSequence = useRef(0);
   const [confirmation, setConfirmation] = useState<unknown>(null);
@@ -1042,18 +1042,18 @@ export function ArchiveEntryRecoveryView({
       {(hasUpload || state?.results) && !terminal && !locked && !(phase === 'complete' && area === 'results')
         ? operation
         : null}
-      {phase === 'expired' && (
+      {(phase === 'expired' || phase === 'cancelled' || phase === 'complete') && live && (
         <div className="min-w-0 space-y-2">
-          <p id={pruneHelpId} className="text-sm">
+          <p id={trashHelpId} className="text-sm">
             {m.library_archive_entry_prune_help()}
           </p>
           <Button
             type="button"
             variant="outline"
             className={control}
-            aria-describedby={pruneHelpId}
+            aria-describedby={trashHelpId}
             disabled={busy}
-            onClick={() => act(journey!.prune())}
+            onClick={() => act(journey!.trash())}
           >
             {m.library_archive_entry_prune()}
           </Button>
@@ -1128,8 +1128,8 @@ function notice(value: string) {
   if (value === 'file_read_failed') return m.library_archive_recovery_upload_read_failed();
   if (value === 'file_too_large') return m.library_archive_recovery_upload_too_large();
   if (value === 'ready') return m.library_archive_present_ready();
-  if (value === 'pruned') return m.library_archive_present_pruned();
-  if (value === 'prune_more') return m.library_archive_present_prune_more();
+  if (value === 'trashed') return m.library_archive_present_pruned();
+
   if (value === 'cancelled' || value === 'expired') return statusLabel(value);
   return m.library_archive_present_refused();
 }

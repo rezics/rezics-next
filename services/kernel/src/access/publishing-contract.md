@@ -14,7 +14,7 @@ generic delegation or automatic Post grant. Reused Posts retain their own checks
 
 The HTTP action catalogue and standalone Content workers use [the same declarations](../content/actions.ts).
 The website deployment takes its scopes from the action catalogue. Client consent still bounds each private
-action. The owner role covers `manuscript:read`, `manuscript:revise`, `manuscript:erase` and
+action. The owner role covers `manuscript:read`, `manuscript:revise`, `manuscript:delete` and
 `manuscript:manage_editors`. Full document editing and inspection require both read and revise, a live
 opening, and the original author. Viewer actions use the same private checks across at most 100 catalogue
 IDs on the author's route. Generic grant management omits these resources, including after publication.

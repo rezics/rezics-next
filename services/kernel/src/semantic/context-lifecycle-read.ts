@@ -74,10 +74,10 @@ export async function readNativeContextMetadata(
         const native = await tx.query<Omit<NativeContextMetadata, 'epoch' | 'owners' | 'actorOwner'>>(
           `SELECT context_id::text AS id,kind,labels,state,
            CASE WHEN state='deleted' THEN to_char(deleted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END AS "deletedAt",
-           CASE WHEN state='deleted' THEN to_char(purge_after AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END AS "purgeAfter",
+           CASE WHEN state='deleted' THEN to_char(core.trash_until(route,'context',context_id,deletion_generation) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END AS "purgeAfter",
            security_revision::text AS version
          FROM semantic.context WHERE (route,context_id) IN (SELECT * FROM unnest($1::int[],$2::uuid[]))
-           AND (state='active' OR (state='deleted' AND $3::timestamptz<purge_after))`,
+           AND (state='active' OR (state='deleted' AND $3::timestamptz<core.trash_until(route,'context',context_id,deletion_generation)))`,
           [keys.map((id) => routeOf(id)!), keys, at],
         );
         const grants = await readContextOwnerGrants(tx, keys, at);
@@ -178,7 +178,7 @@ export async function authorizedContextMetadata(
         const current = await tx.query<{ id: string; version: string }>(
           `SELECT context_id::text AS id,security_revision::text AS version FROM semantic.context
            WHERE (route,context_id) IN (SELECT * FROM unnest($1::int[],$2::uuid[]))
-             AND (state='active' OR (state='deleted' AND $3::timestamptz<purge_after))`,
+             AND (state='active' OR (state='deleted' AND $3::timestamptz<core.trash_until(route,'context',context_id,deletion_generation)))`,
           [rows.map((row) => routeOf(row.id)!), rows.map((row) => row.id), at],
         );
         const grants = await readContextOwnerGrants(
@@ -240,7 +240,7 @@ export async function contextNativeActions(
 ): Promise<Readonly<Record<string, readonly string[]>>> {
   const at = authoritativeTimeValue(time);
   const rows = await client.query<{ id: string; kind: string; state: string; restorable: boolean; owner: boolean }>(
-    `SELECT context_id::text AS id,kind,state,($3::timestamptz<purge_after) AS restorable,
+    `SELECT context_id::text AS id,kind,state,($3::timestamptz<core.trash_until(route,'context',context_id,deletion_generation)) AS restorable,
        EXISTS(SELECT 1 FROM access.resource_role_grant g WHERE g.route=c.route AND g.resource_id=c.context_id
          AND g.subject_kind='identity' AND g.subject_id=$4::uuid AND g.subject_role=''
          AND g.grant_role='semantic.context.owner' AND g.valid @> $3::timestamptz) AS owner

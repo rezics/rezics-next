@@ -24,7 +24,7 @@ Archived accounts, Subjects, Entries, Sessions, pins, revisions, capture times, 
 values never grant authority.
 
 The mounted interface remains the existing `POST /v1/libraryArchiveMerges`, `GET /:id`, `GET /:id/preview`,
-`PATCH /:id/review`, `POST /:id/apply`, `GET /:id/results`, `DELETE /:id`, and `POST /:id/prune` journey. Review
+`PATCH /:id/review`, `POST /:id/apply`, `GET /:id/results`, `DELETE /:id`, and `POST /:id/trash` journey. Review
 and preview are private and no-store. Canonical archive8bb/Web323 owns the only archive interface; Web318/142 continues to own the existing
 occurrence editor.
 
@@ -98,13 +98,13 @@ native key and entire PATCH body before dispatch, combining dates, reflection an
 The native admission guard checks the exact session/profile and live retained upload in the real command transaction;
 receipt replay recovers an original commit without rechecking an obsolete CAS or applying at a later revision.
 Native receipts and archive results contain identifiers, revision, change and field outcomes only. Current reflection
-and selected text stay exclusively in existing retained review/intent rows, removed by existing prune/account erasure.
+and selected text stay exclusively in existing retained review/intent rows, drained only by terminal account erasure.
 
 ## Retention and cost
 
-The consumer keeps its existing single retained upload per owner for seven days. Uploads are capped at 34 MiB,
+The consumer keeps its existing single active inspection per owner for seven days. Uploads are capped at 34 MiB,
 100,000 records, 32 MiB of encoded records and nesting depth 32. Preview pages contain at most 100 rows; review and
-apply accept at most 20 selected rows; cleanup and account-erasure steps remove at most 100 retained rows. Selected
+apply accept at most 20 selected rows; terminal account-erasure steps remove at most 100 retained rows. Selected
 annotation and journal rows share the existing retained item table and lifecycle.
 
 The [merge owner caller derivation](archive-merge.md#bounds-and-verification) remains authoritative for
@@ -132,7 +132,7 @@ patches persist one original key and entire bounded body, with text kept within 
 Work is bounded by upload bytes/rows, returned `P`, and `R×(Fj+Fo+O)` plus addressed authority/profile work; it is
 independent of unrelated account or observation history. A lost acknowledgement retries the same stored key and
 operands, repeating only that bounded path. Cancellation fences pending effects while preserving acknowledgements.
-Expiry and terminal erasure drain the existing retained graph; cleanup deletes at most 100 indexed rows and checks
+Expiry closes inspection. Trash preserves the full graph. Terminal erasure removes at most 100 indexed rows and checks
 one remaining-row key before deleting the upload. There is no GET repair, refill, account-wide matching, new payer,
 or reservation. Native64/512/4096, final-page, negative-target, maximum-field, replay, cancellation, cleanup, and
 composed growth measurements remain deferred to integration.
@@ -144,7 +144,7 @@ preserves unsupported assessment meanings, and verifies combined journal PATCH r
 votes. It also admits exact source observations with source-visible, unknown,
 absent, cleared, fractional, partial, and unknown-zone values, and reads the values back through the addressed native
 reader. It also covers duplicate admission, observation-cap refusal, competing corrections, changed canonical
-identity, immutable confirmation, commit-before-checkpoint replay, partial cancellation, expiry pruning,
+identity, immutable confirmation, commit-before-checkpoint replay, partial cancellation, post-expiry withdrawal,
 foreign-owner denial, and terminal erasure. Annotation and journal coverage retains partial-date precision,
 preserve/set/clear, stale revision/incarnation handling, missing targets, per-item replay, and checks that Session
 progress and command timestamps remain separate from imported dates. Frozen acceptance and composed native growth

@@ -93,7 +93,7 @@ async function fixture(): Promise<Scenario> {
   if (partitionOf(route) === partitionOf(routeOf(actorId)!))
     throw new Error('Scenario account and content must have independent command slots');
   // The governor borrows only the non-Global actions needed to manage this role.
-  // Its access:grant and post:erase come from operator-bootstrapped Global governance.
+  // Its access:grant and post:delete come from operator-bootstrapped Global governance.
   await setup(actorToken, '/v1/grants', {
     resource: { route, id: postId },
     subject: { kind: 'account', id: governorId },
@@ -126,7 +126,7 @@ async function fixture(): Promise<Scenario> {
       await system.auth.issue({
         accountId: actorId,
         clientId: system.auth.ordinaryClient.id,
-        scopes: ['account:read', 'access:grant', 'post:erase'],
+        scopes: ['account:read', 'access:grant', 'post:delete'],
       })
     ).bearer,
     governorToken,
@@ -155,15 +155,9 @@ async function call(
   );
 }
 
-function commandPath(kind: 'delete' | 'point' | 'thread', scenario: Scenario) {
+function commandPath(kind: 'delete' | 'thread', scenario: Scenario) {
   if (kind === 'delete') return { method: 'DELETE', path: `/v1/posts/${scenario.postId}`, body: undefined };
-  if (kind === 'point')
-    return {
-      method: 'POST',
-      path: `/v1/posts/${scenario.postId}:erase`,
-      body: { reason: 'Initiator authority fixture' },
-    };
-  return { method: 'POST', path: `/v1/threads/${scenario.threadId}:erase`, body: { authorId: scenario.actorId } };
+  return { method: 'POST', path: `/v1/threads/${scenario.threadId}:trash`, body: { authorId: scenario.actorId } };
 }
 
 async function roleGrant(scenario: Scenario, operation: 'revoke' | 'create') {
@@ -224,21 +218,21 @@ async function effects(scenario: Scenario) {
   };
 }
 
-test('post:erase receipts require current self account read across all command routes', async () => {
-  for (const kind of ['delete', 'point', 'thread'] as const) {
+test('post:delete receipts require current self account read across all command routes', async () => {
+  for (const kind of ['delete', 'thread'] as const) {
     const scenario = await fixture();
     const command = commandPath(kind, scenario);
     const key = `erasure-${kind}-${randomUUID()}`;
     const first = await call(scenario, command.method, command.path, command.body, 'actor', key);
     const firstWire = await first.text();
-    expect(first.status).toBe(kind === 'thread' ? 202 : kind === 'delete' ? 204 : 200);
+    expect(first.status).toBe(kind === 'thread' ? 202 : 204);
 
     const revoked = await roleGrant(scenario, 'revoke');
     expect(revoked.status).toBe(200);
     const committed = await effects(scenario);
     const receiptOnly = await call(scenario, command.method, command.path, command.body, 'actor', key);
     if (kind === 'thread') {
-      // Author erasure initiation replays only while both the anchor post:erase and the self account read hold.
+      // Author erasure initiation replays only while both the anchor post:delete and the self account read hold.
       expect(receiptOnly.status).toBe(403);
       expect(JSON.parse(await receiptOnly.text()).code).toBe('forbidden');
       expect(receiptOnly.headers.get(SESSION_HEADER)).toBeNull();

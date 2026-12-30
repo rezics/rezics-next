@@ -6,6 +6,7 @@ import {
   type OpeningReceipt,
   type StandingCommand,
 } from '@rezics/openings';
+import { registerTrash } from '../../command/trash.ts';
 import { jsonObjectParameter } from '../../database/json.ts';
 import { nativeQueryValues } from '../../database/native-source-query.ts';
 import type { AccessClient } from '../../request/access.ts';
@@ -18,12 +19,28 @@ import lockSql from './lock.sql';
 import removeSql from './remove.sql';
 import updateSql from './update.sql';
 
-async function remove(db: AccessClient, account_id: string, id: string, revision: number): Promise<OpeningReceipt> {
+async function remove(
+  db: AccessClient,
+  account_id: string,
+  id: string,
+  revision: number,
+  now: number,
+  recoverable: boolean,
+): Promise<OpeningReceipt> {
   const { rows } = await db.query<OpeningReceipt>(
     removeSql.sql,
-    nativeQueryValues(removeSql, { account_id, id, revision }),
+    nativeQueryValues(removeSql, { account_id, id, revision, at: new Date(now).toISOString() }),
   );
-  return rows[0] ?? conflict();
+  const saved = rows[0] ?? conflict();
+  if (recoverable)
+    await registerTrash(db, {
+      route: 0,
+      ownerId: account_id,
+      kind: 'opening_standing',
+      id,
+      deletedAt: new Date(now).toISOString(),
+    });
+  return saved;
 }
 
 export async function writeStanding(
@@ -32,7 +49,7 @@ export async function writeStanding(
   input: Extract<StandingCommand, { kind: 'saveStanding' | 'removeStanding' }>,
   now: number,
 ): Promise<OpeningReceipt> {
-  if (input.kind === 'removeStanding') return remove(db, account_id, input.standingId, input.revision);
+  if (input.kind === 'removeStanding') return remove(db, account_id, input.standingId, input.revision, now, true);
   const { standingId, revision, preferences } = input;
   if ((standingId === undefined) !== (revision === undefined) || !isStandingPreferences(preferences)) invalid();
   if (!hasOpeningTime(preferences, now)) invalid();
@@ -63,7 +80,7 @@ export async function writeStanding(
 }
 
 // The caller owns the venue lock, Subject admission, participation checks and
-// receipt. Losing the subsequent venue write rolls back this deletion too.
+// receipt. Losing the subsequent venue write rolls back this transfer too.
 export async function convertStanding(
   db: AccessClient,
   account_id: string,
@@ -89,6 +106,6 @@ export async function convertStanding(
   if (!row || row.revision !== revision || !isStandingPreferences(row.preferences)) conflict();
   if (!matchingOffer(row.preferences, head, now, available)?.activityIds.includes(activityId)) conflict();
   const intent = venueIntent(row.preferences, [activityId]);
-  await remove(db, account_id, id, revision);
+  await remove(db, account_id, id, revision, now, false);
   return intent;
 }

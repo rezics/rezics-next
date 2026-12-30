@@ -19,6 +19,7 @@ A later Library change stays private. A request to edit the book would need its 
 | What changes for the person? | Owner rules |
 | --- | --- |
 | Create an account, add a passkey or recover after losing a phone | [Registration, protection levels and recovery](sign-in.md) |
+| Recover a deleted item or empty Trash | [Personal Trash and platform retention](deletion.md#personal-trash-and-platform-retention) |
 | Review a session, revoke access or close an account | [Sessions, suspension and deletion](sessions.md) |
 | Choose a handle, edit a profile or verify a catalogue identity | [Identity and public disclosure](identity.md) |
 | Manage several accounts or transfer an automated actor | [Account directory and operators](management.md) |

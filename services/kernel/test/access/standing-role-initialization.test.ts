@@ -149,8 +149,8 @@ test('type data limits standing reads, owner erasure and moderation, with no rol
   expect(await allowed(f.principal, 'thread:read', thread)).toBe(false);
   const post = (await create('content.post')).value.child;
   expect((await roles(post)).map((r) => r.grant_role)).toEqual(['content.post.owner', 'content.post.standing']);
-  expect(await allowed(f.recipient, 'post:erase', post)).toBe(true);
-  expect(await allowed(f.principal, 'post:erase', post)).toBe(false);
+  expect(await allowed(f.recipient, 'post:delete', post)).toBe(true);
+  expect(await allowed(f.principal, 'post:delete', post)).toBe(false);
   expect(await allowed(f.principal, 'reaction:set', post)).toBe(true);
   expect(await allowed(f.principal, 'report:create', post)).toBe(true);
   expect(await allowed(f.principal, 'post:read', post)).toBe(false);

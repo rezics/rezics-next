@@ -424,7 +424,6 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
           </AlertDialogContent>
         </AlertDialog>
       )}
-      {snap.removed ? <EvidenceDetails value={{ removed: snap.removed }} /> : null}
       {!snap.cancelled && snap.notice !== 'expired' && !snap.removing ? (
         <Button variant="outline" className={action} onClick={() => void journey.cancel()}>
           {m.library_archive_recovery_confirm_cancel()}

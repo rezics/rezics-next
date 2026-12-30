@@ -417,7 +417,7 @@ describe('connected native Collection reader journey', () => {
       const removed = await f.send('DELETE', `/v1/collections/${a.id}?revision=${published.collection.revision}`);
       expect(removed.status).toBe(204);
       await f.database.admin.query(
-        "UPDATE library.collection SET purge_after=clock_timestamp()-interval '1 second' WHERE route=$1 AND collection_id=$2",
+        "UPDATE core.trash_item SET restore_until=clock_timestamp()-interval '1 second' WHERE route=$1 AND kind='library_collection' AND resource_id=$2",
         [routeOf(a.id), a.id],
       );
       expect(await leaf.source.read(partition, [key(a.id)])).toMatchObject({

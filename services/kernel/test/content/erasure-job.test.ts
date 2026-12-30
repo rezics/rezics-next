@@ -41,6 +41,7 @@ function mediaRow(state = 'reserved', erased = false, pending = false, takenDown
     transaction_id: id,
     erased,
     collection_pending: pending,
+    trashed: false,
     taken_down: takenDown,
     storage_purged: false,
     wiki_adopted: false,
@@ -145,6 +146,7 @@ test('every persisted lifecycle and flag combination trusts only erased or termi
       [false, true],
       [true, false],
     ] as const) {
+      if (pending && !['reserved', 'rejected'].includes(state)) continue;
       for (const takenDown of [false, true]) {
         const row = await insert(mediaRow(state, erased, pending, takenDown));
         const keys = http.populate(row.media_id);
@@ -160,6 +162,18 @@ test('every persisted lifecycle and flag combination trusts only erased or termi
       }
     }
   }
+});
+
+test('stale cleanup cannot delete any retained upload', async () => {
+  const http = storageFixture();
+  const job = createErasureJob(pool, http.storage);
+  for (const state of ['uploaded', 'available']) {
+    const row = await insert({ ...mediaRow(state, true), trashed: true });
+    const keys = http.populate(row.media_id);
+    expect(await job.purgeObject(row.media_id)).toEqual({ mediaId: row.media_id, outcome: 'fenced' });
+    for (const key of keys) expect(http.objects.has(key)).toBe(true);
+  }
+  expect(http.requests).toEqual([]);
 });
 
 test('repeat and missing work are idempotent; stale work leaves an active replacement and its bytes intact', async () => {
@@ -195,10 +209,12 @@ test('first and partial storage failures throw, retain durable authority and ret
       await expect(purgeObject(pool, http.storage, row.media_id)).rejects.toBeInstanceOf(MediaStorageError);
       expect(http.objects.size).toBe(13 - deleted);
       const retained = async () =>
-        (await admin.query(
-          "SELECT files,physical_bytes FROM content.file_binding WHERE route=$1 AND source='image' AND id=$2",
-          [route, row.media_id],
-        )).rows;
+        (
+          await admin.query(
+            "SELECT files,physical_bytes FROM content.file_binding WHERE route=$1 AND source='image' AND id=$2",
+            [route, row.media_id],
+          )
+        ).rows;
       expect(await retained()).toEqual([{ files: 0, physical_bytes: String(bytes.length) }]);
       expect(
         (
@@ -329,10 +345,7 @@ test('native image publication lock precedes irreversible rejection; committed c
           row.media_id,
         ])
       ).rows,
-    ).toEqual([
-      { type: 'com.rezics.content.media.rejected.v1' },
-      { type: 'com.rezics.content.media.purged.v1' },
-    ]);
+    ).toEqual([{ type: 'com.rezics.content.media.rejected.v1' }, { type: 'com.rezics.content.media.purged.v1' }]);
   } finally {
     resume.resolve();
     await processing.catch(() => {});

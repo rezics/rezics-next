@@ -20,6 +20,8 @@ import {
   type CommandOutcome,
   type CommandTransaction,
 } from '../command/command.ts';
+import { registerTrash, consumeTrash, type TrashAdapter } from '../command/trash.ts';
+import { createNativeResourceReader } from '../resource/native.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -37,6 +39,7 @@ import {
   FAVORITE_COMMAND,
   favoriteOwner,
   favoriteReceipt,
+  prepareFavoriteList,
   type FavoriteDependencies,
   type FavoriteOwner,
 } from './favorite-authority.ts';
@@ -47,6 +50,9 @@ import addFavorite from './favorite-add.sql';
 import pointFavorite from './favorite-point.sql';
 import updateFavorite from './favorite-update.sql';
 import favorites from './favorite-page.sql';
+import withdrawFavorite from './favorite-withdraw.sql';
+import retainedFavorite from './favorite-retained.sql';
+import restoreFavorite from './favorite-restore.sql';
 
 export const FAVORITES_PATH = '/v1/contentFavorites';
 export const FAVORITE_PAGE_LIMIT = 20;
@@ -70,7 +76,7 @@ function audienceOf(value: string): RecordAudience {
 }
 
 async function disclose(
-  deps: FavoriteDependencies,
+  deps: Pick<FavoriteDependencies, 'readResources'>,
   actor: Actor,
   targets: readonly CollectionTarget[],
   deadline: number,
@@ -458,13 +464,76 @@ async function applyFavoriteRemove(
   const changed = !!current;
   await declareFavoriteHistory(tx, owner, changed);
   if (!changed) return noEffect({});
-  await tx.query(`DELETE FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`, [
-    owner.route,
-    owner.id,
-    id,
-  ]);
+  const { deletedAt } = await registerTrash(tx, { route: owner.route, ownerId: owner.id, kind: 'favorite', id });
+  await withdrawFavorite.run(tx, {
+    route: owner.route,
+    account_id: owner.id,
+    favorite_id: id,
+    deleted_at: deletedAt,
+  });
   return favoriteChanged(owner, {});
 }
+
+export const favoriteTrash: TrashAdapter = {
+  kinds: ['favorite'],
+  async preparePreview(item, ctx) {
+    const owner = favoriteOwner(ctx.actor);
+    if (owner.id !== item.ownerId || owner.route !== item.route) throw new ProblemError('not_found');
+    return prepareFavoriteList(ctx, owner, ctx.deadline);
+  },
+  async preview(tx, item) {
+    const row = await nativeSourceQuery(tx, retainedFavorite, {
+      route: item.route,
+      account_id: item.ownerId,
+      favorite_id: item.id,
+    });
+    // The owner's note remains theirs even after the destination becomes unavailable.
+    return row ? { title: 'Favorite', ...(row.note ? { text: row.note } : {}), public: false } : null;
+  },
+  async restoreNative(item, ctx) {
+    const owner = favoriteOwner(ctx.actor);
+    if (owner.id !== item.ownerId || owner.route !== item.route) throw new ProblemError('not_found');
+    const point = { route: owner.route, account_id: owner.id, favorite_id: item.id };
+    const validateTarget = async () => {
+      const row = await withBoundedReadConnection(
+        ctx.pool,
+        ctx.deadline,
+        (client) => nativeSourceQuery(client, retainedFavorite, point),
+        watchReadOptions,
+      );
+      if (!row) throw new ProblemError('not_found');
+      const target = memberTarget(row);
+      const deps = { readResources: createNativeResourceReader(ctx) };
+      if (!isCollectionTarget(target) || !(await disclose(deps, ctx.actor, [target], ctx.deadline))[0])
+        throw new ProblemError('not_found');
+    };
+    return runCommand(
+      ctx.pool,
+      {
+        ...principalCommandIdentity(ctx.actor),
+        partition: owner.partition,
+        deadline: ctx.deadline,
+        clock: ctx.clock,
+        authorization: authorizeFavoriteChange(ctx, owner, ctx.deadline, validateTarget),
+        receipt: favoriteReceipt(ctx, owner, ctx.idempotencyKey, {
+          kind: 'restore',
+          id: item.id,
+          deletionId: item.deletionId,
+        }),
+      },
+      async (tx) => {
+        if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
+        const row = await retainedFavorite.run(tx, point);
+        if (!row || !(await consumeTrash(tx, item))) throw new ProblemError('not_found');
+        // The same fence serializes saving a new bookmark. Never overwrite it or republish an old one.
+        if ((await selectedFavorites(tx, owner, memberTarget(row))).length) throw new ProblemError('conflict');
+        await declareFavoriteHistory(tx, owner, true);
+        await restoreFavorite.run(tx, point);
+        return favoriteChanged(owner, { id: item.id });
+      },
+    );
+  },
+};
 
 export function changeFavorite(
   deps: FavoriteDependencies,

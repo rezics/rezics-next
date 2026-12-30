@@ -148,7 +148,7 @@ beforeAll(async () => {
   expect(issued.status).toBe(200);
   const access = accessPorts.createAccess({
     actions: new Map(
-      [...actions, 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'].map((a) => [
+      [...actions, 'media:read_reservation', 'media:read', 'media:complete', 'media:delete'].map((a) => [
         a,
         a === 'media:import_from_url'
           ? { anonymous: false as const, 'x-resource-types': ['content.media'] as const }

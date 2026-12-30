@@ -5,7 +5,6 @@ import { GrantDeniedError } from '../../src/access/contract/errors.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createVoteCommands, STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { createBangumiImport } from '../../src/library/list-import-bangumi.ts';
-import { purgeExpiredBangumiUploadPage } from '../../src/library/list-import-bangumi-retention.ts';
 import { testRouteKey } from '../support/test-kernel.ts';
 let f: NativeProfileFixture;
 let matched: string;
@@ -98,7 +97,10 @@ async function admitBangumiClaim(externalId: number, label: string, digest = 'a'
   return result.value.id as string;
 }
 beforeAll(async () => {
-  f = await createProfileEntryFixture({ openLibraryPortability: true });
+  f = await createProfileEntryFixture({
+    openLibraryPortability: true,
+    ownerScopes: ['account:read', 'account:update'],
+  });
   matched = await admitBangumiClaim(providerId, 'Source title');
   await f.awaitCurrentIdentity(matched);
 }, 120000);
@@ -264,34 +266,22 @@ test.serial(
      WHERE r.route=$1 AND r.account_id=$2 AND r.upload_id=$3 AND r.ordinal=$4::integer`,
       [routeOf(f.owner.actor.accountId), f.owner.actor.accountId, uploadId, 0, metadata.reviewToken],
     );
-    const expires = await f.pool.query<{ route: number; expiresAt: string }>(
+    await f.pool.query(
       `UPDATE library.bangumi_upload SET expires_at=clock_timestamp()-interval '1 second'
-     WHERE route=$1 AND account_id=$2 AND upload_id=$3
-     RETURNING route,expires_at::text AS "expiresAt"`,
+     WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
       [routeOf(f.owner.actor.accountId), f.owner.actor.accountId, uploadId],
     );
     expect((await send('GET', `/${uploadId}/metadata/0?reviewToken=${metadata.reviewToken}`)).status).toBe(404);
     expect((await f.send('other', 'POST', `${root}/${uploadId}:applyMetadata`, request)).status).toBe(404);
     expect(await ok(await send('POST', `/${uploadId}:applyMetadata`, request))).toEqual(accepted);
 
-    const page = {
-      ...expires.rows[0]!,
-      accountId: f.owner.actor.accountId,
-      uploadId,
-      stage: 'source' as const,
-      dueAt: expires.rows[0]!.expiresAt,
-      page: 0,
-    };
-    expect(await purgeExpiredBangumiUploadPage({ pool: f.pool }, page)).toEqual({ removed: 1, complete: true });
-    const scrubbed = await f.pool.query<{ evidence: string; review: string }>(
+    const retained = await f.pool.query<{ evidence: string; review: string }>(
       `SELECT evidence::text AS evidence,review::text AS review FROM library.bangumi_upload_row
      WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND ordinal=0`,
       [routeOf(f.owner.actor.accountId), f.owner.actor.accountId, uploadId],
     );
-    expect(scrubbed.rows[0]?.evidence).toBe('{}');
-    expect(scrubbed.rows[0]?.review).not.toContain('private note sentinel');
-    expect(scrubbed.rows[0]?.review).not.toContain('annotationInput');
-    expect(scrubbed.rows[0]?.review).toContain('annotationReceiptDigest');
+    expect(retained.rows[0]?.evidence).toContain('private note sentinel');
+    expect(retained.rows[0]?.review).toContain('annotationInput');
     expect(await ok(await send('POST', `/${uploadId}:applyMetadata`, request))).toEqual(accepted);
 
     const { uploadId: unresolvedId } = await preview([{ ...record(), comment: 'unadmitted private note' }]),
@@ -441,91 +431,66 @@ test.serial(
     await expect(f.commands.readEntry(f.owner.actor, targets[1]!)).rejects.toThrow();
   },
 );
-test.serial(
-  'absolute expiry denies fresh source work while scheduled cleanup scrubs then deletes bounded pages with receipt replay',
-  async () => {
-    const expire = async (id: string) =>
-      f.pool.query(
-        "UPDATE library.bangumi_upload SET expires_at=clock_timestamp()-interval '1 second' WHERE route=$1 AND account_id=$2 AND upload_id=$3",
-        [routeOf(f.owner.actor.accountId), f.owner.actor.accountId, id],
-      );
-    const beforeReview = await preview([record(900101)]);
-    await expire(beforeReview.uploadId);
-    expect((await send('GET', `/${beforeReview.uploadId}`)).status).toBe(404);
-    expect((await send('POST', `/${beforeReview.uploadId}:review`, { ordinal: 0 })).status).toBe(404);
+test.serial('source deadlines block new work and end receipt recovery without losing private evidence', async () => {
+  const expire = async (id: string) =>
+    f.pool.query(
+      "UPDATE library.bangumi_upload SET expires_at=clock_timestamp()-interval '1 second' WHERE route=$1 AND account_id=$2 AND upload_id=$3",
+      [routeOf(f.owner.actor.accountId), f.owner.actor.accountId, id],
+    );
+  const beforeReview = await preview([record(900101)]);
+  await expire(beforeReview.uploadId);
+  expect((await send('GET', `/${beforeReview.uploadId}`)).status).toBe(404);
+  expect((await send('POST', `/${beforeReview.uploadId}:review`, { ordinal: 0 })).status).toBe(404);
 
-    const beforeApply = await preview([record(900102)]);
-    const reviewed = await review(beforeApply.uploadId, 0);
-    await expire(beforeApply.uploadId);
-    expect((await send('POST', `/${beforeApply.uploadId}:apply`, { rows: [choice(0, reviewed)] })).status).toBe(404);
+  const beforeApply = await preview([record(900102)]);
+  const reviewed = await review(beforeApply.uploadId, 0);
+  await expire(beforeApply.uploadId);
+  expect((await send('POST', `/${beforeApply.uploadId}:apply`, { rows: [choice(0, reviewed)] })).status).toBe(404);
 
-    const labels = await preview([{ ...record(900104), tags: ['expires before adoption'] }]);
-    const labelReview = await review(labels.uploadId, 0, await f.createSubject('game'));
-    const labelMapping = await ok(
-      await send('POST', `/${labels.uploadId}:reviewLabels`, {
+  const labels = await preview([{ ...record(900104), tags: ['expires before adoption'] }]);
+  const labelReview = await review(labels.uploadId, 0, await f.createSubject('game'));
+  const labelMapping = await ok(
+    await send('POST', `/${labels.uploadId}:reviewLabels`, {
+      ordinal: 0,
+      rowRevision: labelReview.token,
+      mappings: [{ index: 0, target: { name: 'Expired label' } }],
+    }),
+  );
+  await expire(labels.uploadId);
+  expect((await send('GET', `/${labels.uploadId}/rows/0/tags`)).status).toBe(404);
+  expect(
+    (
+      await send('POST', `/${labels.uploadId}:applyLabels`, {
         ordinal: 0,
-        rowRevision: labelReview.token,
-        mappings: [{ index: 0, target: { name: 'Expired label' } }],
-      }),
-    );
-    await expire(labels.uploadId);
-    expect((await send('GET', `/${labels.uploadId}/rows/0/tags`)).status).toBe(404);
-    expect(
-      (
-        await send('POST', `/${labels.uploadId}:applyLabels`, {
-          ordinal: 0,
-          reviewToken: labelMapping.labels.review.token,
-        })
-      ).status,
-    ).toBe(404);
+        reviewToken: labelMapping.labels.review.token,
+      })
+    ).status,
+  ).toBe(404);
 
-    const many = await preview(Array.from({ length: 100 }, (_, index) => record(910000 + index)));
-    await expire(many.uploadId);
-    const cursor = (
-      await f.pool.query<{ route: number; expiresAt: string }>(
-        `SELECT route,expires_at::text AS "expiresAt" FROM library.bangumi_upload
-       WHERE account_id=$1 AND upload_id=$2`,
-        [f.owner.actor.accountId, many.uploadId],
+  const many = await preview(Array.from({ length: 100 }, (_, index) => record(910000 + index)));
+  const args = [routeOf(f.owner.actor.accountId), f.owner.actor.accountId, many.uploadId];
+  await f.pool.query(
+    "UPDATE library.bangumi_upload SET expires_at=clock_timestamp()-interval '25 hours' WHERE route=$1 AND account_id=$2 AND upload_id=$3",
+    args,
+  );
+  expect((await send('GET', `/${many.uploadId}`)).status).toBe(404);
+  expect(
+    (
+      await f.pool.query(
+        'SELECT 1 FROM library.working_bangumi WHERE route=$1 AND account_id=$2 AND upload_id=$3',
+        args,
       )
-    ).rows[0]!;
-    const page = {
-      ...cursor,
-      accountId: f.owner.actor.accountId,
-      uploadId: many.uploadId,
-      dueAt: cursor.expiresAt,
-      stage: 'source' as const,
-    };
-    const first = await purgeExpiredBangumiUploadPage({ pool: f.pool }, { ...page, page: 0 });
-    expect(first).toEqual({ removed: 99, complete: false });
-    expect(await purgeExpiredBangumiUploadPage({ pool: f.pool }, { ...page, page: 0 })).toEqual(first);
-    expect(await purgeExpiredBangumiUploadPage({ pool: f.pool }, { ...page, page: 1 })).toEqual({
-      removed: 1,
-      complete: true,
-    });
-    const recovery = await f.pool.query<{ recoveryUntil: string }>(
-      `UPDATE library.bangumi_upload SET recovery_until=clock_timestamp()-interval '1 second'
-     WHERE account_id=$1 AND upload_id=$2 RETURNING recovery_until::text AS "recoveryUntil"`,
-      [f.owner.actor.accountId, many.uploadId],
-    );
-    const finalPage = { ...page, dueAt: recovery.rows[0]!.recoveryUntil, stage: 'recovery' as const };
-    expect(await purgeExpiredBangumiUploadPage({ pool: f.pool }, { ...finalPage, page: 0 })).toEqual({
-      removed: 99,
-      complete: false,
-    });
-    expect(await purgeExpiredBangumiUploadPage({ pool: f.pool }, { ...finalPage, page: 1 })).toEqual({
-      removed: 2,
-      complete: true,
-    });
-    expect(
-      (
-        await f.pool.query('SELECT 1 FROM library.bangumi_upload WHERE account_id=$1 AND upload_id=$2', [
-          f.owner.actor.accountId,
-          many.uploadId,
-        ])
-      ).rows,
-    ).toEqual([]);
-  },
-);
+    ).rowCount,
+  ).toBe(0);
+  expect(
+    (
+      await f.pool.query(
+        "SELECT 1 FROM library.bangumi_upload_row WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND evidence<>'{}'::jsonb",
+        args,
+      )
+    ).rowCount,
+  ).toBe(100);
+});
 test.serial('score review retains source scale and native vote while requiring separate consent', async () => {
   const score = voteFixture(await voteOwner());
   {
@@ -897,7 +862,7 @@ test.serial(
   },
 );
 test.serial(
-  'source scrub retains only a started vote receipt and reconciles it with current Rating readback',
+  'expired source keeps the original vote decision and exposes only authorized Rating receipt readback',
   async () => {
     const score = voteFixture(await voteOwner());
     {
@@ -951,38 +916,20 @@ test.serial(
       expect(frozen.scorePlan).toMatchObject({ started: true, command: { receipt } });
       expect((await native.reconcilePutVote(score.owner.actor, receipt))?.vote).toMatchObject({ units: 0 });
 
-      const expired = await score.pool.query<{ route: number; expiresAt: string }>(
+      await score.pool.query(
         `UPDATE library.bangumi_upload SET expires_at=clock_timestamp()-interval '1 second'
-       WHERE route=$1 AND account_id=$2 AND upload_id=$3 RETURNING route,expires_at::text AS "expiresAt"`,
+       WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
         [routeOf(score.owner.actor.accountId), score.owner.actor.accountId, uploadId],
       );
-      const expiry = {
-        ...expired.rows[0]!,
-        accountId: score.owner.actor.accountId,
-        uploadId,
-        stage: 'source' as const,
-        dueAt: expired.rows[0]!.expiresAt,
-        page: 0,
-      };
-      expect(await purgeExpiredBangumiUploadPage({ pool: score.pool }, expiry)).toEqual({ removed: 1, complete: true });
-      const scrubbed = (
+      const retained = (
         await score.pool.query<{ evidence: string; choice: string }>(
           `SELECT evidence::text AS evidence,choice::text AS choice FROM library.bangumi_upload_row
          WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND ordinal=0`,
           [routeOf(score.owner.actor.accountId), score.owner.actor.accountId, uploadId],
         )
       ).rows[0]!;
-      expect(scrubbed.evidence).toBe('{}');
-      expect(JSON.parse(scrubbed.choice)).toEqual({
-        ordinal: 0,
-        reviewToken: reviewed.review!.token,
-        state: 'omit',
-        skip: false,
-        score: { action: 'set', units: 0, consent: true },
-        scorePlan: { receiptOnly: true, action: 'set', started: true, receipt },
-      });
-      expect(scrubbed.choice).not.toContain('commandActor');
-      expect(scrubbed.choice).not.toContain('observation');
+      expect(retained.evidence).not.toBe('{}');
+      expect(JSON.parse(retained.choice)).toEqual(frozen);
 
       const recovery = createBangumiImport({
         pool: score.pool,
@@ -1045,6 +992,15 @@ test.serial('bounds, invalid values, cancellation, deletion and terminal authori
   expect((await send('POST', `/${uploadId}:apply`, { rows: [choice(1, r)] })).status).toBe(409);
   await ok(await send('DELETE', `/${uploadId}`));
   expect((await send('GET', `/${uploadId}`)).status).toBe(404);
+  const trash = '/v1/accounts/' + f.owner.actor.accountId + '/trash';
+  const page = await ok(await f.send('owner', 'GET', trash));
+  const ticket = page.items.find((item: { kind: string }) => item.kind === 'library_import_bangumi').ticket;
+  const path = trash + '/' + ticket;
+  expect(await ok(await f.send('owner', 'GET', path))).toMatchObject({ title: 'Bangumi', text: uploadId });
+  expect((await f.send('other', 'POST', path + '/restore')).ok).toBe(false);
+  await ok(await f.send('owner', 'POST', path + '/restore'));
+  expect((await ok(await send('GET', `/${uploadId}`))).rows[1].evidence).toEqual(view.rows[1].evidence);
+  expect((await send('POST', `/${uploadId}:apply`, { rows: [choice(1, r)] })).status).toBe(409);
   const terminal = await preview([record()]);
   const t = await review(terminal.uploadId, 0);
   await f.revokeIdentity(f.owner.actor.accountId);

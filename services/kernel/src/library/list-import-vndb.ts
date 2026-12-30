@@ -1,3 +1,4 @@
+import { withdrawImport } from './trash-imports.ts';
 import { randomUUID } from 'node:crypto';
 import type { SessionComponent } from '../tokens/session.ts';
 import { readAccount } from './access-port.ts';
@@ -496,7 +497,7 @@ export function createVndbImport(config: Config) {
     await authorized(actor);
     const account = owner(actor);
     const result = await withReadTransaction(pool, (client) =>
-      client.query<Upload>('SELECT * FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3', [
+      client.query<Upload>('SELECT * FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3', [
         requireRoute(account.accountId),
         account.accountId,
         id,
@@ -514,7 +515,7 @@ export function createVndbImport(config: Config) {
     const account = owner(actor);
     const result = await withReadTransaction(pool, (client) =>
       client.query(
-        `SELECT upload_id FROM library.vndb_import
+        `SELECT upload_id FROM library.working_vndb
          WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND expires_at>clock_timestamp()`,
         [requireRoute(account.accountId), account.accountId, id],
       ),
@@ -544,7 +545,7 @@ export function createVndbImport(config: Config) {
   ) {
     const route = requireRoute(account.accountId);
     const stored = await tx.query<{ decisions: Record<string, Decision> }>(
-      'SELECT decisions FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
+      'SELECT decisions FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
       [route, account.accountId, id],
     );
     const current = stored.rows[0];
@@ -553,7 +554,7 @@ export function createVndbImport(config: Config) {
     if (Buffer.byteLength(JSON.stringify(decisions)) > VNDB_DECISIONS_BYTES)
       throw new ProblemError('content_too_large');
     const updatedRow = await tx.query(
-      'UPDATE library.vndb_import SET decisions=$4::jsonb WHERE route=$1 AND account_id=$2 AND upload_id=$3',
+      'UPDATE library.working_vndb SET decisions=$4::jsonb WHERE route=$1 AND account_id=$2 AND upload_id=$3',
       [route, account.accountId, id, JSON.stringify(decisions)],
     );
     if (updatedRow.rowCount !== 1) throw new LibraryConflictError();
@@ -687,12 +688,8 @@ export function createVndbImport(config: Config) {
     return mutation(actor, 'upload', key, { xml }, async (tx, account) => {
       const route = requireRoute(account.accountId);
       await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`library.vndb:${account.accountId}`]);
-      await tx.query(
-        'DELETE FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND expires_at<=clock_timestamp()',
-        [route, account.accountId],
-      );
       const count = await tx.query<{ count: string }>(
-        'SELECT count(*) FROM library.vndb_import WHERE route=$1 AND account_id=$2',
+        'SELECT count(*) FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND expires_at>statement_timestamp()',
         [route, account.accountId],
       );
       if (Number(count.rows[0]!.count) >= VNDB_LIMITS.uploads) throw new ProblemError('conflict');
@@ -918,7 +915,7 @@ export function createVndbImport(config: Config) {
       };
     return mutation(actor, 'review-score', key, { id, choice }, async (tx, account) => {
       const stored = await tx.query<Upload>(
-        `SELECT * FROM library.vndb_import
+        `SELECT * FROM library.working_vndb
         WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND state='active' AND expires_at>clock_timestamp() FOR UPDATE`,
         [requireRoute(account.accountId), account.accountId, id],
       );
@@ -991,7 +988,7 @@ export function createVndbImport(config: Config) {
         : undefined;
     return mutation(actor, 'review', key, { id, choice }, async (tx, account) => {
       const stored = await tx.query<Upload>(
-        `SELECT * FROM library.vndb_import
+        `SELECT * FROM library.working_vndb
         WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND state='active' AND expires_at>clock_timestamp() FOR UPDATE`,
         [requireRoute(account.accountId), account.accountId, id],
       );
@@ -1059,7 +1056,7 @@ export function createVndbImport(config: Config) {
           stored = await tx.query<{ row: VndbRow | null; decision: Decision | null; active: boolean }>(
             `SELECT rows->$4::integer AS row,decisions->$4::text AS decision,
               state='active' AND expires_at>clock_timestamp() AS active
-             FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+             FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
             [route, account.accountId, identity.uploadId, identity.ordinal],
           ),
           { row, decision, active } = stored.rows[0] ?? {};
@@ -1180,7 +1177,7 @@ export function createVndbImport(config: Config) {
       throw new ProblemError('content_too_large');
     const saved = await mutation(actor, 'consumption-dates-review', key, { id, input }, async (tx, account) => {
       const locked = await tx.query<{ row: VndbRow | null; decision: Decision | null }>(
-        `SELECT rows->$4::integer AS row,decisions->$4::text AS decision FROM library.vndb_import
+        `SELECT rows->$4::integer AS row,decisions->$4::text AS decision FROM library.working_vndb
          WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND state='active'
            AND expires_at>clock_timestamp() FOR UPDATE`,
         [requireRoute(account.accountId), account.accountId, id, input.ordinal],
@@ -1335,7 +1332,7 @@ export function createVndbImport(config: Config) {
                         }>(
                           `SELECT rows->$4::integer AS row,decisions->$4::text AS decision,
                            state='active' AND expires_at>clock_timestamp() AS active
-                         FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+                         FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
                           [requireRoute(account.accountId), account.accountId, id, item.ordinal],
                         );
                         const row = locked.rows[0]?.row,
@@ -1460,7 +1457,7 @@ export function createVndbImport(config: Config) {
           const locked = await tx.query<{ row: VndbRow; decision: Decision; active: boolean }>(
             `SELECT rows->$4::integer AS row,decisions->$5::text AS decision,
                state='active' AND expires_at>clock_timestamp() AS active
-             FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR SHARE`,
+             FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR SHARE`,
             [requireRoute(account.accountId), account.accountId, id, ordinal, String(ordinal)],
           );
           const stored = locked.rows[0],
@@ -1511,7 +1508,7 @@ export function createVndbImport(config: Config) {
       digest,
       async authorize(tx) {
         const linked = await tx.query(
-          `SELECT 1 FROM library.vndb_import u
+          `SELECT 1 FROM library.working_vndb u
            CROSS JOIN LATERAL jsonb_array_elements(COALESCE(u.decisions->$4::text->'metadata','[]'::jsonb)) m
            WHERE u.route=$1 AND u.account_id=$2 AND u.upload_id=$3
              AND u.decisions->$4::text->>'reviewId'=$6
@@ -1596,7 +1593,7 @@ export function createVndbImport(config: Config) {
     async persistReview({ actor, id, ordinal, sourceReviewToken, key }, next) {
       return mutation(actor, 'metadata-review', key, { id, ordinal, sourceReviewToken }, async (tx, a) => {
         const locked = await tx.query<Upload>(
-          `SELECT * FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3
+          `SELECT * FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3
             AND state='active' AND expires_at>clock_timestamp() FOR UPDATE`,
           [requireRoute(a.accountId), a.accountId, id],
         );
@@ -1651,7 +1648,7 @@ export function createVndbImport(config: Config) {
                AND m->>'clientId'=$6
                AND m->>'requestedBy' IS NOT DISTINCT FROM $7::text
            ) AS recovery
-           FROM library.vndb_import u
+           FROM library.working_vndb u
            WHERE u.route=$1 AND u.account_id=$2 AND u.upload_id=$3
              AND u.expires_at<=clock_timestamp()
              AND u.expires_at+interval '24 hours'>clock_timestamp()`,
@@ -1726,7 +1723,7 @@ export function createVndbImport(config: Config) {
         { id, ordinal, reviewToken, fields: proposed.fields },
         async (tx, a) => {
           const locked = await tx.query<Upload>(
-            'SELECT * FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
+            'SELECT * FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
             [requireRoute(a.accountId), a.accountId, id],
           );
           const found = locked.rows[0],
@@ -1754,7 +1751,7 @@ export function createVndbImport(config: Config) {
         { id, ordinal, reviewToken, stateDigest },
         async (tx, a) => {
           const locked = await tx.query<Upload>(
-            'SELECT * FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
+            'SELECT * FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
             [requireRoute(a.accountId), a.accountId, id],
           );
           const found = locked.rows[0],
@@ -1894,7 +1891,7 @@ export function createVndbImport(config: Config) {
           async (tx, account) => {
             const locked = await tx.query<{ decision: Decision | null; active: boolean }>(
               `SELECT decisions->$4::text AS decision,state='active' AND expires_at>clock_timestamp() AS active
-             FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+             FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
               [requireRoute(account.accountId), account.accountId, id, String(choice.ordinal)],
             );
             const currentDecision = locked.rows[0]?.decision;
@@ -2038,7 +2035,7 @@ export function createVndbImport(config: Config) {
                 async (tx, account) => {
                   const locked = await tx.query<{ decision: Decision | null; active: boolean }>(
                     `SELECT decisions->$4::text AS decision,state='active' AND expires_at>clock_timestamp() AS active
-                   FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+                   FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
                     [requireRoute(account.accountId), account.accountId, id, String(choice.ordinal)],
                   );
                   const currentDecision = locked.rows[0]?.decision;
@@ -2113,7 +2110,7 @@ export function createVndbImport(config: Config) {
       },
       async (tx, account) => {
         const locked = await tx.query<{ decision: Decision | null }>(
-          'SELECT decisions->$4::text AS decision FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
+          'SELECT decisions->$4::text AS decision FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE',
           [requireRoute(account.accountId), account.accountId, id, String(choice.ordinal)],
         );
         const currentDecision = locked.rows[0]?.decision;
@@ -2157,7 +2154,7 @@ export function createVndbImport(config: Config) {
           const result = await tx.query<{ row: VndbRow; decision: Decision; active: boolean }>(
             `SELECT rows->$4::integer AS row, decisions->$5::text AS decision,
                state='active' AND expires_at>clock_timestamp() AS active
-             FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+             FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
             [
               requireRoute(account.accountId),
               account.accountId,
@@ -2285,7 +2282,7 @@ export function createVndbImport(config: Config) {
         async (tx, account) => {
           const result = await tx.query<{ decision: Decision; active: boolean }>(
             `SELECT decisions->$4::text AS decision, state='active' AND expires_at>clock_timestamp() AS active
-           FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+           FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
             [requireRoute(account.accountId), account.accountId, id, String(choice.ordinal)],
           );
           const stored = result.rows[0];
@@ -2328,7 +2325,7 @@ export function createVndbImport(config: Config) {
       { id, choice, status },
       async (tx, account) => {
         const result = await tx.query<{ decision: Decision }>(
-          `SELECT decisions->$4::text AS decision FROM library.vndb_import
+          `SELECT decisions->$4::text AS decision FROM library.working_vndb
          WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
           [requireRoute(account.accountId), account.accountId, id, String(choice.ordinal)],
         );
@@ -2414,10 +2411,13 @@ export function createVndbImport(config: Config) {
   }
   async function remove(actor: Actor, id: string, key: string, cancel: boolean) {
     return mutation(actor, cancel ? 'cancel' : 'delete', key, { id }, async (tx, account) => {
-      const query = cancel
-        ? `UPDATE library.vndb_import SET state='cancelled' WHERE route=$1 AND account_id=$2 AND upload_id=$3`
-        : 'DELETE FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3';
-      await tx.query(query, [requireRoute(account.accountId), account.accountId, id]);
+      if (cancel) {
+        const result = await tx.query(
+          "UPDATE library.working_vndb SET state='cancelled' WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND expires_at>clock_timestamp()",
+          [requireRoute(account.accountId), account.accountId, id],
+        );
+        if (!result.rowCount) throw new LibraryNotFoundError();
+      } else await withdrawImport(tx, 'vndb', account.accountId, id);
       return { uploadId: id, state: cancel ? 'cancelled' : 'deleted' };
     });
   }
@@ -2429,7 +2429,7 @@ export function createVndbImport(config: Config) {
     const result = await withReadTransaction(pool, (client) =>
       client.query<{ row: VndbRow; decision: Decision | null; state: Upload['state']; expires_at: Date }>(
         `SELECT rows->$4::integer AS row,decisions->$5::text AS decision,state,expires_at
-         FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
+         FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
         [requireRoute(account.accountId), account.accountId, id, ordinal, String(ordinal)],
       ),
     );

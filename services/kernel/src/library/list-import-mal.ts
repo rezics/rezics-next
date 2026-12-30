@@ -1,3 +1,4 @@
+import { withdrawImport } from './trash-imports.ts';
 import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -583,7 +584,7 @@ export function createMalImport(deps: Dependencies) {
     const a = await authority(actor, deadline);
     const result = await withBoundedReadConnection(pool, deadline, (client) =>
       deadlineClient(client, deadline).query<{ document: Document }>(
-        `SELECT document FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp()`,
+        `SELECT document FROM library.working_mal WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp()`,
         [a.route, a.actor.accountId, id],
       ),
     );
@@ -609,7 +610,7 @@ export function createMalImport(deps: Dependencies) {
       { action: 'library_entry:update', kind: `library.mal.${operation}`, requestKey: key, input: { id, input } },
       async (tx) => {
         const found = await tx.query<{ document: Document }>(
-          `SELECT document FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp() FOR UPDATE`,
+          `SELECT document FROM library.working_mal WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp() FOR UPDATE`,
           [route, a.accountId, id],
         );
         const doc = found.rows[0]?.document;
@@ -624,23 +625,22 @@ export function createMalImport(deps: Dependencies) {
         )
           throw stale();
         await change(doc, tx);
-        if (operation === 'delete')
-          await tx.query(`DELETE FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND id=$3`, [
-            route,
-            a.accountId,
-            id,
-          ]);
-        else {
-          if (Buffer.byteLength(canonicalize(doc)!) > MAL_LIMITS.evidenceBytes)
-            throw new ProblemError('invalid_request', { detail: 'MAL: retained evidence exceeds 48 MiB' });
-          const saved = await tx.query(
-            `UPDATE library.list_import_mal SET document=$4
+        if (operation === 'delete') {
+          await withdrawImport(tx, 'mal', a.accountId, id);
+          return {
+            value: { id },
+            events: [{ type: 'com.rezics.library.personal-import.changed.v1', subject: a.accountId, data: {} }],
+          };
+        }
+        if (Buffer.byteLength(canonicalize(doc)!) > MAL_LIMITS.evidenceBytes)
+          throw new ProblemError('invalid_request', { detail: 'MAL: retained evidence exceeds 48 MiB' });
+        const saved = await tx.query(
+          `UPDATE library.working_mal SET document=$4
             WHERE route=$1 AND account_id=$2 AND id=$3
               AND octet_length($4::jsonb::text)<=$5`,
-            [route, a.accountId, id, canonicalize(doc), MAL_LIMITS.evidenceBytes],
-          );
-          if (saved.rowCount !== 1) throw new ProblemError('invalid_request');
-        }
+          [route, a.accountId, id, canonicalize(doc), MAL_LIMITS.evidenceBytes],
+        );
+        if (saved.rowCount !== 1) throw new ProblemError('invalid_request');
         return noEffect({ id }); // Receipts contain no source text or review payload.
       },
     );
@@ -656,16 +656,12 @@ export function createMalImport(deps: Dependencies) {
       { action: 'library_entry:update', kind: 'library.mal.preview', requestKey: key, input: { digest: hash(xml) } },
       async (tx) => {
         await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`library.mal:${a.accountId}`]);
-        await tx.query(
-          `DELETE FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND expires_at<=clock_timestamp()`,
-          [route, a.accountId],
-        );
         const count = await tx.query<{ n: string }>(
-          `SELECT count(*) AS n FROM library.list_import_mal WHERE route=$1 AND account_id=$2`,
+          `SELECT count(*) AS n FROM library.working_mal WHERE route=$1 AND account_id=$2 AND expires_at>statement_timestamp()`,
           [route, a.accountId],
         );
         if (Number(count.rows[0]!.n) >= MAL_LIMITS.uploads)
-          throw new ProblemError('conflict', { detail: 'Delete a retained MAL upload before uploading another' });
+          throw new ProblemError('conflict', { detail: 'Move an active MAL upload to Trash before uploading another' });
         const doc: Document = {
           xml,
           rows,
@@ -873,7 +869,7 @@ export function createMalImport(deps: Dependencies) {
           const route = routeOf(actor.accountId);
           if (route === null) throw new LibraryConflictError();
           const found = await tx.query<{ document: Document }>(
-            `SELECT document FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp() FOR UPDATE`,
+            `SELECT document FROM library.working_mal WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp() FOR UPDATE`,
             [route, actor.accountId, id],
           );
           const intent = found.rows[0]?.document.intents[row];
@@ -1905,7 +1901,7 @@ export function createMalImport(deps: Dependencies) {
             },
             assert: async (tx) => {
               const found = await tx.query<{ document: Document }>(
-                `SELECT document FROM library.list_import_mal
+                `SELECT document FROM library.working_mal
                  WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp() FOR UPDATE`,
                 [routeOf(accountId), accountId, id],
               );
@@ -2153,7 +2149,7 @@ export function createMalImport(deps: Dependencies) {
             const account = owner(actor),
               route = routeOf(account.accountId)!;
             const locked = await deadlineClient(tx, deadline).query<{ document: Document }>(
-              `SELECT document FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND id=$3
+              `SELECT document FROM library.working_mal WHERE route=$1 AND account_id=$2 AND id=$3
                AND expires_at>clock_timestamp() FOR SHARE`,
               [route, account.accountId, id],
             );

@@ -1,3 +1,4 @@
+import { withdrawImport } from './trash-imports.ts';
 import { requireEntryReviewer } from './entry-review-admission.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -491,7 +492,7 @@ export function createAniListImport(deps: Dependencies) {
     return snapshot(actor, deadline, async (client, account) => {
       const row = (
         await client.query<{ payload: T }>(
-          'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
+          'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
           [requireRoute(account.accountId), account.accountId, id, ordinal],
         )
       ).rows[0];
@@ -602,7 +603,7 @@ export function createAniListImport(deps: Dependencies) {
         if (kind === 'start' || kind === 'score-start' || kind === 'metadata-confirm' || kind === 'metadata-progress') {
           const header = (
             await tx.query<{ payload: Header }>(
-              'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
+              'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
               [route, account.accountId, id],
             )
           ).rows[0];
@@ -612,14 +613,14 @@ export function createAniListImport(deps: Dependencies) {
         }
         const row = (
           await tx.query<{ payload: Stored }>(
-            'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR UPDATE',
+            'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR UPDATE',
             [route, account.accountId, id, ordinal],
           )
         ).rows[0];
         if (!row) throw new LibraryNotFoundError();
         const next = change(row.payload, { cancelled });
         await tx.query(
-          'UPDATE library.list_import_anilist SET payload=$5 WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
+          'UPDATE library.working_anilist SET payload=$5 WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
           [route, account.accountId, id, ordinal, JSON.stringify(next)],
         );
         return {
@@ -659,13 +660,13 @@ export function createAniListImport(deps: Dependencies) {
           const route = requireRoute(actor.accountId);
           const header = (
             await tx.query<{ payload: Header }>(
-              'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
+              'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
               [route, actor.accountId, id],
             )
           ).rows[0];
           const row = (
             await tx.query<{ payload: Stored }>(
-              'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR UPDATE',
+              'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR UPDATE',
               [route, actor.accountId, id, ordinal],
             )
           ).rows[0];
@@ -726,7 +727,7 @@ export function createAniListImport(deps: Dependencies) {
         ]);
         const count = (
           await tx.query(
-            'SELECT count(*)::int AS n FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND ordinal=-1',
+            'SELECT count(*)::int AS n FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND ordinal=-1',
             [route, account.accountId],
           )
         ).rows[0].n;
@@ -764,7 +765,7 @@ export function createAniListImport(deps: Dependencies) {
       async (client, account) =>
         (
           await client.query<{ ordinal: number; payload: Stored }>(
-            'SELECT ordinal,payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal>$4 ORDER BY ordinal LIMIT 20',
+            'SELECT ordinal,payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal>$4 ORDER BY ordinal LIMIT 20',
             [requireRoute(account.accountId), account.accountId, id, after],
           )
         ).rows,
@@ -1170,13 +1171,13 @@ export function createAniListImport(deps: Dependencies) {
             args = [route, account.accountId, id];
           const header = (
             await tx.query<{ payload: Header }>(
-              'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
+              'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
               args,
             )
           ).rows[0]?.payload;
           const current = (
               await tx.query<{ payload: Stored }>(
-                'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR SHARE',
+                'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR SHARE',
                 [...args, ordinal],
               )
             ).rows[0]?.payload,
@@ -1561,13 +1562,13 @@ export function createAniListImport(deps: Dependencies) {
           route = requireRoute(account.accountId),
           header = (
             await tx.query<{ payload: Header }>(
-              'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1',
+              'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1',
               [route, account.accountId, identity.importId],
             )
           ).rows[0]?.payload,
           current = (
             await tx.query<{ payload: Stored }>(
-              'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
+              'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
               [route, account.accountId, identity.importId, identity.ordinal],
             )
           ).rows[0]?.payload;
@@ -1875,19 +1876,14 @@ export function createAniListImport(deps: Dependencies) {
       { action: 'library_entry:update', kind: 'library.anilist.cancel', requestKey: key, input: { id, remove } },
       async (tx) => {
         const exists = await tx.query(
-          'SELECT 1 FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR UPDATE',
+          'SELECT 1 FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR UPDATE',
           [route, account.accountId, id],
         );
         if (!exists.rowCount) throw new LibraryNotFoundError();
-        if (remove)
-          await tx.query('DELETE FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3', [
-            route,
-            account.accountId,
-            id,
-          ]);
+        if (remove) await withdrawImport(tx, 'anilist', account.accountId, id);
         else
           await tx.query(
-            "UPDATE library.list_import_anilist SET payload=jsonb_set(payload,'{cancelled}','true') WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1",
+            "UPDATE library.working_anilist SET payload=jsonb_set(payload,'{cancelled}','true') WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1",
             [route, account.accountId, id],
           );
         return {

@@ -371,3 +371,17 @@ The installed Community target variants use the same closed entry shape as the p
 - [`test/content/growth-report-candidate-queues.test.ts`](../../test/content/growth-report-candidate-queues.test.ts) grows unrelated candidates and retained history
   independently at 32, 256 and 2,048. It checks first, deep, resolved, sparse and terminal pages, initial
   denial and loss of authority before the response.
+
+## Restricted originals
+
+The ordinary case, reporter receipt, appeal, search and public reads continue to withhold restricted or
+withdrawn text. `POST /v1/reports/{id}:inspectRestricted` accepts only `{}`. A direct human staff account
+needs current permission to inspect that report and Global `moderation:inspect_restricted` authority.
+The case must already identify an exact reported Post, thread opening or manuscript revision. The server
+validates the binding and a current hold or withdrawal. Missing, disposed or unbound sources stay hidden.
+It never substitutes the current head, an unpublished edit or a caller-supplied target.
+
+Each explicit inspection commits an actor-attributed `com.rezics.content.report.restricted-inspected.v1`
+event with the report and revision IDs. No response receipt or event stores the original text. The server
+revalidates case access after the audit commit before returning private, uncached plain text. The workbench
+keeps it in the active visit until closed. Inspection grants no restoration, moderation or takedown rights.

@@ -101,7 +101,7 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
           const item = await getCustody(tx, id, true);
           if (item.owner_id !== account || item.route !== owner.route) throw new Error('Video owner changed');
           reserved ||= item.reserved_parts > 0;
-          await retireVideo(tx, item, 'erased', at, true);
+          await retireVideo(tx, item, at);
           const linked = await query(tx)(wait, { ...owner, id });
           if (linked.rowCount !== 1) throw new Error('Video erasure lost its storage obligation');
         }

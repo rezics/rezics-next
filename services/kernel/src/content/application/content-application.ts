@@ -10,7 +10,7 @@ import { createWorkBudgets } from './work.ts';
 /** Use cases over Content-owned ports. Downstream implementations are never imported here. */
 export function createContentApplication(ports: ContentApplicationPorts): ContentApplication {
   const documents = createDocumentReads(ports, ports.ambient);
-  const authoredFields = createAuthoredFields(ports, ports.ambient);
+  const authoredFields = createAuthoredFields(ports.ambient);
   const ranking = createRanking(ports, ports.ambient);
   const cursors = createBoardCursors();
   const work = createWorkBudgets(ports.ambient);
@@ -26,7 +26,6 @@ export function createContentApplication(ports: ContentApplicationPorts): Conten
     refreshRanks: (pool, partitions) => ranking.refresh(pool, partitions),
     admitAuthoredField: (input) => authoredFields.admit(input),
     nextAuthoredFieldId: () => authoredFields.nextId(),
-    eraseAuthoredField: (id, deadline) => authoredFields.erase(id, deadline),
     normalizeBoardQuery: (query) => cursors.normalizeQuery(query),
     workerStepDeadline: () => work.step(),
     workerLongStepDeadline: () => work.longStep(),

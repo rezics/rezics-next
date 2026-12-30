@@ -56,11 +56,10 @@ export async function eraseAccountUploadItem(
       async (tx) => {
         const source = await readMedia.run(tx, { route: sourceRoute, id });
         if (!source || source.uploader_id !== accountId) return noEffect('absent');
-        if (source.erased) return noEffect('erased');
+        if (source.erased && !source.trashed) return noEffect('erased');
         if (source.collection_pending) return noEffect('pending');
         if (source.wiki_adopted) {
-          if (!source.wiki_credit_erased)
-            await eraseCredit.run(tx, { route: sourceRoute, id, account_id: accountId });
+          if (!source.wiki_credit_erased) await eraseCredit.run(tx, { route: sourceRoute, id, account_id: accountId });
           return noEffect('retained');
         }
         if (

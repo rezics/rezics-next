@@ -109,7 +109,7 @@ test('hosted authoring receipts replay after source erasure without probes or ne
       crypto.randomUUID(),
     );
     expect(later.status, JSON.stringify(later.value)).toBe(200);
-    await f.native.command(`/v1/posts/${target.postId}:erase`, { reason: 'Erase hosted chapter source' }, 200);
+    await f.native.command(`/v1/posts/${target.postId}`, undefined, 204, 'DELETE');
 
     const sourceIds = new Set([target.postId, target.revisionId, revisedTarget.revisionId]);
     const sourceProbes = (records: readonly SqlExecution[]) => {

@@ -197,10 +197,7 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetche
           });
           const { snapshots } = await listPrivateFiles(client, account, access.signal);
           const expected = privateSaveKind(game);
-          if (
-            !expected ||
-            !snapshots.some((item) => item.profileId === id && item.kind === expected && item.state !== 'deleting')
-          )
+          if (!expected || !snapshots.some((item) => item.profileId === id && item.kind === expected))
             throw new ReviewError('Choose an available backup for this game type.');
           warnings.push(
             'This will recreate the profile for the selected backup and link this installation. Check the edition before restoring any saves.',

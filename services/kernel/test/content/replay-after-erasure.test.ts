@@ -226,7 +226,7 @@ describe('replay after the author erases the thread', () => {
     const editedRevisionId = revisedPayload.post.revisionId;
     expect(editedRevisionId).not.toBe(replyRevisionId);
 
-    const erased = await call('POST', `/v1/threads/${threadId}:erase`, { authorId: actor.accountId }, randomUUID());
+    const erased = await call('POST', `/v1/threads/${threadId}:trash`, { authorId: actor.accountId }, randomUUID());
     expect(erased.status).toBe(202);
     const operation = (await erased.json()) as { name: string; done: boolean };
     expect(operation.done).toBe(false);
@@ -246,9 +246,9 @@ describe('replay after the author erases the thread', () => {
       { workflowName: CONTENT_WORKFLOWS.authorErase, queueName: CONTENT_QUEUES.authorErase, workflowID: workflowId! },
       operationId,
     );
-    const outcome = (await handle.getResult()) as { processedPosts: number; erasedRevisions: number };
+    const outcome = (await handle.getResult()) as { processedPosts: number; movedPosts: number };
     expect(outcome.processedPosts).toBe(2);
-    expect(outcome.erasedRevisions).toBe(3);
+    expect(outcome.movedPosts).toBe(3);
     const stored = await fixture.reader.query<{ body: Buffer | null; availability: string }>(
       'SELECT body, availability FROM content.revision WHERE thread_id = $1',
       [threadId],

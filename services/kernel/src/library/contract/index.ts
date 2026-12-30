@@ -184,7 +184,6 @@ export type {
 
 export type {
   CollectionCleanupPage,
-  CollectionDeletionKey,
   CollectionRetirementEpisode,
   CollectionRetentionNativeCapability,
 } from './collection-mutation.ts';

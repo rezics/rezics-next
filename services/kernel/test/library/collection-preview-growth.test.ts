@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { observeRetentionQueries } from './entry-retention-worker-runtime.ts';
+import { observeRetentionQueries } from './support/native-query-observer.ts';
 import {
   createCollectionPreviewFixture,
   expectReadyPreview,

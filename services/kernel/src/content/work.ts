@@ -12,7 +12,6 @@ import { Value } from 'typebox/value';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { WORK_APPLICATION } from '../work/client.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
-import { purgeDeletedPostPage } from './deleted-post-purge.ts';
 import {
   readDueContentRetention,
   type RetentionFamily,
@@ -54,7 +53,6 @@ import { createUrlImportEffect } from './relays.ts';
 import { createSubjectThreadEffect } from './subject-thread-index.ts';
 import { createManuscriptDiscoveryEffect } from './manuscript-discovery-index.ts';
 import { createHostedCatalogueSubjectEffect } from './hosted-catalogue-subject-index.ts';
-import { createManuscriptErasureEffect } from './manuscript-protection-erasure.ts';
 import { processSubjectReactionMergePage, runSubjectReactionMerge } from './subject-reaction-merge.ts';
 import { deleteExpiredNoticesPage, NOTICE_PAGE_SIZE, NOTICE_RETENTION_MS } from './notices.ts';
 import {
@@ -325,7 +323,6 @@ async function registerWork(
           currentTime: context.clock,
           durableStep,
           retry,
-          erasureJob: createErasureJob(context.pool, storage),
           checkpoint: {
             write: (_id, progress) => DBOS.setEvent(CONTENT_OPERATION_PROGRESS, progress),
           },
@@ -379,10 +376,6 @@ async function registerWork(
     async (passId: string, cutoff: string) => advanceHostedPublicationRetention(context.pool, passId, new Date(cutoff)),
     { name: 'content.hosted-publication-retention.page', ...retry },
   );
-  const purgeDeleted = DBOS.registerStep(async (_name: string, action: () => Promise<unknown>) => action(), {
-    name: 'content.deletedPostPurge.step',
-    ...retry,
-  });
   const dueContent = DBOS.registerStep(
     async (family: RetentionFamily, cutoff: string | null, frontier: RetentionFrontier) =>
       readDueContentRetention(context.pool, family, cutoff ?? context.clock().toISOString(), frontier),
@@ -415,24 +408,6 @@ async function registerWork(
     async (partition: number, selected?: { routes: number[]; media: boolean; cutoff: string }) => {
       if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
         throw new RangeError('Invalid collection partition');
-      const routes = selected?.routes ?? Array.from({ length: 16 }, (_, offset) => partition * 16 + offset);
-      for (const route of routes) {
-        if (partitionOf(route) !== partition) throw new RangeError('Invalid post purge route');
-        while (
-          (
-            await purgeDeletedPostPage(
-              context.pool,
-              route,
-              selected ? new Date(selected.cutoff) : context.clock(),
-              () => now() + 120_000,
-              <T>(name: string, action: () => Promise<T>) => purgeDeleted(name, action) as Promise<T>,
-              createErasureJob(context.pool, storage),
-            )
-          ).postIds.length === 100
-        ) {
-          /* Completed posts leave the index before the next bounded durable step. */
-        }
-      }
       if (selected && !selected.media) return;
       // Each bounded batch is its own durable step, so recovery replays progress.
       while (!(await collect(partition)).complete) {
@@ -725,6 +700,7 @@ async function registerWork(
         if (event.type !== erasedPostEvent || !Value.Check(CONTENT_EVENTS()[erasedPostEvent], event.data))
           throw new TypeError('Invalid erased post event');
         const data = event.data as { postId: string; accountErasure?: true };
+        if (data.accountErasure !== true) return;
         await context.client.enqueue(
           {
             applicationName: WORK_APPLICATION,
@@ -746,7 +722,6 @@ async function registerWork(
     createSubjectThreadEffect(context.pool),
     createHostedCatalogueSubjectEffect(context.pool),
     createManuscriptDiscoveryEffect(context.pool),
-    createManuscriptErasureEffect(context.pool),
     createAuthorItemEffect(context.pool),
     createReportLocatorEffect(context.pool),
     createCommunityPollBallotLocatorEffect(context.pool),

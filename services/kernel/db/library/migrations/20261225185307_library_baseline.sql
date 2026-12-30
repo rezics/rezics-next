@@ -2626,12 +2626,12 @@ BEGIN
 END; $$;
 
 CREATE TABLE library.bangumi_upload (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     upload_id uuid NOT NULL,
     cancelled boolean DEFAULT false NOT NULL,
     expires_at timestamp with time zone DEFAULT (clock_timestamp() + '7 days'::interval) NOT NULL,
-    recovery_until timestamp with time zone,
     CONSTRAINT bangumi_upload_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT bangumi_upload_pkey PRIMARY KEY (route, account_id, upload_id)
 );
@@ -3812,7 +3812,7 @@ CREATE TABLE library.copy_archive_upload (
     holding_count integer NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     cancelled boolean DEFAULT false NOT NULL,
-    removing boolean DEFAULT false NOT NULL,
+    deleted_at timestamp with time zone,
     progress_count integer DEFAULT 0 NOT NULL,
     review_count integer DEFAULT 0 NOT NULL,
     review_bytes integer DEFAULT 0 NOT NULL,
@@ -3823,8 +3823,7 @@ CREATE TABLE library.copy_archive_upload (
     CONSTRAINT copy_archive_upload_review_bytes_check CHECK ((review_bytes BETWEEN 0 AND 33554432)),
     CONSTRAINT copy_archive_upload_review_count_check CHECK ((review_count BETWEEN 0 AND 4096)),
     CONSTRAINT copy_archive_upload_route_check CHECK ((route BETWEEN 0 AND 65535)),
-    CONSTRAINT copy_archive_upload_pkey PRIMARY KEY (route, account_id),
-    CONSTRAINT copy_archive_upload_route_account_id_upload_id_key UNIQUE (route, account_id, upload_id)
+    CONSTRAINT copy_archive_upload_pkey PRIMARY KEY (route, account_id, upload_id)
 );
 
 CREATE TABLE library.copy_loan (
@@ -5172,6 +5171,7 @@ CREATE TABLE library.library_archive_merge_upload (
     created_at timestamp with time zone NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     cancelled_at timestamp with time zone,
+    deleted_at timestamp with time zone,
     CONSTRAINT library_archive_merge_upload_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT library_archive_merge_upload_coverage_check CHECK ((octet_length((coverage)::text) <= 8192)),
     CONSTRAINT library_archive_merge_upload_id_route_check CHECK ((route = ((get_byte(uuid_send(upload_id), 10) * 256) + get_byte(uuid_send(upload_id), 11)))),
@@ -5179,8 +5179,7 @@ CREATE TABLE library.library_archive_merge_upload (
     CONSTRAINT library_archive_merge_upload_record_bytes_check CHECK ((record_bytes BETWEEN 0 AND 33554432)),
     CONSTRAINT library_archive_merge_upload_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT library_archive_merge_upload_row_count_check CHECK ((row_count BETWEEN 0 AND 100000)),
-    CONSTRAINT library_archive_merge_upload_pkey PRIMARY KEY (route, account_id),
-    CONSTRAINT library_archive_merge_upload_route_account_id_upload_id_key UNIQUE (route, account_id, upload_id)
+    CONSTRAINT library_archive_merge_upload_pkey PRIMARY KEY (route, account_id, upload_id)
 );
 
 CREATE TABLE library.library_export (
@@ -5199,6 +5198,7 @@ CREATE TABLE library.library_export (
 );
 
 CREATE TABLE library.list_import_anilist (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     import_id uuid NOT NULL,
@@ -5233,6 +5233,7 @@ END) STORED,
 );
 
 CREATE TABLE library.list_import_mal (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     id uuid NOT NULL,
@@ -6149,13 +6150,17 @@ CREATE TABLE library.resource_head (
     PRIMARY KEY (route, account_id)
 );
 
--- A portable UUID is independent of its owner's home. A retired UUID never becomes live again.
+-- A reserved portable UUID can be restored only with its own retained draft.
 CREATE TABLE library.resource (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     resource_id uuid NOT NULL,
     revision bigint NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
     draft jsonb CHECK (jsonb_typeof(draft) = 'object'),
+    retained_draft jsonb CHECK (jsonb_typeof(retained_draft) = 'object'),
+    deletion_id uuid,
+    CHECK ((draft IS NULL) = (deletion_id IS NOT NULL)),
+    CHECK ((draft IS NULL) = (retained_draft IS NOT NULL)),
     FOREIGN KEY (route, account_id) REFERENCES library.resource_head (route, account_id),
     PRIMARY KEY (route, account_id, resource_id)
 );
@@ -6575,6 +6580,7 @@ CREATE TABLE library.test_workspace_curator (
 );
 
 CREATE TABLE library.test_workspace_record (
+    deletion_id uuid,
     owner_id uuid NOT NULL,
     entry_id uuid NOT NULL,
     revision integer DEFAULT 1 NOT NULL,
@@ -6688,6 +6694,7 @@ CREATE TABLE library.type_preparation_slot (
 COMMENT ON TABLE library.type_preparation_slot IS 'Active owner binding slot. Digest hits require exact full binding, principal and native input comparison; collisions never alias. Equal live work converges. Only an admitted producer under current account/gate locks may replace cancelled/missing generations with a fresh UUID; source/owner epoch changes binding. Old receipts cannot trap replacement; purged owners cannot recreate slots. PKs support bounded owner enumeration: retirement/purge removes slots, progress, then headers/reservations and retains a minimal terminal fence. No automatic TTL or cascade.';
 
 CREATE TABLE library.vndb_import (
+    deletion_id uuid,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     upload_id uuid NOT NULL,
@@ -6790,9 +6797,7 @@ ALTER TABLE library.type_preparation_progress
     ADD CONSTRAINT type_preparation_progress_receipt_check CHECK ((((last_receipt IS NULL) AND (last_transaction_id IS NULL)) OR ((last_receipt IS NOT NULL) AND (jsonb_typeof(last_receipt) = 'object'::text) AND (last_transaction_id IS NOT NULL)))) NOT VALID;
 
 -- Indexes
-CREATE INDEX bangumi_upload_expiry ON library.bangumi_upload (expires_at, route, account_id, upload_id) WHERE (recovery_until IS NULL);
 
-CREATE INDEX bangumi_upload_recovery_expiry ON library.bangumi_upload (recovery_until, route, account_id, upload_id) WHERE (recovery_until IS NOT NULL);
 
 CREATE INDEX builtin_state_reference_source_support ON library.builtin_state_reference_source (route, collection_id, subject_id);
 
@@ -6828,7 +6833,8 @@ CREATE INDEX collection_archive_recovery_collection_page ON library.collection_a
 
 CREATE INDEX collection_archive_recovery_occurrence_page ON library.collection_archive_recovery_record (route, account_id, upload_id, collection_id, order_key COLLATE "C", source_id) WHERE (record_kind = 'occurrence'::text);
 
-CREATE INDEX collection_archive_recovery_owner_expiry ON library.collection_archive_recovery (route, account_id, expires_at, upload_id);
+CREATE INDEX collection_archive_recovery_owner_expiry ON library.collection_archive_recovery (route, account_id, expires_at, upload_id)
+  WHERE state <> 'expired';
 
 CREATE INDEX collection_archive_recovery_selected ON library.collection_archive_recovery_record (route, account_id, upload_id, review_id, source_id) WHERE ((record_kind = 'occurrence'::text) AND selected);
 
@@ -6951,7 +6957,8 @@ CREATE INDEX copy_archive_row_session_page ON library.copy_archive_row (route, a
 
 CREATE INDEX copy_archive_row_unit_lookup ON library.copy_archive_row (route, account_id, upload_id, source_session_id, source_unit_id) WHERE (section = 'units'::text);
 
-CREATE INDEX copy_archive_upload_expiry ON library.copy_archive_upload (expires_at, route, account_id);
+CREATE UNIQUE INDEX copy_archive_upload_active ON library.copy_archive_upload (route, account_id)
+  WHERE deleted_at IS NULL;
 
 CREATE INDEX copy_live_created ON library.copy (route, account_id, created_at, copy_id) WHERE (deletion_id IS NULL);
 
@@ -7136,9 +7143,11 @@ CREATE INDEX label_consolidation_owner_expiry ON library.label_consolidation (ro
 
 CREATE INDEX library_archive_merge_item_source_label ON library.library_archive_merge_item (route, account_id, upload_id, source_label_id) WHERE (section = 'labels'::text);
 
-CREATE INDEX library_archive_merge_upload_expiry ON library.library_archive_merge_upload (expires_at, route, account_id);
+CREATE UNIQUE INDEX library_archive_merge_upload_active ON library.library_archive_merge_upload (route, account_id)
+  WHERE deleted_at IS NULL;
 
-CREATE INDEX library_export_anilist_header ON library.list_import_anilist (route, account_id, import_id) WHERE (ordinal = '-1'::integer);
+CREATE INDEX library_export_anilist_header ON library.list_import_anilist (route, account_id, import_id)
+  WHERE ordinal=-1 AND deletion_id IS NULL;
 
 CREATE INDEX library_export_annotation_seek ON library.entry_personal_fact (route, account_id, subject_id) WHERE (annotation_revision > 0);
 
@@ -7146,11 +7155,11 @@ CREATE INDEX library_export_copy_seek ON library.copy (route, account_id, copy_i
 
 CREATE INDEX library_export_journal_seek ON library.progress_session (route, account_id, session_id) WHERE ((state <> 'retired'::text) AND (journal_revision > 0));
 
-CREATE INDEX library_export_mal_expiry ON library.list_import_mal (route, account_id, expires_at);
+CREATE INDEX library_export_mal_expiry ON library.list_import_mal (route, account_id, expires_at) WHERE deletion_id IS NULL;
 
 CREATE INDEX library_export_unit_seek ON library.progress_unit (route, session_id, unit_id COLLATE "C");
 
-CREATE INDEX library_export_vndb_expiry ON library.vndb_import (route, account_id, expires_at);
+CREATE INDEX library_export_vndb_expiry ON library.vndb_import (route, account_id, expires_at) WHERE deletion_id IS NULL;
 
 CREATE INDEX list_import_mal_expiry ON library.list_import_mal (expires_at);
 
@@ -8233,6 +8242,114 @@ CREATE TRIGGER shelf_score_vote_sync AFTER INSERT OR DELETE OR UPDATE ON rating.
 
 CREATE TRIGGER follow_count_new_subject AFTER INSERT ON semantic.subject
     FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();
+
+-- All interactive reads, approvals, label operations and exports share these source predicates.
+-- Only the account eraser traverses withdrawn imports directly. A receipt can be reconciled for
+-- one day after source expiry without granting fresh access to the original document.
+CREATE VIEW library.working_bangumi AS
+  SELECT u.*, u.expires_at + interval '24 hours' AS recovery_until
+  FROM library.bangumi_upload u
+  WHERE u.deletion_id IS NULL AND u.expires_at + interval '24 hours' > clock_timestamp();
+
+CREATE VIEW library.working_mal AS
+  SELECT * FROM library.list_import_mal WHERE deletion_id IS NULL AND expires_at>clock_timestamp();
+
+CREATE VIEW library.working_vndb AS
+  SELECT * FROM library.vndb_import WHERE deletion_id IS NULL
+    AND expires_at + interval '24 hours' > clock_timestamp();
+
+CREATE VIEW library.working_anilist AS
+  SELECT a.* FROM library.list_import_anilist a
+  WHERE a.deletion_id IS NULL AND (a.ordinal=-1 OR EXISTS (
+    SELECT 1 FROM library.list_import_anilist h
+    WHERE h.route=a.route AND h.account_id=a.account_id AND h.import_id=a.import_id
+      AND h.ordinal=-1 AND h.deletion_id IS NULL
+  ));
+
+CREATE INDEX bangumi_upload_owner_active ON library.bangumi_upload(route,account_id,expires_at)
+  WHERE deletion_id IS NULL;
+
+-- Immutable copies of small private records whose live keys can be reused.
+-- A new live record never replaces an earlier withdrawal.
+CREATE TABLE library.private_withdrawal (
+    route integer NOT NULL CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
+    account_id uuid NOT NULL,
+    deletion_id uuid NOT NULL,
+    payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object'),
+    PRIMARY KEY (route, account_id, deletion_id)
+);
+
+-- A withdrawal and its owner ticket commit together, including set-based bulk writes.
+-- Local deletion timestamps are immutable evidence. Only the ticket controls self service.
+CREATE FUNCTION library.record_withdrawal() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  curator uuid;
+BEGIN
+  CASE TG_TABLE_NAME
+    WHEN 'progress_change' THEN
+      SELECT account_id INTO STRICT curator FROM library.progress_session
+       WHERE route=NEW.route AND session_id=NEW.session_id AND revision=NEW.change_no
+         AND transaction_id=NEW.transaction_id AND state='retired';
+      PERFORM core.register_trash(NEW.route, curator, 'library_session', NEW.session_id::text,
+                                  NULL, NEW.recorded_at, NEW.transaction_id);
+    WHEN 'entry_deleted' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_entry', NEW.subject_id::text,
+                                  NULL, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'copy' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_copy', NEW.copy_id::text,
+                                  NEW.subject_id::text, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'personal_label' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_label', NEW.label_id::text,
+                                  NULL, NEW.deleted_at, NEW.transaction_id);
+    WHEN 'published_log' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_published_log', NEW.log_id::text,
+                                  NEW.subject_id::text, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'collection' THEN
+      PERFORM core.register_trash(NEW.route, NEW.curator_account_id, 'library_collection', NEW.collection_id::text,
+                                  NULL, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'collection_member' THEN
+      SELECT curator_account_id INTO STRICT curator FROM library.collection
+       WHERE route=NEW.route AND collection_id=NEW.collection_id;
+      PERFORM core.register_trash(NEW.route, curator, 'library_collection_member', NEW.member_id::text,
+                                  NEW.collection_id::text, NEW.deleted_at, NEW.deletion_id);
+  END CASE;
+  RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER withdraw_session AFTER INSERT ON library.progress_change
+  FOR EACH ROW WHEN (NEW.intent->>'lifecycle'='retire')
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_entry AFTER INSERT ON library.entry_deleted
+  FOR EACH ROW EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_copy AFTER UPDATE OF deleted_at ON library.copy
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_collection AFTER UPDATE OF deleted_at ON library.collection
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_collection_member AFTER UPDATE OF deleted_at ON library.collection_member
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_personal_label AFTER UPDATE OF deleted_at ON library.personal_label
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_published_log AFTER UPDATE OF deleted_at ON library.published_log
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE FUNCTION library.trash_deadline(p_route integer, p_owner uuid, p_kind text, p_id uuid, p_episode uuid)
+RETURNS timestamptz LANGUAGE sql STABLE AS $$
+  SELECT restore_until FROM core.trash_item
+   WHERE route=p_route AND owner_id=p_owner AND kind=p_kind AND resource_id=p_id::text
+     AND deletion_id=p_episode AND cleared_at IS NULL
+$$;
 
 -- migrate:down
 DO $$ BEGIN

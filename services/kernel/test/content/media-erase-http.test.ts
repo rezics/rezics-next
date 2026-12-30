@@ -103,8 +103,8 @@ test.serial('media owner erases through the mounted kernel with current account 
   const operation = system.kernel.routes.find(
     (candidate) => candidate.method === 'DELETE' && candidate.path === '/v1/media/:id',
   );
-  expect(operation?.hooks.detail?.operationId).toBe('media.erase');
-  expect(operation?.hooks.detail?.['x-action']).toBe('media:erase');
+  expect(operation?.hooks.detail?.operationId).toBe('media.delete');
+  expect(operation?.hooks.detail?.['x-action']).toBe('media:delete');
   expect(operation?.hooks.detail?.['x-exposure']).toBe('public');
 
   const beforeOther = await mediaSnapshot(ownerMedia.id);
@@ -137,17 +137,6 @@ test.serial('media owner erases through the mounted kernel with current account 
   const beforeSuspended = await mediaSnapshot(otherMedia.id);
   expect((await call('DELETE', `/v1/media/${otherMedia.id}`, other, undefined, crypto.randomUUID())).status).toBe(401);
   expect(await mediaSnapshot(otherMedia.id)).toEqual(beforeSuspended);
-
-  const pendingMedia = await upload(owner, threadId);
-  await system.database.pool.query('UPDATE content.media SET collection_pending=true WHERE route=$1 AND media_id=$2', [
-    routeOf(pendingMedia.id),
-    pendingMedia.id,
-  ]);
-  const beforePending = await mediaSnapshot(pendingMedia.id);
-  expect((await call('DELETE', `/v1/media/${pendingMedia.id}`, owner, undefined, crypto.randomUUID())).status).toBe(
-    403,
-  );
-  expect(await mediaSnapshot(pendingMedia.id)).toEqual(beforePending);
 
   const key = crypto.randomUUID();
   const erased = await call('DELETE', `/v1/media/${ownerMedia.id}`, owner, undefined, key);

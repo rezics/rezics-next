@@ -10,7 +10,9 @@ Choose one or more moods and areas of focus, and at most one pace, difficulty an
 for stopping. Leave any question unanswered. An unanswered warning field means unknown.
 Choose **I noticed no warnings** deliberately, or choose an intensity for each warning.
 Clearing the last intensity returns the question to unanswered. At least one answer is
-needed to save. **Remove feedback** asks for confirmation and removes the whole record.
+needed to save. **Remove feedback** asks for confirmation and moves the whole answer to [Trash](lifecycle.md).
+Its contribution leaves shared counts immediately. Restoring an answer requires an
+available slot and starts it privately. Sharing and creator credit need fresh consent.
 
 ## Privacy and public evidence
 

@@ -308,6 +308,15 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
   measured step using the actual erasure participant's page method. Connected outcomes exhaust cleanup and replay
   prior publication after removal.
 
+## Remove or restore a personal discussion item
+
+Clearing a saved position, unread marker or named Realm list withdraws the current row into
+[account Trash](../../../../docs/capabilities/accounts/deletion.md). An active-only index frees
+the slot immediately. Clear and deadline expiry keep the private inputs. Reuse the original save
+authority on restore, including current post or Realm checks. A replacement in that slot blocks
+restoration. Never disclose stored targets through Trash preview. Account cleanup drains up to 50
+exact row identities per transaction, including inactive versions.
+
 ## Private discussion positions
 
 `PUT /v1/threads/{id}/reading-position` saves one explicit post for the acting account, or clears it with
@@ -326,8 +335,8 @@ Omit the cursor on the first request. Continue with `next` until null, including
 The encrypted cursor binds the account, client, delegation, authentication epoch, home partition epoch and page
 size. Invalid, expired or mismatched cursors return 400 `invalid_cursor`. The page exposes no total or timestamps.
 
-The account range seeks strictly after the last examined thread in the existing `(route, account_id, thread_id)`
-primary key. Selection and final confirmation each read at most eight rows and one lookahead. Two native header
+The account range seeks strictly after the last examined thread in the active `(route, account_id, thread_id)`
+index. Selection and final confirmation each read at most eight rows and one lookahead. Two native header
 rounds batch the selected threads, publication places, openings and up to 33 post levels per saved target.
 They compare current disclosure witnesses without loading post bodies. Only the account and returned threads
 contribute session anchors. The account owner and session fence are checked before returning the page.

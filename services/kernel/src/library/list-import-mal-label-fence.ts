@@ -86,7 +86,7 @@ export async function assertMalLabelFence(tx: Pick<PoolClient, 'query'>, actor: 
       document->'reviews'->$5::text->'labels'->>'sourceDigest' AS source_digest,
       document->'reviews'->$5::text->'labels'->>'selectionDigest' AS selection_digest,
       document->'reviews'->$5::text->>'target' AS subject
-    FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND id=$3
+    FROM library.working_mal WHERE route=$1 AND account_id=$2 AND id=$3
       AND expires_at>clock_timestamp() AND NOT (document->>'canceled')::boolean FOR SHARE`,
     [route, actor.accountId, fence.id, fence.row, String(fence.row)],
   );

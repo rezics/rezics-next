@@ -109,6 +109,8 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
             m.settings_account_first_handle(),
             ...(scope.gameSaves ? [m.settings_game_save_heading()] : []),
             ...syncTopics(),
+            m.trash_title(),
+            m.trash_restore(),
             m.settings_export_heading(),
             m.settings_export_auth(),
             m.settings_export_library(),

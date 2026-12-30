@@ -16,8 +16,8 @@ export const FAVORITE_MANAGE = 'content_favorite:manage';
 export const FAVORITE_COMMAND = 'content.favorite.change';
 export const FAVORITE_CHANGED_EVENT = 'com.rezics.content.favorite.changed.v1';
 
-export type FavoriteDependencies = ContentReadDependencies & {
-  readonly routeKey: Uint8Array;
+type FavoriteAuthority = ContentReadDependencies & { readonly routeKey: Uint8Array };
+export type FavoriteDependencies = FavoriteAuthority & {
   readonly readResources: ResourceReader;
   readonly favoriteCollectionId: (accountId: string) => string;
 };
@@ -54,7 +54,7 @@ async function ownerStillCurrent(client: AccessClient, owner: FavoriteOwner): Pr
 }
 
 function favoriteGate(
-  deps: FavoriteDependencies,
+  deps: FavoriteAuthority,
   owner: FavoriteOwner,
   action: typeof FAVORITE_LIST | typeof FAVORITE_MANAGE,
   deadline: number,
@@ -70,7 +70,7 @@ function favoriteGate(
   });
 }
 
-export async function authorizeFavoriteList(deps: FavoriteDependencies, owner: FavoriteOwner, deadline: number) {
+export async function prepareFavoriteList(deps: FavoriteAuthority, owner: FavoriteOwner, deadline: number) {
   await favoriteGate(deps, owner, FAVORITE_LIST, deadline);
   const allowed = await accessCheck(
     deps.access,
@@ -79,19 +79,19 @@ export async function authorizeFavoriteList(deps: FavoriteDependencies, owner: F
     { route: owner.route, id: owner.id },
     { pool: deps.pool, deadline },
   );
-  await withBoundedReadConnection(
-    deps.pool,
-    deadline,
-    async (client) => {
-      if (!(await ownerStillCurrent(client, owner))) throw new ProblemError('not_found');
-      if (!(await allowed(client))) throw new ProblemError('forbidden');
-    },
-    watchReadOptions,
-  );
+  return async (client: AccessClient) => {
+    if (!(await ownerStillCurrent(client, owner))) throw new ProblemError('not_found');
+    if (!(await allowed(client))) throw new ProblemError('forbidden');
+  };
+}
+
+export async function authorizeFavoriteList(deps: FavoriteAuthority, owner: FavoriteOwner, deadline: number) {
+  const check = await prepareFavoriteList(deps, owner, deadline);
+  await withBoundedReadConnection(deps.pool, deadline, check, watchReadOptions);
 }
 
 export function authorizeFavoriteChange(
-  deps: FavoriteDependencies,
+  deps: FavoriteAuthority,
   owner: FavoriteOwner,
   deadline: number,
   validateTarget?: () => Promise<void>,
@@ -122,7 +122,7 @@ export function authorizeFavoriteChange(
   };
 }
 
-export function favoriteReceipt(deps: FavoriteDependencies, owner: FavoriteOwner, key: string, input: unknown) {
+export function favoriteReceipt(deps: FavoriteAuthority, owner: FavoriteOwner, key: string, input: unknown) {
   return {
     kind: FAVORITE_COMMAND,
     key,

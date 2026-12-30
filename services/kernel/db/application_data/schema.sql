@@ -89,9 +89,18 @@ CREATE TABLE application_data.record (
     change_no bigint NOT NULL,
     value jsonb,
     bytes integer NOT NULL,
+    row_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    deletion_id uuid,
+    tombstone_id uuid,
+    active_app text GENERATED ALWAYS AS (
+CASE
+    WHEN (deletion_id IS NULL) THEN app
+    ELSE NULL::text
+END) STORED COLLATE pg_catalog."C",
     CONSTRAINT record_bytes_check CHECK (((bytes >= 0) AND (bytes <= 196608))),
     CONSTRAINT record_change_no_check CHECK (((change_no >= 1) AND (change_no <= '9007199254740991'::bigint))),
     CONSTRAINT record_check CHECK ((((value IS NULL) AND (bytes = 0)) OR ((value IS NOT NULL) AND (jsonb_typeof(value) = 'object'::text) AND (bytes > 0)))),
+    CONSTRAINT record_check1 CHECK (((tombstone_id IS NULL) OR (value IS NULL))),
     CONSTRAINT record_revision_check CHECK ((revision > 0))
 );
 
@@ -109,22 +118,14 @@ ALTER TABLE ONLY application_data.namespace
 --
 
 ALTER TABLE ONLY application_data.record
-    ADD CONSTRAINT record_pkey PRIMARY KEY (route, account_id, app, kind, record_id);
-
-
---
--- Name: record record_route_account_id_app_change_no_key; Type: CONSTRAINT; Schema: application_data; Owner: -
---
-
-ALTER TABLE ONLY application_data.record
-    ADD CONSTRAINT record_route_account_id_app_change_no_key UNIQUE (route, account_id, app, change_no);
+    ADD CONSTRAINT record_pkey PRIMARY KEY (route, account_id, row_id);
 
 
 --
 -- Name: gamebook_catalogue_heads; Type: INDEX; Schema: application_data; Owner: -
 --
 
-CREATE INDEX gamebook_catalogue_heads ON application_data.record USING btree (route, account_id, split_part(record_id, '/'::text, 1), change_no DESC) WHERE ((app = 'gamebook'::text) AND (kind = 'head'::text));
+CREATE INDEX gamebook_catalogue_heads ON application_data.record USING btree (route, account_id, split_part(record_id, '/'::text, 1), change_no DESC) WHERE ((deletion_id IS NULL) AND (app = 'gamebook'::text) AND (kind = 'head'::text));
 
 
 --
@@ -135,29 +136,57 @@ CREATE INDEX gamebook_edition_records ON application_data.record USING btree (ro
 CASE
     WHEN ((app = 'gamebook'::text) AND (kind = 'page'::text)) THEN (split_part(record_id, '/'::text, 3))::integer
     ELSE NULL::integer
-END)) WHERE (app = 'gamebook'::text);
+END)) WHERE ((deletion_id IS NULL) AND (app = 'gamebook'::text));
 
 
 --
 -- Name: gamebook_recent_heads; Type: INDEX; Schema: application_data; Owner: -
 --
 
-CREATE INDEX gamebook_recent_heads ON application_data.record USING btree (route, account_id, change_no DESC) WHERE ((app = 'gamebook'::text) AND (kind = 'head'::text));
+CREATE INDEX gamebook_recent_heads ON application_data.record USING btree (route, account_id, change_no DESC) WHERE ((deletion_id IS NULL) AND (app = 'gamebook'::text) AND (kind = 'head'::text));
 
 
 --
 -- Name: gamebook_selected_options; Type: INDEX; Schema: application_data; Owner: -
 --
 
-CREATE INDEX gamebook_selected_options ON application_data.record USING gin (application_data.gamebook_choices(account_id, record_id, value)) WITH (fastupdate=off) WHERE ((app = 'gamebook'::text) AND (kind = 'page'::text));
+CREATE INDEX gamebook_selected_options ON application_data.record USING gin (application_data.gamebook_choices(account_id, record_id, value)) WITH (fastupdate=off) WHERE ((deletion_id IS NULL) AND (app = 'gamebook'::text) AND (kind = 'page'::text));
 
 
 --
--- Name: record record_route_account_id_app_fkey; Type: FK CONSTRAINT; Schema: application_data; Owner: -
+-- Name: record_active; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE UNIQUE INDEX record_active ON application_data.record USING btree (route, account_id, app, kind, record_id) WHERE (deletion_id IS NULL);
+
+
+--
+-- Name: record_change; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE UNIQUE INDEX record_change ON application_data.record USING btree (route, account_id, app, change_no) WHERE (deletion_id IS NULL);
+
+
+--
+-- Name: record_namespace; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE INDEX record_namespace ON application_data.record USING btree (route, account_id, active_app);
+
+
+--
+-- Name: record_retained; Type: INDEX; Schema: application_data; Owner: -
+--
+
+CREATE UNIQUE INDEX record_retained ON application_data.record USING btree (route, account_id, app, deletion_id, kind, record_id) WHERE (deletion_id IS NOT NULL);
+
+
+--
+-- Name: record record_route_account_id_active_app_fkey; Type: FK CONSTRAINT; Schema: application_data; Owner: -
 --
 
 ALTER TABLE ONLY application_data.record
-    ADD CONSTRAINT record_route_account_id_app_fkey FOREIGN KEY (route, account_id, app) REFERENCES application_data.namespace(route, account_id, app) ON DELETE CASCADE;
+    ADD CONSTRAINT record_route_account_id_active_app_fkey FOREIGN KEY (route, account_id, active_app) REFERENCES application_data.namespace(route, account_id, app) ON DELETE CASCADE;
 
 
 --

@@ -56,7 +56,7 @@ export async function beginAuthorErasure(
   if (!/^[\x21-\x7e]{1,255}$/.test(idempotencyKey)) throw new TypeError('Invalid erasure command key');
   const route = routeOf(input.threadId);
   const accountRoute = routeOf(actor.accountId);
-  if (route === null || accountRoute === null || routeOf(input.authorId) === null) throw new GrantDeniedError();
+  if (route === null || accountRoute === null || input.authorId !== actor.accountId) throw new GrantDeniedError();
   const identity = principalCommandIdentity(actor);
   // Copy only verified identity fields; never serialize a bearer or caller extras.
   const snapshot = {
@@ -80,7 +80,7 @@ export async function beginAuthorErasure(
   type Check = Awaited<ReturnType<typeof accessCheck>>;
   type AuthorizationEvidence = { postErase: Check; selfRead: Check };
   const authorization: CommandAuthorization = {
-    action: 'post:erase',
+    action: 'post:delete',
     resource: {
       route,
       get id() {
@@ -111,10 +111,10 @@ export async function beginAuthorErasure(
         });
       });
       endpoints = rows ?? undefined;
-      // Empty selection has no actual post on which to establish post:erase.
+      // Empty selection has no actual post on which to establish post:delete.
       if (!endpoints) throw new GrantDeniedError();
       firstPostId = endpoints.post_id;
-      const postErase = await accessCheck(deps.access, actor, 'post:erase', { route, id: firstPostId }, preparation);
+      const postErase = await accessCheck(deps.access, actor, 'post:delete', { route, id: firstPostId }, preparation);
       const selfRead = await accessCheck(
         deps.access,
         actor,
@@ -226,14 +226,14 @@ function counts(value: OperationResponse): OperationResponse {
     !value ||
     !Number.isSafeInteger(value.processedPosts) ||
     value.processedPosts < 0 ||
-    !Number.isSafeInteger(value.erasedRevisions) ||
-    value.erasedRevisions < 0
+    !Number.isSafeInteger(value.movedPosts) ||
+    value.movedPosts < 0
   )
     throw new Error('Invalid native operation counters');
-  return { processedPosts: value.processedPosts, erasedRevisions: value.erasedRevisions };
+  return { processedPosts: value.processedPosts, movedPosts: value.movedPosts };
 }
 function view(operationId: string, threadId: string, authorId: string, status: NativeWorkflowStatus | null): Operation {
-  let progress: OperationProgress = { processedPosts: 0, erasedRevisions: 0, steps: 0 };
+  let progress: OperationProgress = { processedPosts: 0, movedPosts: 0, steps: 0 };
   if (status) {
     const counters = counts(status.progress);
     if (!Number.isSafeInteger(status.progress.steps) || status.progress.steps < 0)
@@ -302,7 +302,7 @@ export async function readOperation(
   const postCheck = await accessCheck(
     deps.access,
     actor,
-    'post:erase',
+    'post:delete',
     { route: anchorRoute, id: row.anchor_post_id },
     { pool: deps.pool, deadline: context.deadline },
   );
@@ -333,15 +333,9 @@ export async function readOperation(
   return view(operationId, row.thread_id, row.author_account_id, status);
 }
 
-/** A denied post:erase grant may still permit lookup of a committed receipt.
- * The ordinary soft-delete route cannot mutate an erased post. Permanent erasure
- * must exclude restorable tombstones from this fallback, because converting one
- * to permanent erasure requires the actual post:erase grant. When it has been
- * revoked, an erased post may authorize lookup of its existing receipt through
- * the route's declared self-account-read permission. A missing receipt still
- * reaches the existing mutation guard, which rejects an already erased post.
- */
-export function postEraseReceiptAccess(access: Access, softDelete = false): Access {
+// Once withdrawn, a denied action may only replay its owner's receipt.
+// A new key still meets the source mutation guard and cannot extend the deadline.
+export function postEraseReceiptAccess(access: Access): Access {
   type Evidence = {
     actor: Actor;
     action: string;
@@ -355,14 +349,14 @@ export function postEraseReceiptAccess(access: Access, softDelete = false): Acce
     replayAuthorization(action) {
       // This adapter handles the action-denied receipt path itself so the
       // generic helper does not prepare or execute a duplicate self-read check.
-      return action === 'post:erase' ? undefined : access.replayAuthorization?.(action);
+      return action === 'post:delete' ? undefined : access.replayAuthorization?.(action);
     },
     async prepare(actor, action, resource, context) {
       const actionEvidence = await access.prepare?.(actor, action, resource, context);
       let accountResource: Resource | undefined;
       let accountEvidence: unknown;
       if (
-        action === 'post:erase' &&
+        action === 'post:delete' &&
         actor.kind === 'account' &&
         access.replayAuthorization?.(action) === 'self-account-read' &&
         access.prepare
@@ -396,17 +390,13 @@ export function postEraseReceiptAccess(access: Access, softDelete = false): Acce
       const allowed = await access.authorize(client, actor, action, resource, facts.actionEvidence, time);
       if (
         allowed ||
-        action !== 'post:erase' ||
+        action !== 'post:delete' ||
         facts.accountResource === undefined ||
         facts.accountEvidence === undefined
       )
         return allowed;
       const post = await readPostAvailability.run(client, { route: resource.route, post_id: resource.id });
-      if (
-        post?.availability !== 'erased' ||
-        (!softDelete && post.deleted_at !== null && post.purge_started_at === null)
-      )
-        return false;
+      if (post?.availability !== 'erased') return false;
       return access.authorize(client, actor, 'account:read', facts.accountResource, facts.accountEvidence, time);
     },
   });

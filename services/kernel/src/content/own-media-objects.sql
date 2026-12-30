@@ -17,7 +17,7 @@ SELECT m.media_id::text AS id, COALESCE(m.claimed_item_id, m.container_id)::text
        (m.purpose = 'knowledge-image' AND knowledge_notebook.owner_account_id = m.uploader_id
          AND content.knowledge_document_eligible(m.route, knowledge_document.document_id)) IS TRUE AS related_knowledge,
        m.claimed_realm_id::text AS claimed_realm_id,
-       (m.wiki_adopted OR (m.purpose IN ('zone-avatar','zone-header-artwork') AND m.claimed_at IS NOT NULL)
+       (m.wiki_adopted OR m.claimed_realm_id IS NOT NULL OR (m.purpose IN ('zone-avatar','zone-header-artwork') AND m.claimed_at IS NOT NULL)
           OR (m.claimed_item_id IS NOT NULL AND p.author_account_id IS DISTINCT FROM m.uploader_id)) AS former_uploader,
        CASE
          WHEN m.purpose = 'post-image' AND p.post_id IS NOT NULL THEN 'post'
@@ -49,7 +49,7 @@ CROSS JOIN LATERAL (
          media.source_url, media.credit, media.provenance
   FROM content.media AS media
   WHERE media.route = i.route AND media.media_id = i.media_id
-    AND media.uploader_id = :uploader_id::uuid
+    AND NOT media.trashed AND media.uploader_id = :uploader_id::uuid
 ) AS m
 LEFT JOIN content.post AS p
   ON m.purpose = 'post-image'

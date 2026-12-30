@@ -6,6 +6,14 @@ Check every new private table, old generation, workflow key and materialized cop
 
 ## Retention inventory
 
+Both [withdrawal stages](deletion.md) preserve user payload beyond the owner deadline.
+The shared index records each episode. Native records retain the original withdrawal
+coordinates used to consume that episode or re-admit it after staff recovery.
+`library.private_withdrawal` holds private Fic drafts, reading days, feedback,
+hosted positions and passage bookmarks after removal from their live keys.
+The [terminal page](erasure-owned-private-withdrawal.sql) and owner probe cover
+these snapshots, including episodes already hidden from owners.
+
 [Reading feedback](../../../../docs/capabilities/library/reading-signals.md) retains only the current
 owner answer in `library.reading_feedback`. Replacement or deletion subtracts the old
 shared contribution in the owner transaction. [Erasure](reading-feedback-purge.sql)
@@ -18,13 +26,13 @@ receipt custody remain subject to the limits below.
 
 Each [private Fic record](../../../../docs/capabilities/library/fic.md) lives in `library.fic` with its current
 reader-entered draft and version. The `library.fic_post` reverse lookup holds only IDs. Explicit
-deletion removes the parent and cascades to its references in one command. The replay result retains
+withdrawal archives the complete draft and then releases the active parent and reverse lookups in one command. The replay result retains
 only record ID and revision. The [owner probe](erasure-probe.sql) covers every parent. The appended
 [erasure page](erasure-owned-fic.sql) removes up to three parents and 96 references, then the next
 empty pass drains any remaining account source fence under the existing capture and Collection guards.
 A removed or withdrawn recommendation does not erase the reader's own record. Its ID grants no access.
 
-Saved Collections use the existing in-place `collection` deletion episode, CAS and exact 720-hour window;
+Saved Collections use the existing in-place `collection` deletion episode, CAS and shared owner window;
 Undo leaves `rule_filter`, `rule_sort`, `rule_release_digest` and `rule_revision` unchanged. Terminal cleanup in
 `collection-retention.ts` and `saved-collection-retention.ts` clears those private columns, drains
 `canonical_source_reference/head/generation/scope` and `canonical_source_fact/state`, and erases
@@ -114,11 +122,11 @@ owns the design. Record the exact native locators for every implemented store.
 
 | Native data | Local disposition and dependencies |
 | --- | --- |
-| `collection`, `collection_member`, `collection_listing_history` | Ordinary record deletion retains its exact 720-hour in-place episode. The installed Library terminal participant uses owned-graph pages; saved Collections follow the terminal disposition above, including formerly-public local history after actual custody settles. Curated public-source disposition and remote listing locators still require their native owners. No whole-account acknowledgement follows from local cleanup. |
+| `collection`, `collection_member`, `collection_listing_history` | Ordinary record deletion retains the full in-place episode. The installed Library terminal participant uses owned-graph pages; saved Collections follow the terminal disposition above, including formerly-public local history after actual custody settles. Curated public-source disposition and remote listing locators still require their native owners. No whole-account acknowledgement follows from local cleanup. |
 | `collection_reading_choice` | Owner-keyed pages erase remaining private marks during terminal cleanup. Physical occurrence deletion cascades to its mark. Transfer and public tombstone minimization clear it by exact member ID. A minimized tombstone also loses its destination. |
 | [`reading_day`](../../../../docs/capabilities/library/reading-days.md) | The [owner probe](erasure-probe.sql) includes check-ins. [Erasure](erasure-owned-reading-day.sql) deletes up to 100 owner dates per page, then drains the source fence. Journal dates follow their sessions. |
 | [`reading_match`](../../../../docs/capabilities/library/reading-matches.md) | Withdrawal removes the active listing and keeps its revision to reject delayed opt-ins. The owner erasure phase purges both active choices and revision records in pages of 100. |
-| [`resource`, `resource_target`, `resource_head`](cost-personal.md#portable-resources) | Retirement removes the draft and incoming lookup keys for its components. Resource IDs, revisions and allocated target IDs prevent reuse until owner erasure. The owner probe covers all three tables. Erasure deletes target keys then resources in pages of 100 and finally the generation. Organization records belong to the organization when a member leaves. |
+| [`resource`, `resource_target`, `resource_head`](cost-personal.md#portable-resources) | Retirement preserves the draft in `retained_draft` and releases incoming lookup keys for its components. Resource IDs, revisions and allocated target IDs prevent reuse until owner erasure. The owner probe covers all three tables. Erasure deletes target keys then resources in pages of 100 and finally the generation. Organization records belong to the organization when a member leaves. |
 | `entry`, `entry_deleted`, `copy`, `follow` | The worker removes live and archived entry episodes, copies and follows in bounded owner pages. Their shared receipts/events/work payloads and any foreign copies still require owner minimization and exact producer custody. |
 | `progress_session`, `progress_unit`, `progress_change`, `progress_head` | The worker removes sessions, units and history before owner heads, including orphan heads. All pages use bounded owner or exact-session keys. |
 | `personal_label`, `label_assignment` | The worker removes assignments before personal labels, including deleted assignments and inactive reservations. |
@@ -137,7 +145,7 @@ cannot prove completion across remote listing pairs. See [listing cleanup](listi
 
 Entry state changes in `library.entry_state_change` are capped at 64 rows per account/subject across incarnations.
 The account-leading subject/incarnation/revision index serves private pages; account-fact purge deletes those rows
-with each subject and ordinary deletion expiry deletes rows for the expired archived incarnation. The terminal probe
+with each subject. Crossing a record deadline leaves archived rows intact. The terminal probe
 requires that no history rows remain before account erasure can acknowledge completion.
 
 Library cleanup does not run broad SQL over shared stores. `core.receipt` can retain command request/response payloads; `core.outbox` must keep tombstone and projection events deliverable until durable custody is established; `core.consumer_checkpoint` is a shared stream position, not per-account state. `editorial.write_basis` and DBOS status/input/output/step/event/message histories follow their owners' retention and minimization rules. Existing age-based workflow history collection does not establish Library erasure. Exact event, receipt, workflow and payload locators, account-specific cleanup and some consumer-custody acknowledgements are still missing; do not delete shared stores by broad principal or JSON scans. No claim extends beyond the demonstrated native locators. Logs, caches, exports, replicas and backups remain explicit custody gaps.

@@ -193,7 +193,7 @@ export type NativeSourceCaptureWork = Readonly<{ allowance: WorkAllowance; deadl
 /** Exact current owner episode, independently reread under native locks. Never an allow flag. */
 export type NativeSourceRetirement = Readonly<{
   sourceGeneration: string;
-  episode: { kind: 'deleted'; deletionId: string; revision: number; purgeAfter: string } | { kind: 'terminal' };
+  episode: { kind: 'terminal' };
 }>;
 export type NativeSourceRetirementResult =
   | Unavailable
@@ -688,20 +688,10 @@ function nativeLibrarySourceCustody(
             operationUse!,
           );
           const episode = input.episode;
-          if (
-            !superseded &&
-            episode.kind !== 'terminal' &&
-            (episode.kind !== 'deleted' ||
-              !uuid.test(episode.deletionId) ||
-              !Number.isSafeInteger(episode.revision) ||
-              episode.revision < 2 ||
-              !Number.isFinite(Date.parse(episode.purgeAfter)))
-          )
-            throw new Refused('binding');
+          if (!superseded && episode.kind !== 'terminal') throw new Refused('binding');
           const values = {
             ...parameters(identity),
             capture_id: input.captureId,
-            purge_after: episode.kind === 'deleted' ? episode.purgeAfter : null,
             time: authoritativeTimeValue(input.at),
           };
           const blocked = (reason: Extract<NativeSourceRetirementResult, { status: 'blocked' }>['reason']) => ({
@@ -734,10 +724,6 @@ function nativeLibrarySourceCustody(
             kind: string;
             builtin: string | null;
             visibility: string;
-            deletionId: string | null;
-            revision: number;
-            deadlineMatches: boolean | null;
-            due: boolean | null;
             publicCustody: boolean;
           }>(retireSource(), values);
           if (
@@ -761,15 +747,6 @@ function nativeLibrarySourceCustody(
             identity.scope === 'active_explicit_output'
           )
             return blocked('public_custody');
-          if (
-            episode.kind === 'deleted' &&
-            (source.state !== 'deleted' ||
-              source.deletionId !== episode.deletionId ||
-              source.revision !== episode.revision ||
-              !source.deadlineMatches ||
-              !source.due)
-          )
-            return blocked('source');
           const controls = await run(fencesQuery(), values);
           if (controls.length !== 2) throw new Refused('binding');
           const [state] = await run<State>(readQuery(), values);

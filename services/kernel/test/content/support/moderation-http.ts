@@ -48,7 +48,7 @@ export const snapshot = (text: string) =>
 
 export function moderationRequests(app: NativeHttpKernel, actor: string, credentials: ReadonlyMap<string, string>) {
   async function call(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'DELETE',
     path: string,
     body?: unknown,
     key: string = randomUUID(),
@@ -59,13 +59,13 @@ export function moderationRequests(app: NativeHttpKernel, actor: string, credent
         method,
         headers: {
           ...(account === null ? {} : { authorization: `Bearer ${credentials.get(account)}` }),
-          ...(method === 'POST' ? { 'idempotency-key': JSON.stringify(key) } : {}),
+          ...(method !== 'GET' ? { 'idempotency-key': JSON.stringify(key) } : {}),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
-    return { response, body: await response.json() };
+    return { response, body: response.status === 204 ? null : await response.json() };
   }
   async function create(text = 'Authored erasure sentinel', placeId: string = GLOBAL_CONTEXT, key?: string) {
     const result = await call(

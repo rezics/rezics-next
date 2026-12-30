@@ -295,9 +295,8 @@ test('Malformed and unknown identities and deadline-unavailable commands leave n
   });
 });
 
-test('Author restore preserves canonical history while irreversible point erasure completes native NULL cleanup', async () => {
+test('Author withdrawal and restore keep canonical history intact', async () => {
   const restored = await fixture.fresh('Restorable author post');
-  const erased = await fixture.fresh('Immediate point erasure');
   const pool = fixture.system.database.pool;
   const canonical = await retainedRevisions(pool, restored.postId);
   const available = await fixture.call('GET', `/v1/posts/${restored.postId}`);
@@ -328,82 +327,4 @@ test('Author restore preserves canonical history while irreversible point erasur
     ...available.value!.post,
     securityRevision: String(BigInt(available.value!.post.securityRevision) + 2n),
   });
-
-  const evidence = await retainedRevisions(pool, erased.postId);
-  await fixture.grant(erased.postId, ['post:read']);
-  await fixture.grant(erased.threadId, ['thread:read']);
-  const exactBefore = new Map<string, Record<string, any>>();
-  for (const revision of erased.revisions) {
-    const exact = await fixture.call('GET', `/v1/posts/${erased.postId}/revisions/${revision}`, {
-      bearer: fixture.moderator.bearer,
-    });
-    expect(exact.response.status).toBe(200);
-    exactBefore.set(revision, exact.value!.post);
-  }
-  const readEvent = await capturePointEvent(pool, erased.postId);
-  const key = randomUUID();
-  const result = await fixture.call('POST', `/v1/posts/${erased.postId}:erase`, {
-    body: pointReason,
-    key,
-    bearer: fixture.author.bearer,
-  });
-  expect(result.response.status).toBe(200);
-  const event = await readEvent();
-  expect(event.events).toHaveLength(1);
-  expect(event.events[0]!.type).toBe('com.rezics.content.post.erased.v1');
-  expect(event.events[0]!.data).toEqual({ postId: erased.postId, securityRevision: result.value!.securityRevision });
-  const runtime = await fixture.startWork();
-  await runtime.produce(event, ['content_post_erased']);
-  const cleaned = await retainedRevisions(pool, erased.postId);
-  expect(cleaned).toHaveLength(evidence.length);
-  for (const [index, row] of cleaned.entries())
-    expect(row).toEqual({
-      ...evidence[index],
-      body: null,
-      body_sha256: null,
-      search_text: null,
-      availability: 'erased',
-    });
-  const beforeReplay = await commandEvidence(pool, fixture.author.accountId, key, erased.postId);
-  const replay = await fixture.call('POST', `/v1/posts/${erased.postId}:erase`, {
-    body: pointReason,
-    key,
-    bearer: fixture.author.bearer,
-  });
-  expect(replay.response.status).toBe(200);
-  expect(replay.value).toEqual(result.value);
-  expect(await commandEvidence(pool, fixture.author.accountId, key, erased.postId)).toEqual(beforeReplay);
-  await runtime.produce(event, ['content_post_erased']);
-  expect(await retainedRevisions(pool, erased.postId)).toEqual(cleaned);
-  for (const revision of erased.revisions) {
-    const exact = await fixture.call('GET', `/v1/posts/${erased.postId}/revisions/${revision}`, {
-      bearer: fixture.moderator.bearer,
-    });
-    expect(exact.response.status).toBe(200);
-    expect(exact.value!.post).toEqual({
-      ...exactBefore.get(revision),
-      securityRevision: result.value!.securityRevision,
-      removed: true,
-      body: null,
-      sha256: null,
-      availability: 'erased',
-      voteCitation: null,
-    });
-    for (const bearer of [undefined, fixture.other.bearer])
-      assertProblem(
-        await fixture.call('GET', `/v1/posts/${erased.postId}/revisions/${revision}`, bearer ? { bearer } : {}),
-        404,
-        'not_found',
-        'not_applicable',
-      );
-  }
-  assertProblem(
-    await fixture.call('POST', `/v1/posts/${erased.postId}:restore`, {
-      key: randomUUID(),
-      bearer: fixture.author.bearer,
-    }),
-    404,
-    'not_found',
-  );
-  expect(await retainedRevisions(pool, restored.postId)).toEqual(canonical);
 }, 120_000);

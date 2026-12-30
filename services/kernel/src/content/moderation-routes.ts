@@ -22,9 +22,9 @@ import {
 import { routeOf } from '../route/route.ts';
 import { eraseManuscript } from './manuscript-protection-erase-command.ts';
 import { restrictManuscript } from './manuscript-protection.ts';
-import { erasePost, restrictPostRevision, takedown } from './moderation.ts';
+import { restrictPostRevision, takedown } from './moderation.ts';
 import type { ModerationDependencies } from './moderation.ts';
-import { beginAuthorErasure, postEraseReceiptAccess, readOperation } from './operations.ts';
+import { beginAuthorErasure, readOperation } from './operations.ts';
 import type { AuthorErasureDependencies, Operation } from './operation-contract.ts';
 import type { reportRoutes } from './report-routes.ts';
 import { listPublicationFrequencySignals } from './publication-frequency-list.ts';
@@ -135,7 +135,7 @@ function writeRate() {
 }
 function detail(
   operationId: string,
-  action: 'moderation:takedown' | 'post:erase',
+  action: 'moderation:takedown' | 'post:delete',
   type: 'board' | 'thread' | 'post' | 'manuscript',
 ) {
   return {
@@ -145,7 +145,7 @@ function detail(
     'x-exposure': 'public' as const,
     'x-action': action,
     'x-rate-limit': writeRate(),
-    ...(action === 'post:erase' ? { 'x-replay-authorization': 'self-account-read' as const } : {}),
+    ...(action === 'post:delete' ? { 'x-replay-authorization': 'self-account-read' as const } : {}),
     security: [{ bearerAuth: [] }],
   };
 }
@@ -427,7 +427,7 @@ export function moderationRoutes(
       },
     )
     .post(
-      customMethod('/v1/manuscripts/:catalogueId/documents/:documentId', 'erase'),
+      customMethod('/v1/manuscripts/:catalogueId/documents/:documentId', 'trash'),
       {
         ...pointOptions,
         params: t.Object(
@@ -438,9 +438,9 @@ export function moderationRoutes(
         body: strictContentSchema(t.Object({}, { additionalProperties: false })),
         response: reviewedTakedownOptions.response,
         detail: {
-          operationId: 'manuscript.erase',
+          operationId: 'manuscript.trash',
           'x-resource-types': ['content.manuscript'],
-          'x-action': 'manuscript:erase',
+          'x-action': 'manuscript:delete',
           'x-exposure': 'public',
           'x-private-response': true,
           'x-rate-limit': writeRate(),
@@ -574,31 +574,12 @@ export function moderationRoutes(
       },
     )
     .post(
-      customMethod('/v1/posts/:id', 'erase'),
-      { ...pointOptions, detail: detail('post.erase_point', 'post:erase', 'post') },
-      async ({ params: { id }, actor, body, request, admission, job, session }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        return command(() =>
-          admission.run('normal', job, async () => {
-            const result = await erasePost(
-              { ...deps, access: postEraseReceiptAccess(deps.access) },
-              actor,
-              { postId: id, reason: body.reason },
-              context(request, job.deadline),
-            );
-            session.record(result);
-            return { securityRevision: result.value.securityRevision };
-          }),
-        );
-      },
-    )
-    .post(
-      customMethod('/v1/threads/:id', 'erase'),
+      customMethod('/v1/threads/:id', 'trash'),
       {
         ...pointOptions,
         body: strictContentSchema(AuthorErasureInputSchema),
         response: { 202: withHeaders(operation(), sessionHeader()), ...writeFailures() },
-        detail: detail('thread.erase', 'post:erase', 'thread'),
+        detail: detail('thread.trash', 'post:delete', 'thread'),
       },
       async ({ params: { id }, actor, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -622,7 +603,7 @@ export function moderationRoutes(
                 threadId: id,
                 authorId: body.authorId,
                 processedPosts: 0,
-                erasedRevisions: 0,
+                movedPosts: 0,
                 steps: 0,
               },
             } satisfies Operation;

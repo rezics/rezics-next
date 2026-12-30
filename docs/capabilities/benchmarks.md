@@ -210,7 +210,12 @@ select only report rows and active contributors. [Disclosure](../../services/ker
 checks the complete set of public references before comparing the requested reports in order.
 The standalone page has `reports`, optional `comparison` and `nextCursor`. The HTTP response also
 has empty `items` and `providers` arrays. Neither path loads task data or looks up a provider.
-Withdrawal checks ownership even when a reference has since been hidden. Account erasure
+Withdrawal checks ownership even when a reference has since been hidden. Versions, entries
+and reports move to [account Trash](accounts/deletion.md). Withdrawing a version stops new
+work and hides all its entries and judgments. Retracting an entry also hides its responses.
+Clearing or expiry preserves the source, submissions, votes and evidence in custody. Restore
+checks current references and the containing version. A public item may become public again.
+A retracted entry stays hidden when its version returns. Account erasure
 drains [report pages](../../services/kernel/src/content/benchmark-reports/erase.sql) independently
 of task entries and votes.
 

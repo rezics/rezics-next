@@ -75,12 +75,12 @@ export function savedStories(viewer: Viewer, locale: Locale, preview: boolean): 
         await request('saves', { ...(before && { before }), ...(preview && { preview: '1' }) }),
       );
     },
-    async erase({ catalogueId, releaseId, generation, revision }, key, signal) {
+    async trash({ catalogueId, releaseId, generation, revision }, key, signal) {
       const request = transport(narrataApiPrefix + catalogueId + '/' + releaseId + '/', locale, viewer, signal);
       const result = await request(
-        'erase',
+        'trash',
         {},
-        { key, input: { generation, expectedRevision: revision, change: { kind: 'erase' } } },
+        { key, input: { generation, expectedRevision: revision, change: { kind: 'trash' } } },
       );
       if (!isSaveReceipt(result) || result.revision !== 0 || result.generation <= generation)
         throw new ReaderFailure('uncertain');

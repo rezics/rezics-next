@@ -47,6 +47,15 @@ it. If the group changes a rule, review the updated form before trying again. If
 response to an earlier attempt, look for the original discussion before starting another copy.
 A later rejection doesn't tell you whether the first attempt reached the forum.
 
+## Delete or restore your posts
+
+Deleting your opening post, review or reply moves it to your private Trash. You can move your own
+posts in one thread together. Everyone sees the same deleted-author placeholder in the original
+position. Replies remain attached. The author can review and restore eligible posts for 30 days.
+Clearing Trash or reaching the deadline ends self-service and leaves the source with the platform.
+The placeholder stays the same. A moderation hold still applies independently. Restoring a review
+requires the original review slot to be free.
+
 ## Reply to a specific point
 
 Open a reply and follow its parent for context. Check whether replies are open to you.

@@ -10,7 +10,6 @@ import { inspectNativeLabelCollections } from './native-labels-inspection.ts';
 import { costOf } from '../../support/growth.ts';
 import { compileProfileRelease, profileTypes } from './native-conformance-profiles.ts';
 import { json, write, setEntry, publish, requestKey, unavailable, deleteAccount } from './native-conformance.ts';
-import { purgeLabelRetentionPage } from '../../../src/library/label-retention.ts';
 import { provisionOwnerUnreadableSubject } from './native-private-subject.ts';
 import { seedNativeLabelHistory } from './native-label-history-seed.ts';
 
@@ -202,9 +201,7 @@ export async function createLibraryLabelsDriver(): Promise<LibraryLabelsDriver> 
             [account.partition, account.id],
           )
         ).rows,
-        cleanup: unavailable(
-          'services/kernel/src/library/label-retention.ts purgeLabelRetentionPage exposes page counts and a cursor, but no per-label cleanup run identity or committed-page snapshot',
-        ),
+        cleanup: unavailable('ordinary label withdrawals have no cleanup worker'),
         ...collectionObservations,
         publicSubjectRows,
       };
@@ -357,10 +354,7 @@ export async function createLibraryLabelsDriver(): Promise<LibraryLabelsDriver> 
         return unavailable('native per-label durable cleanup run identity; retention pages do not return a run ID');
       },
       async runCleanupPage() {
-        await purgeLabelRetentionPage(
-          { pool: world.native.pool, clock: () => new Date(world.now()) },
-          { partition: world.accounts.owner.partition, limit: 100, after: null },
-        );
+        return unavailable('ordinary label withdrawals have no cleanup worker');
       },
       async pauseAfterCleanupCommit() {
         return unavailable('native retention post-commit/pre-ack worker latch');

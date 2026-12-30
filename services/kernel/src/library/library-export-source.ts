@@ -204,24 +204,24 @@ function queries(): Partial<Record<LibraryExportSection, string>> {
     ORDER BY c.collection_id LIMIT ${FETCH_ROWS()}`,
     collectionPins: `SELECT account_id::text AS key,collection_ids,revision::text FROM library.collection_pins
     WHERE route=$1 AND account_id=$2 AND account_id>$3::uuid ORDER BY account_id LIMIT 1`,
-    bangumiUploads: `SELECT upload_id::text AS key,upload_id,cancelled FROM library.bangumi_upload
+    bangumiUploads: `SELECT upload_id::text AS key,upload_id,cancelled FROM library.working_bangumi
     WHERE route=$1 AND account_id=$2 AND expires_at>clock_timestamp() AND upload_id>$3::uuid
     ORDER BY upload_id LIMIT ${FETCH_ROWS()}`,
     bangumiEvidence: `SELECT upload_id::text||'/'||ordinal::text AS key,upload_id,ordinal,evidence
     FROM library.bangumi_upload_row r WHERE r.route=$1 AND r.account_id=$2
-      AND EXISTS (SELECT 1 FROM library.bangumi_upload u WHERE u.route=r.route AND u.account_id=r.account_id
+      AND EXISTS (SELECT 1 FROM library.working_bangumi u WHERE u.route=r.route AND u.account_id=r.account_id
         AND u.upload_id=r.upload_id AND u.expires_at>clock_timestamp())
       AND (r.upload_id,r.ordinal)>(split_part($3,'/',1)::uuid,split_part($3,'/',2)::integer)
     ORDER BY r.upload_id,r.ordinal LIMIT ${FETCH_ROWS()}`,
     malImports: `SELECT id::text AS key,id AS upload_id,(document->>'canceled')::boolean AS cancelled,expires_at::text
-    FROM library.list_import_mal WHERE route=$1 AND account_id=$2 AND expires_at>$4::timestamptz
+    FROM library.working_mal WHERE route=$1 AND account_id=$2 AND expires_at>$4::timestamptz
       AND id>$3::uuid ORDER BY id LIMIT ${FETCH_ROWS()}`,
     vndbUploads: `SELECT upload_id::text AS key,upload_id,state,expires_at::text
-    FROM library.vndb_import WHERE route=$1 AND account_id=$2 AND expires_at>$4::timestamptz
+    FROM library.working_vndb WHERE route=$1 AND account_id=$2 AND expires_at>$4::timestamptz
       AND upload_id>$3::uuid ORDER BY upload_id LIMIT ${FETCH_ROWS()}`,
     anilistUploads: `SELECT import_id::text AS key,import_id AS upload_id,export_score_format AS score_format,
     export_cancelled AS cancelled,export_count AS row_count
-    FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND ordinal=-1
+    FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND ordinal=-1
       AND import_id>$3::uuid ORDER BY import_id LIMIT ${FETCH_ROWS()}`,
     annotations: `SELECT f.subject_id::text AS key,f.account_id::text AS "accountId",f.subject_id::text AS "subjectId",
     f.annotation_revision AS "annotationRevision",f.note,f.priority,
@@ -374,13 +374,13 @@ export async function readExportSourcePage(
     const provider = mal || vndb || anilist;
     if (!seek.parent) {
       const parentSql = vndb
-        ? `SELECT upload_id AS id FROM library.vndb_import WHERE route=$1 AND account_id=$2
+        ? `SELECT upload_id AS id FROM library.working_vndb WHERE route=$1 AND account_id=$2
              AND expires_at>$4::timestamptz AND upload_id>$3::uuid ORDER BY upload_id LIMIT 1`
         : anilist
-          ? `SELECT import_id AS id FROM library.list_import_anilist WHERE route=$1 AND account_id=$2
+          ? `SELECT import_id AS id FROM library.working_anilist WHERE route=$1 AND account_id=$2
              AND ordinal=-1 AND import_id>$3::uuid ORDER BY import_id LIMIT 1`
           : mal
-            ? `SELECT id FROM library.list_import_mal WHERE route=$1 AND account_id=$2
+            ? `SELECT id FROM library.working_mal WHERE route=$1 AND account_id=$2
              AND expires_at>$4::timestamptz AND id>$3::uuid ORDER BY id LIMIT 1`
             : occurrences
               ? `SELECT collection_id AS id FROM library.collection WHERE route=$1 AND curator_account_id=$2
@@ -402,14 +402,18 @@ export async function readExportSourcePage(
     }
     const sql = vndb
       ? `SELECT ordinal::text AS key,upload_id,ordinal,evidence FROM library.vndb_import_row
-           WHERE route=$1 AND upload_id=$2 AND account_id=$4 AND ordinal>$3::integer ORDER BY ordinal LIMIT ${fetchRows}`
+           WHERE route=$1 AND upload_id=$2 AND account_id=$4 AND ordinal>$3::integer
+             AND EXISTS (SELECT 1 FROM library.working_vndb WHERE route=$1 AND upload_id=$2 AND account_id=$4 AND expires_at>clock_timestamp())
+           ORDER BY ordinal LIMIT ${fetchRows}`
       : anilist
         ? `SELECT ordinal::text AS key,import_id AS upload_id,ordinal,export_source AS evidence
-           FROM library.list_import_anilist WHERE route=$1 AND import_id=$2 AND account_id=$4
+           FROM library.working_anilist WHERE route=$1 AND import_id=$2 AND account_id=$4
              AND ordinal>$3::integer ORDER BY ordinal LIMIT ${fetchRows}`
         : mal
           ? `SELECT ordinal::text AS key,upload_id,ordinal,evidence FROM library.list_import_mal_row
-           WHERE route=$1 AND upload_id=$2 AND account_id=$4 AND ordinal>$3::integer ORDER BY ordinal LIMIT ${fetchRows}`
+           WHERE route=$1 AND upload_id=$2 AND account_id=$4 AND ordinal>$3::integer
+             AND EXISTS (SELECT 1 FROM library.working_mal WHERE route=$1 AND id=$2 AND account_id=$4)
+           ORDER BY ordinal LIMIT ${fetchRows}`
           : section === 'units'
             ? `SELECT * FROM (
                (SELECT '0/'||unit_id AS key,session_id,unit_id,'local'::text AS unit_kind,added_at::text

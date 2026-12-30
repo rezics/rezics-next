@@ -255,6 +255,10 @@ test('restore revives the same revision without accepting an edit based on its p
     "UPDATE content.knowledge_memo SET deleted_at='2000-01-01T00:00:00Z',legal_hold=true WHERE route=$1 AND memo_id=$2",
     [routeOf(owner), created.memoId],
   );
+  await fixture.pool.query(
+    "UPDATE core.trash_item SET restore_until=now()-interval '1 second' WHERE kind='knowledge_memo' AND resource_id=$1",
+    [created.memoId],
+  );
   expect((await get(`${base}?state=trashed`)).items).not.toContainEqual(
     expect.objectContaining({ memoId: created.memoId }),
   );

@@ -42,7 +42,7 @@ const importerActions = [
   'source_fence:read',
   'media:import_from_url',
   'media:read_reservation',
-  'media:erase',
+  'media:delete',
 ];
 const otherActions = ['subject:batch_write', 'statement:propose', 'subject:read'];
 const bareActions = ['subject:batch_write'];
@@ -83,7 +83,7 @@ const kernel = createKernel({
       'media:read_reservation',
       'media:read',
       'media:complete',
-      'media:erase',
+      'media:delete',
       'source_fence:read',
       'source_fence:takedown',
     ] as const)

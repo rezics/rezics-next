@@ -1,3 +1,4 @@
+import { withdrawArchive } from './archive-withdrawal.ts';
 import { sameLibraryProfilePin } from './profile-pin.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createHash } from 'node:crypto';
@@ -86,7 +87,6 @@ type Header = {
   review_bytes: number;
   expires_at: string;
   cancelled: boolean;
-  removing: boolean;
 };
 const missing = () => new ProblemError('not_found');
 export type CopyArchiveProgressMeasureMapping = { sourceUnit: string; unit: string };
@@ -462,12 +462,12 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
     const h = (
       await tx.query<Header>(
         `SELECT upload_id,manifest,coverage,holding_count,progress_count,review_count,review_bytes,
-      expires_at::text,cancelled,removing FROM library.copy_archive_upload
-      WHERE route=$1 AND account_id=$2 AND upload_id=$3 FOR UPDATE`,
+      expires_at::text,cancelled FROM library.copy_archive_upload
+      WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND deleted_at IS NULL FOR UPDATE`,
         [route, account, id],
       )
     ).rows[0];
-    if (!h || (!allowExpired && (h.removing || Date.parse(h.expires_at) <= now))) throw missing();
+    if (!h || (!allowExpired && Date.parse(h.expires_at) <= now)) throw missing();
     return h;
   }
   async function upload(actor: Actor, bytes: Uint8Array, requestKey: string, signal?: AbortSignal) {
@@ -491,12 +491,12 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
         const expiresAt = new Date(
           Date.parse(authoritativeTimeValue(command.time)) + COPY_ARCHIVE_LIMITS.lifetimeDays * 86_400_000,
         ).toISOString();
-        // One retained upload is a keyed capacity bound, including cancelled and expired evidence.
+        await withdrawArchive(tx, route, a.accountId, 'copy_archive', Date.parse(authoritativeTimeValue(command.time)));
         const inserted = await tx.query(
           `INSERT INTO library.copy_archive_upload
         (route,account_id,upload_id,manifest,coverage,holding_count,progress_count,expires_at)
         VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8::timestamptz)
-        ON CONFLICT (route,account_id) DO NOTHING RETURNING upload_id`,
+        ON CONFLICT (route,account_id) WHERE deleted_at IS NULL DO NOTHING RETURNING upload_id`,
           [
             route,
             a.accountId,
@@ -1966,16 +1966,11 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
       return { uploadId: id, cancelled: true as const };
     });
   }
-  async function remove(actor: Actor, id: string, signal?: AbortSignal) {
+  async function trash(actor: Actor, id: string, signal?: AbortSignal) {
     return operation(actor, signal, async (tx, route, account, now) => {
       await header(tx, route, account, id, now, true);
-      await tx.query(
-        `UPDATE library.copy_archive_upload SET removing=true,cancelled=true
-        WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
-        [route, account, id],
-      );
-      const removed = await removeCopyArchivePage(tx, route, account, id);
-      return { uploadId: id, ...removed };
+      await withdrawArchive(tx, route, account, 'copy_archive', now, id);
+      return { uploadId: id, trashed: true as const };
     });
   }
   return {
@@ -1987,46 +1982,6 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
     applyProgress,
     progressResult,
     cancel,
-    remove,
+    trash,
   };
-}
-
-/** Caller holds the root lock and owns account/terminal admission. Never cascade an unbounded child set. */
-export async function removeCopyArchivePage(
-  tx: Pick<OperationalTransaction, 'query'>,
-  route: number,
-  accountId: string,
-  id: string,
-) {
-  let budget = COPY_ARCHIVE_LIMITS.cleanup,
-    removed = 0;
-  for (const child of [
-    { table: 'library.copy_archive_progress_apply', key: 'review_id' },
-    { table: 'library.copy_archive_progress_review', key: 'review_id' },
-    { table: 'library.copy_archive_row', key: 'ordinal' },
-  ]) {
-    if (!budget) break;
-    const count = await tx.query(
-      `WITH keys AS MATERIALIZED (SELECT ${child.key} FROM ${child.table}
-      WHERE route=$1 AND account_id=$2 AND upload_id=$3 ORDER BY ${child.key} LIMIT $4)
-      DELETE FROM ${child.table} child USING keys k WHERE child.route=$1 AND child.account_id=$2
-        AND child.upload_id=$3 AND child.${child.key}=k.${child.key}`,
-      [route, accountId, id, budget],
-    );
-    const countRemoved = count.rowCount ?? 0;
-    removed += countRemoved;
-    budget -= countRemoved;
-  }
-  const root = await tx.query(
-    `DELETE FROM library.copy_archive_upload u
-    WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND NOT EXISTS
-    (SELECT 1 FROM library.copy_archive_row r WHERE r.route=u.route AND r.account_id=u.account_id
-      AND r.upload_id=u.upload_id)
-      AND NOT EXISTS (SELECT 1 FROM library.copy_archive_progress_review r
-        WHERE r.route=u.route AND r.account_id=u.account_id AND r.upload_id=u.upload_id)
-      AND NOT EXISTS (SELECT 1 FROM library.copy_archive_progress_apply a
-        WHERE a.route=u.route AND a.account_id=u.account_id AND a.upload_id=u.upload_id)`,
-    [route, accountId, id],
-  );
-  return { removed, complete: (root.rowCount ?? 0) > 0 };
 }

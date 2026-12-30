@@ -3,6 +3,9 @@ import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
 import type { AssetLicenseReader } from '../commerce/asset-shop-contract.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
+import withdraw from './trash-workspace-withdraw.sql';
+import revokeSeats from './trash-workspace-seats.sql';
+import { routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import {
   conflict,
@@ -46,7 +49,7 @@ async function load(tx: PoolClient, input: { ownerId: string; entryId: string; r
   const found =
     (
       await tx.query<Row>(
-        'SELECT entry_id,revision,item,seat_limit,order_id,updated_at FROM library.test_workspace_record WHERE owner_id=$1 AND entry_id=$2 FOR SHARE',
+        'SELECT entry_id,revision,item,seat_limit,order_id,updated_at FROM library.test_workspace_record WHERE owner_id=$1 AND entry_id=$2 AND deletion_id IS NULL FOR SHARE',
         identity(input),
       )
     ).rows[0] ?? missing();
@@ -145,7 +148,7 @@ export function createWorkspace(pool: Pool, node: string, shop?: AssetLicenseRea
      FROM library.test_workspace_record r
      LEFT JOIN library.test_workspace_seat s ON (s.owner_id,s.entry_id,s.member_id)=(r.owner_id,r.entry_id,$4)
        AND s.membership=$5 AND (s.expires_at IS NULL OR s.expires_at>clock_timestamp())
-     WHERE r.owner_id=$1 AND ($2::uuid IS NULL OR r.entry_id>$2) AND ($3::uuid IS NULL OR r.entry_id=$3)
+     WHERE r.owner_id=$1 AND r.deletion_id IS NULL AND ($2::uuid IS NULL OR r.entry_id>$2) AND ($3::uuid IS NULL OR r.entry_id=$3)
        AND (NOT $6::boolean OR s.member_id IS NOT NULL)
        AND ($7::text IS NULL OR CASE WHEN $6 THEN s.project=$7 ELSE r.item->'projects' ? $7 END)
        AND ($8::text IS NULL OR r.item->'tags' ? $8)
@@ -314,7 +317,10 @@ export function createWorkspace(pool: Pool, node: string, shop?: AssetLicenseRea
     }
     const row = await load(tx, c);
     if (c.op === 'remove') {
-      await tx.query('DELETE FROM library.test_workspace_record WHERE owner_id=$1 AND entry_id=$2', key);
+      const input = { owner: ownerId, id: entryId };
+      if (!(await withdraw.run(tx, { ...input, route: routeOf(actor.accountId)!, actor: actor.accountId }))) conflict();
+      // Restoring a record must not re-grant its old seats.
+      await revokeSeats.run(tx, input);
       return { op, entryId, revision: 0 };
     }
     const item = row.item;
@@ -328,7 +334,11 @@ export function createWorkspace(pool: Pool, node: string, shop?: AssetLicenseRea
       Object.assign(item, next);
       validateItem(item);
     } else if (c.op === 'reset') {
-      if (item.source !== 'internal' || !item.files.some((f) => f.sha256 === c.sha256)) invalid();
+      const file = item.files.find((f) => f.sha256 === c.sha256);
+      if (item.source !== 'internal' || !file) return invalid();
+      // A reset can discard an incomplete upload only. A verified file belongs to the record.
+      const received = (await progress(tx, ownerId, entryId)).find((p) => p.sha256 === c.sha256)?.received;
+      if (received !== undefined && received >= file.size) conflict();
       await tx.query('DELETE FROM library.test_workspace_chunk WHERE owner_id=$1 AND entry_id=$2 AND sha256=$3', [
         ...key,
         c.sha256,

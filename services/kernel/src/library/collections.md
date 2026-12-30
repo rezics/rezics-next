@@ -125,7 +125,7 @@ unavailable edition targets.
   NULL-pin readers use the temporary owner-gated fixed contract. Current pinned facts remain readable without a job.
 Verify live-fact cutover on the native migration path independently.
   Label DAOs provide
-  metadata lifecycle and reservation admission, not HTTP commands, complete assignment undo/pages or automatic purge.
+  metadata lifecycle and reservation admission, not HTTP commands, complete assignment undo/pages.
 - The native [owner sequence allocator/schema](owner-write-sequence.md) and
   [owner fact invalidation ABI](owner-fact-version.md), including full changed-row UPDATE coverage, are integrated.
   `entries.ts` allocates and persists owner write order for entry set, retained clear and exact Undo.
@@ -235,7 +235,7 @@ require combined native verification.
   the Semantic scoped-observation factory. `collection-kind-work-admission.ts` resolves the retained native
   definition through `collection-kind-definition.ts` and Semantic's committed receipt producer. Audience closures
   and Type evidence consume that definition; they are not prerequisites for constructing it.
-- `work-module.ts` registers Collection listing effects, ordinary retention and the
+- `work-module.ts` registers Collection listing effects and the
   [terminal participant](erasure-participant.md). Compare foreground and background occurrences, failures,
   relation identity and work across retention populations 256, 1024 and 4096.
 - [Identity](identity.md) connects Semantic mappings, admission and receiving custody to Library source

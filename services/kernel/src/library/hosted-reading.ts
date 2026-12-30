@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
 import { lockAccountAuthority, deadlineClient, within } from './access-port.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
-import type { CommandResult } from '../command/command.ts';
+import { authoritativeTimeValue, type CommandResult } from '../command/command.ts';
 import { boundedReadWindow, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
@@ -441,7 +441,7 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
   };
 }
 
-function writeParams(route: number, accountId: string, input: HostedReadingSaveInput) {
+export function checkpointWriteParams(route: number, accountId: string, input: HostedReadingSaveInput) {
   return {
     route,
     account_id: accountId,
@@ -489,7 +489,7 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           },
         },
         async (tx): Promise<CommandResult<HostedReadingSaveResult>> => {
-          const params = writeParams(route, actor.accountId, value);
+          const params = checkpointWriteParams(route, actor.accountId, value);
           const fence = await lockCheckpointFence.run(tx, {
             route,
             account_id: actor.accountId,
@@ -537,7 +537,7 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           requestKey,
           input: value,
         },
-        async (tx): Promise<CommandResult<HostedReadingClearResult>> => {
+        async (tx, command): Promise<CommandResult<HostedReadingClearResult>> => {
           const fence = await lockCheckpointFence.run(tx, {
             route,
             account_id: actor.accountId,
@@ -552,6 +552,7 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           });
           if (!nextFence) throw new ProblemError('conflict');
           const removed = await deleteCheckpoint.run(tx, {
+            at: authoritativeTimeValue(command.time),
             route,
             account_id: actor.accountId,
             subject_id: value.subjectId,

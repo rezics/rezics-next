@@ -15,7 +15,6 @@ type Choice<T extends string> = {
 type Direction = 'asc' | 'desc';
 type SortMenuProps<T extends string, G extends string> = Choice<T> & {
   triggerLabel?: string | undefined;
-  icon?: ReactNode;
   direction?:
     | {
         label: string;
@@ -62,7 +61,7 @@ export function SortMenu<T extends string, G extends string = string>(props: Sor
       data-slot="sort-selector"
       aria-label={name}
       title={name}
-      icon={props.icon ?? <Icon />}
+      icon={<Icon />}
       label={props.triggerLabel ?? current.label}
       disclosure
       compact={props.compact ?? false}

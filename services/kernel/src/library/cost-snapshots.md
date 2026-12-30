@@ -6,9 +6,9 @@ Retain exact cleanup locators when publishing. Charge owner-private pins separat
 
 ## Published snapshot reads and exact retention locators
 
-Compose each Published Log command, read and worker operation at its existing owner; reserve one immutable
-nine-axis envelope, suppress duplicate nested SQL leaves, keep Access authorization in its existing accounting
-owner, and count the bounded DBOS continuation on the segment's `engineRequests` axis. Access and Command keep
+Compose Published Log commands and reads at the existing owner. Reserve one immutable
+nine-axis envelope, suppress duplicate nested SQL leaves and keep Access authorization
+in its accounting owner. Access and Command retain
 policy and SQL ownership through public owner leaves (`account-public-read.sql`, `account-command-state.sql`,
 `work.ts`, `read-receipt.sql` and `command/work-context.ts`; `command/index.ts` re-exports the work frame).
 `published-log-native.ts` executes those SQL leaves and binds the interceptor; `published-log-bounds.ts` is the
@@ -19,15 +19,14 @@ on the reserved frame without Reylo `.run()` (schema rebuild stays with native L
 lifecycle file.
 
 `published-log-bounds.ts` retains exact SQL leaves and now composes them into publish, retract, restore, public point,
-public page, exact purge, retention page and retention segment operations. Every operation is a sum of named bounds;
+and public page operations. Every operation is a sum of named bounds;
 retry, replay, no-effect and successful mutation paths use branch maxima where they are exclusive. The command owner
-binds `executionPlan` through `runLibraryCommand`; public reads and durable retention workers bind through
+binds `executionPlan` through `runLibraryCommand`; public reads bind through
 `runLibraryBoundedOperation`. `command/work-context.ts` carries a nested-operation frame, so a composed envelope
 reserves once and the enclosed SQL/session adapters do not reserve the same work again. Its translation drops only
 the ninth axis when passing declared native SQL/Semantic work to the existing eight-axis `CommandWorkAssociation`;
-those paths issue no Search request. The segment plan retains its separate DBOS continuation requests on the ninth
-axis. Access checks and their `AccessWorkAccounting` remain separately charged by Access. This is source accounting,
-not native receiving evidence.
+those paths issue no Search request. Access checks and their `AccessWorkAccounting`
+remain separately charged by Access.
 
 The command envelope includes current account-share and minimal account-state authorization before receipt replay,
 versioned receipt candidates, transaction controls, the existing deadline retry/recovery window, the response body,
@@ -35,16 +34,13 @@ and the existing event fence. Publish includes preparation's session read and or
 the fresh session comparison, snapshot insert, and its native-source/fact-source triggers. Retract includes the
 original request identity, locked row and exact revision CAS; receipt replay includes every versioned key plus the
 transitional raw key at its 255-character / 765-byte UTF-8 maximum. Restore includes its prepared row and Semantic
-disclosure, locked deletion tuple, original eligibility deadline and restore CAS. The success fence charges the
-existing write-basis, outbox, partition and receipt work. `published_log.create`, `.delete`, `.restore` and retention
-purge are not registered command-history kinds, so `recordCommandHistory` takes its existing no-declaration no-op
-path and contributes no History SQL. Old receipt response bodies remain unchanged. Snapshot fields remain independent
-of later source-session changes; Undo still reads no private session values.
+disclosure, locked deletion tuple, current Trash eligibility deadline and restore CAS. The success fence charges the
+existing write-basis, outbox, partition and receipt work. Snapshots remain independent
+of later source-session changes. Undo reads no private session values.
 
 The command envelope prices the existing deadline as one initial attempt plus one retry slot per 25 ms, and at most
 one writable-recovery read per 25 ms. A 5,000 ms command therefore reserves 201 attempt slots and 200 recovery
-reads. Runtime contention backoff and command deadlines are unchanged. Retention's DBOS page and continuation
-steps each keep their configured eight attempts.
+reads. Runtime contention backoff and command deadlines are unchanged.
 
 The detail read charges its point transaction and row plus the current owner-state/floor read. Tombstones and
 inactive owners serialize the tombstone response without Semantic disclosure. A live snapshot is independently
@@ -59,37 +55,16 @@ The cursor bound follows the existing 4096-byte sealed-token ceiling. Public rea
 `readAccountCommandState`, which returns only the account state, fence and authentication floor used by these
 owners.
 
-Retention keeps `PUBLISHED_LOG_RETENTION_PAGE_BOUND=100` exact due-key seeks and partition probes in a page, and
-`PUBLISHED_LOG_RETENTION_SEGMENT_BOUND=100` durable page steps in a segment. Each due seek counts its positive or
-negative result and EOF slot; each eligible key includes the current time authorization, exact lock, no-effect or
-purge branch, trigger work, event fence and receipt. The scheduled cutoff and exact keyset cursor
-`{partition, after: {restoreUntil, route, logId}}` are included in each durable handoff; the current
-`{deletionId, revision, restoreUntil}` remains the purge locator across authorization, lock and CAS. Continuations
-keep the same cutoff, advance the returned exact cursor, and use `return-existing`. The current remaining deadline
-sizes each retention timeout and retry envelope; durable page/continuation steps retain their existing eight-attempt
-policy. Later scheduled sweeps remain independent and unbounded. Personal account payload remains until its actual
-account-erasure boundary. A continuation enqueue contributes one `engineRequests` per existing DBOS step attempt;
-the full segment declaration prices its bounded eight-attempt continuation step and its `return-existing` payload.
-
-A Published Log retention page reads the remaining prefix in one repeatable-read snapshot up to the first due
-episode. Each visit spends one partition probe and reserves one ordered `published_log_due` seek, including
-empty homes and EOF. A missing, fenced or moved home counts as pending. The lower tuple applies only to the
-first home, so each subsequent home starts at its earliest eligible key. The walk stops at the first locator
-and releases its connection before the command. The next read checks the home again, even for a resumed cursor.
-A deletion committed after a negative observation belongs to a later sweep. The fixed cutoff never authorizes
-purge on its own. Current command time, active ownership, episode lock and exact CAS still guard every write.
-
-A full empty sweep of 4,096 active homes takes 41 discovery checkouts and 164 client SQL submissions without
-retries, excluding scheduler bookkeeping. It still probes all 4,096 partition and due-index prefixes. For a
-dense page the bound reserves one full request and result per visit. Successful requests spend the length
-actually visited. An interrupted final request can spend at most the remaining width of that attempt. A page
-continues from the last processed key or beyond the complete negative prefix, never past an unprocessed key.
+Retraction retains the complete private snapshot and registers an exact ticket.
+Undo checks and consumes it in the same command as the restore CAS. The deadline
+requires no scheduled scan, purge command or DBOS continuation. Terminal account
+cleanup uses its existing indexed owner pages.
 
 Serialized SQL operands and results follow the current owners: UUID, route, revision and timestamp widths come from
 the Library/Core/Access schemas; note bytes include JSON escaping at the 1000-character limit; cursor bytes follow
 the existing seal ceiling. Mutation row/index terms include the published-log heap and index changes plus the
 native-source/fact-source trigger chain. `published-log-operation-bounds.test.ts` pins plan composition, the public
-next-page two-stream sentinel, retention's 100/100 controls and exact locator metadata, and the single enclosing
+next-page two-stream sentinel, exact locator metadata and the single enclosing
 reservation behavior. The existing HTTP/native/growth causal suites retain their public detail/list, receipt replay,
 Undo deadline, stale deletion and scale assertions. None of these declarations or tests claims native receiving.
 
@@ -102,14 +77,8 @@ leave the snapshot readable. The native interceptor catalogues reached SQL and s
 operation reservation is open; an empty subject list is the zero operand. Growth suites use 64/512/4096 with `scale`
 rows per owner, same-route and other-partition population and a fixed selected neighbourhood.
 Publish growth resolves one real subject so original/terminal Source is charged; retract uses the stored CAS
-revision. restoreExpired
-CAS-sets `restore_until`; restoreHistorical retires the private session while the public snapshot remains. Empty
-and post-drain sweeps use the default worker bound to that native fixture's shared WorkClient/Pool. Native receiving evidence remains integration-owned. Web Back href is
-cursor-free My Logs; ordinary click uses history.back() only for the captured My Logs visit, log and current session.
-Fewest tests: extend the existing operation-bounds, growth, retention, source and retract suites, plus native-published-log-responses
-and the existing Web logs-return/mounted Back pins, rather than a second lifecycle file. A later private retirement of the source session clears `completedAt`. FULL
-account/target embeddings stay the current unions, including deleted/pending curator and log-account cases; Accounts
-optional contribution attribution is received when that producer lands.
+revision. Expiry fixtures advance the shared ticket deadline. Retiring the private
+session leaves the independent public snapshot intact.
 
 ## Private Collection pin operations
 

@@ -25,7 +25,7 @@ export function invalid(): never {
   throw new ProblemError('invalid_request');
 }
 
-async function ensureHomes(tx: PoolClient, node: string, ids: string[]) {
+async function ensureHomes(tx: Pick<PoolClient, 'query'>, node: string, ids: string[]) {
   const homes = [...new Set(ids.map((id) => partitionOf(routeOf(id) ?? deny())))];
   const owned = await tx.query(
     "SELECT partition_no FROM core.partition WHERE partition_no=ANY($1::integer[]) AND node=$2 AND write_state='active' ORDER BY partition_no FOR SHARE",
@@ -36,7 +36,7 @@ async function ensureHomes(tx: PoolClient, node: string, ids: string[]) {
 
 // Bind assignments to a particular membership interval. Leaving and later rejoining must
 // never revive an old seat. An inactive or suspended account cannot use the current interval.
-export async function membership(tx: PoolClient, ownerId: string, id: string, node: string) {
+export async function membership(tx: Pick<PoolClient, 'query'>, ownerId: string, id: string, node: string) {
   await ensureHomes(tx, node, [id]);
   return (
     (
@@ -54,7 +54,7 @@ export async function membership(tx: PoolClient, ownerId: string, id: string, no
 }
 
 export async function enterWorkspace(
-  tx: PoolClient,
+  tx: Pick<PoolClient, 'query'>,
   node: string,
   ownerId: string,
   actor: WorkspaceActor,
@@ -100,7 +100,7 @@ export function manage(visit: Visit) {
   if (visit.role !== 'owner' || visit.actor.delegated) deny();
 }
 
-export async function purchaseAccess(tx: PoolClient, visit: Visit) {
+export async function purchaseAccess(tx: Pick<PoolClient, 'query'>, visit: Visit) {
   if (!visit.actor.readPurchases || visit.actor.delegated || visit.role !== 'owner') return false;
   const result = await tx.query(
     `WITH locked AS MATERIALIZED (

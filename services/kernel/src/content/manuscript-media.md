@@ -54,8 +54,7 @@ refilling or searching other documents or releases.
 
 ## Erasure
 
-Logical erasure closes access immediately. A terminal document's cleanup follows the permanent claim index
-in pages of 25, even after revision arrays have been redacted. Each newly erased image advances its security
-revision and emits the existing Media erasure event for object purge. A retry only visits remaining live claims.
-Account erasure can also find the uploader's objects through the ordinary upload locator. Manuscript claims
-have neither a Post nor a Realm retention owner.
+Book or chapter withdrawal closes delivery immediately. Media claims, variants and original bytes remain
+intact through both Trash stages. Restoration rechecks the same private or public revision, digest and
+current permissions. Only the separate terminal account participant follows the uploader's locator for
+eligible media disposal. Manuscript claims have neither a Post nor a Realm retention owner.

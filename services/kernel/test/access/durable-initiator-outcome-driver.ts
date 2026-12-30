@@ -673,7 +673,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           const grants = await pool.query<{ action: string; valid: string }>(
             `SELECT action,valid::text FROM access.resource_grant
              WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' AND subject_id=$3
-               AND action IN ('post:erase','moderation:takedown') AND upper_inf(valid)`,
+               AND action IN ('post:delete','moderation:takedown') AND upper_inf(valid)`,
             [PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, nextAuthor],
           );
           for (const grant of grants.rows)
@@ -892,7 +892,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           });
           await inNativeBatches(posts, (id) =>
             addGroupGrant(id, { kind: 'organization', id: principalId!, role: 'member' }, [
-              'post:erase',
+              'post:delete',
               'post:revise',
             ]),
           );
@@ -923,7 +923,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
             await grantIfAbsent('governance', {
               resource: PLATFORM_RESOURCE,
               subject: { kind: 'account', id },
-              actions: ['post:erase'],
+              actions: ['post:delete'],
             });
         } else {
           // Direct and group fixtures exercise local authority, including the
@@ -931,14 +931,14 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           const global = await pool.query<{ valid: string }>(
             `SELECT valid::text FROM access.resource_grant
              WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' AND subject_id=$3
-               AND subject_role='' AND action='post:erase' AND upper_inf(valid)`,
+               AND subject_role='' AND action='post:delete' AND upper_inf(valid)`,
             [PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, actorId],
           );
           for (const row of global.rows)
             await grants.revoke(governanceContext(), {
               resource: PLATFORM_RESOURCE,
               subject: { kind: 'account', id: actorId },
-              actions: ['post:erase'],
+              actions: ['post:delete'],
               valid: row.valid,
               key: randomUUID(),
             });
@@ -1041,7 +1041,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
               },
               body: JSON.stringify({
                 client_id: externalClientId,
-                scope: ['account:read', 'post:erase', outsideAction],
+                scope: ['account:read', 'post:delete', outsideAction],
               }),
             }),
           );
@@ -1077,7 +1077,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           credential ??= await native.system.auth.issue({
             accountId: actorId,
             clientId: externalClientId,
-            scopes: ['account:read', 'post:erase'],
+            scopes: ['account:read', 'post:delete'],
             ...(requestedBy === undefined ? {} : { requestedBy }),
           });
           externalSessionCookie = refreshToken;
@@ -1144,7 +1144,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           native,
           'author',
           'POST',
-          `/v1/threads/${fixture.threadId}:erase`,
+          `/v1/threads/${fixture.threadId}:trash`,
           { authorId: fixture.authorId },
           fixture.key,
         );
@@ -1419,7 +1419,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           return {
             id: gate.name,
             kind: 'step',
-            action: 'post:erase',
+            action: 'post:delete',
             resource: { route: operation.route, id: first.post_id },
             purpose: row.creation_command_kind,
           };
@@ -1530,11 +1530,11 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           throw new Error('Mutation fixture does not match the parked native operation');
         const deadline = Date.now() + 120_000;
         const postId =
-          target?.point.action === 'post:erase'
+          target?.point.action === 'post:delete'
             ? target.point.resource.id
             : (operation.anchor_post_id as string | undefined);
         if (!postId) throw new Error('Native operation has no selected post');
-        const action = target?.point.action ?? 'post:erase';
+        const action = target?.point.action ?? 'post:delete';
         const resource =
           action === 'account:read'
             ? { route: routeOf(fixture.tuple.actor)!, id: fixture.tuple.actor }
@@ -1556,11 +1556,11 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
         if (mutation === 'actor-grant' || mutation === 'principal-grant') {
           const subjectId = mutation === 'actor-grant' ? fixture.tuple.actor : fixture.principalId;
           if (subjectId === null) throw new Error('Fixture has no principal');
-          const permissionAction = action === 'account:read' ? 'account:read' : 'post:erase';
+          const permissionAction = action === 'account:read' ? 'account:read' : 'post:delete';
           const grantResource =
-            fixture.tuple.delegator !== null && permissionAction === 'post:erase' ? PLATFORM_RESOURCE : resource;
+            fixture.tuple.delegator !== null && permissionAction === 'post:delete' ? PLATFORM_RESOURCE : resource;
           const grantor = await freshAuthorActor(deadline);
-          if (mutation === 'actor-grant' && permissionAction === 'post:erase') {
+          if (mutation === 'actor-grant' && permissionAction === 'post:delete') {
             const role = (
               await pool.query<{ valid: string }>(
                 `SELECT valid::text FROM access.resource_role_grant
@@ -1926,13 +1926,13 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
         if (!operation) throw new Error('Native grant fixture has no author-erasure operation');
         const currentPoint = parked?.operation.id === operation.operation_id ? parked.point : undefined;
         const resource =
-          mode === 'restore-actor' && currentPoint?.action === 'post:erase'
+          mode === 'restore-actor' && currentPoint?.action === 'post:delete'
             ? fixture.tuple.delegator !== null
               ? PLATFORM_RESOURCE
               : currentPoint.resource
             : { route: operation.route, id: operation.anchor_post_id };
         const deadline = Date.now() + 120_000;
-        // The initiator may have renounced post:erase, and does not hold the
+        // The initiator may have renounced post:delete, and does not hold the
         // outside moderation action. Use the native governance grantor that
         // independently holds both actions when restoring or adding a grant.
         const governance = await freshGovernanceActor(deadline);
@@ -1941,7 +1941,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           {
             resource,
             subject: { kind: 'account', id: fixture.tuple.actor },
-            actions: [mode === 'restore-actor' ? 'post:erase' : fixture.outsideAction],
+            actions: [mode === 'restore-actor' ? 'post:delete' : fixture.outsideAction],
             valid: '(,)',
             key: randomUUID(),
           },
@@ -2033,7 +2033,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
               native,
               'author',
               'POST',
-              `/v1/threads/${fixture.threadId}:erase`,
+              `/v1/threads/${fixture.threadId}:trash`,
               { authorId: fixture.authorId },
               randomUUID(),
             );
@@ -2833,7 +2833,7 @@ export async function runWorker() {
           const postActor = await restorer.restoreInitiator(
             {
               operation,
-              action: 'post:erase',
+              action: 'post:delete',
               anchor: {
                 resource: postResource,
                 async validate(connection) {
@@ -2850,7 +2850,7 @@ export async function runWorker() {
           );
           const actors = new Map([
             [resourceKey('account:read', actorResource), actor],
-            [resourceKey('post:erase', postResource), postActor],
+            [resourceKey('post:delete', postResource), postActor],
           ]);
           restoredActors.set(attempt, actors);
           return readOperation({ pool, access, clock, workflows: contentOperations }, actor, operationId!, {

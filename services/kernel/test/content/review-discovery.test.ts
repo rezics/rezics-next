@@ -229,7 +229,7 @@ test('public review discovery refreshes the same thread and omits protected or r
     excerpt: 'Revised review excerpt.',
   });
   expect(revisedReview.sourceVersion).not.toBe(first.reviews[0]!.sourceVersion);
-  await fixture.grant(author.accountId, 'post:erase', {
+  await fixture.grant(author.accountId, 'post:delete', {
     route: routeOf(published.value.itemId)!,
     id: published.value.itemId,
   });

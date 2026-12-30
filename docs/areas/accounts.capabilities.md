@@ -9,6 +9,7 @@ credential can still be used.
   · [Library devices](#library-device-authorization)
 - [Permission and exposure](accounts/authority.md) · [Agent identity and profile](accounts/authority.md#agent-identity)
   · [Membership and bans](accounts/authority.md#membership-and-ban-protection)
+- [Trash and staff recovery](../capabilities/accounts/deletion.md#personal-trash-and-platform-retention)
 - [Preferences and erasure](accounts/lifecycle.md) · [Account journeys and API capture](accounts/walk-evidence.md)
 
 ## How to establish a result

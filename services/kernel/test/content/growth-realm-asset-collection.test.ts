@@ -68,7 +68,7 @@ function targetSignature(targets: SelectedPage) {
         sha256,
       })),
       prefix: `m/{mediaId}/`,
-      keys: ['m/{mediaId}/avif-320', 'm/{mediaId}/original', 'm/{mediaId}/webp-320'],
+      keys: ['m/{mediaId}/original'],
     }));
 }
 
@@ -76,7 +76,7 @@ async function candidateCount(database: GrowthDatabase, home: RealmAssetHome) {
   const result = await database.admin.query<{ count: number }>(
     `SELECT count(*)::integer AS count FROM content.media
       WHERE route=$1 AND container_id=$2 AND claimed_at IS NULL AND NOT erased AND NOT collection_pending
-        AND created_at <= $3::timestamptz`,
+        AND state IN ('reserved','rejected') AND created_at <= $3::timestamptz`,
     [home.route, home.id, REALM_COLLECTION_BASE],
   );
   return result.rows[0]?.count ?? -1;
@@ -240,6 +240,7 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
           home!,
           'realm-icon',
           `${axis}-${scale}-${repetition}-icon-${serial++}`,
+          false,
         ),
         await createRealmAsset(
           system!,
@@ -248,6 +249,7 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
           home!,
           'realm-banner',
           `${axis}-${scale}-${repetition}-banner-${serial++}`,
+          false,
         ),
       ] as const;
       expect(targets.map(({ purpose }) => purpose).sort()).toEqual(['realm-banner', 'realm-icon']);
@@ -297,7 +299,7 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
       try {
         expect(await realmMediaSnapshot(database!, home!.route, first.id)).toMatchObject({
           purpose: first.purpose,
-          state: 'available',
+          state: 'reserved',
           collection_pending: true,
           claimed_at: null,
         });

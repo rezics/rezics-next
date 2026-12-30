@@ -1,4 +1,4 @@
--- Caller supplies permanent erasure or an expired tombstone fence. Exact revision index keys;
+-- Caller supplies a terminal account-erasure fence. Exact revision index keys;
 -- original IDs, licences and media references remain unchanged.
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :post_id::uuid AS post_id
@@ -10,7 +10,7 @@ WITH input AS NOT MATERIALIZED (
     AND (r.recorded_at, r.revision_id) > (:after_at::timestamptz, :after_id::uuid)
     AND EXISTS (SELECT 1 FROM content.post p
                 WHERE p.route = i.route AND p.post_id = i.post_id
-                  AND p.availability = 'erased')
+                  AND p.availability = 'erased' AND p.purge_started_at IS NOT NULL)
   ORDER BY r.recorded_at, r.revision_id
   LIMIT 100
 ), cleared AS (

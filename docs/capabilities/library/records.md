@@ -128,11 +128,11 @@ per-row revisions, digest order and cross-partition hooks cannot order them.
   sequence. An idempotent receipt replay allocates nothing. Denied, stale, failed, expired or occupied
   attempts roll back any counter change. A `noEffect` result cannot hide a persisted increment.
   Never truncate to Number, accept a client sequence, reset or wrap the counter. Overflow rolls back.
-- A clear physically deletes the live entry and stores an original-keyed `entry_clear` register in the
+- A clear moves the live entry into its private archive and stores an original-keyed `entry_clear` register in the
   same transaction as the snapshot and receipt. Preserve the ordinary status, body and headers.
   The register stores only the owner and original key, clear sequence and native transaction ID.
-  Keep the latest clear per original until terminal erasure, even after Undo expires and the archive
-  is purged. The register suppresses older aliased states without establishing membership.
+  Keep the latest clear per original until terminal erasure, even when the [Trash deadline](lifecycle.md)
+  ends owner access. The register suppresses older aliased states without establishing membership.
 - Deletion Undo restores the exact state, Subject IDs, pin, source stamps and user dates under native
   revision and transaction rules. It assigns a fresh higher sequence. Archived rows retain the original
   sequence and never compete. Purging payloads or repairing derived data allocates nothing.

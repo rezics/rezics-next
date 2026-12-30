@@ -30,7 +30,7 @@ export function parseErasureOperation(value: unknown, expectedId?: string): Eras
     !validErasureId(meta.threadId) ||
     !validErasureId(meta.authorId) ||
     !count(meta.processedPosts) ||
-    !count(meta.erasedRevisions) ||
+    !count(meta.movedPosts) ||
     !count(meta.steps)
   )
     return null;
@@ -41,7 +41,7 @@ export function parseErasureOperation(value: unknown, expectedId?: string): Eras
       threadId: meta.threadId,
       authorId: meta.authorId,
       processedPosts: meta.processedPosts,
-      erasedRevisions: meta.erasedRevisions,
+      movedPosts: meta.movedPosts,
       steps: meta.steps,
     },
   };
@@ -52,12 +52,12 @@ export function parseErasureOperation(value: unknown, expectedId?: string): Eras
     value.error === undefined &&
     record(value.response) &&
     count(value.response.processedPosts) &&
-    count(value.response.erasedRevisions)
+    count(value.response.movedPosts)
   ) {
     return {
       ...base,
       done: true,
-      response: { processedPosts: value.response.processedPosts, erasedRevisions: value.response.erasedRevisions },
+      response: { processedPosts: value.response.processedPosts, movedPosts: value.response.movedPosts },
     };
   }
   if (
@@ -82,7 +82,7 @@ function refusal(status: number): ErasureFailure {
         : 'unavailable';
 }
 
-/** The author selection comes only from the server session. Native post:erase remains the command authority. */
+/** The author selection comes only from the server session. Native post:delete remains the command authority. */
 export async function enqueueAuthorErasure(
   client: KernelClient,
   identity: ErasureIdentity,
@@ -92,7 +92,7 @@ export async function enqueueAuthorErasure(
     const headers = { authorization: identity.authorization, 'idempotency-key': JSON.stringify(intent.idempotencyKey) };
     const result = await client
       .threads({ id: intent.threadId })
-      .$erase.post({ authorId: identity.subject }, { headers });
+      .$trash.post({ authorId: identity.subject }, { headers });
     if (result.status === 202 && !result.error) {
       const operation = parseErasureOperation(result.data);
       if (operation?.metadata.threadId === intent.threadId && operation.metadata.authorId === identity.subject)
@@ -126,8 +126,8 @@ export function authorErasureRequest(intent: ErasureIntent, send: (intent: Erasu
 
 export function erasureStage(operation: ErasureOperation): 'queued' | 'running' | 'failed' | 'completed' {
   if (operation.done) return operation.error ? 'failed' : 'completed';
-  const { processedPosts, erasedRevisions, steps } = operation.metadata;
-  return processedPosts > 0 || erasedRevisions > 0 || steps > 0 ? 'running' : 'queued';
+  const { processedPosts, movedPosts, steps } = operation.metadata;
+  return processedPosts > 0 || movedPosts > 0 || steps > 0 ? 'running' : 'queued';
 }
 
 export const erasureRefreshLimit = 4;

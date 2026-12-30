@@ -2,7 +2,7 @@ import { exportJWK, generateKeyPair } from 'jose';
 
 export const clientId = 'rezics-website';
 export const resource = 'https://api.rezics.test';
-export const mediaScopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'];
+export const mediaScopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:delete'];
 
 export async function sessionClient(scopes: readonly string[]) {
   // The website client's key, which only the Worker holds, and the issuer's signing key.

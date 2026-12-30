@@ -4,9 +4,6 @@ import canonicalize from 'canonicalize';
 import { GrantDeniedError } from '../../src/access/contract/errors.ts';
 import { principalCommandIdentity } from '../../src/command/command.ts';
 import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
-import { createLibraryCommandRunner } from '../../src/library/command-support.ts';
-import { admitEntryAttempt } from '../../src/library/entry-lifecycle.ts';
-import * as store from '../../src/library/entry-store.ts';
 import { LibraryConflictError } from '../../src/library/entries.ts';
 import { deadlineFor, withRequestDeadline } from '../../src/request/deadline.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -41,37 +38,6 @@ async function legacyNull(f: NativeProfileFixture, subjectId: string) {
   );
 }
 
-/** Execute the pre-retention physical-delete producer in its actual native authorized receipt envelope. */
-async function historicalDelete(f: NativeProfileFixture, subjectId: string, revision: number, key: string) {
-  const runner = createLibraryCommandRunner({ pool: f.pool });
-  return runner.ownAccountPrepared(
-    f.owner.actor,
-    {
-      action: 'library_entry:delete',
-      kind: 'library.entry.delete',
-      requestKey: key,
-      input: { subjectId, revision },
-      prepare: (attempt) => admitEntryAttempt(f, f.owner.actor, 'library_entry:delete', attempt, deadlineFor(5000)),
-    },
-    async (tx) => {
-      const removed = await store.deleteEntry(
-        tx,
-        routeOf(f.owner.actor.accountId)!,
-        f.owner.actor.accountId,
-        subjectId,
-        revision,
-      );
-      if (!removed) throw new LibraryConflictError();
-      return {
-        value: removed,
-        events: [
-          { type: 'com.rezics.library.entry.deleted.v1', subject: f.owner.actor.accountId, data: { subjectId } },
-        ],
-      };
-    },
-  );
-}
-
 async function oldReceipts(f: NativeProfileFixture) {
   const subjectId = await f.createSubject('game');
   const first = (
@@ -86,14 +52,17 @@ async function oldReceipts(f: NativeProfileFixture) {
   expect(updated.value.entry.incarnationId).not.toBeNull();
   expect(updated.value.entry.incarnationId).not.toBe(first.incarnationId);
   const deleteKey = entryKey();
-  const deleted = await fixtureRequest(() => historicalDelete(f, subjectId, updated.value.entry.revision, deleteKey));
+  const incarnationId = updated.value.entry.incarnationId!;
+  const deleted = await fixtureRequest(() =>
+    f.commands.deleteEntry(f.owner.actor, subjectId, updated.value.entry.revision, deleteKey, incarnationId),
+  );
   const replacement = (
     await fixtureRequest(() => f.commands.putEntry(f.owner.actor, subjectId, { state: 'planned' }, entryKey()))
   ).value.entry;
   const receipts = (await f.inspect(f.owner.actor.accountId)).receipts;
   for (const [kind, requestKey, body] of [
     ['library.entry.put', key, { subjectId, requestedSubjectId: null, ...input }],
-    ['library.entry.delete', deleteKey, { subjectId, revision: updated.value.entry.revision }],
+    ['library.entry.delete', deleteKey, { subjectId, revision: updated.value.entry.revision, incarnationId }],
   ] as const) {
     const candidates = new Set(nativeReceiptKeyCandidates(f.pool, kind, f.owner.actor.accountId, requestKey));
     const receipt = receipts.find((x) => x.row.command_kind === kind && candidates.has(x.row.idempotency_key))!.row;
@@ -102,10 +71,10 @@ async function oldReceipts(f: NativeProfileFixture) {
       .digest('hex');
     expect(receipt.request_digest).toBe('\\x' + digest);
   }
-  return { subjectId, key, input, updated, deleteKey, deleted, replacement };
+  return { subjectId, key, input, updated, deleteKey, deleted, replacement, incarnationId };
 }
 
-test('exact historical revisioned HTTP bodies retain native digest and response after refill without inventing deletion metadata', async () => {
+test('exact retries after refill return the original revision and withdrawal identity', async () => {
   const old = await oldReceipts(f);
   const before = await f.inspect();
   const replay = await f.send('owner', 'PUT', path(old.subjectId), old.input, old.key);
@@ -121,14 +90,14 @@ test('exact historical revisioned HTTP bodies retain native digest and response 
   const deleted = await f.send(
     'owner',
     'DELETE',
-    path(old.subjectId) + `?revision=${old.updated.value.entry.revision}`,
+    path(old.subjectId) + `?revision=${old.updated.value.entry.revision}&incarnationId=${old.incarnationId}`,
     undefined,
     old.deleteKey,
   );
   expect(deleted.status).toBe(204);
   expect(await deleted.text()).toBe('');
-  expect(deleted.headers.get('Library-Entry-Deletion-Id')).toBeNull();
-  expect(deleted.headers.get('Library-Entry-Deletion-Revision')).toBeNull();
+  expect(deleted.headers.get('Library-Entry-Deletion-Id')).toBe(old.deleted.transactionId);
+  expect(deleted.headers.get('Library-Entry-Deletion-Revision')).toBe(String(old.updated.value.entry.revision + 1));
   expect(await f.inspect()).toEqual(before);
   expect((await f.send('owner', 'PUT', path(old.subjectId), old.input)).status).toBe(409);
   expect((await f.send('owner', 'DELETE', path(old.subjectId) + `?revision=${old.replacement.revision}`)).status).toBe(
@@ -211,7 +180,7 @@ test('historical receipts still require actual same-owner current scope and nati
   const foreign = await f.send(
     'other',
     'DELETE',
-    path(old.subjectId) + `?revision=${old.updated.value.entry.revision}`,
+    path(old.subjectId) + `?revision=${old.updated.value.entry.revision}&incarnationId=${old.incarnationId}`,
     undefined,
     old.deleteKey,
   );
@@ -523,7 +492,13 @@ test('fresh guard work remains bounded across 64 512 and 4096 unrelated live ret
       );
       expect(
         await fixtureRequest(() =>
-          f.commands.deleteEntry(f.owner.actor, old.subjectId, old.updated.value.entry.revision, old.deleteKey),
+          f.commands.deleteEntry(
+            f.owner.actor,
+            old.subjectId,
+            old.updated.value.entry.revision,
+            old.deleteKey,
+            old.incarnationId,
+          ),
         ),
       ).toEqual({ ...old.deleted, replayed: true });
     };

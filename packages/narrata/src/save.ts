@@ -89,7 +89,7 @@ export const saveChangeSchema = t.Object(
       t.Object({ kind: t.Literal('visit'), visit: visitSchema, ending: t.Optional(t.Boolean()) }, closed),
       t.Object({ kind: t.Literal('marker'), step, name: t.Union([name, t.Null()]) }, closed),
       t.Object({ kind: t.Literal('import'), trial: guestRouteSchema }, closed),
-      t.Object({ kind: t.Literal('erase') }, closed),
+      t.Object({ kind: t.Literal('trash') }, closed),
       t.Object({ kind: t.Literal('revisit'), step }, closed),
     ]),
   },
@@ -252,7 +252,7 @@ export function reviseStory(current: Head, input: SaveChange): { head: Head; app
       );
       break;
     }
-    case 'erase':
+    case 'trash':
       throw new SaveRejected('invalid');
   }
   return { head, appended };

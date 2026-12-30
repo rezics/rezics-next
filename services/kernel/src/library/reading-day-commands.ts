@@ -58,7 +58,7 @@ export async function changeReadingDay(
           const expected = { ...owner, day: from, revision };
           changed =
             to === null
-              ? await nativeSourceQuery(tx, remove, expected)
+              ? await nativeSourceQuery(tx, remove, { ...expected, at: authoritativeTimeValue(command.time) })
               : await nativeSourceQuery(tx, move, { ...expected, new_day: to, new_revision: newId(route) });
         }
         if (!changed) throw new ProblemError('conflict');

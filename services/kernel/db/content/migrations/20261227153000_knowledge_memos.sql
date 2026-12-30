@@ -18,7 +18,6 @@ CREATE TABLE content.knowledge_memo (
     ),
     captured_at timestamptz GENERATED ALWAYS AS (COALESCE(original_captured_at, created_at)) STORED NOT NULL,
     deleted_at timestamptz CHECK (isfinite(deleted_at)),
-    purge_order uuid NOT NULL DEFAULT gen_random_uuid(),
     purge_started_at timestamptz CHECK (isfinite(purge_started_at)),
     legal_hold boolean NOT NULL DEFAULT false,
     PRIMARY KEY (route, memo_id),
@@ -97,8 +96,6 @@ CREATE INDEX knowledge_memo_task_status ON content.knowledge_memo
     WHERE deleted_at IS NULL AND purge_started_at IS NULL AND task_total > 0;
 CREATE INDEX knowledge_memo_trash ON content.knowledge_memo (route, owner_account_id, deleted_at DESC, memo_id DESC)
     WHERE deleted_at IS NOT NULL AND purge_started_at IS NULL;
-CREATE UNIQUE INDEX knowledge_memo_due ON content.knowledge_memo (deleted_at, route, purge_order)
-    WHERE deleted_at IS NOT NULL AND NOT legal_hold;
 CREATE INDEX knowledge_memo_history ON content.knowledge_memo_revision (route, memo_id, created_at DESC, revision_id DESC);
 
 -- The owner detaches the head before draining revisions in bounded batches.

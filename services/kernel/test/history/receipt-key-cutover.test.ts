@@ -664,7 +664,7 @@ test('content initiation, enqueue and committed page completion all consume orig
       throw error;
     }
   });
-  await fixture.grant(actor.accountId, 'post:erase', { route, id: postId });
+  await fixture.grant(actor.accountId, 'post:delete', { route, id: postId });
   await fixture.grant(actor.accountId, 'account:read', { route: routeOf(actor.accountId)!, id: actor.accountId });
   const workflows = createContentOperationClient({ pool: db.pool, client, clock: () => new Date() });
   const deps = { pool: db.pool, access: fixture.access, clock: () => new Date(), workflows };
@@ -742,7 +742,7 @@ test('content initiation, enqueue and committed page completion all consume orig
   };
   const pageInput = { threadId, postIds: [postId], reason: 'Author erasure' };
   const erased = await erasePostLogicalPageAsInitiator(deps, initiator, pageInput, context(pageKey));
-  expect(erased.value).toEqual({ postIds: [postId], processedPosts: 1, erasedRevisions: 1 });
+  expect(erased.value).toEqual({ postIds: [postId], processedPosts: 1, movedPosts: 1 });
   await stored(erased.transactionId, pageKey);
   const page = await withConnection(db.pool, (tx) =>
     pageAuthorErasurePosts(tx, {
@@ -758,7 +758,7 @@ test('content initiation, enqueue and committed page completion all consume orig
       upper_id: row!.upper_post_id!,
     }),
   );
-  expect(page).toEqual([{ post_id: postId, at: expect.any(String), committed: true, erased_revisions: '1' }]);
+  expect(page).toEqual([{ post_id: postId, at: expect.any(String), committed: true, moved_posts: '1' }]);
   expect(await erasePostLogicalPageAsInitiator(deps, initiator, pageInput, context(pageKey))).toEqual({
     ...erased,
     replayed: true,

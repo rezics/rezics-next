@@ -28,7 +28,7 @@ destination. There is no automatic retry, original-file fallback or lookup of a 
 Changing the selected variant or leaving confirmation discards the preview.
 
 Focus starts on Cancel. Cancel and Escape return to the same row’s removal control.
-The original sender and exact `media.erase` intent stay mounted during submission and uncertainty.
+The original sender and exact `media.delete` intent stay mounted during submission and uncertainty.
 A synchronous gate also protects the interval before the sending state renders. Other rows remain
 inspectable. The outcome names the original file and offers return and same-request retry while
 current advice still permits them. Acknowledgement triggers a fresh read. A changed list alone

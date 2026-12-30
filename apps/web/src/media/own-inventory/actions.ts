@@ -102,7 +102,7 @@ export const readOwnMediaInventoryForViewer = createServerFn({ method: 'GET' })
 
 const eraseIntentSchema = t.Object(
   {
-    action: t.Literal('media.erase'),
+    action: t.Literal('media.delete'),
     mediaId: t.String({ minLength: 1, maxLength: 64 }),
     viewer: t.String({ minLength: 1, maxLength: 64 }),
     source: t.Literal(OWN_MEDIA_SOURCE),

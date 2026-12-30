@@ -210,8 +210,8 @@ test.serial(
     for (const [resource, verb] of [
       [board, action],
       [postOne, action],
-      [postTwo, 'post:erase'],
-      [media, 'media:erase'],
+      [postTwo, 'post:delete'],
+      [media, 'media:delete'],
     ] as const) {
       expect(
         await fixture.reader.query(
@@ -233,14 +233,14 @@ test.serial(
     const beforeOutside = await reachRows();
     expect(await check(staff, action, board)).toBe(true);
     expect(await check(staff, action, postOne)).toBe(true);
-    expect(await check(staff, 'post:erase', postTwo)).toBe(true);
-    expect(await check(staff, 'media:erase', media)).toBe(true);
+    expect(await check(staff, 'post:delete', postTwo)).toBe(false);
+    expect(await check(staff, 'media:delete', media)).toBe(false);
     expect(await reachRows()).toEqual(beforeOutside);
 
     const exactActor = (await fixture.context(fixture.principal)).actor;
     await fixture.grant(exactActor.accountId, action, PLATFORM_RESOURCE);
     expect(await check(exactActor, action, postOne)).toBe(true);
-    for (const other of ['moderation:hide', 'post:erase', 'media:erase', 'subject:read'])
+    for (const other of ['moderation:hide', 'post:delete', 'media:delete', 'subject:read'])
       expect(await check(exactActor, other, postOne)).toBe(false);
     await fixture.grant(owner.accountId, 'moderation:hide', PLATFORM_RESOURCE);
     expect(await check(owner, 'moderation:hide', board)).toBe(false);
@@ -367,32 +367,13 @@ test.serial(
     ).toBe(true);
     expect(await reachRows()).toEqual(rowsAfterTakedown);
 
-    const erasedPost = await erasePost(
-      context,
-      staff,
-      { postId: secondPostId, reason: 'Platform policy' },
-      commandContext(),
-    );
-    const erasedMedia = await eraseStandaloneMedia(
-      context,
-      staff,
-      { mediaId, reason: 'Platform policy' },
-      commandContext(),
-    );
-    expect(await reachRows()).toContainEqual({
-      route: postTwo.route,
-      transaction_id: erasedPost.transactionId,
-      action: 'post:erase',
-      resource_id: postTwo.id,
-      actor_account_id: staff.accountId,
-    });
-    expect(await reachRows()).toContainEqual({
-      route: media.route,
-      transaction_id: erasedMedia.transactionId,
-      action: 'media:erase',
-      resource_id: media.id,
-      actor_account_id: staff.accountId,
-    });
+    await expect(
+      erasePost(context, staff, { postId: secondPostId, reason: 'Platform policy' }, commandContext()),
+    ).rejects.toThrow();
+    await expect(
+      eraseStandaloneMedia(context, staff, { mediaId, reason: 'Platform policy' }, commandContext()),
+    ).rejects.toThrow();
+    expect(await reachRows()).toEqual(rowsAfterTakedown);
 
     const grants = createGrantCommands({
       pool: fixture.pool,
@@ -410,19 +391,19 @@ test.serial(
       grants.create(grantContext, {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id: fixture.recipient },
-        actions: ['post:erase'],
+        actions: ['post:delete'],
         valid: '(,)',
         key: crypto.randomUUID(),
       }),
     ).rejects.toBeInstanceOf(GrantDeniedError);
-    await fixture.grant(fixture.principal, 'post:erase', PLATFORM_RESOURCE);
+    await fixture.grant(fixture.principal, 'post:delete', PLATFORM_RESOURCE);
     const authorizedGrantor = (await fixture.context(fixture.principal)).actor;
     const globalGrant = await grants.create(
       { pool: fixture.pool, actor: authorizedGrantor, deadline: Date.now() + 15_000 },
       {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id: fixture.recipient },
-        actions: ['post:erase'],
+        actions: ['post:delete'],
         valid: '(,)',
         key: crypto.randomUUID(),
       },

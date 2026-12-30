@@ -7,6 +7,15 @@ Keep private downloads and account recovery on their own surfaces. The
 [Library archive](../library/private-export/README.md) has separate admission
 and custody rules.
 
+## Trash
+
+In **Settings → Account → Trash**, [review a withdrawn item](trash.tsx), restore selected items,
+clear them or empty the current set. Show the deadline before confirmation. Surface a failed
+item and completed count when a batch stops. Discard stale pages and previews on identity changes.
+[Account retention policy](../../../../docs/capabilities/accounts/deletion.md) governs every route.
+Staff can return a retained item from account administration with a reason. Only the owner can
+choose to restore it.
+
 ## Sync across devices
 
 In **Settings → Account**, [review automatic sync](../../../../docs/capabilities/accounts/device-sync.md).
@@ -96,9 +105,10 @@ destination. Denial or a missing registration removes both the registry and slot
 panel, losing read access or retiring the session discards this review and ignores late replies.
 
 With `game_save.write` and current writable advice, confirm deletion for the displayed game and origin.
-The command carries the reviewed generation and revision and a fresh UUID. It removes only that game's
-cloud saves. Other games, local copies and connection permissions remain unchanged. A connected writer
-can save again after reading the new version. Stale writes cannot restore deleted slots.
+The null write carries the reviewed generation and revision and a fresh UUID. It moves only the
+displayed game's cloud saves to [Trash](#trash) and advances the deletion revision. Other games,
+local copies and connection permissions remain unchanged. A connected writer can save again after
+reading the new version. Stale writes cannot restore withdrawn slots or overwrite a replacement.
 
 Only a matching receipt acknowledges deletion. A conflict, unexpected receipt or ten-second timeout
 requires an explicit reload and a new review before another deletion. Reload reads current state and

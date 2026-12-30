@@ -25,15 +25,17 @@ with [what a visitor sees](https://storybook.rezics.com/?path=/story/pages-libra
 
 If a source becomes unavailable, you can still read your note. Compare the save times
 and, when two saves share a minute, the references beside them. Open **More actions**
-on the one you want. Removing a favorite also deletes its note. Choose **Undo** before
-confirming to keep both. The original post, other list entries and your progress survive.
+on the one you want. Removing a favorite moves it and its private note to
+[Trash](../../capabilities/accounts/deletion.md). You can read the note there for 30 days unless
+you clear it earlier. Restore the original link privately when you can still open the source and
+haven’t saved a replacement. The original post, other list entries and your progress stay in place.
 
 Try [finding a saved reading list after it becomes private](../../journeys/lists.md#try-find-a-saved-reading-list-again).
 Two lists have the same title. Which reminder identifies Mira’s list?
 
 If another device adds, changes or clears a note before you confirm, the favorite stays
 in place. Choose **Reload saved note**, check the entry, then choose **Remove** again
-if you still want to delete it. From the source, removing a link with no note takes
+if you still want to move it to Trash. From the source, removing a link with no note takes
 one tap. If a note exists, you can review it privately or cancel without opening it.
 
 To change a shortcut, open **My collections** in Library and expand **Pinned Collections**.

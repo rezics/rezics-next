@@ -58,8 +58,6 @@ export function RemovedPost({
   const deleted = erasedPost || ('removed' in post && post.removed === true);
   const restorableUntil = 'restorableUntil' in post ? post.restorableUntil : undefined;
   const owner = viewerId !== undefined && (authorId === viewerId || Boolean(restorableUntil) || deadlineUnknown);
-  const authorErased =
-    erasedPost && viewerId !== undefined && (authorId === viewerId || deadlineUnknown) && !restorableUntil;
   const common = {
     id: anchorId,
     ref: itemRef,
@@ -125,7 +123,7 @@ export function RemovedPost({
             {...(ownedRestorableUntil && onRestore ? { restoreUntil: ownedRestorableUntil, onRestore } : {})}
             labels={{
               unavailable: m.thread_post_unavailable(),
-              deleted: authorErased ? m.thread_post_erased() : m.thread_post_deleted(),
+              deleted: m.thread_post_deleted(),
               restore: m.thread_post_restore(),
               // A rounded countdown can overstate the time left to restore by almost a day.
               restoreUntil: (relative) =>

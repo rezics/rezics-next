@@ -106,7 +106,7 @@ async function actions(
 ) {
   const route = routeOf(metadata.id)!;
   const checks: AccessCheck[] = [];
-  for (const action of ['post:revise', 'post:erase'])
+  for (const action of ['post:revise', 'post:delete'])
     checks.push(
       await accessCheck(
         deps.access,

@@ -6,7 +6,7 @@ SELECT :id::uuid,e.author_id,e.version_id,e.id,:release::uuid,:leg::text,(statem
        :provider::text,:model::text,:output_type::text,:max_input::nullable(integer),:max_output::nullable(integer),
        :input_price::nullable(text)::bigint,:output_price::nullable(text)::bigint,:maximum::text::bigint
 FROM content.benchmark_entry e JOIN content.benchmark_version v ON e.version_id=v.id
-WHERE e.version_id=:version AND e.id=:entry AND e.author_id=:author
+WHERE e.deleted_at IS NULL AND v.deleted_at IS NULL AND e.version_id=:version AND e.id=:entry AND e.author_id=:author
   AND v.route=:route AND v.owner_id=:owner AND e.state='running'
   AND e.started_at > statement_timestamp()-interval '5 minutes'
   AND :output_type::text=CASE WHEN :leg::text='judge' THEN 'text' ELSE v.info->>'outputType' END

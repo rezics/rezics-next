@@ -64,16 +64,10 @@ export function erasureCheckpoints(pool: Pool, route: number, operationId: strin
     bind(domain: string) {
       return {
         load: () => atomic((tx) => guard(tx, domain)),
-        guard: (tx: CommandTransaction, expected: Checkpoint) => guard(tx, domain, expected),
         async commitPage(tx: CommandTransaction, expected: Checkpoint, next: ErasureCursor) {
           await guard(tx, domain, expected);
           await advanceLocked(tx, domain, expected, next);
         },
-        save: (expected: Checkpoint, next: ErasureCursor) =>
-          atomic(async (tx) => {
-            await guard(tx, domain, expected);
-            await advanceLocked(tx, domain, expected, next);
-          }),
         reconcile: (expected: Checkpoint, decide: (tx: CommandTransaction) => Promise<ErasureCursor>) =>
           atomic(async (tx) => {
             const current = await guard(tx, domain);

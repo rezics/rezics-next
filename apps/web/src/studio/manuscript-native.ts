@@ -279,7 +279,7 @@ export function createManuscriptNative(
         const response = await client
           .manuscripts({ catalogueId })
           .documents({ documentId })
-          .$erase.post({}, conditionalOptions(signal, idempotencyKey, expectedRevisionId));
+          .$trash.post({}, conditionalOptions(signal, idempotencyKey, expectedRevisionId));
         if (signal.aborted) return uncertain();
         if (response.error || response.status !== 200) return failure(response.status, true, response.error);
         const receipt = v.safeParse(eraseDocumentReceipt, response.data);

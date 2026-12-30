@@ -18,7 +18,7 @@ const scopes = [
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
   'order:create',
   'order:read',
 ];
@@ -319,7 +319,10 @@ test(
     const checkoutPage = await open(`/en/offers/${offerId}`);
     try {
       await checkoutPage.getByRole('button', { name: /^buy$/i }).click();
-      const alert = checkoutPage.locator('main').getByRole('status').filter({ hasText: /not open yet/i });
+      const alert = checkoutPage
+        .locator('main')
+        .getByRole('status')
+        .filter({ hasText: /not open yet/i });
       await alert.waitFor();
       expect(await alert.innerText()).toMatch(/not open yet/i);
       expect(calls.some((call) => call.path === '/v1/orders')).toBe(true);

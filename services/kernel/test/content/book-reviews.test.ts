@@ -87,7 +87,7 @@ test('recent reviews seek exact opening times and recheck edits, spoilers and wi
 
   // Withdrawing the anchor cannot invalidate the strict tuple seek or return the old excerpt.
   const anchor = tied[0]!;
-  await fixture.grant(author.accountId, 'post:erase', { route: routeOf(anchor.itemId)!, id: anchor.itemId });
+  await fixture.grant(author.accountId, 'post:delete', { route: routeOf(anchor.itemId)!, id: anchor.itemId });
   await softDeletePost(deps, author, { postId: anchor.itemId, reason: 'Withdraw' }, request());
   expect(await source.hydrateRecent([first[1]!])).toEqual([]);
   expect(await source.recentCandidates(first[1]!, 2)).toEqual(remaining);

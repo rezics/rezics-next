@@ -97,6 +97,19 @@ test('the exact Global grant, scope and owner are independent and checked again 
   await expect(beginPrivateFile(writeOnly, player, item)).rejects.toMatchObject({ status: 403 });
   await access.grant(PLATFORM_RESOURCE, 'player', gate);
   await deletePrivateFile(writeOnly, player, item.snapshotId);
+  await native.db.admin.query(
+    "UPDATE access.private_file SET created_at=now()-interval '8 days' WHERE account_id=$1 AND snapshot_id=$2",
+    [player, item.snapshotId],
+  );
+  await expireTransferPage(native.db.pool, () => new Date(), 0);
+  expect(
+    (
+      await native.db.admin.query(
+        'SELECT trashed,state FROM access.private_file WHERE account_id=$1 AND snapshot_id=$2',
+        [player, item.snapshotId],
+      )
+    ).rows,
+  ).toEqual([{ trashed: true, state: 'uploading' }]);
 }, 60_000);
 
 test('a fresh client resumes the verified prefix and a corrupt final chunk never publishes', async () => {
@@ -138,25 +151,28 @@ test('a fresh client resumes the verified prefix and a corrupt final chunk never
   await deletePrivateFile(client(), owner, id);
   await expect(beginPrivateFile(client(), owner, input)).rejects.toMatchObject({ status: 409 });
   await expect(downloadPrivateFileChunk(client(), owner, id, 0)).rejects.toMatchObject({ status: 404 });
-  const failed = {
-    ...native.fileStore,
-    async remove() {
-      throw new Error('Offline');
-    },
-  };
-  await expect(purgeObjectPage(native.db.pool, failed)).rejects.toThrow();
-  expect(native.fileStore.data.size).toBe(2);
-  await native.db.admin.query("UPDATE content.file_object SET due=now() WHERE owner_id=$1 AND state='retired'", [
-    owner,
-  ]);
   await purgeObjectPage(native.db.pool, native.fileStore);
-  expect(native.fileStore.data.size).toBe(0);
+  expect([...native.fileStore.data.keys()].sort()).toEqual([...objects].sort());
+  const state = await native.db.admin.query(
+    'SELECT state FROM content.file_object WHERE owner_id=$1 AND id=ANY($2::uuid[])',
+    [
+      owner,
+      (
+        await native.db.admin.query(
+          'SELECT object_id FROM access.private_file_chunk WHERE account_id=$1 AND snapshot_id=$2',
+          [owner, id],
+        )
+      ).rows.map((row) => row.object_id),
+    ],
+  );
+  expect(state.rows).toEqual([{ state: 'held' }, { state: 'held' }]);
 }, 60_000);
 
 test('two children survive independent of their parent, with no cross-world or cross-edition lineage', async () => {
   const client = native.client();
   const owner = accounts.player;
   const payload = Buffer.from('world');
+  const previous = (await listPrivateFiles(client, owner)).reservedBytes;
   const parent: PrivateFileInput = { ...vn(payload), kind: 'minecraft-world', worldId: 'a' };
   const child = { ...parent, snapshotId: randomUUID(), parentId: parent.snapshotId };
   await beginPrivateFile(client, owner, parent);
@@ -170,12 +186,12 @@ test('two children survive independent of their parent, with no cross-world or c
   const remaining = await listPrivateFiles(client, owner);
   expect(remaining.snapshots).toEqual([newer, older]);
   expect(remaining.usedBytes).toBe(0);
-  expect(remaining.reservedBytes).toBe(payload.length * 2);
+  expect(remaining.reservedBytes).toBe(previous + payload.length * 3);
   await deletePrivateFile(client, owner, child.snapshotId);
   await deletePrivateFile(client, owner, newer.snapshotId);
 }, 60_000);
 
-test('reserving a partial upload charges the full size and cancellation refunds only that reservation', async () => {
+test('a partial upload retains its reservation after a withdrawal and an idempotent retry', async () => {
   const owner = accounts.full;
   const client = native.client(native.access.bearer('full'));
   const huge = () => ({ ...vn(Buffer.from('x')), bytes: 2 * 1024 ** 3 });
@@ -188,7 +204,7 @@ test('reserving a partial upload charges the full size and cancellation refunds 
   await expect(beginPrivateFile(client, owner, huge())).rejects.toMatchObject({ status: 413 });
   await deletePrivateFile(client, owner, item.snapshotId);
   await deletePrivateFile(client, owner, item.snapshotId);
-  expect((await listPrivateFiles(client, owner)).reservedBytes).toBe(3 * item.bytes);
+  expect((await listPrivateFiles(client, owner)).reservedBytes).toBe(4 * item.bytes);
 }, 60_000);
 
 test('native erasure consumes committed chunks, incomplete uploads and spent identities on the selected home', async () => {
@@ -239,7 +255,7 @@ test('native erasure consumes committed chunks, incomplete uploads and spent ide
   expect((await pending()).rowCount).toBe(0);
 }, 60_000);
 
-test('interrupted deletion blocks download, retains quota and replays one page without advancing twice', async () => {
+test('withdrawal hides every chunk, reserves its quota and retains the entire snapshot across clear and retry', async () => {
   const owner = accounts.paged;
   const client = native.client(native.access.bearer('paged'));
   const route = routeOf(owner)!;
@@ -274,17 +290,24 @@ test('interrupted deletion blocks download, retains quota and replays one page w
   const remote = client.accounts({ accountId: owner })['private-files']({ snapshotId: item.snapshotId });
   const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
   for (let i = 0; i < 2; i++) {
-    expect((await remote.$retire.post({}, { headers })).data).toEqual({ done: false });
-    expect(await chunkIndexes()).toEqual([0]);
+    expect((await remote.$retire.post({}, { headers })).data).toEqual({ done: true });
+    expect(await chunkIndexes()).toHaveLength(65);
   }
   expect(await listPrivateFiles(client, owner)).toMatchObject({
     usedBytes: 0,
     reservedBytes: item.bytes,
-    snapshots: [{ state: 'deleting', nextChunk: 1 }],
+    snapshots: [],
   });
   await expect(downloadPrivateFileChunk(client, owner, item.snapshotId, 0)).rejects.toMatchObject({ status: 404 });
   await deletePrivateFile(client, owner, item.snapshotId);
-  expect(await chunkIndexes()).toEqual([]);
+  const cleared = await native.db.admin.query(
+    `UPDATE core.trash_item SET cleared_at=statement_timestamp()
+     WHERE route=$1 AND owner_id=$2 AND resource_id=$3 AND kind='private_file'`,
+    key,
+  );
+  expect(cleared.rowCount).toBe(1);
+  await deletePrivateFile(client, owner, item.snapshotId);
+  expect(await chunkIndexes()).toHaveLength(65);
   expect((await listPrivateFiles(client, owner)).usedBytes).toBe(0);
 }, 60_000);
 

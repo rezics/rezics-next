@@ -605,7 +605,7 @@ export function createEntryCommands(config: Dependencies) {
             // Serialize fresh admission with cancellation/deletion on the same owner home.
             // Original receipt replay has already returned before this fresh-command fence.
             const admitted = await tx.query(
-              `SELECT id FROM library.list_import_mal
+              `SELECT id FROM library.working_mal
               WHERE route=$1 AND account_id=$2 AND id=$3 AND expires_at>clock_timestamp()
                 AND NOT (document->>'canceled')::boolean
                 AND document->'intents'->$4::text->'review'->>'version'=$5 FOR SHARE`,
@@ -616,7 +616,7 @@ export function createEntryCommands(config: Dependencies) {
           if (reviewGuard?.upload) {
             const source = reviewGuard.upload;
             const admitted = await tx.query(
-              `SELECT u.upload_id FROM library.bangumi_upload u
+              `SELECT u.upload_id FROM library.working_bangumi u
                JOIN library.bangumi_upload_row r USING(route,account_id,upload_id)
                WHERE u.route=$1 AND u.account_id=$2 AND u.upload_id=$3 AND u.expires_at>clock_timestamp()
                  AND NOT u.cancelled AND r.ordinal=$4 AND r.review->>'token'=$5

@@ -231,7 +231,7 @@ beforeAll(async () => {
   observePlans(fixture.db.pool);
   fixture.db.pool.options.max = 1;
   actor = await fixture.verified();
-  workActor = { ...actor, scopes: [...new Set([...actor.scopes, 'post:erase'])] };
+  workActor = { ...actor, scopes: [...new Set([...actor.scopes, 'post:delete'])] };
   mediaBytes = new Uint8Array(
     await sharp({ create: { width: 48, height: 32, channels: 3, background: '#4477cc' } })
       .png()
@@ -1080,7 +1080,7 @@ async function prepareErasureWork(position: bigint, epoch: number): Promise<Work
     );
     await content.query(
       `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-       SELECT $1,post_id,$2,'post:erase','(,)',post_id FROM unnest($3::uuid[]) AS p(post_id)
+       SELECT $1,post_id,$2,'post:delete','(,)',post_id FROM unnest($3::uuid[]) AS p(post_id)
        ON CONFLICT DO NOTHING`,
       [workRoute, workActor.accountId, postIds],
     );
@@ -1258,7 +1258,7 @@ function workHistoryPopulation(): Population {
                     {
                       workflow_uuid: workflowId,
                       key: 'content.authorErasure.progress',
-                      value: '{"processedPosts":0,"erasedRevisions":0,"steps":0}',
+                      value: '{"processedPosts":0,"movedPosts":0,"steps":0}',
                       serialization: 'JSON',
                     },
                   ],
@@ -1267,7 +1267,7 @@ function workHistoryPopulation(): Population {
                       workflow_uuid: workflowId,
                       function_id: 1,
                       key: 'content.authorErasure.progress',
-                      value: '{"processedPosts":0,"erasedRevisions":0,"steps":0}',
+                      value: '{"processedPosts":0,"movedPosts":0,"steps":0}',
                       serialization: 'JSON',
                     },
                   ],
@@ -1508,7 +1508,7 @@ async function enqueueWorkflowFixture(item: WorkflowFixture): Promise<void> {
   if (type === 'com.rezics.content.media.import-requested.v1')
     expect(result).toMatchObject({ mediaId: item.mediaId, state: 'uploaded' });
   if (type === 'com.rezics.content.author-erasure.requested.v1')
-    expect(result).toEqual({ processedPosts: item.pageSize, erasedRevisions: item.pageSize });
+    expect(result).toEqual({ processedPosts: item.pageSize, movedPosts: item.pageSize });
 }
 
 type WorkPass = {
@@ -1544,7 +1544,7 @@ async function oneWorkPass(pass: WorkPass): Promise<void> {
   const status = await operationClient!.status(erasure.workflowId, { deadline: Date.now() + 30_000 });
   expect(status).toMatchObject({
     done: true,
-    response: { processedPosts: erasure.pageSize, erasedRevisions: erasure.pageSize },
+    response: { processedPosts: erasure.pageSize, movedPosts: erasure.pageSize },
   });
 }
 

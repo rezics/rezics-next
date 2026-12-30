@@ -3,7 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { resolveAppeal } from '../../src/content/appeals.ts';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
-import { createManuscriptErasureEffect, eraseManuscriptPage } from '../../src/content/manuscript-protection-erasure.ts';
+import { eraseManuscriptPage } from '../../src/content/manuscript-protection-erasure.ts';
 import {
   composeModerationDecision,
   createModerationDecisionEffect,
@@ -356,15 +356,13 @@ for (const [outcome, eraseFirst] of [
     async () => {
       const { opening, address } = await release();
       const pending = await pendingRestriction(opening);
-      const erase = () => call('author', api(opening) + ':erase', 200, {}, { head: opening.revisionId });
+      const erase = () => call('author', api(opening) + ':trash', 200, {}, { head: opening.revisionId });
       if (eraseFirst) await erase();
       const status = outcome === 'uphold' ? 'upheld' : 'reversed';
       const body = { outcome, statement: 'Independent review' };
       const key = crypto.randomUUID();
       const receipt = await call('other', pending.resolve, 200, body, { key });
       if (!eraseFirst) await erase();
-      const request = await latestEvent('com.rezics.content.manuscript.erasure-requested.v1', opening.documentId);
-      await createManuscriptErasureEffect(pool()).run(request);
       expect(await call('other', pending.resolve, 200, body, { key })).toEqual(receipt);
       await outcomeNotice(pending.id, pending.decisionId, status);
       const hold = await pool().query(
@@ -472,7 +470,7 @@ test('explicit erasure rejects stale, foreign and forged requests, stops history
     method: 'PUT',
     head: chapter.revisionId,
   });
-  const path = api(chapter) + ':erase';
+  const path = api(chapter) + ':trash';
   const key = crypto.randomUUID();
   const options = { key, head: saved.revisionId };
   await call('other', path, 403, {}, options);
@@ -485,40 +483,25 @@ test('explicit erasure rejects stale, foreign and forged requests, stops history
   expect(unavailable.document).toBeNull();
   expect(unavailable.occurrence).not.toHaveProperty('title');
 
-  const event = await latestEvent('com.rezics.content.manuscript.erasure-requested.v1', chapter.documentId);
-  const effect = createManuscriptErasureEffect(pool());
-  await expect(
-    effect.run({
-      ...event,
-      subject: opening.documentId,
-      data: { catalogueId: opening.catalogueId, documentId: opening.documentId },
-    }),
-  ).rejects.toThrow();
-  await effect.run(event);
-  await effect.run(event);
+  await latestEvent('com.rezics.content.manuscript.trashed.v1', chapter.documentId);
   const rows = await pool().query(
     `SELECT availability,title,body,body_sha256,licence,media_ids,subject_ids FROM content.manuscript_revision
      WHERE route=$1 AND catalogue_id=$2 AND document_id=$3`,
     [routeOf(chapter.documentId), opening.catalogueId, chapter.documentId],
   );
   expect(rows.rows).toHaveLength(2);
-  for (const row of rows.rows)
-    expect(row).toEqual({
-      availability: 'erased',
-      title: null,
-      body: null,
-      body_sha256: null,
-      licence: null,
-      media_ids: [],
-      subject_ids: [],
-    });
+  for (const row of rows.rows) {
+    expect(row.availability).toBe('available');
+    expect(row.body).not.toBeNull();
+    expect(row.body_sha256).not.toBeNull();
+  }
   await call('author', api(opening), 200);
   await seedResourceDenial(
     pool(),
     routeOf(opening.catalogueId)!,
     opening.catalogueId,
     system.actors.author.actor.accountId,
-    ['manuscript:erase'],
+    ['manuscript:delete'],
   );
   await call('author', path, 403, {}, options);
 });
@@ -552,8 +535,8 @@ test('withdrawal stops old public report receipts and Book erasure covers unplac
   const path = '/v1/moderation-decisions/' + decision.rows[0]!.decision_id;
   await call('author', path, 200);
   const pending = await call<{ id: string }>('author', path + ':appeal', 201, { statement: 'Pending appeal' });
-  await call('author', api(withdrawn) + ':erase', 200, {}, { head: withdrawn.revisionId });
-  // The Book is terminal before any chapter page runs. The retained case
+  await call('author', api(withdrawn) + ':trash', 200, {}, { head: withdrawn.revisionId });
+  // The Book is withdrawn while its chapter remains restricted. The retained case
   // stays author-only, and the queue can record a reversal without restoration.
   expect(await call('author', path, 200)).toMatchObject({ targetContext: { state: 'unavailable' } });
   await call('other', path, 404);
@@ -579,13 +562,9 @@ test('withdrawal stops old public report receipts and Book erasure covers unplac
   expect(restored.rows).toEqual([]);
   await call('author', api(unplaced), 404);
   await call('author', api(chapter), 404);
-  const effect = createManuscriptErasureEffect(pool());
-  const request = await latestEvent('com.rezics.content.manuscript.erasure-requested.v1', opening.documentId);
-  await effect.run(request);
-  await effect.run(request);
   const remaining = await pool().query(
     `SELECT 1 FROM content.manuscript_revision WHERE route=$1 AND catalogue_id=$2 AND
-      (availability<>'erased' OR title IS NOT NULL OR body IS NOT NULL OR licence IS NOT NULL)`,
+      (availability<>'available' OR title IS NULL OR body IS NULL OR licence IS NULL)`,
     [routeOf(opening.catalogueId), opening.catalogueId],
   );
   expect(remaining.rows).toEqual([]);
@@ -594,7 +573,7 @@ test('withdrawal stops old public report receipts and Book erasure covers unplac
      WHERE route=$1 AND catalogue_id=$2`,
     [routeOf(opening.catalogueId), opening.catalogueId],
   );
-  expect(titles.rows.some((row) => row.title_redacted)).toBe(true);
+  expect(titles.rows.some((row) => row.title_redacted)).toBe(false);
   expect(titles.rows.some((row) => !row.title_redacted)).toBe(true);
   await call('author', api(sibling.chapter), 200);
 });

@@ -46,7 +46,6 @@ import type { CloudEvent } from '../events/log.ts';
 import { beginSemanticErasure, createSemanticLocatorEffect, SEMANTIC_ERASURE_SCHEDULED } from './account-erasure.ts';
 import { registerSemanticErasureWork } from './account-erasure-work.ts';
 
-import { registerRecordRetentionWork } from './retention-work.ts';
 import { registerIdentityScopedObservationWork } from './identity-scoped-observations.ts';
 import { providerReviewProjection, registerProviderReviewWork } from './provider-review-queue.ts';
 import {
@@ -119,7 +118,6 @@ export function createSemanticWorkModule(
       registerSubjectPagePublicationWork(context, publication);
       registerDefinitionCatalogueWork(context);
       const scheduleErasure = registerSemanticErasureWork(context);
-      await registerRecordRetentionWork(context);
       await registerBookCardPublicationWork(context, binding, bookCardEvidence);
       await registerIdentityScopedObservationWork(context);
       registerProviderReviewWork(context);

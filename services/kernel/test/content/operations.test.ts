@@ -156,17 +156,17 @@ test('initiation commits one identity and ID-only native source before any worke
   ]);
   expect(await readOperation(deps, actor, outcome.value.operationId, context())).toEqual({
     name: `operations/${outcome.value.operationId}`,
-    metadata: { type: 'content.author_erasure', ...input, processedPosts: 0, erasedRevisions: 0, steps: 0 },
+    metadata: { type: 'content.author_erasure', ...input, processedPosts: 0, movedPosts: 0, steps: 0 },
     done: false,
   });
   expect(statusIds).toEqual([]);
   await db.admin.query('DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action=$3', [
     route,
     postId,
-    'post:erase',
+    'post:delete',
   ]);
   await expect(beginAuthorErasure(deps, actor, input, ctx)).rejects.toThrow();
-  await grant(postId, 'post:erase');
+  await grant(postId, 'post:delete');
   const future = await post('future', authorId, '2099-01-01T00:00:00Z');
   expect(future).not.toBe(row.upper_post_id);
   expect((await identity(outcome.value.operationId)).upper_post_id).toBe(upperId);
@@ -178,7 +178,7 @@ test('selection is never authority: anonymous, unrelated, scope loss and named d
     await expect(beginAuthorErasure(deps, denied, input, context())).rejects.toThrow();
   await db.admin.query(
     `INSERT INTO access.resource_denial (route,resource_id,subject_id,action,reason,valid,transaction_id)
-    VALUES ($1,$2,$3,'post:erase','resource','(,)',$4)`,
+    VALUES ($1,$2,$3,'post:delete','resource','(,)',$4)`,
     [route, postId, authorId, id('transaction')],
   );
   await expect(beginAuthorErasure(deps, actor, input, context())).rejects.toThrow();
@@ -195,7 +195,7 @@ test('status conceals noninitiators and current account denials before exact nat
   expect((await readOperation(deps, actor, outcome.value.operationId, context()))?.done).toBe(false);
   expect(statusIds).toEqual([workflowId]);
   statusIds.length = 0;
-  for (const denied of [{ kind: 'anonymous' } as const, other, await verified(authorId, ['post:erase'])])
+  for (const denied of [{ kind: 'anonymous' } as const, other, await verified(authorId, ['post:delete'])])
     expect(await readOperation(deps, denied, outcome.value.operationId, context())).toBeNull();
   expect(await readOperation(deps, actor, newId(route), context())).toBeNull();
   await suspendAccount(db.admin, authorId);
@@ -222,8 +222,8 @@ test('status conceals noninitiators and current account denials before exact nat
   expect(statusIds).toEqual([]);
   native = {
     done: true,
-    progress: { processedPosts: 3, erasedRevisions: 12, steps: 1 },
-    response: { processedPosts: 3, erasedRevisions: 12 },
+    progress: { processedPosts: 3, movedPosts: 12, steps: 1 },
+    response: { processedPosts: 3, movedPosts: 12 },
   };
   expect(await readOperation(deps, actor, outcome.value.operationId, context())).toMatchObject({
     done: true,
@@ -232,7 +232,7 @@ test('status conceals noninitiators and current account denials before exact nat
   });
   native = {
     done: true,
-    progress: { processedPosts: 1, erasedRevisions: 2, steps: 2 },
+    progress: { processedPosts: 1, movedPosts: 2, steps: 2 },
     error: { code: 7, message: 'SQL secret stack', details: [{ private: 'provider data' }] },
   };
   const failed = await readOperation(deps, actor, outcome.value.operationId, context());
@@ -243,7 +243,7 @@ test('status conceals noninitiators and current account denials before exact nat
     error: { code: 7, message: 'Permission denied' },
   });
   expect(JSON.stringify(failed)).not.toContain('SQL secret');
-  native = { done: false, progress: { processedPosts: Number.MAX_SAFE_INTEGER + 1, erasedRevisions: 0, steps: 0 } };
+  native = { done: false, progress: { processedPosts: Number.MAX_SAFE_INTEGER + 1, movedPosts: 0, steps: 0 } };
   await expect(readOperation(deps, actor, outcome.value.operationId, context())).rejects.toThrow();
   native = null;
 });
@@ -252,7 +252,7 @@ test('native operation serializer retains steps and only the approved result fie
   const deps = await dependencies();
   const outcome = await beginAuthorErasure(deps, actor, input, context());
   await bindAuthorErasureWorkflow(db.pool, outcome.value.operationId, await source(outcome), 0);
-  const progress = { processedPosts: 2, erasedRevisions: 9, steps: 1 };
+  const progress = { processedPosts: 2, movedPosts: 9, steps: 1 };
   const base = {
     name: `operations/${outcome.value.operationId}` as const,
     metadata: { type: 'content.author_erasure' as const, ...input, ...progress },
@@ -261,16 +261,16 @@ test('native operation serializer retains steps and only the approved result fie
     native = { done: false, progress };
     expect(await readOperation(deps, actor, outcome.value.operationId, context())).toEqual({ ...base, done: false });
     // Runtime adapters may supply extra fields; serialize only the public counters.
-    const response = { processedPosts: 2, erasedRevisions: 9, steps: 1, total: 99, body: 'private author bytes' };
+    const response = { processedPosts: 2, movedPosts: 9, steps: 1, total: 99, body: 'private author bytes' };
     native = { done: true, progress: { ...progress, ...response }, response };
     expect(await readOperation(deps, actor, outcome.value.operationId, context())).toEqual({
       ...base,
       done: true,
-      response: { processedPosts: 2, erasedRevisions: 9 },
+      response: { processedPosts: 2, movedPosts: 9 },
     });
     const maximum = {
       processedPosts: Number.MAX_SAFE_INTEGER,
-      erasedRevisions: Number.MAX_SAFE_INTEGER,
+      movedPosts: Number.MAX_SAFE_INTEGER,
       steps: Number.MAX_SAFE_INTEGER,
     };
     native = { done: true, progress: maximum, response: maximum };
@@ -278,7 +278,7 @@ test('native operation serializer retains steps and only the approved result fie
       name: base.name,
       metadata: { type: 'content.author_erasure', ...input, ...maximum },
       done: true,
-      response: { processedPosts: maximum.processedPosts, erasedRevisions: maximum.erasedRevisions },
+      response: { processedPosts: maximum.processedPosts, movedPosts: maximum.movedPosts },
     });
   } finally {
     native = null;
@@ -289,7 +289,7 @@ test('terminal Status preserves native failure codes and sanitizes messages and 
   const deps = await dependencies();
   const outcome = await beginAuthorErasure(deps, actor, input, context());
   await bindAuthorErasureWorkflow(db.pool, outcome.value.operationId, await source(outcome), 0);
-  const progress = { processedPosts: 1, erasedRevisions: 2, steps: 1 };
+  const progress = { processedPosts: 1, movedPosts: 2, steps: 1 };
   try {
     const internal = { code: 13, message: 'Internal error' };
     const cases = [
@@ -327,10 +327,10 @@ test('native counters and pending or terminal result arms fail closed when malfo
   const deps = await dependencies();
   const outcome = await beginAuthorErasure(deps, actor, input, context());
   await bindAuthorErasureWorkflow(db.pool, outcome.value.operationId, await source(outcome), 0);
-  const progress = { processedPosts: 0, erasedRevisions: 0, steps: 0 };
-  const response = { processedPosts: 0, erasedRevisions: 0 };
+  const progress = { processedPosts: 0, movedPosts: 0, steps: 0 };
+  const response = { processedPosts: 0, movedPosts: 0 };
   try {
-    for (const key of ['processedPosts', 'erasedRevisions', 'steps'] as const) {
+    for (const key of ['processedPosts', 'movedPosts', 'steps'] as const) {
       for (const invalid of [-1, 0.5, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1, '1', null, undefined]) {
         native = { done: false, progress: { ...progress, [key]: invalid } } as NativeWorkflowStatus;
         await expect(readOperation(deps, actor, outcome.value.operationId, context())).rejects.toThrow(
@@ -367,7 +367,7 @@ test('native counters and pending or terminal result arms fail closed when malfo
 test('explicit legal grants, concurrent retries and current named status denials use native authority', async () => {
   const deps = await dependencies();
   const legalDeps = deps;
-  await grant(postId, 'post:erase', other.accountId);
+  await grant(postId, 'post:delete', other.accountId);
   const ctx = context();
   const attempts = await Promise.all([
     beginAuthorErasure(legalDeps, other, input, ctx),
@@ -418,7 +418,7 @@ test('checkGrowth measures production initiation and status with fixed Access th
         route,
         resource_id: id(`noise-grant-${ordinal}-${index}`),
         subject_id: authorId,
-        action: 'post:erase',
+        action: 'post:delete',
         valid: '(,)',
         transaction_id: id('transaction'),
       })),
@@ -426,7 +426,7 @@ test('checkGrowth measures production initiation and status with fixed Access th
         route,
         resource_id: id(`noise-denial-${ordinal}-${index}`),
         subject_id: authorId,
-        action: 'post:erase',
+        action: 'post:delete',
         reason: 'resource',
         valid: '(,)',
         transaction_id: id('transaction'),
@@ -528,7 +528,7 @@ test('checkGrowth measures production initiation and status with fixed Access th
         // A zero timeout reads again whenever the first read returns within the same millisecond, so the statement count
         // varies from run to run. A deadline already past makes the read exactly once.
         const progress = await client.getEvent<OperationProgress>(exactId, 'progress', -1);
-        return { done: false, progress: progress ?? { processedPosts: 0, erasedRevisions: 0, steps: 0 } };
+        return { done: false, progress: progress ?? { processedPosts: 0, movedPosts: 0, steps: 0 } };
       },
     },
   };

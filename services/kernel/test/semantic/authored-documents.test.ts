@@ -15,14 +15,7 @@ import { failOneSerializableCommit } from './support/serializable-commit.ts';
 
 const { pool, admin } = openSemanticTestDatabase();
 const accounts = { editor: newId(0x5100) };
-const actions = [
-  'subject:create',
-  'subject:read',
-  'statement:propose',
-  'moderation:hide',
-  'subject:batch_write',
-  'document:erase',
-];
+const actions = ['subject:create', 'subject:read', 'statement:propose', 'moderation:hide', 'subject:batch_write'];
 const realAccess = await createRealAccess(admin, accounts, actions);
 
 const commitFailure = failOneSerializableCommit(pool);
@@ -162,7 +155,7 @@ test('an editor creates a subject with a document value in one command', async (
   expect(rows.rows).toEqual([{ same_command: true }]);
 });
 
-test('native exact Sources admits the second same-language document and loses its match after Content erasure', async () => {
+test('native exact Sources admits the second same-language document and keeps its match after a refused standalone deletion', async () => {
   const answer = await call('POST', '/v1/subjects', {
     type: 'schema:Book',
     labels: { en: 'Two synopses' },
@@ -185,7 +178,6 @@ test('native exact Sources admits the second same-language document and loses it
   expect((await readAuthoredField(pool, routeOf(subject.id)!, reference.document))?.authorAccountId).toBe(
     accounts.editor,
   );
-  await realAccess.grant({ route: routeOf(reference.document)!, id: reference.document }, 'editor', 'document:erase');
   const input = {
     statement: second.id,
     document: reference.document,
@@ -221,12 +213,8 @@ test('native exact Sources admits the second same-language document and loses it
   }
   expect((await call('GET', path({ ...input, context: newId(0x5100) }))).status).toBe(409);
   expect((await call('GET', path({ ...input, document: newId((routeOf(subject.id)! + 1) % 65536) }))).status).toBe(400);
-  const erased = await call('DELETE', `/v1/documents/${reference.document}`);
-  expect(erased.status).toBe(204);
-  const afterErasure = await call('GET', path(input));
-  expect(afterErasure.status).toBe(200);
-  expect(afterErasure.body.selectedSynopsis).toEqual({ kind: 'missing' });
-  expect((await call('GET', `/v1/documents/${reference.document}`)).status).toBe(404);
+  expect((await call('DELETE', `/v1/documents/${reference.document}`)).status).toBe(404);
+  expect((await call('GET', path(input))).body.selectedSynopsis).toEqual(exact.body.selectedSynopsis);
 });
 
 test('native exact Sources and Content hide a moderated authored document from public support', async () => {

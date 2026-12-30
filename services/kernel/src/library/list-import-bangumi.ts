@@ -1,3 +1,4 @@
+import { withdrawImport } from './trash-imports.ts';
 import { randomUUID } from 'node:crypto';
 import { createBangumiLabelReview } from './list-import-bangumi-labels.ts';
 import type { BangumiLabelState } from './list-import-bangumi-label-model.ts';
@@ -397,7 +398,7 @@ export function createBangumiImport(deps: Dependencies) {
     if (routeOf(id) !== routeOf(a.accountId)) throw new LibraryNotFoundError();
     const h = (
       await tx.query<{ cancelled: boolean }>(
-        `SELECT cancelled FROM library.bangumi_upload WHERE route=$1 AND account_id=$2 AND upload_id=$3
+        `SELECT cancelled FROM library.working_bangumi WHERE route=$1 AND account_id=$2 AND upload_id=$3
           AND expires_at>clock_timestamp()${lock ? ' FOR UPDATE' : ''}`,
         args(a, id),
       )
@@ -415,7 +416,7 @@ export function createBangumiImport(deps: Dependencies) {
     const r = (
       await tx.query<StoredRow>(
         `SELECT r.ordinal,r.evidence,r.review,r.choice,r.outcome,r.labels FROM library.bangumi_upload_row r
-      JOIN library.bangumi_upload u USING(route,account_id,upload_id)
+      JOIN library.working_bangumi u USING(route,account_id,upload_id)
       WHERE r.route=$1 AND r.account_id=$2 AND r.upload_id=$3 AND r.ordinal=$4
         AND u.expires_at>clock_timestamp()${lock ? ' FOR UPDATE OF r' : ''}`,
         [...args(a, id), ordinal],
@@ -424,18 +425,29 @@ export function createBangumiImport(deps: Dependencies) {
     if (!r) throw new LibraryNotFoundError();
     return r;
   }
-  async function recoveryRow(tx: CommandTransaction, a: AccountActor, id: string, ordinal: number): Promise<StoredRow> {
-    const r = (
-      await tx.query<StoredRow>(
-        `SELECT r.ordinal,r.evidence,r.review,r.choice,r.outcome,r.labels FROM library.bangumi_upload_row r
-      JOIN library.bangumi_upload u USING(route,account_id,upload_id)
-      WHERE r.route=$1 AND r.account_id=$2 AND r.upload_id=$3 AND r.ordinal=$4
-        AND u.recovery_until>clock_timestamp()`,
-        [...args(a, id), ordinal],
-      )
-    ).rows[0];
-    if (!r) throw new LibraryNotFoundError();
-    return r;
+  // Only a pre-existing score receipt can be reconciled after the source window.
+  // The saved evidence, values and prepared command stay private in their original row.
+  type RecoveryRow = { review: { token: string } | null; choice: StoredChoice | null };
+  async function recoveryRow(
+    tx: CommandTransaction,
+    a: AccountActor,
+    id: string,
+    ordinal: number,
+  ): Promise<RecoveryRow> {
+    const result = await tx.query<RecoveryRow>(
+      `SELECT jsonb_build_object('token', r.review->'token') AS review,
+         CASE WHEN r.outcome IS NULL AND r.choice#>>'{scorePlan,started}'='true'
+           AND r.choice#>'{scorePlan,command,receipt}' IS NOT NULL
+           THEN jsonb_set(r.choice,'{scorePlan}',jsonb_build_object(
+               'action',r.choice#>'{scorePlan,action}','receiptOnly',true,'started',true,
+               'receipt',r.choice#>'{scorePlan,command,receipt}')) END AS choice
+       FROM library.bangumi_upload_row r JOIN library.working_bangumi u USING(route,account_id,upload_id)
+       WHERE r.route=$1 AND r.account_id=$2 AND r.upload_id=$3 AND r.ordinal=$4
+         AND u.expires_at<=clock_timestamp() AND u.recovery_until>clock_timestamp()`,
+      [...args(a, id), ordinal],
+    );
+    if (!result.rows[0]?.choice) throw new LibraryNotFoundError();
+    return result.rows[0];
   }
   async function applicationRow(actor: Actor, id: string, ordinal: number) {
     return applyRead(actor, async (tx, a) => {
@@ -443,7 +455,7 @@ export function createBangumiImport(deps: Dependencies) {
         await tx.query<{ cancelled: boolean; active: boolean; recovering: boolean }>(
           `SELECT cancelled,expires_at>clock_timestamp() AS active,
              recovery_until>clock_timestamp() AS recovering
-           FROM library.bangumi_upload WHERE route=$1 AND account_id=$2 AND upload_id=$3
+           FROM library.working_bangumi WHERE route=$1 AND account_id=$2 AND upload_id=$3
              AND (expires_at>clock_timestamp() OR recovery_until>clock_timestamp())`,
           args(a, id),
         )
@@ -509,7 +521,7 @@ export function createBangumiImport(deps: Dependencies) {
       const rows = (
         await tx.query<StoredRow>(
           `SELECT r.ordinal,r.evidence,r.review,r.outcome FROM library.bangumi_upload_row r
-        JOIN library.bangumi_upload u USING(route,account_id,upload_id)
+        JOIN library.working_bangumi u USING(route,account_id,upload_id)
         WHERE r.route=$1 AND r.account_id=$2 AND r.upload_id=$3 AND r.ordinal>$4
           AND u.expires_at>clock_timestamp() ORDER BY r.ordinal LIMIT 11`,
           [...args(a, id), after],
@@ -882,7 +894,7 @@ export function createBangumiImport(deps: Dependencies) {
       digest,
       async authorize(tx) {
         const linked = await tx.query(
-          `SELECT 1 FROM library.bangumi_upload u
+          `SELECT 1 FROM library.working_bangumi u
            JOIN library.bangumi_upload_row r USING(route,account_id,upload_id)
            CROSS JOIN LATERAL jsonb_array_elements(COALESCE(r.review->'metadata','[]'::jsonb)) m
            WHERE u.route=$1 AND u.account_id=$2 AND u.upload_id=$3 AND r.ordinal=$4
@@ -896,8 +908,8 @@ export function createBangumiImport(deps: Dependencies) {
              AND ($16::text IS NULL OR m->'confirmation'->>'provenanceKind'=$16)
              AND ${
                expiredOnly
-                 ? "u.expires_at<=clock_timestamp() AND COALESCE(u.recovery_until,u.expires_at+interval '24 hours')>clock_timestamp()"
-                 : "(u.expires_at>clock_timestamp() OR COALESCE(u.recovery_until,u.expires_at+interval '24 hours')>clock_timestamp())"
+                 ? 'u.expires_at<=clock_timestamp() AND u.recovery_until>clock_timestamp()'
+                 : '(u.expires_at>clock_timestamp() OR u.recovery_until>clock_timestamp())'
              }
            FOR UPDATE OF u,r`,
           [
@@ -1026,11 +1038,11 @@ export function createBangumiImport(deps: Dependencies) {
                AND m->>'clientId'=$6
                AND m->>'requestedBy' IS NOT DISTINCT FROM $7::text
            ) AS recovery
-           FROM library.bangumi_upload u
+           FROM library.working_bangumi u
            JOIN library.bangumi_upload_row r USING(route,account_id,upload_id)
            WHERE u.route=$1 AND u.account_id=$2 AND u.upload_id=$3 AND r.ordinal=$4
              AND u.expires_at<=clock_timestamp()
-             AND COALESCE(u.recovery_until,u.expires_at+interval '24 hours')>clock_timestamp()`,
+             AND u.recovery_until>clock_timestamp()`,
           [
             requireRoute(a.accountId),
             a.accountId,
@@ -1200,7 +1212,7 @@ export function createBangumiImport(deps: Dependencies) {
               evidence: BangumiRow['evidence'];
               review: StoredReview | null;
             }>(
-              `SELECT u.cancelled,r.evidence,r.review FROM library.bangumi_upload u
+              `SELECT u.cancelled,r.evidence,r.review FROM library.working_bangumi u
                JOIN library.bangumi_upload_row r USING(route,account_id,upload_id)
                WHERE u.route=$1 AND u.account_id=$2 AND u.upload_id=$3 AND r.ordinal=$4
                  AND u.expires_at>clock_timestamp()
@@ -1285,7 +1297,7 @@ export function createBangumiImport(deps: Dependencies) {
         : {}),
     };
   }
-  async function receiptOnlyOutcome(actor: Actor, choice: BangumiChoice, row: StoredRow) {
+  async function receiptOnlyOutcome(actor: Actor, choice: BangumiChoice, row: RecoveryRow) {
     const plan = row.choice?.scorePlan;
     if (
       row.review?.token !== choice.reviewToken ||
@@ -1574,11 +1586,7 @@ export function createBangumiImport(deps: Dependencies) {
       await change(actor, 'cancel', key, { id }, async (tx, a) => {
         await header(tx, a, id, true);
         await tx.query(
-          'UPDATE library.bangumi_upload SET cancelled=true WHERE route=$1 AND account_id=$2 AND upload_id=$3',
-          args(a, id),
-        );
-        await tx.query(
-          'UPDATE library.bangumi_upload_row SET labels=NULL WHERE route=$1 AND account_id=$2 AND upload_id=$3',
+          'UPDATE library.working_bangumi SET cancelled=true WHERE route=$1 AND account_id=$2 AND upload_id=$3',
           args(a, id),
         );
         return { uploadId: id, cancelled: true };
@@ -1589,10 +1597,7 @@ export function createBangumiImport(deps: Dependencies) {
     return (
       await change(actor, 'delete', key, { id }, async (tx, a) => {
         await header(tx, a, id, true);
-        await tx.query(
-          'DELETE FROM library.bangumi_upload WHERE route=$1 AND account_id=$2 AND upload_id=$3',
-          args(a, id),
-        );
+        await withdrawImport(tx, 'bangumi', a.accountId, id);
         return { deleted: true };
       })
     ).value;

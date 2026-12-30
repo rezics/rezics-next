@@ -19,7 +19,7 @@ const scopes = [
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
   'order:create',
   'order:read',
 ];
@@ -325,7 +325,10 @@ test(
     );
     expect(Date.now() - startedAt, 'all ten public renders occur within the cache window').toBeLessThan(60_000);
     expect(calls.filter((call) => call.path === '/v1/platform/exposure')).toHaveLength(1);
-    expect(calls.every((call) => call.authorization === null), 'public reads carry no viewer credential').toBe(true);
+    expect(
+      calls.every((call) => call.authorization === null),
+      'public reads carry no viewer credential',
+    ).toBe(true);
     admitted = ['personal_library', 'collections', 'reading_progress'];
     calls.length = 0;
     const page = await open('/en');
