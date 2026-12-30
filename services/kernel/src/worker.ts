@@ -300,6 +300,7 @@ export async function startWorker(
   if (receiptKeys) configureReceiptKeys(pool, receiptKeys);
   pool.on('error', () => {});
   composeLibraryDomain({ pool });
+  const status = config.status && publishWorkerHealth(config.status, 'main', observeRelayHealth(pool));
   let client: Awaited<ReturnType<typeof createWorkClient>>;
   let authorityWorker: ReturnType<typeof startMainAuthorityWorker> | undefined;
   try {
@@ -312,6 +313,7 @@ export async function startWorker(
     client = await createWorkClient(config.databaseUrl, pool, { preserveSchedules: config.drainOriginals === true });
     bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
   } catch (error) {
+    status?.stop();
     content.stop();
     await authorityWorker?.stop();
     await pool.end();
@@ -324,6 +326,7 @@ export async function startWorker(
     resolvedModules =
       modules === undefined ? composed() : typeof modules === 'function' ? modules(composed()) : modules;
   } catch (error) {
+    status?.stop();
     try {
       await client.close();
     } finally {
@@ -336,7 +339,6 @@ export async function startWorker(
     }
     throw error;
   }
-  const status = config.status && publishWorkerHealth(config.status, 'main', observeRelayHealth(pool));
   let work: Awaited<ReturnType<typeof composeWork>> | undefined;
   let relays: ReturnType<typeof startRelays> | undefined;
   let starting: Promise<void> | undefined;

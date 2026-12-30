@@ -42,6 +42,8 @@ raw errors are stored.
 The probe does no database work and exposes no network listener.
 
 Library and Commerce erasure workers report the last successful page poll, activity and failures.
+When the Main protocol is configured, decision recovery, delivery, lifecycle, Auth closure and
+erasure dispatch each report independently. A draining worker runs only recovery and delivery.
 They share one scheduler implementation. Each worker still owns its durable retry date, evidence and
 acknowledgement. `idle` means no work was due at that poll. A future retry or outstanding obligation
 can still exist. A worker with no successful poll in 60 seconds cannot establish readiness.
