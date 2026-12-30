@@ -3,6 +3,7 @@ import type { AuthReceivingClosurePorts } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import canonicalize from 'canonicalize';
 import { advanceErasureCompletion } from '../../src/access/erasure.ts';
+import { advanceDueErasure } from '../../src/access/erasure-dispatch.ts';
 import { lockSharedHistoryProof } from '../../src/access/erasure-history.ts';
 import { advanceMainLifecycle, readMainLifecycle } from '../../src/access/main-lifecycle.ts';
 import lifecycleCheckpoint from '../../src/access/main-lifecycle-checkpoint.sql';
@@ -25,6 +26,7 @@ import {
 } from '../../src/access/shared-history-auth.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { systemClock } from '../../src/clock.ts';
+import { createPlatformErasureStep } from '../../src/composition/platform-erasure.ts';
 import { advanceInstalledHistoryCoverage } from '../../src/history/adapters/installed.ts';
 import { advanceHistoryAcknowledgement } from '../../src/history/adapters/shared-history.ts';
 import { advanceSelectedHistoryOriginal } from '../../src/history/adapters/work.ts';
@@ -40,6 +42,7 @@ import { advanceLibraryErasure } from '../../src/library/erasure-participant.ts'
 import { acknowledgeSearchErasure, stepSearchErasure } from '../../src/search/erasure.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
 import type { WorkClient } from '../../src/work/client.ts';
+import { createWorkerAuthorization } from '../../src/work/authorization.ts';
 import type { RecoveryEvidence, RecoveryPlan } from './evidence.ts';
 
 type Ports = ReturnType<typeof createAuthHistoryProofBindings>;
@@ -148,9 +151,28 @@ export function restoreParticipants(
   platform: Pool,
   evidence: RecoveryEvidence,
   platformPorts: Ports,
-  maintenance?: { client: WorkClient; main: HistoryRegistry; platform: HistoryRegistry },
+  maintenance?: { client: WorkClient; platformClient: WorkClient; main: HistoryRegistry; platform: HistoryRegistry },
 ) {
   const { plan } = evidence;
+  // Never inherit live provider endpoints, consent credentials or unrelated
+  // database URLs from the operator environment.
+  const env = Object.freeze({
+    KERNEL_ROUTE_KEY: process.env.RESTORE_ROUTE_KEY,
+    KERNEL_SESSION_KEYS: process.env.RESTORE_SESSION_KEYS,
+    KERNEL_RECEIPT_KEYS: process.env.KERNEL_RECEIPT_KEYS,
+    AUTH_ISSUER: process.env.RESTORE_AUTH_ISSUER,
+    AUTH_AUDIENCE: process.env.RESTORE_AUTH_AUDIENCE,
+    AUTH_JWKS_URL: process.env.RESTORE_AUTH_JWKS_URL,
+  });
+  const advancePlatform =
+    maintenance &&
+    createPlatformErasureStep({
+      pool: platform,
+      registry: maintenance.platform,
+      client: maintenance.platformClient,
+      env,
+    });
+  let authorization: ReturnType<typeof createWorkerAuthorization> | undefined;
   const mainPorts = receivingPorts(main, createAuthHistoryProofBindings(main), plan, 'main');
   const generation = plan.auth.incarnation;
   const read = (partition: number, deadline: number) =>
@@ -220,29 +242,27 @@ export function restoreParticipants(
 
   return {
     async background(turn: bigint) {
-      if (!maintenance) throw new Error('Restore maintenance unavailable');
-      const env = Object.freeze({});
+      if (!maintenance || !advancePlatform) throw new Error('Restore maintenance unavailable');
       // The original worker's private ports select due work. A crash cannot
       // keep the next invocation on the same absent producer or consumer.
-      switch (Number(turn % 6n)) {
+      if (turn % 2n === 1n) return advancePlatform(turn / 2n);
+      const context = { pool: main, client: maintenance.client, env, clock: systemClock };
+      switch (Number((turn / 2n) % 6n)) {
         case 0:
           return advanceInstalledHistoryCoverage(main, maintenance.main);
         case 1:
-          return advanceInstalledHistoryCoverage(platform, maintenance.platform);
+          return advanceDueErasure(main, 'native');
         case 2:
-          return advanceLibraryErasure({ pool: main, env });
-        case 3:
-          return advanceSelectedHistoryOriginal({
-            pool: main,
-            client: maintenance.client,
-            registry: maintenance.main,
-            env,
-            clock: systemClock,
+          return advanceLibraryErasure({
+            ...context,
+            getAuthorization: () => (authorization ??= createWorkerAuthorization(context)),
           });
+        case 3:
+          return advanceSelectedHistoryOriginal({ ...context, registry: maintenance.main });
         case 4:
           return advanceHistoryAcknowledgement(main, maintenance.main);
         default:
-          return advanceHistoryAcknowledgement(platform, maintenance.platform);
+          return advanceDueErasure(main, 'coordinator');
       }
     },
     async home(partition: number, deadline: number) {
