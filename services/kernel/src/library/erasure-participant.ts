@@ -116,7 +116,9 @@ async function inspect(tx: CommandTransaction, job: Job) {
   return { gap: pending[0]?.gap ?? null, remaining: false };
 }
 
-async function verify(context: WorkContext, job: Job) {
+type ErasureContext = Pick<WorkContext, 'pool' | 'env' | 'clock' | 'client' | 'getAuthorization'>;
+
+async function verify(context: ErasureContext, job: Job) {
   const { pool } = context;
   const { accountId, route: accountRoute, version, at } = job;
   const barrier = { accountId, accountRoute, version, at };
@@ -150,7 +152,7 @@ async function verify(context: WorkContext, job: Job) {
 
 /** The job owns only scheduling and a fixed cursor. A lost checkpoint repeats a
  * first-remaining page. A changed claim cannot publish an old cursor or ACK. */
-async function advance(context: WorkContext, job: Job) {
+async function advance(context: ErasureContext, job: Job) {
   const { accountId, route, checkpoint } = job;
   const { pool } = context;
   const options = () => ({ maintenance: true as const, partition: partitionOf(route), deadline: workStepDeadline() });
@@ -246,7 +248,7 @@ async function advance(context: WorkContext, job: Job) {
   });
 }
 
-export async function advanceLibraryErasure(context: WorkContext) {
+export async function advanceLibraryErasure(context: ErasureContext) {
   const job = await withConnection(context.pool, (client) => claim.run(client, {}));
   if (!job) return false;
   if (!job.attempt) throw new Error('Missing Library erasure attempt');

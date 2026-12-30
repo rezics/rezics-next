@@ -4216,6 +4216,13 @@ CREATE UNIQUE INDEX history_family_watch_source ON core.history_family_watch USI
 
 
 --
+-- Name: history_imports_erasure_due; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX history_imports_erasure_due ON core.history_family_coverage USING btree (next_run, account_route, account_id) WHERE ((family = 'imports'::text) AND (phase = 'complete'::text));
+
+
+--
 -- Name: history_job_acknowledgement; Type: INDEX; Schema: core; Owner: -
 --
 

@@ -76,7 +76,7 @@ async function one<R extends Guard | { outcome: string | null }>(
  * then reopen the original Source pair with an exact CAS. Missing proof preserves the guard.
  */
 export async function releaseForeignLibrarySourceWriterGuard(
-  context: WorkContext,
+  context: Pick<WorkContext, 'pool' | 'env'>,
   accountId: string,
   mode: Mode,
 ): Promise<State> {

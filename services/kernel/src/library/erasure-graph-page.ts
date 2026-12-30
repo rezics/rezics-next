@@ -6,7 +6,10 @@ import { purgeOwnedGraphPage, type OwnedGraphInput } from './erasure-owned-graph
 import { advanceFrozenCollection } from './collection-source-work.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
 
-export async function advanceErasureGraphPage(context: WorkContext, input: OwnedGraphInput) {
+export async function advanceErasureGraphPage(
+  context: Pick<WorkContext, 'pool' | 'env' | 'clock' | 'getAuthorization'>,
+  input: OwnedGraphInput,
+) {
   const { pool } = context;
   const page = await purgeOwnedGraphPage(pool, input);
   if (

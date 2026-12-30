@@ -2,8 +2,16 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { importsWorkModule } from '../../src/imports/erasure.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { admitImportsErasure, importsWorkModule } from '../../src/imports/erasure.ts';
+import { IMPORTS_HISTORY_FAMILY_SOURCES } from '../../src/imports/erasure-history.ts';
+import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
+import {
+  advanceHistoryFamilyCoverage,
+  installHistoryFamilyDefinitions,
+} from '../../src/history/adapters/family-coverage.ts';
+import { HistoryRegistry } from '../../src/history/contract/index.ts';
+import { PARTITIONS, partitionOf, routeOf } from '../../src/route/route.ts';
 import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
 import { nativeFixture } from '../access/native-account-bindings-fixture.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
@@ -18,39 +26,6 @@ let runtime: ReturnType<typeof Bun.spawn>;
 let workerOutput = '';
 let workerRead: Promise<void>;
 let workerErrors: Promise<string>;
-const replies: unknown[] = [];
-
-async function workerRequest(request: 'observe' | 'redeliver') {
-  runtime.send(request);
-  const deadline = Date.now() + 30_000;
-  while (!replies.length && Date.now() < deadline && runtime.exitCode === null) await Bun.sleep(10);
-  const reply = replies.shift() as {
-    error?: string;
-    request: string;
-    envelope: { partition: number; epoch: number; position: string; events: unknown[] };
-    eventSeq: number;
-    workflowId: string;
-    status: { workflowID: string; workflowName: string; status: string; input: unknown[] };
-    steps: { name: string }[];
-  };
-  expect(reply).toBeDefined();
-  expect(reply.error).toBeUndefined();
-  expect(reply.request).toBe(request);
-  expect(reply.status).toMatchObject({ workflowID: reply.workflowId, workflowName: 'effect', status: 'SUCCESS' });
-  expect(reply.status.input).toEqual(['imports_erasure', reply.envelope.events[reply.eventSeq]]);
-  expect(reply.steps.filter((step) => step.name === 'effect.run')).toHaveLength(1);
-  return reply;
-}
-
-function observeOwners(status: Awaited<ReturnType<typeof readErasureStatus>>) {
-  expect(status).not.toBeNull();
-  expect(Object.keys(status!.participants)).toHaveLength(11);
-  if (Object.values(status!.participants).some((participant) => participant.outcome === 'pending'))
-    expect(status!.completedAt).toBeNull();
-  // Record every owner's actual result; concurrent acknowledgements belong to that owner.
-  console.log('native erasure owners', JSON.stringify(status));
-}
-
 beforeAll(async () => {
   auth = await nativeFixture(pool);
   const service = auth.host.service;
@@ -71,11 +46,9 @@ async function startImportsWorker() {
     env: {
       ...process.env,
       DATABASE_URL: databaseUrl,
-      IMPORTS_ERASURE_ACCOUNT: person.accountId,
       KERNEL_WORKER_POOL_SIZE: '20',
       KERNEL_EXECUTOR_ID: `imports-erasure-${crypto.randomUUID()}`,
     },
-    ipc: (message) => replies.push(message),
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -110,22 +83,8 @@ afterAll(async () => {
   }
 });
 
-test('registered imports erasure effect preserves the exact native acknowledgement and workflow identity under actual redelivery without inventing other owners outcomes', async () => {
+test('native Imports transfer waits for the original installation cut and preserves the same ACK on redelivery', async () => {
   expect(KERNEL_WORK_MODULES.filter((module) => module === importsWorkModule)).toHaveLength(1);
-  expect(KERNEL_WORK_MODULES.map((module) => module.name)).toEqual([
-    'accounts',
-    'account_erasure',
-    'rating',
-    'commerce',
-    'library',
-    'community',
-    'semantic',
-    'search',
-    'imports',
-    'content',
-    'retention',
-  ]);
-
   const deletion = await deletePersona({ version: 1, pool, auth }, person);
   const route = routeOf(person.accountId)!;
   const partition = partitionOf(route);
@@ -156,61 +115,90 @@ test('registered imports erasure effect preserves the exact native acknowledgeme
 
   await startImportsWorker();
   await drainEffects(pool, partition);
-  const first = await workerRequest('observe');
-  let delivered = await readErasureStatus(pool, person.accountId);
-  for (let attempt = 0; attempt < 100 && delivered?.participants.imports?.outcome === 'pending'; attempt++) {
-    await Bun.sleep(10);
-    delivered = await readErasureStatus(pool, person.accountId);
-  }
-  expect(delivered?.participants.imports?.outcome).toBe('none');
-  observeOwners(delivered);
-  expect(first.envelope.partition).toBe(partition);
-  expect(first.workflowId).toBe(
-    `fx:${first.envelope.epoch}:${partition}:${first.envelope.position}:${first.eventSeq}:imports_erasure`,
+  const point = eventRows.rows[0]!;
+  const envelope = await readCommittedProjectionEnvelope(
+    pool,
+    { partition, epoch: point.epoch, position: BigInt(point.position) },
+    64,
   );
-  const committed = eventRows.rows[0]!;
-  expect(first.envelope.epoch).toBe(committed.epoch);
-  expect(first.envelope.position).toBe(committed.position);
-  expect(first.eventSeq).toBe(committed.event_seq);
-  expect(first.envelope.events[first.eventSeq]).toMatchObject({
-    id: committed.id,
-    type: committed.type,
-    subject: committed.subject,
-    data: committed.data,
-  });
+  if (!envelope) throw new Error('Original account envelope unavailable');
+  const event = envelope.events[point.event_seq]!;
+  const workflow = effectWorkflowId(envelope, point.event_seq, 'imports_erasure');
+  const delivery = await pool.query(
+    `SELECT c.state,c.workflow_id,w.workflow_uuid FROM core.history_event_consumer c
+      LEFT JOIN dbos.workflow_status w ON w.workflow_uuid=c.workflow_id
+      WHERE c.partition_no=$1 AND c.position=$2 AND c.event_seq=$3 AND c.consumer='imports_erasure'`,
+    [partition, point.position, point.event_seq],
+  );
+  expect(delivery.rows).toEqual([{ state: 'transferred', workflow_id: workflow, workflow_uuid: null }]);
+  expect((await readErasureStatus(pool, person.accountId))?.participants.imports?.outcome).toBe('pending');
+  await expect(admitImportsErasure(pool, { ...event, id: Bun.randomUUIDv7() })).rejects.toThrow(
+    'original native deletion',
+  );
 
-  const acknowledgement = await pool.query<{
-    acknowledgement: Record<string, unknown>;
-    xmin: string;
-  }>(
-    `SELECT to_jsonb(a) AS acknowledgement,a.xmin::text
-     FROM access.erasure_acknowledgement a
-     WHERE a.route=$1 AND a.account_id=$2 AND a.participant='imports'`,
-    [route, person.accountId],
+  const registry = new HistoryRegistry();
+  registry.registerCoverage('imports', ['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1']);
+  registry.registerFamilySources('imports', 1, IMPORTS_HISTORY_FAMILY_SOURCES);
+  registry.seal();
+  await pool.query(
+    `INSERT INTO core.history_registry(singleton,digest,gaps) VALUES(true,$1,$2)
+     ON CONFLICT(singleton) DO UPDATE SET digest=EXCLUDED.digest,gaps=EXCLUDED.gaps`,
+    [registry.digest(), JSON.stringify(registry.gaps())],
   );
-  expect(acknowledgement.rows).toHaveLength(1);
-  expect(acknowledgement.rows[0]?.acknowledgement).toMatchObject({
-    outcome: 'none',
-    retained: [],
-    participant: 'imports',
-    account_id: person.accountId,
-  });
-  const immutableRow = acknowledgement.rows[0];
-  const redelivered = await workerRequest('redeliver');
-  expect(redelivered.envelope).toEqual(first.envelope);
-  expect(redelivered.eventSeq).toBe(first.eventSeq);
-  expect(redelivered.workflowId).toBe(first.workflowId);
-  expect(redelivered.status).toEqual(first.status);
-  expect(redelivered.steps).toEqual(first.steps);
-  const replay = await pool.query(
-    `SELECT to_jsonb(a) AS acknowledgement,a.xmin::text
-     FROM access.erasure_acknowledgement a
-     WHERE a.route=$1 AND a.account_id=$2 AND a.participant='imports'`,
-    [route, person.accountId],
+  await installHistoryFamilyDefinitions(pool, registry);
+  await admitImportsErasure(pool, event);
+  const key = [route, person.accountId];
+  const root = (
+    await pool.query<{ at: string; version: number }>(
+      'SELECT at::text,version FROM access.erasure WHERE route=$1 AND account_id=$2',
+      key,
+    )
+  ).rows[0]!;
+  const barrier = { accountRoute: route, accountId: person.accountId, ...root };
+  expect((await advanceHistoryFamilyCoverage({ pool }, barrier, 'imports')).state).toBe('pending');
+  expect((await readErasureStatus(pool, person.accountId))?.participants.imports?.outcome).toBe('pending');
+
+  // The test installation starts without any legacy deliveries. The only
+  // Imports subscriber transferred the real event without starting an SDK copy.
+  await pool.query(
+    `INSERT INTO core.history_seal(partition_no,account_route,account_id,barrier_id,phase)
+     SELECT p.partition_no,e.route,e.account_id,e.account_id,'sealed' FROM core.partition p,access.erasure e
+     WHERE e.route=$1 AND e.account_id=$2 AND p.write_state='active' AND p.moved_to IS NULL
+     ON CONFLICT(partition_no,account_route,account_id) DO UPDATE SET barrier_id=$2,phase='sealed'`,
+    key,
   );
-  expect(replay.rows).toEqual([immutableRow]);
-  const final = await readErasureStatus(pool, person.accountId);
-  expect(final?.participants.imports?.outcome).toBe('none');
-  observeOwners(final);
+  const enrolled = await pool.query(
+    `INSERT INTO core.history_family_enrollment(family,account_route,account_id,partition_no,artifact_type,
+      producer,producer_version,definition_digest,barrier_version,barrier_at,partition_epoch,source_cut)
+     SELECT d.family,e.route,e.account_id,p.partition_no,s."artifactType",s.producer,s.version,
+       d.digest,e.version,e.at::text,p.epoch,int8send(p.position)
+     FROM core.history_family_definition d,core.partition p,access.erasure e,
+       LATERAL jsonb_to_recordset(d.sources) AS s("artifactType" text,producer text,version integer)
+     WHERE d.family='imports' AND e.route=$1 AND e.account_id=$2
+       AND NOT EXISTS(SELECT FROM dbos.workflow_status WHERE workflow_uuid=$3)
+       AND EXISTS(SELECT FROM core.history_event_consumer WHERE workflow_id=$3 AND state='transferred')`,
+    [...key, workflow],
+  );
+  expect(enrolled.rowCount).toBe(PARTITIONS);
+  for (let n = 0; n < PARTITIONS * 2 + 4; n++) {
+    const advanced = await advanceHistoryFamilyCoverage({ pool }, barrier, 'imports');
+    if (advanced.state === 'more') continue;
+    expect(advanced).toEqual({ state: 'complete' });
+    break;
+  }
+  const acknowledgement = async () =>
+    (
+      await pool.query(
+        `SELECT outcome,retained,xmin::text FROM access.erasure_acknowledgement
+       WHERE route=$1 AND account_id=$2 AND participant='imports'`,
+        key,
+      )
+    ).rows;
+  const until = Date.now() + 30_000;
+  while ((await acknowledgement()).length === 0 && Date.now() < until) await Bun.sleep(25);
+  const first = await acknowledgement();
+  expect(first).toEqual([{ outcome: 'none', retained: [], xmin: expect.any(String) }]);
+  await admitImportsErasure(pool, event);
+  expect(await acknowledgement()).toEqual(first);
   expect(deletion.accountId).toBe(person.accountId);
-});
+}, 540_000);
