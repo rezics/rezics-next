@@ -121,7 +121,7 @@ export function parseRecord(bytes: Buffer) {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
 }
 
-async function signed<T>(path: string, key: KeyObject) {
+export async function signed<T>(path: string, key: KeyObject) {
   const bytes = await readRecord(path);
   const signature = await readRecord(path + '.sig', 64);
   requireEvidence(signature.length === 64 && verify(null, bytes, key, signature));

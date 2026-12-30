@@ -4,8 +4,9 @@ This is the owner contract selected for Auth's remaining delivery, diagnostic an
 restore surfaces under [account erasure](../../../docs/capabilities/accounts/deletion.md). It specifies
 adoption; it does not announce a provider, deployed backup system, new runtime
 export or terminal Auth acknowledgement. Native progress already exists in
-`auth_erasure`; bounded Source replay and isolated restore admission are delivered,
-while physical receiving and external deployment custody remain pending. The executable
+`auth_erasure`. Bounded Source replay, isolated restore admission and
+[ordinary receiving provisioning](../../../docs/operations/live-receiving.md) consume independent
+owner evidence. External deployment and provider custody still require the original owners. The executable
 cases are [external custody](../test/external-custody-contract.test.ts) and
 [restore erasure](../test/restore-erasure-contract.test.ts). Missing producers fail
 explicitly rather than supplying a mock deletion certificate.

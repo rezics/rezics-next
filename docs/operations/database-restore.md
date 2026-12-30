@@ -3,6 +3,8 @@
 Use [server recovery](https://github.com/rezics/ops/blob/main/docs/recovery.md) for physical recovery,
 WAL replay and isolation. This procedure governs the recovered application's authority to serve traffic.
 The full admission process still needs a rehearsal. Backup freshness alone cannot establish admission.
+For the first setup or new deletions on an existing admitted installation, follow
+[ordinary Auth receiving custody](live-receiving.md).
 
 The policy owners are [architecture](../architecture/scale.md), [deletion](../capabilities/accounts/deletion.md#account-erasure),
 [Auth admission](../../services/auth/restore.md#restored-database-admission),
@@ -262,7 +264,8 @@ Do not reuse a signed freeze after its guarantees have lapsed. A failed or unkno
 Only `admitted` after the final atomic write and readback permits deployment review. After a lost reply,
 use `status` on the same isolated images. Compare the returned `admission` with the independently verified
 seal file's SHA-256. Supply this exact value as `AUTH_RESTORE_ADMISSION` to the new Auth service through
-the deployment controller. Give its non-owner role only schema usage and SELECT on the Auth incarnation
+the deployment controller. Remove any old `AUTH_RECEIVING_INCARNATION` pin. Give its non-owner role
+only schema usage and SELECT on the Auth incarnation
 and run receipts, plus the control-function execution privileges above. Keep the operator's write privileges
 private. The [startup gate](../../services/auth/src/restore-release.ts) verifies the actual server and
 promotion timeline, latest declared generation, stamp, cut and pending queues before constructing an issuer.

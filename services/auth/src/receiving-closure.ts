@@ -55,7 +55,8 @@ export async function beginAuthReceivingClosure(
     // completion against a NULL restore_generation.
     if (
       restored
-        ? restored.database_identity !== binding.databaseIdentity
+        ? restored.database_identity !== binding.databaseIdentity ||
+          binding.receivingIncarnation !== restored.generation
         : !(await allowNativeErasurePublication(tx, id, binding))
     )
       return false;

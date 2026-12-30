@@ -116,6 +116,8 @@ export type {
   SecurityConsentsPage,
 } from './security-inventory.ts';
 export { createAuthHost, createAuthRestoreHost, AuthHostConfigurationError } from './host.ts';
+export { verifyLiveAuthInstallation } from './live-receiving.ts';
+export { readLiveAuthSource } from './live-custody.ts';
 export {
   openAuthRestoreOperator,
   readAuthRestoreCheckpoint,
