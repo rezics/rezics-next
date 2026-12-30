@@ -29,10 +29,10 @@ const labels = {
   'rezics:AnimeRelease': ['动画发行版', '動畫發行版', 'アニメ刊行版'],
   'wd:Q2095': ['食物', '食物', '食品'],
   'wd:Q2620972': ['故事篇章', '故事篇章', 'ストーリー編'],
-  'schema:Episode': ['集', '集', 'エピソード'],
+  'schema:Episode': ['单集或单期', '單集或單期', 'エピソード'],
   'schema:Movie': ['电影', '電影', '映画'],
   'schema:TVSeason': ['季', '季', 'シーズン'],
-  'schema:TVSeries': ['TV 动画', 'TV 動畫', 'TVアニメ'],
+  'schema:TVSeries': ['剧集或节目', '影集或節目', '連続番組・配信シリーズ'],
   'bf:Instance': ['版本', '版本', '版'],
   'schema:Book': ['书籍', '書籍', '書籍'],
   'schema:Chapter': ['章节', '章節', '章'],
@@ -78,8 +78,10 @@ test('every type a page shows reads as an interface word in Chinese and Japanese
   }
 });
 
-test('the animated series description is available in every UI locale', () => {
+test('the series and video form choices have guidance in every UI locale', () => {
   for (const locale of UI_LOCALES) {
-    expect(bundledRelease.types['schema:TVSeries']?.descriptions?.[locale]?.trim().length).toBeGreaterThan(0);
+    for (const term of [bundledRelease.types['schema:TVSeries'], bundledRelease.properties['rezics:videoForm']]) {
+      expect(term?.descriptions?.[locale]?.trim().length).toBeGreaterThan(0);
+    }
   }
 });

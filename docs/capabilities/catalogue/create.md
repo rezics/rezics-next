@@ -99,10 +99,27 @@ Their own frame choices can vary independently. Pinning a crop in a Post changes
 
 ### Create a video work
 
-Choose **Screen and games → Video work** or open `/{locale}/catalogue/new?type=rezics%3AVideoWork`.
-Enter the title and language, then check for matches. A trailer, music video or recording can have
-its own page, discussion and Library entries before it has a watch link. Use **Browse by type → Videos**
-to find existing entries.
+Choose **Screen and games → Video** or open `/{locale}/catalogue/new?type=rezics%3AVideoWork`.
+The [video form](https://storybook.rezics.com/?path=/story/pages-catalogue-create-subject--video-work)
+asks what the entry represents. A streaming service can carry all of these.
+
+| Entry | Choose |
+| --- | --- |
+| Tutorial, vlog, trailer or clip | Keep **Regular video** for viewing and comments. |
+| Self-contained video essay or one-off special | Choose **Standalone work** for a work with its own rating and watch status. |
+| Feature or short film, including animation | Open **Film or short film**. |
+| Web variety show, animation series or TV programme | Open **Show or series** for the whole programme. **Season** and **Episode** each open their own editor. |
+
+The [screen links](screen.md#create-and-correct-a-screen-work) open a new tab with the chosen Type
+preselected, keeping the video draft here. For a video, enter the title and language and check for matches.
+Review the choice with the other facts. The regular default needs no extra statement. Choosing a standalone
+work records one **Video form** statement. Switching back keeps any citations supplied for that field.
+To reclassify an existing video, use [Edit facts → Video form](https://storybook.rezics.com/?path=/story/pages-catalogue-propose-correction--correct-video-form)
+on the same Subject and cite a source.
+Its identity, watch links and discussion stay together.
+
+A video can have a page, discussion and Library entries before it has a watch link.
+Use **Browse by type → Videos** to find existing entries.
 
 Use **Add a watch link** once per public destination. Enter the viewing URL and a public HTTPS citation.
 Keep private upload, signed and temporary playback links out of both fields. Add a qualifier only when
@@ -135,6 +152,7 @@ reload and authority changes in the mounted application. Each row below is an ac
 | Visit under `/catalogue/` | What to verify |
 | --- | --- |
 | `new` → `literary`, `manga`, `story-arc`, `character` | Reach all four by keyboard. Identify the work, series, volume or independent identity. Return from Manga to the grouped directory. A work-bound visit keeps its source. |
+| `new` → Video | Keep Regular video or choose Standalone work. Check the reviewed value, return to the choice and switch back. Open an episode alongside the draft and confirm the editor starts on Episode. |
 | `new` → `screen`, `game`, `addon` | Preserve season and episode choices, release-specific fields and allowed base-work targets. Switching Type keeps the owning editor's draft policy. |
 | `new` → `people`, `concept`, `recipe` | Keep people and organizations distinct, retain classification and credit handoffs, and require current recipe review. |
 | `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |

@@ -21,7 +21,9 @@ export function BookRatingProvider({
   subjectType,
   locale,
   children,
+  onDialogComplete,
 }: {
+  onDialogComplete?: () => void;
   subjectId: string;
   subjectType: string;
   locale: string;
@@ -84,7 +86,8 @@ export function BookRatingProvider({
   if (!personal) return render(null);
   return (
     <SubjectRatingControl
-      inDialog
+      inDialog={!onDialogComplete}
+      onDialogComplete={onDialogComplete}
       hideQuestionLabel
       question={question?.kind === 'ready' && question.value.grain === 'work' ? question.value : undefined}
       locale={locale}

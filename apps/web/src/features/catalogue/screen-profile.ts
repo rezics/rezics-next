@@ -2,6 +2,7 @@ import type { ProfileAdvice } from './profile-correction';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import { effectiveRelationTargets } from '@rezics/definitions/contract';
 import { checkSubjectInput } from '@rezics/definitions/validate';
 import type { SessionEnv } from '../../session/client';
 import { createTypes, type InitialSubject } from './create-subject';
@@ -82,12 +83,9 @@ export function screenGroups(release: Release, type: string): Record<ScreenGroup
 export function screenCreateTypes(release: Release, locale: string) {
   return createTypes(release, locale).filter((entry) => isScreenType(entry.id));
 }
-export function screenTarget(release: Release, property: string, type: string): boolean {
-  return (
-    release.properties[property]?.targets?.some(
-      (target) => target === type || release.types[type]?.bases.includes(target),
-    ) === true
-  );
+export function screenTarget(release: Release, property: string, type: string, holder: string): boolean {
+  const targets = effectiveRelationTargets(holder, property, release.properties[property]?.targets ?? []);
+  return targets.some((target) => target === type || release.types[type]?.bases.includes(target));
 }
 export function screenFactId(property: string): string {
   return `screen-fact-${encodeURIComponent(property)}`;

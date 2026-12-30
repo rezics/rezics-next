@@ -12,6 +12,7 @@ types:
   rezics:SoftwareComponent: "소프트웨어 구성 요소"
   rezics:RecipeStep: "조리 단계"
 properties:
+  rezics:videoForm: "영상 형식"
   schema:subtitleLanguage: "자막 언어"
   rezics:watchStatus: "공식 게시 여부"
   rezics:watchTimeline: "일치하는 타임라인"
@@ -57,7 +58,7 @@ inverseProperties:
   rezics:recipeStep: "이 단계를 포함한 레시피"
   rezics:relatedRecipe: "사용된 레시피"
 typeDescriptions:
-  rezics:VideoWork: "예고편이나 뮤직비디오처럼 재생 여부와 관계없이 구별할 수 있는 영상 작품입니다."
+  rezics:VideoWork: "클립, 강좌, 비디오 에세이 등 개별적으로 식별할 수 있는 영상입니다. 시청 링크가 없어도 등록할 수 있습니다."
   rezics:Scene: "따로 인용할 수 있는 영상 속 장면이나 구간입니다."
   rezics:GameRoute: "게임이나 비주얼 노벨에서 구별되는 이야기 경로입니다."
   rezics:GameQuest: "특정 목표가 있는 게임 퀘스트입니다."
@@ -70,6 +71,7 @@ typeDescriptions:
   rezics:SoftwareComponent: "독립적인 이름이 있는 모듈이나 플러그인입니다."
   rezics:RecipeStep: "따로 토론하거나 인용할 수 있는 조리 단계입니다."
 propertyDescriptions:
+  rezics:videoForm: "클립이나 강좌는 일반 영상으로, 비디오 에세이나 단독 특집은 독립 작품으로 등록하세요."
   schema:subtitleLanguage: "이 시청 링크에서 확인한 자막 언어입니다."
   rezics:watchStatus: "공식 출처에서 게시한 영상인지 나타냅니다. 알 수 없으면 비워 두세요."
   rezics:watchTimeline: "이 편집본과 일치한다고 확인된 공개 타임라인의 UUID입니다. 재생 권한을 부여하지 않습니다."

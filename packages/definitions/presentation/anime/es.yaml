@@ -3,7 +3,7 @@ types:
   schema:Episode: episodio
   schema:Movie: película
   schema:TVSeason: 'temporada'
-  schema:TVSeries: serie de televisión
+  schema:TVSeries: "serie de televisión o en línea"
   schema:MediaObject: 'objeto multimedia'
 properties:
   bf:hasPart: 'obra incluida'
@@ -25,10 +25,10 @@ inverseProperties:
   schema:encodesCreativeWork: 'archivos que codifican este episodio'
 typeDescriptions:
   rezics:AnimeRelease: 'Una publicación o versión distribuida de contenido de anime con identidad propia. Distinta de la obra, episodio, archivo o copia personal; los idiomas y formatos por sí solos no crean lanzamientos separados.'
-  schema:Episode: 'Una entrega identificada de una obra de anime, como el episodio 3 o un especial; no un archivo ni una temporada completa.'
-  schema:Movie: 'Un largometraje o cortometraje de animación como obra, independiente de sus ediciones distribuidas.'
-  schema:TVSeason: 'Una temporada identificada de una serie de animación televisiva, distinta de la serie completa y del episodio.'
-  schema:TVSeries: 'Una serie de animación televisiva como obra que abarca temporadas y episodios, distinta de una edición distribuida concreta.'
+  schema:Episode: "Una entrega de una serie o programa de televisión o de internet, incluidos los especiales."
+  schema:Movie: "Largometraje o cortometraje de imagen real o de animación. Cada edición puede tener su propia ficha."
+  schema:TVSeason: "Una sola temporada de una serie o programa de televisión o de internet, como la segunda temporada de un programa de variedades."
+  schema:TVSeries: "Serie o programa de televisión o de internet en su conjunto, como una serie de ficción, un programa de variedades o una serie de animación. Las temporadas y los episodios se registran por separado."
   schema:MediaObject: 'Un archivo de catálogo identificado de forma independiente. Sus metadatos no prueban posesión, permiso de descarga, disponibilidad de reproducción ni progreso visto.'
 libraryProfiles:
   anime.series:

@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
+import { spoilerLevel } from '../../pages/reading-values';
 import {
   episodeMembershipProperty,
   matchesScreenMembership,
@@ -8,6 +9,7 @@ import {
 } from '../screen-episode-membership.ts';
 import { readScreenProfile, type ScreenRead } from '../screen-profile';
 import { WORK_PARTS_PAGE_CAP, partStreams } from '../work-parts';
+import { screenParent, type ParentWindow } from './parent';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type LinkPage = NonNullable<Awaited<ReturnType<Endpoint['links']['get']>>['data']>;
@@ -37,7 +39,12 @@ export type ScreenEpisodeRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'stale' | 'unavailable' | 'unsupported' }
   | { ok: true; state: 'empty' | 'ready' | 'withheld'; entries: ScreenEpisodeEntry[]; next: string | null };
 
-export type ScreenProfileReaderLoad = { profile: ScreenRead; episodes?: ScreenEpisodeRead };
+export type NearbyEpisode = Pick<ScreenEpisodeEntry, 'id' | 'membershipId' | 'language' | 'position'> & {
+  title: string;
+  spoilerLevel: number;
+};
+
+export type ScreenProfileReaderLoad = { profile: ScreenRead; episodes?: ScreenEpisodeRead; nearby?: NearbyEpisode[] };
 
 type PageCount = LinkPage['count'];
 
@@ -129,7 +136,7 @@ function failed(status: number): ScreenEpisodeRead {
 export async function readScreenEpisodePage(
   client: KernelClient,
   release: Release,
-  parent: SubjectRead,
+  parent: { subject: Pick<SubjectRead['subject'], 'id' | 'type' | 'context'> },
   locale: string,
   context?: string,
   cursor?: string,
@@ -171,12 +178,55 @@ export async function readScreenEpisodePage(
 
 export async function readScreenProfileForReader(
   client: KernelClient,
-  input: { id: string; expectedType: string; locale: string; context?: string; cursor?: string },
+  input: {
+    id: string;
+    expectedType: string;
+    locale: string;
+    context?: string;
+    cursor?: string;
+    parentWindow?: ParentWindow;
+  },
 ): Promise<ScreenProfileReaderLoad> {
   const profile = await readScreenProfile(client, {
     id: input.id,
     ...(input.context ? { context: input.context } : {}),
   });
+  if (input.expectedType === 'schema:Episode' && profile.ok && profile.public?.subject.type === input.expectedType) {
+    const parent = screenParent(profile.public, profile.release, input.locale, input.parentWindow);
+    if (!parent) return { profile };
+    const context = profile.public.subject.context;
+    // One window from the actual parent. Never seek by episode number or follow a chain of cursors.
+    const window = await readScreenEpisodePage(
+      client,
+      profile.release,
+      { subject: { id: parent.id, type: parent.type, context } },
+      input.locale,
+      context,
+      input.parentWindow?.cursor,
+    );
+    if (!window.ok) return { profile };
+    // Keep the parent reader's covers, citations and navigation state out of the playback page.
+    const nearby = window.entries.flatMap((entry): NearbyEpisode[] => {
+      if (
+        entry.type !== 'schema:Episode' ||
+        !entry.statement ||
+        entry.statement.rank === 'deprecated' ||
+        !(entry.position || entry.label)
+      )
+        return [];
+      return [
+        {
+          id: entry.id,
+          membershipId: entry.membershipId,
+          title: entry.label ?? '',
+          spoilerLevel: spoilerLevel(entry.statement),
+          ...(entry.language ? { language: entry.language } : {}),
+          ...(entry.position ? { position: entry.position } : {}),
+        },
+      ];
+    });
+    return { profile, nearby };
+  }
   if (input.expectedType !== 'schema:TVSeries' && input.expectedType !== 'schema:TVSeason') return { profile };
   if (!profile.ok)
     return {

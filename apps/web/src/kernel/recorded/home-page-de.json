@@ -1,5 +1,5 @@
 {
-  "profile": "sha256:29e81db7b75b43b913f62ddc4e5c662db56cbf530703b821c3bfd281377e7772",
+  "profile": "sha256:ebb4210a477f3802414bb267c61b0ec443f13a83638c8c189cc233be570a1c4b",
   "template": { "scope": "route", "key": "/" },
   "document": {
     "root": { "props": {} },
@@ -48,14 +48,14 @@
           "sort": "collections",
           "limit": 12,
           "title": {
-            "de": "Anime",
-            "en": "Anime",
-            "es": "Anime",
-            "fr": "Anime",
-            "ja": "アニメ",
-            "ko": "애니메이션",
-            "zh-Hans": "动画",
-            "zh-Hant": "動畫"
+            "de": "Filme und Serien",
+            "en": "Films and series",
+            "es": "Películas y series",
+            "fr": "Films et séries",
+            "ja": "映画・テレビ・配信番組",
+            "ko": "영화 및 시리즈",
+            "zh-Hans": "电影、剧集与节目",
+            "zh-Hant": "電影、影集與節目"
           },
           "types": ["schema:TVSeries", "schema:Movie"]
         }

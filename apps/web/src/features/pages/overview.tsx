@@ -893,7 +893,6 @@ function SummaryPassage({
   onExpandedChange?: (expanded: boolean) => void;
 }) {
   const book = useContext(SubjectDetailContext);
-  const excerpt = summaryExcerpt(document, book);
   const body = (
     <DocumentValue
       footerNotes
@@ -903,10 +902,11 @@ function SummaryPassage({
       labels={value.labels}
     />
   );
+  if (value.summaryInDescription) return body;
   return (
     <SubjectPassage
       book={book}
-      excerpt={excerpt}
+      excerpt={summaryExcerpt(document, book)}
       language={language}
       locale={value.locale}
       {...(expanded === undefined ? {} : { open: expanded })}

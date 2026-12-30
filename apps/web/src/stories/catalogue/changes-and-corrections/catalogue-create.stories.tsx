@@ -264,6 +264,41 @@ export const VideoWork: Story = {
   args: { initialType: 'rezics:VideoWork' },
 };
 
+export const StandaloneVideo: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { initialType: 'rezics:VideoWork', onFixture: observeCreation() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const observed = args.onFixture as ReturnType<typeof observeCreation>;
+    const posts = () => observed.mock.calls.at(-1)![0].calls.filter((call) => call.method === 'POST');
+    const regular = await canvas.findByRole('radio', { name: m.work_role_video() });
+    await expect(regular).toBeChecked();
+    const standalone = canvas.getByRole('radio', { name: m.work_role_standalone() });
+    await userEvent.click(standalone);
+    await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_language() }), 'en');
+    await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'Waves on Clay');
+    await checkIdentity(canvas);
+    await reviewDraft(canvas);
+    const review = () => within(canvas.getByRole('region', { name: m.catalogue_create_review_title() }));
+    const choice = review().getByText(m.work_role_standalone());
+    await userEvent.click(within(choice.parentElement!).getByRole('button'));
+    await expect(standalone).toHaveFocus();
+    await userEvent.click(regular);
+    await reviewDraft(canvas);
+    await expect(review().queryByText(m.work_role_standalone())).toBeNull();
+    await expect(review().getByText(m.catalogue_create_review_terms_only())).toBeVisible();
+    await userEvent.click(standalone);
+    await reviewDraft(canvas);
+    await expect(posts()).toHaveLength(0);
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    await expect(posts()[0]!.body).toMatchObject({
+      type: 'rezics:VideoWork',
+      statements: { 'rezics:videoForm': [{ value: { type: 'value', content: 'standalone' } }] },
+    });
+  },
+};
+
 export const CitedWatchLinks: Story = {
   tags: ['!dev', 'interaction'],
   args: { onFixture: observeCreation() },
@@ -304,6 +339,7 @@ export const CitedWatchLinks: Story = {
     await expect(posts()).toHaveLength(0);
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     await waitFor(() => expect(posts()).toHaveLength(1));
+    await expect(posts()[0]!.body).not.toHaveProperty('statements.rezics:videoForm');
     const part = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
     await expect(posts()[0]!.body).toMatchObject({
       type: 'rezics:VideoWork',
@@ -433,7 +469,7 @@ export const SameTypeName: Story = {
   globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const list = await openTypeDirectory(canvasElement);
-    for (const meaning of ['Books published under a shared title.', 'Episodes of a television programme.']) {
+    for (const meaning of ['Books published under a shared title.', 'Episodes of a TV or web series.']) {
       const name = m.catalogue_create_type_select() + ' Series · ' + meaning;
       await expect(within(list).getByRole('button', { name })).toBeVisible();
     }

@@ -28,6 +28,8 @@ import {
 } from '../../../features/catalogue/statement-editor-view';
 import { readStatementEditor, statementInput } from '../../../features/catalogue/statement-editor';
 import { contributionFixture } from '../../../kernel/fake/contribution-lifecycle';
+import { candidateFixture } from '../../../kernel/fake/subject-candidates';
+import { animeStatement, animeSubjectRead, filmClips } from '../../../kernel/fixtures/anime-showcase';
 import { statementFixture, type StatementScenario } from '../../../kernel/fake/catalogue-statements';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
@@ -38,12 +40,22 @@ import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
 
 type ExampleProps = {
-  scenario?: StatementScenario | 'loading' | 'empty';
+  scenario?: StatementScenario | 'loading' | 'empty' | 'video';
   withLifecycle?: boolean;
   onRequests?: (calls: Readonly<ReturnType<typeof statementFixture>['calls']>) => void;
 };
 
 const StoryFieldsEditor = catalogueEditor(StatementFields);
+
+function videoCorrection(locale: string) {
+  const property = 'rezics:videoForm';
+  const read = animeSubjectRead(filmClips[0]!.id, locale);
+  const selected = animeStatement(property, 'standalone');
+  read.subject.statements[property] = [selected];
+  const base = candidateFixture('ready', locale, property, read);
+  base.candidate.statement.references = selected.references;
+  return statementFixture('ready', locale, property, base);
+}
 
 function EditorExample({
   scenario,
@@ -57,12 +69,14 @@ function EditorExample({
   );
   const fixture = useMemo(
     () =>
-      statementFixture(
-        scenario === 'loading' || scenario === 'empty' ? 'ready' : scenario,
-        locale,
-        undefined,
-        contribution?.base,
-      ),
+      scenario === 'video'
+        ? videoCorrection(locale)
+        : statementFixture(
+            scenario === 'loading' || scenario === 'empty' ? 'ready' : scenario,
+            locale,
+            undefined,
+            contribution?.base,
+          ),
     [scenario, locale, contribution],
   );
   useEffect(() => {
@@ -131,6 +145,10 @@ async function submit(canvasElement: HTMLElement) {
   await userEvent.click(await canvas.findByRole('button', { name: m.correction_submit() }));
   return canvas;
 }
+export const CorrectVideoForm: Story = {
+  name: 'Correct the form of a video clip',
+  args: { scenario: 'video' },
+};
 export const WithdrawSubmittedProposal: Story = {
   args: { withLifecycle: true },
   play: async ({ canvasElement }) => {

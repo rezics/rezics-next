@@ -27,6 +27,11 @@ reveal one more trait on Nagi's profile, then hide spoilers to remove it without
 
 ## Find the last episode
 
+In `Episode`, the second window opens at episode 21. Choose episode 22, return to its highlighted
+membership and open **Season ratings** from the episode to inspect the season’s own reviews.
+`ChooseNearbyEpisode` covers the keyboard return. In `DirectEpisode`, a guest opens episode 10 without
+a prior list visit. The episode shows the first window’s nearby entries and a link to browse the season.
+
 In `PublicRecovery`, open Season One of The Last Observatory as a visitor. Jump to 16–20, open
 The Winter Triangle and go Back. The same range and episode should be in focus. Follow Next page,
 retry the failed read, then continue past the page with no visible entries. The finale is episode 22.

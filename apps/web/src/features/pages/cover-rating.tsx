@@ -10,6 +10,7 @@ import {
   CoverRatingContext,
   GuestRatingLink,
   ratingTriggerClass,
+  useRatingLabel,
   RatingTriggerLabel,
 } from './book-rating-stars';
 import { PersonalQuestions, type PersonalRetry } from './personal-questions';
@@ -62,7 +63,7 @@ export function CoverRating({
   const personalBook =
     book && page?.subjectType === 'schema:Book' && page.subject === binding?.subjectId && question.grain === 'work';
   const options = { locale: locale as never };
-  const label = book ? m.subject_book_rate_label({}, options) : m.work_rating_rate({}, options);
+  const label = useRatingLabel(locale);
   const edit = () => setOpenedAt(saved);
   const secondary = useSecondaryAction(edit, pending);
   if (!cover && (!inDialog || (state.kind !== 'ready' && !recovering))) return children;

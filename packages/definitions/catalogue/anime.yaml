@@ -1,7 +1,7 @@
 id: https://rezics.com/catalogue/anime
 name: anime
 version: 1.0.0
-description: Anime work, season, episode, film and publication release profile terms.
+description: Television and web series, seasons, episodes, films and anime releases.
 prefixes:
   linkml: https://w3id.org/linkml/
   schema: http://schema.org/
@@ -95,8 +95,8 @@ classes:
     is_a: CreativeWorkSeries
     class_uri: schema:TVSeries
     description: >-
-      An animated television series. Its browse facets follow Bangumi's anime browser:
-      https://bgm.tv/anime/browser.
+      A television or online series, including animation, drama and variety shows.
+      The series spans its seasons and episodes.
     exact_mappings:
       - wd:Q5398426
     slots:
@@ -168,13 +168,12 @@ classes:
     is_a: LaunchWork
     class_uri: schema:Movie
     description: >-
-      An animated feature or short film (https://schema.org/Movie;
-      https://www.wikidata.org/wiki/Q11424). Its browse facets follow Bangumi's anime browser:
-      https://bgm.tv/anime/browser.
+      A feature or short film, including live action and animation.
     exact_mappings:
       - wd:Q11424
     slots:
       - sceneEntry
+      - watchUrl
       - galleryImage
       - galleryVideo
       - galleryArtwork
@@ -240,9 +239,7 @@ classes:
     is_a: LaunchWork
     class_uri: schema:TVSeason
     description: >-
-      A separately identified television season (https://schema.org/TVSeason;
-      https://www.wikidata.org/wiki/Q3464665). Its browse facets follow Bangumi's anime browser:
-      https://bgm.tv/anime/browser.
+      An individually identified season of a television or online series.
     exact_mappings:
       - wd:Q3464665
     slots:
@@ -310,12 +307,12 @@ classes:
     is_a: LaunchWork
     class_uri: schema:Episode
     description: >-
-      A separately identified episode or other installment of an anime work. Its browse facets follow Bangumi's anime
-      browser: https://bgm.tv/anime/browser.
+      A single installment of a television or online series, including a special.
     exact_mappings:
       - wd:Q1983062
     slots:
       - sceneEntry
+      - watchUrl
       - galleryImage
       - galleryVideo
       - galleryArtwork
@@ -419,7 +416,7 @@ slots:
       relation_order: name
   encodesCreativeWork:
     slot_uri: schema:encodesCreativeWork
-    description: The anime episode or installment encoded by this catalogue file.
+    description: The episode or installment encoded by this catalogue file.
     range: Episode
     multivalued: true
     annotations:

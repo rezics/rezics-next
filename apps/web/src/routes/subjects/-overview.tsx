@@ -36,9 +36,7 @@ export function SubjectOverview({
         <SubjectLibrarySlot
           allowLike={subject.allowLike}
           editionFacts={edition ? saveLinkFacts(edition, locale) : undefined}
-          {...(subject.type === 'schema:Book' || subject.type === 'schema:BookSeries'
-            ? { presentation: 'book' as const }
-            : { presentation: 'detail' as const })}
+          presentation={subject.presentation}
           subject={{
             id: subject.id,
             type: subject.type,

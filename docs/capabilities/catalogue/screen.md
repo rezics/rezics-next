@@ -1,9 +1,25 @@
-# Film, television and episode profiles
+# Film, television and online programme profiles
 
 A film, series, season, episode and edition have separate identities. Follow the supplied membership and
 order, open the exact episode, and return to the same window. Edit a classification on the work that owns it.
 
 [Catalogue guide](README.md) · [Edit work parts](relationships.md#work-parts) · [Cast](credits.md) · [Publications and releases](releases.md)
+
+## Watch an episode and choose another
+
+A TV or web series can have seasons, direct episodes or both. On a season or episode, the parent name and
+rating link identify whose reviews will open. Choose **Season ratings** for the season’s own score and
+reviews. **Series ratings** opens the programme, including for a special directly attached to the series.
+
+Open [episode 21](https://storybook.rezics.com/?path=/story/pages-library-anime--episode) in the sample
+season. Choose episode 22 beside it. The highlighted title changes with the page, independently of personal
+progress. **Back to seasons and episodes** returns to the exact list, window and membership. The parent
+list owns further pages, including those beyond a page with no visible entries.
+
+A [shared episode link](https://storybook.rezics.com/?path=/story/pages-library-anime--direct-episode)
+can open without a list visit. Show the current position and a route to the parent when the episode has
+a clear disclosed membership. Show nearby episodes only when that exact occurrence is visible in the
+current window. Keep competing placements in Details when the source does not identify which one to use.
 
 ## Imported screen works
 
@@ -23,8 +39,8 @@ row, page offset or series number, or infer the episode kind from any of these c
 Extra episode facts open the exact Episode or Season page.
 If the assertion projection is withheld, its title, link and evidence stay hidden.
 
-Anime Movies, TVSeries, TVSeason, Episode and `rezics:AnimeRelease` publications remain separate Subject
-identities; only TVSeries and TVSeason browse episodes through the released inverse `schema:isPartOf` window.
+Movie, TVSeries, TVSeason, Episode and `rezics:AnimeRelease` publications retain separate Subject
+identities. A season or series owns the full episode list, including continuation and evidence.
 
 Screen profile and episode continuation construct through one Semantic reading application. Navigation
 descriptors stay dependency-free values; Search binds page values, spoiler gates, `subjectHref` and visit
@@ -32,12 +48,19 @@ return at `OverviewRoot` and `ScreenReadingBoundary`.
 
 ### Screen episode reader cost
 
-One screen profile read and one inverse link page suffice for a visit; the reader requests `WORK_PARTS_PAGE_CAP` (20)
+One screen profile read and at most one inverse link page suffice for a visit. The reader requests `WORK_PARTS_PAGE_CAP` (20)
 rows from the current `/links` endpoint, whose input accepts 1–100. The public link response has no aggregate UTF-8
 ceiling. Before retaining evidence, the adapter measures the complete decoded page and refuses it above 1 MiB without
 dropping qualifiers or references. Native statement admission bounds one statement to 16 qualifiers, 16 references
 and 16 parts per reference. This retained-page budget does not claim a native query or wire-byte bound; the adapter
 does not enumerate unrelated subjects, hydrate members or read historical membership versions.
+
+An Episode reads one inverse page on the linked parent, using the admitted source cursor or the first
+window on direct entry. A membership has to match the current episode, parent and selected statement.
+A wrong or withdrawn target cannot select the rating destination. The preview receives only episode IDs,
+membership IDs, titles, language, positions and spoiler thresholds. It shows up to five eligible titles
+and never walks the list to find a missing episode. If the preview is unavailable, the normal parent
+list still offers continuation and recovery.
 
 TVSeries and TVSeason readers use one active-release work-parts stream, preferring inverse
 `schema:isPartOf` and otherwise the released default; they show only disclosed TVSeason/Episode identities, retain
@@ -65,6 +88,12 @@ Complete Screen creation, recovery and long review examples render that shell wi
 production editor; independent field examples stay supplementary.
 The entry follows the existing contribution menu's Realm restrictions.
 
+From [Video](create.md#create-a-video-work), open the editor for a film, show, season or
+[episode](https://storybook.rezics.com/?path=/story/pages-catalogue-film-television-and-episode-editor--programme-episode).
+The `type` query preselects a released screen Type and leaves it editable. A visit from an existing
+series or season keeps its own parent and part. A private classification visit also takes precedence.
+For a film or an episode, **Add a watch link** records one destination and its citation on that entry.
+
 The active emitted release decides the four available Types and their effective properties, labels, targets,
 qualifiers and units. The editor groups dates, quantities, creators/cast, parts, classifications and text. Metadata
 uses the interface locale's normal fallback with its actual language; subject term languages remain independent.
@@ -88,9 +117,10 @@ qualifiers and citations retain their native shape.
 Standalone Screen creation reviews the exact prepared item before sealing: selected type and its label language,
 every multilingual term and alias, and every admitted initial assertion with its qualifiers, rank and grouped
 references. Confirmation seals that same item; an edit, type switch, reference copy or successful metadata change
-requires a current review again. Creating a standalone season or episode does not establish series or season
-membership; membership remains the existing separate native operation after this identity exists. Episode-from-series
-creation keeps immediate confirmation. Contributors may copy one complete reference group onto up to sixteen other
+requires a current review again. A season can link to a series. An episode can link to a series or
+one of its seasons. Choose the parent and add any known position to the membership. Review that link
+with the initial facts or add it later in [work parts](relationships.md#work-parts). When starting
+from a parent, confirm the offered link before creating the entry. Contributors may copy one complete reference group onto up to sixteen other
 initial statements in this creator; copies are independent, leave each destination's existing groups in place, and
 never copy values, qualifiers, rank or authority. Incompatible, removed, sealed and uncertain holders cannot receive
 a copy. Source or destination edits while copy review is open make it stale; Cancel leaves drafts unchanged.

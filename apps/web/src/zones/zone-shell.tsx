@@ -1140,7 +1140,7 @@ function ZoneSubjectPage({
       library: (
         <SubjectLibrarySlot
           allowLike={subject.allowLike}
-          presentation={subject.type === 'schema:Book' || subject.type === 'schema:BookSeries' ? 'book' : 'detail'}
+          presentation={subject.presentation}
           subject={{
             id: subject.id,
             type: subject.type,

@@ -41,11 +41,14 @@ import {
   screenEpisodeCursorIntent,
   screenEpisodeReadingAddress,
   screenEpisodeReturn,
+  screenParentWindow,
   type ScreenEpisodeOrigin,
 } from './screen-episode-reader/navigation';
 import { CataloguePartEditor } from './catalogue-part-editor';
 import { ScreenPartEntry } from './work-parts-entry';
 import { ScreenEpisodeList } from './screen-episode-reader/view';
+import { ScreenParentNavigation } from './screen-episode-reader/nearby';
+import { screenParent } from './screen-episode-reader/parent';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
 import { ProfileBoundNotes, ProfileSourceList } from './music-reader-view';
@@ -471,6 +474,7 @@ export function ScreenProfileReader({
   onRetry,
   link = PlainLink,
   episodeRead,
+  nearby,
   episodeLoading = false,
   onEpisodeRetry,
   episodeOrigin,
@@ -497,6 +501,7 @@ export function ScreenProfileReader({
   onRetry?: () => void;
   link?: PageLink;
   episodeRead?: ScreenEpisodeRead;
+  nearby?: ScreenProfileReaderLoad['nearby'];
   episodeLoading?: boolean;
   onEpisodeRetry?: () => void;
   episodeOrigin?: ScreenEpisodeOrigin;
@@ -657,7 +662,48 @@ export function ScreenProfileReader({
           locale,
         }
       : undefined;
-  const facts = factRows(metadata);
+  const from =
+    episodeVisit?.returnHref && episodeVisit.returnMembershipId
+      ? { href: episodeVisit.returnHref, membershipId: episodeVisit.returnMembershipId }
+      : undefined;
+  const parentWindow = episodeOrigin && screenParentWindow(episodeOrigin, locale, from);
+  const parent =
+    compact && episodeOrigin && publicRead && release && (!from || parentWindow)
+      ? screenParent(publicRead, release, locale, parentWindow)
+      : undefined;
+  const back =
+    (visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') && episodeVisit && from ? (
+      <span
+        className="min-w-0"
+        onClickCapture={(event) =>
+          episodeVisit.onReturnNavigate(from.href, from.membershipId, event as unknown as MouseEvent<HTMLAnchorElement>)
+        }
+      >
+        <Link
+          href={from.href}
+          className="ui-touch-target inline-flex items-center text-sm font-medium underline-offset-4 hover:underline wrap-anywhere"
+        >
+          {m.screen_episode_reader_return({}, o)}
+        </Link>
+      </span>
+    ) : null;
+  const facts = factRows(
+    parent
+      ? metadata.map(({ field, statements }) => ({
+          field,
+          statements: statements.filter(
+            (statement) =>
+              statement.id !== parent.membershipId &&
+              !(
+                field.property === 'schema:episodeNumber' &&
+                parent.position &&
+                statement.value.type === 'value' &&
+                statement.value.content === parent.position
+              ),
+          ),
+        }))
+      : metadata,
+  );
   const principalCredits = factRows(creditOrder);
   const evidenceFields = fields.filter(
     ({ field, statements }) =>
@@ -771,24 +817,23 @@ export function ScreenProfileReader({
           readerSpoilerLevel={readerSpoilerLevel}
         />
       ) : null}
-      {(visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') &&
-      episodeVisit?.returnHref &&
-      episodeVisit.returnMembershipId ? (
-        <span
-          onClickCapture={(event) =>
-            episodeVisit.onReturnNavigate(
-              episodeVisit.returnHref!,
-              episodeVisit.returnMembershipId!,
-              event as unknown as MouseEvent<HTMLAnchorElement>,
-            )
-          }
-        >
-          <Link href={episodeVisit.returnHref} className={`${buttonVariants({ variant: 'outline' })} ${actionClass}`}>
-            {m.screen_episode_reader_return({}, o)}
-          </Link>
-        </span>
-      ) : null}
-      {partIdentity && (visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') && (
+      {parent && publicRead && episodeOrigin ? (
+        <ScreenParentNavigation
+          id={publicRead.subject.id}
+          type={visit.type}
+          parent={parent}
+          origin={episodeOrigin}
+          returnHref={from?.href}
+          back={back}
+          nearby={nearby}
+          locale={locale}
+          readerSpoilerLevel={readerSpoilerLevel}
+          link={link}
+        />
+      ) : (
+        back
+      )}
+      {!parent && partIdentity && (visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') && (
         <CataloguePartEditor {...partIdentity} />
       )}
       {visit.state !== 'ready' && visit.state !== 'empty' ? (
@@ -821,6 +866,7 @@ export function ScreenProfileReader({
           link={link}
         />
       ) : null}
+      {compact && visit.type === 'schema:Episode' && afterEpisodes}
       {compact && characterPreview}
       {publicRead && release && visit.state === 'ready' ? (
         <>
@@ -922,8 +968,9 @@ export function ScreenProfileReader({
           )}
         </>
       ) : null}
-      {compact ? afterEpisodes : null}
+      {compact && visit.type !== 'schema:Episode' && afterEpisodes}
       <footer data-slot="screen-reading-details" className="min-w-0 space-y-3 empty:hidden">
+        {parent && partIdentity && <CataloguePartEditor {...partIdentity} />}
         {compact ? (
           publicRead &&
           ((currentVisit && evidenceFields.length > 0) ||
@@ -1033,6 +1080,9 @@ export function ScreenProfileOverview({
     hash: address.hash,
   };
   const fullAddress = `${origin.pathname}${origin.searchStr}${origin.hash ?? ''}`;
+  const directReturn = screenEpisodeReturn(origin.searchStr, locale, visitReturn);
+  const parentWindow =
+    publicRead.subject.type === 'schema:Episode' ? screenParentWindow(origin, locale, directReturn) : undefined;
   const cursorIntent = screenEpisodeCursorIntent(origin.searchStr);
   const episodeCursor = cursorIntent.kind === 'cursor' ? cursorIntent.cursor : undefined;
   const realmKey = address.searchParams.get('realm') ?? '';
@@ -1095,6 +1145,7 @@ export function ScreenProfileOverview({
           locale,
           ...(context ? { context } : {}),
           ...(episodeCursor !== undefined ? { cursor: episodeCursor } : {}),
+          ...(parentWindow ? { parentWindow } : {}),
         },
       });
     },
@@ -1257,7 +1308,6 @@ export function ScreenProfileOverview({
   if (release) episodeDefinition.current.digest = releaseDigest(release);
   const episodeSourceKey = JSON.stringify([profileSourceKey, episodeDefinition.current.digest]);
   const settledKey = JSON.stringify([query.dataUpdatedAt, query.errorUpdatedAt, query.fetchStatus, query.failureCount]);
-  const directReturn = screenEpisodeReturn(origin.searchStr, locale, visitReturn);
   const episodeVisit = useScreenEpisodeVisit({
     sourceKey: episodeSourceKey,
     ...(publicRead.subject.type === 'schema:TVSeries'
@@ -1296,6 +1346,7 @@ export function ScreenProfileOverview({
       {...(pending && !profile ? { loading: true } : {})}
       onRetry={() => void query.refetch()}
       {...(episodeRead ? { episodeRead } : {})}
+      {...(!pending && !query.isError && query.data?.nearby ? { nearby: query.data.nearby } : {})}
       {...(query.isPending || query.isFetching ? { episodeLoading: true } : {})}
       onEpisodeRetry={() => void query.refetch()}
       episodeOrigin={origin}

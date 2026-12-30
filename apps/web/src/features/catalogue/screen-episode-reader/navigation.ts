@@ -109,6 +109,26 @@ export function screenEpisodeReturnTarget(href: string): { href: string; members
   return { href, membershipId };
 }
 
+/** Reopen only the source window of this locale and Context. The native read rechecks its membership. */
+export function screenParentWindow(
+  origin: ScreenEpisodeOrigin,
+  locale: string,
+  target: { href: string; membershipId: string } | undefined,
+) {
+  if (!target) return;
+  const source = new URL(target.href, 'https://rezics.invalid');
+  if (!pathIsSubjectOverview(source.pathname, locale)) return;
+  const here = new URLSearchParams(origin.searchStr);
+  for (const key of ['realm', 'context', 'board']) if (source.searchParams.get(key) !== here.get(key)) return;
+  const cursor = screenEpisodeCursorIntent(source.search);
+  if (cursor.kind === 'invalid') return;
+  return {
+    id: source.pathname.split('/')[3]!,
+    membershipId: target.membershipId,
+    ...(cursor.kind === 'cursor' ? { cursor: cursor.cursor } : {}),
+  };
+}
+
 export function screenEpisodeSubjectHref(
   entry: ScreenEpisodeHrefEntry,
   label: string,

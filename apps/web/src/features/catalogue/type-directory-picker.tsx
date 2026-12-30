@@ -230,7 +230,7 @@ export function TypeDirectoryPicker({
   return (
     <div className="min-w-0 space-y-3">
       {selected && (
-        <div className="grid min-w-0 gap-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p lang={selected.labelLanguage ?? locale} className="min-w-0 text-lg font-semibold wrap-anywhere">
             {selected.label && selected.label !== selected.id
               ? selected.label
@@ -241,7 +241,7 @@ export function TypeDirectoryPicker({
             variant="outline"
             type="button"
             size="sm"
-            className="ui-control-sm w-full justify-start"
+            className="ui-control-sm max-w-full whitespace-normal wrap-anywhere"
             aria-label={expanded ? m.rw_catalogue_keep({}, options) : m.rw_catalogue_change({}, options)}
             aria-description={selectedName?.name}
             aria-expanded={expanded}

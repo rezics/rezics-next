@@ -38,6 +38,7 @@ function ScreenProfileSessionLive({
   locale,
   series,
   part,
+  initialType,
   context = PAGE_GLOBAL_CONTEXT,
   realm,
   visit,
@@ -48,6 +49,7 @@ function ScreenProfileSessionLive({
   locale: string;
   series?: string | undefined;
   part?: ScreenPartType | undefined;
+  initialType?: string | undefined;
   context?: string;
   realm?: string;
   visit?: ScreenCurrentVisit;
@@ -62,6 +64,7 @@ function ScreenProfileSessionLive({
       id={id}
       series={series}
       part={part}
+      initialType={initialType}
       context={context}
       {...(realm ? { realm } : {})}
       locale={locale}
@@ -302,6 +305,7 @@ export function ScreenProfileSession(props: {
   locale: string;
   series?: string | undefined;
   part?: ScreenPartType | undefined;
+  initialType?: string | undefined;
   context?: string;
   realm?: string;
   visit?: ScreenCurrentVisit;

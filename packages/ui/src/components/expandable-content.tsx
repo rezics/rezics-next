@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Children, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { overflowMark, useTextPreview } from '../hooks/use-text-preview';
 import { cn } from '../utils';
 
@@ -15,7 +15,7 @@ type Props = {
   lines?: number;
   className?: string;
   toggleRef?: Ref<HTMLButtonElement>;
-  /** Additional actions belong outside the preview button and mount only when opened. */
+  /** Keep details and actions mounted outside the button so they retain their state on collapse. */
   children?: ReactNode;
 };
 
@@ -37,7 +37,7 @@ export function ExpandableContent({
   const id = useId();
   const full = text.trim().replace(/\r\n?/g, '\n');
   const compact = full.replace(/\n\s*\n/g, '\n');
-  const continued = Boolean(children);
+  const continued = Children.toArray(children).length > 0;
   const end = useTextPreview(host, {
     text: compact,
     language,
@@ -90,7 +90,7 @@ export function ExpandableContent({
             'ui-touch-target shrink-0 scroll-my-20 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             expanded
               ? 'order-last mt-2 min-h-7 font-semibold hover:underline'
-              : 'w-full py-1 select-text hover:bg-foreground/[0.03] active:bg-foreground/[0.06]',
+              : 'w-full py-1 text-balance select-text hover:bg-foreground/[0.03] active:bg-foreground/[0.06]',
           )}
           onClick={(event) => {
             const button = event.currentTarget;
@@ -107,24 +107,24 @@ export function ExpandableContent({
             setExpanded(!expanded);
           }}
         >
-          {!expanded && (
+          {!expanded && (full || fallback) && (
             <bdi lang={language}>
               {full ? prefix : fallback}
               {clipped && compact[prefix.length] !== '\n' && overflowMark(prefix)}
             </bdi>
           )}
-          <span className={expanded ? undefined : moreClass}>{expanded ? lessLabel : moreLabel}</span>
+          <span className={!expanded && (full || fallback) ? moreClass : undefined}>
+            {expanded ? lessLabel : moreLabel}
+          </span>
         </button>
       )}
       <div id={id} hidden={!showFull} className="w-full min-w-0 shrink-0 pt-1 whitespace-normal">
-        {showFull && (
-          <>
-            <div lang={language} dir="auto" className="whitespace-pre-wrap">
-              {full || fallback}
-            </div>
-            {children}
-          </>
+        {showFull && (full || fallback) && (
+          <div lang={language} dir="auto" className="whitespace-pre-wrap">
+            {full || fallback}
+          </div>
         )}
+        {children}
       </div>
     </div>
   );

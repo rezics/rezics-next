@@ -59,6 +59,10 @@ the name when available. Closing the list returns to the group. Omit an unavaila
 
 ### Arrange the first screen by Type
 
+The catalogue identifies the subject. The overview chooses where to place an action. The released Library
+profile, the exact rating question and the current reader's permissions still determine availability.
+A post uses its own reading and reply surface, including when it embeds a video.
+
 - **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
   column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
@@ -69,8 +73,18 @@ the name when available. Closing the list returns to the group. Omit an unavaila
   Group [reading](books.md#read-a-literary-work), the Library state selector and progress shortcut together.
   Give Collections and personal rating separate rows at both widths. Keep edition and relation links with
   the bibliography.
-- **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
-  media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
+- **Video.** [Choose the form](create.md#create-a-video-work) for the video itself. Start a regular video with playback,
+  title, Like, Save and discussion. Expand the description for details, reviews and the transcript when
+  available. Save leads to collections and viewing records. More opens the personal rating on Global.
+  Load the rating question and private vote on demand and keep playback mounted during the edit.
+  A single current, selected `rezics:videoForm` of `standalone` gives a video essay or one-off special
+  prominent ratings and viewing status. Missing or conflicting forms keep the regular layout. Duration,
+  hosting site, playback availability and placement in another work's gallery do not choose the form.
+- **Film, television, web shows and animation.** Present production credits, release facts, synopsis and
+  admitted media with the work. A series and a season each have their own ratings, viewing status and
+  [episode list](screen.md#screen-episode-reader-cost). An individual episode leads with viewing,
+  nearby episodes and discussion. Label the link to its parent's ratings by the actual parent level.
+  Omit the link if the parent is ambiguous. Keep the parent score on the parent page.
 - **Games and visual novels.** Put the Summary under the title. Keep the cover, studio, score, Description, tags
   and publication facts in the narrow left column. Pair Library state with progress above Collections.
   Put the mixed gallery on the right, with playing and want-to-play counts in one strip directly beneath it.

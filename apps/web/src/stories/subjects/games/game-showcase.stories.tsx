@@ -55,6 +55,8 @@ function GameShowcase({
   entry?:
     | 'work'
     | 'trailer'
+    | 'videoEssay'
+    | 'videoGuest'
     | 'opening'
     | 'artwork'
     | 'series'
@@ -86,6 +88,8 @@ function GameShowcase({
     work,
     visitor: work,
     trailer: gameId(930),
+    videoEssay: gameId(935),
+    videoGuest: gameId(930),
     opening: gameId(934),
     artwork: gameId(933),
     series: gameSeries.id,
@@ -108,7 +112,7 @@ function GameShowcase({
   }[entry];
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
-  const signedIn = state !== 'sparse' && entry !== 'visitor';
+  const signedIn = state !== 'sparse' && entry !== 'visitor' && entry !== 'videoGuest';
   const configure = useMemo(
     () => () => {
       const release = prepareGameShowcase(state, signedIn ? artwork : undefined);
@@ -829,8 +833,43 @@ const playTrailer = { name: (name: string) => name.startsWith(m.video_player_pla
 
 export const VideoWork: Story = {
   args: { entry: 'trailer' },
-  async play({ canvas }) {
+  async play({ canvas, canvasElement }) {
     await expect(await canvas.findByRole('button', playTrailer)).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: 'Did anyone spot the second light?' })).toBeVisible();
+    await expect(
+      canvasElement.querySelector('[data-slot="work-rating-headline"], [data-slot="personal-rating-trigger"]'),
+    ).toBeNull();
+  },
+};
+export const VideoGuest: Story = { args: { entry: 'videoGuest' } };
+export const VideoRating: Story = {
+  name: 'Rate a video without leaving playback',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'trailer' },
+  async play({ canvas, canvasElement }) {
+    const play = await canvas.findByRole('button', playTrailer);
+    const more = canvasElement.querySelector<HTMLButtonElement>(
+      '[data-slot="video-caption"] [data-slot="content-action-trigger"]',
+    )!;
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(more);
+    await userEvent.click(await body.findByText(m.video_watch_rate()));
+    await expect(await body.findByRole('dialog', { name: m.video_watch_rate() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
+    await expect(play).toBeInTheDocument();
+  },
+};
+export const StandaloneVideo: Story = {
+  name: 'Standalone video essay with ratings and viewing status',
+  args: { entry: 'videoEssay' },
+  async play({ canvasElement }) {
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="work-rating-headline"]')).toBeVisible(), {
+      timeout: 10000,
+    });
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="personal-rating-trigger"]')).toBeVisible(), {
+      timeout: 10000,
+    });
   },
 };
 export const VideoTranscript: Story = {
@@ -841,7 +880,11 @@ export const VideoTranscript: Story = {
     const description = within(canvasElement.querySelector<HTMLElement>('[data-slot="video-description"]')!);
     const show = { name: m.video_transcript_show() };
     await expect(canvas.queryByRole('button', show)).toBeNull();
-    await userEvent.click(description.getByRole('button', { name: (name) => name.endsWith(m.home_card_expand()) }));
+    const preview = description.getByRole('button', { name: (name) => name.endsWith(m.home_card_expand()) });
+    const label = description.getByText(m.home_card_expand(), { exact: true });
+    const lines = preview.querySelector('bdi')!.getClientRects();
+    await expect(label.getBoundingClientRect().top).toBeLessThan(lines[lines.length - 1]!.bottom);
+    await userEvent.click(preview);
     const prompt = await description.findByRole('button', show);
     await expect(prompt).toBeVisible();
     // Expanding the description alone must not open a reader or start a player.

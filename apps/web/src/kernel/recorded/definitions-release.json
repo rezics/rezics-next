@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:8e3bb5db9bedc20498853615ebe1887103dcfe4259684fc3c03fa8485eb1e97c",
+  "digest": "sha256:90a2640dd5490ea3a449ed1b520dfd3a7853d3009b14ab8b5a5283598a22312e",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -991,6 +991,7 @@
           "rezics:storyArc",
           "rezics:summaryOf",
           "rezics:usesMusic",
+          "rezics:watchUrl",
           "schema:abstract",
           "schema:alternateName",
           "schema:author",
@@ -1033,14 +1034,14 @@
           "imageAspect": "portrait"
         },
         "descriptions": {
-          "de": "Ein animierter Lang- oder Kurzfilm als Werk, unabhängig von seinen veröffentlichten Ausgaben.",
-          "en": "An animated feature or short film as a work, independent of its distributed editions.",
-          "es": "Un largometraje o cortometraje de animación como obra, independiente de sus ediciones distribuidas.",
-          "fr": "Un long ou court métrage d’animation en tant qu’œuvre, indépendamment de ses éditions distribuées.",
-          "ja": "作品としての長編または短編アニメ映画。頒布された各版とは独立した対象です。",
-          "ko": "장편 또는 단편 애니메이션 영화 작품입니다. 배급된 개별 판본과 독립적입니다.",
-          "zh-Hans": "作为作品的动画长片或短片，独立于各个出版发行版本。",
-          "zh-Hant": "作為作品的動畫長片或短片，獨立於各個出版發行版本。"
+          "de": "Ein Lang- oder Kurzfilm als Real- oder Animationsfilm. Veröffentlichungen lassen sich einzeln erfassen.",
+          "en": "A feature or short film, including live action and animation. Each release can have its own record.",
+          "es": "Largometraje o cortometraje de imagen real o de animación. Cada edición puede tener su propia ficha.",
+          "fr": "Un long ou court métrage en prises de vues réelles ou en animation. Chaque édition peut avoir sa propre fiche.",
+          "ja": "実写やアニメの長編・短編映画。公開版や発売版は別に登録できます。",
+          "ko": "실사 또는 애니메이션으로 제작된 장편이나 단편 영화입니다. 출시 버전은 별도로 등록할 수 있습니다.",
+          "zh-Hans": "电影作品，包括真人或动画长片、短片。不同发行版本可单独收录。",
+          "zh-Hant": "電影作品，包含真人或動畫長片與短片。不同發行版本可分別收錄。"
         },
         "collection": { "property": "rezics:scene", "direction": "forward", "capabilities": [] },
         "cardFacetCount": 17
@@ -1385,14 +1386,14 @@
           "wdt:P6942"
         ],
         "labels": {
-          "de": "Episode",
+          "de": "Folge",
           "en": "episode",
           "es": "episodio",
           "fr": "épisode",
           "ja": "エピソード",
           "ko": "에피소드",
-          "zh-Hans": "集",
-          "zh-Hant": "集"
+          "zh-Hans": "单集或单期",
+          "zh-Hant": "單集或單期"
         },
         "library": { "profileId": "anime.episode" },
         "mappings": ["wd:Q1983062"],
@@ -1428,6 +1429,7 @@
           "rezics:storyArc",
           "rezics:summaryOf",
           "rezics:usesMusic",
+          "rezics:watchUrl",
           "schema:abstract",
           "schema:author",
           "schema:character",
@@ -1468,14 +1470,14 @@
           "imageAspect": "portrait"
         },
         "descriptions": {
-          "de": "Eine eigenständig identifizierte Folge eines Anime-Werks, etwa Folge 3 oder ein Special; weder Wiedergabedatei noch ganze Staffel.",
-          "en": "An independently identified installment of an anime work, such as episode 3 or a special; not a playback file or a whole season.",
-          "es": "Una entrega identificada de una obra de anime, como el episodio 3 o un especial; no un archivo ni una temporada completa.",
-          "fr": "Un volet d’anime identifié séparément, comme l’épisode 3 ou un spécial ; ni fichier de lecture ni saison entière.",
-          "ja": "第3話や特別編など、個別に識別されるアニメ作品の一回分。再生ファイルやシーズン全体ではありません。",
-          "ko": "3화나 특별편처럼 개별적으로 식별되는 애니메이션의 한 회차입니다. 재생 파일이나 시즌 전체가 아닙니다.",
-          "zh-Hans": "可独立识别的一集动画或其他单篇，如第 3 集或特别篇；不是播放文件，也不是整季。",
-          "zh-Hant": "可獨立識別的一集動畫或其他單篇，例如第 3 集或特別篇；不是播放檔案，也不是整季。"
+          "de": "Eine einzelne Folge oder Sonderausgabe einer Fernseh- oder Webserie.",
+          "en": "One installment of a TV or web series, such as an episode or a special.",
+          "es": "Una entrega de una serie o programa de televisión o de internet, incluidos los especiales.",
+          "fr": "Un épisode d’une série ou un numéro d’une émission de télévision ou en ligne, y compris une émission spéciale.",
+          "ja": "テレビや配信の番組の1話分。特別編なども含みます。",
+          "ko": "TV나 웹 시리즈의 한 회차입니다. 특별편도 포함합니다.",
+          "zh-Hans": "剧集或节目中的一集、一期或特别篇。",
+          "zh-Hant": "影集或節目中的一集、一期或特別篇。"
         },
         "collection": { "property": "rezics:scene", "direction": "forward", "capabilities": [] },
         "cardFacetCount": 17
@@ -1610,14 +1612,14 @@
           "wdt:P973"
         ],
         "descriptions": {
-          "en": "A separately identified season of an animated television series, rather than the whole series or a single episode.",
-          "es": "Una temporada identificada de una serie de animación televisiva, distinta de la serie completa y del episodio.",
-          "fr": "Une saison identifiée séparément d’une série télévisée d’animation, distincte de la série entière et d’un épisode.",
-          "zh-Hans": "电视动画中可单独识别的一季，与整个系列和单集分开。",
-          "zh-Hant": "電視動畫中可單獨識別的一季，與完整系列及單集分開。",
-          "de": "Eine gesondert identifizierte Staffel einer animierten Fernsehserie, getrennt von Gesamtserie und einzelner Folge.",
-          "ja": "テレビアニメの中で個別に識別される一つのシーズン。シリーズ全体や単一のエピソードとは区別します。",
-          "ko": "TV 애니메이션에서 별도로 식별되는 한 시즌입니다. 시리즈 전체나 개별 에피소드와 구별합니다."
+          "en": "One season of a TV or web series, such as the second season of a variety show.",
+          "es": "Una sola temporada de una serie o programa de televisión o de internet, como la segunda temporada de un programa de variedades.",
+          "fr": "Une saison précise d’une série télévisée ou web, comme la deuxième saison d’une émission de variétés.",
+          "zh-Hans": "一部剧集或节目的某一季，例如某档网综的第二季。",
+          "zh-Hant": "影集或節目中的一季，例如某個網路綜藝節目的第二季。",
+          "de": "Eine einzelne Staffel einer Fernseh- oder Webserie, etwa die zweite Staffel einer Unterhaltungsshow.",
+          "ja": "テレビや配信の番組をシーズンごとに分けたもの。バラエティー番組の第2シーズンなど。",
+          "ko": "TV나 웹 시리즈의 한 시즌입니다. 예를 들어 웹 예능의 두 번째 시즌이 여기에 해당합니다."
         },
         "schemaOrgType": "https://schema.org/TVSeason",
         "listPresentation": {
@@ -1680,14 +1682,14 @@
           "wdt:P6942"
         ],
         "labels": {
-          "de": "Fernsehserie",
-          "en": "television series",
-          "es": "serie de televisión",
-          "fr": "série télévisée",
-          "ja": "TVアニメ",
-          "ko": "텔레비전 시리즈",
-          "zh-Hans": "TV 动画",
-          "zh-Hant": "TV 動畫"
+          "de": "TV- oder Webserie",
+          "en": "TV or web series",
+          "es": "serie de televisión o en línea",
+          "fr": "série télé ou web",
+          "ja": "連続番組・配信シリーズ",
+          "ko": "TV·웹 시리즈",
+          "zh-Hans": "剧集或节目",
+          "zh-Hant": "影集或節目"
         },
         "library": { "profileId": "anime.series" },
         "mappings": ["wd:Q5398426"],
@@ -1761,14 +1763,14 @@
           "wdt:P973"
         ],
         "descriptions": {
-          "ja": "シーズンやエピソードを含む作品としてのテレビアニメシリーズ。特定の刊行版とは別です。",
-          "zh-Hans": "包含各季和各集的电视动画作品系列，与某一具体发行版分开。",
-          "zh-Hant": "包含各季與各集的電視動畫作品系列，與某個具體發行版分開。",
-          "de": "Eine animierte Fernsehserie als Werk mit ihren Staffeln und Folgen, unabhängig von einer bestimmten Veröffentlichung.",
-          "en": "An animated television series as a work spanning its seasons and episodes, distinct from a particular publication release.",
-          "es": "Una serie de animación televisiva como obra que abarca temporadas y episodios, distinta de una edición distribuida concreta.",
-          "fr": "Une série télévisée d’animation en tant qu’œuvre regroupant saisons et épisodes, distincte d’une édition donnée.",
-          "ko": "시즌과 에피소드를 아우르는 TV 애니메이션 시리즈 작품입니다. 특정 발행판과는 별개입니다."
+          "ja": "テレビやネットで放送・配信されるドラマ、バラエティー、アニメなどのシリーズ全体。各シーズンや各話は個別に登録できます。",
+          "zh-Hans": "在电视或网络播出的整部剧集、综艺或动画。每一季、每一集或每一期可分别收录。",
+          "zh-Hant": "在電視或網路播出的整部影集、綜藝節目或動畫。各季、各集或各期可分別收錄。",
+          "de": "Eine ganze Fernseh- oder Webserie, etwa eine Dramaserie, eine Unterhaltungsshow oder eine Zeichentrickserie. Staffeln und Folgen haben eigene Einträge.",
+          "en": "A television or online series as a whole, including dramas, variety shows and animation. Add its seasons and episodes separately.",
+          "es": "Serie o programa de televisión o de internet en su conjunto, como una serie de ficción, un programa de variedades o una serie de animación. Las temporadas y los episodios se registran por separado.",
+          "fr": "Une série ou émission diffusée à la télévision ou en ligne, considérée dans son ensemble. Il peut s’agir de fiction, de variétés ou d’animation. Les saisons et les épisodes ont leurs propres fiches.",
+          "ko": "드라마, 예능, 애니메이션 등 TV나 온라인에서 방영하는 시리즈 전체입니다. 시즌과 회차는 개별로 등록할 수 있습니다."
         },
         "schemaOrgType": "https://schema.org/TVSeries",
         "listPresentation": {
@@ -6098,6 +6100,7 @@
           "rezics:storyArc",
           "rezics:summaryOf",
           "rezics:usesMusic",
+          "rezics:videoForm",
           "rezics:watchUrl",
           "schema:abstract",
           "schema:associatedMedia",
@@ -6172,14 +6175,14 @@
         },
         "schemaOrgType": "https://schema.org/VideoObject",
         "descriptions": {
-          "en": "An identified video such as a trailer or music video, with optional access links.",
-          "de": "Ein eigenständiges Video wie ein Trailer oder Musikvideo, auch ohne verfügbare Wiedergabe.",
-          "es": "Un vídeo identificable, como un tráiler o un vídeo musical, aunque no se pueda reproducir.",
-          "fr": "Une vidéo identifiable, comme une bande-annonce ou un clip, même si la lecture est indisponible.",
-          "ja": "予告編やミュージックビデオなど、再生できなくても個別に特定できる映像作品。",
-          "ko": "예고편이나 뮤직비디오처럼 재생 여부와 관계없이 구별할 수 있는 영상 작품입니다.",
-          "zh-Hans": "可单独识别的视频，例如预告片或音乐视频。暂时无法播放也可收录。",
-          "zh-Hant": "可單獨識別的影片，例如預告片或音樂錄影帶。暫時無法播放也可收錄。"
+          "en": "An identifiable video, such as a clip, tutorial or video essay. A watch link is optional.",
+          "de": "Ein einzeln erkennbares Video, etwa ein Clip, ein Tutorial oder ein Videoessay. Ein Link zur Wiedergabe ist optional.",
+          "es": "Un vídeo identificable, como un clip, un tutorial o un videoensayo. El enlace de reproducción es opcional.",
+          "fr": "Une vidéo identifiable, comme un extrait, un tutoriel ou un essai vidéo. Le lien de lecture est facultatif.",
+          "ja": "切り抜き、解説動画、映像エッセイなど、個別に識別できる動画。視聴先のURLがなくても登録できます。",
+          "ko": "클립, 강좌, 비디오 에세이 등 개별적으로 식별할 수 있는 영상입니다. 시청 링크가 없어도 등록할 수 있습니다.",
+          "zh-Hans": "可单独识别的视频，如片段、教程或视频随笔。没有播放地址也能收录。",
+          "zh-Hant": "可單獨識別的影片，例如片段、教學影片或影像隨筆。沒有播放網址也能收錄。"
         },
         "collection": { "property": "rezics:scene", "direction": "forward", "capabilities": [] },
         "cardFacetCount": 13,
@@ -6354,14 +6357,14 @@
       "anime/all": {
         "filter": { "type": { "in": ["schema:Movie", "schema:TVSeries"] } },
         "labels": {
-          "de": "Alle Anime",
-          "en": "All anime",
-          "es": "Todos los anime",
-          "fr": "Tous les anime",
-          "ja": "すべてのアニメ",
-          "ko": "모든 애니메이션",
-          "zh-Hans": "所有动画",
-          "zh-Hant": "全部動畫"
+          "de": "Alle Filme und Serien",
+          "en": "All films and series",
+          "es": "Todas las películas y series",
+          "fr": "Tous les films et séries",
+          "ja": "すべての映画・テレビ・配信番組",
+          "ko": "모든 영화 및 시리즈",
+          "zh-Hans": "全部电影、剧集与节目",
+          "zh-Hant": "全部電影、影集與節目"
         }
       },
       "manga/all": {
@@ -6419,14 +6422,14 @@
       "anime/series": {
         "filter": { "type": { "in": ["schema:TVSeries"] } },
         "labels": {
-          "de": "Alle Fernsehserien",
-          "en": "All television series",
-          "es": "Todas las series de televisión",
-          "fr": "Toutes les séries télévisées",
-          "ja": "すべてのテレビシリーズ",
-          "ko": "모든 텔레비전 시리즈",
-          "zh-Hans": "所有电视系列节目",
-          "zh-Hant": "全部電視系列節目"
+          "de": "Alle TV- und Webserien",
+          "en": "All TV and web series",
+          "es": "Todas las series de televisión y de internet",
+          "fr": "Toutes les séries télévisées et web",
+          "ja": "すべてのテレビ・配信番組",
+          "ko": "모든 TV·웹 시리즈",
+          "zh-Hans": "全部剧集与节目",
+          "zh-Hant": "全部影集與節目"
         }
       },
       "game/add-ons": {
@@ -6587,14 +6590,14 @@
           ]
         },
         "labels": {
-          "de": "Vor 2000 erschienene Anime",
-          "en": "Anime released before 2000",
-          "es": "Anime estrenados antes de 2000",
-          "fr": "Anime sortis avant 2000",
-          "ja": "2000年より前に公開されたアニメ",
-          "ko": "2000년 이전에 공개된 애니메이션",
-          "zh-Hans": "2000年以前推出的动画",
-          "zh-Hant": "2000 年前推出的動畫"
+          "de": "Vor 2000 erschienene Filme und Serien",
+          "en": "Films and series released before 2000",
+          "es": "Películas y series estrenadas antes de 2000",
+          "fr": "Films et séries sortis avant 2000",
+          "ja": "2000年より前に公開された映画・テレビ・配信番組",
+          "ko": "2000년 이전에 공개된 영화 및 시리즈",
+          "zh-Hans": "2000 年前推出的电影、剧集与节目",
+          "zh-Hant": "2000 年以前推出的電影、影集與節目"
         }
       },
       "manga/before-2000": {
@@ -6968,14 +6971,14 @@
       },
       "anime": {
         "labels": {
-          "de": "Anime-Gemeinschaft",
-          "en": "Anime community",
-          "es": "Comunidad de anime",
-          "fr": "Communauté des anime",
-          "ja": "アニメコミュニティ",
-          "ko": "애니메이션 커뮤니티",
-          "zh-Hans": "动画社区",
-          "zh-Hant": "動畫社群"
+          "de": "Community für Filme und Serien",
+          "en": "Film and series community",
+          "es": "Comunidad de cine y series",
+          "fr": "Communauté cinéma et séries",
+          "ja": "映画・テレビ・配信番組のコミュニティ",
+          "ko": "영화 및 시리즈 커뮤니티",
+          "zh-Hans": "影视社区",
+          "zh-Hant": "影視社群"
         },
         "defaults": {}
       },
@@ -7055,7 +7058,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.47" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.48" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {
@@ -19327,6 +19330,34 @@
           "ko": "이 오디오 에셋 버전에서 제공하는 특정 녹음입니다.",
           "zh-Hans": "此音频素材版本提供的具体录音。",
           "zh-Hant": "這個音訊素材版本提供的特定錄音。"
+        }
+      },
+      "rezics:videoForm": {
+        "iri": "https://rezics.com/vocab/videoForm",
+        "labels": {
+          "de": "Videoart",
+          "en": "Video form",
+          "es": "Tipo de vídeo",
+          "fr": "Type de vidéo",
+          "ja": "動画の形式",
+          "ko": "영상 형식",
+          "zh-Hans": "视频形式",
+          "zh-Hant": "影片形式"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500, "pattern": "^(video|standalone)$" },
+        "descriptions": {
+          "de": "Clips und Tutorials sind normale Videos. Ein Videoessay oder eine einzelne Sondersendung kann ein eigenständiges Werk sein.",
+          "en": "Choose a regular video for a clip or tutorial, or a standalone work for a video essay or one-off special.",
+          "es": "Un clip o un tutorial es un vídeo común. Un videoensayo o un especial puede ser una obra independiente.",
+          "fr": "Un extrait ou un tutoriel est une vidéo ordinaire. Un essai vidéo ou une émission spéciale peut constituer une œuvre autonome.",
+          "ja": "予告編や解説動画には「通常の動画」、映像エッセイや単発の特番には「独立した作品」を選びます。",
+          "ko": "클립이나 강좌는 일반 영상으로, 비디오 에세이나 단독 특집은 독립 작품으로 등록하세요.",
+          "zh-Hans": "预告片、花絮和教程属于普通视频。可独立成篇的视频随笔或特辑可选独立作品。",
+          "zh-Hant": "預告片、幕後花絮與教學影片屬於一般影片。可獨立成篇的影像隨筆或特輯可選獨立作品。"
         }
       }
     },

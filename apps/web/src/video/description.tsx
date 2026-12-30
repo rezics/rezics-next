@@ -13,6 +13,7 @@ type Props = {
   language: string | undefined;
   locale: string;
   metadata: ReactNode;
+  details?: ReactNode;
 };
 
 function reducedMotion() {
@@ -20,7 +21,7 @@ function reducedMotion() {
 }
 
 /** Keep the compact excerpt, full description and reading controls in the watch page's document flow. */
-export function VideoDescription({ text, language, locale, metadata }: Props) {
+export function VideoDescription({ text, language, locale, metadata, details }: Props) {
   const o = { locale: locale as never };
   const media = useWatchMedia();
   const [opened, open] = useState<string>();
@@ -30,6 +31,7 @@ export function VideoDescription({ text, language, locale, metadata }: Props) {
   const reader = useRef<HTMLElement>(null);
   const heading = useId();
   const prompt = media && !reading ? media : undefined;
+  const detailsOnly = !!details && !text.trim() && !metadata;
 
   useLayoutEffect(() => {
     if (opened === undefined) return;
@@ -49,13 +51,14 @@ export function VideoDescription({ text, language, locale, metadata }: Props) {
   function close() {
     open(undefined);
     requestAnimationFrame(() => {
-      const control = show.current ?? toggle.current;
+      const control = toggle.current?.ariaExpanded === 'false' ? toggle.current : (show.current ?? toggle.current);
       control?.focus({ preventScroll: true });
       control?.scrollIntoView({ block: 'nearest' });
     });
   }
 
-  if (!text.trim() && !media) return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
+  if (!text.trim() && !media && !details)
+    return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
   const loading = (
     <div className={styles.status} role="status">
       {m.video_transcript_load({}, o)}
@@ -67,11 +70,12 @@ export function VideoDescription({ text, language, locale, metadata }: Props) {
         <ExpandableContent
           text={text}
           language={language}
-          fallback={metadata || m.subject_about({}, o)}
-          moreLabel={m.home_card_expand({}, o)}
+          fallback={metadata || (!detailsOnly && m.subject_about({}, o))}
+          moreLabel={detailsOnly ? m.subject_details({}, o) : m.home_card_expand({}, o)}
           lessLabel={m.disclosure_show_less({}, o)}
           toggleRef={toggle}
         >
+          {details}
           {prompt && (
             <section className={styles.prompt}>
               <h2>{m.video_player_transcript({}, o)}</h2>

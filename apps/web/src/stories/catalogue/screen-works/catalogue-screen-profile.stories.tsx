@@ -15,6 +15,7 @@ import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SpecialistVisit } from '../../../features/catalogue/specialist-visit';
+import { screenCreatePath } from '../../../features/catalogue/screen-create-location';
 import { ScreenProfile } from '../../../features/catalogue/screen-profile-view';
 import { screenName } from '../../../features/catalogue/screen-profile';
 import { screenProfileFixture, type ScreenScenario } from '../../../kernel/fake/catalogue-screen-profile';
@@ -144,8 +145,12 @@ async function fill(canvasElement: HTMLElement) {
   const fieldPicker = canvas.getByRole('combobox', { name: m.character_add_fact() });
   const add = within(fieldPicker.closest('fieldset')!).getByRole('button', { name: m.correction_add() });
   for (const property of ['schema:duration', 'schema:episodeNumber', 'schema:isPartOf']) {
-    await chooseField(fieldPicker, property);
-    await userEvent.click(add);
+    if (property === 'schema:isPartOf') {
+      await userEvent.click(canvas.getByRole('button', { name: m.screen_episode_membership_title() }));
+    } else {
+      await chooseField(fieldPicker, property);
+      await userEvent.click(add);
+    }
     const section = within(canvas.getByRole('heading', { level: 3, name: field(property) }).closest('section')!);
     if (property === 'schema:duration') {
       await userEvent.type(section.getByRole('textbox', { name: m.correction_amount() }), '+1440');
@@ -165,6 +170,17 @@ async function fill(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
   return canvas;
 }
+export const ProgrammeEpisode: Story = {
+  name: 'Add one episode of a show',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={catalogueContributor}
+      prepareSessionOnEntry
+      path={screenCreatePath('schema:Episode')}
+    />
+  ),
+};
 export const Route: Story = {
   render: () => (
     <PageStory visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry path="/catalogue/screen" />

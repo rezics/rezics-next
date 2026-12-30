@@ -59,6 +59,7 @@ function Appearances({ subjectId, locale }: Props) {
         })
       : [];
   const next = page && page !== 'error' && page.nextCursor;
+  if (!request.cursor && page && page !== 'error' && !next && !rows.length) return null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const peers = rows.map(({ post }) => post.postId);
   const encodes = rows.flatMap(({ reference }) => (reference.packageRevisionId ? [reference.packageRevisionId] : []));

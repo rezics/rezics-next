@@ -29,9 +29,24 @@ export const loadScreenProfileForReader = createServerFn({ method: 'GET', strict
         (typeof value.cursor !== 'string' || !value.cursor.length || value.cursor.length > 8192))
     )
       throw new Error('Invalid Screen reader address');
+    let parentWindow;
+    if (value.parentWindow !== undefined) {
+      if (!isRecord(value.parentWindow) || expectedType !== 'schema:Episode') throw new Error('Invalid episode parent');
+      const parentId = screenSeriesId(value.parentWindow.id);
+      const membershipId = screenSeriesId(value.parentWindow.membershipId);
+      const cursor = value.parentWindow.cursor;
+      if (
+        !parentId ||
+        !membershipId ||
+        (cursor !== undefined && (typeof cursor !== 'string' || !cursor || cursor.length > 8192))
+      )
+        throw new Error('Invalid episode window');
+      parentWindow = { id: parentId, membershipId, ...(cursor ? { cursor } : {}) };
+    }
     return {
       id,
       expectedType,
+      ...(parentWindow ? { parentWindow } : {}),
       locale: value.locale,
       ...(context ? { context } : {}),
       ...(typeof value.cursor === 'string' ? { cursor: value.cursor } : {}),

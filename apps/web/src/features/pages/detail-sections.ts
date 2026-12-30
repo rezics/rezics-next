@@ -12,6 +12,7 @@ const topics = {
     'schema:wordCount',
     'schema:numberOfPages',
     'schema:duration',
+    'rezics:videoForm',
     'schema:creativeWorkStatus',
     'schema:episodeNumber',
     'schema:numberOfEpisodes',

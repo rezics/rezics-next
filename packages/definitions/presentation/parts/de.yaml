@@ -12,6 +12,7 @@ types:
   rezics:SoftwareComponent: "Softwarekomponente"
   rezics:RecipeStep: "Zubereitungsschritt"
 properties:
+  rezics:videoForm: "Videoart"
   schema:subtitleLanguage: "Untertitelsprache"
   rezics:watchStatus: "Status des Uploads"
   rezics:watchTimeline: "Passende Zeitleiste"
@@ -57,7 +58,7 @@ inverseProperties:
   rezics:recipeStep: "Rezepte mit diesem Schritt"
   rezics:relatedRecipe: "In Rezepten verwendet"
 typeDescriptions:
-  rezics:VideoWork: "Ein eigenständiges Video wie ein Trailer oder Musikvideo, auch ohne verfügbare Wiedergabe."
+  rezics:VideoWork: "Ein einzeln erkennbares Video, etwa ein Clip, ein Tutorial oder ein Videoessay. Ein Link zur Wiedergabe ist optional."
   rezics:Scene: "Eine einzeln zitierbare Szene oder Sequenz eines Films oder Videos."
   rezics:GameRoute: "Ein eigener Handlungsweg in einem Spiel oder einer Visual Novel."
   rezics:GameQuest: "Eine Aufgabe mit einem eigenen Ziel in einem Spiel."
@@ -70,6 +71,7 @@ typeDescriptions:
   rezics:SoftwareComponent: "Ein eigenständig benanntes Modul oder Plug-in."
   rezics:RecipeStep: "Ein einzeln diskutierbarer und zitierbarer Arbeitsschritt in einem Rezept."
 propertyDescriptions:
+  rezics:videoForm: "Clips und Tutorials sind normale Videos. Ein Videoessay oder eine einzelne Sondersendung kann ein eigenständiges Werk sein."
   schema:subtitleLanguage: "Eine für diese Wiedergabe belegte Untertitelsprache."
   rezics:watchStatus: "Gibt an, ob der Upload aus offizieller Quelle stammt. Bei Unklarheit weglassen."
   rezics:watchTimeline: "Öffentliche UUID der Zeitleiste, die nachweislich dieser Schnittfassung entspricht. Erteilt keine Wiedergaberechte."

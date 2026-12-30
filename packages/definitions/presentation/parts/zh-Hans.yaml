@@ -12,6 +12,7 @@ types:
   rezics:SoftwareComponent: "软件组件"
   rezics:RecipeStep: "食谱步骤"
 properties:
+  rezics:videoForm: "视频形式"
   schema:subtitleLanguage: "字幕语言"
   rezics:watchStatus: "是否官方发布"
   rezics:watchTimeline: "匹配的时间轴"
@@ -57,7 +58,7 @@ inverseProperties:
   rezics:recipeStep: "包含此步骤的食谱"
   rezics:relatedRecipe: "被哪些食谱使用"
 typeDescriptions:
-  rezics:VideoWork: "可单独识别的视频，例如预告片或音乐视频。暂时无法播放也可收录。"
+  rezics:VideoWork: "可单独识别的视频，如片段、教程或视频随笔。没有播放地址也能收录。"
   rezics:Scene: "可单独引用的影视场景或片段。"
   rezics:GameRoute: "游戏或视觉小说里可单独识别的剧情路线。"
   rezics:GameQuest: "游戏中有明确目标的独立任务。"
@@ -70,6 +71,7 @@ typeDescriptions:
   rezics:SoftwareComponent: "有独立名称的软件模块或插件。"
   rezics:RecipeStep: "可以独立讨论和引用的一步烹饪操作。"
 propertyDescriptions:
+  rezics:videoForm: "预告片、花絮和教程属于普通视频。可独立成篇的视频随笔或特辑可选独立作品。"
   schema:subtitleLanguage: "在此观看地址确认可用的字幕语言。"
   rezics:watchStatus: "该视频是否由官方发布。未知时请留空。"
   rezics:watchTimeline: "经证据确认与此剪辑版本匹配的公开时间轴 UUID。此信息不授予播放权限。"

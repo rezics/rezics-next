@@ -4,6 +4,7 @@ import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { ArrowRight, LoaderCircle, Plus } from 'lucide-react';
 import { InitialFieldCheck } from './initial-statement';
+import { VideoFormChoice, videoFormChoice } from './video-create';
 import { CreateSubjectChoices } from './create-subject-choices';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
 import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
@@ -366,7 +367,9 @@ function CreateSubjectFormLive({
     boundConcept && profile.metadata?.ready && profile.metadata.types.length === 1
       ? profile.metadata.types[0]?.id
       : undefined;
-  const [type, setType] = useState(profile?.type ?? soleConcept ?? childDraft?.descriptor.id ?? '');
+  const startingType =
+    profile?.type ?? soleConcept ?? childDraft?.descriptor.id ?? (profile ? initialType : undefined) ?? '';
+  const [type, setType] = useState(startingType);
   const [directoryType, setDirectoryType] = useState<CreateType | null>(childDraft?.descriptor ?? null);
   const [directoryPending, setDirectoryPending] = useState(false);
   const [directoryDescriptorState, setDirectoryDescriptorState] = useState<
@@ -504,6 +507,8 @@ function CreateSubjectFormLive({
     directoryMode && directoryType && !typeAdmission?.identityOnly
       ? genericCreateSpecializedPath(directoryType)
       : undefined;
+  const videoChoice =
+    directDirectory && !specializedCreatePath ? videoFormChoice(genericDescriptor, genericFacts) : undefined;
   const selectedTypeName = selectedType?.label.trim();
   const showWorkHint =
     directoryMode &&
@@ -908,7 +913,7 @@ function CreateSubjectFormLive({
       profileDirty ||
       !!profile?.beforeTerms?.dirty ||
       Object.values(genericFactsByType).some((facts) => facts.some((fact) => fact !== childDraft?.fact)) ||
-      hasInitialDraft(type, profile?.type ?? soleConcept ?? childDraft?.descriptor.id ?? '', rows),
+      hasInitialDraft(type, startingType, rows),
     pending: !created && request.current !== null,
     confirmed: !!created,
     isActive: () => lifetime.active() && !confirmed.current,
@@ -937,11 +942,11 @@ function CreateSubjectFormLive({
   ) : null;
   const typeDetails = type ? (
     <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>
-      {(boundConcept || titleChoices) && typeMeaning}
+      {(boundConcept || titleChoices || videoChoice) && typeMeaning}
       <dl className="flex min-w-0 flex-col gap-1 py-2">
         <IdentifierDetail label={m.catalogue_creation_type_id({}, options)} value={type} locale={locale} />
       </dl>
-      {titleChoices && typeGuide}
+      {(titleChoices || videoChoice) && typeGuide}
     </ResourceDetails>
   ) : null;
   const showAuthorityByAction = !!itemReview && !needsReview && !uncertain && !!titleChoices;
@@ -1363,13 +1368,26 @@ function CreateSubjectFormLive({
                 )}
                 {!titleChoices && (
                   <>
-                    <FieldDescription id="create-type-help" className={boundConcept ? 'sr-only' : 'empty:hidden'}>
-                      {typeMeaning}
-                    </FieldDescription>
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                      {typeDetails}
-                      {typeGuide}
-                    </div>
+                    {videoChoice ? (
+                      <VideoFormChoice
+                        choice={videoChoice}
+                        details={typeDetails}
+                        locale={locale}
+                        canEdit={edit.active}
+                        onChange={updateGenericFacts}
+                        facts={genericFacts}
+                      />
+                    ) : (
+                      <FieldDescription id="create-type-help" className={boundConcept ? 'sr-only' : 'empty:hidden'}>
+                        {typeMeaning}
+                      </FieldDescription>
+                    )}
+                    {!videoChoice && (
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                        {typeDetails}
+                        {typeGuide}
+                      </div>
+                    )}
                   </>
                 )}
                 {invalid('create-type') && (
@@ -1533,6 +1551,7 @@ function CreateSubjectFormLive({
                   }}
                   descriptorIssue={directoryCheckError}
                   specializedPath={specializedCreatePath}
+                  videoFormSelected={!!videoChoice}
                 />
               )}
               {showDraft && itemReview && itemReview.item.type === type && (
@@ -1558,6 +1577,12 @@ function CreateSubjectFormLive({
                       stale={itemReview.stale}
                       editTerm={editTerm}
                       onJump={(id) => {
+                        if (videoChoice?.fact && id === 'generic-fact-' + videoChoice.fact.holder) {
+                          form.current
+                            ?.querySelector<HTMLElement>('#create-video-form [role="radio"][aria-checked=true]')
+                            ?.focus();
+                          return;
+                        }
                         const target = document.getElementById(id);
                         if (!target) return;
                         for (let parent = target.parentElement; parent; parent = parent.parentElement)

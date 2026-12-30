@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { OverviewContext } from './overview-context';
 import { ReadingDomainContext } from './reading-overview';
 import { Pencil, Star } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -102,16 +103,25 @@ export function RatingTriggerLabel({ text }: { text: string }) {
   );
 }
 
-export function GuestRatingLink({ locale, returnTo }: { locale: string; returnTo: string }) {
+export function useRatingLabel(locale: string) {
   const options = { locale: locale as never };
   const book = useContext(ReadingDomainContext) === 'book';
+  const type = useContext(OverviewContext)?.subjectType;
+  if (type === 'schema:TVSeries') return m.screen_rate_series({}, options);
+  if (type === 'schema:TVSeason') return m.screen_rate_season({}, options);
+  if (type === 'rezics:VideoWork') return m.video_watch_rate({}, options);
+  return book ? m.subject_book_rate_label({}, options) : m.work_rating_rate({}, options);
+}
+
+export function GuestRatingLink({ locale, returnTo }: { locale: string; returnTo: string }) {
+  const label = useRatingLabel(locale);
   return (
     <a
       data-slot="personal-rating-trigger"
       href={websiteSignInHref(returnTo)}
       className={cn(buttonVariants({ variant: 'ghost' }), ratingTriggerClass)}
     >
-      <RatingTriggerLabel text={book ? m.subject_book_rate_label({}, options) : m.work_rating_rate({}, options)} />
+      <RatingTriggerLabel text={label} />
     </a>
   );
 }

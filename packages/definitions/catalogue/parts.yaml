@@ -21,7 +21,7 @@ classes:
   VideoWork:
     is_a: CreativeWork
     class_uri: rezics:VideoWork
-    description: An identified video such as a trailer or music video, with optional access links.
+    description: An identified video such as a clip, tutorial or video essay, with optional access links.
     slots:
       - author
       - citation
@@ -36,6 +36,7 @@ classes:
       - editor
       - musicBy
       - sceneEntry
+      - videoForm
       - watchUrl
       - associatedMedia
       - duration
@@ -240,6 +241,12 @@ classes:
     annotations:
       schema_org_type: https://schema.org/CreativeWork
 slots:
+  videoForm:
+    slot_uri: rezics:videoForm
+    description: A regular video such as a clip or tutorial, or a standalone work such as a video essay.
+    pattern: '^(video|standalone)$'
+    annotations:
+      datatype: string
   watchUrl:
     slot_uri: rezics:watchUrl
     description: A public HTTPS address where the video can be watched.

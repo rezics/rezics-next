@@ -1,13 +1,13 @@
 all:
   labels:
-    en: All anime
-    zh-Hant: 全部動畫
-    zh-Hans: 所有动画
-    ja: すべてのアニメ
-    ko: 모든 애니메이션
-    de: Alle Anime
-    fr: Tous les anime
-    es: Todos los anime
+    en: All films and series
+    zh-Hant: 全部電影、影集與節目
+    zh-Hans: 全部电影、剧集与节目
+    ja: すべての映画・テレビ・配信番組
+    ko: 모든 영화 및 시리즈
+    de: Alle Filme und Serien
+    fr: Tous les films et séries
+    es: Todas las películas y series
   filter:
     type:
       in:
@@ -29,28 +29,28 @@ films:
         - schema:Movie
 series:
   labels:
-    en: All television series
-    zh-Hant: 全部電視系列節目
-    zh-Hans: 所有电视系列节目
-    ja: すべてのテレビシリーズ
-    ko: 모든 텔레비전 시리즈
-    de: Alle Fernsehserien
-    fr: Toutes les séries télévisées
-    es: Todas las series de televisión
+    en: All TV and web series
+    zh-Hant: 全部影集與節目
+    zh-Hans: 全部剧集与节目
+    ja: すべてのテレビ・配信番組
+    ko: 모든 TV·웹 시리즈
+    de: Alle TV- und Webserien
+    fr: Toutes les séries télévisées et web
+    es: Todas las series de televisión y de internet
   filter:
     type:
       in:
         - schema:TVSeries
 before-2000:
   labels:
-    en: Anime released before 2000
-    zh-Hant: 2000 年前推出的動畫
-    zh-Hans: 2000年以前推出的动画
-    ja: 2000年より前に公開されたアニメ
-    ko: 2000년 이전에 공개된 애니메이션
-    de: Vor 2000 erschienene Anime
-    fr: Anime sortis avant 2000
-    es: Anime estrenados antes de 2000
+    en: Films and series released before 2000
+    zh-Hant: 2000 年以前推出的電影、影集與節目
+    zh-Hans: 2000 年前推出的电影、剧集与节目
+    ja: 2000年より前に公開された映画・テレビ・配信番組
+    ko: 2000년 이전에 공개된 영화 및 시리즈
+    de: Vor 2000 erschienene Filme und Serien
+    fr: Films et séries sortis avant 2000
+    es: Películas y series estrenadas antes de 2000
   filter:
     and:
       - type:

@@ -308,12 +308,18 @@ async function fill(canvasElement: HTMLElement, long = false, namesakes = false)
   const add = canvas.getByRole('button', { name: m.correction_add() });
   for (const property of ['schema:director', 'schema:duration', 'schema:episodeNumber', 'schema:isPartOf']) {
     const select = canvas.getByRole('combobox', { name: m.character_add_fact() });
-    await chooseSelectValue(select, property);
-    await target(select, select.closest('fieldset')!);
-    await target(add, select.closest('fieldset')!);
-    select.focus();
-    await userEvent.tab();
-    await focused(add);
+    if (property === 'schema:isPartOf') {
+      const parent = canvas.getByRole('button', { name: m.screen_episode_membership_title() });
+      await target(parent, select.closest('fieldset')!);
+      parent.focus();
+    } else {
+      await chooseSelectValue(select, property);
+      await target(select, select.closest('fieldset')!);
+      await target(add, select.closest('fieldset')!);
+      select.focus();
+      await userEvent.tab();
+      await focused(add);
+    }
     await userEvent.keyboard('{Enter}');
     const region = factSection(canvas, name(property));
     const section = within(region);
