@@ -6,7 +6,7 @@ import { discussionActionResources } from './viewer-actions.ts';
 import { readRealm } from '../community/realm-read.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { memoizedValue } from '../memoized.ts';
-import { readAccountDiscoverySummaries, readViewerActions } from './access-port.ts';
+import { readAccountDiscoverySummaries, readPublicIdentities, readViewerActions } from './access-port.ts';
 import type { ViewerActionBindings } from '../access/content-adapter.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -103,7 +103,7 @@ const AvatarSchema = t.Union([
   ),
   t.Null(),
 ]);
-const AuthorSchema = t.Unsafe<AuthorView>(
+const LiveAuthorSchema = t.Unsafe<AuthorView>(
   t.Object(
     {
       id: t.String({ format: 'uuid' }),
@@ -114,6 +114,19 @@ const AuthorSchema = t.Unsafe<AuthorView>(
     closed,
   ),
 );
+const AuthorSchema = t.Union([
+  LiveAuthorSchema,
+  t.Object(
+    {
+      id: t.String({ format: 'uuid' }),
+      kind: t.Union([t.Literal('actor'), t.Literal('organization')]),
+      state: t.Literal('deleted'),
+    },
+    closed,
+  ),
+]);
+type ReadingPageAuthor = Static<typeof AuthorSchema>;
+
 function ReadingEntrySchema() {
   return memoizedValue(ReadingEntrySchema, () => {
     const SafeWithheldEntrySchema = t.Object(
@@ -607,6 +620,32 @@ function identityAuthors(ids: readonly string[], summaries: ReadonlyMap<string, 
     const summary = summaries.get(id);
     return summary ? [{ id, displayName: summary.displayName, handle: summary.handle, avatar: summary.avatar }] : [];
   });
+}
+
+// A missing discovery summary is not proof of deletion. Only resolve IDs disclosed by this page.
+async function readingPageAuthors(
+  pool: ReadingPageDependencies['pool'],
+  ids: readonly string[],
+  summaries: AccountSummaryMap,
+  deadline: number,
+): Promise<ReadingPageAuthor[]> {
+  const live = identityAuthors(ids, summaries);
+  if (live.length === ids.length) return live;
+
+  const unresolved = ids.filter((id) => !summaries.get(id));
+  const routes = unresolved.map((id) => {
+    const route = routeOf(id);
+    if (route === null) throw new TypeError('Invalid reading page author identity');
+    return route;
+  });
+  const identities = await withReadConnection(pool, deadline, ({ client }) =>
+    readPublicIdentities(client, routes, unresolved),
+  );
+  const byId = new Map<string, ReadingPageAuthor>(live.map((author) => [author.id, author]));
+  for (const { id, kind, state } of identities) {
+    if (state === 'deleted') byId.set(id, { id, kind, state });
+  }
+  return ids.flatMap<ReadingPageAuthor>((id) => byId.get(id) ?? []);
 }
 
 function maxReferenceProjection(
@@ -1512,7 +1551,7 @@ export async function readContentReadingPage(
     query: { cursor: cursor ?? null, limit: READING_PAGE_REPLY_LIMIT as typeof READING_PAGE_REPLY_LIMIT },
     thread,
     replies: { items: replies.map((entry) => safeEntry(entry as EntryWithReaction)), next: selected.page.nextCursor },
-    authors: { state: 'current' as const, retryable: false, items: [] as AuthorView[] },
+    authors: { state: 'current' as const, retryable: false, items: [] as ReadingPageAuthor[] },
     actions: {
       state: actionRuntime && catalogueReady ? ('current' as const) : ('unavailable' as const),
       retryable: !(actionRuntime && catalogueReady),
@@ -1590,7 +1629,7 @@ export async function readContentReadingPage(
     deadline,
   });
 
-  const authors: AuthorView[] = [];
+  let authors: ReadingPageAuthor[] = [];
   let authorState: 'current' | 'unavailable' = 'current';
   if (identityIds.length) {
     try {
@@ -1598,7 +1637,7 @@ export async function readContentReadingPage(
         { pool: dependencies.pool, routeKey: dependencies.routeKey, access: dependencies.access, actor, deadline },
         identityIds,
       );
-      authors.push(...identityAuthors(identityIds, summaries));
+      authors = await readingPageAuthors(dependencies.pool, identityIds, summaries, deadline);
       if (authors.some((author) => responseBytes(author) > MAX_AUTHOR_DISPLAY_BYTES))
         throw new ProblemError('dependency_unavailable', {
           detail: 'An account summary exceeded its bounded projection',
@@ -1610,7 +1649,7 @@ export async function readContentReadingPage(
       )
         throw error;
       authorState = 'unavailable';
-      authors.length = 0;
+      authors = [];
     }
   }
 

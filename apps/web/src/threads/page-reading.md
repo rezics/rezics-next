@@ -52,7 +52,9 @@ Opening an exact post uses the native locator with the current order.
 The browser can restore the visible reply directly without replaying intermediate requests.
 
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
-only identities disclosed by available posts; unavailable authors remain unknown without a second account batch.
+only identities disclosed by available posts. An explicit deleted Account identity shows the localized account or
+organization label without a profile link, profile picture or follow action. Missing authors remain unknown. Neither case
+starts a separate Accounts request.
 Erased and withheld rows gain no author, date or document fields. Board/Realm context and unrelated editor adapters
 keep their existing readers. Images, mentions, review context and activity come from this page response.
 

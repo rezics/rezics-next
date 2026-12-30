@@ -31,7 +31,14 @@ checks use the same direct point formula at their own authorization times.
 ## Compose private reader choices
 
 Personal data is bounded to the current actor and this page. One deduplicated Accounts summary call admits at most 21
-author identities. Existing viewer-reaction and reaction-count readers receive at most 22 targets (thread, opening,
+author identities from available posts. If a summary is missing, use one [public identity batch](../access/identity-contract.md#read-a-batch-of-public-identities)
+for just those unresolved IDs under the original read deadline. Only an explicit deleted identity enters the
+author map as `{ id, kind, state: 'deleted' }`. Keep the order of the first disclosed post for each author. Missing,
+concealed and otherwise undisclosed identities remain unknown. Never infer deletion from an absent summary or
+substitute live profile fields from the identity batch. Dependency failure retires the entire author projection.
+This page-local identity map is separate from [exact post attribution](authors-contract.md#exact-post-contribution-attribution).
+
+Existing viewer-reaction and reaction-count readers receive at most 22 targets (thread, opening,
 and 20 replies). The opening's post reaction remains distinct from the thread reaction. The current board slow-mode
 summary gives context. Reply eligibility comes only from the mounted parent-thread action, and the command remains
 authoritative for admission. Author review citation retains the existing disclosed `readThread` value.
@@ -91,8 +98,9 @@ existing maximum of 33 post rows per path in each internal observation. Sparse p
 candidates across both calls. Each observation, including any exact fallback, has its own ancestry and Access work. Reaction counts use one target seek per
 target in each represented content partition (at most seven kind rows); own reactions use one viewer-home batch.
 Accounts, handle claims, avatars, verified Subjects, Access preparation, mounted bindings, watch state, and slow-mode
-admission retain their source owners and may span their represented homes. No table scan or unbounded identifier
-fanout is added.
+admission retain their source owners and may span their represented homes. The identity fallback adds no work
+when all summaries are present. Otherwise it uses at most one statement per unresolved Account route and at most
+21 indexed account probes total. No table scan or unbounded identifier fanout is added.
 
 The initial and final thread, board, and selected cursor page must retain their native witnesses after identity and
 authority hydration. A changed selected source fails with a safe retry; a concealed target remains not found. Watch
