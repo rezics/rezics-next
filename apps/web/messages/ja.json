@@ -345,8 +345,6 @@
   "album_remove_draft": "{field}の下書きを削除",
   "album_scope": "このプロフィールに、トラック、音声、ストリーミング、歌詞の欄はありません。利用できるのは、現在のカタログリリースに含まれる欄だけです。",
   "album_selection_limit": "下書きの枠がすべて使用されています。別の項目を編集するには、未送信の下書きを削除してください。",
-  "album_summary": "オリジナルのアルバム概要",
-  "album_summary_help": "既存の編集画面で新しいオリジナルの概要を書き、言語とライセンスを指定してください。既存の文書はそのまま残ります。",
   "album_tracks_complete": "次のページはありません。",
   "album_tracks_correction": "所属関係を確認",
   "album_tracks_current": "このページは最新です。",

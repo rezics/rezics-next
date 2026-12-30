@@ -345,8 +345,6 @@
   "album_remove_draft": "Retirer le brouillon de {field}",
   "album_scope": "Ce profil ne contient aucun champ pour les pistes, l’audio, la diffusion en continu ou les paroles. Seuls les champs de la définition actuelle du catalogue sont disponibles.",
   "album_selection_limit": "Tous les emplacements de brouillon sont occupés. Retirez un brouillon non envoyé pour modifier un autre champ.",
-  "album_summary": "Résumé original de l’album",
-  "album_summary_help": "Rédigez un nouveau résumé original avec l’éditeur existant, et indiquez la langue et la licence. Les documents existants restent intacts.",
   "album_tracks_complete": "Aucune page suivante.",
   "album_tracks_correction": "Examiner les appartenances",
   "album_tracks_current": "Cette page est à jour.",

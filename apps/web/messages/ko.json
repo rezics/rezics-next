@@ -345,8 +345,6 @@
   "album_remove_draft": "{field} 초안 삭제",
   "album_scope": "이 프로필에는 트랙, 오디오, 스트리밍, 가사 필드가 없습니다. 현재 카탈로그 릴리스에 있는 필드만 사용할 수 있습니다.",
   "album_selection_limit": "초안 슬롯이 모두 사용 중입니다. 다른 필드를 편집하려면 제출하지 않은 초안을 삭제하세요.",
-  "album_summary": "직접 쓴 앨범 요약",
-  "album_summary_help": "기존 작성기로 새로운 원문 요약을 쓰고 언어와 라이선스를 밝히세요. 기존 문서는 그대로 유지됩니다.",
   "album_tracks_complete": "다음 페이지가 없습니다.",
   "album_tracks_correction": "소속 관계 검토",
   "album_tracks_current": "이 페이지는 최신 상태입니다.",

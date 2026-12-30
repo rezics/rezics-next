@@ -345,8 +345,6 @@
   "album_remove_draft": "移除{field}的草稿",
   "album_scope": "此資料沒有曲目、音訊、串流或歌詞欄位。只能使用目前目錄版本中的欄位。",
   "album_selection_limit": "草稿名額已滿。移除一項尚未提交的草稿，即可編輯其他欄位。",
-  "album_summary": "原創專輯摘要",
-  "album_summary_help": "請使用現有的撰寫工具寫一篇新的原創摘要，並註明語言與授權。既有文件會保持原樣。",
   "album_tracks_complete": "沒有下一頁。",
   "album_tracks_correction": "檢查成員關係",
   "album_tracks_current": "此頁已是最新。",

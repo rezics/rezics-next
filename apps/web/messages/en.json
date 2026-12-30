@@ -345,8 +345,6 @@
   "album_remove_draft": "Remove draft for {field}",
   "album_scope": "This profile has no track, audio, streaming or lyrics fields. Only fields in the current catalogue release are available.",
   "album_selection_limit": "All draft slots are in use. Remove an unsubmitted draft to edit another field.",
-  "album_summary": "Original album summary",
-  "album_summary_help": "Write a new original summary using the existing composer, and state the language and licence. Existing documents stay intact.",
   "album_tracks_complete": "No further page.",
   "album_tracks_correction": "Review memberships",
   "album_tracks_current": "This page is up to date.",

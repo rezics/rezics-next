@@ -345,8 +345,6 @@
   "album_remove_draft": "Eliminar borrador de {field}",
   "album_scope": "Este perfil no incluye campos de pistas, audio, servicios de reproducción ni letras. Solo están disponibles los campos de la definición actual del catálogo.",
   "album_selection_limit": "Todos los espacios para borradores están ocupados. Elimina un borrador sin enviar para editar otro campo.",
-  "album_summary": "Resumen original del álbum",
-  "album_summary_help": "Escribe un resumen original nuevo con el editor existente e indica el idioma y la licencia. Los documentos existentes permanecen intactos.",
   "album_tracks_complete": "No hay más páginas.",
   "album_tracks_correction": "Revisar pertenencias",
   "album_tracks_current": "Esta página está al día.",

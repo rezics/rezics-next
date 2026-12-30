@@ -345,8 +345,6 @@
   "album_remove_draft": "Entwurf für {field} entfernen",
   "album_scope": "Dieses Profil hat keine Felder für Tracks, Audio, Streaming oder Liedtexte. Verfügbar sind nur Felder der aktuellen Katalogveröffentlichung.",
   "album_selection_limit": "Alle Entwurfsplätze sind belegt. Entferne einen noch nicht eingereichten Entwurf, um ein weiteres Feld zu bearbeiten.",
-  "album_summary": "Eigene Albumzusammenfassung",
-  "album_summary_help": "Schreibe mit dem vorhandenen Editor eine neue eigene Zusammenfassung und gib Sprache und Lizenz an. Vorhandene Dokumente bleiben unverändert.",
   "album_tracks_complete": "Keine weitere Seite.",
   "album_tracks_correction": "Zugehörigkeiten prüfen",
   "album_tracks_current": "Diese Seite ist auf dem neuesten Stand.",

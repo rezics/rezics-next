@@ -132,6 +132,7 @@ changes, background reads, moved focus and retired intent stay quiet.
 In Details, open **Subject views and actions → Contribute → Edit this subject → Write original text**.
 Choose a field in the editor to add text or propose a revision. The chooser offers every document field
 admitted by the active Type, including empty fields, and puts the Description or specialist document before optional background sections.
+On a quotation, the quoted text comes first. The Description can explain its context.
 Returning restores Details and the selected Background, History or Cultural impact section, even if the
 contributor chose another field. A Realm or non-Global reading offers an explicit fresh Global visit
 that keeps the return address. The
