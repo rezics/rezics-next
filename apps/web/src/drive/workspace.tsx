@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import type { Address } from '../routes/drive';
+import type { Address } from './address';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { PageHeading } from '../shell/page-heading';
 import { Files } from './files';

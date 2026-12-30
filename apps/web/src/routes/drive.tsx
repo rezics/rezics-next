@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
-import * as v from 'valibot';
+import { parseDriveAddress } from '../drive/address';
 import { useDriveTransport } from '../drive/transport';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -12,23 +12,13 @@ import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 
 const Workspace = lazy(() => import('../drive/workspace'));
-const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/));
-const address = v.strictObject({
-  view: v.exactOptional(
-    v.picklist(['files', 'trash', 'uploads', 'storage', 'sent', 'received', 'published', 'review', 'traffic']),
-  ),
-  folder: v.exactOptional(id),
-  item: v.exactOptional(id),
-  link: v.exactOptional(id),
-});
-export type Address = v.InferOutput<typeof address>;
 
 export const Route = createFileRoute('/drive')({
   beforeLoad: requireSignedIn,
   staticData: { publicCache: false, readingWindowSearch: /^(item|folder|view|link)$/ },
   staleTime: 0,
   gcTime: 0,
-  validateSearch: (input: unknown) => v.parse(address, input),
+  validateSearch: parseDriveAddress,
   head: ({ match }) =>
     pageHead({ title: m.drive_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: DriveRoute,

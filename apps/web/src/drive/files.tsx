@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
-import type { Address } from '../routes/drive';
+import type { Address } from './address';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { Links, Offer, VersionAccess } from './links';
 import { bytes, category, date, Pages, Reference, useCommand, useDrive, useRead, Waiting } from './state';
