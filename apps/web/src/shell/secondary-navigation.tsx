@@ -287,13 +287,10 @@ function MenuBar({ label, destinations, headerRow }: MenuSlot) {
     <ClientOnly
       fallback={
         <nav aria-label={label} data-shell-secondary-navigation className="relative flex min-h-10 min-w-0 items-center">
-          <details className="relative">
-            <summary
-              aria-label={label}
-              className={cn(rowControl, 'size-10 cursor-pointer justify-center [&::-webkit-details-marker]:hidden')}
-            >
-              <ChevronDown aria-hidden className="size-4" />
-            </summary>
+          <details className="group/destinations relative">
+            <NativeDisclosureSummary aria-label={label} className={cn(rowControl, 'size-10 justify-center')}>
+              <ChevronDown aria-hidden className="size-4 group-open/destinations:rotate-180" />
+            </NativeDisclosureSummary>
             <ul className="ui-menu-list absolute start-0 z-10 max-h-[50svh] w-60 max-w-[70vw] overflow-y-auto rounded-2xl border border-border bg-popover p-1 shadow-md">
               <ScriptFreeDestinations destinations={destinations} />
             </ul>

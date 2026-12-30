@@ -17,7 +17,7 @@ import { pageText } from '../../pages/shared';
 import { SubjectArtworkSession } from '../subject-artwork/session';
 import { SubjectArtwork, SubjectArtworkBoundary, useArtworkVisit } from '../subject-artwork/view';
 import { admitsVideoPlacement, projectSubjectGallery, type GalleryPurpose, type SubjectGalleryEntry } from './model';
-import { AddGalleryVideo, StudioVideoLink } from './contribute';
+import { AddGalleryVideo, GalleryTools, StudioVideoLink } from './contribute';
 import { candidateContext } from '../candidate-context';
 import { OverviewContext } from '../../pages/overview-context';
 import { GalleryMember } from './member';
@@ -113,7 +113,7 @@ function OverviewArrival(props: AdmittedGallery) {
       const title = key.startsWith('title:');
       const id = title ? key.slice(6) : key;
       if (!admitted(id)) return;
-      setBack({ id, title });
+      setBack((current) => (current?.id === id && current.title === title ? current : { id, title }));
       return element(id, title);
     });
     if (restored || !target || !admitted(target)) return;
@@ -201,7 +201,6 @@ function GalleryVisit({
   target,
   canRead,
 }: AdmittedGallery & { canRead: boolean }) {
-  const [expandable, setExpandable] = useState<string>();
   const [picked, setPicked] = useState<string>();
   const byId = new Map<string, SubjectGalleryEntry>();
   // A second statement for the same work needs a distinct title, even when the first has a caption.
@@ -262,12 +261,28 @@ function GalleryVisit({
       </div>
     );
   }
+  const video = current?.kind === 'work' && current.medium === 'video';
+  const preview = canRead && previewSelectedImage && reader.suitability === 'show';
+  const mixedStrip = mixed && browse === undefined && (entries.length > 1 || carousel || !!section);
+  const additions = canPlaceVideo && galleryHref && !video && (
+    <>
+      <AddGalleryVideo
+        holder={{ id: subject.id, label: title }}
+        locale={locale}
+        via={current ? galleryItemHref(galleryHref, current.id) : galleryHref}
+      />
+      {!mixed && <StudioVideoLink locale={locale} />}
+    </>
+  );
   const gallery = (
     <Gallery
       entryAction={
-        current && galleryHref && canonicalMediaId(current.id) ? (
+        current && !video && galleryHref ? (
           <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1 md:flex-col">
-            <CopyLink key={current.id} href={galleryItemHref(galleryHref, current.id)} />
+            {canonicalMediaId(current.id) && (
+              <CopyLink key={current.id} href={galleryItemHref(galleryHref, current.id)} />
+            )}
+            {additions && <GalleryTools locale={locale}>{additions}</GalleryTools>}
             {current.kind === 'image' && (
               <StatementCorrectionLink
                 gallery
@@ -285,21 +300,10 @@ function GalleryVisit({
       selection={{ id: selected, onChange: setPicked }}
       entries={entries}
       messages={messages}
-      navigation={
-        browse
-          ? 'browse'
-          : filmstrip || (mixed && (carousel || section))
-            ? 'filmstrip'
-            : carousel
-              ? 'carousel'
-              : 'select'
-      }
+      navigation={browse ? 'browse' : filmstrip || mixedStrip ? 'filmstrip' : carousel ? 'carousel' : 'select'}
       captionAction={current && filmstrip?.captionAction(current.id)}
       closeInspector={m.subject_gallery_close({}, { locale: locale as never })}
-      {...(activeId && activeId === expandable
-        ? { expandVideo: m.subject_gallery_expand({}, { locale: locale as never }) }
-        : {})}
-      renderWork={(entry, stage) => {
+      renderWork={(entry, stage, expansion) => {
         const exact = byId.get(entry.id);
         return exact?.kind === 'work' ? (
           <GalleryMember
@@ -313,13 +317,14 @@ function GalleryVisit({
             canRead={canRead}
             canPlaceVideo={canPlaceVideo}
             stage={stage}
-            expandable={setExpandable}
+            expansion={expansion}
+            copyHref={galleryHref && canonicalMediaId(entry.id) ? galleryItemHref(galleryHref, entry.id) : undefined}
           />
         ) : null;
       }}
       renderWorkThumbnail={(entry) => {
         const exact = byId.get(entry.id);
-        return canRead && reader.suitability === 'show' && exact?.kind === 'work' && exact.medium === 'video' ? (
+        return preview && exact?.kind === 'work' && exact.medium === 'video' ? (
           <VideoPosterTile
             compact
             target={{
@@ -334,7 +339,7 @@ function GalleryVisit({
       }}
       renderThumbnail={(entry) => {
         const exact = byId.get(entry.id);
-        return canRead && reader.suitability === 'show' && exact?.kind === 'image' ? (
+        return preview && exact?.kind === 'image' ? (
           <GalleryThumbnail key={exact.mediaId} mediaId={exact.mediaId} />
         ) : null;
       }}
@@ -351,25 +356,18 @@ function GalleryVisit({
               suitability={reader.suitability}
               preview={previewSelectedImage}
               galleryPage={browse !== undefined}
-              stage={carousel || !!filmstrip || (mixed && !!section)}
+              stage={carousel || !!filmstrip || mixedStrip}
             />
           </DocumentImageGallery.Provider>
         ) : null;
       }}
     />
   );
-  if (canPlaceVideo && galleryHref)
+  if (!current && additions)
     return (
       <div className="min-w-0 space-y-2">
         {gallery}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-          <AddGalleryVideo
-            holder={{ id: subject.id, label: title }}
-            locale={locale}
-            via={current ? galleryItemHref(galleryHref, current.id) : galleryHref}
-          />
-          {!mixed && <StudioVideoLink locale={locale} />}
-        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">{additions}</div>
       </div>
     );
   return section && current ? section(current.id, gallery) : gallery;

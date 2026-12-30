@@ -148,40 +148,6 @@
   border-top: 1px solid var(--rule);
 }
 
-.catalogue-journeys summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  list-style: none;
-  min-height: 48px;
-  padding-block: 6px;
-  cursor: pointer;
-}
-
-.catalogue-journeys summary::-webkit-details-marker {
-  display: none;
-}
-
-.catalogue-journeys summary::after {
-  content: '';
-  flex: none;
-  margin-inline-end: 8px;
-  width: 8px;
-  height: 8px;
-  border-inline-end: 2px solid;
-  border-bottom: 2px solid;
-  transform: rotate(45deg);
-}
-
-.catalogue-journeys details[open] summary::after {
-  transform: rotate(225deg);
-}
-
-.catalogue-journeys summary:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, currentColor 6%, transparent);
-}
-
 .catalogue-journeys details[open] {
   padding-bottom: 8px;
 }

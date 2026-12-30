@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, Cable, Hand, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -225,12 +226,9 @@ function TaskQueue({ state }: { state: ReturnType<typeof useTasks> }) {
           <h2>Recent outcomes</h2>
           {outcomes.slice(0, 3).map(outcome)}
           {outcomes.length > 3 && (
-            <details className="mt-4">
-              <summary className="cursor-pointer text-muted-foreground">
-                Earlier outcomes · {outcomes.length - 3}
-              </summary>
+            <NativeDisclosure label={<>Earlier outcomes · {outcomes.length - 3}</>} className="mt-4">
               {outcomes.slice(3).map(outcome)}
-            </details>
+            </NativeDisclosure>
           )}
         </section>
       )}
@@ -280,10 +278,14 @@ function TaskHeading({ task }: { task: Task }) {
         </div>
       )}
       {task.events.length > 1 && (
-        <details>
-          <summary className="w-fit text-xs">
-            {done ? 'Earlier activity' : 'Activity'} · {history.length}
-          </summary>
+        <NativeDisclosure
+          label={
+            <>
+              {done ? 'Earlier activity' : 'Activity'} · {history.length}
+            </>
+          }
+          className="text-xs"
+        >
           <ol className="mt-2 space-y-2 border-s ps-3 text-sm">
             {history.map((event, index) => (
               <li key={index}>
@@ -294,7 +296,7 @@ function TaskHeading({ task }: { task: Task }) {
               </li>
             ))}
           </ol>
-        </details>
+        </NativeDisclosure>
       )}
     </>
   );

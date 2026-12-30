@@ -116,7 +116,8 @@ export const Playback: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'Start Apple’s Bip Bop test stream. Resume at 00:42.137 or save the current time on this device.',
+        story:
+          'Start Apple’s Bip Bop test stream and open the bookmark. Resume at 00:42.137 or save the current time on this device.',
       },
     },
   },
@@ -161,7 +162,9 @@ export const StaleClear: Story = {
   play: async ({ canvas, canvasElement }) => {
     const t = videoPositionCopy[getLocale()];
     const body = within(canvasElement.ownerDocument.body);
-    const remove = await canvas.findByRole('button', { name: t.clear });
+    await userEvent.click(await canvas.findByRole('button', { name: t.videos }));
+    const positions = await body.findByRole('dialog');
+    const remove = await within(positions).findByRole('button', { name: t.clear });
     remove.focus();
     await userEvent.keyboard('{Enter}');
     const review = await body.findByRole('alertdialog');
@@ -170,11 +173,11 @@ export const StaleClear: Story = {
     const later = encodeVideoPosition({ ...trailer, positionMs: 42991 });
     await videoPositionSync(viewer).apply(id, encodeVideoPosition(trailer), later, signal);
     window.dispatchEvent(new Event('focus'));
-    await waitFor(() => expect(canvasElement).toHaveTextContent(videoTime(42991)));
+    await waitFor(() => expect(positions).toHaveTextContent(videoTime(42991)));
     await expect(review).toHaveTextContent(videoTime(trailer.positionMs));
     await userEvent.click(within(review).getByRole('button', { name: t.clear }));
     await waitFor(() => expect(body.queryByRole('alertdialog')).toBeNull());
-    await expect(await canvas.findByText(t.changed)).toBeVisible();
+    await expect(await within(positions).findByText(t.changed)).toBeVisible();
     await expect((await videoPositionSync(viewer).read(signal)).get(id)).toBe(later);
   },
 };

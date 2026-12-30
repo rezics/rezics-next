@@ -4,16 +4,6 @@
   fieldset {
     min-inline-size: 0;
   }
-  details {
-    border-top: 1px solid var(--border);
-  }
-  summary {
-    padding: 10px 0;
-    cursor: pointer;
-  }
-  details[open] {
-    padding-bottom: 8px;
-  }
   mark {
     background: var(--primary);
     color: var(--primary-foreground);

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ExternalLink } from 'lucide-react';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,9 +24,9 @@ export function ProfileAddress({ url }: { url: string }) {
   if (target.kind === 'note')
     return (
       <details>
-        <summary className="ui-control cursor-pointer py-2 text-muted-foreground">
+        <NativeDisclosureSummary className="ui-control py-2 text-muted-foreground">
           {m.profile_showcase_note()} · <bdi dir="ltr">{shortenIdentifier(showcaseIdentifier(target))}</bdi>
-        </summary>
+        </NativeDisclosureSummary>
         {address}
       </details>
     );
@@ -34,7 +35,7 @@ export function ProfileAddress({ url }: { url: string }) {
   const versions = series.requests.map(({ citation }) => citation!.publicationId!);
   return (
     <details>
-      <summary className="cursor-pointer py-2 text-muted-foreground">
+      <NativeDisclosureSummary className="py-2 text-muted-foreground">
         {m.knowledge_series_title()} · {seriesCount(target.id)}
         <bdi dir="ltr" className="block font-mono text-xs">
           {versions.map((version, index) => (
@@ -44,7 +45,7 @@ export function ProfileAddress({ url }: { url: string }) {
             </span>
           ))}
         </bdi>
-      </summary>
+      </NativeDisclosureSummary>
       {address}
     </details>
   );

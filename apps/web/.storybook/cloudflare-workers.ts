@@ -6,6 +6,7 @@ import {
   storySessionCsrfToken,
 } from './react-start';
 import { storyKernelOrigin as kernelOrigin } from './kernel-origin';
+import type { VideoRequest } from '@rezics/definitions/video';
 import type { SavedEditions } from '../src/narrata/saved-editions';
 const runtime = globalThis as typeof globalThis & { __rezicsStoryFetchInstalled?: boolean };
 let reportPreview = false;
@@ -29,10 +30,23 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
       return kernelFetch(input, init);
     }
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-    // The catalogue fixtures have cited external sources and no hosted releases.
+    // The shared gallery thumbnail reader batches visible works independently of the selected player.
+    if (url.origin === window.location.origin && url.pathname === '/media/video/api/summaries' && method === 'POST') {
+      const request = requestForStory(input instanceof Request ? input : url, init);
+      const { targets } = (await request.json()) as VideoRequest['summaries'];
+      const { trailerStream } = await import('../src/stories/support/video-reader');
+      request.signal.throwIfAborted();
+      const { tracks, featured, label, ...summary } = trailerStream.source;
+      return Response.json({
+        items: targets.map(({ reference }) => ({
+          summary: reference.subjectId === summary.subjectId ? summary : null,
+          nextCursor: null,
+        })),
+      });
+    }
     if (url.origin === window.location.origin && url.pathname === '/media/video/api/resolve' && method === 'POST') {
       init?.signal?.throwIfAborted();
-      return Response.json({ sources: [], nextCursor: null, blocked: false });
+      return Response.json({ sources: [], watch: [], nextCursor: null, blocked: false });
     }
     if (
       url.origin !== window.location.origin ||

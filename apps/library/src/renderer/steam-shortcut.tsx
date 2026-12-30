@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { installSourceLabel, type Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -42,8 +43,7 @@ function Path({ value }: { value: string }) {
 
 function Details({ review }: { review: SteamReview }) {
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer font-medium">Launch command and backup</summary>
+    <NativeDisclosure label="Launch command and backup">
       <dl className="mt-2 grid gap-1 text-xs">
         <dt className="text-muted-foreground">Installed Library host</dt>
         <dd>
@@ -60,7 +60,7 @@ function Details({ review }: { review: SteamReview }) {
         <dt className="mt-1 text-muted-foreground">Backup</dt>
         <dd>{review.backup ? <Path value={review.backup} /> : 'No previous file to back up.'}</dd>
       </dl>
-    </details>
+    </NativeDisclosure>
   );
 }
 

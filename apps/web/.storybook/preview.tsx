@@ -1,3 +1,4 @@
+import { mediaToolbar } from '../../../scripts/storybook/media';
 import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { toolbar, viewport } from '../../../scripts/storybook/toolbar';
 import { defaultStoryAdmissions } from './admissions';
@@ -43,7 +44,8 @@ function HydrationMarker({ storyId, children }: { storyId: string; children: Rea
 
 const preview: Preview = {
   beforeAll: catalogueLinks,
-  ...toolbar,
+  globalTypes: { ...toolbar.globalTypes, media: mediaToolbar },
+  initialGlobals: { ...toolbar.initialGlobals, media: 'pinned' },
   // Story loaders can build localized return URLs before any decorator renders.
   loaders: [
     ({ globals }) => {

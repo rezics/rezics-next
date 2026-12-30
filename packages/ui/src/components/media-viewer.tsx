@@ -213,10 +213,12 @@ export function MediaViewerDialog({
   children,
   video = false,
   showTitle = true,
+  showFullscreen = true,
 }: MediaPosition & {
   labels: MediaLabels & FullscreenLabels & { close: string };
   video?: boolean;
   showTitle?: boolean;
+  showFullscreen?: boolean;
   title: string;
   lang?: string | undefined;
   returnFocus: () => HTMLElement | false;
@@ -281,7 +283,7 @@ export function MediaViewerDialog({
             {title}
           </DialogTitle>
           <div className="pointer-events-auto ms-auto flex shrink-0">
-            <FullscreenButton target={popup} labels={labels} />
+            {showFullscreen && <FullscreenButton target={popup} labels={labels} />}
             <DialogClose render={<MediaButton aria-label={labels.close} />}>
               <X aria-hidden />
             </DialogClose>

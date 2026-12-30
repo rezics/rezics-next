@@ -1,3 +1,4 @@
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import type { DiscussionLinkInput, DiscussionLinksPage } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -603,14 +604,8 @@ function OpeningExcerpt({ text }: { text: string }) {
   const start = Array.from(text.slice(0, 481)).slice(0, 240).join('');
   if (start.length === text.length) return <>{text}</>;
   return (
-    <details className="group/excerpt">
-      <summary className="ui-control cursor-pointer">
-        <span className="group-open/excerpt:hidden">
-          {start}… <span className="underline">{m.tlink_more()}</span>
-        </span>
-        <span className="hidden underline group-open/excerpt:inline">{m.disclosure_show_less()}</span>
-      </summary>
-      {text}
-    </details>
+    <NativeTextDisclosure preview={<p>{start}…</p>} moreLabel={m.tlink_more()} lessLabel={m.disclosure_show_less()}>
+      <p>{text}</p>
+    </NativeTextDisclosure>
   );
 }

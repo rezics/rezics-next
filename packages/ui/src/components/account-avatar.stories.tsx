@@ -1,3 +1,4 @@
+import { storyImage } from '../../../../scripts/storybook/media.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { UserRound } from 'lucide-react';
 import { useState } from 'react';
@@ -26,18 +27,18 @@ const meta = {
 export default meta;
 
 export const AccountIdentities: StoryObj<typeof meta> = {
-  render: () => (
+  render: (_, { globals }) => (
     <ul className="grid divide-y">
       {[
-        { id: east, name: 'Rae Reader', handle: 'rae_east' },
-        { id: '01a17a3a-20f5-72aa-9f14-f4cc56678189', name: 'Rae Reader', handle: 'rae_west' },
+        { id: east, name: 'Rae Reader', handle: 'rae_east', art: 'island' },
+        { id: '01a17a3a-20f5-72aa-9f14-f4cc56678189', name: 'Rae Reader', handle: 'rae_west', art: 'fireworks' },
         { id: 'mei', name: '林梅', handle: 'mei' },
-        { id: 'circle', name: 'Field Notes Circle', handle: 'fieldnotes', organization: true },
+        { id: 'circle', name: 'Field Notes Circle', handle: 'fieldnotes', organization: true, art: 'lamp' },
         { id: '58b9c810-e071-4d2f-a876-f77005630104', name: '' },
         { id: null, name: '' },
-      ].map(({ id, name, handle, organization }) => (
+      ].map(({ id, name, handle, organization, art }) => (
         <li key={id ?? 'unknown'} className="flex items-center gap-3 py-3">
-          <AccountAvatar accountId={id} organization={!!organization}>
+          <AccountAvatar accountId={id} organization={!!organization} src={art && storyImage(art, globals.media).src}>
             {name ? initials(name) : <UserRound className="size-5" />}
           </AccountAvatar>
           <div>
@@ -52,9 +53,8 @@ export const AccountIdentities: StoryObj<typeof meta> = {
   ),
 };
 
-const portrait = `data:image/svg+xml;utf8,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="#214365" d="M0 0h64v64H0z"/><circle fill="#f9de91" cx="39" cy="24" r="13"/><path fill="#1d7368" d="M0 42 16 23 55 64H0z"/><path fill="#76c3a8" d="M12 64 49 26 64 40V64z"/></svg>',
-)}`;
+const portrait = storyImage('portrait').src;
+
 const images = { Portrait: portrait, 'Image error': 'data:image/png;base64,AAAA', 'No image': undefined };
 
 function ImageExample() {

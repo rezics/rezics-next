@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import {
   serverLimits,
   type MinecraftStatus,
@@ -276,14 +277,11 @@ export function RezicsServers({ actions }: { actions: RowActions }) {
           Search REZICS
         </Button>
       </form>
-      <details className="server-filters">
-        <summary>
-          Game, region and version
-          {[game?.title, region, version]
-            .filter(Boolean)
-            .map((value) => ' · ' + value)
-            .join('')}
-        </summary>
+      <DisclosureSection
+        label="Game, region and version"
+        hint={[game?.title, region, version].filter(Boolean).join(' · ') || undefined}
+        className="server-filters"
+      >
         <div className="grid gap-3 pt-3">
           {game ? (
             <div className="actions">
@@ -362,7 +360,7 @@ export function RezicsServers({ actions }: { actions: RowActions }) {
             </Button>
           </div>
         </div>
-      </details>
+      </DisclosureSection>
       <Failure error={error} reveal />
       {pending && <Pending>Searching REZICS…</Pending>}
       {!page && !pending && !error && (

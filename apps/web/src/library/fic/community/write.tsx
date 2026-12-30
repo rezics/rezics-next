@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { control } from '../visit';
 import type { FicPoint } from '@rezics/operations/fic';
 import { isFicAttachment, type FicAttachment, type FicWords } from '@rezics/operations/fic-post';
@@ -209,74 +210,75 @@ export function Write({ entry, edit, realmId, kind, refresh, ...delivery }: Sele
             <Textarea name="text" required rows={3} maxLength={1000} defaultValue={previous?.text} dir="auto" />
           </label>
           {kind !== 'reply' && (
-            <details className="space-y-3" open={!!context}>
-              <summary className="ui-control cursor-pointer font-medium">{labels.context}</summary>
-              <div className="space-y-2">
-                <p className="font-medium">{labels.original}</p>
-                <EntityPicker
-                  label={labels.original}
-                  src={coverSrc}
-                  value={original}
-                  search={(query, signal) => searchContentSubjects(query, signal, undefined, isCurrent)}
-                  onValueChange={(items) => {
-                    setOriginal(items);
-                    if (items[0]) setFandom(items[0].title.slice(0, 160));
-                  }}
-                />
-              </div>
-              <label className="grid gap-1 font-medium">
-                {labels.fandom}
-                <Input
-                  maxLength={160}
-                  value={fandom}
-                  onChange={(event) => {
-                    setFandom(event.target.value);
-                    setOriginal([]);
-                  }}
-                  dir="auto"
-                />
-              </label>
-              <div className="space-y-2">
-                <p className="font-medium">{labels.characters}</p>
-                <EntityPicker
-                  label={labels.characters}
-                  src={coverSrc}
-                  multiple
-                  value={characters}
-                  search={(query, signal) => searchContentSubjects(query, signal, 'wd:Q95074', isCurrent)}
-                  onValueChange={(items) => {
-                    setOverLimit(items.length > 4);
-                    if (items.length <= 4) setCharacters(items);
-                  }}
-                />
-                {overLimit && <p role="alert">{m.thread_discussion_subject_limit({ limit: 4 })}</p>}
-              </div>
-              {recommendation && (
-                <>
-                  <label className="grid gap-1 font-medium">
-                    {labels.relationship}
-                    <Input name="relationship" maxLength={160} defaultValue={book?.relationship} dir="auto" />
-                  </label>
-                  <label className="grid gap-1 font-medium">
-                    {labels.language}
-                    <Input name="language" maxLength={64} defaultValue={book?.language} dir="auto" />
-                  </label>
-                  <FicChoice
-                    label={labels.completion}
-                    value={completion}
-                    options={(['unspecified', 'ongoing', 'complete'] as const).map((value) => ({
-                      value,
-                      label: labels[value],
-                    }))}
-                    onChange={setCompletion}
+            <DisclosureSection label={labels.context} open={!!context}>
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <p className="font-medium">{labels.original}</p>
+                  <EntityPicker
+                    label={labels.original}
+                    src={coverSrc}
+                    value={original}
+                    search={(query, signal) => searchContentSubjects(query, signal, undefined, isCurrent)}
+                    onValueChange={(items) => {
+                      setOriginal(items);
+                      if (items[0]) setFandom(items[0].title.slice(0, 160));
+                    }}
                   />
-                  <label className="grid gap-1 font-medium">
-                    {labels.warnings}
-                    <Input name="warnings" maxLength={300} defaultValue={book?.warnings} dir="auto" />
-                  </label>
-                </>
-              )}
-            </details>
+                </div>
+                <label className="grid gap-1 font-medium">
+                  {labels.fandom}
+                  <Input
+                    maxLength={160}
+                    value={fandom}
+                    onChange={(event) => {
+                      setFandom(event.target.value);
+                      setOriginal([]);
+                    }}
+                    dir="auto"
+                  />
+                </label>
+                <div className="space-y-2">
+                  <p className="font-medium">{labels.characters}</p>
+                  <EntityPicker
+                    label={labels.characters}
+                    src={coverSrc}
+                    multiple
+                    value={characters}
+                    search={(query, signal) => searchContentSubjects(query, signal, 'wd:Q95074', isCurrent)}
+                    onValueChange={(items) => {
+                      setOverLimit(items.length > 4);
+                      if (items.length <= 4) setCharacters(items);
+                    }}
+                  />
+                  {overLimit && <p role="alert">{m.thread_discussion_subject_limit({ limit: 4 })}</p>}
+                </div>
+                {recommendation && (
+                  <>
+                    <label className="grid gap-1 font-medium">
+                      {labels.relationship}
+                      <Input name="relationship" maxLength={160} defaultValue={book?.relationship} dir="auto" />
+                    </label>
+                    <label className="grid gap-1 font-medium">
+                      {labels.language}
+                      <Input name="language" maxLength={64} defaultValue={book?.language} dir="auto" />
+                    </label>
+                    <FicChoice
+                      label={labels.completion}
+                      value={completion}
+                      options={(['unspecified', 'ongoing', 'complete'] as const).map((value) => ({
+                        value,
+                        label: labels[value],
+                      }))}
+                      onChange={setCompletion}
+                    />
+                    <label className="grid gap-1 font-medium">
+                      {labels.warnings}
+                      <Input name="warnings" maxLength={300} defaultValue={book?.warnings} dir="auto" />
+                    </label>
+                  </>
+                )}
+              </div>
+            </DisclosureSection>
           )}
           {recommendation && (
             <>

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
+import { storyMedia } from '../../../../scripts/storybook/media.ts';
 import { brokenSrc, fixtureSrc, summary } from '../stories/media-fixtures.ts';
 import { withSurface } from '../stories/support.tsx';
 import { MediaImage } from './media-image.tsx';
@@ -32,7 +33,22 @@ const ratio = (element: Element) => {
   return width / height;
 };
 
+function figure(key: string, mode?: unknown) {
+  const { picture, src, alt } = storyMedia(key, mode);
+  return { ...picture, alt, src };
+}
+
 export const Loaded: Story = {
+  args: figure('wave'),
+  render: (args, { globals }) => (
+    <div className="max-w-xl">
+      <MediaImage {...args} {...(globals.media === 'pinned' ? {} : figure('wave', globals.media))} />
+    </div>
+  ),
+};
+
+export const FormatPreference: Story = {
+  tags: ['!dev', '!autodocs'],
   render: (args) => (
     <div className="max-w-xl">
       <MediaImage {...args} />
@@ -131,15 +147,11 @@ export const LongCjkAlt: Story = {
 };
 
 export const FixedFrame: Story = {
-  render: (args) => (
+  render: (args, { globals }) => (
     <ul className="grid max-w-xl grid-cols-3 gap-3">
-      {[
-        { width: 1200, height: 800 },
-        { width: 600, height: 1200 },
-        { width: 900, height: 900 },
-      ].map((size) => (
-        <li key={size.width}>
-          <MediaImage {...args} {...size} frame={1} alt={`Figure ${size.width}`} />
+      {['mountains', 'dragon', 'square'].map((key) => (
+        <li key={key}>
+          <MediaImage {...args} {...figure(key, globals.media)} frame={1} />
         </li>
       ))}
     </ul>

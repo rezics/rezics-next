@@ -220,6 +220,7 @@ export async function readStorybookArtifactIdentity(
     'apps/web/src',
     'apps/web/public',
     'fixtures/literature',
+    'fixtures/storybook',
     'scripts/storybook',
     'packages/ui/brand',
     ...childApps.flatMap((workspace) => [`${workspace}/src`, `${workspace}/.storybook`]),

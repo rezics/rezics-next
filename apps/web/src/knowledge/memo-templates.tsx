@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
@@ -250,7 +251,7 @@ function PersonalTemplates({ operations, locale, head, disabled, insert }: Omit<
         </div>
         {canRead && (
           <details>
-            <summary className={knowledgeSummary}>{m.notes_form_id()}</summary>
+            <NativeDisclosureSummary className={knowledgeSummary}>{m.notes_form_id()}</NativeDisclosureSummary>
             <div className="flex gap-2 pb-2">
               <Input
                 value={id}

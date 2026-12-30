@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createPortal } from 'react-dom';
 import { renderToReactElement } from '@tiptap/static-renderer/pm/react';
 import { type DocumentNode, type DocumentSnapshot } from '@rezics/document';
@@ -677,12 +678,9 @@ export function DocumentBody({
                   if (event.currentTarget.isConnected) toggleFootnote(label, event.currentTarget.open);
                 }}
               >
-                <summary
-                  id={target}
-                  className="cursor-pointer list-none underline underline-offset-4 [&::-webkit-details-marker]:hidden"
-                >
+                <NativeDisclosureSummary id={target} className="w-fit max-w-full py-1 text-sm font-medium">
                   {resolved.footnote ?? 'Footnote'} {label}
-                </summary>
+                </NativeDisclosureSummary>
                 {expanded ? (
                   <div className="mt-2" {...authoredBlockAttributes(footnote.definition)}>
                     <DocumentBody

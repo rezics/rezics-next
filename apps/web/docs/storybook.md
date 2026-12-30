@@ -61,7 +61,9 @@ Canonical entries for published Book examples
 
 The Book module answers the released read plans, including ordinary continuations; it keeps work, edition,
 series and catalogue interlude identities separate. Interlude metadata does not promise hosted chapter text.
-Local illustrated covers are served from `.storybook/media/`. Personal library and vote writes read back per
+Web serves its own `.storybook/media/` and the [shared catalogue artwork](../../../fixtures/storybook/media)
+at `/media/`. See [Storybook media](../../../fixtures/storybook/README.md) for external sources and crops.
+Personal library and vote writes read back per
 subject for the mounted visit; the limited member receives native write denials without changing saved state.
 Opt-in preview navigation keeps related-page links and GET forms in the mounted application router, including
 destinations that normally open a new tab. Other stories retain their navigation policy.

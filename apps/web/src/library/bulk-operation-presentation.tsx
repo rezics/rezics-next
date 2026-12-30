@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -10,13 +11,12 @@ export const operationAction = 'ui-control shrink';
 
 export function OperationReference({ id, children }: { id: string; children?: React.ReactNode }) {
   return (
-    <details className="min-w-0 text-sm text-muted-foreground">
-      <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
+    <NativeDisclosure label={m.catalogue_technical_details()} className="text-muted-foreground">
       <p>
         {m.bulk_operation_identity()} <ResourceIdentifier value={id} label={m.bulk_operation_identity()} full />
       </p>
       {children}
-    </details>
+    </NativeDisclosure>
   );
 }
 

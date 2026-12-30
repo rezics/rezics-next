@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -64,8 +65,7 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
           </a>
         )}
       </div>
-      <details className="min-w-0 text-muted-foreground">
-        <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
+      <NativeDisclosure label={m.catalogue_technical_details()} className="text-muted-foreground">
         <p>
           {m.bulk_operation_identity()}{' '}
           <ResourceIdentifier value={operation.id} label={m.bulk_operation_identity()} full />
@@ -87,7 +87,7 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
             <ResourceIdentifier value={collectionId} label={m.bulk_operation_collection()} full />
           </p>
         )}
-      </details>
+      </NativeDisclosure>
       {source && canLeave ? (
         <a
           className="ui-control inline-flex items-center underline underline-offset-4"
@@ -97,10 +97,9 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
         </a>
       ) : null}
       {selectionSource?.filter ? (
-        <details>
-          <summary className="ui-control cursor-pointer py-3 font-medium">{m.library_filtered_add_filter()}</summary>
+        <NativeDisclosure label={m.library_filtered_add_filter()}>
           <pre className="whitespace-pre-wrap break-all text-xs">{selectionSource.filter}</pre>
-        </details>
+        </NativeDisclosure>
       ) : null}
       {!operation.selectionComplete || (action === 'remove_from_collection' && !operation.occurrencesComplete) ? (
         <p>{m.rwshelfoperation_incomplete()}</p>

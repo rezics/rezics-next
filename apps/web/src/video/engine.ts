@@ -6,6 +6,8 @@ type Track = { name: string; language: string };
 type NativeAudio = EventTarget & ArrayLike<{ label: string; language: string; enabled: boolean }>;
 export type Controls = {
   levels: string[];
+  levelIndex: number;
+  manualLevel: number;
   audio: Track[];
   audioIndex: number;
   setLevel: (index: number) => void;
@@ -79,6 +81,8 @@ export function connectStream(
     const audio = Array.from(nativeAudio);
     controls({
       levels: [],
+      levelIndex: -1,
+      manualLevel: -1,
       audio: audio.map(({ label, language }) => ({ name: label, language })),
       audioIndex: audio.findIndex((track) => track.enabled),
       setLevel() {},
@@ -154,6 +158,8 @@ export function connectStream(
     function update() {
       if (disposed) return;
       controls({
+        levelIndex: player.currentLevel,
+        manualLevel: player.manualLevel,
         levels: player.levels.map(({ height, bitrate }) =>
           height ? height + 'p' : Math.round(bitrate / 1000) + ' kb/s',
         ),
@@ -161,6 +167,7 @@ export function connectStream(
         audioIndex: player.audioTrack >= 0 ? player.audioTrack : player.audioTracks.findIndex((track) => track.default),
         setLevel(index) {
           player.nextLevel = index;
+          update();
         },
         setAudio(index) {
           player.audioTrack = index;
@@ -168,6 +175,7 @@ export function connectStream(
       });
     }
     player.on(Hls.Events.MANIFEST_PARSED, update);
+    player.on(Hls.Events.LEVEL_SWITCHED, update);
     player.on(Hls.Events.AUDIO_TRACKS_UPDATED, update);
     player.on(Hls.Events.AUDIO_TRACK_SWITCHING, update);
     player.on(Hls.Events.AUDIO_TRACK_SWITCHED, update);

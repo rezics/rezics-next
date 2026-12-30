@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { reviewedLines } from '@rezics/client';
@@ -418,10 +418,9 @@ export function ShopOffers({
               </div>
               {offer.sale && <SaleSchedule sale={offer.sale} locale={locale} />}
               {seller ? (
-                <details>
-                  <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
+                <NativeDisclosure label={m.economy_shop_terms()}>
                   <Terms offer={offer} locale={locale} />
-                </details>
+                </NativeDisclosure>
               ) : (
                 <>
                   <BuyerTerms offer={offer} locale={locale} />

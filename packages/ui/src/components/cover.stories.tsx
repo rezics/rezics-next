@@ -1,75 +1,44 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
-import { cn } from '../utils.ts';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
+import { coverSrc, fixtureSrc } from '../stories/media-fixtures.ts';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
 import { Cover, sharedRatio, type CoverRatio, type CoverSize, type CoverSubject, type CoverSummary } from './cover.tsx';
 import { CoverViewer } from './cover-viewer.tsx';
 
-// Every image is an inline SVG, so stories never depend on the network. The media id is a name in `shapes`.
-const shapes = new Map<string, { width: number; height: number; hue: number }>();
-
-function art(media: string) {
-  const { width, height, hue } = shapes.get(media) ?? { width: 2, height: 3, hue: 200 };
-  const unit = Math.min(width, height);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 45% 62%)"/><stop offset="1" stop-color="hsl(${(hue + 50) % 360} 55% 30%)"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/><circle cx="${width * 0.66}" cy="${height * 0.34}" r="${unit * 0.22}" fill="hsl(${hue} 80% 90%)" opacity="0.85"/><path d="M0 ${height * 0.78} Q ${width * 0.4} ${height * 0.6} ${width} ${height * 0.82} V ${height} H 0 Z" fill="hsl(${hue} 40% 18%)" opacity="0.7"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-const artSrc = (media: string) => art(media);
-// An undecodable image: the browser fires an error event, offline and at once.
 const brokenSrc = () => 'data:image/png;base64,AAAA';
-
-let counter = 0;
-function summary(width: number, height: number, extra: Partial<CoverSummary> = {}): CoverSummary {
-  const media = `media-${++counter}-${width}x${height}`;
-  const hue = (counter * 47) % 360;
-  shapes.set(media, { width, height, hue });
-  return {
-    media,
-    width,
-    height,
-    placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: `hsl(${hue} 40% 40%)` },
-    variants: [
-      { format: 'avif', width: 320 },
-      { format: 'avif', width: 640 },
-      { format: 'webp', width: 320 },
-      { format: 'webp', width: 640 },
-    ],
-    focalPoint: null,
-    credit: {
-      rightsHolder: 'Shinchosha',
-      via: { name: 'Open Library', url: 'https://openlibrary.org/' },
-      license: 'All rights reserved',
-    },
-    ...extra,
-  };
-}
+const bookArt = storyCover('moon');
+const characterArt = storyCover('portrait');
+const albumArt = storyCover('square');
+const gameArt = storyCover('wave');
+const recipeArt = storyCover('dragon');
+const withheld: CoverSummary = { ...gameArt.cover, withheld: 'suitability' };
 
 const book: CoverSubject = {
   id: '0192-book',
-  title: 'The Wind-Up Bird Chronicle',
+  title: 'The Moon over Port Meridian',
   types: ['schema:Book', 'schema:CreativeWork', 'schema:Thing'],
-  byline: 'Haruki Murakami',
+  byline: 'Rin Mori',
 };
-const person: CoverSubject = { id: '0192-person', title: 'Kaori Miyazono', types: ['wd:Q95074', 'schema:Thing'] };
+const person: CoverSubject = { id: '0192-person', title: 'The Painter', types: ['wd:Q95074', 'schema:Thing'] };
 const album: CoverSubject = {
   id: '0192-album',
-  title: 'Kind of Blue',
+  title: 'Miniatures',
   types: ['schema:MusicAlbum', 'schema:CreativeWork'],
-  byline: 'Miles Davis',
+  byline: 'Field Notes Trio',
 };
 const recipe: CoverSubject = {
   id: '0192-recipe',
-  title: 'Miso soup with tofu and wakame',
+  title: 'Plums preserved in a ceramic jar',
   types: ['schema:Recipe'],
   byline: 'Rezics kitchen',
 };
 const game: CoverSubject = {
   id: '0192-game',
-  title: 'Steins;Gate',
+  title: 'Beneath the Wave',
   types: ['wd:Q689445', 'schema:CreativeWork'],
-  byline: '5pb. / Nitroplus',
+  byline: 'Haru Works',
 };
 const classic: CoverSubject = {
   id: '0192-cjk',
@@ -84,12 +53,12 @@ const meta = {
   title: 'Media/Cover',
   component: Cover,
   tags: ['autodocs'],
-  args: { subject: book, cover: null, size: 'md', src: artSrc },
+  args: { subject: book, cover: null, size: 'md', src: coverSrc },
   parameters: {
     docs: {
       description: {
         component:
-          'Illustrative supplied image responses with inline fixture artwork. The image area of any subject, which always renders. Every kind defaults to the same portrait frame and its width from a named size, so nothing shifts while an image loads, fails or is withheld. A missing, failed or taken-down image shows the typographic placeholder: the title in the Work title face and the byline in the interface face on a colour fixed by the subject. Covers withheld for suitability stay blurred behind a label and a reveal control. A subject page opens its cover viewer from a usable image.',
+          'Fictional works use open-access art at its native proportions. Every kind defaults to the same portrait frame and its width from a named size, so nothing shifts while an image loads, fails or is withheld. A missing, failed or taken-down image shows the typographic placeholder: the title in the Work title face and the byline in the interface face on a colour fixed by the subject. Covers withheld for suitability stay blurred behind a label and a reveal control. A subject page opens its cover viewer from a usable image.',
       },
     },
   },
@@ -107,55 +76,48 @@ function Row({ label, kind, children }: { label: string; kind: string; children:
   );
 }
 
-function Grid({ className }: { className?: string }) {
-  const image = (subject: CoverSubject, size: CoverSize, shape: [number, number]) => (
-    <Cover key={size} subject={subject} cover={summary(...shape)} size={size} src={artSrc} />
-  );
+function Grid() {
   return (
-    <div className={cn('flex flex-col gap-8', className)}>
+    <div className="flex flex-col gap-8">
       <Row kind="image" label="Image available">
-        {sizes.map((size) => image(book, size, [1200, 1800]))}
+        {sizes.map((size) => (
+          <Cover key={size} subject={book} {...bookArt} size={size} />
+        ))}
         <div className="w-28">
-          <Cover subject={book} cover={summary(1200, 1800)} size="fill" src={artSrc} />
+          <Cover subject={book} {...bookArt} size="fill" />
         </div>
       </Row>
       <Row kind="none" label="No image">
         {sizes.map((size) => (
-          <Cover key={size} subject={book} cover={null} size={size} src={artSrc} />
+          <Cover key={size} subject={book} cover={null} size={size} src={coverSrc} />
         ))}
         <div className="w-28">
-          <Cover subject={book} cover={null} size="fill" src={artSrc} />
+          <Cover subject={book} cover={null} size="fill" src={coverSrc} />
         </div>
         <div className="w-12">
-          <Cover subject={book} cover={null} size="fill" src={artSrc} />
+          <Cover subject={book} cover={null} size="fill" src={coverSrc} />
         </div>
       </Row>
       <Row kind="error" label="Load error">
         {sizes.map((size) => (
-          <Cover key={size} subject={person} cover={summary(900, 1200)} size={size} src={brokenSrc} />
+          <Cover key={size} subject={person} cover={characterArt.cover} size={size} src={brokenSrc} />
         ))}
       </Row>
       <Row kind="withheld" label="Withheld for suitability">
         {sizes.map((size) => (
-          <Cover
-            key={size}
-            subject={game}
-            cover={summary(900, 1200, { withheld: 'suitability' })}
-            size={size}
-            src={artSrc}
-          />
+          <Cover key={size} subject={game} cover={withheld} size={size} src={coverSrc} />
         ))}
       </Row>
       <Row kind="down" label="Taken down">
         {sizes.map((size) => (
-          <Cover key={size} subject={album} cover={null} size={size} src={artSrc} />
+          <Cover key={size} subject={album} cover={null} size={size} src={coverSrc} />
         ))}
       </Row>
       <Row kind="ratios" label="Portrait defaults with portrait, square and wide artwork">
-        <Cover subject={book} cover={summary(1200, 1800)} size="md" src={artSrc} />
-        <Cover subject={person} cover={summary(900, 1200)} size="md" src={artSrc} />
-        <Cover subject={album} cover={summary(1000, 1000)} size="md" src={artSrc} />
-        <Cover subject={recipe} cover={summary(1600, 1200)} size="md" src={artSrc} />
+        <Cover subject={book} {...bookArt} size="md" />
+        <Cover subject={person} {...characterArt} size="md" />
+        <Cover subject={album} {...albumArt} size="md" />
+        <Cover subject={game} {...gameArt} size="md" />
       </Row>
     </div>
   );
@@ -189,29 +151,11 @@ export const States: Story = {
   },
 };
 
-function Measured({
-  id,
-  subject,
-  size,
-  src,
-}: {
-  id: string;
-  subject: CoverSubject;
-  size: CoverSize;
-  src: typeof artSrc;
-}) {
-  return (
-    <div data-case={id}>
-      <Cover subject={subject} cover={summary(1200, 1800)} size={size} src={src} />
-    </div>
-  );
-}
-
-const measures: [string, CoverSubject, number][] = [
-  ['book', book, 5 / 7],
-  ['character', person, 5 / 7],
-  ['album', album, 5 / 7],
-  ['recipe', recipe, 5 / 7],
+const measures = [
+  { id: 'book', subject: book, art: bookArt },
+  { id: 'character', subject: person, art: characterArt },
+  { id: 'album', subject: album, art: albumArt },
+  { id: 'recipe', subject: recipe, art: recipeArt },
 ];
 
 /**
@@ -222,14 +166,18 @@ export const FrameKeepsSize: Story = {
   render: () => (
     <div>
       <div className="flex flex-wrap gap-4">
-        {measures.map(([id, subject]) => (
-          <Measured key={`fail-${id}`} id={`fail-${id}`} subject={subject} size="md" src={brokenSrc} />
+        {measures.map(({ id, subject, art }) => (
+          <div key={id} data-case={`fail-${id}`}>
+            <Cover subject={subject} cover={art.cover} size="md" src={brokenSrc} />
+          </div>
         ))}
       </div>
       <div style={{ height: 12000 }} />
       <div className="flex flex-wrap gap-4">
-        {measures.map(([id, subject]) => (
-          <Measured key={id} id={id} subject={subject} size="md" src={artSrc} />
+        {measures.map(({ id, subject, art }) => (
+          <div key={id} data-case={id}>
+            <Cover subject={subject} {...art} size="md" />
+          </div>
         ))}
       </div>
     </div>
@@ -240,33 +188,33 @@ export const FrameKeepsSize: Story = {
       const { width, height } = cover(id).getBoundingClientRect();
       return { width: Math.round(width), height: Math.round(height) };
     };
-    const expected = (ratio: number) => ({ width: 160, height: Math.round(160 / ratio) });
-    for (const [id, , ratio] of measures) {
+    const expected = { width: 160, height: 224 };
+    for (const { id } of measures) {
       expect(cover(id)).toHaveAttribute('data-state', 'loading');
-      expect(size(id)).toEqual(expected(ratio));
+      expect(size(id)).toEqual(expected);
     }
-    for (const [id, , ratio] of measures) {
+    for (const { id } of measures) {
       await waitFor(() => expect(cover(`fail-${id}`)).toHaveAttribute('data-state', 'placeholder'));
-      expect(size(`fail-${id}`)).toEqual(expected(ratio));
+      expect(size(`fail-${id}`)).toEqual(expected);
     }
     cover('book').scrollIntoView();
-    for (const [id, , ratio] of measures) {
+    for (const { id } of measures) {
       await waitFor(() => expect(cover(id)).toHaveAttribute('data-state', 'loaded'));
-      expect(size(id)).toEqual(expected(ratio));
+      expect(size(id)).toEqual(expected);
     }
   },
 };
 
 /** A failed image becomes the typographic placeholder: no broken-image icon, the title and byline in its place. */
 export const ImageFails: Story = {
-  args: { subject: book, cover: summary(1200, 1800), size: 'lg', src: brokenSrc },
+  args: { subject: book, cover: bookArt.cover, size: 'lg', src: brokenSrc },
   play: async ({ canvasElement }) => {
     const frame = canvasElement.querySelector<HTMLElement>('[data-slot="cover"]')!;
     await waitFor(() => expect(frame).toHaveAttribute('data-state', 'placeholder'));
     expect(canvasElement.querySelector('img')).toBeNull();
     expect(canvasElement.querySelector('svg')).toBeNull();
-    expect(within(frame).getByText('The Wind-Up Bird Chronicle')).toBeVisible();
-    expect(within(frame).getByText('Haruki Murakami')).toBeVisible();
+    expect(within(frame).getByText('The Moon over Port Meridian')).toBeVisible();
+    expect(within(frame).getByText('Rin Mori')).toBeVisible();
   },
 };
 
@@ -276,7 +224,7 @@ export const LongTitles: Story = {
     <div className="flex flex-col gap-6" data-row="long">
       {(['sm', 'md', 'lg'] as const).map((size) => (
         <div key={size} className="flex flex-wrap items-end gap-4">
-          <Cover subject={classic} cover={null} size={size} src={artSrc} />
+          <Cover subject={classic} cover={null} size={size} src={coverSrc} />
           <Cover
             subject={{
               id: 'long-latin',
@@ -286,10 +234,10 @@ export const LongTitles: Story = {
             }}
             cover={null}
             size={size}
-            src={artSrc}
+            src={coverSrc}
           />
-          <Cover subject={{ ...person, byline: undefined }} cover={null} size={size} src={artSrc} />
-          <Cover subject={{ ...classic, id: 'cjk-2' }} cover={summary(1200, 1800)} size={size} src={brokenSrc} />
+          <Cover subject={{ ...person, byline: undefined }} cover={null} size={size} src={coverSrc} />
+          <Cover subject={{ ...classic, id: 'cjk-2' }} cover={bookArt.cover} size={size} src={brokenSrc} />
         </div>
       ))}
     </div>
@@ -311,14 +259,16 @@ export const LongTitles: Story = {
   },
 };
 
-const mixed: { subject: CoverSubject; shape: [number, number] }[] = [
-  { subject: book, shape: [1200, 1800] },
-  { subject: game, shape: [1600, 900] },
-  { subject: album, shape: [1000, 1000] },
-  { subject: person, shape: [900, 1200] },
-  { subject: recipe, shape: [1600, 900] },
-  { subject: { id: 'organization', title: 'A studio', types: ['schema:Organization'] }, shape: [1000, 1000] },
-  { subject: { id: 'screen', title: 'A film', types: ['schema:Movie'] }, shape: [1600, 900] },
+const mixed = [
+  { subject: book, art: bookArt },
+  { subject: game, art: gameArt },
+  { subject: album, art: albumArt },
+  { subject: person, art: characterArt },
+  { subject: recipe, art: recipeArt },
+  {
+    subject: { id: 'screen', title: 'October in the White Mountains', types: ['schema:Movie'] },
+    art: storyCover('mountains'),
+  },
 ];
 
 /** Mixed kinds share a stable portrait default; wide and square artwork stays whole. */
@@ -327,10 +277,10 @@ export const MixedRow: Story = {
     const ratio: CoverRatio = sharedRatio(mixed.map((item) => item.subject));
     return (
       <div className="flex flex-wrap items-start gap-4" data-ratio={ratio} data-row="mixed">
-        {mixed.map(({ subject, shape }) => (
-          <Cover key={subject.id} subject={subject} cover={summary(...shape)} size="md" ratio={ratio} src={artSrc} />
+        {mixed.map(({ subject, art }) => (
+          <Cover key={subject.id} subject={subject} {...art} size="md" ratio={ratio} />
         ))}
-        <Cover subject={classic} cover={null} size="md" ratio={ratio} src={artSrc} />
+        <Cover subject={classic} cover={null} size="md" ratio={ratio} src={coverSrc} />
       </div>
     );
   },
@@ -353,7 +303,7 @@ export const MixedRow: Story = {
 
 /** Covers withheld for suitability stay behind a label and a reveal control until the viewer reveals them. */
 export const WithheldReveal: Story = {
-  args: { subject: game, cover: summary(900, 1200, { withheld: 'suitability' }), size: 'lg' },
+  args: { subject: game, cover: withheld, size: 'lg' },
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
     await step('the cover is blurred behind a label and a control', async () => {
@@ -367,7 +317,7 @@ export const WithheldReveal: Story = {
         expect(canvasElement.querySelector('[data-slot="cover"]')).toHaveAttribute('data-state', 'loaded'),
       );
       expect(canvas.queryByText('Sensitive cover')).toBeNull();
-      expect(canvas.getByRole('img', { name: 'Steins;Gate' })).toBeVisible();
+      expect(canvas.getByRole('img', { name: 'Beneath the Wave' })).toBeVisible();
     });
   },
 };
@@ -375,27 +325,28 @@ export const WithheldReveal: Story = {
 function ViewerExample({
   id,
   cover,
-  openInitially = false,
+  src,
+  subject,
 }: {
   id: string;
   cover: CoverSummary;
-  openInitially?: boolean;
+  src: (media: string, format: 'webp' | 'avif', width: number) => string;
+  subject: CoverSubject;
 }) {
-  const [open, setOpen] = useState(openInitially);
-  const subject = { ...book, id };
+  const [open, setOpen] = useState(false);
   return (
     <div data-case={id} className="flex items-start gap-4">
       <Cover
         subject={subject}
         cover={cover}
         size="lg"
-        src={artSrc}
+        src={src}
         action={{ label: `Open cover: ${subject.title}`, onActivate: () => setOpen(true) }}
       />
       <CoverViewer
         subject={subject}
         cover={cover}
-        src={artSrc}
+        src={src}
         labels={{ title: subject.title, via: 'via', close: 'Close cover', unavailable: 'Image unavailable' }}
         open={open}
         onOpenChange={setOpen}
@@ -404,37 +355,39 @@ function ViewerExample({
   );
 }
 
-const linkedCredit = summary(1200, 1800, {
-  credit: {
-    rightsHolder: 'Shinchosha',
-    via: { name: 'Open Library', url: 'https://openlibrary.org/' },
-  },
-});
-const licensedCredit = summary(1200, 1800, {
-  credit: { rightsHolder: 'Rezics Art Commons', license: 'CC0-1.0' },
-});
-const longCredit = summary(1200, 1800, {
+// The synthetic long credit belongs only to the local colour swatch.
+const longCredit: CoverSummary = {
+  media: 'swatch',
+  width: 30,
+  height: 45,
+  variants: [{ format: 'webp', width: 30 }],
+  placeholder: { color: '#5a4632', thumbhash: '' },
+  focalPoint: null,
   credit: {
     rightsHolder: 'The Society of Illustrators, Restorers, Translators, and Independent Archive Contributors',
-    via: { name: 'Open Library', url: 'https://openlibrary.org/' },
     license: 'CC-BY-4.0',
   },
-});
+};
 
 /** Open the original cover to see its rights holder, source link and licence. */
 export const CreditViewer: Story = {
   name: 'Credit Viewer',
   render: () => (
     <div className="flex flex-wrap items-start gap-8">
-      <ViewerExample id="linked" cover={linkedCredit} />
-      <ViewerExample id="licensed" cover={licensedCredit} />
-      <ViewerExample id="long-rights-holder" cover={longCredit} />
+      <ViewerExample id="linked" subject={book} {...bookArt} />
+      <ViewerExample id="licensed" subject={recipe} {...recipeArt} />
+      <ViewerExample
+        id="long-rights-holder"
+        subject={classic}
+        cover={longCredit}
+        src={(media, format, width) => fixtureSrc({ media, format, width })}
+      />
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const open = async (id: string, keyboard = false) => {
+    const open = async (id: string, subject: CoverSubject, keyboard = false) => {
       const example = within(canvasElement.querySelector<HTMLElement>(`[data-case="${id}"]`)!);
-      const trigger = example.getByRole('button', { name: `Open cover: ${book.title}` });
+      const trigger = await example.findByRole('button', { name: `Open cover: ${subject.title}` });
       if (keyboard) {
         trigger.focus();
         await expect(trigger).toHaveFocus();
@@ -442,24 +395,22 @@ export const CreditViewer: Story = {
       } else {
         await userEvent.click(trigger);
       }
-      const dialog = await within(document.body).findByRole('dialog', { name: book.title });
+      const dialog = await within(document.body).findByRole('dialog', { name: subject.title });
       return within(await settled(dialog));
     };
     const close = async () => {
       await userEvent.keyboard('{Escape}');
       await dismissed('dialog');
     };
-    const linked = await open('linked');
-    await expect(linked.getByText(/© Shinchosha/)).toBeVisible();
-    await expect(linked.getByRole('link', { name: 'Open Library' })).toHaveAttribute(
-      'href',
-      'https://openlibrary.org/',
-    );
+    const linked = await open('linked', book);
+    const credit = bookArt.cover.credit;
+    await expect(linked.getByText(credit.rightsHolder, { exact: false })).toBeVisible();
+    await expect(linked.getByRole('link', { name: credit.via.name })).toHaveAttribute('href', credit.via.url);
     await close();
-    const licensed = await open('licensed', true);
-    await expect(licensed.getByText(/CC0-1.0/)).toBeVisible();
+    const licensed = await open('licensed', recipe, true);
+    await expect(licensed.getByText(recipeArt.cover.credit.license, { exact: false })).toBeVisible();
     await close();
-    const long = await open('long-rights-holder');
+    const long = await open('long-rights-holder', classic);
     await expect(long.getByText(/Society of Illustrators/)).toBeVisible();
     await close();
   },
@@ -470,13 +421,13 @@ export const PriorityAndDecorative: Story = {
   render: () => (
     <div className="flex items-start gap-4">
       <div data-case="page">
-        <Cover subject={book} cover={summary(1200, 1800)} size="lg" src={artSrc} priority />
+        <Cover subject={book} {...bookArt} size="lg" priority />
       </div>
       <div data-case="repeat">
-        <Cover subject={book} cover={summary(1200, 1800)} size="sm" src={artSrc} decorative />
+        <Cover subject={book} {...bookArt} size="sm" decorative />
       </div>
       <div data-case="other">
-        <Cover subject={book} cover={summary(1200, 1800)} size="sm" src={artSrc} />
+        <Cover subject={book} {...bookArt} size="sm" />
       </div>
     </div>
   ),
@@ -492,6 +443,6 @@ export const PriorityAndDecorative: Story = {
     expect(image('page').fetchPriority).toBe('high');
     expect(image('repeat').getAttribute('alt')).toBe('');
     expect(image('other').loading).toBe('lazy');
-    expect(image('other').alt).toBe('The Wind-Up Bird Chronicle');
+    expect(image('other').alt).toBe('The Moon over Port Meridian');
   },
 };

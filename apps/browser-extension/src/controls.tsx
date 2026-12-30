@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -69,12 +70,11 @@ export function Warnings({ items }: { items: string[] }) {
         <p key={i}>{text}</p>
       ))}
       {items.length > 6 && (
-        <details>
-          <summary>{items.length - 6} more warnings</summary>
+        <NativeDisclosure label={<>{items.length - 6} more warnings</>}>
           {items.slice(6).map((text, i) => (
             <p key={i}>{text}</p>
           ))}
-        </details>
+        </NativeDisclosure>
       )}
     </div>
   );

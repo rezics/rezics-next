@@ -29,9 +29,15 @@ to keep the journey, evidence and next observation available to the next session
   [owner's guidance](../../../docs/design/README.md#shared-interface-components) and a real
   caller. Check what survives dismissal and what happens on activation. Change shared behavior once,
   revisit a different caller and correct misleading examples in the [inventory](../../../docs/development/storybook/preview.md#agent-access).
+- Keep short facts and common actions visible. Run `bun run guide disclosure` before
+  [expanding in place](../../../docs/design/components.md#expanding-in-place). Reuse section, compact
+  or excerpt controls. Avoid raw `summary` and custom markers. Check the next target after opening.
+  Keep playback controls in the player.
 - For a consequential layout choice, render distinct structures with identical records. Explain which task
   gets easier or harder in each. Try removing a group or moving a decision to its own step. Keep important
   consequences and uncertain information visible. A new border or theme alone rarely resolves a hierarchy issue.
+- Use [external or original media](../../../fixtures/storybook/README.md) in stories. Preserve the
+  source dimensions and review the crop in the actual frame. Keep review inputs repeatable.
 - Use the [catalogue](../../../docs/development/storybook.md) to revisit both a common case and the state
   most likely to disprove your choice. An unnamed app beside three others needs a trustworthy discriminator.
   For repeated unknown permissions, keep the exact codes and explain the uncertainty once per group. Evaluate

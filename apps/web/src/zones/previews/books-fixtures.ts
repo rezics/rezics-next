@@ -1,3 +1,4 @@
+import { illustratedCover, type ArtworkKey } from '../../../../../fixtures/storybook/artwork';
 import { reviewBooks, reviewCreators, reviewId, type ReviewItem } from '../../kernel/fixtures/collection-showcase';
 
 export type SampleChapter = {
@@ -43,6 +44,7 @@ function story(
   title: string,
   creator: NonNullable<ReviewItem['creator']>,
   description: string,
+  illustration?: ArtworkKey,
 ): ReviewItem {
   return {
     id: reviewId(number),
@@ -51,7 +53,7 @@ function story(
     creator,
     description,
     color: '#536761',
-    cover: null,
+    cover: illustration ? illustratedCover(illustration) : null,
   };
 }
 
@@ -140,6 +142,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Night Ferry of the Amber Coast',
       nao,
       'The apprentice from Quiet Harbours returns to chart a ferry route that vanishes at low tide.',
+      'island',
     ),
     topics: ['journeys', 'coastal'],
     listedOn: '2026-12-05',
@@ -175,6 +178,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'Letters in the Attic of the Amber Coast',
       leila,
       'A box of letters reveals who tended the railway garden before the sisters arrived.',
+      'portrait',
     ),
     topics: ['family', 'city', 'coastal'],
     listedOn: '2026-11-28',
@@ -201,6 +205,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'Marrow Vale: The Unfinished Bridge',
       mara,
       'A former apprentice at the repair shop takes over a city construction project.',
+      'bridge',
     ),
     topics: ['city', 'society'],
     listedOn: '2026-11-11',
@@ -225,6 +230,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Passenger Notebook of Bellwater',
       elian,
       'A ticket collector retraces the route of the seven passengers who crossed the inland sea.',
+      'moon',
     ),
     topics: ['city', 'journeys'],
     listedOn: '2026-12-03',
@@ -251,6 +257,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'Marrow Vale: The Lantern Maker',
       aki,
       'A lighthouse keeper commissions a set of lamps for the flooded streets of the old port.',
+      'fireworks',
     ),
     topics: ['city', 'coastal'],
     listedOn: '2026-10-20',
@@ -277,6 +284,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Salt Road: The Long Way to School',
       leila,
       'Two cousins learn the names of the city streets by following a retired postwoman.',
+      'snow',
     ),
     topics: ['city', 'family', 'journeys'],
     listedOn: '2026-11-30',
@@ -301,6 +309,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Broken Signal of the Amber Coast',
       aki,
       'The keeper deciphers a wartime distress call in the lighthouse log.',
+      'storm',
     ),
     topics: ['war', 'history', 'coastal'],
     listedOn: '2026-11-03',
@@ -314,6 +323,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'Marrow Vale: A Field of Unsent Letters',
       leila,
       'A postwoman returns letters to the families who left the valley during the war.',
+      'mountains',
     ),
     topics: ['family', 'war', 'history'],
     listedOn: '2026-09-02',
@@ -327,6 +337,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Last Bell of Bellwater',
       elian,
       'On the final day of the steam railway, a stationmaster invites passengers to ring the bell.',
+      'bells',
     ),
     topics: ['city', 'history', 'journeys'],
     listedOn: '2026-10-14',
@@ -340,6 +351,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Northern Reach: The Return Road',
       nao,
       'An apprentice redraws the old trade route using a map stitched into a coat.',
+      'road',
     ),
     topics: ['journeys', 'history'],
     listedOn: '2026-09-14',
@@ -353,6 +365,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'After the Armistice of Lake Ilex',
       mara,
       'Former rivals rebuild their workshops on opposite banks of the lake.',
+      'bay',
     ),
     topics: ['war', 'society', 'history'],
     listedOn: '2026-11-26',
@@ -366,6 +379,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Salt Road: The Map of Lost Stations',
       elian,
       'Seven abandoned platforms hold the clues to a missing train.',
+      'coast',
     ),
     topics: ['city', 'journeys', 'coastal'],
     listedOn: '2026-12-11',
@@ -392,6 +406,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = [
       'The Cartographer of the Amber Coast',
       nao,
       'Mira’s first commission takes her from the city archives to the island where her teacher grew up.',
+      'wave',
     ),
     topics: ['city', 'coastal', 'journeys'],
     listedOn: '2026-09-23',

@@ -1,4 +1,4 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { DisclosureSection, NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { LocationChanges } from '../plugins/local-game-settings';
 import { VisualNovelSubjectPicker } from '../plugins/visual-novel/import';
@@ -272,8 +272,7 @@ export function CloudPanel({ api, instance, instances, accountId, openGame, over
       )}
       <Failure error={operation.error} />
       {!!read.data?.history.length && (
-        <details>
-          <summary>Agent activity in this session</summary>
+        <DisclosureSection label="Agent activity in this session">
           <ol className="grid gap-2 py-2 text-sm">
             {read.data.history.map((event, index) => (
               <li key={index} className="wrap-anywhere">
@@ -283,7 +282,7 @@ export function CloudPanel({ api, instance, instances, accountId, openGame, over
               </li>
             ))}
           </ol>
-        </details>
+        </DisclosureSection>
       )}
     </section>
   );

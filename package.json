@@ -18,6 +18,7 @@
     "browser:package": "bun apps/browser-extension/scripts/package.ts",
     "worktree:finish": "bun scripts/finish-worktree.ts",
     "guide": "bun scripts/guide.ts",
+    "storybook:media": "bun scripts/storybook/find-media.ts",
     "lint": "bun run lint:ui && bun lint --no-script --config .oxlintrc.json .",
     "lint:changed": "bun run lint:ui && bun lint --no-script --config .oxlintrc.json --changed=dev",
     "lint:promises": "bun lint --no-script --config .oxlintrc.json --changed=dev --type-aware --rule 'typescript/no-floating-promises: error' --rule 'typescript/no-misused-promises: error'",

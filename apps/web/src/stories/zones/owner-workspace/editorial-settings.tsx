@@ -1,10 +1,11 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import { useId, useState, type ChangeEvent, type ReactNode } from 'react';
 import { AppShell } from '../../../shell/shell';
 import type { DiscoveryHomeData, DiscoveryShelf } from '../../../zones/previews/discovery-home';
@@ -57,18 +58,15 @@ function SettingsSection({
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   return (
-    <details
+    <DisclosureSection
+      label={title}
+      hint={summary}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="group rounded-xl border border-border bg-card"
+      className="border-t"
     >
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <span className="flex-1">{title}</span>
-        {summary && <span className="text-sm font-normal text-muted-foreground">{summary}</span>}
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
-      </summary>
-      <div className="grid gap-4 border-t border-border p-4">{children}</div>
-    </details>
+      <div className="grid gap-4">{children}</div>
+    </DisclosureSection>
   );
 }
 

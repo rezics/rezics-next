@@ -58,39 +58,39 @@ function VideoVisit({ reference, locale, post }: CitationProps & { locale: strin
       </div>
     );
   return (
-    <div className="grid min-w-0 gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <a
-          href={videoHref(subjectHref({ id: subjectId, label: read.title }, locale).href, reference)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ui-touch-target inline-flex items-center font-semibold underline underline-offset-4 wrap-anywhere"
-        >
-          <bdi>{read.title}</bdi>
-          <span className="sr-only"> · {m.catalogue_context_new_tab({}, o)}</span>
-        </a>
-        <a
-          href={citeVideoHref(locale, reference)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ui-touch-target inline-flex items-center text-sm underline underline-offset-4"
-        >
-          {m.knowledge_reference_cite({}, o)}
-          <span className="sr-only"> · {m.catalogue_context_new_tab({}, o)}</span>
-        </a>
-      </div>
-      <Suspense fallback={loading}>
-        <Player
-          reference={reference}
-          {...(post && { post })}
-          title={read.title}
-          locale={locale}
-          context={PAGE_GLOBAL_CONTEXT}
-          embed
-          incarnation={read}
-        />
-      </Suspense>
-    </div>
+    <Suspense fallback={loading}>
+      <Player
+        reference={reference}
+        {...(post && { post })}
+        title={read.title}
+        locale={locale}
+        context={PAGE_GLOBAL_CONTEXT}
+        embed
+        incarnation={read}
+        caption={
+          <a
+            href={videoHref(subjectHref({ id: subjectId, label: read.title }, locale).href, reference)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ui-touch-target inline-flex items-center font-semibold underline underline-offset-4 wrap-anywhere"
+          >
+            <bdi>{read.title}</bdi>
+            <span className="sr-only"> · {m.catalogue_context_new_tab({}, o)}</span>
+          </a>
+        }
+        captionAction={
+          <a
+            href={citeVideoHref(locale, reference)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ui-touch-target inline-flex items-center text-sm underline underline-offset-4"
+          >
+            {m.knowledge_reference_cite({}, o)}
+            <span className="sr-only"> · {m.catalogue_context_new_tab({}, o)}</span>
+          </a>
+        }
+      />
+    </Suspense>
   );
 }
 

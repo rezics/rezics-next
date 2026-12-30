@@ -1,3 +1,4 @@
+import { artwork } from '../../../../../../fixtures/storybook/artwork';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PostImageGallery } from '../../../threads/post-image-gallery';
@@ -128,7 +129,13 @@ export const PhotoLayouts: Story = {
     const containerId = '0192f3a0-6c1e-7b2a-9d4e-000000000042';
     const postcards = storyPostcardPhotos(containerId);
     const landscapes = storyPostPhotos(containerId);
-    const illustration = (id: string, alt: string, width: number, height: number) => ({
+    const illustration = (
+      id: string,
+      alt: string,
+      width: number,
+      height: number,
+      credit: typeof artwork.wave.credit | null = null,
+    ) => ({
       alt,
       image: {
         id,
@@ -139,7 +146,7 @@ export const PhotoLayouts: Story = {
         variants: [{ format: 'webp' as const, width, height }],
         placeholder: null,
         focalPoint: null,
-        credit: null,
+        credit,
       },
     });
     const portraits = [
@@ -147,11 +154,14 @@ export const PhotoLayouts: Story = {
       illustration(gameId(71), 'Portrait of the mapmaker', 320, 400),
     ];
     const stills = gameGallery.map(({ id, title }) => illustration(id, title, 960, 540));
+    const prints = [artwork.wave, artwork.portrait, artwork.square].map(({ id, alt, width, height, credit }) =>
+      illustration(id, alt, width, height, credit),
+    );
     const sequence = [...postcards, ...stills, ...landscapes];
     return (
       <main className="mx-auto grid max-w-[39.25rem] gap-5 p-3 sm:p-4">
         <PostImageGallery images={postcards} locale={getLocale()} />
-        <PostImageGallery images={[stills[0]!, ...portraits]} locale={getLocale()} />
+        <PostImageGallery images={prints} locale={getLocale()} />
         <PostImageGallery images={portraits} locale={getLocale()} />
         <PostImageGallery images={landscapes.slice(0, 1)} locale={getLocale()} />
         <PostImageGallery images={sequence} locale={getLocale()} />

@@ -76,7 +76,9 @@ its last position. A provider failure leaves the internal title and other availa
 
 The game filmstrip keeps one ordered selection across the inline and expanded views. Readers can move between
 screenshots and trailers without closing the viewer. The thumbnail rail scrolls horizontally and follows the
-selected item. Only the current video mounts a player. Expansion and navigation controls sit outside the video.
+selected item. Only the current video mounts a player. Use the player's theater control to expand an
+admitted stream or device file. A provider frame keeps its own controls and offers expansion in the
+caption. Gallery navigation stays outside the picture. Fullscreen belongs to the active player.
 The shared [media viewer](../../../packages/ui/docs/media.md#gallery) also enlarges
 [photos in a post](../../../apps/web/src/threads/reading.md#document-image-inspection) within that post's own disclosure.
 

@@ -353,7 +353,7 @@ export function WorkRatings({
           </a>
         ) : (
           <details data-slot="book-rating-personal" className="min-w-0">
-            <summary className={rateClass}>{rateLabel}</summary>
+            <DisclosureSummary className={rateClass}>{rateLabel}</DisclosureSummary>
             <div className="mt-3 max-w-xl">
               <RatingSourceStatus
                 source="question"
