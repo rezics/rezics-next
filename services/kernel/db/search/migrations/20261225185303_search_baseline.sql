@@ -4280,17 +4280,6 @@ CREATE TABLE search.knowledge_discovery_installation (
     CONSTRAINT knowledge_discovery_installation_pkey PRIMARY KEY (version)
 );
 
-CREATE TABLE search.knowledge_discovery_preparation (
-    id uuid NOT NULL,
-    subject_id uuid NOT NULL,
-    revision integer NOT NULL,
-    state jsonb NOT NULL,
-    expires_at bigint NOT NULL,
-    CONSTRAINT knowledge_discovery_preparation_revision_check CHECK ((revision > 0)),
-    CONSTRAINT knowledge_discovery_preparation_state_check CHECK ((octet_length((state)::text) <= 16384)),
-    CONSTRAINT knowledge_discovery_preparation_pkey PRIMARY KEY (id)
-);
-
 CREATE TABLE search.knowledge_discovery_subject (
     subject_id uuid NOT NULL,
     sequence bigint NOT NULL,
@@ -5119,10 +5108,6 @@ CREATE INDEX identity_writer_target_frontier ON search.identity_writer (physical
 CREATE INDEX identity_writer_type_collection_rank_source ON search.identity_writer (physical_target, incarnation, partition_no, original_id) WHERE ((visible_position IS NOT NULL) AND (source_position IS NOT NULL));
 
 CREATE INDEX index_home_coverage_retire ON search.index_home_coverage (consumer, index_uuid, partition_no);
-
-CREATE INDEX knowledge_discovery_preparation_expiry ON search.knowledge_discovery_preparation (expires_at, id);
-
-CREATE INDEX knowledge_discovery_preparation_subject ON search.knowledge_discovery_preparation (subject_id, expires_at, id);
 
 CREATE INDEX knowledge_discovery_publication_page ON search.knowledge_discovery_association (subject_id, published_at DESC, document_id, publication_id);
 

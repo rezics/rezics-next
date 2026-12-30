@@ -5346,21 +5346,6 @@ CREATE TABLE search.knowledge_discovery_installation (
 
 
 --
--- Name: knowledge_discovery_preparation; Type: TABLE; Schema: search; Owner: -
---
-
-CREATE TABLE search.knowledge_discovery_preparation (
-    id uuid NOT NULL,
-    subject_id uuid NOT NULL,
-    revision integer NOT NULL,
-    state jsonb NOT NULL,
-    expires_at bigint NOT NULL,
-    CONSTRAINT knowledge_discovery_preparation_revision_check CHECK ((revision > 0)),
-    CONSTRAINT knowledge_discovery_preparation_state_check CHECK ((octet_length((state)::text) <= 16384))
-);
-
-
---
 -- Name: knowledge_discovery_subject; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -6807,14 +6792,6 @@ ALTER TABLE ONLY search.knowledge_discovery_installation
 
 
 --
--- Name: knowledge_discovery_preparation knowledge_discovery_preparation_pkey; Type: CONSTRAINT; Schema: search; Owner: -
---
-
-ALTER TABLE ONLY search.knowledge_discovery_preparation
-    ADD CONSTRAINT knowledge_discovery_preparation_pkey PRIMARY KEY (id);
-
-
---
 -- Name: knowledge_discovery_subject knowledge_discovery_subject_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -7436,20 +7413,6 @@ CREATE INDEX identity_writer_type_collection_rank_source ON search.identity_writ
 --
 
 CREATE INDEX index_home_coverage_retire ON search.index_home_coverage USING btree (consumer, index_uuid, partition_no);
-
-
---
--- Name: knowledge_discovery_preparation_expiry; Type: INDEX; Schema: search; Owner: -
---
-
-CREATE INDEX knowledge_discovery_preparation_expiry ON search.knowledge_discovery_preparation USING btree (expires_at, id);
-
-
---
--- Name: knowledge_discovery_preparation_subject; Type: INDEX; Schema: search; Owner: -
---
-
-CREATE INDEX knowledge_discovery_preparation_subject ON search.knowledge_discovery_preparation USING btree (subject_id, expires_at, id);
 
 
 --

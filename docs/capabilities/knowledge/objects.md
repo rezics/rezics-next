@@ -180,21 +180,18 @@ scan of account homes. Direct public resolution is available as soon as the Cont
 not wait for Search acknowledgement. The native first-loop proof selects and reads one exact publication, then
 withdraws it while derived indexing is paused.
 
-Decision: `GET /v1/subjects/:id/knowledgeDocuments` (`knowledge_document.discover`) supplies the native
-Subject candidate page under `gate:search`. Search indexes only explicit current publication identities through
-Content's native publication effect, with existing selected publications seeded at installation. Publication time
-(descending), document ID and publication ID fix ordering. A committed per-Subject receiving cut fixes membership
-for the visit. Post-cut rows spend the same bounded scan budget and are omitted; there is no SQL filter that can
-scan an unbounded newer population. This is coverage of the indexed association cut, not all native publications.
+`GET /v1/subjects/:id/knowledgeDocuments` (`knowledge_document.discover`) is available on an ordinarily
+readable public Subject with general Search closed. Search indexes explicit publication identities through
+Content's native publication effect and seeds current selections at installation. A committed per-Subject
+receiving cut fixes the visit's indexed population. Publication time descending, document ID and publication ID
+fix the order. Post-cut rows spend the same bounded scan budget and are omitted.
 
-Each step examines at most 128 candidates, retaining only nomination identities and its frontier until 20 permitted
-rows or exhaustion. Sparse steps return `202` and a confidential Search continuation bound to viewer, Subject and
-limit. No short successful intermediate page or total is returned. Prepared candidates are checked again through
-Content's metadata-only exact-current-publication seam and anonymous Subject authority on every continuation and
-before disclosure. Withdrawal/replacement closes an old row while receiving is paused. Missing source/index
-installation is unavailable; changed, expired or concurrently consumed progress restarts explicitly. Retention is
-15 minutes from initial capture, at most 256 active preparations per Subject; expiry cleanup is bounded to 100 rows
-per new retained chain. The index/preparation retain no body, account locator, private ancestry or permission result.
+Each step examines up to 128 candidates. A sparse step returns `202` with a confidential continuation
+until the requested page fills or the index ends. The [cursor](../../../services/kernel/src/search/docs/documents.md#current-public-knowledge-by-subject)
+holds the cut, full ordering position and any unfinished nominations. Retry the same cursor after a lost reply.
+Each step renews the lifetime for the next step. No reader occupies a shared preparation slot.
+Content rechecks anonymous Subject authority and exact current publication metadata on every continuation
+and before disclosure. Withdrawal and replacement close the old row even while index delivery is paused.
 
 At account-erasure time, private notebook structure, attachments, heads, unselected revisions and owner links are
 erased. An eligible current publication retains the immutable revisions selected in its current lifecycle generation

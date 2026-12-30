@@ -4,27 +4,14 @@ import type {
   KnowledgeDiscoverySummary,
 } from '../content/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding } from './cursor.ts';
+import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding, type SearchSortValue } from './cursor.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 
 export const KNOWLEDGE_DISCOVERY_PAGE_LIMIT = 20;
 export const KNOWLEDGE_DISCOVERY_STEP_LIMIT = 128;
-export const KNOWLEDGE_DISCOVERY_LIFETIME_MS = 15 * 60_000;
 
 export type KnowledgeAssociation = KnowledgeDiscoveryCandidate & Readonly<{ sequence: string }>;
-export type KnowledgeFrontier = Readonly<{ publishedAt: string; documentId: string; publicationId: string }>;
-export type KnowledgePreparation = Readonly<{
-  id: string;
-  revision: number;
-  subjectId: string;
-  limit: number;
-  through: string;
-  after: KnowledgeFrontier | null;
-  /** Retained identities are nominations, not retained Access decisions or public summaries. */
-  candidates: readonly KnowledgeAssociation[];
-  exhausted: boolean;
-  expiresAt: number;
-}>;
+export type KnowledgeFrontier = Pick<KnowledgeDiscoveryCandidate, 'publishedAt' | 'documentId' | 'publicationId'>;
 export type KnowledgeDiscoveryStore = Readonly<{
   /** Null means this index has not completed installation. Zero is a complete empty observation. */
   cut(subjectId: string, deadline?: number): Promise<string | null>;
@@ -34,9 +21,6 @@ export type KnowledgeDiscoveryStore = Readonly<{
     limit: number,
     deadline?: number,
   ): Promise<readonly KnowledgeAssociation[]>;
-  load(id: string, deadline?: number): Promise<KnowledgePreparation | null>;
-  save(record: KnowledgePreparation, previousRevision: number | null, deadline?: number): Promise<boolean>;
-  id(): string;
 }>;
 export type KnowledgeDiscoveryRequest = Readonly<{ limit?: number; cursor?: string }>;
 export type KnowledgeDiscoveryPage =
@@ -55,8 +39,56 @@ function restart(): never {
   throw new SearchOperationError('search_restart_required');
 }
 
-/** Fixed indexed membership; current Content disclosure is deliberately refreshed on every step.
- * One caller-driven step retains progress. No worker, timer, home scan or full body read is needed. */
+const cursorGeneration = 2;
+type KnowledgePosition = Readonly<{
+  through: string;
+  after: KnowledgeFrontier | null;
+  candidates: readonly KnowledgeDiscoveryCandidate[];
+}>;
+
+// The cut and last consumed key suffice for ready pages. A sparse step carries up to 19
+// immutable nominations. Ten tuples per key fit the Search profile's per-key and total bounds.
+function positionKeys(through: string, after: KnowledgeFrontier, candidates: readonly KnowledgeDiscoveryCandidate[]) {
+  const keys = [through, after.publishedAt, after.documentId, after.publicationId];
+  for (let i = 0; i < candidates.length; i += 10) {
+    const tuples = candidates.slice(i, i + 10).map((c) => [c.publishedAt, c.documentId, c.publicationId, c.revisionId]);
+    keys.push(JSON.stringify(tuples));
+  }
+  return keys;
+}
+
+function positionFromKeys(subjectId: string, limit: number, keys: readonly SearchSortValue[]): KnowledgePosition {
+  const [through, publishedAt, documentId, publicationId, ...groups] = keys;
+  if (
+    typeof through !== 'string' ||
+    !/^(0|[1-9]\d{0,18})$/.test(through) ||
+    typeof publishedAt !== 'string' ||
+    typeof documentId !== 'string' ||
+    typeof publicationId !== 'string' ||
+    groups.length > 2
+  )
+    invalidCursor();
+  const candidates: KnowledgeDiscoveryCandidate[] = [];
+  for (const group of groups) {
+    if (typeof group !== 'string') invalidCursor();
+    let tuples: unknown;
+    try {
+      tuples = JSON.parse(group);
+    } catch {
+      invalidCursor();
+    }
+    if (!Array.isArray(tuples) || tuples.length > 10 || candidates.length + tuples.length >= limit) invalidCursor();
+    for (const tuple of tuples) {
+      if (!Array.isArray(tuple) || tuple.length !== 4 || !tuple.every((v) => typeof v === 'string')) invalidCursor();
+      const [publishedAt, documentId, publicationId, revisionId] = tuple;
+      candidates.push({ subjectId, publishedAt, documentId, publicationId, revisionId });
+    }
+  }
+  return { through, after: { publishedAt, documentId, publicationId }, candidates };
+}
+
+/** A step never consumes its input cursor. Retrying a lost reply repeats only this window
+ * against the same index cut, with fresh Content authority even for a completed page. */
 export function createKnowledgeDiscovery(options: {
   store: KnowledgeDiscoveryStore;
   source?: KnowledgeDiscoverySource;
@@ -64,11 +96,6 @@ export function createKnowledgeDiscovery(options: {
   now: () => number;
 }) {
   const { store, source, tokens, now } = options;
-  const frontier = (candidate: KnowledgeDiscoveryCandidate): KnowledgeFrontier => ({
-    publishedAt: candidate.publishedAt,
-    documentId: candidate.documentId,
-    publicationId: candidate.publicationId,
-  });
   return async (
     subjectId: string,
     principal: 'anonymous' | `account:${string}`,
@@ -86,99 +113,58 @@ export function createKnowledgeDiscovery(options: {
       request: { subjectId, limit },
       principal,
     };
-    let record: KnowledgePreparation;
-    let previousRevision: number | null = null;
+    let position: KnowledgePosition;
     if (request.cursor) {
       const decoded = await decodeSearchCursor(tokens, binding, request.cursor, now());
-      if (
-        !decoded.ok ||
-        decoded.generation !== 1 ||
-        decoded.after.length !== 2 ||
-        typeof decoded.after[0] !== 'string' ||
-        typeof decoded.after[1] !== 'number'
-      )
+      if (!decoded.ok) {
+        if (decoded.reason === 'expired') restart();
         invalidCursor();
-      const retained = await store.load(decoded.after[0], context.deadline);
-      if (!retained || retained.expiresAt <= now() || retained.revision !== decoded.after[1]) restart();
-      // The confidential token authenticates all request/viewer operands; storage holds only its native locator.
-      record = retained;
-      previousRevision = retained.revision;
+      }
+      if (decoded.generation !== cursorGeneration) restart();
+      position = positionFromKeys(subjectId, limit, decoded.after);
     } else {
       const through = await store.cut(subjectId, context.deadline);
       if (through === null) return { state: 'unavailable' };
-      record = {
-        id: store.id(),
-        revision: 0,
-        subjectId,
-        limit,
-        through,
-        after: null,
-        candidates: [],
-        exhausted: false,
-        expiresAt: now() + KNOWLEDGE_DISCOVERY_LIFETIME_MS,
-      };
+      position = { through, after: null, candidates: [] };
     }
 
-    // Recheck earlier nominations instead of reusing a successful permission result.
-    const selected: KnowledgeAssociation[] = [];
-    for (const candidate of record.candidates) {
+    const selected: KnowledgeDiscoveryCandidate[] = [];
+    for (const candidate of position.candidates) {
       const current = await source.current(candidate, context);
       if (current.status === 'unavailable') return { state: 'unavailable' };
       if (current.value) selected.push(candidate);
     }
-    let after = record.after;
-    let exhausted = record.exhausted;
-    let examined = record.candidates.length;
-    if (selected.length < limit && !exhausted) {
-      const budget = KNOWLEDGE_DISCOVERY_STEP_LIMIT - examined;
-      // Fetch one lookahead without filtering on the cut. Filtering in SQL could scan unbounded
-      // post-cut inserts at old publication times. Every physical row instead spends this step's budget.
-      const rows = await store.page(subjectId, after, budget + 1, context.deadline);
-      const candidates = rows.slice(0, budget);
-      for (const candidate of candidates) {
-        after = frontier(candidate);
-        examined++;
-        if (BigInt(candidate.sequence) <= BigInt(record.through)) {
-          const current = await source.current(candidate, context);
-          if (current.status === 'unavailable') return { state: 'unavailable' };
-          if (current.value) selected.push(candidate);
-        }
-        if (selected.length === limit) break;
-      }
-      exhausted = examined - record.candidates.length === rows.length;
+    // Rechecking nominations spends candidate budget. Post-cut inserts at old timestamps
+    // also spend it: filtering on the cut in SQL could scan an unbounded suffix.
+    const budget = KNOWLEDGE_DISCOVERY_STEP_LIMIT - position.candidates.length;
+    const rows = await store.page(subjectId, position.after, budget + 1, context.deadline);
+    const through = BigInt(position.through);
+    let examined = 0;
+    for (const candidate of rows) {
+      if (examined === budget) break;
+      examined++;
+      if (BigInt(candidate.sequence) > through) continue;
+      const current = await source.current(candidate, context);
+      if (current.status === 'unavailable') return { state: 'unavailable' };
+      if (current.value) selected.push(candidate);
+      if (selected.length === limit) break;
     }
 
-    // Final exact-selection disclosure pass after preparation, with no cached summary or index title.
+    // Disclosure can change while the page is being assembled.
     const documents: KnowledgeDiscoverySummary[] = [];
-    const retained: KnowledgeAssociation[] = [];
     for (const candidate of selected) {
       const current = await source.current(candidate, context);
       if (current.status === 'unavailable') return { state: 'unavailable' };
-      if (current.value) {
-        documents.push(current.value);
-        retained.push(candidate);
-      }
+      if (current.value) documents.push(current.value);
     }
     const finalSubject = await source.subject(subjectId, context);
     if (finalSubject === 'unavailable') return { state: 'unavailable' };
     if (finalSubject !== 'available') restart();
-    const ready = documents.length === limit || exhausted;
-    if (ready && exhausted) return { state: 'ready', documents, next: null };
+    if (examined === rows.length) return { state: 'ready', documents, next: null };
 
-    const nextRecord: KnowledgePreparation = {
-      ...record,
-      revision: record.revision + 1,
-      after,
-      exhausted,
-      candidates: ready ? [] : retained,
-    };
-    if (!(await store.save(nextRecord, previousRevision, context.deadline))) restart();
-    const next = await encodeSearchCursor(
-      tokens,
-      binding,
-      { generation: 1, after: [nextRecord.id, nextRecord.revision] },
-      now(),
-    );
+    const ready = documents.length === limit;
+    const after = positionKeys(position.through, rows[examined - 1]!, ready ? [] : documents);
+    const next = await encodeSearchCursor(tokens, binding, { generation: cursorGeneration, after }, now());
     return ready ? { state: 'ready', documents, next } : { state: 'preparing', next };
   };
 }
