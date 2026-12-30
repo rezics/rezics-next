@@ -30,7 +30,7 @@ export function knowledgeDiscoveryRoutes<App>(
     now: () => number;
   },
 ) {
-  const store = createKnowledgeDiscoveryStore(options.pool, options.now);
+  const store = createKnowledgeDiscoveryStore(options.pool);
   const routed = (app as SearchRouteTransport).get(
     '/v1/subjects/:id/knowledgeDocuments',
     {
@@ -49,8 +49,8 @@ export function knowledgeDiscoveryRoutes<App>(
       detail: {
         operationId: 'knowledge_document.discover',
         description:
-          'Current public Knowledge selections for one original Subject, in publication order. Follow 202 continuations until a useful page or exhaustion. No total is exposed.',
-        'x-exposure': 'gate:search',
+          'List current public Knowledge publications on one publicly readable Subject in publication order. Continue with next, including on 202. Retry a lost response with the same cursor. Restart on 409. No total is exposed.',
+        'x-exposure': 'public',
         'x-action': 'subject:read',
         security: [{ bearerAuth: [] }, {}],
       },

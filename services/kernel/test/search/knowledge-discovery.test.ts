@@ -1,14 +1,11 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { newId } from '../../src/route/route.ts';
 import type { KnowledgeDiscoverySource, KnowledgeDiscoverySummary } from '../../src/content/index.ts';
 import {
   createKnowledgeDiscovery,
-  KNOWLEDGE_DISCOVERY_LIFETIME_MS,
   type KnowledgeAssociation,
   type KnowledgeDiscoveryPage,
   type KnowledgeDiscoveryStore,
-  type KnowledgePreparation,
 } from '../../src/search/knowledge-discovery.ts';
 
 const ring = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(37)]]) };
@@ -20,7 +17,7 @@ function association(index: number): KnowledgeAssociation {
     documentId: newId(32),
     publicationId: newId(32),
     revisionId: newId(32),
-    publishedAt: new Date(Date.UTC(2026, 10, 13, 0, 0, 0) - index * 1000).toISOString(),
+    publishedAt: new Date(Date.UTC(2026, 10, 13, 0, 0, 0) - index * 1000).toISOString().replace('Z', '123Z'),
     sequence: String(index + 1),
   };
 }
@@ -34,7 +31,6 @@ function setup(count: number, visible: (index: number) => boolean = () => true) 
         { ...row, title: `Published ${row.sequence}`, language: 'en', licence: 'MIT', sha256: 'a'.repeat(64) },
       ]),
   );
-  const preparations = new Map<string, KnowledgePreparation>();
   const reads: number[] = [];
   let time = Date.UTC(2026, 10, 13);
   let available = true;
@@ -42,18 +38,18 @@ function setup(count: number, visible: (index: number) => boolean = () => true) 
   let unavailableId: string | undefined;
   let cut: string | null = String(count);
   const store: KnowledgeDiscoveryStore = {
-    id: randomUUID,
     cut: async () => cut,
     async page(_subject, after, limit) {
       reads.push(limit);
-      const start = after ? rows.findIndex((row) => row.publicationId === after.publicationId) + 1 : 0;
+      const start = after
+        ? rows.findIndex(
+            (row) =>
+              row.publishedAt === after.publishedAt &&
+              row.documentId === after.documentId &&
+              row.publicationId === after.publicationId,
+          ) + 1
+        : 0;
       return rows.slice(start, start + limit);
-    },
-    load: async (id) => preparations.get(id) ?? null,
-    async save(record, revision) {
-      if (revision !== null && preparations.get(record.id)?.revision !== revision) return false;
-      preparations.set(record.id, structuredClone(record));
-      return true;
     },
   };
   const source: KnowledgeDiscoverySource = {
@@ -62,7 +58,14 @@ function setup(count: number, visible: (index: number) => boolean = () => true) 
     async current(candidate) {
       if (candidate.publicationId === unavailableId) return { status: 'unavailable' };
       const row = summaries.get(candidate.publicationId);
-      if (!row) return { status: 'ready', value: null };
+      if (
+        !row ||
+        row.subjectId !== candidate.subjectId ||
+        row.documentId !== candidate.documentId ||
+        row.revisionId !== candidate.revisionId ||
+        row.publishedAt !== candidate.publishedAt
+      )
+        return { status: 'ready', value: null };
       const { sequence: _sequence, ...value } = row;
       return { status: 'ready', value };
     },
@@ -71,7 +74,6 @@ function setup(count: number, visible: (index: number) => boolean = () => true) 
   return {
     rows,
     summaries,
-    preparations,
     reads,
     source,
     store,
@@ -107,7 +109,6 @@ test('sparse fixed-cut progress fills a useful page, rechecks settled nomination
   const first = await f.discover(subjectId, 'anonymous', {}, context);
   expect(first.state).toBe('preparing');
   expect(first).not.toHaveProperty('documents');
-  expect([...f.preparations.values()][0]!.candidates).toHaveLength(6);
   f.summaries.delete(f.rows[0]!.publicationId); // withdraw while indexing is paused
   f.summaries.delete(f.rows[1]!.publicationId); // replaced old selection stays indexed
   const late = { ...association(140), sequence: '181' };
@@ -179,7 +180,6 @@ test('empty and fully stale observations exhaust, while missing index/source evi
   const f = setup(2);
   f.unavailable(f.rows[0]!.publicationId);
   expect(await f.discover(subjectId, 'anonymous', {}, context)).toEqual({ state: 'unavailable' });
-  expect(f.preparations.size).toBe(0);
   f.unavailable();
   f.setAvailable(false);
   expect(await f.discover(subjectId, 'anonymous', {}, context)).toEqual({ state: 'unavailable' });
@@ -187,7 +187,55 @@ test('empty and fully stale observations exhaust, while missing index/source evi
   expect(await missing(subjectId, 'anonymous', {}, context)).toEqual({ state: 'unavailable' });
 });
 
-test('continuations bind the viewer, Subject and page size, expire, and reject consumed revisions', async () => {
+test('257 complete and abandoned dense visits each resume at the last disclosed key without server slots', async () => {
+  const f = setup(21);
+  const firstTwenty = f.rows.slice(0, 20).map((row) => row.publicationId);
+  let abandoned = '';
+  for (let visit = 0; visit <= 256; visit++) {
+    abandoned = next(await f.discover(subjectId, 'anonymous', {}, context));
+    const first = await f.discover(subjectId, 'anonymous', {}, context);
+    expect(documents(first).map((row) => row.publicationId)).toEqual(firstTwenty);
+    const last = await f.discover(subjectId, 'anonymous', { cursor: next(first) }, context);
+    expect(last).toMatchObject({
+      state: 'ready',
+      documents: [{ publicationId: f.rows[20]!.publicationId }],
+      next: null,
+    });
+  }
+  f.summaries.delete(f.rows[20]!.publicationId);
+  expect(await f.discover(subjectId, 'anonymous', { cursor: abandoned }, context)).toEqual({
+    state: 'ready',
+    documents: [],
+    next: null,
+  });
+});
+
+test('the largest sparse page survives a lost reply and a visit longer than one cursor lifetime', async () => {
+  const f = setup(350, (index) => index < 19 || index === 349);
+  f.setCut('9223372036854775807');
+  const viewer = `account:${newId(16)}` as const;
+  const first = await f.discover(subjectId, viewer, {}, context);
+  expect(first.state).toBe('preparing');
+  const cursor = next(first);
+  expect(cursor.length).toBeLessThanOrEqual(4864);
+  f.advance(8 * 60_000);
+  const lost = await f.discover(subjectId, viewer, { cursor }, context);
+  expect(lost.state).toBe('preparing');
+  const recovered = await f.discover(subjectId, viewer, { cursor }, context);
+  f.advance(8 * 60_000);
+  const resumed = await f.discover(subjectId, viewer, { cursor: next(recovered) }, context);
+  expect(resumed.state).toBe('preparing');
+  const finalRequest = { cursor: next(resumed) };
+  const final = await f.discover(subjectId, viewer, finalRequest, context);
+  expect(documents(final).map((row) => row.publicationId)).toEqual([...f.summaries.keys()]);
+  expect(f.reads).toEqual([129, 110, 110, 110, 110]);
+  f.summaries.delete(f.rows[1]!.publicationId);
+  const replay = await f.discover(subjectId, viewer, finalRequest, context);
+  expect(documents(replay).map((row) => row.publicationId)).toEqual([...f.summaries.keys()]);
+  expect(replay).toMatchObject({ next: null });
+});
+
+test('continuations bind the viewer, Subject and page size and restart on expiry or lost disclosure', async () => {
   const f = setup(300, () => false);
   const first = await f.discover(subjectId, 'anonymous', {}, context);
   const cursor = next(first);
@@ -201,13 +249,9 @@ test('continuations bind the viewer, Subject and page size, expire, and reject c
   ] as const) {
     await expect(f.discover(subject, principal, request, context)).rejects.toMatchObject({ code: 'invalid_request' });
   }
-  await f.discover(subjectId, 'anonymous', { cursor }, context);
+  f.advance(15 * 60_000 + 1);
   await expect(f.discover(subjectId, 'anonymous', { cursor }, context)).rejects.toMatchObject({
     code: 'search_restart_required',
-  });
-  f.advance(KNOWLEDGE_DISCOVERY_LIFETIME_MS + 1);
-  await expect(f.discover(subjectId, 'anonymous', { cursor }, context)).rejects.toMatchObject({
-    code: 'invalid_request',
   });
   const revoked = setup(140, () => false);
   const preparation = await revoked.discover(subjectId, 'anonymous', {}, context);

@@ -2,7 +2,7 @@
 
 [Kernel Search](../README.md)
 
-The gated Subject route lists current public Knowledge selections. Full-text indexing requires a separate rights check and producer. The consumer alone exposes no search field.
+The public Subject route lists current Knowledge publications. Full-text indexing requires a separate rights check and producer. The consumer alone exposes no search field.
 
 ## Search within selected About posts
 
@@ -44,11 +44,10 @@ A changed source can require a restart. No result count is inferred from this tr
 ## Current public Knowledge by Subject
 
 `GET /v1/subjects/:id/knowledgeDocuments` (`knowledge_document.discover`) lists only the original
-Subject's deliberate current public Knowledge selections. It uses `gate:search`, ordinary Subject admission and
-anonymous Content publication/Subject checks even when the caller owns the notebook. It does not open general
-Search exposure or add a mixed-index kind, text query, count or document-transfer operation.
-
-Search's route composer owns the app transport type; Knowledge discovery reuses its lazy 4,864-character token schema while request cursors stay nonnullable and terminal `next` stays nullable.
+Subject's current public Knowledge publications. This fixed list uses public exposure and ordinary
+`subject:read` admission on the requested Subject. Content independently requires anonymous disclosure of
+the original Subject and each selection even for a notebook owner. The handler accepts only a limit and a
+cursor. General Search, About text and advanced filters retain their own gates.
 
 Search owns an append-only index of public selection identities, ordered by immutable publication time descending,
 then document and publication UUID ascending. The installation migration seeds already selected publications;
@@ -65,13 +64,22 @@ Post-cut inserts also spend candidate budget and are discarded in the applicatio
 examining an unbounded population. Only originally observed identities can be returned. Under finite quiescent input,
 retained steps advance to a full requested page (at most 20) or proved index exhaustion.
 
-A sparse step returns `202 {state: 'preparing', next}` without a short successful page. The encrypted existing Search
-cursor binds method/path, original Subject, limit and current viewer; it carries only a preparation locator and
-revision. PostgreSQL retains the fixed cut, last examined key and at most 19 nominations. Nominations are reread
-on every continuation and again at final disclosure; no summary, private ancestry, body or Access decision is stored.
-Concurrent use of an old preparation revision restarts with `409 search_restart_required`. A ready page has
-`state: 'ready'`, `documents` and `next`; it has no total. Missing producers or incomplete installation are readiness,
-never successful empty results. Responses use `private, no-store`.
+A ready page has `state: 'ready'`, `documents` and `next`, with no total. A sparse step returns
+`202 {state: 'preparing', next}`. Missing producers or incomplete installation give a readiness error.
+Responses use `private, no-store`.
+
+The encrypted [Search cursor](../knowledge-discovery.ts) binds method, path, original Subject, limit and
+viewer. Every continuation preserves the cut and last examined timestamp at database precision plus both
+UUIDs. Only a sparse step carries up to 19 nominations, in groups of up to ten timestamp, document,
+publication and revision tuples. They fit the existing 4,864-character profile. No title, body, private
+ancestry, reader ID or Access decision enters the position. Content checks every nomination again on
+continuation and at final disclosure.
+
+Each successful continuation issues a fresh 15-minute cursor if more work remains. Retry a lost response
+with the same input, including the request for a final page. A replay can lose withdrawn entries.
+Expired cursors require a fresh visit (`409 search_restart_required`). Tampering or changing the viewer,
+Subject or limit fails validation. A completed or abandoned visit holds no database slot. With 21 results
+and a page size of 20, the 257th visitor incurs the same two indexed windows as the first.
 
 Each continuation examines at most 128 candidate identities including retained nominations. Content probes one
 full routed current-publication/revision key per candidate, checks at most 65 anonymous Subject identities through
@@ -81,11 +89,9 @@ selection identities/time; it never reads canonical body bytes, private notebook
 The native direct reader remains the lifecycle authority; later lifecycle states must be admitted in that common
 Content authority before they can be supported here.
 
-Derived preparation expires 15 minutes after initial capture, with no sliding extension; at most 256 live chains
-per Subject are admitted under the counter lock. New retained chains reclaim at most 100 expired records through
-the expiry index. No timer or new worker is installed. Index rows retain only once-public selection identities/time;
-withdrawn/replaced rows can remain stale nominations, never public metadata or retained public bodies. Preparation
-contains only these public identities and no account locator, reader state or reusable permission result.
+For a stable index the visit advances past every examined row, with at most 19 rechecks and one
+lookahead per step. A fully stale prefix costs linear candidate work across steps. The publication index
+can retain withdrawn identities and timestamps, with no visit table, cleanup job or per-reader writes.
 
 The focused cases pin useful sparse progress, empty exhaustion, fixed-cut ordering, late additions,
 replacement/withdrawal during preparation and final disclosure, unavailable producers, confidential viewer/query

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Effect } from '../events/effects.ts';
 import type { KnowledgeDiscoverySelection, KnowledgeDiscoverySource } from '../content/index.ts';
@@ -6,7 +5,7 @@ import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
-import type { KnowledgeAssociation, KnowledgeDiscoveryStore, KnowledgePreparation } from './knowledge-discovery.ts';
+import type { KnowledgeAssociation, KnowledgeDiscoveryStore } from './knowledge-discovery.ts';
 import ensureSubjects from './knowledge-discovery-subjects.sql';
 import receivePublication from './knowledge-discovery-receive.sql';
 
@@ -80,9 +79,8 @@ function withKnowledgeTransaction<T>(
 }
 
 /** No index payload carries private metadata or disclosure authority. */
-export function createKnowledgeDiscoveryStore(pool: Pool, now: () => number): KnowledgeDiscoveryStore {
+export function createKnowledgeDiscoveryStore(pool: Pool): KnowledgeDiscoveryStore {
   return {
-    id: randomUUID,
     async cut(subjectId, deadline = deadlineFor(NATIVE_TURN_MS)) {
       return withKnowledgeConnection(pool, deadline, async (client) => {
         const installed = await client.query(
@@ -146,57 +144,6 @@ export function createKnowledgeDiscoveryStore(pool: Pool, now: () => number): Kn
           publishedAt: row.published_at,
           sequence: row.sequence,
         }));
-      });
-    },
-    async load(id, deadline = deadlineFor(NATIVE_TURN_MS)) {
-      return withKnowledgeConnection(pool, deadline, async (client) => {
-        const result = await client.query<{ revision: number; state: KnowledgePreparation }>(
-          'SELECT revision,state FROM search.knowledge_discovery_preparation WHERE id=$1 AND expires_at>$2',
-          [id, now()],
-        );
-        const row = result.rows[0];
-        return row ? { ...row.state, revision: row.revision } : null;
-      });
-    },
-    async save(record, previousRevision, deadline = deadlineFor(NATIVE_TURN_MS)) {
-      if (previousRevision !== null) {
-        return withKnowledgeConnection(pool, deadline, async (client) => {
-          const result = await client.query(
-            `UPDATE search.knowledge_discovery_preparation SET revision=$3,state=$4::jsonb
-           WHERE id=$1 AND revision=$2 AND expires_at>$5`,
-            [record.id, previousRevision, record.revision, JSON.stringify(record), now()],
-          );
-          return result.rowCount === 1;
-        });
-      }
-      return withKnowledgeTransaction(pool, deadline, async (client) => {
-        // Cleanup spends at most 100 expired rows on existing request infrastructure, no new watcher.
-        await client.query(
-          `DELETE FROM search.knowledge_discovery_preparation WHERE id IN
-            (SELECT id FROM search.knowledge_discovery_preparation WHERE expires_at<=$1 ORDER BY expires_at,id LIMIT 100)`,
-          [now()],
-        );
-        // The subject counter serializes installation, quota admission and new observation cuts.
-        await client.query(
-          `INSERT INTO search.knowledge_discovery_subject(subject_id,sequence) VALUES ($1,0)
-            ON CONFLICT DO NOTHING`,
-          [record.subjectId],
-        );
-        await client.query('SELECT sequence FROM search.knowledge_discovery_subject WHERE subject_id=$1 FOR UPDATE', [
-          record.subjectId,
-        ]);
-        const quota = await client.query(
-          `SELECT id FROM search.knowledge_discovery_preparation
-            WHERE subject_id=$1 AND expires_at>$2 LIMIT 256`,
-          [record.subjectId, now()],
-        );
-        if (quota.rows.length === 256) throw new SearchOperationError('index_not_ready');
-        const saved = await client.query(
-          `INSERT INTO search.knowledge_discovery_preparation
-            (id,subject_id,revision,state,expires_at) VALUES ($1,$2,$3,$4::jsonb,$5) ON CONFLICT DO NOTHING`,
-          [record.id, record.subjectId, record.revision, JSON.stringify(record), record.expiresAt],
-        );
-        return saved.rowCount === 1;
       });
     },
   };

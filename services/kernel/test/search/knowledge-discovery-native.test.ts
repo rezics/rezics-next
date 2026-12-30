@@ -57,7 +57,7 @@ async function selectionEvent(documentId: string): Promise<CloudEvent> {
   };
 }
 
-test('mounted Subject discovery keeps the Search gate, resolves only current exact public metadata and fences paused-index withdrawal', async () => {
+test('a public Subject lists only current Knowledge with Search closed, even during paused-index withdrawal', async () => {
   const { subject } = await f.command('/v1/subjects', {
     type: 'skos:Concept',
     labels: { en: 'Public Knowledge discovery' },
@@ -101,7 +101,7 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
   const effect = knowledgeDiscoveryEffect({ pool: f.pool, source: () => source, deadlineNow: Date.now });
   await effect.run(oldEvent);
   await effect.run(oldEvent); // exact native redelivery is idempotent
-  const store = createKnowledgeDiscoveryStore(f.pool, Date.now);
+  const store = createKnowledgeDiscoveryStore(f.pool);
   expect(await store.cut(subject.id)).toBe('1');
   expect(await store.cut(shared.id)).toBe('1');
 
@@ -116,9 +116,8 @@ test('mounted Subject discovery keeps the Search gate, resolves only current exa
     200,
   );
   const path = `/v1/subjects/${subject.id}/knowledgeDocuments`;
-  await operator('/v1/platform/exposure/search:close');
-  expect((await f.call('GET', path, undefined, { anonymous: true })).status).toBe(403);
-  await operator('/v1/platform/exposure/search:open');
+  expect((await f.call('GET', '/v1/trendingSearches?language=en', undefined, { anonymous: true })).status).toBe(403);
+  expect((await f.call('POST', '/v1/subjects:search', { text: 'Knowledge' }, { anonymous: true })).status).toBe(403);
   const listed = await f.call('GET', path, undefined, { anonymous: true });
   expect(listed.status, JSON.stringify(listed.value)).toBe(200);
   const response = await f.system.kernel.handle(new Request(`https://content.test${path}`));
@@ -230,6 +229,8 @@ test('a selected revision referencing a now-hidden Subject is omitted even for i
     await selectionEvent(selected.documentId),
   );
   await operator(`/v1/subjects/${reference.id}:hide`, { reason: 'Knowledge reference admission' });
+  const hidden = await f.call('GET', `/v1/subjects/${reference.id}/knowledgeDocuments`, undefined, { anonymous: true });
+  expect(hidden.status).toBe(404);
   expect(await current(subject.id)).toEqual({ status: 'ready', value: null });
   expect(await current(reference.id)).toEqual({ status: 'ready', value: null });
   const path = `/v1/subjects/${subject.id}/knowledgeDocuments`;
