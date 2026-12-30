@@ -5,6 +5,7 @@ import {
   readAccountDiscoverySummaries,
   readAccountDiscoveryWitness,
 } from '../access/account-discovery-source.ts';
+import { redriveAccountDiscovery } from '../access/adapters/index.ts';
 import { deadlineClient } from '../access/authenticate.ts';
 import { readErasureStatus, recordLateErasureItem, resolveLateErasureItem } from '../access/erasure.ts';
 import { REALM_DISCOVERY_NATIVE_EVENTS, realmDiscoveryInvalidation } from '../community/realm-discovery.ts';
@@ -94,35 +95,24 @@ import { openPublishedBookCards, prepareBookCardMembership } from '../semantic/s
 import { bindSearchNativeCapabilities, type SearchNativePorts } from '../search/composition.ts';
 import type { Access } from '../request/access.ts';
 import type { SearchNativeAccessInput } from '../search/work.ts';
+import { composedAccessApplication } from './access.ts';
+import { createNativeKernelAccess } from './kernel-access.ts';
 
-/** Build the complete native Access without compiling an HTTP request host. */
-export function composeSearchNativeAccess(input: SearchNativeAccessInput): Access {
-  let access: Access | undefined;
-  // HTTP executors also import this module. Only the standalone authority host needs every route owner.
-  const { createKernelActionCatalogue } = require('../http/kernel.ts') as typeof import('../http/kernel.ts');
-  createKernelActionCatalogue({
-    pool: input.pool,
-    routeKey: input.routeKey,
-    workClient: input.workClient,
-    tokens: input.defaults.tokens,
-    receiptKeys: input.defaults.receiptKeys,
-    writeRate: input.defaults.writeRate,
-    rateAttribution: input.defaults.rateAttribution,
-    clock: input.defaults.clock,
-    deadlineNow: input.defaults.deadlineNow,
-    access: input.defaults.access,
-    subjectReading: input.defaults.subjectReading,
-    ...(input.defaults.auth === undefined ? {} : { auth: input.defaults.auth }),
-    onAccessReady(nativeAccess) {
-      access = nativeAccess;
-    },
+// Search needs the root Access. Only Content reads below add the Realm association proof.
+export function composeSearchNativeAccess({ pool, defaults }: SearchNativeAccessInput): Access {
+  return createNativeKernelAccess({
+    pool,
+    tokens: defaults.tokens,
+    receiptKeys: defaults.receiptKeys,
+    clock: defaults.clock,
+    deadlineNow: defaults.deadlineNow,
+    access: defaults.access,
   });
-  if (!access) throw new Error('Kernel composition did not supply Search Access');
-  return access;
 }
 
 /** Bind existing native producers to Search's consumer-owned ports. */
 export function composeSearchNativePorts(): SearchNativePorts {
+  composedAccessApplication();
   const port: SearchNativePorts = Object.freeze({
     PublicFilterSourceDefinitionError,
     REVIEW_DISCOVERY_PAGE_LIMIT,
@@ -200,6 +190,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     readSubjectSummaries,
     recordIdentityEpochNativeCommit,
     recordLateErasureItem,
+    redriveAccountDiscovery,
     refreshReviewDiscoveryChanges,
     relationSource,
     resolveLateErasureItem,

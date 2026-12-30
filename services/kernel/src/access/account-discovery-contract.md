@@ -43,8 +43,10 @@ tombstones remain a separate contract; discovery never obtains membership from `
 
 ## Read and hydrate
 
-Use the [discovery interfaces](../search/discovery-api.ts) and
-[Account source](account-discovery-source.ts). Each key includes an owner, kind, route and ID.
+Access owns the [Account source and summary contract](contract/discovery.ts),
+[native reads](account-discovery-source.ts) and [context checks](account-context-native.ts).
+The [Search discovery interface](../search/discovery-api.ts) uses these same types and limits.
+Each key includes an owner, kind, route and ID.
 The [index writer](../search/account-discovery.ts) reads native bindings. A change to a public
 Account or a handle claim can invalidate a previously selected hit.
 

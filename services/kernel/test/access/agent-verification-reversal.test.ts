@@ -3222,8 +3222,8 @@ test('default native identity cleanup refuses incomplete copies then minimizes t
 
 test('identity History reuses the original Source frame without replenishing it and rejects foreign or ended frames before dispatch', async () => {
   const source = await import('../../src/semantic/identity-source-consumer-maintenance.ts');
-  const { createNativeAccessPorts } = await import('../../src/access/adapters/native.ts');
-  const { identity } = createNativeAccessPorts(async () => undefined);
+  const { composeAccessApplication } = await import('../../src/composition/access.ts');
+  const { identity } = composeAccessApplication().ports;
   const { withAgentIdentityHistoryUnit, currentAgentIdentityHistoryUnit } =
     await import('../../src/history/adapters/agent-identity-retirement.ts');
   const { reserveIdentityHistoryWork, nativeWork } =

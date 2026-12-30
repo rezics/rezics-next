@@ -43,6 +43,7 @@ export let readAccountDiscoveryBindings: SearchNativePorts['readAccountDiscovery
 export let readAccountDiscoveryRepairObservation: SearchNativePorts['readAccountDiscoveryRepairObservation'];
 export let readAccountDiscoverySummaries: SearchNativePorts['readAccountDiscoverySummaries'];
 export let readAccountDiscoveryWitness: SearchNativePorts['readAccountDiscoveryWitness'];
+export let redriveAccountDiscovery: SearchNativePorts['redriveAccountDiscovery'];
 export let readCollectionKindWorkDefinition: SearchNativePorts['readCollectionKindWorkDefinition'];
 export let readCollectionPublicationWorkDefinition: SearchNativePorts['readCollectionPublicationWorkDefinition'];
 export let readErasureStatus: SearchNativePorts['readErasureStatus'];
@@ -125,6 +126,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   readAccountDiscoveryRepairObservation = port.readAccountDiscoveryRepairObservation;
   readAccountDiscoverySummaries = port.readAccountDiscoverySummaries;
   readAccountDiscoveryWitness = port.readAccountDiscoveryWitness;
+  redriveAccountDiscovery = port.redriveAccountDiscovery;
   readCollectionKindWorkDefinition = port.readCollectionKindWorkDefinition;
   readCollectionPublicationWorkDefinition = port.readCollectionPublicationWorkDefinition;
   readErasureStatus = port.readErasureStatus;

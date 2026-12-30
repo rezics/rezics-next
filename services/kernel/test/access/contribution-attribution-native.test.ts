@@ -5,20 +5,15 @@ import {
   readContributionAttributions,
   type ContributionAttribution,
 } from '../../src/access/public-identity.ts';
-import { createAccessApplication } from '../../src/access/application/index.ts';
-import { bindAccessApplication, unbindAccessApplication } from '../../src/access/adapters/bind.ts';
-import { createNativeAccessPorts } from '../../src/access/adapters/native.ts';
+import { composeAccessApplication } from '../../src/composition/access.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
 beforeAll(() => {
-  bindAccessApplication(createAccessApplication(createNativeAccessPorts(async () => undefined)));
+  composeAccessApplication();
 });
-afterAll(() => {
-  unbindAccessApplication();
-  return pool.end();
-});
+afterAll(() => pool.end());
 
 test('bounded owner reads keep live, deleted, pending and missing identities distinct through retained agent resolution', async () => {
   const client = await pool.connect();

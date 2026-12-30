@@ -3,15 +3,14 @@ import { createHash } from 'node:crypto';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
-import { withReadTransaction } from '../semantic/read.ts';
-import { publicFilterCreationConsumer } from '../semantic/public-filter-creation-consumer.ts';
+import { withReadTransaction } from './read-snapshot.ts';
+import { accountDiscoverySemantic } from './adapters/bind.ts';
 import {
   AccessUnavailableError,
   CommandUnavailableError,
   requireAccessDeadline,
   throwAccessUnavailable,
 } from './unavailable.ts';
-export { publicFilterCreationConsumer } from '../semantic/public-filter-creation-consumer.ts';
 
 export type AccountDiscoveryReductionHead = Readonly<{
   partition: number;
@@ -162,7 +161,7 @@ export async function enrollAccountDiscoveryHome(
   if (!Number.isInteger(input.keyLimit) || input.keyLimit < 1 || input.keyLimit > 450)
     throw new RangeError('Enrollment requires a funded compiler-key page');
   const compiler = enrollmentKeys(input.keys);
-  const creationConsumer = publicFilterCreationConsumer(input.bootstrap);
+  const creationConsumer = accountDiscoverySemantic().publicFilterCreationConsumer(input.bootstrap);
   const deadline = context.deadline;
   const { withBoundedCommandConnection } = await import('../database/pool.ts');
   return withRequestDeadline(deadline, () =>
@@ -489,7 +488,7 @@ export async function enrollNewAccountDiscoveryHomes(
     partitions.length * (15 + 2 * keys.length) > 1000
   )
     throw new RangeError('Enrollment requires funded complete compiler-key pages');
-  const creationConsumer = publicFilterCreationConsumer(input.bootstrap);
+  const creationConsumer = accountDiscoverySemantic().publicFilterCreationConsumer(input.bootstrap);
   const deadline = context.deadline;
   const { withBoundedCommandConnection } = await import('../database/pool.ts');
   return withRequestDeadline(deadline, () =>

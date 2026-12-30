@@ -6,7 +6,6 @@ import {
   videoPartName,
   type VideoSubmission,
 } from '@rezics/definitions/video';
-import { createOperationCatalogue } from '@rezics/operations';
 import { Value } from 'typebox/value';
 import { checkPlan } from '../../src/content/video/rules.ts';
 import { videoSchemas } from '../../src/content/video/schemas.ts';
@@ -26,7 +25,7 @@ test('guests can discover resolution while private reads and each type of playba
   try {
     const kernel = createKernel({ pool, routeKey: new Uint8Array(32), receiptKeys: testReceiptKeys() });
     const routes = kernel.routes.filter(({ path }) => path.startsWith('/v1/videos/'));
-    const catalogue = mountedOperations(kernel, routes, createOperationCatalogue([]));
+    const catalogue = mountedOperations(routes, { app: kernel });
     expect(
       catalogue
         .all()

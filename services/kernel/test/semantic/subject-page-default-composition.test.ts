@@ -252,19 +252,11 @@ test('default worker registers semantic publication and Relay once and shuts dow
     import { DBOS } from '@dbos-inc/dbos-sdk';
     import * as publication from './src/semantic/subject-page-publication.ts';
     import * as relay from './src/semantic/subject-page-publication-relay.ts';
-    import { createDiscoveryProducerEntry } from './src/composition/discovery.ts';
-    import { createKernelRuntimeDefaults } from './src/composition/runtime-defaults.ts';
-    import { createKernelWorkModules } from './src/composition/work-modules.ts';
-    import { composeSemanticIdentityParticipants } from './src/composition/semantic.ts';
-    const KERNEL_WORK_MODULES = createKernelWorkModules(
-      createDiscoveryProducerEntry,
-      createKernelRuntimeDefaults,
-      composeSemanticIdentityParticipants,
-    );
+    import * as cards from './src/semantic/book-card-publication-work.ts';
+    import { accessRoot } from './src/access/derived-access.ts';
     import { startWorker, readWorkerConfig } from './src/worker.ts';
     import pg from 'pg';
-    const modules = KERNEL_WORK_MODULES.filter(m => m.name === 'semantic');
-    assert.equal(modules.length, 1, 'one existing semantic WorkModule owns publication');
+    const registeredCards = spyOn(cards, 'registerBookCardPublicationWork');
     const runtimes = [], relays = [], starts = [], stops = [];
     const actualPublication = publication.createSubjectPagePublication;
     const actualRelay = relay.createSubjectPagePublicationRelay;
@@ -275,15 +267,22 @@ test('default worker registers semantic publication and Relay once and shuts dow
       const runtime = actualRelay(input); relays.push({ input, runtime }); return runtime;
     });
     let registrations = 0, launches = 0, shutdowns = 0;
-    const register = modules[0].register;
-    modules[0].register = async function(context) {
-      registrations++;
-      await register.call(this, { ...context, addService(start) {
-        context.addService(async () => {
-          const service = await start(); starts.push(service);
-          return { async stop() { await service.stop(); stops.push(service); } };
-        });
-      }});
+    let publicationAccess;
+    const decorate = modules => {
+      assert.equal(modules.filter(m => m.name === 'semantic').length, 1);
+      return modules.map(module => module.name !== 'semantic' ? module : {
+        ...module,
+        async register(context) {
+          registrations++;
+          await module.register({ ...context, addService(start, options) {
+            context.addService(async () => {
+              const service = await start(); starts.push(service);
+              return { ...service, async stop(...args) { await service.stop(...args); stops.push(service); } };
+            }, options);
+          }});
+          publicationAccess = accessRoot(context.getAuthorization().access);
+        },
+      });
     };
     const launch = DBOS.launch.bind(DBOS), shutdown = DBOS.shutdown.bind(DBOS);
     spyOn(DBOS, 'launch').mockImplementation(async (...args) => { launches++; return launch(...args); });
@@ -292,18 +291,19 @@ test('default worker registers semantic publication and Relay once and shuts dow
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
     let worker;
     try {
-      worker = await startWorker({ ...readWorkerConfig(process.env), clock });
+      worker = await startWorker({ ...readWorkerConfig(process.env), clock }, decorate);
       assert.equal(registrations, 1);
       assert.equal(launches, 1);
       assert.equal(runtimes.length, 1);
       assert.equal(relays.length, 1);
       const input = runtimes[0].input, foreign = relays[0].input;
       assert.equal(input.pool, foreign.pool);
-      assert.equal(input.access, foreign.access);
+      assert.equal(input.access, publicationAccess);
+      assert.equal(registeredCards.mock.calls[0][1].access, publicationAccess);
+      assert.ok(foreign.destinations);
       assert.equal(input.clock, clock);
       assert.equal(foreign.clock, clock);
       assert.deepEqual([...input.routeKey], [...Buffer.from(process.env.KERNEL_ROUTE_KEY, 'base64url')]);
-      assert.deepEqual([...foreign.routeKey], [...input.routeKey]);
       assert.ok(starts.length > 0, 'production semantic services actually start');
       const subject = JSON.parse(process.env.PUBLICATION_SUBJECT);
       const deadline = Date.now() + 120000;
@@ -325,13 +325,6 @@ test('default worker registers semantic publication and Relay once and shuts dow
       console.log('publication-default-composition-ok');
     } finally { await worker?.stop(); await pool.end(); }
   `;
-  // Resolve missing factories after genuine native setup, as behavior assertions, before spawning the default worker.
-  const path = '../../src/semantic/subject-page-publication.ts';
-  const module = await import(path).catch(() => ({}));
-  expect(typeof (module as any).createSubjectPagePublication).toBe('function');
-  const relayPath = '../../src/semantic/subject-page-publication-relay.ts';
-  const relay = await import(relayPath).catch(() => ({}));
-  expect(typeof (relay as any).createSubjectPagePublicationRelay).toBe('function');
   const child = Bun.spawn([process.execPath, '-e', program], {
     cwd: `${import.meta.dir}/../..`,
     env: {

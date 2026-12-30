@@ -31,6 +31,7 @@ import {
 import { createCommunityDeclaration, type CommunityDeclaration } from '../community/declaration.ts';
 import { readFollowableRealmCategory, readFollowingRealmTargets } from '../community/following-realm-targets.ts';
 import { accessRoutes } from '../access/routes.ts';
+import { readPublicAccountCanonicalTargets } from '../access/adapters/index.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
 import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
@@ -168,7 +169,7 @@ import { actionCatalogue, type MountedRoute } from './request.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
 import { realmAwareContentAccess } from '../resource/content-access.ts';
 import { prepareKernel } from './kernel-context.ts';
-export { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
+export { createKernelAccessResolver, KernelAccessCompositionError } from '../composition/kernel-access.ts';
 export { realmAwareContentAccess };
 
 type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
@@ -316,6 +317,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     publication = createSubjectPagePublication(publicationConfig);
     subjectPageFeed = createSubjectPageFeed({
       ...publicationConfig,
+      readPublicAccountCanonicalTargets,
       tokens,
       publication,
     });
@@ -1159,7 +1161,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   // All mounts are complete: share one view across native catalogue validation.
   const routes = zones.routes;
   declareKernelWriteRates(zones, routes);
-  const operations = mountedOperations(zones, routes, operationCatalogue);
+  const operations = mountedOperations(routes, { app: zones, owners: operationCatalogue });
   const actions = declaredActions(operations, new Map([...communityHttp.actions, ...declared.actions]));
   viewerBindings = compileViewerActionBindings(routes, actions);
   const personalBindings = compilePersonalActionBindings(viewerBindings, operations);
@@ -1179,7 +1181,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   return zones as Kernel;
 }
 
-/** Complete native declarations and composition checks, without compiling an HTTP request host. */
+/** Inspect an HTTP deployment, including optional routes and extensions, without compiling handlers. */
 export function createKernelActionCatalogue(dependencies: KernelDependencies): AccessConfig['actions'] {
   return actionCatalogue(mountKernel(dependencies));
 }

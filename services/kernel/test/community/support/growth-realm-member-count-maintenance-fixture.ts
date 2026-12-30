@@ -10,6 +10,7 @@ import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { newId, partitionOf } from '../../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
+import { composeAccessApplication } from '../../../src/composition/access.ts';
 import { composeWork } from '../../../src/composition/work.ts';
 import { openGrowthDatabase, seed, type Population } from '../../support/growth.ts';
 import { productionActions } from '../../support/production-actions.ts';
@@ -60,6 +61,7 @@ export async function openMemberCountFixture() {
   });
   roleReader = membership.roleReader;
   const work = await createWorkClient(db.url, sdkPool);
+  composeAccessApplication();
   const runtime = await composeWork(
     [createAccountsWorkModule({ realm: membership, access: production.access }), communityWorkModule],
     {

@@ -5,16 +5,16 @@ import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { KernelClock } from '../clock.ts';
 import { readReceiptKeyRing } from '../command/receipt-key.ts';
-import type { Access } from '../request/access.ts';
+import { systemCommunityAmbient } from '../community/ambient.ts';
+import { createNativeKernelAccess } from '../composition/kernel-access.ts';
+import { realmAwareContentAccess } from '../resource/content-access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { WorkClient } from './client.ts';
 import type { WorkerAuthorization } from './registry.ts';
 
-/** Trusted composition uses the complete mounted catalogue without compiling HTTP handlers. */
+/** Each WorkContext owns its credentials, Realm and current-consent readers. */
 export function createWorkerAuthorization(
   deps: Readonly<{
     pool: Pool;
-    client: WorkClient;
     env: Readonly<Record<string, string | undefined>>;
     clock: KernelClock;
     receiptKeys?: KeyRing;
@@ -28,23 +28,13 @@ export function createWorkerAuthorization(
           throw new AccessUnavailableError('overloaded');
         }
       : createAuthConsentReader(consent);
-  let access: Access | undefined;
-  // HTTP executors also import this module. Only the standalone authority host needs every route owner.
-  const { createKernelActionCatalogue, realmAwareContentAccess } =
-    require('../http/kernel.ts') as typeof import('../http/kernel.ts');
-  createKernelActionCatalogue({
+  const root = createNativeKernelAccess({
     pool: deps.pool,
-    workClient: deps.client,
-    routeKey: config.routeKey,
     tokens: config.referenceKeys,
     receiptKeys: readReceiptKeyRing(deps.env, deps.receiptKeys),
     clock: deps.clock,
-    access: (mounted) => createAccess({ ...mounted, auth: config.auth, clock: deps.clock }),
-    content: { readConsent },
-    onAccessReady: (mounted) => {
-      access = realmAwareContentAccess(mounted);
-    },
+    deadlineNow: systemCommunityAmbient.deadlineNow,
+    access: (declarations) => createAccess({ ...declarations, auth: config.auth }),
   });
-  if (!access) throw new Error('Kernel composition did not supply worker Access');
-  return Object.freeze({ access, readConsent });
+  return Object.freeze({ access: realmAwareContentAccess(root), readConsent });
 }

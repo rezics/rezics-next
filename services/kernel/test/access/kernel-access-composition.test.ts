@@ -61,7 +61,8 @@ test('the default kernel Access receives every mounted action and resolves the c
     const kernel = createKernel({ pool: db.pool, routeKey: testRouteKey(), receiptKeys: testReceiptKeys() });
     expect(factory).not.toHaveBeenCalled();
     const mounted = actionCatalogue(kernel);
-    expect(declaredAccountActions()).toEqual(mounted);
+    // Kind originals retain a digest of these entries, including operation and metadata order.
+    expect(JSON.stringify([...declaredAccountActions()])).toBe(JSON.stringify([...mounted]));
     const read = () => kernel.handle(new Request(`http://kernel.test/v1/contexts/${GLOBAL_CONTEXT}`));
     expect((await read()).status).toBe(200);
     expect((await read()).status).toBe(200);

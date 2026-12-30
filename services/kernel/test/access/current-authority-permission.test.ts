@@ -11,6 +11,9 @@ import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { accessClock } from '../../src/access/access-clock.ts';
+import { createAccess } from '../../src/access/factory.ts';
+import { composeSearchNativeAccess } from '../../src/composition/search-native.ts';
+import { accessCheck, AuthenticationError } from '../../src/request/access.ts';
 import { createSessionRevocationCommands } from '../../src/access/session-revocation.ts';
 import { ACCESS_WORK_AXES } from '../../src/access/work.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -28,7 +31,7 @@ import { currentAuthorityOperands, startCurrentAuthorityWorker } from './support
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(() => closeDatabaseResources(...cleanup.splice(0).reverse()));
 
-test('parent and isolated worker retain sale authority through membership, grants and bans', async () => {
+test('HTTP, worker and Search follow current Realm grants and session revocation during a sale', async () => {
   const system = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
   cleanup.push(() => system.close());
   const pool = system.database.pool;
@@ -106,6 +109,25 @@ test('parent and isolated worker retain sale authority through membership, grant
   const server = await startConsentServer(async (input) => (await readConsent(input))?.scopes ?? null, temporary);
   cleanup.push(() => server.close());
   const { issuer, audience, jwksUrl } = system.nativeAuth.verifier;
+  const search = composeSearchNativeAccess({
+    pool,
+    defaults: {
+      tokens: system.tokenKeys,
+      receiptKeys: testReceiptKeys(),
+      clock,
+      deadlineNow: () => Date.now(),
+      access: (config) =>
+        createAccess({
+          ...config,
+          auth: {
+            issuer,
+            audience,
+            jwksUrl,
+            fetch: (url, init) => system.nativeAuth.handler(new Request(url, init)),
+          },
+        }),
+    },
+  });
   const executor = await startKernelWorker({
     DATABASE_URL: databaseUrl,
     KERNEL_EXECUTOR_ID: `current-authority-${crypto.randomUUID()}`,
@@ -133,6 +155,14 @@ test('parent and isolated worker retain sale authority through membership, grant
     referenceKeys: system.tokenKeys,
   });
   cleanup.push(() => child.close());
+  async function checkRealm(expected: boolean) {
+    const context = { pool, deadline: Date.now() + 10_000 };
+    const actor = await search.authenticate(reader.bearer, context);
+    const check = await accessCheck(search, actor, 'realm:read', resource, context);
+    expect(await check(pool)).toBe(expected);
+    const isolated = await child.send({ kind: 'check', bearer: reader.bearer, action: 'realm:read', resource });
+    expect(isolated.status).toBe(expected ? 200 : 403);
+  }
   async function read(path: string, status: 200 | 401 | 404, anonymous = false) {
     const url = `https://content.test${path}`;
     const headers: [string, string][] = anonymous ? [] : [['authorization', `Bearer ${reader.bearer}`]];
@@ -208,11 +238,14 @@ test('parent and isolated worker retain sale authority through membership, grant
   });
 
   await value(call(grantor.bearer, '/v1/grants', 'POST', grant), 201);
+  await checkRealm(true);
   expect(await read(own, 200)).toEqual({ state: 'none', since: null });
   await read(publication, 200);
   await value(call(grantor.bearer, '/v1/grants:revoke', 'POST', grant), 200);
+  await checkRealm(false);
   await read(publication, 404);
   await value(call(grantor.bearer, '/v1/grants', 'POST', grant), 201);
+  await checkRealm(true);
   await read(publication, 200);
   await read(publication, 404, true);
   await value(
@@ -251,6 +284,9 @@ test('parent and isolated worker retain sale authority through membership, grant
   expect(BigInt(fenced.value.minimumAuthnEpoch)).toBeGreaterThan(BigInt(actor.authnEpoch));
   await system.nativeAuth.internal.revokeSessions(reader.actor.accountId);
   await read(publication, 401);
+  await expect(search.authenticate(reader.bearer, { pool, deadline: Date.now() + 10_000 })).rejects.toBeInstanceOf(
+    AuthenticationError,
+  );
 
   // The lazy Kernel projection must carry the native owner's exact work object,
   // context and result. A proxy that forwards only the callable fails here.

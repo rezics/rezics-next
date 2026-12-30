@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { Pool } from 'pg';
-import { createNativeAccessPorts } from '../../src/access/adapters/native.ts';
+import { composeAccessApplication } from '../../src/composition/access.ts';
 import { runOperationalTransaction, type OperationalTransaction } from '../../src/command/operational.ts';
 import type {
   CollectionKindPreparationLocator,
@@ -84,7 +84,7 @@ test('a forged Kind context cannot reach Source I/O, leaf audience checks or the
       },
     } as unknown as OperationalTransaction,
   };
-  const ports = createNativeAccessPorts(async () => undefined);
+  const { ports } = composeAccessApplication();
   expect(ports.kindAudience.collectionKindPreparationNativeWork!(work)).toBeUndefined();
   const pool = {
     connect() {

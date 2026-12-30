@@ -19,6 +19,7 @@ import { readPartition } from '../partition/partition.ts';
 import type { AccountActor } from '../request/access.ts';
 import { activeRelease } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
+import { NoActiveDefinitionReleaseError } from './contract/identity-errors.ts';
 import { itemFacts, resolveItem, type FactRow, type Item } from './item.ts';
 import { accountAgentId, accountAgentsForSubjects, type AccountAgentLink } from './agents.ts';
 import { AccountAgentScopeGrowthError, AccountAgentVerificationError } from './agents.ts';
@@ -49,12 +50,6 @@ type AgentSubjectRow = {
 function listed<T>(result: T[] | T | null): T[] {
   if (result == null) return [];
   return Array.isArray(result) ? result : [result];
-}
-
-export class NoActiveDefinitionReleaseError extends Error {
-  constructor() {
-    super('Global definition release is not active');
-  }
 }
 
 class NoAgentChange extends Error {

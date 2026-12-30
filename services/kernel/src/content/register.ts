@@ -2,8 +2,7 @@ import { tryContentApplication } from './adapters/bind.ts';
 import { contentDeclaredEvents } from './declared-catalogue.ts';
 import { registerModerationDirectoryWork } from './moderation-directory-work.ts';
 import { createAccess } from './access-port.ts';
-import { MANUSCRIPT_ACTIONS } from './actions.ts';
-import resourceRoles from '../access/resource-roles.json';
+import { defaultKernelActions } from '../access/action-declarations.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
 import {
   AUTH_CONSENT_VARIABLES,
@@ -13,7 +12,7 @@ import {
 } from '../access/auth-consent.ts';
 import type { KernelClock } from '../clock.ts';
 import type { Pool } from 'pg';
-import type { AccessRealmRoleReader, ActionMetadata } from '../request/access.ts';
+import type { AccessRealmRoleReader } from '../request/access.ts';
 import { createRealmMembership } from '../community/membership.ts';
 import { systemCommunityAmbient, type CommunityAmbient } from '../community/index.ts';
 import { contentEffects, contentNoticeEffects } from './relays.ts';
@@ -40,9 +39,8 @@ import { FEED_OPERATION_DECLARATIONS } from './feed-operation-declarations.ts';
 import { contentViewerActionResources } from './viewer-actions.ts';
 import type { ContentPool, RealmSubjectIdentityMapping } from './contract/index.ts';
 
-/** Standalone fixture/caller Access with the shared role catalogue. Default
- * production registration uses WorkContext's fully mounted authorization instead.
- * Reads outside a command bind this kernel clock. */
+/** Standalone fixtures use default Kernel declarations and the supplied clock.
+ * Production registration obtains WorkContext's Realm-aware Access. */
 export function createContentWorkAccess(
   clock: KernelClock,
   pool?: Pool,
@@ -65,14 +63,8 @@ export function createContentWorkAccess(
     work: { get: () => roles()?.work },
     batchWork: { get: () => roles()?.batchWork },
   });
-  const publicReads = new Set(['subject:read', 'board:read', 'thread:read', 'post:read', 'realm:read']);
   access = createAccess({
-    actions: new Map<string, ActionMetadata>([
-      ...Object.values(resourceRoles.roles)
-        .flat()
-        .map((action) => [action, { anonymous: publicReads.has(action) }] as const),
-      ...MANUSCRIPT_ACTIONS,
-    ]),
+    actions: defaultKernelActions(),
     clock,
     ...(pool ? { realmRoleReader } : {}),
   });

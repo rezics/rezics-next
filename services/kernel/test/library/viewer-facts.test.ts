@@ -1,6 +1,5 @@
 import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test as bunTest } from 'bun:test';
-import { createOperationCatalogue } from '@rezics/operations';
 import { mountedOperations } from '../../src/http/operation-adapter.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { randomUUID } from 'node:crypto';
@@ -74,7 +73,7 @@ beforeAll(async () => {
   const routes = fixture.app.routes;
   personalBindings = compilePersonalActionBindings(
     compileViewerActionBindings(routes, actionCatalogue(fixture.app)),
-    mountedOperations(fixture.app, routes, createOperationCatalogue([])),
+    mountedOperations(routes, { app: fixture.app }),
   );
   const context = await fixture.identityCommand('rating:vote');
   owner = await authenticated([

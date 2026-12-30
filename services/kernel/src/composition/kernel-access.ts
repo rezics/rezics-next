@@ -1,12 +1,69 @@
+import { MAX_CONSENTED_SCOPES } from '@rezics/auth-contract';
 import { createContentEditionBuyerFactReader } from '../commerce/content-edition-buyer-fact.ts';
 import { createContentPostBuyerFactReader } from '../commerce/content-post-buyer-fact.ts';
 import { contentPurchaseAccess } from '../access/adapters/content-purchases.ts';
+import { defaultKernelActions, effectiveAccessActions } from '../access/action-declarations.ts';
 import { createAccess } from '../access/factory.ts';
+import { assertDeclaredResourceTypes, type ResourceRoleCatalogue } from '../access/resource-roles.ts';
+import { assertReceiptKeyRing, configureReceiptKeys } from '../command/receipt-key.ts';
+import { memoizedValue } from '../memoized.ts';
+import { configureDefinitionCatalogue } from '../semantic/definition-catalogue.ts';
 import { createRealmMembership } from '../community/membership.ts';
 import { bindNativeRealmRoleReader } from '../community/native-realm-role-reader.ts';
 import type { Access, AccessConfig, AccessFactory, AccessRealmRoleReader } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Pool } from 'pg';
+
+/** Validate before exposing a resolver, even if this host will construct Access lazily. */
+export function verifyKernelActions(actions: AccessConfig['actions'], resourceRoles?: ResourceRoleCatalogue) {
+  const count = effectiveAccessActions(actions).size;
+  if (count > MAX_CONSENTED_SCOPES)
+    throw new Error(`Kernel action catalogue has ${count} actions; consented scope bound is ${MAX_CONSENTED_SCOPES}`);
+  assertDeclaredResourceTypes(actions, resourceRoles);
+}
+
+export function bindKernelKeys(pool: Pool, tokens: KeyRing, receiptKeys: KeyRing) {
+  assertReceiptKeyRing(receiptKeys, tokens);
+  configureReceiptKeys(pool, receiptKeys);
+  configureDefinitionCatalogue(pool, tokens);
+}
+
+export function kernelClock(source: () => Date) {
+  return () => {
+    const instant = source();
+    if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) throw new TypeError('Invalid command clock');
+    return instant;
+  };
+}
+
+/** Only default declarations cross native hosts. No pool, actor, evidence or clock is shared. */
+function verifiedDefaultActions() {
+  return memoizedValue(verifiedDefaultActions, () => {
+    const actions = defaultKernelActions();
+    verifyKernelActions(actions);
+    return actions;
+  });
+}
+
+export function createNativeKernelAccess(input: {
+  pool: Pool;
+  tokens: KeyRing;
+  receiptKeys: KeyRing;
+  clock: () => Date;
+  deadlineNow: () => number;
+  access: AccessFactory;
+}): Access {
+  const actions = verifiedDefaultActions();
+  bindKernelKeys(input.pool, input.tokens, input.receiptKeys);
+  const { resolveAccess } = createKernelAccessResolver({
+    pool: input.pool,
+    tokens: input.tokens,
+    clock: kernelClock(input.clock),
+    deadlineNow: input.deadlineNow,
+    access: input.access,
+  });
+  return resolveAccess({ actions });
+}
 
 export class KernelAccessCompositionError extends Error {
   constructor() {
@@ -15,9 +72,8 @@ export class KernelAccessCompositionError extends Error {
   }
 }
 
-/** One Access per kernel, built on first use after composition from the complete
- * mounted catalogue; composition code receives Access lazily. Standalone test
- * compositions may supply their already-complete catalogue in resolveAccess.
+/** Resolve one Access per host. HTTP supplies its final catalogue after all mounts.
+ * Native hosts pass their complete declarations directly to resolveAccess.
  */
 export function createKernelAccessResolver(options: {
   pool: Pool;

@@ -36,9 +36,9 @@ import {
 import { noEffect, runCommand } from '../command/command.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import type { Release } from '@rezics/definitions';
-import { redriveAccountDiscovery } from '../access/account-discovery-work.ts';
 import {
   readAccountDiscoveryBindings,
+  redriveAccountDiscovery,
   readErasureStatus,
   recordLateErasureItem,
   resolveLateErasureItem,

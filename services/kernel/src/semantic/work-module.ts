@@ -30,9 +30,8 @@ import { wakeIdentityEpochAdmissionWaiters } from './identity-epoch-admission.ts
 import { registerIdentityEpochCoordinator, resumeIdentityEpochJob } from './identity-epoch-coordinator.ts';
 import { continueIdentityRatingRepair } from './identity-rating-repair-producer.ts';
 import { runCommand } from '../command/command.ts';
-import { createAccess } from '../access/factory.ts';
+import { accessRoot } from '../access/derived-access.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
-import roles from '../access/resource-roles.json';
 import { createSubjectPagePublication } from './subject-page-publication.ts';
 import { startRelationRelays } from './relation-relays.ts';
 import { createBookCardPublicationEffect } from './book-card-publication-store.ts';
@@ -40,7 +39,6 @@ import { registerBookCardPublicationWork } from './book-card-publication-work.ts
 import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
 import { installIdentityEpochBootstrap } from './identity-epoch-bootstrap-install.ts';
-import { synchronizeAccountAgent } from '../access/account-agent-effect.ts';
 import type { SearchNativePorts } from '../search/composition.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { beginSemanticErasure, createSemanticLocatorEffect, SEMANTIC_ERASURE_SCHEDULED } from './account-erasure.ts';
@@ -56,11 +54,12 @@ import {
 } from './canonical-generation-delivery.ts';
 
 const ACCOUNT_TOMBSTONED = 'com.rezics.access.account-tombstoned.v1';
+type SynchronizeAccountAgent = (pool: Pool, accountId: string) => Promise<void>;
 
 /** Synchronize the account-agent label and close the real local participant fence from the native tombstone.
  * The scheduled local workflow performs owned cleanup; shared custody and final acknowledgement remain separate.
  */
-export function createSemanticErasureEffect(pool: Parameters<typeof synchronizeAccountAgent>[0]) {
+export function createSemanticErasureEffect(pool: Pool, synchronizeAccountAgent: SynchronizeAccountAgent) {
   return {
     name: 'semantic_erasure',
     types: [ACCOUNT_TOMBSTONED],
@@ -94,6 +93,7 @@ function installedDomain(composed: IdentityEpochParticipantPorts<Pool> | NativeS
 /** The executor owns one registration and one lifecycle for each consumer. */
 export function createSemanticWorkModule(
   composeParticipants: SemanticDomainComposer,
+  synchronizeAccountAgent: SynchronizeAccountAgent,
   composeSearchNativePorts?: SearchNativePortsComposer,
   coverEmpty?: EmptyCanonicalReceiver,
   separateRelations?: (routeKey: Uint8Array) => Promise<WorkService>,
@@ -107,11 +107,8 @@ export function createSemanticWorkModule(
       // Establish the writer cut before DBOS can resume an old bootstrap delivery.
       if (!context.drainOriginals) await installIdentityEpochBootstrap(context.pool);
       const config = readMembershipWorkConfig(context.env);
-      const publicReads = new Set(['subject:read', 'definitions:read', 'presentation:read']);
-      // Public reads need declarations even when no resource role grants them.
-      const names = new Set([...publicReads, ...Object.values(roles.roles).flat()]);
-      const actions = new Map([...names].map((action) => [action, { anonymous: publicReads.has(action) }]));
-      const access = createAccess({ actions, auth: config.auth, clock: context.clock });
+      // Anonymous Subject publication needs the native snapshot and opening lineage used by Book Cards.
+      const access = accessRoot(context.getAuthorization().access);
       const binding = { pool: context.pool, access, clock: context.clock, routeKey: config.routeKey };
       const bookCardEvidence = createSemanticCopyWorkEvidencePort();
       const publication = createSubjectPagePublication(binding);
@@ -139,7 +136,7 @@ export function createSemanticWorkModule(
         createBookCardPublicationEffect(binding, bookCardEvidence),
         createCanonicalGenerationWakeEffect(context.pool, coverEmpty),
         contextDirectoryEffect(context.pool, context.clock),
-        createSemanticErasureEffect(context.pool),
+        createSemanticErasureEffect(context.pool, synchronizeAccountAgent),
         createSemanticLocatorEffect(context.pool),
         {
           name: 'semantic_erasure_local',

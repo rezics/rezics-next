@@ -4,9 +4,8 @@ import type { MountedRoute } from './request.ts';
 
 /** The native mount owns each operation. The catalogue is a projection, never a second list of routes. */
 export function mountedOperations(
-  app: object,
   routes: readonly MountedRoute[],
-  owners: OperationCatalogue,
+  host?: { app: object; owners?: OperationCatalogue },
 ): OperationCatalogue {
   const declarations: unknown[] = [];
   for (const route of routes) {
@@ -24,7 +23,7 @@ export function mountedOperations(
       if (schemes.length !== 1 || schemes[0] !== 'bearerAuth') throw new Error(`${id}: unsupported security scheme`);
       return { scheme: 'bearerAuth' };
     });
-    const owner = owners.get(id);
+    const owner = host?.owners?.get(id);
     const contracts = owner?.contracts ?? {
       response: id + '.response',
       ...Object.fromEntries(
@@ -47,7 +46,7 @@ export function mountedOperations(
       ...(detail['x-authority-anchor'] !== undefined && {
         authority: { anchor: detail['x-authority-anchor'], resourceTypes: detail['x-authority-resource-types'] },
       }),
-      rateLimit: kernelWriteRateFor(app, route) ?? detail['x-rate-limit'],
+      rateLimit: (host && kernelWriteRateFor(host.app, route)) ?? detail['x-rate-limit'],
       readOnly: detail['x-read-only'],
       privateResponse: detail['x-private-response'] === false ? undefined : detail['x-private-response'],
       bodyMode: detail['x-body-mode'],

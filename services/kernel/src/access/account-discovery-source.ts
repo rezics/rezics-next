@@ -3,21 +3,26 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import type { AccountKind } from './account-data.ts';
 import { classifyUnavailability, CommandUnavailableError, requireAccessDeadline } from './unavailable.ts';
-import { tryAccessApplication } from './adapters/bind.ts';
+import { accountDiscoverySemantic, tryAccessApplication } from './adapters/bind.ts';
 import type { AvatarSummary } from './contract/index.ts';
 import { readPartitions, type WriteState } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { withReadTransaction } from '../semantic/read.ts';
+import { withReadTransaction } from './read-snapshot.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import {
   readAccountDiscoveryReductionBinding,
   type AccountDiscoveryReductionHead,
 } from './account-discovery-reduction.ts';
-import type { AccountDiscoverySource, AccountDiscoverySummary } from '../search/index.ts';
-import { readSubjectSummaries, type SubjectSummary, type SummaryReaderDependencies } from '../semantic/summaries.ts';
-import { accountBiography, ACCOUNT_CONTEXT_LIMITS, type AccountContext } from '../search/account-context.ts';
-import { readAccountContextBindings } from '../search/account-context-native.ts';
+import type { SubjectSummary, SummaryReaderDependencies } from '../semantic/summaries.ts';
+import {
+  ACCOUNT_CONTEXT_LIMITS,
+  type AccountContext,
+  type AccountDiscoverySource,
+  type AccountDiscoverySummary,
+} from './contract/discovery.ts';
+import { accountBiography } from './account-context.ts';
+import { readAccountContextBindings } from './account-context-native.ts';
 
 type AccountRow = {
   route: number;
@@ -662,7 +667,11 @@ export async function readAccountDiscoverySummaries(
   requireAccessDeadline(deps.deadline);
   const subjects = subjectIds.length
     ? await optionalSummaries(deps.deadline, () =>
-        readSubjectSummaries(options.context ? { ...deps, actor: { kind: 'anonymous' } } : deps, subjectIds, options),
+        accountDiscoverySemantic().readSubjectSummaries(
+          options.context ? { ...deps, actor: { kind: 'anonymous' } } : deps,
+          subjectIds,
+          options,
+        ),
       )
     : new Map<string, SubjectSummary | null>();
   requireAccessDeadline(deps.deadline);

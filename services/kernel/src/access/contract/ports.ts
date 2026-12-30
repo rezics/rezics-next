@@ -199,7 +199,7 @@ export type OriginalWorkPort = {
 export type SearchErasurePort = {
   observeAccountErasureSearch?(
     pool: AccessPool,
-    input: Readonly<{ accountId: string; at: string }>,
+    input: Readonly<{ accountId: string; accountPartition: number; eventPosition: bigint; prefix?: string }>,
   ): Promise<Readonly<{ observed: boolean }>>;
 };
 

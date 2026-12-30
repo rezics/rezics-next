@@ -13,6 +13,7 @@ const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.
 import { createKernel } from '../../src/http/kernel.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createWorkClient } from '../../src/work/client.ts';
+import { composeAccessApplication } from '../../src/composition/access.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { productionActions } from '../support/production-actions.ts';
@@ -72,6 +73,7 @@ const realm = createRealmMembership({
 roleReader = realm.roleReader;
 const sdkPool = db.openPool({ max: 6 });
 const work = await createWorkClient(db.url, sdkPool);
+composeAccessApplication();
 const runtime = await composeWork([createAccountsWorkModule({ realm, access }), communityWorkModule], {
   databaseUrl: db.url,
   pool: db.pool,

@@ -7,6 +7,7 @@ import { readOriginalAccountAgentIdentity } from '../account-agent-identity-reco
 import { accountAgentId } from '../agents.ts';
 import { activeRelease } from '../definition-release-read.ts';
 import {
+  ensureAccountAgent,
   verifyAccountAgent,
   unverifyAccountAgent,
   readClaimSubjects,
@@ -35,7 +36,7 @@ import {
 } from '../identity-source-consumer-maintenance.ts';
 import retainedReference from '../identity-source-consumer-custody-select.sql';
 
-export type { readClaimSubjects, penNameProducer, createPenNameSubject } from '../account-agents.ts';
+export type { ensureAccountAgent, readClaimSubjects, penNameProducer, createPenNameSubject } from '../account-agents.ts';
 export type IdentityTerminalCommand = typeof runIdentityTerminalCommand;
 
 /** Constructing this adapter dispatches no work. Opaque proof validation, native
@@ -45,6 +46,7 @@ export type IdentityTerminalCommand = typeof runIdentityTerminalCommand;
 export function createAgentIdentityMaintenance(): AgentIdentityMaintenancePort {
   return Object.freeze({
     runTerminalCommand: runIdentityTerminalCommand,
+    ensureAccountAgent,
     accountAgentId,
     activeRelease,
     withReadTransaction,

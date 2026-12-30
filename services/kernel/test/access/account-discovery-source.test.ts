@@ -2,17 +2,11 @@ import { afterAll, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { createPool, withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
-import {
-  accountDiscoverySource,
-  readAccountDiscoverySummaries,
-  readAccountDiscoveryBindings,
-  readAccountDiscoveryWitness,
-} from '../../src/access/account-discovery-source.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import {
   ACCOUNT_DISCOVERY_RETRY_MS as RETRY,
   ACCOUNT_DISCOVERY_START_DELAY_MS as START,
   consumeAccountDiscoveryClaim,
-  redriveAccountDiscovery,
   registerAccountDiscoveryWork,
 } from '../../src/access/account-discovery-work.ts';
 import type { Effect } from '../../src/events/effects.ts';
@@ -22,6 +16,13 @@ import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
 configureTestReceiptKeys(pool);
+const {
+  accountDiscoverySource,
+  readAccountDiscoveryBindings,
+  readAccountDiscoverySummaries,
+  readAccountDiscoveryWitness,
+  redriveAccountDiscovery,
+} = composeSearchNativePorts();
 const source = accountDiscoverySource(pool);
 afterAll(() => pool.end());
 
@@ -287,10 +288,24 @@ test('foreign claim redrive advances the Account once and permanently consumes r
   }
 });
 
-test('scheduled recovery preserves a rolled-back obligation and delivers its current revision', async () => {
+test('a fence withdraws the Account during delivery backoff and recovery delivers only the current revision', async () => {
   const route = 62160,
     home = partitionOf(route),
     id = await seed(route);
+  const read = async () => {
+    const summaries = await readAccountDiscoverySummaries(
+      {
+        pool,
+        access: admittedAccess({ actions: new Map() }),
+        routeKey: new Uint8Array(32).fill(83),
+        deadline: Date.now() + 10_000,
+        actor: { kind: 'anonymous' },
+      },
+      [id],
+      { context: true, coLocatedHomes: true },
+    );
+    return summaries.get(id);
+  };
   const log = spyOn(console, 'error').mockImplementation(() => {});
   let now = 0,
     due = Infinity;
@@ -367,13 +382,10 @@ test('scheduled recovery preserves a rolled-back obligation and delivers its cur
     expect(await pending()).toEqual(original);
     expect(await events()).toEqual([]);
     expect(due).toBe(now + RETRY);
-    // A new native revision replaces the old obligation during backoff. Recovery
-    // must reselect it rather than replay a retained row or skip the failed home.
-    await pool.query('UPDATE access.account SET display_name=$3 WHERE route=$1 AND account_id=$2', [
-      route,
-      id,
-      'Changed during recovery',
-    ]);
+    expect((await read())?.id).toBe(id);
+    await pool.query('UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2', [route, id]);
+    expect((await source.read(home, [id])).accounts).toEqual([]);
+    expect(await read()).toBeNull();
     const current = await pending();
     expect(BigInt(current[0]!.revision)).toBeGreaterThan(BigInt(original[0]!.revision));
     await advance(RETRY - 1);
@@ -382,6 +394,7 @@ test('scheduled recovery preserves a rolled-back obligation and delivers its cur
     await advance(1); // No second wakeup is supplied.
     expect(await pending()).toEqual([]);
     expect(await events()).toEqual([{ data: expect.objectContaining({ revision: current[0]!.revision }) }]);
+    expect(await read()).toBeNull();
   } finally {
     await service.stop();
     log.mockRestore();

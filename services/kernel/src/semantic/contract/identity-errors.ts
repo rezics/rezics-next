@@ -1,5 +1,11 @@
 import type { LibraryDirectoryTicketTurn } from './identity-epoch-ports.ts';
 
+export class NoActiveDefinitionReleaseError extends Error {
+  constructor() {
+    super('Global definition release is not active');
+  }
+}
+
 /** Shared identity failure without importing the store/closure/bootstrap cycle.
  * The store re-exports this exact class, preserving every caller's instanceof.
  */

@@ -40,7 +40,7 @@ test('an unresolved type is allowed until a mounted command declares it', () => 
     () => null,
   );
   const actions = actionCatalogue(app);
-  expect(() => assertDeclaredResourceTypes(app, undefined, actions)).not.toThrow();
+  expect(() => assertDeclaredResourceTypes(actions)).not.toThrow();
   expect(actions.get('fixture:declare')?.['x-resource-types']).toEqual(['content.report']);
   expect(explainUnresolvedResourceType(actions, 'content.report')).toBeUndefined();
   expect(explainUnresolvedResourceType(actions, 'library.collection')).toEqual({
@@ -54,7 +54,7 @@ test('an unresolved type is allowed until a mounted command declares it', () => 
     { detail: declaredRoute('collection:create', 'library.collection') },
     () => null,
   );
-  expect(() => assertDeclaredResourceTypes(mounted, undefined, actionCatalogue(mounted))).toThrow(
+  expect(() => assertDeclaredResourceTypes(actionCatalogue(mounted))).toThrow(
     /library\.collection.*library\.collection\.owner.*collection:delete.*collection:read.*collection:update/,
   );
 });

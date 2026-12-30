@@ -13,5 +13,8 @@ type AccessErasureApi = Pick<
   'readErasureStatus' | 'recordLateErasureItem' | 'resolveLateErasureItem'
 >;
 type AccessAuthenticateApi = Pick<typeof import('../access/authenticate.ts'), 'deadlineClient'>;
+type AccessDiscoveryWork = Pick<typeof import('../access/adapters/index.ts'), 'redriveAccountDiscovery'>;
 
-export type SearchAccessSourcePort = Readonly<AccessDiscoveryApi & AccessErasureApi & AccessAuthenticateApi>;
+export type SearchAccessSourcePort = Readonly<
+  AccessDiscoveryApi & AccessDiscoveryWork & AccessErasureApi & AccessAuthenticateApi
+>;

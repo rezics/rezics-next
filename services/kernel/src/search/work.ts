@@ -24,12 +24,9 @@ import { startCollectionTitleMaintenance } from './collection-title-maintenance.
 import { retainPublicFilterRepair, PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
-import type { WorkContext, WorkModule } from '../work/registry.ts';
+import type { WorkModule } from '../work/registry.ts';
 import { createOpenSearch, SearchUnavailableError } from './opensearch.ts';
 import type { Access, AccessFactory } from '../request/access.ts';
-import type { AuthenticationConfig } from '../access/authenticate.ts';
-import type { WriteRateLimiter } from '../access/write-rate.ts';
-import type { WriteRateStageOptions } from '../access/write-rate-stage.ts';
 import type { KernelClock } from '../clock.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Pool } from 'pg';
@@ -43,7 +40,6 @@ import type { SubjectSource } from './source.ts';
 import type { CreditSearchSource } from './credit-search.ts';
 import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import type { SearchLibraryScopePort } from './library-scope-port.ts';
-import type { SubjectReadingApplication } from '../semantic/index.ts';
 import { bindSearchNativeCapabilities } from './composition.ts';
 import type { SearchNativePorts } from './native-ports.ts';
 
@@ -124,13 +120,9 @@ type SearchDiscoveryComposer = (input: {
 export type SearchRuntimeDefaults = {
   tokens: KeyRing;
   receiptKeys: KeyRing;
-  writeRate: WriteRateLimiter;
-  rateAttribution: WriteRateStageOptions;
   clock: KernelClock;
   deadlineNow: () => number;
   access: AccessFactory;
-  auth?: AuthenticationConfig;
-  subjectReading: SubjectReadingApplication;
   facetAccess: FacetAccessObservationPort;
   libraryScope: SearchLibraryScopePort;
 };
@@ -141,9 +133,7 @@ export type SearchRuntimeDefaultsComposer = (input: {
 }) => SearchRuntimeDefaults;
 export type SearchNativeAccessInput = {
   pool: Pool;
-  routeKey: Uint8Array;
-  defaults: SearchRuntimeDefaults;
-  workClient: WorkContext['client'];
+  defaults: Pick<SearchRuntimeDefaults, 'tokens' | 'receiptKeys' | 'clock' | 'deadlineNow' | 'access'>;
 };
 export type SearchNativeAccessComposer = (input: SearchNativeAccessInput) => Access | Promise<Access>;
 type CreditSearchSourceComposer = (pool: Pool, routeKey: Uint8Array) => CreditSearchSource;
@@ -465,12 +455,7 @@ export function createSearchWorkModule(
         let runtime: ReturnType<typeof createDefaultPublicFilterRuntime> | undefined;
         let discoveryProducers: DiscoveryProducerEntry | undefined;
         try {
-          const access = await composeNativeAccess({
-            pool: context.pool,
-            routeKey,
-            defaults,
-            workClient: context.client,
-          });
+          const access = await composeNativeAccess({ pool: context.pool, defaults });
           bindErasureAccess(access);
           discoveryProducers = composeDiscovery({
             pool: context.pool,

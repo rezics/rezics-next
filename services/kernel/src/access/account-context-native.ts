@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
-import { accountAgentId, accountAgentsForSubjects } from '../semantic/agents.ts';
-import { requireAccessDeadline } from '../access/unavailable.ts';
 import { routeOf } from '../route/route.ts';
-import type { SearchIdentityMapping } from './semantic-source-port.ts';
-import { readIdentityMappings, withReadTransaction } from './native-bindings.ts';
+import { accessApplication, accountDiscoverySemantic } from './adapters/bind.ts';
+import { ACCOUNT_CONTEXT_LIMITS } from './contract/discovery.ts';
+import type { AccessQueryClient } from './contract/index.ts';
+import { withReadTransaction } from './read-snapshot.ts';
+import { requireAccessDeadline } from './unavailable.ts';
 
 type AccountContextDependencies = Readonly<{ pool: Pool; deadline: number; coLocatedHomes?: true }>;
 
@@ -21,11 +22,14 @@ type Account = {
  * The caller compares two observations around anonymous subject hydration.
  */
 export async function readAccountContextBindings(deps: AccountContextDependencies, accounts: readonly Account[]) {
-  if (accounts.length > 100) throw new RangeError('Account context accepts at most 100 native accounts');
+  if (accounts.length > ACCOUNT_CONTEXT_LIMITS.pageSize)
+    throw new RangeError('Account context accepts at most 100 native accounts');
   requireAccessDeadline(deps.deadline);
-  const candidates = accounts.map((account) => account.agent ?? accountAgentId(account.id));
+  const { identity } = accessApplication().ports;
+  const { readIdentityMappings } = accountDiscoverySemantic();
+  const candidates = accounts.map((account) => account.agent ?? identity.accountAgentId(account.id));
   const native = await withReadTransaction(deps.pool, async (client) => {
-    const links = await accountAgentsForSubjects(client, candidates);
+    const links = await identity.accountAgentsForSubjects(client as AccessQueryClient, candidates);
     const verified = accounts.filter((account) => account.agent && account.agentReceipt);
     const pages = verified.length
       ? (
@@ -44,7 +48,7 @@ export async function readAccountContextBindings(deps: AccountContextDependencie
   const eligible = accounts.flatMap((account, index) => {
     const candidate = candidates[index]!;
     const link = native.links.get(candidate);
-    const original = accountAgentId(account.id);
+    const original = identity.accountAgentId(account.id);
     const verified = account.agent !== null;
     if (
       !link ||
@@ -66,7 +70,7 @@ export async function readAccountContextBindings(deps: AccountContextDependencie
     return [{ account, candidate, original, receipt: link.receipt_id }];
   });
   const originals = [...new Set(eligible.flatMap(({ original, candidate }) => [original, candidate]))];
-  const mappings = new Map<string, SearchIdentityMapping>();
+  const mappings = new Map<string, Awaited<ReturnType<typeof readIdentityMappings>>[number]>();
   for (let offset = 0; offset < originals.length; offset += 100) {
     requireAccessDeadline(deps.deadline);
     const group = originals.slice(offset, offset + 100);

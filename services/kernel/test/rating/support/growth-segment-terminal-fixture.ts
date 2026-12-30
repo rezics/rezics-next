@@ -21,6 +21,7 @@ import { createReinstatementCommands } from '../../../src/access/reinstatement.t
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
+import { composeAccessApplication } from '../../../src/composition/access.ts';
 import { composeWork } from '../../../src/composition/work.ts';
 import { effectsRelay } from '../../../src/events/effects.ts';
 import type { RatingSegmentJob } from '../../../src/rating/segment-job.ts';
@@ -188,6 +189,7 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
       KERNEL_ROUTE_KEY: routeKeyText,
       KERNEL_SESSION_KEYS: `1:${Buffer.from(sessionKeys.keys.get(1)!).toString('base64url')}`,
     };
+    composeAccessApplication();
     runtime = await composeWork(
       [
         createAccountsWorkModule({ realm: membership, access: production.access, authorize: membership.authorize }),

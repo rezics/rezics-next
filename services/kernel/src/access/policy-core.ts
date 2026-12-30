@@ -9,7 +9,14 @@ import {
 } from '@rezics/access';
 import type { Access, ActionCatalogue } from '../request/access.ts';
 import { isGlobalReachAction } from './governance-reach.ts';
-import { resourceRoleCatalogue, type ResolvedResourceRoles } from './resource-roles.ts';
+import { memoizedValue } from '../memoized.ts';
+import { isDefaultAccessActions } from './action-declarations.ts';
+import {
+  resolveResourceRoles,
+  resourceRoleCatalogue,
+  type ResourceRoleCatalogue,
+  type ResolvedResourceRoles,
+} from './resource-roles.ts';
 import type { NativePermissionProjection } from './permission-projection.ts';
 export type { NativePermissionProjection } from './permission-projection.ts';
 
@@ -90,6 +97,26 @@ export function compileNativePolicyCatalogue(actions: ActionCatalogue, roles: Re
   nativePolicyCatalogues.set(roles, result.catalogue);
   completeDeclaredTypes.set(result.catalogue, completeTypes);
   return result.catalogue;
+}
+
+/** Resolve static declarations once. Mutable grant indexes and every current decision remain host-local. */
+export function nativePermissionDeclarations(input: ActionCatalogue, extension?: ResourceRoleCatalogue) {
+  function compile(actions: ActionCatalogue) {
+    const catalogue = resolveResourceRoles(actions, extension);
+    return { actions, catalogue, policyCatalogue: compileNativePolicyCatalogue(actions, catalogue) };
+  }
+  if (extension || !isDefaultAccessActions(input)) {
+    // A caller may mutate a custom catalogue after the Access factory returns.
+    return compile(new Map([...input].map(([action, metadata]) => [action, { ...metadata }])));
+  }
+  const prepared = memoizedValue(nativePermissionDeclarations, () => compile(input));
+  const catalogue: ResolvedResourceRoles = {
+    roles: new Map(prepared.catalogue.roles),
+    types: new Map(prepared.catalogue.types),
+    declaredTypes: new Map(prepared.catalogue.declaredTypes ?? []),
+  };
+  nativePolicyCatalogues.set(catalogue, prepared.policyCatalogue);
+  return { ...prepared, catalogue };
 }
 
 /** Return the already compiled native catalogue without rebuilding or copying its registrations. */

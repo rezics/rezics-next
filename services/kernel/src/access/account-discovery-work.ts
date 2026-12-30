@@ -2,10 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { SUBJECT_ADOPTED, SUBJECT_REVISED } from '../semantic/events.ts';
-import {
-  maintainPublicFilterCoverageHome,
-  nextPublicFilterCoverageHome,
-} from '../semantic/public-filter-coverage-maintenance.ts';
+import { accountDiscoverySemantic } from './adapters/bind.ts';
 import type { Pool } from 'pg';
 import type { CloudEvent } from '../events/log.ts';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -137,6 +134,7 @@ export async function redriveAccountDiscovery(
     limit > 100
   )
     throw new RangeError('Account discovery redrive requires a native partition and limit 1..100');
+  const semantic = accountDiscoverySemantic();
   const read = (table: 'account_discovery_intent' | 'account_discovery_claim_intent') =>
     withConnection(
       deps.pool,
@@ -159,7 +157,7 @@ export async function redriveAccountDiscovery(
   for (const input of local) delivered += (await deliverAccountDiscoveryIntent(deps, input, 'account')).value ? 1 : 0;
   // Delivery remains independent of native registration apply. Only the Source
   // maintainer adopts committed receiver receipts and retires its own barriers.
-  const coverage = await maintainPublicFilterCoverageHome(deps.pool, partition, {
+  const coverage = await semantic.maintainPublicFilterCoverageHome(deps.pool, partition, {
     deadline: deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
   });
   return { delivered, more: foreign.length === limit || local.length === limit || coverage.more };
@@ -184,7 +182,7 @@ async function nextRedriveHome(pool: Pool, from: number): Promise<number | null>
     );
     return result.rows[0]?.partition_no ?? null;
   });
-  const source = await nextPublicFilterCoverageHome(pool, from, deadline);
+  const source = await accountDiscoverySemantic().nextPublicFilterCoverageHome(pool, from, deadline);
   if (access === null) return source;
   if (source === null) return access;
   return Math.min(access, source);
@@ -352,7 +350,11 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
       else turn = { home: accountHome!, kind: 'wake' };
       try {
         if (turn.kind === 'seek-coverage') {
-          const home = await nextPublicFilterCoverageHome(pool, turn.home, deadlineFor(DEFAULT_REQUEST_DEADLINE_MS));
+          const home = await accountDiscoverySemantic().nextPublicFilterCoverageHome(
+            pool,
+            turn.home,
+            deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
+          );
           if (home === null) {
             coverageFrom = 0;
             failed = undefined;
@@ -387,7 +389,7 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
         // selection change must seek the live input key at the same home.
         const result =
           kind === 'withdrawal' || kind === 'statement'
-            ? await maintainPublicFilterCoverageHome(pool, home, {
+            ? await accountDiscoverySemantic().maintainPublicFilterCoverageHome(pool, home, {
                 deadline: deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
                 subjectWithdrawal: kind === 'withdrawal',
               })

@@ -924,6 +924,7 @@ describe('architecture boundaries', () => {
     }))
       expect(module(id)?.allowedDependencies).toEqual(expect.arrayContaining(dependencies));
     expect(module('kernel-access')?.publicEntries).toContain('services/kernel/src/access/index.ts');
+    expect(module('kernel-access')?.allowedDependencies).not.toContain('kernel-search');
     expect(module('kernel-content-community-projection')?.publicEntries).toContain(
       'services/kernel/src/content/community-projection/index.ts',
     );
@@ -973,7 +974,7 @@ describe('architecture boundaries', () => {
       ['services/kernel/src/command/operational.ts', '../history/operational-work-budget.ts'],
       ['services/kernel/src/command/operational.ts', '../history/operational-work.ts'],
       ['services/kernel/src/command/operational.ts', '../work/selected-runtime.ts'],
-      ['services/kernel/src/search/account-context-native.ts', '../semantic/identity-adapters/identity-epoch-read.ts'],
+      ['services/kernel/src/access/account-context-native.ts', '../semantic/identity-adapters/identity-epoch-read.ts'],
     ] as const;
     for (const [file, specifier] of removedCycles) {
       const isRemovedCycle = (violation: { rule: string; file: string; edge: string }) =>

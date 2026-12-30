@@ -1,4 +1,6 @@
 import { geoWorkModule } from './geo-runtime.ts';
+import { composedAccessApplication } from './access.ts';
+import { synchronizeAccountAgent } from '../access/adapters/index.ts';
 import { composeRatingDependencies } from './rating.ts';
 import { installRatingVoteSemantic } from './rating-votes.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
@@ -69,6 +71,7 @@ function accountsWorkModule(
     name: 'accounts',
     async register(context) {
       const config = readMembershipWorkConfig(context.env);
+      composedAccessApplication();
       const { access, readConsent } = context.getAuthorization();
       const membership = community.createMembership({
         pool: context.pool,
@@ -128,7 +131,7 @@ export function createKernelWorkModules(
   sessionRevocation?: CommittedSessionRevocationWorkflow,
   realmConsent?: CurrentConsentReader,
   buyerPaymentMethods?: TestStripePaymentProfilesConfig,
-  separateRelations?: Parameters<typeof createSemanticWorkModule>[3],
+  separateRelations?: Parameters<typeof createSemanticWorkModule>[4],
   subjectExecutor?: Parameters<typeof createSearchWorkModule>[5],
 ): readonly WorkModule[] {
   composeRatingDependencies();
@@ -151,6 +154,7 @@ export function createKernelWorkModules(
   const receiver = ambient?.receiveCanonicalGeneration;
   const semanticWorkModule = createSemanticWorkModule(
     composeSemantic,
+    synchronizeAccountAgent,
     composeNativePorts,
     receiver ? undefined : coverEmptyRealmRankCanonicalOrder,
     separateRelations,

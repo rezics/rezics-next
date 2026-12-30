@@ -1,5 +1,4 @@
 import type { Pool } from 'pg';
-import { cappedDeadlineFor } from '../../request/deadline.ts';
 import { claimAvatarMedia, readAvatarSummaries } from '../../content/access-capabilities.ts';
 import { applyRealmClaimApproval, lockRealmClaimApprovalSource } from '../../community/access-capabilities.ts';
 import { accountAgentId, accountAgentsForSubjects } from '../../semantic/agents.ts';
@@ -8,12 +7,11 @@ import {
   readOriginalAccountAgentIdentity,
   verifyOriginalAccountAgentIdentity,
 } from '../../semantic/account-agent-identity-recovery.ts';
-import { withReadTransaction } from '../../semantic/read.ts';
+import { withReadTransaction } from '../read-snapshot.ts';
 import { activeIdentitySourceConsumerMaintenance } from '../../semantic/identity-source-consumer-maintenance.ts';
 import { IDENTITY_HISTORY_ORIGINAL_SOURCE_DECLARATION } from '../../semantic/identity-source-consumer-custody.ts';
 import { collectionKindInputWork } from '../../library/access-capabilities.ts';
 import { createCollectionPolicyPorts } from './collection-policy.ts';
-import { collectionKindPreparationNativeWork, observeAccountErasureSearch } from '../../search/access-capabilities.ts';
 import type {
   AccessApplicationPorts,
   AccessIdentityReceipt,
@@ -25,14 +23,15 @@ import type {
   IdentitySemanticPort,
   KindAudienceLibraryPort,
   RealmCommandTransaction,
+  SearchErasurePort,
 } from '../contract/index.ts';
 import { EMPTY_ACCESS_WORK_DIMENSIONS } from '../contract/index.ts';
 
-const SEARCH_ERASURE_OBSERVATION_BUDGET_MS = 60_000;
-
-export type NativeAccessLibraryBindings = Readonly<{
+export type NativeAccessBindings = Readonly<{
   resolveCollectionKindRawNative: NonNullable<KindAudienceLibraryPort['resolveCollectionKindRawNative']>;
   historyOriginalLibraryDeclaration: () => unknown;
+  collectionKindPreparationNativeWork: NonNullable<KindAudienceLibraryPort['collectionKindPreparationNativeWork']>;
+  observeAccountErasureSearch: NonNullable<SearchErasurePort['observeAccountErasureSearch']>;
 }>;
 
 function asPool(pool: AccessPool): Pool {
@@ -56,12 +55,7 @@ export function createNativeAccessPorts(
     deps: { pool: Pool },
     input: { accountId: string; participant: 'access'; outcome: 'erased' },
   ) => Promise<unknown>,
-  library: NativeAccessLibraryBindings = {
-    async resolveCollectionKindRawNative() {
-      return { status: 'unavailable' as const, work: EMPTY_ACCESS_WORK_DIMENSIONS };
-    },
-    historyOriginalLibraryDeclaration: () => null,
-  },
+  bindings: NativeAccessBindings,
 ): AccessApplicationPorts {
   const identity: IdentitySemanticPort = {
     accountAgentId: (accountId) => accountAgentId(accountId),
@@ -154,34 +148,24 @@ export function createNativeAccessPorts(
     identityStore,
     identityRetention,
     kindAudience: {
-      collectionKindPreparationNativeWork(input) {
-        return collectionKindPreparationNativeWork(input as Parameters<typeof collectionKindPreparationNativeWork>[0]);
-      },
+      collectionKindPreparationNativeWork: bindings.collectionKindPreparationNativeWork,
       collectionKindInputWork() {
         return collectionKindInputWork();
       },
       async resolveCollectionKindRawInput() {
         return { status: 'unavailable' as const, work: EMPTY_ACCESS_WORK_DIMENSIONS };
       },
-      resolveCollectionKindRawNative(tx, locator, originId, native) {
-        return library.resolveCollectionKindRawNative(tx, locator, originId, native);
-      },
+      resolveCollectionKindRawNative: bindings.resolveCollectionKindRawNative,
     },
     originalWork: {
       async readHistoryOriginalSourceDeclaration() {
         return declarationOf(IDENTITY_HISTORY_ORIGINAL_SOURCE_DECLARATION);
       },
       async readHistoryOriginalLibraryDeclaration() {
-        return declarationOf(library.historyOriginalLibraryDeclaration());
+        return declarationOf(bindings.historyOriginalLibraryDeclaration());
       },
     },
-    searchErasure: {
-      async observeAccountErasureSearch(pool, input) {
-        const deadline = cappedDeadlineFor(SEARCH_ERASURE_OBSERVATION_BUDGET_MS);
-        const observation = await observeAccountErasureSearch(asPool(pool), input as never, deadline);
-        return { observed: !('gap' in observation) };
-      },
-    },
+    searchErasure: { observeAccountErasureSearch: bindings.observeAccountErasureSearch },
     nativeErasure: {
       acknowledgeCompletion(pool, accountId) {
         return acknowledgeErasure({ pool: asPool(pool) }, { accountId, participant: 'access', outcome: 'erased' });

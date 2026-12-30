@@ -94,16 +94,12 @@ authority and supplies no legacy merge fallback.
 
 ## Composition and native workers
 
-Worker authorization uses the completed Kernel action catalogue and its native Access callback.
-
-The installed WorkModule journey streams actual authorization, registration, SDK launch and service phases before
-startup cleanup. A failure retains the first producer error alongside its last phase; readiness, native convergence
-and shutdown still require the original assertions and deadlines.
-Ordinary Work composition supplies its authorization factory before registration so the first Accounts producer
-does not load the Kernel graph synchronously from inside the registration callback.
-The journey distinguishes authorization module loading from factory execution. Worker authorization uses the same
-completed Kernel catalogue as HTTP without compiling HTTP request handlers; real Content roles and Access remain
-covered by the existing native authorization tests.
+Subject page and Book Card publication use the original Access root from `context.getAuthorization().access`
+and the validated membership route key. The native root retains the shared header snapshot and opening lineage
+that Book Cards require. Content keeps its Realm-aware adapter over that same root.
+Work installs its authorization factory before registration. The installed WorkModule journey records
+authorization, registration, SDK launch and service phases before startup cleanup. A failure retains the first
+producer error and its last phase. Readiness, native convergence and shutdown keep their original deadlines.
 
 `composeSemanticIdentityParticipants` installs Search native ports before constructing the fixed worker
 participant because Semantic registration precedes Search service startup. It passes the real typed
@@ -111,12 +107,11 @@ participant because Semantic registration precedes Search service startup. It pa
 from the supplied `{pool, routeKey, access, clock}` tuple. Native Source mapping, Access, custody, transaction and
 cost authority remain with their owner commands.
 
-Direct Search hosts and workers obtain Access from the completed `createKernelActionCatalogue` assembly through its
-`onAccessReady` callback, preserving the owner interface without compiling HTTP handlers. Configured-host fixtures
-serialize the same dedicated receipt ring used by native command fixtures. Lifecycle observers collect every registered
-effect batch before asserting the complete effect set; startup, projection and shutdown retain their original deadlines
-and assertions. Native write fixtures submit valid boundary bodies and the current revision returned by publication
-transitions.
+Direct Search hosts and workers open a separate [native Access root](../../composition/search-native.ts)
+using the same default declarations as Work. Search adds the Realm association check for Content reads.
+Configured-host fixtures serialize the same dedicated receipt ring used by native command fixtures.
+Lifecycle observers collect every registered effect batch before asserting the complete effect set.
+Native write fixtures submit valid boundary bodies and the current revision returned by publication transitions.
 
 Summary: Composition installs the sole native `SubjectReadingApplication`; server and Search-worker runtime defaults
 inject it into Kernel, tests pass it explicitly, and direct compatibility hosts resolve the same installed binding.

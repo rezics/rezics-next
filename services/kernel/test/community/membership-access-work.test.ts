@@ -258,7 +258,7 @@ test('one live window accounts each fresh native invocation without reusing a ro
   }
 });
 
-test('production worker lazily forwards the original native producers and callback identities', async () => {
+test('standalone Content work lazily forwards the original native producers and callback identities', async () => {
   const factory = accessModule.createAccess;
   const membership = membershipModule.createRealmMembership;
   let config: AccessConfig | undefined;

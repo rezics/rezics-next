@@ -2,14 +2,18 @@ import { expect, spyOn, test } from 'bun:test';
 import pg from 'pg';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { accessClock } from '../../src/access/access-clock.ts';
+import { accessRoot } from '../../src/access/derived-access.ts';
+import { createAccess } from '../../src/access/factory.ts';
+import { nativePolicyCatalogueForAccess } from '../../src/access/policy-core.ts';
 import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import roles from '../../src/access/resource-roles.json';
 import { AccessUnavailableError, classifyUnavailability } from '../../src/access/unavailable.ts';
 import { ConfigError } from '../../src/commerce/config.ts';
 import { receiptKeysFor } from '../../src/command/receipt-key.ts';
+import { composeSearchNativeAccess } from '../../src/composition/search-native.ts';
+import * as http from '../../src/http/app.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createWorkerAuthorization } from '../../src/work/authorization.ts';
-import type { WorkClient } from '../../src/work/client.ts';
 
 function dependencies() {
   const pool = new pg.Pool();
@@ -24,8 +28,6 @@ function dependencies() {
   );
   return {
     pool,
-    // Any access to this enqueue port during construction is a defect.
-    client: new Proxy({} as WorkClient, { get: noIO }),
     env: {
       KERNEL_ROUTE_KEY: Buffer.alloc(32, 1).toString('base64url'),
       KERNEL_SESSION_KEYS: `1:${Buffer.alloc(32, 2).toString('base64url')}`,
@@ -49,11 +51,33 @@ function dependencies() {
   };
 }
 
-test('default worker authorization mounts native edition/post actions and real resource roles without I/O', async () => {
+test('worker and Search install distinct Access roots from the same declarations without mounting HTTP', async () => {
   const deps = dependencies();
+  const mount = spyOn(http, 'createApp');
   try {
     const { access, readConsent } = createWorkerAuthorization(deps);
+    const searchClock = () => new Date('2031-01-02T03:04:05Z');
+    const search = composeSearchNativeAccess({
+      pool: deps.pool,
+      defaults: {
+        tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(2)]]) },
+        receiptKeys: deps.receiptKeys,
+        clock: searchClock,
+        deadlineNow: () => Date.now(),
+        access: createAccess,
+      },
+    });
+    expect(mount).not.toHaveBeenCalled();
+    expect(accessRoot(search)).toBe(search);
+    expect(accessRoot(access)).not.toBe(access);
+    expect(accessRoot(access)).not.toBe(search);
+    expect(accessClock(search)()).toEqual(searchClock());
     const catalogue = resourceRoleCatalogue(access)!;
+    expect(resourceRoleCatalogue(search)).toEqual(catalogue);
+    expect(resourceRoleCatalogue(search)).not.toBe(catalogue);
+    const policy = nativePolicyCatalogueForAccess(search);
+    expect(policy).toBeDefined();
+    expect(policy).toBe(nativePolicyCatalogueForAccess(access));
     expect(catalogue.types.get('content.edition')?.owner).toBe('content.edition.owner');
     // Catalogue role actions are a set; compare membership rather than the JSON array order.
     const sorted = (actions: readonly string[] | undefined) => [...(actions ?? [])].sort();
@@ -65,20 +89,26 @@ test('default worker authorization mounts native edition/post actions and real r
     expect(readConsent).toBeTypeOf('function');
     const id = newId(0x1234);
     const resource = { route: routeOf(id)!, id };
-    for (const action of ['edition:sell', 'post:revise']) {
-      const evidence = await access.prepare!({ kind: 'anonymous' }, action, resource, {
-        pool: deps.pool,
-        deadline: Date.now() + 1000,
-      });
-      expect(await access.authorize(deps.pool, { kind: 'anonymous' }, action, resource, evidence)).toBe(false);
+    for (const host of [access, search]) {
+      expect(host.replayAuthorization?.('account:delete')).toBe('self-account-read');
+      for (const action of ['edition:sell', 'post:revise']) {
+        const actor = { kind: 'anonymous' } as const;
+        const evidence = await host.prepare!(actor, action, resource, {
+          pool: deps.pool,
+          deadline: Date.now() + 1000,
+        });
+        expect(evidence).not.toBeNull();
+        expect(await host.authorize(deps.pool, actor, action, resource, evidence)).toBe(false);
+      }
     }
     expect(deps.fetch).not.toHaveBeenCalled();
   } finally {
+    mount.mockRestore();
     await deps.close();
   }
 });
 
-test('worker and mounted Content share one Auth reader that reads fresh current consent', async () => {
+test('worker authorization reads fresh consent with its original Auth configuration', async () => {
   const deps = dependencies();
   const consentEnv = {
     KERNEL_AUTH_CONSENT_URL: 'https://consent.test/internal/v1/consents:read',
