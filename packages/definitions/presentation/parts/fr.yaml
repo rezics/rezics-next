@@ -12,6 +12,7 @@ types:
   rezics:SoftwareComponent: "Composant logiciel"
   rezics:RecipeStep: "Étape de recette"
 properties:
+  rezics:videoForm: "Type de vidéo"
   schema:subtitleLanguage: "Langue des sous-titres"
   rezics:watchStatus: "Statut de la publication"
   rezics:watchTimeline: "Chronologie correspondante"
@@ -57,7 +58,7 @@ inverseProperties:
   rezics:recipeStep: "Recettes avec cette étape"
   rezics:relatedRecipe: "Utilisé dans des recettes"
 typeDescriptions:
-  rezics:VideoWork: "Une vidéo identifiable, comme une bande-annonce ou un clip, même si la lecture est indisponible."
+  rezics:VideoWork: "Une vidéo identifiable, comme un extrait, un tutoriel ou un essai vidéo. Le lien de lecture est facultatif."
   rezics:Scene: "Une scène ou une séquence que l’on peut citer séparément."
   rezics:GameRoute: "Un parcours narratif dans un jeu ou un roman visuel."
   rezics:GameQuest: "Une quête ayant son propre objectif dans un jeu."
@@ -70,6 +71,7 @@ typeDescriptions:
   rezics:SoftwareComponent: "Un module ou une extension ayant son propre nom."
   rezics:RecipeStep: "Une étape de préparation que l’on peut commenter et citer séparément."
 propertyDescriptions:
+  rezics:videoForm: "Un extrait ou un tutoriel est une vidéo ordinaire. Un essai vidéo ou une émission spéciale peut constituer une œuvre autonome."
   schema:subtitleLanguage: "Une langue de sous-titres attestée pour ce lien."
   rezics:watchStatus: "Indique si la vidéo provient d’une source officielle. À omettre en cas de doute."
   rezics:watchTimeline: "UUID public de la chronologie dont la correspondance avec ce montage est établie. Ne donne aucun droit de lecture."

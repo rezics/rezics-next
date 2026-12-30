@@ -3074,6 +3074,7 @@
         "apps/web/src/features/pages/subject-frame-model.ts",
         "apps/web/src/features/pages/work-quantity.ts",
         "apps/web/src/features/pages/subject-page-summary.ts",
+        "apps/web/src/features/pages/subject-presentation.ts",
         "apps/web/src/features/pages/type-list-page-admission.ts",
         "apps/web/src/features/pages/subject-list-preview.tsx",
         "apps/web/src/features/pages/subject-connections-window.ts",

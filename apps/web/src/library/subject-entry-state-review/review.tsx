@@ -25,7 +25,7 @@ import { m } from '../../paraglide/messages.js';
 import { AccountActionDialog } from '../../session/account-action-dialog';
 import { getLocale } from '../../paraglide/runtime.js';
 import { RecordAudienceField, audienceLabel, useRecordDefault, type RecordAudience } from '../record-audience';
-import { libraryEntryTitle } from '../entry-title';
+import { libraryEntryTitle, viewingSubject } from '../entry-title';
 import type { LibraryStateChoice } from '../profiles';
 import type { SubjectSlotEntry, SubjectLibraryMutationResponse } from '../subject-slot-contract';
 import type { LibraryEntryStateWrite } from '../shelf/entries-read';
@@ -41,7 +41,7 @@ export function SubjectEntryTrigger({
 }: ComponentProps<typeof SelectTrigger> & {
   bookLayout: boolean;
   withReader?: boolean;
-  guest?: { returnTo: string; target: string; editionFacts?: string[] | undefined };
+  guest?: { returnTo: string; target: string; type?: string; editionFacts?: string[] | undefined };
 }) {
   const className = bookLayout
     ? cn(
@@ -74,7 +74,9 @@ export function SubjectEntryTrigger({
             data-book-action={action}
             data-library-sign-in="entry"
           >
-            <span className="min-w-0">{m.library_subject_add()}</span>
+            <span className="min-w-0">
+              {viewingSubject(guest.type ?? '') ? m.video_viewing_status() : m.library_subject_add()}
+            </span>
             <ChevronDownIcon className="size-4 shrink-0" aria-hidden />
           </Button>
         }
@@ -651,7 +653,13 @@ function EntryStateEditor({
           {firstEdition && !draft && <p className="text-sm text-muted-foreground">{m.library_edition_review_hint()}</p>}
           <LibraryStateSelect
             targetScope={targetScope}
-            placeholder={firstEdition ? m.library_goodreads_choose_state() : undefined}
+            placeholder={
+              firstEdition
+                ? m.library_goodreads_choose_state()
+                : viewingSubject(subject.type)
+                  ? m.video_viewing_status()
+                  : undefined
+            }
             bookLayout={bookLayout && mode !== 'manage'}
             withReader={withReader}
             progressAction={progressAction}

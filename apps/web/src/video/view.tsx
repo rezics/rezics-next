@@ -334,7 +334,8 @@ function Viewer(props: ViewProps) {
         </p>
       </Status>
     );
-  if (screen && !pinned && !cursor && !delivery.nextCursor && !choices.options.length) return null;
+  const empty = !pinned && !cursor && !delivery.nextCursor && !choices.options.length;
+  if (screen && empty) return null;
   const canChoose = !!(
     cursor ||
     delivery.nextCursor ||
@@ -536,7 +537,12 @@ function Viewer(props: ViewProps) {
           )}
         </div>
       )}
-      <div ref={focus} data-slot="video-activation" tabIndex={-1} className="grid min-w-0 gap-4">
+      <div
+        ref={focus}
+        data-slot="video-activation"
+        tabIndex={-1}
+        className={props.caption && empty && !file ? 'grid min-w-0 gap-4 pt-3 sm:pt-0' : 'grid min-w-0 gap-4'}
+      >
         {fault && (
           <p role="status" className="text-sm">
             {fault === 'access'
@@ -576,7 +582,12 @@ function Viewer(props: ViewProps) {
               play={() => play(selected, page, preferences)}
             />
           ) : (
-            <p role="status" className="text-sm text-muted-foreground">
+            <p
+              role="status"
+              className={
+                props.caption && empty ? 'order-last text-sm text-muted-foreground' : 'text-sm text-muted-foreground'
+              }
+            >
               {choices.options.length || cursor || delivery.nextCursor
                 ? m.video_player_no_match({}, o)
                 : pinned

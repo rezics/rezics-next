@@ -29,6 +29,8 @@ const labels = {
   interview: m.work_role_interview,
   behind_the_scenes: m.work_role_behind_the_scenes,
   performance: m.work_role_performance,
+  video: m.work_role_video,
+  standalone: m.work_role_standalone,
   official: m.work_role_official,
   unofficial: m.work_role_unofficial,
 };

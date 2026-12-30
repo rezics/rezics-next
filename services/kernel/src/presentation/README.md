@@ -31,7 +31,7 @@ and releases. Game releases use [`wd:Q20631656`](../../../../packages/definition
 | Concept or Character | 24 via `schema:genre` or `schema:character`, respectively                                             |
 
 Route `/` defines a level-one heading, the host-filled `personal` slot and four `TypeList` sections.
-Books, Anime, Visual novels and Recipes each request up to 12 results ordered by `collections`.
+Books, Films and series, Visual novels and Recipes each request up to 12 results ordered by `collections`.
 Home plans four Search reads and no Subject read, using 48 of the 128 output slots. The host supplies
 signed-in personal content independently.
 

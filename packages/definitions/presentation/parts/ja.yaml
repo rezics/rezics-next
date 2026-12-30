@@ -12,6 +12,7 @@ types:
   rezics:SoftwareComponent: "ソフトウェア部品"
   rezics:RecipeStep: "調理手順"
 properties:
+  rezics:videoForm: "動画の形式"
   schema:subtitleLanguage: "字幕の言語"
   rezics:watchStatus: "公式配信かどうか"
   rezics:watchTimeline: "一致するタイムライン"
@@ -57,7 +58,7 @@ inverseProperties:
   rezics:recipeStep: "この手順のレシピ"
   rezics:relatedRecipe: "使用先レシピ"
 typeDescriptions:
-  rezics:VideoWork: "予告編やミュージックビデオなど、再生できなくても個別に特定できる映像作品。"
+  rezics:VideoWork: "切り抜き、解説動画、映像エッセイなど、個別に識別できる動画。視聴先のURLがなくても登録できます。"
   rezics:Scene: "個別に引用できる場面や映像の一部。"
   rezics:GameRoute: "ゲームやビジュアルノベルで区別できる物語のルート。"
   rezics:GameQuest: "ゲームで特定の目標を持つクエスト。"
@@ -70,6 +71,7 @@ typeDescriptions:
   rezics:SoftwareComponent: "固有の名前を持つモジュールやプラグイン。"
   rezics:RecipeStep: "個別に話し合ったり引用したりできる調理の一工程。"
 propertyDescriptions:
+  rezics:videoForm: "予告編や解説動画には「通常の動画」、映像エッセイや単発の特番には「独立した作品」を選びます。"
   schema:subtitleLanguage: "この視聴先で確認された字幕の言語。"
   rezics:watchStatus: "公式の配信元による動画かどうか。不明な場合は省略します。"
   rezics:watchTimeline: "この編集版との一致が確認された公開タイムラインの UUID。再生を許可するものではありません。"

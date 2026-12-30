@@ -229,7 +229,7 @@ test('equivalent rerenders retain inspection and focus; reader, request, locale,
       await open();
       metadata = conditionMetadata({ ...bundledRelease, filters: {} });
       await draw();
-      expect(host.textContent).not.toContain('All anime');
+      expect(host.textContent).not.toContain(bundledRelease.filters!['anime/all']!.labels.en!);
       expect(host.textContent).toContain('anime/all');
       await open();
       expect(host.querySelector('[role="region"]')!.textContent).toContain(

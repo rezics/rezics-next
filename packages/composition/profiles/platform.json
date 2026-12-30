@@ -8451,14 +8451,14 @@
             "props": {
               "id": "anime",
               "title": {
-                "en": "Anime",
-                "zh-Hant": "動畫",
-                "zh-Hans": "动画",
-                "ja": "アニメ",
-                "ko": "애니메이션",
-                "de": "Anime",
-                "fr": "Anime",
-                "es": "Anime"
+                "en": "Films and series",
+                "zh-Hant": "電影、影集與節目",
+                "zh-Hans": "电影、剧集与节目",
+                "ja": "映画・テレビ・配信番組",
+                "ko": "영화 및 시리즈",
+                "de": "Filme und Serien",
+                "fr": "Films et séries",
+                "es": "Películas y series"
               },
               "types": ["schema:TVSeries", "schema:Movie"],
               "sort": "collections",

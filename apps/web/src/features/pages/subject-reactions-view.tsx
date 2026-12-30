@@ -1,12 +1,16 @@
+import { RatingControlContext } from './rating-control-context';
+import { websiteSignInHref } from '../../session/return-target';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useContext, useRef, type ReactNode, type RefObject } from 'react';
-import { EyeIcon, FootprintsIcon, Share2Icon, UserMinusIcon, UserPlusIcon } from 'lucide-react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { BookRatingProvider, SubjectRatingContext } from './book-ratings-authoring';
+import { useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { EyeIcon, FootprintsIcon, Share2Icon, StarIcon, UserMinusIcon, UserPlusIcon } from 'lucide-react';
 import { BookShareDialog, type BookShareProps } from '../../media/book-share-dialog';
 import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import { PublicReactionRecovery } from './public-reaction-recovery';
 import { m } from '../../paraglide/messages.js';
-import { locales } from '../../paraglide/runtime.js';
+import { getLocale, locales } from '../../paraglide/runtime.js';
 import { ResourceMoreActions, type ReportEntry } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import { ThreadReactions } from '../../threads/thread-reactions';
@@ -209,6 +213,53 @@ export function SubjectHeaderActions({
           </div>
         )}
       </div>
+    </>
+  );
+}
+
+/** The video and its player stay mounted while the viewer requests a rating or recovers a write. */
+export function VideoMoreActions({
+  requestVideoRating,
+  ...props
+}: ComponentProps<typeof SubjectMoreActions> & { requestVideoRating?: () => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const locale = getLocale();
+  const title = m.video_watch_rate();
+  const personal = useContext(RatingControlContext);
+  const rate: MenuEntry =
+    personal?.session === 'signed-out' && personal.subjectId === props.id
+      ? { type: 'link', label: title, icon: <StarIcon />, href: websiteSignInHref(personal.returnTo) }
+      : {
+          type: 'item',
+          icon: <StarIcon />,
+          label: title,
+          onSelect() {
+            requestVideoRating?.();
+            setOpen(true);
+          },
+        };
+  return (
+    <>
+      <SubjectMoreActions {...props} triggerRef={trigger} extraEntries={[rate, ...(props.extraEntries ?? [])]} />
+      <BookRatingProvider
+        onDialogComplete={() => setOpen(false)}
+        subjectId={props.id}
+        subjectType="rezics:VideoWork"
+        locale={locale}
+      >
+        <ResponsiveDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={title}
+          description={props.bookActions?.title}
+          closeLabel={m.library_entry_reading_close()}
+          finalFocus={() => trigger.current ?? false}
+          className="sm:max-w-sm"
+        >
+          {open && <SubjectRatingContext.Consumer>{(editor) => editor}</SubjectRatingContext.Consumer>}
+        </ResponsiveDialog>
+      </BookRatingProvider>
     </>
   );
 }

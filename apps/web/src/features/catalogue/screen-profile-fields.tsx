@@ -20,7 +20,13 @@ import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { InitialStatement, InitialFieldName } from './initial-statement';
 import { usePendingProperty } from './pending-property';
-import { ScalarControl, StatementFields, statementHolderKey, type StatementFieldsRead } from './statement-editor-view';
+import {
+  ScalarControl,
+  StatementFields,
+  WatchLinkGuide,
+  statementHolderKey,
+  type StatementFieldsRead,
+} from './statement-editor-view';
 import { creationStatement, emptyCreationStatement, type SnakInput, type StatementInput } from './statement-editor';
 import { controlId, presentStatementViolations, type PresentedViolation } from './statement-validation-presentation';
 import { ReferenceReusePanel } from './reference-reuse-view';
@@ -151,6 +157,7 @@ export function useScreenTargets() {
 }
 
 function InitialValue({
+  holder,
   id,
   address = 'fact',
   targets,
@@ -161,6 +168,7 @@ function InitialValue({
   disabled,
   change,
 }: {
+  holder: string;
   id: string;
   address?: string;
   targets: ReturnType<typeof useScreenTargets>;
@@ -174,7 +182,9 @@ function InitialValue({
   const definition = release.properties[part.property.id];
   const content = part.value.type === 'value' && typeof part.value.content === 'string' ? part.value.content : '';
   const target = targets.picked[content];
-  const selected = target?.types.some((type) => screenTarget(release, part.property.id, type)) ? target : undefined;
+  const selected = target?.types.some((type) => screenTarget(release, part.property.id, type, holder))
+    ? target
+    : undefined;
   if (definition?.datatype === 'wikibase-item')
     return (
       <div id={controlId(id, address, 'value')}>
@@ -199,7 +209,7 @@ function InitialValue({
           src={coverSrc}
           search={mapPicker(search, (items) =>
             distinguishTargets(
-              items.filter((item) => item.types.some((type) => screenTarget(release, part.property.id, type))),
+              items.filter((item) => item.types.some((type) => screenTarget(release, part.property.id, type, holder))),
             ),
           )}
           onValueChange={([item]) => {
@@ -463,28 +473,57 @@ export function ScreenInitialFields({
     current.current = { ...state, rows: next };
     state.change(next);
   };
-  const addRow = (keyboard: boolean, trigger: HTMLButtonElement) => {
+  const addRow = (keyboard: boolean, trigger: HTMLButtonElement, shortcut?: string) => {
     pendingFocus.current = undefined;
     const state = current.current;
-    const definition = state.release.properties[state.property];
+    const id = shortcut ?? state.property;
+    const definition = state.release.properties[id];
     if (
       !mounted.current ||
       state.disabled ||
-      !state.fields.includes(state.property) ||
+      !state.fields.includes(id) ||
       !definition ||
-      (!definition.multivalued && state.rows.some((row) => row.statement.property.id === state.property))
+      (!definition.multivalued && state.rows.some((row) => row.statement.property.id === id))
     )
       return;
     const row: ScreenRow = {
       key: crypto.randomUUID(),
-      statement: emptyCreationStatement(state.property, state.release),
+      statement: emptyCreationStatement(id, state.release),
     };
     const next = [...state.rows, row];
     if (keyboard && document.activeElement === trigger) pendingFocus.current = { row, trigger };
     current.current = { ...state, rows: next };
     state.change(next);
-    setProperty('');
+    if (!shortcut) setProperty('');
   };
+  const addButton = (label: string, shortcut?: string) => (
+    <Button
+      key={shortcut}
+      className={screenActionClassName}
+      type="button"
+      variant="outline"
+      disabled={!available(shortcut ?? property)}
+      onPointerDown={() => {
+        pendingFocus.current = undefined;
+      }}
+      onBlur={(event) => {
+        if (pendingFocus.current?.trigger === event.currentTarget) pendingFocus.current = undefined;
+      }}
+      onClick={(event) => addRow(event.detail === 0, event.currentTarget, shortcut)}
+    >
+      {label}
+    </Button>
+  );
+  const shortcuts = new Map<string, string>();
+  if (fields.includes('schema:isPartOf') && release.properties['schema:isPartOf']?.datatype === 'wikibase-item') {
+    shortcuts.set(
+      'schema:isPartOf',
+      type === 'schema:TVSeason' ? m.screen_season_parent({}, o) : m.screen_episode_membership_title({}, o),
+    );
+  }
+  if (fields.includes('rezics:watchUrl') && release.properties['rezics:watchUrl']?.datatype === 'url') {
+    shortcuts.set('rezics:watchUrl', m.rw_catalogue_watch_add({}, o));
+  }
   const name = (id: string) => screenName(release, id, locale);
   const context: StatementFieldsRead = {
     release,
@@ -509,6 +548,9 @@ export function ScreenInitialFields({
         </span>
       </legend>
       <p className="text-sm text-muted-foreground">{m.screen_native_help({}, o)}</p>
+      {shortcuts.size > 0 && (
+        <div className="flex min-w-0 flex-wrap gap-2">{[...shortcuts].map(([id, label]) => addButton(label, id))}</div>
+      )}
       <Field className="min-w-0">
         <FieldLabel className={screenLabelClassName} htmlFor={propertySelectId}>
           {m.character_add_fact({}, o)}
@@ -536,10 +578,12 @@ export function ScreenInitialFields({
               <SelectItem value={null}>{m.character_add_fact({}, o)}</SelectItem>
               {Object.entries(groups)
                 .filter(([group]) => group !== 'authored')
+                .map(([group, ids]) => [group, ids.filter((id) => available(id) && !shortcuts.has(id))] as const)
+                .filter(([, ids]) => ids.length > 0)
                 .map(([group, ids]) => (
                   <SelectGroup key={group}>
                     <SelectLabel>{screenGroupLabel(group as ScreenGroup, locale)}</SelectLabel>
-                    {ids.filter(available).map((id) => (
+                    {ids.map((id) => (
                       <SelectItem key={id} value={id} lang={name(id).lang ?? undefined}>
                         {name(id).text}
                       </SelectItem>
@@ -555,21 +599,10 @@ export function ScreenInitialFields({
           </p>
         )}
       </Field>
-      <Button
-        className={screenActionClassName}
-        type="button"
-        variant="outline"
-        disabled={!available(property)}
-        onPointerDown={() => {
-          pendingFocus.current = undefined;
-        }}
-        onBlur={(event) => {
-          if (pendingFocus.current?.trigger === event.currentTarget) pendingFocus.current = undefined;
-        }}
-        onClick={(event) => addRow(event.detail === 0, event.currentTarget)}
-      >
-        {m.correction_add({}, o)}
-      </Button>
+      {addButton(m.correction_add({}, o))}
+      {shortcuts.has('rezics:watchUrl') && rows.some((row) => row.statement.property.id === 'rezics:watchUrl') && (
+        <WatchLinkGuide type={type} locale={locale} />
+      )}
       {/* Keep each error anchor's heading a direct child of its native section. */}
       {rows.map((row) => {
         const property = row.statement.property.id;
@@ -622,6 +655,7 @@ export function ScreenInitialFields({
                   valueControl={
                     release.properties[property]?.datatype === 'wikibase-item' ? (
                       <InitialValue
+                        holder={type}
                         targets={targets ?? localTargets}
                         id={id}
                         part={row.statement}
@@ -639,6 +673,7 @@ export function ScreenInitialFields({
                   partControl={(part, changePart) =>
                     release.properties[part.property.id]?.datatype === 'wikibase-item' ? (
                       <InitialValue
+                        holder={type}
                         targets={targets ?? localTargets}
                         id={id}
                         address={`part-${statementHolderKey(part) ?? ''}`}

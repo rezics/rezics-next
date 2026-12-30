@@ -208,6 +208,33 @@ test('screen episode windows retain ordered original memberships, disclosures, c
   expect(screenEpisodeContinuationHref(origin, 'next-window')).not.toContain(`screenSelection=${seasonMembership}`);
 });
 
+test('an episode return chooses the exact available parent when two memberships disagree', async () => {
+  const { screenParent } = await import('../src/features/catalogue/screen-episode-reader/parent');
+  const profile = await screenProfileFixture('ready', 'en', true, 'schema:Episode').transport.load();
+  if (!profile.ok || !profile.public) throw new Error('Expected an Episode profile');
+  const read = profile.public;
+  const seriesId = '00000000-0000-4000-8000-000000000915';
+  read.subject.statements['schema:isPartOf'] = [
+    statement(episodeMembership, seriesId, 'SP 1'),
+    statement(seasonMembership, seasonId, '4'),
+  ];
+  read.related = {
+    [seriesId]: { type: 'schema:TVSeries', labels: { en: 'Observatory' } },
+    [seasonId]: { type: 'schema:TVSeason', labels: { en: 'Night watch' } },
+  };
+  read.subject.relationCounts = { 'schema:isPartOf': 2 };
+  const hint = { id: seasonId, membershipId: seasonMembership };
+  expect(screenParent(read, profile.release, 'en')).toBeUndefined();
+  expect(screenParent(read, profile.release, 'en', hint)).toMatchObject({ type: 'schema:TVSeason', position: '4' });
+  expect(screenParent(read, profile.release, 'en', { ...hint, id: seriesId })).toBeUndefined();
+  read.subject.statements['schema:isPartOf'] = [statement(seasonMembership, seasonId, '4')];
+  expect(screenParent(read, profile.release, 'en')).toBeUndefined();
+  read.subject.relationCounts = {};
+  expect(screenParent(read, profile.release, 'en')).toMatchObject({ id: seasonId });
+  delete read.related[seasonId];
+  expect(screenParent(read, profile.release, 'en', hint)).toBeUndefined();
+});
+
 test('a supplied episode cover uses current reader suitability without another native read', async () => {
   const fixture = screenProfileFixture('ready', 'en', true, 'schema:TVSeries');
   const profile = await fixture.transport.load();

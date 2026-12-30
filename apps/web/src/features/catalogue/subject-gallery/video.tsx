@@ -28,7 +28,7 @@ type Props = {
 };
 
 function canEdit({ subject, realm }: Props) {
-  return subject.type === videoType && !realm && subject.context === candidateContext;
+  return !realm && subject.context === candidateContext;
 }
 
 export function videoTools(props: Props): MenuEntry[] {
@@ -55,7 +55,7 @@ export function videoTools(props: Props): MenuEntry[] {
 export function VideoDiscussion(props: Props) {
   const { incarnation } = useContext(ArtworkReaderContext);
   const { subject, locale } = props;
-  return canEdit(props) ? (
+  return subject.type === videoType && canEdit(props) ? (
     <VideoPostAppearances
       key={JSON.stringify([incarnation, subject.revision])}
       subjectId={subject.id}
@@ -80,14 +80,14 @@ function Work(props: Props & { hash: string }) {
   const root = useRef<HTMLDivElement>(null);
   const link = readVideoLink(subject.id, hash);
   const title = pageText(subject.labels, locale).text;
-  const screen = subject.type !== videoType;
+  const screen = subject.type !== videoType && !caption;
   const edit = canEdit(props);
   const address = subjectHref({ id: subject.id, label: title }, locale).href;
   const href = address + (realm ? '?' + new URLSearchParams({ realm }) : '');
   const o = { locale: locale as never };
   const actions =
     menu ||
-    (edit && (
+    (edit && !screen && (
       <Menu
         title={m.report_more({}, o)}
         entries={videoTools(props)}

@@ -45,7 +45,7 @@ export function ScreenCreateReview({
     })),
   );
   const draftReading = reviewedTargetReading(useStatementReading(), picked, locale, (property, type) =>
-    screenTarget(release, property, type),
+    screenTarget(release, property, type, item.type),
   );
   const title = m.screen_profile_review_title({}, o);
   const typeTitle = m.screen_profile_review_type({}, o);
@@ -59,9 +59,10 @@ export function ScreenCreateReview({
       <ContentItemHeading level={2} className="text-xl font-semibold">
         {title}
       </ContentItemHeading>
-      {(item.type === 'schema:TVSeason' || item.type === 'schema:Episode') && (
-        <p className="text-sm text-muted-foreground">{m.screen_profile_review_membership({}, o)}</p>
-      )}
+      {(item.type === 'schema:TVSeason' || item.type === 'schema:Episode') &&
+        !item.statements?.['schema:isPartOf']?.length && (
+          <p className="text-sm text-muted-foreground">{m.screen_profile_review_membership({}, o)}</p>
+        )}
       {stale && (
         <p role="status" className="text-sm">
           {m.screen_profile_review_stale({}, o)}

@@ -932,6 +932,16 @@ function AddPart({
   );
 }
 
+/** One guide per creator, even when the draft has several watch links. */
+export function WatchLinkGuide({ type, locale }: { type: string; locale: string }) {
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="text-muted-foreground">{m.rw_catalogue_watch_help({}, { locale: locale as never })}</p>
+      <DefinitionGuideLink locale={locale} field address={{ type, property: 'rezics:watchUrl' }} />
+    </div>
+  );
+}
+
 /** Shared native scalar, qualifier and citation controls for single and multi-field proposals. */
 export function StatementFields({
   replyUrl,

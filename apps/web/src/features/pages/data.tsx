@@ -128,6 +128,7 @@ type Options = {
   detailLead?:
     | {
         family: string;
+        compactWatch: boolean;
         video?: ((caption: ReactNode, menu: ReactNode) => ReactNode) | undefined;
         eventPlaces?: ReactNode;
         inspection?: ReactNode;
@@ -531,7 +532,7 @@ function subjectHeader(
       {...(software || size === 'lg' || size === 'fill' ? { priority: true } : { decorative: true })}
     />
   );
-  const facts = [options.frame.typeLabel || detail?.typeLabel, date].filter(Boolean);
+  const facts = [!detail?.compactWatch && (options.frame.typeLabel || detail?.typeLabel), date].filter(Boolean);
   const literary = options.literaryOverview && options.subject === subject.id;
   const purchase = options.subject === subject.id && (
     <SubjectPurchaseSlot
@@ -691,7 +692,14 @@ function subjectHeader(
                 </div>
               )}
             </div>,
-            detail.menu,
+            detail.compactWatch ? (
+              <>
+                {headerActions}
+                {detail.menu}
+              </>
+            ) : (
+              detail.menu
+            ),
           )}
           <VideoDescription
             key={subject.id}
@@ -699,21 +707,33 @@ function subjectHeader(
             language={description.lang ?? undefined}
             locale={options.locale}
             metadata={facts.length > 0 ? <MetaLine items={facts} /> : undefined}
+            details={
+              detail.compactWatch && (
+                <div className="min-w-0 space-y-3 pt-2 empty:hidden">
+                  {detail.summary}
+                  {detail.tags}
+                  {additionalNames}
+                  {detail.destinations}
+                </div>
+              )
+            }
           />
-          <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
-            <div data-slot="subject-description" className="min-w-0 space-y-3">
-              {detail.summary}
-              {rating}
-              {detail.tags}
-              {detail.workPublication}
-              {detail.destinations}
-              {additionalNames}
-              {detail.audience}
+          {!detail.compactWatch && (
+            <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
+              <div data-slot="subject-description" className="min-w-0 space-y-3">
+                {detail.summary}
+                {rating}
+                {detail.tags}
+                {detail.workPublication}
+                {detail.destinations}
+                {additionalNames}
+                {detail.audience}
+              </div>
+              <div data-slot="subject-primary-actions" className="grid min-w-0 gap-2">
+                {actions}
+              </div>
             </div>
-            <div data-slot="subject-primary-actions" className="grid min-w-0 gap-2">
-              {actions}
-            </div>
-          </div>
+          )}
         </div>
       );
     if (detail.asset)

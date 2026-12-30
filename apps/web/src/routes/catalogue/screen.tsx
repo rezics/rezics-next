@@ -14,12 +14,12 @@ export const Route = createFileRoute('/catalogue/screen')({
 });
 function ScreenRoute() {
   const search = Route.useSearch();
-  const { series, part, classificationHandoff } = search;
+  const { series, part, type, classificationHandoff } = search;
   return (
     <CatalogueCreatePage locale={getLocale()} contextual={series !== undefined || !!classificationHandoff}>
       <ScreenReadingBoundary>
         <ScreenProfileSession
-          key={`${series ?? ''}:${part ?? ''}:${classificationHandoff ?? ''}`}
+          key={`${series ?? ''}:${part ?? ''}:${type ?? ''}:${classificationHandoff ?? ''}`}
           locale={getLocale()}
           {...screenCreateTarget(search)}
         />

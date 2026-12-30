@@ -13,6 +13,7 @@ type Props = {
   language: string | undefined;
   locale: string;
   metadata: ReactNode;
+  details?: ReactNode;
 };
 
 function reducedMotion() {
@@ -20,7 +21,7 @@ function reducedMotion() {
 }
 
 /** Keep the compact excerpt, full description and reading controls in the watch page's document flow. */
-export function VideoDescription({ text, language, locale, metadata }: Props) {
+export function VideoDescription({ text, language, locale, metadata, details }: Props) {
   const o = { locale: locale as never };
   const media = useWatchMedia();
   const [expanded, expand] = useState(false);
@@ -38,7 +39,8 @@ export function VideoDescription({ text, language, locale, metadata }: Props) {
   const full = text.trim().replace(/\r\n?/g, '\n');
   const excerpt = full.split('\n', 3).join('\n').trimEnd();
   const prompt = expanded && media && !reading ? media : undefined;
-  const more = (!!media && !reading) || excerpt.length < full.length || clipped;
+  const detailsOnly = !!details && !full && !metadata;
+  const more = !!details || (!!media && !reading) || excerpt.length < full.length || clipped;
 
   useLayoutEffect(() => {
     const node = prose.current;
@@ -100,7 +102,8 @@ export function VideoDescription({ text, language, locale, metadata }: Props) {
     });
   }
 
-  if (!full && !media) return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
+  if (!full && !media && !details)
+    return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
   const loading = (
     <div className={styles.status} role="status">
       {m.video_transcript_load({}, o)}
@@ -117,22 +120,30 @@ export function VideoDescription({ text, language, locale, metadata }: Props) {
       >
         <div className={styles.content}>
           <span id={id} ref={prose} className={styles.text} lang={language} dir="auto">
-            {(expanded ? full : excerpt) || metadata || m.subject_about({}, o)}
+            {(expanded ? full : excerpt) || metadata || (!detailsOnly && m.subject_about({}, o))}
           </span>{' '}
           {more && (
             <button
               type="button"
               ref={toggle}
               className={styles.toggle}
-              aria-controls={prompt ? id + ' ' + id + '-prompt' : id}
+              aria-controls={[id, prompt && id + '-prompt', details && id + '-details'].filter(Boolean).join(' ')}
               aria-expanded={expanded}
               onClick={() => {
                 from.current = card.current?.getBoundingClientRect().height;
                 expand(!expanded);
               }}
             >
-              <DisclosureLabels moreLabel={m.disclosure_more({}, o)} lessLabel={m.disclosure_show_less({}, o)} />
+              <DisclosureLabels
+                moreLabel={detailsOnly ? m.subject_details({}, o) : m.disclosure_more({}, o)}
+                lessLabel={m.disclosure_show_less({}, o)}
+              />
             </button>
+          )}
+          {details && (
+            <div id={id + '-details'} hidden={!expanded}>
+              {details}
+            </div>
           )}
           {prompt && (
             <section id={id + '-prompt'} className={styles.prompt}>

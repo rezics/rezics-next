@@ -42,7 +42,7 @@ export function catalogueIntakeFixture(
   const directory = fixture.transport.typeDirectory!;
   const series = [
     { id: 'schema:BookSeries', label: 'Series', description: 'Books published under a shared title.' },
-    { id: 'schema:TVSeries', label: 'Series', description: 'Episodes of a television programme.' },
+    { id: 'schema:TVSeries', label: 'Series', description: 'Episodes of a TV or web series.' },
   ];
   const viewerState = scenario === 'signed-out' ? 'signed-out' : 'signed-in';
   const authority: CreateAuthority =

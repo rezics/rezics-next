@@ -28,6 +28,7 @@ const choices = {
     'behind_the_scenes',
     'performance',
   ],
+  'rezics:videoForm': ['video', 'standalone'],
   'rezics:watchStatus': ['official', 'unofficial'],
 } as const;
 

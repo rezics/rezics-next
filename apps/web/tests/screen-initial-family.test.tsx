@@ -231,7 +231,8 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     await chooseSelect(select(duration, m.correction_unit()), 's');
     const episode = await add(host, 'schema:episodeNumber');
     await replace(textbox(episode, m.correction_value()), '0.5');
-    const part = await add(host, 'schema:isPartOf');
+    await click(host, m.screen_episode_membership_title());
+    const part = section(host, fieldName('schema:isPartOf'));
     await replace(select(part, fieldName('schema:isPartOf')), 'Observatory');
     await until(() => within(window.document.body).queryByRole('option', { name: /Observatory season/ }) !== null);
     expect(within(window.document.body).queryByRole('option', { name: /A\. Observer/ })).toBeNull();
