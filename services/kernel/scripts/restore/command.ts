@@ -10,6 +10,7 @@ import {
 import type { Pool } from 'pg';
 import { createAuthErasureLiveBindings } from '../../src/access/auth-erasure-live.ts';
 import { createAuthErasureObligationBindings } from '../../src/access/auth-erasure-obligations.ts';
+import { openErasureOperationalClient } from '../../src/access/erasure-operational-client.ts';
 import { enableMainErasureReceiving } from '../../src/access/main-erasure.ts';
 import { reconcileRestoredMain } from '../../src/access/main-recovery.ts';
 import { verifyPlatformDecisions } from '../../src/access/main-authority.ts';
@@ -24,7 +25,7 @@ import { initializeEventTypes } from '../../src/events/catalogue.ts';
 import { installHistoryRegistry } from '../../src/history/adapters/installed.ts';
 import { createCollectionKindConsentReceiver } from '../../src/library/collection-kind-consent.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
+import type { WorkClient } from '../../src/work/client.ts';
 import { connect, input } from './connection.ts';
 import { capture } from './capture.ts';
 import { openEvidence, readPublicKey, requireEvidence, type RecoveryEvidence } from './evidence.ts';
@@ -110,10 +111,8 @@ async function drive(
       if (--remaining === 0) return report('pending', null, 'main-decision-pending');
     }
     await enableMainErasureReceiving(platform, Date.now() + 5000);
-    cleanup.work = await createWorkClient(main.options.connectionString!, main, { preserveSchedules: true });
-    cleanup.platform = await createWorkClient(platform.options.connectionString!, platform, {
-      preserveSchedules: true,
-    });
+    cleanup.work = await openErasureOperationalClient(main, { preserveSchedules: true });
+    cleanup.platform = await openErasureOperationalClient(platform, { preserveSchedules: true });
   }
   const ports = createAuthHistoryProofBindings(platform, () => cleanup.operator?.producer);
   const participants = restoreParticipants(

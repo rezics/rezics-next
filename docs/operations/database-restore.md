@@ -193,10 +193,13 @@ and pending queues. No command starts a server, workflow executor, queue worker 
    and verifies the Platform Auth closure against Main's own current binding. Each control revision belongs
    to one store.
 4. The [participant scheduler](../../services/kernel/scripts/restore/participants.ts) rotates indexed owner
-   keys and advances available native Access, Library, Commerce, Semantic, Search and History pages.
-   Only mutable replay opens one schedule-preserving work client per store. It installs each store's
+   keys and advances available native Access, Library, Commerce, Semantic, Search, Imports and History pages.
+   Only mutable replay opens one schedule-preserving work client per store. It binds the native Work and
+   History execution ports before a cleanup operation can record a durable intent. It installs each store's
    native History registry and alternates the Platform erasure step with Main's due work, enrolling
    families, advancing supported original consumers and checking the separate History acknowledgement.
+   Account copies, Library resources and Semantic links each receive a separate turn. Imports checks
+   its current family certificate and the dispositions of previous SDK deliveries.
    For frozen collection cleanup supply the isolated worker's `RESTORE_ROUTE_KEY`, `RESTORE_SESSION_KEYS`,
    `RESTORE_AUTH_ISSUER`, `RESTORE_AUTH_AUDIENCE` and `RESTORE_AUTH_JWKS_URL`. The worker loads only
    these deployment settings and the receipt ring. Block production egress throughout recovery.
@@ -205,7 +208,7 @@ and pending queues. No command starts a server, workflow executor, queue worker 
    separate Platform Access, Auth and local History and re-locks native family coverage. Provide the signed
    participant record only after the owners confirm this image's custody.
 5. Some operations still need an original producer outside this command. Workflow-only Community,
-   Content, Imports and Delivery work, held SDK consumers, Search engine copies, vendor erasure and missing
+   Content and Delivery work, held SDK consumers, Search engine copies, vendor erasure and missing
    History coverage require their real owner's isolated recovery operation. Do not launch ordinary executors
    to force progress. Missing owner ports, unsupported retirement, pending effects, absent signed proofs,
    retained rows without resolution or unfinished local acknowledgements keep the target isolated. Never fill

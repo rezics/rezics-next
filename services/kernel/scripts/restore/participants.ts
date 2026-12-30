@@ -27,7 +27,10 @@ import {
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { systemClock } from '../../src/clock.ts';
 import { createPlatformErasureStep } from '../../src/composition/platform-erasure.ts';
+import { advanceDueAccountCopy } from '../../src/history/adapters/account-copy-work.ts';
 import { advanceInstalledHistoryCoverage } from '../../src/history/adapters/installed.ts';
+import { advanceDueLibraryResourceHistory } from '../../src/history/adapters/library-resource-history-work.ts';
+import { advanceDueSemanticLinkHistory } from '../../src/history/adapters/semantic-link-history-work.ts';
 import { advanceHistoryAcknowledgement } from '../../src/history/adapters/shared-history.ts';
 import { advanceSelectedHistoryOriginal } from '../../src/history/adapters/work.ts';
 import { advanceCommerceErasure } from '../../src/commerce/erasure-participant.ts';
@@ -39,6 +42,7 @@ import {
   type HistoryRegistry,
 } from '../../src/history/contract/index.ts';
 import { advanceLibraryErasure } from '../../src/library/erasure-participant.ts';
+import { advanceImportsErasure } from '../../src/imports/erasure.ts';
 import { acknowledgeSearchErasure, stepSearchErasure } from '../../src/search/erasure.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
 import type { WorkClient } from '../../src/work/client.ts';
@@ -247,7 +251,7 @@ export function restoreParticipants(
       // keep the next invocation on the same absent producer or consumer.
       if (turn % 2n === 1n) return advancePlatform(turn / 2n);
       const context = { pool: main, client: maintenance.client, env, clock: systemClock };
-      switch (Number((turn / 2n) % 6n)) {
+      switch (Number((turn / 2n) % 10n)) {
         case 0:
           return advanceInstalledHistoryCoverage(main, maintenance.main);
         case 1:
@@ -261,8 +265,16 @@ export function restoreParticipants(
           return advanceSelectedHistoryOriginal({ ...context, registry: maintenance.main });
         case 4:
           return advanceHistoryAcknowledgement(main, maintenance.main);
-        default:
+        case 5:
           return advanceDueErasure(main, 'coordinator');
+        case 6:
+          return advanceDueAccountCopy(main, maintenance.main, systemClock);
+        case 7:
+          return advanceDueLibraryResourceHistory(main, maintenance.main, systemClock);
+        case 8:
+          return advanceDueSemanticLinkHistory(main, maintenance.main);
+        default:
+          return advanceImportsErasure(main);
       }
     },
     async home(partition: number, deadline: number) {

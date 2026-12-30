@@ -9,10 +9,13 @@ export type ErasureOperationalClient = WorkClient & { readonly executionContract
 /** History must already be installed by the process composition root.
  * This binds the actual Pool to Work and History before any operational evaluation.
  */
-export async function openErasureOperationalClient(pool: Pool): Promise<ErasureOperationalClient> {
+export async function openErasureOperationalClient(
+  pool: Pool,
+  options?: { preserveSchedules: true },
+): Promise<ErasureOperationalClient> {
   const url = pool.options.connectionString;
   if (!url) throw new TypeError('Erasure operational work requires the pool connection string');
-  const client = await createWorkClient(url, pool);
+  const client = await createWorkClient(url, pool, options);
   try {
     return bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
   } catch (error) {
