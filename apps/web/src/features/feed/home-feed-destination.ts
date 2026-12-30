@@ -1,6 +1,7 @@
+import { readingBoundary } from '@rezics/ui/utils';
 import { realmHomePath } from '../../community/realm-destination';
 import { accountLookupHref, subjectHref } from '../../subject/subject-href';
-import { graphemePrefix, readingBoundary } from '../../threads/prose-prefix';
+import { graphemePrefix } from '../../threads/prose-prefix';
 import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';

@@ -1,7 +1,13 @@
 import { registerTrash, consumeTrash } from '../command/trash.ts';
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
-import { principalCommandIdentity, authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
+import {
+  type CommandTransaction,
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+} from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { ContextNotFoundError } from './context.ts';
 import {
@@ -15,6 +21,11 @@ import { RECORD_DELETED, RECORD_RESTORED } from './events.ts';
 import { readSemanticLifecycle } from './lifecycle-state.ts';
 import readContext from './lifecycle-read-context.sql';
 import writeContext from './context-lifecycle-write.sql';
+import readTrashLabel from './trash-context-label.sql';
+
+export function readDeletedContextLabel(tx: CommandTransaction, route: number, id: string, deletionId: string) {
+  return readTrashLabel.run(tx, { route, id, episode: deletionId });
+}
 
 export class ContextLifecycleConflictError extends Error {
   constructor() {

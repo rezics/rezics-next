@@ -829,10 +829,12 @@ export const Releases: Story = {
   name: 'All releases',
   args: { view: 'editions' },
 };
+const playTrailer = { name: (name: string) => name.startsWith(m.video_player_play()) };
+
 export const VideoWork: Story = {
   args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
-    await expect(await canvas.findByRole('button', { name: m.video_player_play() })).toBeVisible();
+    await expect(await canvas.findByRole('button', playTrailer)).toBeVisible();
     await expect(await canvas.findByRole('link', { name: 'Did anyone spot the second light?' })).toBeVisible();
     await expect(
       canvasElement.querySelector('[data-slot="work-rating-headline"], [data-slot="personal-rating-trigger"]'),
@@ -845,14 +847,25 @@ export const VideoRating: Story = {
   tags: ['!dev', 'interaction'],
   args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
-    const play = await canvas.findByRole('button', { name: m.video_player_play() });
+    // Reader admission can replace the first set of watch actions before the next paint.
+    const play = await waitFor(
+      async () => {
+        const cover = canvas.getByRole('button', playTrailer);
+        const like = canvas.getByRole('button', { name: m.reaction_like() });
+        expect(like).toHaveAttribute('aria-disabled', 'false');
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        expect(like).toBeInTheDocument();
+        return cover;
+      },
+      { timeout: 15_000 },
+    );
     const more = canvasElement.querySelector<HTMLButtonElement>(
       '[data-slot="video-caption"] [data-slot="content-action-trigger"]',
     )!;
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(more);
     await userEvent.click(await body.findByText(m.video_watch_rate()));
-    await expect(await body.findByRole('dialog', { name: m.video_watch_rate() })).toBeVisible();
+    await waitFor(() => expect(body.getByRole('dialog', { name: m.video_watch_rate() })).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(more).toHaveFocus());
     await expect(play).toBeInTheDocument();
@@ -874,11 +887,15 @@ export const VideoTranscript: Story = {
   name: 'Video transcript in the expanded description',
   args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
-    await canvas.findByRole('button', { name: m.video_player_play() });
+    await canvas.findByRole('button', playTrailer);
     const description = within(canvasElement.querySelector<HTMLElement>('[data-slot="video-description"]')!);
     const show = { name: m.video_transcript_show() };
     await expect(canvas.queryByRole('button', show)).toBeNull();
-    await userEvent.click(description.getByRole('button', { name: m.disclosure_more() }));
+    const preview = description.getByRole('button', { name: (name) => name.endsWith(m.home_card_expand()) });
+    const label = description.getByText(m.home_card_expand(), { exact: true });
+    const lines = preview.querySelector('bdi')!.getClientRects();
+    await expect(label.getBoundingClientRect().top).toBeLessThan(lines[lines.length - 1]!.bottom);
+    await userEvent.click(preview);
     const prompt = await description.findByRole('button', show);
     await expect(prompt).toBeVisible();
     // Expanding the description alone must not open a reader or start a player.
@@ -1043,11 +1060,15 @@ export const GalleryNavigation: Story = {
       const player = within(container);
       await expect(await player.findByRole('link', { name: 'Harbour Lights · Launch trailer' })).toBeVisible();
       await expect(container.querySelector('iframe')).toBeNull();
-      await userEvent.click(await player.findByRole('button', { name: m.document_video_choose() }));
+      await userEvent.click(
+        await player.findByRole('button', { name: (name) => name.endsWith(m.document_video_choose()) }),
+      );
       const sources = within(
         await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.document_video_choose() }),
       );
-      await userEvent.click(await sources.findByRole('button', { name: m.video_player_youtube() }));
+      await userEvent.click(
+        await sources.findByRole('button', { name: (name) => name.startsWith(m.video_player_youtube()) }),
+      );
       await waitFor(async () => {
         const src = container.querySelector('iframe')?.src;
         await expect(src).toContain('https://www.youtube-nocookie.com/embed/');
@@ -1077,15 +1098,8 @@ export const GalleryNavigation: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: m.subject_gallery_next() }));
     await waitFor(() => expect(dialog.querySelector('iframe')).toBeNull());
     const second = gameGallery[1]!.title;
-    await expect(
-      await within(dialog).findByRole(
-        'img',
-        {
-          name: m.subject_artwork_alt({ property: m.subject_gallery_screenshot(), title: second }),
-        },
-        { timeout: 15_000 },
-      ),
-    ).toBeVisible();
+    const artwork = { name: m.subject_artwork_alt({ property: m.subject_gallery_screenshot(), title: second }) };
+    await waitFor(() => expect(within(dialog).getByRole('img', artwork)).toBeVisible(), { timeout: 15_000 });
     await expect(within(dialog).getByText('REZICS Harbour Lights fixture')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(strip.getByRole('button', { name: '3. ' + second })).toHaveFocus());
@@ -1100,13 +1114,13 @@ export const ReturnToTrailer: Story = {
     const strip = within(gallery.getByRole('group', { name: m.subject_gallery_choose() }));
     await userEvent.click(strip.getAllByRole('button')[1]!);
     const name = 'Harbour Lights · Launch trailer';
-    await gallery.findByRole('button', { name: m.video_player_play() }, wait);
+    await gallery.findByRole('button', playTrailer, wait);
     await userEvent.click(await gallery.findByRole('link', { name }, wait));
     await page.findByRole('heading', { name, level: 1 }, wait);
     canvasElement.ownerDocument.defaultView!.history.back();
     await waitFor(() => {
       const returned = within(page.getByRole('region', { name: m.subject_gallery() }));
-      expect(returned.getByRole('button', { name: m.video_player_play() })).toBeVisible();
+      expect(returned.getByRole('button', playTrailer)).toBeVisible();
       expect(returned.getByRole('link', { name })).toHaveFocus();
     }, wait);
   },

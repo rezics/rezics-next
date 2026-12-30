@@ -10,31 +10,36 @@ import {
 } from '@rezics/document/snapshot';
 import { t } from 'elysia';
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import { memoizedValue } from '../memoized.ts';
 import type { Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import selectIntroduction from './collection-introduction.sql';
 
-const closed = { additionalProperties: false } as const;
-const post = t.Object(
-  {
-    postId: t.String({ format: 'uuid' }),
-    revisionId: t.String({ format: 'uuid' }),
-    language: t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH }),
-  },
-  closed,
-);
-const description = t.Union([t.Unsafe<DocumentSnapshot>(TextSnapshotSchema), t.Null()]);
-const about = t.Union([post, t.Null()]);
+export function collectionIntroductionSchemas() {
+  return memoizedValue(collectionIntroductionSchemas, () => {
+    const closed = { additionalProperties: false } as const;
+    const post = t.Object(
+      {
+        postId: t.String({ format: 'uuid' }),
+        revisionId: t.String({ format: 'uuid' }),
+        language: t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH }),
+      },
+      closed,
+    );
+    const description = t.Union([t.Unsafe<DocumentSnapshot>(TextSnapshotSchema), t.Null()]);
+    const about = t.Union([post, t.Null()]);
 
-export const collectionIntroductionSchema = t.Object(
-  { description, about, aboutUnavailable: t.Optional(t.Literal(true)) },
-  closed,
-);
-export const collectionIntroductionPatchSchema = t.Object(
-  { description: t.Optional(description), about: t.Optional(about) },
-  { ...closed, minProperties: 1 },
-);
+    const detail = t.Object({ description, about, aboutUnavailable: t.Optional(t.Literal(true)) }, closed);
+    const patch = t.Object(
+      { description: t.Optional(description), about: t.Optional(about) },
+      { ...closed, minProperties: 1 },
+    );
+
+    return { detail, patch };
+  });
+}
 
 type About = { postId: string; revisionId: string; language: string };
 export type CollectionIntroduction = {
@@ -89,7 +94,11 @@ export function introductionPatch(patch: IntroductionPatch) {
 
 /** One authorized detail or explicit edit reads the introduction on the same revision as the header. */
 export async function readIntroduction(client: Pick<PoolClient, 'query'>, row: { id: string; revision: number }) {
-  const value = await selectIntroduction.run(client, { route: routeOf(row.id)!, id: row.id, revision: row.revision });
+  const value = await nativeSourceQuery(client, selectIntroduction, {
+    route: routeOf(row.id)!,
+    id: row.id,
+    revision: row.revision,
+  });
   if (!value) throw new ProblemError('conflict');
   return value;
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ActionDisclosure } from '@rezics/ui/action-disclosure';
+import { ExpandableContent } from '@rezics/ui/expandable-content';
 import { Input } from '@rezics/ui/shadcn/input';
 import { DisclosureSection, NativeDisclosure, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { withSurface } from '../stories/support.tsx';
@@ -108,6 +109,40 @@ export const ReadingPreview: Story = {
     await expect(summary).toHaveFocus();
     await expect(preview).toBeVisible();
     await expect(full).not.toBeVisible();
+  },
+};
+
+export const ExpandableExcerpt: StoryObj<typeof ExpandableContent> = {
+  args: {
+    text: fullText,
+    moreLabel: 'Show more',
+    lessLabel: 'Show less',
+    className: 'mx-auto max-w-md',
+  },
+  render: (args) => <ExpandableContent {...args} />,
+  async play({ canvas, userEvent }) {
+    const trigger = await canvas.findByRole('button', { name: /Show more$/ });
+    await userEvent.click(canvas.getByText(/^The library reopened/));
+    const passage = canvas.getByText(fullText);
+    await userEvent.click(passage);
+    await expect(passage).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Show less' }));
+    await expect(trigger).toHaveFocus();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+export const ShortExcerpt: StoryObj<typeof ExpandableContent> = {
+  args: {
+    text: 'The library reopened late that summer.',
+    moreLabel: 'Show more',
+    lessLabel: 'Show less',
+    className: 'mx-auto max-w-md',
+  },
+  render: (args) => <ExpandableContent {...args} />,
+  async play({ canvas }) {
+    await expect(canvas.getByText('The library reopened late that summer.')).toBeVisible();
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
 

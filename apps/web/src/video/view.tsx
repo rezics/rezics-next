@@ -476,12 +476,12 @@ function Viewer(props: ViewProps) {
           className="ui-control h-10 max-w-full gap-2 rounded-full bg-muted px-3.5"
           aria-haspopup="dialog"
           aria-expanded={choosing}
-          aria-label={label}
           title={label}
           onClick={() => setChoosing(true)}
         >
           <MonitorPlay className="size-4" aria-hidden />
           <bdi className="max-w-40 truncate">{provider}</bdi>
+          <span className="sr-only">{label}</span>
           <ChevronDown className="size-4" aria-hidden />
         </Button>
       )}

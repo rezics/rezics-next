@@ -7,11 +7,11 @@ description, the exact edition or a source without losing their place.
 
 ## Reading-first Overview
 
-Use one title, admitted artwork, linked contributors and identifying facts. Start the synopsis without
-an About heading. Offer an optional one-sentence Summary beside each title or name in the editor.
+Use one title, admitted artwork, linked contributors and identifying facts. Reserve the About heading
+for the article. Offer an optional one-sentence Summary beside each title or name in the editor.
 Select this localized `description` (up to 250 characters) independently using the title's language
-preferences. Show it once by the title in its actual language, even with a longer Description or selected
-About post. Keep language, version, spoiler controls and recovery with the longer passage.
+preferences. Show it once by the title in its actual language, even with a [Description or selected
+About post](text.md#long-introductions). Keep language, version, spoiler controls and recovery with the longer passage.
 
 Expand text in place. End short tag and credit lists with More and Less. For grouping, filtering or
 continuation, More opens the full view. Keep classification, corrections, sources, history and private

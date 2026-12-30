@@ -199,6 +199,12 @@ export const decisions: Decision[] = [
         example: 'layout-inline-disclosure--reading-preview',
         caller: 'apps/web/src/threads/thread-link-editor.tsx',
       },
+      {
+        name: 'ExpandableContent',
+        use: 'Open a plain text excerpt from anywhere in the preview. Close only with Show less after the full content.',
+        example: 'layout-inline-disclosure--expandable-excerpt',
+        caller: 'apps/web/src/video/description.tsx',
+      },
     ],
   },
   {

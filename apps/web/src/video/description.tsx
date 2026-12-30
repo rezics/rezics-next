@@ -1,4 +1,4 @@
-import { DisclosureLabels } from '@rezics/ui/native-disclosure';
+import { ExpandableContent } from '@rezics/ui/expandable-content';
 import { Button } from '@rezics/ui/shadcn/button';
 import { X } from 'lucide-react';
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -24,59 +24,14 @@ function reducedMotion() {
 export function VideoDescription({ text, language, locale, metadata, details }: Props) {
   const o = { locale: locale as never };
   const media = useWatchMedia();
-  const [expanded, expand] = useState(false);
-  const [clipped, clip] = useState(false);
   const [opened, open] = useState<string>();
   const reading = media && media.key === opened ? media : undefined;
-  const card = useRef<HTMLDivElement>(null);
-  const prose = useRef<HTMLSpanElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const show = useRef<HTMLButtonElement>(null);
   const reader = useRef<HTMLElement>(null);
-  const from = useRef<number>(undefined);
-  const id = useId();
   const heading = useId();
-  const full = text.trim().replace(/\r\n?/g, '\n');
-  const excerpt = full.split('\n', 3).join('\n').trimEnd();
-  const prompt = expanded && media && !reading ? media : undefined;
-  const detailsOnly = !!details && !full && !metadata;
-  const more = !!details || (!!media && !reading) || excerpt.length < full.length || clipped;
-
-  useLayoutEffect(() => {
-    const node = prose.current;
-    const container = card.current;
-    if (expanded || !node || !container) return;
-    // On a narrow screen even the first paragraph may wrap beyond the preview.
-    const measure = () => {
-      const height = Number.parseFloat(getComputedStyle(node).lineHeight);
-      const lines = node.getBoundingClientRect().height / height;
-      const control = toggle.current;
-      // Measure the inline button, even when its visible position is pinned over the last line.
-      const pinned = container.hasAttribute('data-clipped');
-      if (pinned) container.removeAttribute('data-clipped');
-      const wraps = control && control.offsetTop >= height * 3;
-      if (pinned) container.setAttribute('data-clipped', '');
-      clip(lines > 3 || !!wraps);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [expanded, excerpt, media?.key]);
-
-  useLayoutEffect(() => {
-    const node = card.current;
-    const start = from.current;
-    if (!node || start === undefined) return;
-    from.current = undefined;
-    if (!expanded) toggle.current?.scrollIntoView({ block: 'nearest' });
-    if (reducedMotion()) return;
-    const animation = node.animate([{ height: start + 'px' }, { height: node.getBoundingClientRect().height + 'px' }], {
-      duration: 200,
-      easing: 'ease-out',
-    });
-    return () => animation.cancel();
-  }, [expanded]);
+  const prompt = media && !reading ? media : undefined;
+  const detailsOnly = !!details && !text.trim() && !metadata;
 
   useLayoutEffect(() => {
     if (opened === undefined) return;
@@ -96,13 +51,13 @@ export function VideoDescription({ text, language, locale, metadata, details }: 
   function close() {
     open(undefined);
     requestAnimationFrame(() => {
-      const control = show.current ?? toggle.current;
+      const control = toggle.current?.ariaExpanded === 'false' ? toggle.current : (show.current ?? toggle.current);
       control?.focus({ preventScroll: true });
       control?.scrollIntoView({ block: 'nearest' });
     });
   }
 
-  if (!full && !media && !details)
+  if (!text.trim() && !media && !details)
     return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
   const loading = (
     <div className={styles.status} role="status">
@@ -111,42 +66,18 @@ export function VideoDescription({ text, language, locale, metadata, details }: 
   );
   return (
     <>
-      <div
-        ref={card}
-        data-slot="video-description"
-        className={styles.card}
-        data-compact={!expanded ? '' : undefined}
-        data-clipped={!expanded && clipped ? '' : undefined}
-      >
-        <div className={styles.content}>
-          <span id={id} ref={prose} className={styles.text} lang={language} dir="auto">
-            {(expanded ? full : excerpt) || metadata || (!detailsOnly && m.subject_about({}, o))}
-          </span>{' '}
-          {more && (
-            <button
-              type="button"
-              ref={toggle}
-              className={styles.toggle}
-              aria-controls={[id, prompt && id + '-prompt', details && id + '-details'].filter(Boolean).join(' ')}
-              aria-expanded={expanded}
-              onClick={() => {
-                from.current = card.current?.getBoundingClientRect().height;
-                expand(!expanded);
-              }}
-            >
-              <DisclosureLabels
-                moreLabel={detailsOnly ? m.subject_details({}, o) : m.disclosure_more({}, o)}
-                lessLabel={m.disclosure_show_less({}, o)}
-              />
-            </button>
-          )}
-          {details && (
-            <div id={id + '-details'} hidden={!expanded}>
-              {details}
-            </div>
-          )}
+      <div data-slot="video-description">
+        <ExpandableContent
+          text={text}
+          language={language}
+          fallback={metadata || (!detailsOnly && m.subject_about({}, o))}
+          moreLabel={detailsOnly ? m.subject_details({}, o) : m.home_card_expand({}, o)}
+          lessLabel={m.disclosure_show_less({}, o)}
+          toggleRef={toggle}
+        >
+          {details}
           {prompt && (
-            <section id={id + '-prompt'} className={styles.prompt}>
+            <section className={styles.prompt}>
               <h2>{m.video_player_transcript({}, o)}</h2>
               <p>{m.video_transcript_hint({}, o)}</p>
               <Button
@@ -163,7 +94,7 @@ export function VideoDescription({ text, language, locale, metadata, details }: 
               </Button>
             </section>
           )}
-        </div>
+        </ExpandableContent>
       </div>
       {reading && (
         <section

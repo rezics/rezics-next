@@ -1,4 +1,5 @@
-import { graphemes, graphemePrefix, readingBoundary } from '../threads/prose-prefix';
+import { readingBoundary } from '@rezics/ui/utils';
+import { graphemes, graphemePrefix } from '../threads/prose-prefix';
 import { pageText } from '../features/pages/shared';
 import type { ZonePublic } from './appearance';
 import { guidePage } from './guide-page';

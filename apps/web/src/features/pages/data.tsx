@@ -1791,6 +1791,7 @@ export function PageData({
   const overviewValue: OverviewValue = {
     locale,
     ...(sources && placesPrimary('Summary') ? { hasSynopsis: true } : {}),
+    ...(detailLead?.compactWatch && detailLead.video ? { summaryInDescription: true } : {}),
     ...(contentLanguage ? { contentLanguage } : {}),
     // Public pages intentionally use a null reader partition; do not interpret that as a missing page identity.
     cacheReader: cacheReader ?? null,

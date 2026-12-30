@@ -328,7 +328,6 @@ export function SourceStage(
         type="button"
         data-slot="video-cover"
         className="group relative grid aspect-video max-h-[75dvh] w-full cursor-pointer place-items-center overflow-hidden rounded-xl bg-radial from-neutral-800 to-neutral-950 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        aria-label={playLabel(props)}
         aria-busy={busy}
         aria-disabled={busy}
         onClick={play}
@@ -346,11 +345,9 @@ export function SourceStage(
           <span className="grid size-14 place-items-center rounded-full bg-black/60 ring-1 ring-white/25 backdrop-blur-sm transition-colors group-hover:bg-black/80 sm:size-[4.5rem]">
             <Play className="ms-1 size-6 fill-current sm:size-8" aria-hidden />
           </span>
-          {(busy || retry || resume > 0) && (
-            <span className="rounded-md bg-black/70 px-2 py-1">
-              {busy ? m.subject_gallery_loading({}, o) : playLabel(props)}
-            </span>
-          )}
+          <span className={busy || retry || resume > 0 ? 'rounded-md bg-black/70 px-2 py-1' : 'sr-only'}>
+            {busy ? m.subject_gallery_loading({}, o) : playLabel(props)}
+          </span>
         </span>
         <span
           dir="ltr"
@@ -408,7 +405,7 @@ export function SourceAction(
             className={row}
             aria-current={selected || undefined}
             aria-disabled={active || undefined}
-            aria-label={active ? provider : playLabel(props) + ordinal}
+            aria-description={!active && label === provider ? playLabel(props) : undefined}
             onClick={active ? undefined : play}
           >
             <SourceLabel

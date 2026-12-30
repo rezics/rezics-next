@@ -35,6 +35,8 @@ export type OverviewValue = {
   reviewNode?: string | undefined;
   readerPreferencesPending?: boolean | undefined;
   hasSynopsis?: boolean;
+  /** The watch page already provides a disclosure around the complete description. */
+  summaryInDescription?: boolean;
   reviewsHref?: string | undefined;
   charactersHref?: string | undefined;
   contentLanguage?: string;
