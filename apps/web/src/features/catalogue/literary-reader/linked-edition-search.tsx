@@ -1,23 +1,33 @@
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { FilterGroup, FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { ListFilter, Search } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { useAdvancedSearch } from '../../../search/advanced-admission';
+import { useAdvancedSearchAccess } from '../../../search/advanced-admission';
 import { useRegisterHeaderSearchPreset } from '../../../search/header-search/preset';
 import { useRegisterHeaderSearchFilters } from '../../../search/header-search/filter-region';
 import { readRefinement } from '../../../search/refinement/server';
 import { discoverySearchHref, type SearchLoaderDeps } from '../../../search/search-params';
-import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { sessionCsrfToken } from '../../../session/query';
 import { languageName } from '../../../subject/language';
 import { pageText } from '../../pages/shared';
 import type { EditionSelection } from '../edition-filters';
-import type { useEditionFilterVisit, EditionSearch } from './edition-filter-visit';
+import { ordinaryLink, type useEditionFilterVisit, type EditionSearch } from './edition-filter-visit';
 import { EditionResults, type EditionListing } from './edition-results';
 import { literaryStyle } from './style';
 
@@ -40,6 +50,10 @@ type Props = {
 const properties = { language: 'schema:inLanguage', publisher: 'schema:publisher' } as const;
 const fields = ['language', 'publisher'] as const;
 
+function headerInput() {
+  return document.querySelector<HTMLInputElement>('[data-header-search][data-list-search] input:not([type=hidden])');
+}
+
 /** The fixed Work predicate belongs to the route, never to the clearable filters. */
 function editionRequest(work: string, { language, publisher, cursor }: EditionSearch): SearchLoaderDeps {
   return {
@@ -55,35 +69,44 @@ function editionRequest(work: string, { language, publisher, cursor }: EditionSe
   };
 }
 
+function followSearch(
+  router: AnyRouter | undefined,
+  event: MouseEvent<HTMLAnchorElement>,
+  visit: Props['visit'],
+  selection: Props['selection'],
+  opener: 'inline' | 'more',
+) {
+  if (!router || !ordinaryLink(event)) return;
+  const href = event.currentTarget.getAttribute('href')!;
+  visit.rememberSearch(opener, selection, event.currentTarget);
+  event.preventDefault();
+  void router.navigate({ href });
+}
+
 function SearchLink({
-  work,
   title,
   locale,
   visit,
   selection,
   request,
   compact,
-}: Pick<Props, 'work' | 'title' | 'locale' | 'visit' | 'selection'> & {
+}: Pick<Props, 'title' | 'locale' | 'visit' | 'selection'> & {
   request: SearchLoaderDeps;
   compact?: boolean;
 }) {
   const router = useRouter({ warn: false });
-  const root = useRef<HTMLDivElement>(null);
-  const owner = `edition-search:${work}`;
+  const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    if (router && root.current) restoreHistoryReturnFocus(router, 'book-directory', root.current, owner);
-  }, [owner, router]);
+    visit.restoreFocus('inline', link.current);
+  }, [visit]);
   return (
-    <div ref={root} className="min-w-0">
+    <div className="min-w-0">
       <a
+        ref={link}
         className={literaryStyle.link}
         href={discoverySearchHref(locale, { ...request, cursor: undefined })}
         title={m.literary_edition_search({ title }, { locale })}
-        data-history-return-key={work}
-        onClick={(event) => {
-          visit.remember(event, undefined, selection);
-          if (router) rememberHistoryReturnFocus(router, 'book-directory', event, owner);
-        }}
+        onClick={(event) => followSearch(router, event, visit, selection, 'inline')}
       >
         <Search aria-hidden="true" />
         <span className="min-w-0 whitespace-normal text-start wrap-anywhere">
@@ -96,10 +119,51 @@ function SearchLink({
   );
 }
 
-/** A venue without advanced Search keeps the existing link and the native window. */
+function NativeEditions({ heading, children, visit, pending, focus }: Props & { pending?: boolean; focus?: boolean }) {
+  const region = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (focus && document.activeElement === document.body) {
+      region.current?.focus({ preventScroll: true });
+      region.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [focus]);
+  useEffect(() => {
+    if (!pending) visit.restoreFallback(region.current);
+  }, [pending, visit]);
+  return (
+    <div className="min-w-0 space-y-2">
+      <div ref={region} tabIndex={-1} className="scroll-mt-24">
+        {heading}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The exact Work predicate requires both Search grants, even with no user filters. */
 export function LinkedEditionSearch(props: Props) {
-  const admitted = useAdvancedSearch();
-  if (!admitted || !fields.some((key) => props.facets?.includes(properties[key])))
+  const { reader, pending } = useAdvancedSearchAccess();
+  if (!reader || !props.facets?.includes('schema:exampleOfWork'))
+    return <NativeEditions {...props} pending={pending} />;
+  return <AdmittedEditions {...props} reader={reader} key={reader} />;
+}
+
+function AdmittedEditions(props: Props & { reader: string }) {
+  const [revoked, setRevoked] = useState<{ focus: boolean }>();
+  const filtered = !!(props.visit.search.language || props.visit.search.publisher);
+  const revoke = useCallback(() => {
+    const active = document.activeElement;
+    // A mobile Apply can close its sheet before the server refuses the selection.
+    setRevoked({
+      focus:
+        (filtered && active === document.body) ||
+        !!active?.closest(
+          '[data-slot="edition-catalogue"], [data-header-search][data-list-search], [data-edition-filter-actions]',
+        ),
+    });
+  }, [filtered]);
+  if (revoked) return <NativeEditions {...props} focus={revoked.focus} />;
+  if (!fields.some((key) => props.facets?.includes(properties[key])))
     return (
       <>
         {props.heading}
@@ -108,11 +172,11 @@ export function LinkedEditionSearch(props: Props) {
         {props.children}
       </>
     );
-  return <EditionCatalogue {...props} />;
+  return <EditionCatalogue {...props} revoke={revoke} />;
 }
 
-function EditionCatalogue(props: Props) {
-  const { work, locale, title, visit, selection, facets } = props;
+function EditionCatalogue(props: Props & { reader: string; revoke(): void }) {
+  const { work, locale, title, visit, selection, facets, reader, revoke } = props;
   const router = useRouter({ warn: false });
   const o = { locale };
   const label = m.literary_edition_search({ title }, o);
@@ -124,16 +188,19 @@ function EditionCatalogue(props: Props) {
   const instance = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const rail = useRef<HTMLElement>(null);
+  const more = useRef<HTMLAnchorElement>(null);
   const choices = useQuery({
-    queryKey: ['edition-catalogue-facets', instance, work, locale, available],
+    queryKey: ['edition-catalogue-facets', reader, instance, work, locale, available],
     queryFn: ({ signal }) =>
       readRefinement({
         data: {
+          reader,
           locale,
           query: '',
           conditions: { type: 'bf:Instance', facetValues: { 'schema:exampleOfWork': [work] } },
           facets: available.map((key) => ({ property: properties[key], size: 20 })),
         },
+        headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' },
         signal,
       }),
     retry: false,
@@ -143,6 +210,14 @@ function EditionCatalogue(props: Props) {
     throwOnError: false,
   });
   const status = choices.data;
+  useLayoutEffect(() => {
+    if (
+      status &&
+      status.status !== 'ready' &&
+      (status.status === 'refused' || status.httpStatus === 401 || status.httpStatus === 403)
+    )
+      revoke();
+  }, [status, revoke]);
   const waiting = useRetryWait(status && 'retryAt' in status ? status.retryAt : undefined);
   const groups = available.map((field) => {
     const label =
@@ -162,7 +237,7 @@ function EditionCatalogue(props: Props) {
   const active = selected.length > 0;
   const showFilters = active || status?.status !== 'ready' || groups.some(({ options }) => options.length);
   const remember = useRef(() => {});
-  remember.current = () => visit.remember(undefined, undefined, selection);
+  remember.current = () => visit.rememberSearch('header', selection, headerInput());
   const mounted = useRegisterHeaderSearchPreset(
     useMemo(
       () => ({
@@ -195,6 +270,17 @@ function EditionCatalogue(props: Props) {
       [search, selected.length, summary],
     ),
   );
+  useEffect(() => {
+    if (mounted) visit.restoreFocus('header', headerInput());
+    if (!choices.isPending) {
+      const target = more.current?.getClientRects().length
+        ? more.current
+        : trigger.current?.getClientRects().length
+          ? trigger.current
+          : rail.current;
+      visit.restoreFocus('more', target);
+    }
+  }, [visit, mounted, choices.isPending]);
 
   if (!showFilters)
     return (
@@ -241,9 +327,10 @@ function EditionCatalogue(props: Props) {
         })}
         {groups.some(({ more }) => more) && (
           <a
+            ref={placement === 'side' ? more : undefined}
             className={literaryStyle.link}
             href={discoverySearchHref(locale, { ...request, cursor: undefined })}
-            onClick={(event) => visit.remember(event, undefined, selection)}
+            onClick={(event) => followSearch(router, event, visit, selection, 'more')}
           >
             {m.search_book_facet_more({}, o)}
           </a>
@@ -322,7 +409,10 @@ function EditionCatalogue(props: Props) {
               finalFocus={() => (trigger.current?.getClientRects().length ? trigger.current : (rail.current ?? false))}
             >
               {panel(draft ?? search, 'stack', edit)}
-              <div className="sticky -bottom-4 mt-4 grid grid-cols-2 gap-3 border-t bg-popover py-4">
+              <div
+                data-edition-filter-actions
+                className="sticky -bottom-4 mt-4 grid grid-cols-2 gap-3 border-t bg-popover py-4"
+              >
                 <Button variant="outline" className="ui-control" type="button" onClick={() => edit({})}>
                   {clear}
                 </Button>
@@ -351,6 +441,9 @@ function EditionCatalogue(props: Props) {
             <>
               {props.comparison}
               <EditionResults
+                reader={reader}
+                revoke={revoke}
+                visit={visit}
                 request={request}
                 search={search}
                 change={setSearch}

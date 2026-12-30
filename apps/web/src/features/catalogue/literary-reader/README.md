@@ -82,6 +82,9 @@ alone. Ordinary literary links and chapter lists retain their own destinations.
 
 On a Global Work’s active Editions page, [filter across pages](./linked-edition-search.tsx) by
 language, publisher or both. Admission requires Search, advanced Search and the released facets.
+Without the Work predicate or either grant, keep the native window, page finder and paging.
+The [Search reader](../../../search/scoped-search-session.md) owns the header, choices and rows.
+Reselecting a language or publisher always waits for a fresh eligible page and continuation.
 The content sidebar applies a choice immediately. On a narrow screen or from the header, **Filters**
 opens the same groups with a draft. Apply commits the draft. Dismiss it to retain the previous choices.
 
@@ -112,8 +115,17 @@ publisher or format absent from this page keeps its selected ID without repeatin
 
 The [same-tab handoff](edition-filter-visit.ts) also lets **Change editions** restore the filter on an
 exact statement return. The new page must still match the Work, stream, cursor, reader, preferences,
-Context, locale and release. Drop the filter if it would hide the returned row. The router keeps one
-pending choice in memory. Reloading or sharing a link carries only the literary address. See
+Context, locale and release. Drop the filter if it would hide the returned row.
+
+An ordinary click on a title, Search or **Browse filter options** uses the same router as
+header submission. Modified clicks and new tabs keep the anchor destination. On Back, restore
+the current link or header input. A closed filter sheet returns focus to **Filters**. If the
+selected printing disappeared, focus the surviving results section. Leave moved focus alone.
+
+For a return after a reload, a [history entry](edition-history.ts) can hold the validated inputs,
+up to three comparison references, visited cursors and the opener. Rebuild the return addresses
+from this Work and check membership again. No previous row, result label or offered next cursor
+can supply current evidence. A copied URL opens only the literary address. See
 [choosing among identical titles](../../../../../../docs/research/product-visits/editionfind.md).
 
 [Release cards](../work-release-cards.ts) verify every optional comparison against its ordered membership,

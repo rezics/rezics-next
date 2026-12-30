@@ -8,13 +8,14 @@ import { rememberRecent, type RecentHistory } from '../../../search/recent-histo
 import type { SearchRealmDiscoveryLoader } from '../../../search/realm-discovery-section';
 import { SearchPage } from '../../../search/search';
 import { searchQueryOptions } from '../../../search/search-query-options';
+import { searchSessionOwner } from '../../../search/search-session-owner';
 import { searchLoaderDeps } from '../../../search/search-params';
 import { searchFacetStoryPaths } from '../../../kernel/fake/search-facets';
 import type { UnreadCount } from '../../../inbox/inbox-read';
 import { useInboxAmbient } from '../../../inbox/adapters/ambient-view.tsx';
 import { unreadCountQueryFor } from '../../../inbox/inbox-query';
 import { currentInboxViewer } from '../../../inbox/inbox-viewer';
-import { sessionQuery } from '../../../session/query';
+import { sessionQuery, useSession } from '../../../session/query';
 import type { SessionState } from '../../../session/state';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -30,8 +31,9 @@ const params = searchLoaderDeps({
   'f.schema:genre': '01a17dfd-5da5-76da-bc50-a1fb5dbc87d2',
 });
 function Filters() {
-  const { data } = useSuspenseQuery(searchQueryOptions(getLocale(), params));
-  return <SearchPage query={params.query} data={data} filtersOnly />;
+  const session = searchSessionOwner(useSession());
+  const { data } = useSuspenseQuery(searchQueryOptions(getLocale(), params, session ?? undefined));
+  return <SearchPage query={params.query} data={data} session={session} filtersOnly />;
 }
 type State =
   | 'rest'
@@ -160,7 +162,7 @@ function Connected({ state, loadRealms = emptyRealms }: { state: State; loadReal
 }
 function Example({ state = 'rest', loadRealms }: { state?: State; loadRealms?: SearchRealmDiscoveryLoader }) {
   return (
-    <PatternStory visitor="Signed In" path={searchFacetStoryPaths.active}>
+    <PatternStory visitor="Signed In" accountId="phone-pattern-account" path={searchFacetStoryPaths.active}>
       <Connected state={state} {...(loadRealms ? { loadRealms } : {})} />
     </PatternStory>
   );
@@ -237,7 +239,9 @@ export const PersonalNavigation: Story = {
     await expect(navigation.queryByRole('link', { name: m.shell_privacy_contact() })).toBeNull();
     if (phone()) await userEvent.keyboard('{Escape}');
     const canvas = within(context.canvasElement);
-    const surface = phone() ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() }) : canvas.getByRole('banner');
+    const surface = phone()
+      ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() })
+      : canvas.getByRole('banner');
     const inbox = surface.querySelector(`a[href="/${getLocale()}/inbox"]:not([data-phone-inbox-fallback])`);
     await expect(inbox).toBeVisible();
   },
@@ -253,7 +257,9 @@ export const PersonalUnavailable: Story = {
     await expect(library).not.toHaveAttribute('href');
     if (phone()) await userEvent.keyboard('{Escape}');
     const canvas = within(context.canvasElement);
-    const surface = phone() ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() }) : canvas.getByRole('banner');
+    const surface = phone()
+      ? canvas.getByRole('navigation', { name: m.shell_phone_tabs() })
+      : canvas.getByRole('banner');
     const inbox = surface.querySelector(`a[href="/${getLocale()}/inbox"]:not([data-phone-inbox-fallback])`);
     await expect(inbox).toBeVisible();
   },

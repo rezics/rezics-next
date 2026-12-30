@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { searchLoaderDeps } from '../src/search/search-params';
-import { searchRequiresCurrentReader, searchSessionLifetime } from '../src/search/scoped-search-lifetime';
+import {
+  searchRequiresCurrentReader,
+  searchSessionLifetime,
+  searchUsesSession,
+} from '../src/search/scoped-search-lifetime';
 import { searchSessionOwner } from '../src/search/search-session-owner';
 import { refinementKey } from '../src/search/refinement/request';
 
@@ -8,7 +12,7 @@ const realmId = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
 const otherRealmId = '438cb7b1-e7a2-4a40-831e-a90b1b143264';
 
 test('session-bound Search lifetime includes the principal, complete basis, locale and read mode', () => {
-  const publicState = searchLoaderDeps({ q: 'maps' });
+  const publicState = searchLoaderDeps({ q: 'maps', type: 'schema:Book' });
   const realmState = searchLoaderDeps({ q: 'maps', ratingPopulation: realmId, sort: 'rating' });
   const scopedState = searchLoaderDeps({ q: 'maps', filter: JSON.stringify({ realm: { id: realmId } }) });
 
@@ -30,6 +34,19 @@ test('session-bound Search lifetime includes the principal, complete basis, loca
   );
   expect(searchSessionLifetime('en', publicState, '["signed-in","reader-a"]')).toBe(
     searchSessionLifetime('en', publicState, '["signed-in","reader-b"]'),
+  );
+});
+
+test('a portable Work predicate still needs the current Search grants, including on an Edition', () => {
+  const basic = searchLoaderDeps({ type: 'bf:Instance', q: 'Atlas' });
+  const filtered = { ...basic, facets: { 'schema:exampleOfWork': [realmId] } };
+  expect(searchUsesSession(basic)).toBe(false);
+  expect(searchUsesSession({ ...basic, syntax: 'advanced', query: 'Atlas -illustrated' })).toBe(true);
+  expect(searchUsesSession(searchLoaderDeps({ q: 'Atlas' }))).toBe(true);
+  expect(searchRequiresCurrentReader(filtered)).toBe(false);
+  expect(searchUsesSession(filtered)).toBe(true);
+  expect(searchSessionLifetime('en', filtered, '["signed-out"]')).not.toBe(
+    searchSessionLifetime('en', filtered, '["signed-in","reader-a"]'),
   );
 });
 

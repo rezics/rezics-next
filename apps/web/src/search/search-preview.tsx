@@ -5,7 +5,7 @@ import { SearchRecovery } from './search-recovery-view';
 import { ResultEmptyState } from './result-empty-state';
 import { DiscoveryResults } from './discovery-results';
 import { ResultList } from './results';
-import { searchRequiresCurrentReader } from './scoped-search-lifetime';
+import { searchUsesSession } from './scoped-search-lifetime';
 import { searchPreviewOptions } from './search-query-options';
 import { discoverySearchHref, type SearchLoaderDeps } from './search-params';
 
@@ -19,13 +19,13 @@ export function SearchPreview({
   locale: string;
   session: string | null;
 }) {
-  const scoped = searchRequiresCurrentReader(request);
+  const scoped = searchUsesSession(request);
   const reader = scoped ? (session ?? undefined) : undefined;
   const preview = useQuery({
     ...searchPreviewOptions(locale, request, reader),
     enabled: !scoped || session !== null,
   });
-  const page = preview.data;
+  const page = preview.isFetchedAfterMount && !preview.isError ? preview.data : undefined;
   const href = discoverySearchHref(locale, request);
   const recovery =
     scoped && !session

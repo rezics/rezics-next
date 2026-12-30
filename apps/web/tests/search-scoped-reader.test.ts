@@ -18,6 +18,8 @@ const { readScopedSearchReader } = await import('../src/search/search-reader');
 test('native scoped reads bind anonymous and signed-in readers without manufacturing bearer authority', async () => {
   const request = new Request('https://site.test/');
   expect(await readScopedSearchReader(request)).toEqual({ owner: '["signed-out"]', principal: 'anonymous' });
+  const unresolved = new Request(request, { headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` } });
+  expect(await readScopedSearchReader(unresolved)).toBeUndefined();
   principal = 'reader';
   credential = 'Bearer private';
   expect(await readScopedSearchReader(request)).toEqual({

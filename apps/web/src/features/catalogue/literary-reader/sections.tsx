@@ -4,7 +4,10 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { useEditionFilters } from '../edition-filters';
-import { Fragment, useRef, type ReactNode } from 'react';
+import { Fragment, useContext, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { OverviewContext } from '../../pages/overview-context';
+import { browserObservation } from '../../../session';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { LinkedEditionSearch, type EditionListing } from './linked-edition-search';
 import { EditionReadingOptions } from './edition-reading';
@@ -39,27 +42,7 @@ export { LiteraryAssertionView, LiteraryStatus } from './assertion';
 
 const action = literaryStyle.link;
 
-export function LiteraryNativeWindow({
-  editionVisit,
-  searchEditions,
-  window,
-  rootId,
-  reader,
-  currentFocus,
-  definitions,
-  locale,
-  returnToFor,
-  realm,
-  context,
-  rootLabel,
-  nextHref,
-  retryHref,
-  restartHref,
-  previousHref,
-  continued = false,
-  showVolumeGaps = false,
-  compact = false,
-}: {
+type WindowProps = {
   editionVisit?: { digest: string; viewer: string | null } | undefined;
   searchEditions: boolean;
   window: LiteraryWindow;
@@ -79,7 +62,51 @@ export function LiteraryNativeWindow({
   continued?: boolean | undefined;
   showVolumeGaps?: boolean;
   compact?: boolean;
-}) {
+};
+
+export function LiteraryNativeWindow(props: WindowProps) {
+  const observation = browserObservation(useQueryClient());
+  const session = useSyncExternalStore(observation.subscribe, observation.getSnapshot, observation.getServerSnapshot);
+  const preferencesPending = useContext(OverviewContext)?.readerPreferencesPending;
+  const principal =
+    session.state === 'signed-in' ? session.observation.subject : session.state === 'signed-out' ? null : undefined;
+  const account =
+    preferencesPending || (props.editionVisit?.viewer && props.editionVisit.viewer !== principal)
+      ? undefined
+      : principal;
+  // Global Subject reads are anonymous even when the browser belongs to a signed-in reader.
+  // Initialize both the finder and the comparison again when the confirmed reader's preferences arrive.
+  const owner = props.editionVisit
+    ? JSON.stringify([session.state, account, preferencesPending, props.reader.spoilerLevel, props.reader.suitability])
+    : undefined;
+  return (
+    <NativeWindow key={owner} {...props} account={account} current={() => observation.getSnapshot() === session} />
+  );
+}
+
+function NativeWindow({
+  editionVisit,
+  searchEditions,
+  window,
+  rootId,
+  reader,
+  currentFocus,
+  definitions,
+  locale,
+  returnToFor,
+  realm,
+  context,
+  rootLabel,
+  nextHref,
+  retryHref,
+  restartHref,
+  previousHref,
+  continued = false,
+  showVolumeGaps = false,
+  compact = false,
+  account,
+  current,
+}: WindowProps & { account: string | null | undefined; current(): boolean }) {
   const { native, state } = window;
   const property = definitions.properties[native.property];
   const title = pageText(native.direction === 'inverse' ? property?.relation?.inverseLabels : property?.labels, locale);
@@ -100,15 +127,24 @@ export function LiteraryNativeWindow({
       return page.state === 'unavailable' ? undefined : rowsFor(page, true);
     },
   });
+  const address = editionVisit ? returnToFor('') : '';
   const visit = useEditionFilterVisit(
     editionVisit && {
-      preparingReader: reader === defaultReader,
+      preparingReader: account === undefined || reader === defaultReader,
+      account,
+      current,
+      work: rootId,
+      node: native.node,
+      facets: definitions.types['bf:Instance']?.facets,
+      address,
       scope: JSON.stringify([
         rootId,
         native.node,
         locale,
         realm,
-        context,
+        context?.id,
+        context?.population.kind,
+        context?.population.kind === 'realm' ? context.population.id : undefined,
         editionVisit.digest,
         editionVisit.viewer,
         reader.spoilerLevel,
@@ -132,13 +168,19 @@ export function LiteraryNativeWindow({
           items,
           book: {
             initial: visit.initial,
-            focused: items.find((row) => currentFocus === `${native.node}:${row.statement.id}`),
+            focused: visit.returning
+              ? undefined
+              : items.find((row) => currentFocus === `${native.node}:${row.statement.id}`),
           },
         }
       : undefined,
     locale,
     reader.spoilerLevel,
   );
+  const region = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (editionVisit) visit.restoreRow(region.current);
+  });
   const readingOptions = useRef(new Map<string, () => void>());
   const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
   const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
@@ -181,6 +223,7 @@ export function LiteraryNativeWindow({
     evidence,
     duplicate,
   }: EditionListing & { evidence?: ReactNode }) {
+    const opener = { id: row.id, type: row.type, statement: row.statement?.id ?? null };
     const infoId = titleId + '-edition';
     const href = literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context);
     const label = row.label.text || m.subject_value_unlabelled({}, o);
@@ -204,6 +247,8 @@ export function LiteraryNativeWindow({
             <a
               id={titleId}
               href={href}
+              data-edition-return={editionVisit ? JSON.stringify(opener) : undefined}
+              onClick={(event) => visit.openRow(event, opener, selection)}
               lang={row.label.lang}
               aria-describedby={duplicate ? infoId : undefined}
               className="block rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus:bg-muted focus:outline-2 focus:outline-offset-2 focus:outline-ring"
@@ -265,6 +310,8 @@ export function LiteraryNativeWindow({
   }
   const content = (
     <section
+      ref={region}
+      tabIndex={editionVisit ? -1 : undefined}
       data-slot="literary-window"
       data-node={native.node}
       data-direction={native.direction}
@@ -476,7 +523,7 @@ export function LiteraryNativeWindow({
         </h3>
       }
       locale={locale as Locale}
-      returnTo={returnToFor('')}
+      returnTo={address}
       visit={visit}
       selection={selection}
       comparison={comparison(true)}

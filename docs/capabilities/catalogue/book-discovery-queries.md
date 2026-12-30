@@ -168,6 +168,24 @@ statement witnesses. Only the selected predicate narrows the ordered results. A 
 carries no permission. If the direct proof cannot cover the entire type, the general source still
 needs its own bounded evidence. An unproved read must retain progress or report unavailability.
 
+An Edition list without mounts or extra filters can seek one range when a released saved
+predicate includes every Edition. A two-row page with four Editions would otherwise require
+twenty observations for the full set, exceeding the fifteen-key allowance.
+The [Edition index](../../../services/kernel/src/search/type-edition-name.sql) adds one B-tree
+entry per published Edition under the existing type writer. A title, visibility or type change
+updates that entry with its publication revision. No reader owns a copy.
+
+For P slots each of two snapshots seeks at most P + 1 keys after the last displayed name and
+ID, then checks their Subject anchors and canonical identities. The native NAME query must
+agree on the displayed keys. It includes the extra when P ≥ 2. At P = 1 the two rank reads
+and their anchors cover the extra, leaving one engine key. This costs at most
+`4(P + 1) + min(P + 1, 2P - 1)` candidate observations, including every reread. Each seek
+costs one index descent plus the bounded range. The reader must have a current summary for
+every key, including the extra, before receiving a continuation. Reopening an issued page
+uses its opening tuple under the same publication and fresh disclosure checks. Only an
+exhausted first range can certify the total. [Three tied pages](../../../services/kernel/test/zones/book-page.test.ts)
+exercise the one-slot boundary, replay and invalidation after an earlier insertion.
+
 Use existing direct indexes where affordable. Otherwise prepare ordered results with the
 [shared work limits](../search/filtered-list-cost.md#preparation-and-index-maintenance). Required logical keys
 for new projections, within each owning partition, are as follows.

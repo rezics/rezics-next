@@ -83,6 +83,8 @@ const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanst
 const { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, RouterProvider, Outlet } =
   await import('@tanstack/react-router');
 const { SearchVisit } = await import('../src/search/search-visit');
+const { EditionResults } = await import('../src/features/catalogue/literary-reader/edition-results');
+const { useEditionFilterVisit } = await import('../src/features/catalogue/literary-reader/edition-filter-visit');
 type TestRouter = ReturnType<typeof createRouter>;
 const { sessionQuery } = await import('../src/session/query');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -227,6 +229,96 @@ test('the exact public Book link survives signed-in reader enrollment', async ()
   expect(reads).toHaveLength(readsBefore);
 });
 
+test('a repeated Edition filter hides an earlier printing and next cursor through a fresh read', async () => {
+  reads.length = 0;
+  const client = new QueryClient();
+  client.setQueryData(sessionQuery.queryKey, viewer());
+  const work = '0193b000-0000-7000-8000-000000000001';
+  const edition = '0193b000-0000-7000-8000-000000000002';
+  function Embedded({ language }: { language: string }) {
+    const visit = useEditionFilterVisit(undefined);
+    return (
+      <EditionResults
+        reader='["signed-in","one"]'
+        visit={visit}
+        revoke={() => {
+          throw new Error('Unexpected grant loss');
+        }}
+        request={{
+          ...state,
+          query: '',
+          type: 'bf:Instance',
+          facets: { 'schema:exampleOfWork': [work], 'schema:inLanguage': [language] },
+        }}
+        locale="en"
+        returnTo="/en/search"
+        search={{ language }}
+        change={visit.setSearch}
+        renderEdition={({ row }) => row.label.text}
+      />
+    );
+  }
+  root = createRoot(host);
+  const select = (language: string) =>
+    act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Embedded language={language} />
+        </QueryClientProvider>,
+      ),
+    );
+  const prior: SearchPageData = {
+    ...ready,
+    discovery: {
+      status: 'ready',
+      page: {
+        hits: [
+          {
+            key: { owner: 'semantic', kind: 'bf:Instance', route: 0, id: edition },
+            matchEvidence: { state: 'unavailable' },
+            summary: {
+              kind: 'subject',
+              value: {
+                id: edition,
+                type: 'bf:Instance',
+                types: ['bf:Instance'],
+                creativeWork: true,
+                label: { value: 'Old printing', language: 'en' },
+                cover: null,
+              },
+            },
+          },
+        ],
+        kinds: { values: [], next: null },
+        next: 'previously-offered',
+        as_of: discoveryExample.as_of,
+      },
+    },
+  };
+  await select('ja');
+  await settle(prior);
+  expect(host.textContent).toContain('Old printing');
+  expect(host.querySelector('nav button')).not.toBeNull();
+  await select('en');
+  await settle(ready);
+  await select('ja');
+  expect(reads.map(({ params }) => params.facets['schema:inLanguage'])).toEqual([['ja'], ['en'], ['ja']]);
+  expect(host.textContent).not.toContain('Old printing');
+  expect(host.querySelector('nav')).toBeNull();
+  await settle(prior);
+  for (const type of ['pagehide', 'pageshow']) {
+    await act(async () => {
+      window.dispatchEvent(Object.assign(new window.Event(type), { persisted: true }));
+    });
+    expect(host.textContent).not.toContain('Old printing');
+    expect(host.querySelector('nav')).toBeNull();
+  }
+  expect(reads).toHaveLength(4);
+  await settle(ready);
+  expect(host.textContent).toContain(m.search_no_results());
+  expect(host.querySelector('nav')).toBeNull();
+});
+
 test('a stable session restores keyboard focus to results after retry', async () => {
   setLocale('en', { reload: false });
   const client = await show(viewer());
@@ -238,13 +330,20 @@ test('a stable session restores keyboard focus to results after retry', async ()
   expect(focusedResults()).toBe(true);
 });
 
-test('sign-out retires a retained scoped request and quarantines its late response', async () => {
+test.each(['realm', 'edition'])('sign-out retires the %s request and quarantines its late response', async (kind) => {
   setLocale('en', { reload: false });
-  const filter = JSON.stringify({ realm: { id: '5a522c45-d94f-4d36-8b2a-3af80d988cff' } });
-  const { client } = await mount(searchPageHref('en', new URLSearchParams({ q: 'Mira', filter })));
+  const id = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
+  const params = new URLSearchParams({ q: 'Mira' });
+  if (kind === 'realm') params.set('filter', JSON.stringify({ realm: { id } }));
+  else {
+    params.set('type', 'bf:Instance');
+    params.set('f.schema:exampleOfWork', id);
+  }
+  const { client } = await mount(searchPageHref('en', params));
   expect(reads).toHaveLength(1);
   const original = reads[0]!;
-  expect(original.params.resourceScope).toEqual({ kind: 'realm', id: '5a522c45-d94f-4d36-8b2a-3af80d988cff' });
+  if (kind === 'realm') expect(original.params.resourceScope).toEqual({ kind: 'realm', id });
+  else expect(original.params.facets).toEqual({ 'schema:exampleOfWork': [id] });
 
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });

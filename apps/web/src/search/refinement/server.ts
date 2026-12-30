@@ -12,7 +12,6 @@ import { scopedRefinementRequests } from './scoped-refinement';
 import { isSearchResourceScope, parseSearchResourceScope } from '../advanced-scope';
 import { readScopedSearchReader } from '../search-reader';
 import { canonicalRealmRatingPopulationId } from '../rating-population';
-import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import type { SearchLoaderDeps } from '../search-params';
 
 const input = v.strictObject({
@@ -95,10 +94,9 @@ export const readRefinement = createServerFn({ method: 'POST' })
       (resourceScope.kind !== parsedScope.scope.kind || resourceScope.id.toLowerCase() !== parsedScope.scope.id)
     )
       return { status: 'invalid', code: 'scope_mismatch' };
-    const readerState = { ...data.conditions, resourceScope, ratingPopulation };
-    const reader = searchRequiresCurrentReader(readerState) ? await readScopedSearchReader(requestContext) : undefined;
-    if (searchRequiresCurrentReader(readerState) && (!reader || data.reader !== reader.owner))
-      return { status: 'restart', httpStatus: 401, code: 'reader_changed' };
+    // Even a Type-only page needs an independent advanced Search grant for its options.
+    const reader = await readScopedSearchReader(requestContext);
+    if (!reader || data.reader !== reader.owner) return { status: 'restart', httpStatus: 401, code: 'reader_changed' };
     const release = await readRelease();
     compileRefinement(release, data.conditions);
     const state: SearchLoaderDeps = {
@@ -127,8 +125,8 @@ export const readRefinement = createServerFn({ method: 'POST' })
     try {
       return await readFacetPage(facetRead, (body) =>
         kernelClient(data.locale).subjects.$facets.post(body, {
-          ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
-          fetch: { signal },
+          ...(reader.authorization ? { headers: { authorization: reader.authorization } } : {}),
+          fetch: { signal, cache: 'no-store' },
         }),
       );
     } catch (error) {

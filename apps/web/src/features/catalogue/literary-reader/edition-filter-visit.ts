@@ -1,46 +1,108 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { browserSessionOwner } from '../../../session/browser-state';
-import type { PageTrail } from '../../../search/visited-pages';
+import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import type { EditionSelection } from '../edition-filters';
+import {
+  editionBookmark,
+  readEditionBookmark,
+  type EditionChoices,
+  type EditionOpener,
+  type EditionPick,
+  type EditionSearch,
+} from './edition-history';
 
-type Visit = { preparingReader: boolean; scope: string; cursor?: string | undefined; focus?: string | undefined };
-export type EditionPick = { id: string; type: string; membership: string; returnTo: string };
-export type EditionSearch = {
-  language?: string;
-  publisher?: string;
-  cursor?: string;
-  trail?: PageTrail;
-};
-type Handoff = {
-  search?: EditionSearch | undefined;
-  arrivalKey?: string;
-  destination: string;
-  selection?: EditionSelection | undefined;
-  picks: EditionPick[];
-};
-export const comparisonLimit = 3;
+export { comparisonLimit, type EditionPick, type EditionSearch } from './edition-history';
 
-// Only coordinates cross windows. Never cache an edition label, publication or reader result.
+type Visit = {
+  preparingReader: boolean;
+  scope: string;
+  cursor?: string | undefined;
+  focus?: string | undefined;
+  work: string;
+  node: string;
+  address: string;
+  facets: readonly string[] | undefined;
+  account: string | null | undefined;
+  current(): boolean;
+};
+type Handoff = EditionChoices & { arrivalKey?: string; destination: string };
+type SearchOpener = Extract<EditionOpener, string>;
+
+// Explicit page turns and Change editions can arrive at a new history entry.
 const pending = new WeakMap<AnyRouter, Handoff>();
+// A memory router or a document without writable history still has one same-document return.
+const bookmarks = new WeakMap<AnyRouter, { entry: string; revision: number; raw: string | undefined }>();
+const slot = 'rezicsEditionReturn';
 
-function ordinaryLink(event: MouseEvent) {
-  if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+export function ordinaryLink(event: MouseEvent): boolean {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+    return false;
   const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
-  return link && !link.target && !link.hasAttribute('download');
+  return (
+    !!link &&
+    (!link.target || link.target === '_self') &&
+    !link.hasAttribute('download') &&
+    !link.relList.contains('external') &&
+    link.origin === link.ownerDocument.location.origin
+  );
+}
+
+function stored(router: AnyRouter, entry: string): unknown {
+  const recent = bookmarks.get(router);
+  if (recent?.entry === entry)
+    return recent.revision === browserSessionOwner.getSnapshot().revision ? recent.raw : undefined;
+  try {
+    const state = window.history.state;
+    if (state?.__TSR_key === entry) return state[slot];
+  } catch {
+    // Some hosts allow navigation without exposing the entry's stored state.
+  }
+}
+
+function resting(document: Document, target: EventTarget | null) {
+  return (
+    !target ||
+    target === document.body ||
+    target === document.documentElement ||
+    target === document.getElementById('main-content')
+  );
 }
 
 export function useEditionFilterVisit(visit: Visit | undefined) {
   const router = useRouter({ warn: false });
   const destination = (cursor?: string, focus?: string) =>
-    JSON.stringify([browserSessionOwner.getSnapshot().revision, visit?.scope, cursor, focus]);
-  const entry = router?.state.location.state.__TSR_key;
-  const [arrival] = useState(() => {
+    JSON.stringify([
+      browserSessionOwner.getSnapshot().revision,
+      visit?.account !== undefined,
+      visit?.account,
+      visit?.scope,
+      cursor,
+      focus,
+    ]);
+  const [location] = useState(() => router?.state.location);
+  const entry = location?.state.__TSR_key;
+  const owner =
+    entry && visit && visit.account !== undefined
+      ? JSON.stringify([entry, location?.publicHref, visit.account, visit.scope, visit.cursor])
+      : undefined;
+  const current = () =>
+    !!router &&
+    !!entry &&
+    visit?.current() &&
+    router.history.location.state.__TSR_key === entry &&
+    router.history.location.href === location?.publicHref;
+  const [explicit] = useState(() => {
     if (!router || !visit) return;
     const saved = pending.get(router);
     if (saved?.arrivalKey && saved.arrivalKey !== entry) return;
     return saved?.destination === destination(visit.cursor, visit.focus) ? saved : undefined;
   });
+  const [back] = useState(() => {
+    if (!explicit && router && visit && entry && owner && current())
+      return readEditionBookmark(stored(router, entry), owner, visit);
+  });
+  const arrival = explicit ?? back;
   const [search, setSearch] = useState<EditionSearch>(arrival?.search ?? {});
   const [picks, setPicks] = useState<EditionPick[]>(arrival?.picks ?? []);
   const preparingReader = visit?.preparingReader;
@@ -55,8 +117,66 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     } else pending.delete(router);
   }, [arrival, entry, preparingReader, router]);
 
+  function rememberBack(opener: EditionOpener, selection?: EditionSelection, element?: HTMLElement | null) {
+    if (!router || !owner || !entry || !current()) return;
+    const native = typeof opener !== 'string' && opener.statement !== null;
+    const raw = editionBookmark(
+      owner,
+      { selection, picks, search: native ? undefined : search },
+      opener,
+      element?.getBoundingClientRect().top,
+    );
+    pending.delete(router);
+    bookmarks.set(router, { entry, revision: browserSessionOwner.getSnapshot().revision, raw });
+    rememberHistoryReturnTarget(router, 'book-directory', 'edition', owner, element ?? undefined);
+    try {
+      // A state-only write preserves the router and scroll keys without loading this Work a second time.
+      const state = window.history.state;
+      if (state?.__TSR_key === entry)
+        window.History.prototype.replaceState.call(window.history, { ...state, [slot]: raw }, '');
+    } catch {
+      // The in-document return remains available.
+    }
+  }
+
+  const finished = useRef(false);
+  useLayoutEffect(() => {
+    if (!back || finished.current) return;
+    const cancel = () => {
+      finished.current = true;
+    };
+    const focus = (event: FocusEvent) => {
+      if (!resting(document, event.target)) cancel();
+    };
+    document.addEventListener('focusin', focus, true);
+    document.addEventListener('keydown', cancel, true);
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('wheel', cancel, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('focusin', focus, true);
+      document.removeEventListener('keydown', cancel, true);
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('wheel', cancel, true);
+    };
+  }, [back]);
+
+  function restore(element: HTMLElement | null) {
+    if (!router || !back || !current() || !element?.isConnected || finished.current) return;
+    if (element.closest('[hidden], [inert], [aria-hidden="true"]')) return;
+    finished.current = true;
+    // In a running shell, also respect movement before the returning Work mounted.
+    if (restoreHistoryReturnFocus(router, 'book-directory', element, owner, () => element)) return;
+    const document = element.ownerDocument;
+    if (!resting(document, document.activeElement)) return;
+    element.focus({ preventScroll: true });
+    if (element !== document.activeElement) return;
+    if (back.top !== undefined)
+      document.defaultView?.scrollBy({ top: element.getBoundingClientRect().top - back.top, behavior: 'instant' });
+    else element.scrollIntoView({ block: 'nearest' });
+  }
+
   function carry(href: string, selection?: EditionSelection, search?: EditionSearch) {
-    if (!router || !visit) return;
+    if (!router || !visit?.current()) return;
     const params = new URL(href, 'https://rezics.invalid').searchParams;
     pending.set(router, {
       destination: destination(params.get('cursor') ?? undefined, params.get('focus') ?? undefined),
@@ -77,31 +197,65 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
 
   return {
     initial: arrival?.selection,
+    returning: !!back,
     search,
     setSearch,
     picks,
     setPicks,
     next,
-    turn(event: MouseEvent<HTMLAnchorElement>) {
-      if (!next || !picks.length || event.defaultPrevented || !ordinaryLink(event)) return;
+    rememberSearch(opener: SearchOpener, selection?: EditionSelection, element?: HTMLElement | null) {
+      rememberBack(opener, selection, element);
+    },
+    restoreFocus(opener: SearchOpener, element: HTMLElement | null) {
+      if (back?.opener === opener) restore(element);
+    },
+    restoreFallback(region: HTMLElement | null) {
+      if (back && (typeof back.opener === 'string' || back.opener.statement === null)) restore(region);
+    },
+    restoreRow(region: HTMLElement | null) {
+      const opener = back?.opener;
+      if (!region || !opener || typeof opener === 'string' || finished.current) return;
+      // A native window can appear while Search admission is still being determined.
+      if ((opener.statement !== null) !== (region.dataset.slot === 'literary-window')) return;
+      const key = JSON.stringify(opener);
+      const target = [...region.querySelectorAll<HTMLAnchorElement>('a[data-edition-return][href]')].find(
+        (link) => link.dataset.editionReturn === key,
+      );
+      restore(target ?? region);
+    },
+    openRow(
+      event: MouseEvent<HTMLAnchorElement>,
+      opener: Exclude<EditionOpener, string>,
+      selection?: EditionSelection,
+    ) {
       const link = event.currentTarget;
       const href = link.getAttribute('href');
-      if (
-        !href?.startsWith('/') ||
-        link.origin !== link.ownerDocument.location.origin ||
-        link.relList.contains('external')
-      )
-        return;
+      if (!router || !visit || !href?.startsWith('/') || !ordinaryLink(event)) return;
+      rememberBack(opener, selection, link);
+      event.preventDefault();
+      void router.navigate({ href });
+    },
+    turn(event: MouseEvent<HTMLAnchorElement>) {
+      if (!next || !picks.length || !ordinaryLink(event)) return;
+      const href = event.currentTarget.getAttribute('href');
+      if (!href?.startsWith('/')) return;
       // Keep picks in this router. Only Apply carries the current page's filters.
       event.preventDefault();
       next(href);
     },
     remember(event: MouseEvent | undefined, returnTo?: string, selection?: EditionSelection) {
       if (event && !ordinaryLink(event)) return;
+      if (event?.target instanceof Element && event.target.closest('a[data-edition-return]')) return;
       if (returnTo) carry(returnTo, selection, search);
       // Chapter links and Cite return to the open comparison with Browser Back.
-      else if (router && visit)
-        pending.set(router, { destination: destination(visit.cursor, visit.focus), picks, selection, search });
+      else if (router && visit?.current() && entry)
+        pending.set(router, {
+          arrivalKey: entry,
+          destination: destination(visit.cursor, visit.focus),
+          picks,
+          selection,
+          search,
+        });
     },
   };
 }

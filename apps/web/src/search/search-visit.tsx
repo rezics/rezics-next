@@ -5,12 +5,12 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { parseSearch, stringifySearch } from '../router-search';
-import { useAdvancedSearch } from './advanced-admission';
+import { useAdvancedSearchAccess } from './advanced-admission';
 import { Exposure } from '../kernel/exposure';
 import { ShellPathLink } from '../shell/path-link';
 import { useSession } from '../session/query';
 import { searchSessionOwner } from './search-session-owner';
-import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
+import { searchNeedsAdvanced, searchUsesSession, searchSessionLifetime } from './scoped-search-lifetime';
 import { searchUnavailablePage } from './search-recovery';
 import { useSearchQuery } from './use-search-query';
 import { isRealmDiscoverySearch, realmDiscoveryQueryOptions } from './realm-discovery-loader';
@@ -145,7 +145,7 @@ function VisitResults(props: ResultsProps) {
   const { request, locale, hrefForState, searchHref, isCurrent, onEditQuery } = props;
   const session = useSession();
   const reader = searchSessionOwner(session);
-  const requiresReader = searchRequiresCurrentReader(request);
+  const requiresReader = searchUsesSession(request);
   return (
     <div data-search-page>
       {!props.readLocation && (
@@ -166,7 +166,9 @@ function VisitResults(props: ResultsProps) {
           </Exposure>
         </div>
       )}
-      {requiresReader && reader === null ? (
+      {requiresReader && session.state === 'unknown' ? (
+        <SearchLoading />
+      ) : requiresReader && reader === null ? (
         <SearchResultsView
           query={request.query}
           data={{ ...searchUnavailablePage(request), recovery: { status: 'session' } }}
@@ -206,10 +208,12 @@ function LoadedVisitResults({
   session: string | null;
   signedOut: boolean;
 }) {
-  const advancedSearch = useAdvancedSearch();
+  const access = useAdvancedSearchAccess();
+  const denied = access.search === 'denied' || (access.advanced === 'denied' && searchNeedsAdvanced(request));
   const { data, readerOwner, retry, checkSpelling } = useSearchQuery(locale, request, reader, {
     pathname,
     standalone: true,
+    denied,
     readLocation,
   });
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });
@@ -221,7 +225,7 @@ function LoadedVisitResults({
       data={data}
       locale={locale}
       session={session}
-      advancedSearch={advancedSearch}
+      advancedSearch={access.reader !== null}
       readerOwner={readerOwner}
       onRetry={retry}
       onCheckSpelling={checkSpelling}

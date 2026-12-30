@@ -421,8 +421,10 @@ returned rows `k_rows` and admitted bytes `k_bytes`.
 3. **Configure → refine → revisit.** Compare [planned slots](book-discovery-queries.md#capacity-and-maintenance)
    with [actual Zone work](../zones/zone-membership.md#cost). The [direct name plan](../../../services/kernel/src/zones/complete-book-window.ts)
    excludes Collection mounts. [Search](../../../services/kernel/src/search/zone-book-window.ts)
-   must exhaust the indexed type before filtering. A twelve-row allocation of 75 candidates
+   must exhaust the indexed Work type before filtering. A twelve-row allocation of 75 candidates
    permits at most 15 Books at five observations each. Larger scopes need a separate plan.
+   For an exact Edition type, [seek the published name and ID](book-discovery-queries.md#capacity-and-maintenance)
+   and recheck the displayed range plus one successor. A partial range cannot supply a total.
    [Classification](../../../services/kernel/src/zones/book-classification.ts) can traverse the
    whole source and its witnesses for eight terms. Count every step and final recheck.
 4. **Publish → rank → open → withdraw.** A six-row [ordered preview](../../../services/kernel/src/zones/book-orders.ts)

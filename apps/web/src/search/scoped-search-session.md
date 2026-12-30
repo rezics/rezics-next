@@ -6,17 +6,23 @@ the current principal and credential.
 
 ## Select the reader
 
-[Reader selection](scoped-search-lifetime.ts) binds results, kinds and facets to the current
-session for a Realm or Collection scope, Geo, a selected `ratingPopulation` or an ordinary
-viewer-self `owner` predicate. Walk both `filter` and `condition`, including AND, OR and NOT.
-Library uses `owner.presence`. It needs neither an account selector nor another resource grammar.
+[Reader selection](scoped-search-lifetime.ts) distinguishes authority from shareability.
+A private criterion includes Realm or Collection scope, Geo, a selected `ratingPopulation` or
+a viewer-self `owner` predicate anywhere in `filter` or `condition`. Library uses `owner.presence`.
 An invalid predicate stays on the correction path.
 
-A public search without those operands runs anonymously. Both modes start in the browser on
-the [general route](../routes/search.tsx). The [query key](search-query-options.ts) includes
-the complete request, mode, locale and reader identity. Personal queries have zero retained
-cache time. A changed reader or basis retires protected results, refinement options and pending work.
-Ignore late completion even when transport ignores abort.
+An ordinary portable link can still require account grants. The exact
+[native Books request](search-request.ts) can run anonymously with a basic title and Type
+or the released Book character bands. Other results, including negated text and a Work's
+`schema:exampleOfWork` predicate, use the observed reader. Every kind or facet request
+also verifies that reader. A separate optional facet failure leaves the basic Books page
+usable. A refusal of a required predicate retires both the rows and their continuation.
+
+On the [general route](../routes/search.tsx), in an embedded catalogue and in a header preview,
+the [query key](search-query-options.ts) includes the complete request, mode, locale and reader
+identity. Session-bound queries retain no inactive pages. A new selection or restored document
+waits for a fresh page even when an observer recently showed the same filter. Retire previous
+labels and pending work on a reader change, including late responses that ignored cancellation.
 
 ## Verify the observation on the server
 
@@ -28,7 +34,7 @@ cookie session and reads both the subject and viewer credential from that same r
 | --- | --- |
 | Subject and credential present | Signed-in owner with that subject and its current credential |
 | Both absent | Signed-out owner, anonymous principal and no credential |
-| Only one present | No usable reader |
+| Only one present or a stale session cookie | No usable reader |
 
 Compare the resulting [owner](search-session-owner.ts) with the browser hint before dispatch.
 An unsettled browser session, mismatch or unusable reader cannot become a signed-out retry.
