@@ -10,11 +10,14 @@ import {
   contributionAuthorResource,
   ContributionLifecycleConflictError,
   ContributionLifecycleNotFoundError,
+  locateContribution,
   restoreContribution,
 } from '../semantic/contribution-lifecycle.ts';
-import contextLabel from '../semantic/trash-context-label.sql';
-import locator from '../semantic/contribution-lifecycle-read-locator.sql';
-import { changeContextLifecycle, ContextLifecycleConflictError } from '../semantic/context-lifecycle.ts';
+import {
+  changeContextLifecycle,
+  ContextLifecycleConflictError,
+  readDeletedContextLabel,
+} from '../semantic/context-lifecycle.ts';
 import { ContextAccessDeniedError, ContextNotFoundError } from '../semantic/context.ts';
 import { requireZoneResourceRuntime } from '../zones/resource-application.ts';
 import { readZoneHead } from '../zones/resource-store.ts';
@@ -47,7 +50,7 @@ export const catalogueTrash: readonly TrashAdapter[] = [
       });
       if (lifecycle?.state !== 'deleted' || !lifecycle.owner || lifecycle.held) return null;
       if (kind === 'context') {
-        const row = await contextLabel.run(tx, { route, id, episode: deletionId });
+        const row = await readDeletedContextLabel(tx, route, id, deletionId);
         return row ? { title: row.label || id, public: true } : null;
       }
       // A withdrawn assertion is not permission to disclose historical source material.
@@ -93,7 +96,7 @@ export const catalogueTrash: readonly TrashAdapter[] = [
         }
         if (!parentId) throw new ProblemError('not_found');
         const located = await withBoundedReadConnection(pool, deadline, (db) =>
-          locator.run(db, { route, subject_id: parentId, candidate_id: id }),
+          locateContribution(db, route, parentId, id),
         );
         if (!located) throw new ProblemError('not_found');
         const authorize = createContributionAuthorization(pool, () => access);

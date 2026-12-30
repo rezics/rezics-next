@@ -5,6 +5,7 @@ import {
   principalCommandIdentity,
   noEffect,
   runCommand,
+  type CommandTransaction,
   type CommandAuthorization,
   type CommandEvent,
 } from '../command/command.ts';
@@ -24,6 +25,10 @@ import bumpSecurity from './moderation-bump-security.sql';
 import { RECORD_DELETED, RECORD_RESTORED } from './events.ts';
 import { revisionResource } from './authorship.ts';
 import readLocator from './contribution-lifecycle-read-locator.sql';
+
+export function locateContribution(tx: CommandTransaction, route: number, subject: string, candidate: string) {
+  return readLocator.run(tx, { route, subject_id: subject, candidate_id: candidate });
+}
 
 export class ContributionLifecycleNotFoundError extends Error {
   constructor() {
@@ -90,7 +95,7 @@ async function changeContribution(
       },
     },
     async (tx, { transactionId }) => {
-      const located = await readLocator.run(tx, { route, subject_id: input.subject, candidate_id: input.candidate });
+      const located = await locateContribution(tx, route, input.subject, input.candidate);
       if (!located || located.property === null || located.slot_id === null)
         throw new ContributionLifecycleNotFoundError();
       const current = await readSubject.run(tx, { route, subject_id: input.subject });
