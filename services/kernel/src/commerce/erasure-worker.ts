@@ -5,7 +5,7 @@ import initialize from './erasure-progress.sql';
 import obligation from './erasure-obligation.sql';
 import reschedule from './erasure-reschedule.sql';
 
-type Next = { more: boolean; retryProfile: boolean };
+type Next = { more: boolean; retryEvidence: boolean };
 
 /** Admit in the relay transaction. Never serialize the account as an SDK argument or workflow ID. */
 export function registerCommerceErasureService(
@@ -41,7 +41,7 @@ export function registerCommerceErasureService(
       account_id: job.accountId,
       turn: job.turn,
       more: next.more,
-      retry_profile: next.retryProfile,
+      retry_evidence: next.retryEvidence,
       ...blockers,
     });
     return true;

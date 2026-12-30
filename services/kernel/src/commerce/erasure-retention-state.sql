@@ -11,5 +11,10 @@ EXISTS (
     AND a.participant='commerce' AND a.outcome='erased'
     AND jsonb_array_length(a.retained)=1
     AND a.retained->0->>'store'='commerce.purchase_order_retained'
-) AS acknowledged
-FROM input i;
+) AS acknowledged,
+EXISTS (
+  SELECT FROM commerce.erasure_progress p
+  WHERE (p.route,p.account_id)=(i.route,i.account_id)
+    AND p.retention_expires_at <= statement_timestamp()
+) AS expired
+FROM input i LIMIT 1;

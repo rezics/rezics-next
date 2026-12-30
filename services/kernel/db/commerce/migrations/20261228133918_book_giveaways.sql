@@ -39,5 +39,11 @@ CREATE TABLE commerce.test_book_command (
   PRIMARY KEY (book_id, account_id, operation)
 );
 
+CREATE TRIGGER erasure_capture_test_book_command AFTER INSERT OR UPDATE OF account_id, book_id, operation ON commerce.test_book_command
+    FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
+CREATE TRIGGER erasure_capture_test_book_entry AFTER INSERT OR UPDATE OF reader_id, book_id, giveaway_id ON commerce.test_book_entry
+    FOR EACH ROW EXECUTE FUNCTION commerce.capture_erasure_roles();
+
 -- migrate:down
 DROP TABLE commerce.test_book_command, commerce.test_book_entry, commerce.test_book_giveaway;
