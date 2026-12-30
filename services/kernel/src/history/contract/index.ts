@@ -132,7 +132,12 @@ export {
   unionHistoryScope,
 } from './record-vocabulary.ts';
 export type { CommandHistoryKind, CommandHistoryScopes, RecordHistorySourceReference } from './record-vocabulary.ts';
-export { HISTORY_PRODUCER_FAMILIES, HistoryRegistry, nativeHistoryProducerFamily } from './registry.ts';
+export {
+  HISTORY_PRODUCER_FAMILIES,
+  HistoryRegistry,
+  nativeHistoryProducerFamily,
+  requiredHistoryFamilies,
+} from './registry.ts';
 export type {
   HistoryArtifact,
   HistoryBarrier,

@@ -28,6 +28,7 @@ import {
   type HistoryLocator,
 } from '../../src/history/contract/locator.ts';
 import { COMMAND_HISTORY_KINDS } from '../../src/history/contract/record-vocabulary.ts';
+import { HistoryRegistry } from '../../src/history/contract/registry.ts';
 
 const id = '00000000-0000-8000-8000-002a00000001';
 const types = ['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1'] as const;
@@ -72,6 +73,24 @@ const inventory = {
   editor: 262144,
   seller: 524288,
 };
+
+test('a local Account declaration cannot certify a combined store or adopt a foreign producer', () => {
+  const local = new HistoryRegistry('platform');
+  const combined = new HistoryRegistry();
+  for (const registry of [local, combined]) registry.registerCoverage('access', types);
+  expect(local.gaps()).toEqual([]);
+  expect(combined.gaps()).toContain('library:command-receipt/v1');
+  expect(combined.digest()).not.toBe(local.digest());
+  const source = { artifactType: 'command-receipt/v1', producer: 'library.collectionBulk.target', version: 1 } as const;
+  expect(() => local.registerFamilySources('library', 1, [source])).toThrow();
+  expect(() => local.registerFamilySources('access', 1, [source])).toThrow();
+  combined.registerFamilySources('library', 1, [source]);
+  combined.registerFamilySources('semantic', 1, [{ ...source, producer: 'context:delete' }]);
+  expect(combined.familyDefinitions().flatMap((family) => family.sources.map((entry) => entry.producer))).toEqual([
+    'library.collectionBulk.target',
+    'context:delete',
+  ]);
+});
 
 test('registry closes over exactly three artifact types and minimizer version one', () => {
   expect(Object.keys(HISTORY_ARTIFACTS)).toEqual([...types]);

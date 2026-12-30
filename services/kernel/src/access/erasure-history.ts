@@ -1,5 +1,5 @@
 import type { CommandTransaction } from '../command/command.ts';
-import { HISTORY_PRODUCER_FAMILIES, type HistoryBarrier } from '../history/contract/index.ts';
+import { requiredHistoryFamilies, type HistoryBarrier } from '../history/contract/index.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 
 /** Both the terminal worker and the separate ACK command use this cut. The domain
@@ -14,12 +14,15 @@ export async function lockSharedHistoryProof(
   const proof = (
     await tx.query<{
       applicable: boolean;
+      platform: boolean;
       current_domain: boolean;
       digest: string;
       generation: string;
       revision: string;
     }>(
-      `SELECT j.applicable,d.generation=j.verify_generation AS current_domain,r.digest,d.generation,f.revision
+      `SELECT j.applicable,d.generation=j.verify_generation AS current_domain,r.digest,d.generation,f.revision,
+         to_regclass('platform_control.installation') IS NOT NULL AND
+         EXISTS (SELECT FROM access.main_erasure_receiving WHERE partition_no=0) AS platform
        FROM core.preference_history_job j
        JOIN core.history_registry r ON r.singleton AND r.digest=j.registry_digest
          AND r.generation=j.registry_generation AND r.gaps='[]'::jsonb
@@ -46,9 +49,12 @@ export async function lockSharedHistoryProof(
      ORDER BY c.family LIMIT 10 FOR SHARE OF c,d`,
     [accountRoute, accountId, version, at, proof.generation, proof.revision, proof.digest, PARTITIONS - 1],
   );
+  // Determine the store from the physical installation, never the caller or
+  // the number of available certificates. Enrollment can change independently.
+  const expected = requiredHistoryFamilies(proof.platform ? 'platform' : 'combined');
   if (
-    owners.rows.length !== HISTORY_PRODUCER_FAMILIES.length ||
-    !HISTORY_PRODUCER_FAMILIES.every((family) => owners.rows.some((row) => row.family === family)) ||
+    owners.rows.length !== expected.length ||
+    !expected.every((family) => owners.rows.some((row) => row.family === family)) ||
     proof.applicable !== owners.rows.some((row) => row.applicable)
   )
     return { state: 'pending', gap: 'history-family-proof-unavailable' } as const;
