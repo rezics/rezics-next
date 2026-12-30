@@ -198,7 +198,12 @@ async function setVisibility(page: Page, collectionId: string, visibility: Nativ
   ).toBeVisible();
   expect((await nativeCollection(collectionId)).visibility).toBe(before.visibility);
   await saveCollectionDraft(page);
+  // Save closes the editor before the refreshed reader replaces the old visibility and share menu.
+  const header = await collectionHeader(page, before.title);
+  await browserExpect(header.locator(`[data-visibility="${visibility}"]`)).toBeVisible();
+  await browserExpect(header.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled();
   expect((await nativeCollection(collectionId)).visibility).toBe(visibility);
+  return header;
 }
 
 async function draftNote(
@@ -263,10 +268,14 @@ async function concealedPage(page: Page, id: string, title: string) {
   return missing.innerText();
 }
 
-async function expectCollectionHeader(page: Page, title: string, count: number) {
+async function collectionHeader(page: Page, title: string) {
   const heading = page.getByRole('heading', { name: title, level: 1, exact: true });
   await browserExpect(heading).toBeVisible();
-  const header = page.locator('header').filter({ has: heading });
+  return page.locator('header').filter({ has: heading });
+}
+
+async function expectCollectionHeader(page: Page, title: string, count: number) {
+  const header = await collectionHeader(page, title);
   await browserExpect(header.getByText(`· ${count} ${count === 1 ? 'item' : 'items'}`, { exact: true })).toBeVisible();
 }
 
@@ -914,11 +923,14 @@ async function editAndPublishCollections(signal: AbortSignal) {
     expect(await concealedPage(page, missingId, replayed.title)).toBe(privateText);
   }
 
-  await setVisibility(alicePage, collectionId, 'public');
-
-  await alicePage.getByRole('button', { name: 'More actions', exact: true }).click();
-  await alicePage.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-  const dialog = alicePage.getByRole('alertdialog');
+  const header = await setVisibility(alicePage, collectionId, 'public');
+  await header.getByRole('button', { name: 'More actions', exact: true }).click();
+  const menu = alicePage.getByRole('menu');
+  await browserExpect(menu).toBeVisible();
+  const remove = menu.getByRole('menuitem', { name: 'Delete', exact: true });
+  await browserExpect(remove).toBeEnabled();
+  await remove.click();
+  const dialog = alicePage.getByRole('alertdialog', { name: 'Delete this collection?', exact: true });
   await dialog.getByRole('button', { name: 'Delete collection', exact: true }).click();
   await alicePage.waitForURL((url) => url.pathname === '/en/library/collections');
   const deleted = await fixture.stack.kernel(`/v1/collections/${collectionId}`, {}, 'alice');
