@@ -5,6 +5,7 @@ import owned from '../../../kernel/recorded/thread-owned.json';
 import { thread } from '../../../kernel/recorded/thread.json';
 import { posts } from '../../../kernel/recorded/thread-posts.json';
 import { PresencePreview } from '../../../presence';
+import { discussionControls, replyingSample, type DiscussionCounts } from '../../support/presence';
 import { ThreadReadingPreview } from './thread-reading-preview';
 import * as Reading from './thread-reading-region.stories';
 
@@ -18,26 +19,28 @@ const meta = {
 } satisfies Meta<typeof ThreadReadingPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const LiveDiscussion: Story = {
-  render: (args) => {
+export const LiveDiscussion: StoryObj<DiscussionCounts> = {
+  args: { viewing: 128, replying: 16 },
+  argTypes: discussionControls,
+  parameters: { controls: { include: ['viewing', 'replying'] } },
+  render: ({ viewing, replying }) => {
     const threadId = thread.id;
-    const users = [
-      { accountId: '01930000-0000-7001-8000-000000000002', name: 'Muna' },
-      { accountId: '01930000-0000-7001-8000-000000000003', name: 'Sonja' },
-    ];
     return (
       <PresencePreview
         entries={[
-          { topic: { kind: 'thread.viewing', threadId }, value: { users: [], count: 18 } },
-          { topic: { kind: 'thread.replying', threadId }, value: { users } },
-          { topic: { kind: 'thread.replying', threadId, parentId: posts[1]!.id }, value: { users: users.slice(0, 1) } },
+          { topic: { kind: 'thread.viewing', threadId }, value: { users: [], count: viewing } },
+          { topic: { kind: 'thread.replying', threadId }, value: replyingSample(replying) },
+          {
+            topic: { kind: 'thread.replying', threadId, parentId: posts[1]!.id },
+            value: replyingSample(Math.ceil(replying / 2)),
+          },
           {
             topic: { kind: 'post.editing', threadId, postId: posts[2]!.id },
             value: { users: [{ accountId: thread.authorId, name: 'Mira Okabe' }] },
           },
         ]}
       >
-        <ThreadReadingPreview {...args} />
+        <ThreadReadingPreview shell />
       </PresencePreview>
     );
   },

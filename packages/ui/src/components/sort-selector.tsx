@@ -30,6 +30,7 @@ type SortMenuProps<T extends string, G extends string> = Choice<T> & {
   compact?: boolean;
   disabled?: boolean;
   closeOnNavigation?: boolean;
+  onOpen?: (() => void) | undefined;
   className?: string;
 };
 
@@ -96,6 +97,9 @@ export function SortMenu<T extends string, G extends string = string>(props: Sor
       trigger={trigger}
       entries={entries}
       closeOnNavigation={closeOnNavigation}
+      onOpenChange={(open) => {
+        if (open) props.onOpen?.();
+      }}
       {...(backLabel ? { backLabel } : {})}
     />
   );

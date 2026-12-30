@@ -21,6 +21,7 @@ import {
 } from '../../../kernel/fake/community';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
+import { peopleControl } from '../../support/presence';
 import { PatternStory } from '../../page';
 
 type SourceState =
@@ -119,10 +120,12 @@ const example = (state: SourceState) => (
 );
 
 export const Available: Story = { render: () => example('available') };
-export const ActiveHere: Story = {
-  render: () => (
+export const ActiveHere: StoryObj<{ active: number }> = {
+  args: { active: 16 },
+  argTypes: { active: { ...peopleControl, description: 'Accounts active in this Realm.' } },
+  render: ({ active }) => (
     <PresencePreview
-      entries={[{ topic: { kind: 'realm.active', realmId: available.realmId }, value: { users: [], count: 127 } }]}
+      entries={[{ topic: { kind: 'realm.active', realmId: available.realmId }, value: { users: [], count: active } }]}
     >
       {example('available')}
     </PresencePreview>

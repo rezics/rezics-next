@@ -10,6 +10,7 @@ import { isLocale, overwriteGetLocale, overwriteSetLocale, setLocale, type Local
 import './preview.css';
 import { setFakeAdmitted } from '../src/kernel/fake-admissions';
 import { connectedStoryProviders } from '../src/stories/support/connected-story';
+import { keepStoryVisit } from '../src/stories/support/preview-navigation';
 import { pageRenderBinding } from '../src/features/catalogue/page-render-binding';
 import { installSemanticRenderPort } from '../src/features/pages/subject-page-application';
 import { setStoryReportPreview } from './cloudflare-workers';
@@ -43,7 +44,14 @@ function HydrationMarker({ storyId, children }: { storyId: string; children: Rea
 }
 
 const preview: Preview = {
-  beforeAll: catalogueLinks,
+  beforeAll() {
+    const releaseLinks = catalogueLinks();
+    const releaseVisit = keepStoryVisit();
+    return () => {
+      releaseVisit?.();
+      releaseLinks();
+    };
+  },
   globalTypes: { ...toolbar.globalTypes, media: mediaToolbar },
   initialGlobals: { ...toolbar.initialGlobals, media: 'pinned' },
   // Story loaders can build localized return URLs before any decorator renders.

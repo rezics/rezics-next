@@ -73,17 +73,27 @@ export function WritingPresence({ topic, announce = false }: { topic: WritingTop
   const snapshot = usePresence(topic);
   if (!snapshot?.users.length) return announce ? <div role="status" className="sr-only" /> : null;
   const people = snapshot.users.slice(0, 3);
-  const more = (snapshot.count ?? snapshot.users.length) > people.length;
+  const count = snapshot.count ?? snapshot.users.length;
+  const more = count > people.length;
   const format = new Intl.ListFormat(getLocale(), { style: 'short' });
-  function label(names: string[]) {
-    const list = format.format([
-      ...names.map((name) => '\u2068' + name + '\u2069'),
-      ...(more ? [m.presence_others()] : []),
-    ]);
-    return writingLabel(topic.kind, list, people.length > 1 || more);
+  function list(names: string[]) {
+    return format.format([...names.map((name) => '\u2068' + name + '\u2069'), ...(more ? [m.presence_others()] : [])]);
   }
-  const short = label(people.map(({ name }) => displayName(name, Math.floor(24 / people.length))));
-  const full = label(people.map(({ name }) => name));
+  // Named activity counts cover the disclosed sample, so a busy thread shows a lower bound.
+  const crowd =
+    more && topic.kind === 'thread.replying'
+      ? m.presence_replying_group({ count: count.toLocaleString(getLocale()) })
+      : null;
+  const multiple = people.length > 1 || more;
+  const short =
+    crowd ??
+    writingLabel(
+      topic.kind,
+      list(people.map(({ name }) => displayName(name, Math.floor(24 / people.length)))),
+      multiple,
+    );
+  const names = list(people.map(({ name }) => name));
+  const full = crowd ? crowd + ' ' + names : writingLabel(topic.kind, names, multiple);
   return (
     <div
       role={announce ? 'status' : undefined}

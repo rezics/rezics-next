@@ -106,26 +106,6 @@ export function useTransientActivity(activity: PresenceActivity | null) {
   return session;
 }
 
-export function useThreadWake(threadId: string | null, callback: (postId: string) => void) {
-  const { client } = useContext(Context);
-  const view = usePresence(threadId ? { kind: 'thread.viewing', threadId } : null);
-  const latest = view?.latestPostId;
-  const at = view?.latestPostAt;
-  const seen = useRef<{ threadId: string | null; client: PresenceClient | undefined; position?: string } | null>(null);
-  useEffect(() => {
-    if (!seen.current || seen.current.threadId !== threadId || seen.current.client !== client)
-      seen.current = { threadId, client };
-    if (latest === undefined || (latest && !at)) return;
-    // Content orders replies by UTC contribution time and ID. Removing a reply can only move backwards.
-    const position = latest ? at + '/' + latest : '';
-    const previous = seen.current.position;
-    if (previous !== undefined && position <= previous) return;
-    seen.current.position = position;
-    if (previous !== undefined && latest) callback(latest);
-  }, [latest, at, threadId, client, callback]);
-  return latest;
-}
-
 export function usePresencePreferences() {
   const { client, preview, change } = useContext(Context);
   const state = useSyncExternalStore(

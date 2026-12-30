@@ -34,9 +34,11 @@ rows near the viewport. Each reply can show who is answering it and each Post ca
 The [composer](composer.tsx) starts a transient activity on a document edit, or a title change for a
 published opening. Focusing the editor, restoring a draft and selecting an author remain silent.
 
-A new visible reply after the initial snapshot offers **View new reply**. The link opens the current
-Post locator in a new tab. The reader retains the draft, parent, scroll position and editor history.
-A Post already in the loaded replies or confirmed by this editor needs no additional prompt.
+Show up to three names. For a bigger group, use their avatars and the disclosed count as a lower
+bound. Keep the names available to assistive technology and on hover. New replies leave the draft,
+reading position and order alone. When a reader chooses Newest and the latest readable Post is
+missing, request the newest page even if all earlier replies had fit locally. When already at the
+newest end, opening the sort menu refreshes a stale page in place.
 
 `ConversationBranches` owns sorting, branch controls and loaded-post navigation. Sort siblings locally by Best, Newest or Oldest when all replies fit in one response.
 For longer discussions, Oldest uses the original native order and Newest requests the reverse order

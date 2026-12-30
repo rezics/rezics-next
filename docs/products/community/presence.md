@@ -28,7 +28,10 @@ leave messages, follows and published contributions alone.
 
 ## Keep writing
 
-When a new reply arrives, use the link to open it in another tab. Your place, selected parent
-and unsent text stay in the current tab. If live updates are unavailable, you can still submit
-and reopen the discussion. [Inbox](notifications.md) and Messages retain their own history and
-read markers.
+New replies leave your draft and reading position alone. Choose **Sort by → Newest** to
+read them. If changing order would leave unsaved writing behind, you can stay and finish it.
+In a busy discussion, a plus sign after the number of people replying means at least that
+many people are writing. Hover over the count to see a few names.
+
+If live updates are unavailable, you can still submit and reopen the discussion.
+[Inbox](notifications.md) and Messages retain their own history and read markers.
