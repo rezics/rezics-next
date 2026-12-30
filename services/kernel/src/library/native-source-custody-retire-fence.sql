@@ -6,7 +6,7 @@ WITH input AS NOT MATERIALIZED (
 )
 DELETE FROM library.native_source_fence f USING input
 WHERE f.route=input.route AND f.kind='collection' AND f.owner_id=input.collection_id
- AND f.account_id=input.account_id
+ AND f.account_id=input.account_id AND f.identity_writer_guard IS NULL
  AND NOT EXISTS (SELECT 1 FROM library.collection c WHERE c.route=input.route AND c.collection_id=input.collection_id)
  AND NOT EXISTS (SELECT 1 FROM library.native_source_capture c WHERE c.route=input.route AND c.collection_id=input.collection_id)
 RETURNING true AS removed;

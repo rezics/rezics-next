@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { readErasureStatus } from '../../src/access/erasure.ts';
+import { readErasureStatus, recordLateErasureItem, resolveLateErasureItem } from '../../src/access/erasure.ts';
+import { noEffect, runCommand } from '../../src/command/command.ts';
 import { GrantDeniedError } from '../../src/access/contract/errors.ts';
 import { createEntryCommands } from '../../src/library/entries.ts';
 import { GEO_SUBSCRIPTION_CHANGED } from '../../src/library/geo-subscription-events.ts';
 import { createGeoSubscriptionCommands, type GeoSubscriptionCondition } from '../../src/library/geo-subscriptions.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
-import { libraryErasureWorkflowId } from '../../src/library/erasure-participant.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../src/work/client.ts';
@@ -16,7 +16,7 @@ import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { createPersonas, type Persona, type PersonasOptions } from '../support/personas.ts';
 import { testKernel, testTokens, type TestKernel } from '../support/test-kernel.ts';
-import { startErasureWorker } from './support/erasure-worker.ts';
+import { startErasureWorker, waitForLibraryErasure } from './support/erasure-worker.ts';
 
 let db: GrowthDatabase;
 let auth: Awaited<ReturnType<typeof nativeFixture>>;
@@ -182,57 +182,24 @@ afterAll(async () => {
   await db?.close();
 });
 
-async function result(persona: Persona) {
-  const partition = partitionOf(routeOf(persona.accountId)!);
-  await drainEffects(db.pool, partition);
-  const id = libraryErasureWorkflowId(persona.accountId);
-  const deadline = Date.now() + 30000;
-  while (!(await client.getWorkflow(id))) {
-    if (Date.now() >= deadline) throw new Error(`Default Library effect did not register ${id}: ${worker?.output}`);
-    await Bun.sleep(10);
-  }
-  const value = (await client.retrieveWorkflow(id).getResult()) as {
-    state: string;
-    facts: { pages: number; examined: number; removed: number };
-    remainingStores: string[];
-    blockers: string[];
-  };
-  expect(Buffer.byteLength(JSON.stringify(value))).toBeLessThanOrEqual(4096);
-  expect((await client.getWorkflow(id))?.workflowName).toBe('library.accountErasure');
-  return value;
-}
-async function pending(persona: Persona) {
-  expect(await readErasureStatus(db.pool, persona.accountId)).toMatchObject({
+async function acknowledged(persona: Persona, outcome: 'none' | 'erased') {
+  const { accountId } = persona;
+  await drainEffects(db.pool, partitionOf(routeOf(accountId)!));
+  expect(await waitForLibraryErasure(db.pool, accountId)).toBe(outcome);
+  expect(await readErasureStatus(db.pool, accountId)).toMatchObject({
     version: 1,
-    state: 'pending',
-    completedAt: null,
-    participants: { library: { outcome: 'pending', retained: [] } },
+    participants: { library: { outcome, retained: [] } },
   });
-  expect(
-    (
-      await db.admin.query(
-        `SELECT outcome FROM access.erasure_acknowledgement WHERE route=$1 AND account_id=$2 AND participant='library'`,
-        [routeOf(persona.accountId), persona.accountId],
-      )
-    ).rows,
-  ).toEqual([]);
 }
 
-test('fresh Auth deletion of an unused actor reaches the registered default participant but missing all-role custody forbids none', async () => {
+test('a fresh Auth deletion reaches none only after native and receiving closure', async () => {
   const deleted = await deletePersona(options, people.alice);
   expect(deleted.accountId).toBe(people.alice.accountId);
-  const observed = await result(people.alice);
-  expect(observed.state).toBe('pending');
-  expect(observed.facts).toEqual({ pages: 4, examined: 0, removed: 0 });
-  expect(observed.remainingStores).toEqual([]);
-  expect(observed.blockers).toContain(
-    'shared receipt/outbox/write_basis/work payloads: no exact Library producer custody/minimizer handoff',
-  );
-  await pending(people.alice);
+  await acknowledged(people.alice, 'none');
   expect((await request(people.alice, 'GET', '/v1/libraryEntries')).status).toBe(401);
 }, 90000);
 
-test('complete local native cleanup stays pending for shared custody and T immediately fences typed writes and private/unlisted reads', async () => {
+test('a late review locator blocks acknowledgement through worker restart and resolves after local disposal', async () => {
   expect((await request(people.bob, 'GET', `/v1/collections/${privateId}`)).status).toBe(200);
   expect((await request(null, 'GET', `/v1/collections/${unlistedId}`)).status).toBe(200);
   const nativeOwner = [routeOf(people.bob.accountId), people.bob.accountId];
@@ -258,7 +225,15 @@ test('complete local native cleanup stays pending for shared custody and T immed
         )
       ).rows,
     ).toEqual([{ collection_id: id }]);
+  await worker?.close();
+  worker = undefined;
   await deletePersona(options, people.bob);
+  const late = { accountId: people.bob.accountId, participant: 'library' as const, locator: correctionReviewId };
+  await runCommand(db.pool, { partition: partitionOf(routeOf(late.accountId)!), maintenance: true }, async (tx) => {
+    await recordLateErasureItem(tx, late);
+    return noEffect(null);
+  });
+  worker = await startErasureWorker(db.url, client);
   // Authority/disclosure must fail at T, independently of asynchronous physical work.
   const denied = await capture(db, async () => {
     await expect(entries.putEntry(oldActor, subjectId, { state: 'completed' }, key())).rejects.toBeInstanceOf(
@@ -274,13 +249,22 @@ test('complete local native cleanup stays pending for shared custody and T immed
     `/v1/collections/${unlistedId}/members`,
   ])
     expect((await request(null, 'GET', path)).status).toBe(404);
-  const observed = await result(people.bob);
-  expect(observed.state).toBe('pending');
-  expect(observed.facts.pages).toBe(5);
-  expect(observed.facts.examined).toBeGreaterThanOrEqual(102);
-  expect(observed.facts.removed).toBe(observed.facts.examined);
-  expect(observed.remainingStores).toEqual([]);
-  await pending(people.bob);
+  const deadline = Date.now() + 45_000;
+  for (;;) {
+    const progress = (await db.admin.query(
+      `SELECT gap, applicable FROM library.erasure_job
+       WHERE route=$1 AND account_id=$2 AND checkpoint->>'phase'='verify'`, nativeOwner,
+    )).rows[0];
+    if (progress?.gap === 'late_item') {
+      expect(progress.applicable).toBe(true);
+      break;
+    }
+    if (Date.now() >= deadline) throw new Error(`Library did not reach the native late fence ${worker.output}`);
+    await Bun.sleep(25);
+  }
+  expect(await readErasureStatus(db.pool, late.accountId)).toMatchObject({
+    participants: { library: { outcome: 'pending' } }, outstanding: { lateItems: true },
+  });
   const owner = [routeOf(people.bob.accountId), people.bob.accountId];
   expect(
     (await db.admin.query('SELECT condition FROM library.geo_subscription WHERE route=$1 AND account_id=$2', owner))
@@ -355,40 +339,18 @@ test('complete local native cleanup stays pending for shared custody and T immed
         ).rows,
       ).toEqual([]);
   }
-  // Native receipts prove page/result/delete atomicity and fixed raw-key bounds.
+  await worker.close();
+  worker = undefined;
+  await resolveLateErasureItem({ pool: db.pool }, late);
+  worker = await startErasureWorker(db.url, client);
+  await acknowledged(people.bob, 'erased');
   const receipts = await db.admin.query(
     `SELECT response FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
-      AND command_kind='library.account-facts.purge' ORDER BY position LIMIT 10`,
+      AND command_kind IN ('library.account-facts.purge','library.account-graph.purge') LIMIT 1`,
     [partitionOf(owner[0] as number), people.bob.accountId],
   );
-  expect(receipts.rows).toHaveLength(4);
-  for (const { response } of receipts.rows) {
-    expect(response.examined).toBeLessThanOrEqual(100);
-    expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThan(512);
-  }
-}, 90000);
-
-test('native same-ID resume after committed partial purge preserves pending evidence and cannot manufacture an ACK', async () => {
-  const id = libraryErasureWorkflowId(people.bob.accountId);
-  const before = await result(people.bob);
-  const steps = await client.listWorkflowSteps(id);
-  await client.resumeWorkflow(id, { queueName: 'workflows' });
-  expect(await client.retrieveWorkflow(id).getResult()).toEqual(before);
-  expect(await client.listWorkflowSteps(id)).toEqual(steps);
-  await pending(people.bob);
-  // Duplicate enqueue uses the default participant's stable identity and existing result.
-  const duplicate = await client.enqueue(
-    {
-      workflowName: 'library.accountErasure',
-      workflowID: id,
-      workflowIDReusePolicy: 'return-existing',
-      queueName: 'workflows',
-    },
-    people.bob.accountId,
-  );
-  expect(await duplicate.getResult()).toEqual(before);
-  await pending(people.bob);
-}, 90000);
+  expect(receipts.rows).toEqual([]);
+}, 180000);
 
 test('private Geo settings compare revisions, fence replay and remove saved coordinates', async () => {
   const authContext = { pool: db.pool, deadline: Date.now() + 30_000 };

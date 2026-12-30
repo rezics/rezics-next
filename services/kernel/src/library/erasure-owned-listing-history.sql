@@ -8,7 +8,7 @@ WITH input AS NOT MATERIALIZED (
   LIMIT 100
 ), scrubbed AS (
   UPDATE library.collection_listing_history AS history
-  SET curator_account_id = NULL
+  SET curator_account_id = NULL, disposed = true
   FROM keys, input
   WHERE history.route = input.route AND history.collection_id = keys.collection_id
     AND history.curator_account_id = input.account_id

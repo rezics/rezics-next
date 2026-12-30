@@ -92,7 +92,6 @@ import accountShareQuery from '../access/account-share.sql';
 import { readMaintenanceSessions } from './maintenance-session-page.ts';
 import { readMaintenanceHistoryPage } from './maintenance-history-page.ts';
 import erasureProbe from './erasure-probe.sql';
-import { libraryErasureWorkflowId } from './erasure-workflow-id.ts';
 import scope from './erasure-scope.sql';
 
 import runLockQuery from './shelf-maintenance-run-lock.sql';
@@ -1091,16 +1090,6 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
         sequence: BigInt(row.sequence).toString(),
         segment: row.segment,
       };
-      if (row.kind === 'purge')
-        await client!.enqueue(
-          {
-            workflowName: 'library.accountErasure',
-            queueName: 'workflows',
-            workflowID: `${libraryErasureWorkflowId(owner.accountId)}:shelf:${row.runId}:${row.attempt}`,
-            workflowIDReusePolicy: 'return-existing',
-          },
-          owner.accountId,
-        );
       await enqueueShelfMaintenance(client!, binding, BigInt(row.attempt).toString());
       // Conditional acknowledgement cannot erase a concurrently advanced successor intent.
       await command(

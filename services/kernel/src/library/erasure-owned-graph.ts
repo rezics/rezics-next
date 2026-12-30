@@ -1,8 +1,8 @@
+import { erasureEvent } from './erasure-event.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { memoizedValue } from '../memoized.ts';
-import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
-import { normalizeCommandKey, noEffect, runCommand, type CommandResult } from '../command/command.ts';
+import { noEffect, runCommand, type CommandResult } from '../command/command.ts';
 import { partitionOf } from '../route/route.ts';
 import { requireRoute, workStepDeadline } from './collection-command-work.ts';
 import scope from './erasure-scope.sql';
@@ -11,14 +11,8 @@ import session from './erasure-owned-session.sql';
 import collection from './erasure-owned-collection.sql';
 import sessionDelete from './erasure-owned-session-delete.sql';
 import discoveryGeneration from './erasure-owned-progress-discovery.sql';
-import collectionDelete from './erasure-owned-collection-delete.sql';
-import collectionRetain from './erasure-owned-collection-retain.sql';
 import units from './erasure-owned-progress-unit.sql';
 import changes from './erasure-owned-progress-change.sql';
-import members from './erasure-owned-collection-member.sql';
-import canonicalFacts from './erasure-owned-canonical-source-fact.sql';
-import canonicalState from './erasure-owned-canonical-source-state.sql';
-import collectionHistory from './erasure-owned-collection-history.sql';
 import { purgeTerminalCollectionPage } from './collection-retention.ts';
 import { retireNativeCollectionCapturePage } from './native-source-custody.ts';
 import nativeCapture from './erasure-owned-native-source-capture.sql';
@@ -106,24 +100,12 @@ export const OWNED_PHASES = [
 function childQueries(): {
   units: typeof units;
   changes: typeof changes;
-  members: typeof members;
-  canonicalFacts: typeof canonicalFacts;
-  canonicalState: typeof canonicalState;
-  collectionHistory: typeof collectionHistory;
   sessionDelete: typeof sessionDelete;
-  collectionDelete: typeof collectionDelete;
-  collectionRetain: typeof collectionRetain;
 } {
   return memoizedValue(childQueries, () => ({
     units,
     changes,
-    members,
-    canonicalFacts,
-    canonicalState,
-    collectionHistory,
     sessionDelete,
-    collectionDelete,
-    collectionRetain,
   }));
 }
 type Kind =
@@ -170,9 +152,8 @@ export type OwnedGraphPage = {
 };
 type OwnedParent = { id: string; everPublic?: boolean; retain?: boolean };
 
-/** One account-home command, at most 100 raw keys. Receipts checkpoint deletion and
- * small progress together, including a commit followed by a lost DBOS checkpoint.
- * This is local disposition only; shared custody is never inferred from exhaustion.
+/** Replaying after a lost checkpoint selects the next remaining raw keys. No terminal
+ * receipt or workflow step stores a parent, capture, cursor or owner identity.
  */
 export async function purgeOwnedGraphPage(
   pool: Pool,
@@ -201,9 +182,6 @@ export async function purgeOwnedGraphPage(
     throw new TypeError('Invalid graph checkpoint');
   if (reinspectEverythingCapture !== undefined && kind !== 'native_source_capture')
     throw new TypeError('Native reinspection requires the capture phase');
-  const receiptInput = reinspectEverythingCapture === undefined ? input : { input, reinspectEverythingCapture };
-  const digest = createHash('sha256').update(JSON.stringify(receiptInput)).digest();
-  const receiptKey = `graph:${segment}:${ordinal}${reinspectEverythingCapture === undefined ? '' : ':native-reinspect'}`;
   // Target-home work is completed before the account-home command opens. The returned
   // capabilities are rechecked under the source row locks before the cleanup SQL uses keys.
   const bulkHistoryDispositions =
@@ -212,27 +190,13 @@ export async function purgeOwnedGraphPage(
     pool,
     {
       maintenance: true,
-      principal: { kind: 'account', id: accountId },
       partition: partitionOf(route),
       deadline: workStepDeadline(),
-      receipt: {
-        kind: 'library.account-graph.purge',
-        key: normalizeCommandKey({ kind: 'account', id: accountId }, receiptKey),
-        digest,
-      },
-      authorization: {
-        action: 'library:account-command',
-        resource: { route, id: accountId },
-        denied: () => new Error('Library graph purge requires the current tombstone'),
-        async authorize(tx) {
-          if (!(await scope.run(tx, { route, account_id: accountId })))
-            throw new Error('Library graph purge requires the current tombstone');
-          return 'execute';
-        },
-      },
     },
     async (tx): Promise<CommandResult<OwnedGraphPage>> => {
       const args = { route, account_id: accountId, after_id: after };
+      const terminal = await scope.run(tx, args);
+      if (!terminal || terminal.outcome !== null) throw new Error('Library graph purge requires a pending tombstone');
       if (kind === 'bulk_target' || kind === 'bulk_operation') {
         const cursor = bulkErasurePosition(route, after);
         const page =
@@ -261,9 +225,7 @@ export async function purgeOwnedGraphPage(
         if (!removed) return noEffect(value);
         return {
           value,
-          events: [
-            { type: 'com.rezics.library.account-graph.purged.v1', subject: accountId, data: { accountId, kind, removed } },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'reading_feedback') {
@@ -281,14 +243,7 @@ export async function purgeOwnedGraphPage(
         if (!removed) return noEffect(value);
         return {
           value,
-          events: [
-            ...page.events,
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed },
-            },
-          ],
+          events: [...page.events, erasureEvent()],
         };
       }
       if (kind === 'copy_archive') {
@@ -317,13 +272,7 @@ export async function purgeOwnedGraphPage(
         if (!removed) return noEffect({ kind, removed: 0, parent: null, retain: false, blocked: false });
         return {
           value: { kind, removed, parent: null, retain: false, blocked: false },
-          events: [
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'collection_archive_recovery') {
@@ -353,13 +302,7 @@ export async function purgeOwnedGraphPage(
         const removed = (evidence.rowCount ?? 0) + (roots.rowCount ?? 0);
         return {
           value: { kind, removed, parent: null, retain: false, blocked: false },
-          events: [
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'library_archive_merge') {
@@ -413,13 +356,7 @@ export async function purgeOwnedGraphPage(
                 ).rowCount,
               ),
           },
-          events: [
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'progress_discovery_generation') {
@@ -428,13 +365,7 @@ export async function purgeOwnedGraphPage(
         if (!removed) return noEffect(value);
         return {
           value,
-          events: [
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'bangumi_upload') {
@@ -456,13 +387,7 @@ export async function purgeOwnedGraphPage(
         const removed = (rows.rowCount ?? 0) + (roots.rowCount ?? 0);
         return {
           value: { kind, removed, parent: null, retain: false, blocked: false },
-          events: [
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'list_import_mal') {
@@ -514,13 +439,7 @@ export async function purgeOwnedGraphPage(
         if (value.removed === 0) return noEffect(value);
         return {
           value,
-          events: [
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed: value.removed },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'collectionLocal') {
@@ -537,13 +456,7 @@ export async function purgeOwnedGraphPage(
         if (page.removed === 0) return noEffect(value);
         return {
           value,
-          events: [
-            {
-              type: 'com.rezics.library.account-graph.purged.v1',
-              subject: accountId,
-              data: { accountId, kind, removed: page.removed },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (kind === 'sessions' || kind === 'collections') {
@@ -584,27 +497,13 @@ export async function purgeOwnedGraphPage(
           case 'changes':
             removed = (await changes.run(tx, query)).length;
             break;
-          case 'members':
-            removed = (await members.run(tx, query)).length;
+          case 'sessionDelete': {
+            const result = await sessionDelete.run(tx, query);
+            if (!result || (result.present && !result.removed))
+              throw new Error('Graph parent still has undisposed children');
+            removed = result.removed ? 1 : 0;
             break;
-          case 'canonicalFacts':
-            removed = (await canonicalFacts.run(tx, query)).length;
-            break;
-          case 'canonicalState':
-            removed = (await canonicalState.run(tx, query)) ? 1 : 0;
-            break;
-          case 'collectionHistory':
-            removed = (await collectionHistory.run(tx, query)).length;
-            break;
-          case 'sessionDelete':
-            removed = (await sessionDelete.run(tx, query)) ? 1 : 0;
-            break;
-          case 'collectionDelete':
-            removed = (await collectionDelete.run(tx, query)) ? 1 : 0;
-            break;
-          case 'collectionRetain':
-            removed = (await collectionRetain.run(tx, query)) ? 1 : 0;
-            break;
+          }
           default:
             throw new TypeError('Invalid graph child');
         }
@@ -713,16 +612,7 @@ export async function purgeOwnedGraphPage(
         }
       }
       const value = { kind, removed, parent: null, retain: false, blocked: false, ...(hasMore ? { hasMore } : {}) };
-      return {
-        value,
-        events: [
-          {
-            type: 'com.rezics.library.account-graph.purged.v1',
-            subject: accountId,
-            data: { accountId, kind, removed },
-          },
-        ],
-      };
+      return removed ? { value, events: [erasureEvent()] } : noEffect(value);
     },
   );
   return result.value;

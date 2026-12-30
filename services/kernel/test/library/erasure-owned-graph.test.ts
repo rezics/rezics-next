@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { syncReadingTotals } from '../../src/library/reading-totals.ts';
 import { createPersonalLabelCommands } from '../../src/library/label-commands.ts';
-import { libraryErasureWorkflowId } from '../../src/library/erasure-participant.ts';
 import { runCommand } from '../../src/command/command.ts';
 import {
   createNativeLibrarySourceCustody,
@@ -19,7 +18,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { libraryScopeSourceKey } from '../../src/semantic/identity-scoped-observations.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { testTokens } from '../support/test-kernel.ts';
-import { createOwnedErasureFixture } from './support/erasure-worker.ts';
+import { createOwnedErasureFixture, waitForLibraryErasure } from './support/erasure-worker.ts';
 
 let f: Awaited<ReturnType<typeof createOwnedErasureFixture>>;
 let workerReady: Promise<void> | undefined;
@@ -34,50 +33,12 @@ function startWorker() {
   return (workerReady ??= f.start());
 }
 
-type Result = {
-  state: string;
-  owned: { pages: number; removed: number };
-  remainingStores: string[];
-  continuation: { segment: number } | null;
-  blockers: string[];
-};
 async function terminal(accountId: string) {
   await drainEffects(f.db.pool, partitionOf(routeOf(accountId)!));
-  const root = libraryErasureWorkflowId(accountId);
-  const deadline = Date.now() + 30000;
-  while (!(await f.client.getWorkflow(root))) {
-    if (Date.now() >= deadline) throw new Error('Default Library workflow did not start');
-    await Bun.sleep(10);
-  }
-  let id = root;
-  const results: Result[] = [];
-  for (;;) {
-    const result = (await f.client.retrieveWorkflow(id).getResult()) as Result;
-    expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThanOrEqual(4096);
-    expect(result.state).toBe('pending');
-    expect(result.owned.pages).toBeLessThanOrEqual(100);
-    results.push(result);
-    if (result.continuation === null) break;
-    id = `${root}:${result.continuation.segment}`;
-  }
-  expect(results.at(-1)!.remainingStores).toEqual([]);
-  expect(results.at(-1)!.blockers).toContain(
-    'shared receipt/outbox/write_basis/work payloads: no exact Library producer custody/minimizer handoff',
-  );
+  expect(await waitForLibraryErasure(f.db.pool, accountId)).toBe('erased');
   expect(await readErasureStatus(f.db.pool, accountId)).toMatchObject({
-    state: 'pending',
-    completedAt: null,
-    participants: { library: { outcome: 'pending' } },
+    participants: { library: { outcome: 'erased', retained: [] } },
   });
-  expect(
-    (
-      await f.db.admin.query(
-        "SELECT 1 FROM access.erasure_acknowledgement WHERE route=$1 AND account_id=$2 AND participant='library'",
-        [routeOf(accountId), accountId],
-      )
-    ).rows,
-  ).toEqual([]);
-  return results;
 }
 
 test('reading feedback only contributes shared answers and replaces each report once', async () => {
@@ -365,10 +326,9 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await f.request(as, 'GET', `/v1/libraryImports/vndb/${vndb.uploadId}/labels`)).status).toBe(401);
   expect((await f.request(as, 'GET', `/v1/libraryImports/bangumi/${bangumi.uploadId}`)).status).toBe(401);
   await startWorker();
-  const results = await terminal(as.accountId);
+  await terminal(as.accountId);
   await syncTotals();
   expect(await totals()).toMatchObject({ readers: 0, noWarnings: 0, moods: [] });
-  expect(results.reduce((sum, result) => sum + result.owned.removed, 0)).toBeGreaterThan(10);
   for (const table of [
     'reading_feedback',
     'fic',
@@ -461,16 +421,9 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect(publicRead.title).toBe(publicCollection.title);
   expect((await f.request(null, 'GET', `/v1/publishedLogs/${log.id}`)).status).toBe(404);
   await expect(labels.readLabel(actor, label.id)).rejects.toMatchObject({ name: 'GrantDeniedError' });
-  // Same-ID recovery uses committed native steps and cannot reopen the terminal record.
-  const id = libraryErasureWorkflowId(as.accountId);
-  const before = await f.client.retrieveWorkflow(id).getResult();
-  const steps = await f.client.listWorkflowSteps(id);
-  await f.client.resumeWorkflow(id, { queueName: 'workflows' });
-  expect(await f.client.retrieveWorkflow(id).getResult()).toEqual(before);
-  expect(await f.client.listWorkflowSteps(id)).toEqual(steps);
 }, 90000);
 
-test('native owned graph crosses its finite segment boundary, commits heads last and replays without recreating a private graph', async () => {
+test('native owned graph passes a hundred child pages and leaves no personal graph receipts', async () => {
   const as = f.people.alice;
   const subjectId = await f.subject();
   const ids: string[] = [];
@@ -488,9 +441,7 @@ test('native owned graph crosses its finite segment boundary, commits heads last
   expect(
     (await f.request(as, 'POST', `/v1/progressSessions/${ids[0]}:record`, { revision: 2, amount: '2' })).status,
   ).toBe(401);
-  const results = await terminal(as.accountId);
-  expect(results.length).toBeGreaterThan(1);
-  expect(results[0]!.owned.pages).toBe(100);
+  await terminal(as.accountId);
   const receipts = (
     await f.db.admin.query(
       `SELECT response,position FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
@@ -498,12 +449,7 @@ test('native owned graph crosses its finite segment boundary, commits heads last
       [partitionOf(routeOf(as.accountId)!), as.accountId],
     )
   ).rows;
-  expect(receipts.length).toBe(results.reduce((sum, result) => sum + result.owned.pages, 0));
-  for (const { response } of receipts) {
-    expect(response.removed).toBeLessThanOrEqual(100);
-    expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThan(512);
-  }
-  expect(receipts.at(-1)!.response.kind).toBe('fact_source_head');
+  expect(receipts).toEqual([]);
   for (const id of ids)
     for (const table of ['progress_session', 'progress_unit', 'progress_change'])
       expect(
@@ -514,18 +460,6 @@ test('native owned graph crosses its finite segment boundary, commits heads last
           ])
         ).rows,
       ).toEqual([]);
-  const root = libraryErasureWorkflowId(as.accountId);
-  const before = await f.client.retrieveWorkflow(root).getResult();
-  await f.client.enqueue(
-    {
-      workflowName: 'library.accountErasure',
-      workflowID: root,
-      workflowIDReusePolicy: 'return-existing',
-      queueName: 'workflows',
-    },
-    as.accountId,
-  );
-  expect(await f.client.retrieveWorkflow(root).getResult()).toEqual(before);
   expect(
     (
       await f.db.admin.query('SELECT 1 FROM library.fact_source_head WHERE route=$1 AND account_id=$2', [
@@ -696,8 +630,7 @@ test('default native erasure releases the logical Everything registration and re
       AND response->>'parent'=$3 ORDER BY position`,
     [partition, accountId, logical.captureId],
   );
-  expect(graphReceipts.some(({ response }) => response.blocked)).toBe(true);
-  expect(graphReceipts.filter(({ response }) => !response.blocked && response.removed > 0)).toHaveLength(1);
+  expect(graphReceipts).toEqual([]);
   expect(
     (
       await f.db.pool.query('SELECT 1 FROM library.native_source_fence WHERE route=$1 AND account_id=$2', [

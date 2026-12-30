@@ -10,7 +10,7 @@ import type {
 } from '../../../../../specs/follow-counts-driver.ts';
 import { readErasureStatus } from '../../../src/access/erasure.ts';
 import { PLATFORM_RESOURCE } from '../../../src/access/bootstrap-governance.ts';
-import { libraryErasureWorkflowId } from '../../../src/library/erasure-participant.ts';
+import { purgeFollowCountsPage } from '../../../src/library/erasure-follow-counts.ts';
 import {
   bootstrapFollowCountOwner,
   reconcileFollowCountSource,
@@ -343,87 +343,33 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         await observeHealth();
       },
       async accountSignal(accountId) {
-        const event = await reader.query(
-          `SELECT id FROM core.outbox WHERE partition_no=$1 AND subject=$2
-           AND type='com.rezics.access.account-tombstoned.v1' ORDER BY position,event_seq LIMIT 1`,
-          [partitionOf(route(accountId)), accountId],
-        );
-        if (!event.rowCount) throw new Error('Native account-tombstoned event is absent');
         await world.native.resume();
         try {
           await drainEffects(pool, partitionOf(route(accountId)));
-          const admitted = (
-            await reader.query<{ workflow_id: string }>(
-              `SELECT c.workflow_id FROM core.outbox o JOIN core.history_event_consumer c
-             USING(partition_no,position,event_seq) WHERE o.id=$1 AND c.consumer='library_account_erasure'`,
-              [event.rows[0].id],
-            )
-          ).rows[0];
-          if (!admitted) throw new Error('Native Library terminal effect admission is absent');
-          await client.resumeWorkflow(admitted.workflow_id, { queueName: 'effects' });
-          await client.retrieveWorkflow(admitted.workflow_id).getResult();
+          const admitted = await reader.query(
+            'SELECT 1 FROM library.follow_count_terminal_source WHERE partition_no=$1 AND account_id=$2',
+            [partitionOf(route(accountId)), accountId],
+          );
+          if (!admitted.rowCount) throw new Error('Missing native Library terminal admission');
         } finally {
           await world.native.hold();
         }
       },
       async purge(accountId) {
-        await world.native.resume();
-        try {
-          await drainEffects(pool, partitionOf(route(accountId)));
-          let id = libraryErasureWorkflowId(accountId);
-          let pages = 0;
-          let maxRows = 0;
-          for (let segment = 0; segment < 100; segment++) {
-            const deadline = Date.now() + 30_000;
-            while (!(await client.getWorkflow(id))) {
-              if (Date.now() >= deadline) throw new Error(`Native event did not enqueue ${id}`);
-              await Bun.sleep(10);
-            }
-            const result: unknown = await client.retrieveWorkflow(id).getResult();
-            if (typeof result !== 'object' || result === null) throw new Error('Invalid Library participant result');
-            const steps = await client.listWorkflowSteps(id);
-            if (!steps) throw new Error('Missing Library erasure step history');
-            for (const step of steps) {
-              if (step.name !== 'library.purgeErasureFollowCountsPage' && step.name !== 'library.purgeErasureFactsPage')
-                continue;
-              const page: unknown = step.output;
-              if (
-                !page ||
-                typeof page !== 'object' ||
-                !('examined' in page) ||
-                typeof page.examined !== 'number' ||
-                !Number.isSafeInteger(page.examined) ||
-                page.examined < 0
-              )
-                throw new Error('Missing native erasure page observation');
-              pages++;
-              maxRows = Math.max(maxRows, page.examined);
-            }
-            if ('state' in result && result.state === 'acknowledged') {
-              const status = await readErasureStatus(pool, accountId);
-              const outcome = status?.participants.library?.outcome;
-              return {
-                pages,
-                maxRows,
-                complete: outcome === 'erased' || outcome === 'none',
-              };
-            }
-            for (const field of ['counts', 'facts', 'owned'] as const) {
-              const stats: unknown = Reflect.get(result, field);
-              if (typeof stats !== 'object' || stats === null || !('pages' in stats) || typeof stats.pages !== 'number')
-                throw new Error(`Invalid Library participant ${field} stats`);
-            }
-            // A local purge cannot acknowledge payloads still held by shared stores.
-            if (!('continuation' in result) || result.continuation === null) return { pages, maxRows, complete: false };
-            const next = result.continuation;
-            if (typeof next !== 'object' || !('segment' in next) || typeof next.segment !== 'number')
-              throw new Error('Invalid Library continuation');
-            id = `${libraryErasureWorkflowId(accountId)}:${next.segment}`;
-          }
-          throw new Error('Library erasure exceeded bounded observation segments');
-        } finally {
-          await world.native.hold();
+        // Exercise the installed native count page directly, including reinspection
+        // when the polling owner has already committed a page or the entire phase.
+        let pages = 0;
+        let maxRows = 0;
+        const deadline = Date.now() + 30_000;
+        for (;;) {
+          const page = await purgeFollowCountsPage(deps, accountId);
+          pages++;
+          maxRows = Math.max(maxRows, page.examined);
+          if (page.complete) break;
+          if (Date.now() >= deadline) throw new Error('Native follow purge did not converge');
         }
+        const outcome = (await readErasureStatus(pool, accountId))?.participants.library?.outcome;
+        return { pages, maxRows, complete: outcome === 'erased' || outcome === 'none' };
       },
       async inspect(as, target): Promise<CountInspection> {
         const args = [route(as.accountId), as.accountId];

@@ -1,4 +1,5 @@
 /** Native Access implementation of the Library-owned behaviour port. */
+import { acknowledgeErasure } from '../erasure.ts';
 import type { LibraryAccessPorts } from '../../library/access-port.ts';
 import { deadlineClient, within } from '../authenticate.ts';
 import {
@@ -54,6 +55,7 @@ import {
 
 export function createLibraryAccessPorts(): LibraryAccessPorts {
   return {
+    acknowledgeErasure,
     deadlineClient,
     within,
     readAccount,

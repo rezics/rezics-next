@@ -95,30 +95,8 @@ export const LIBRARY_EVENTS = {
     { subjectId: id, revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }) },
     { additionalProperties: false },
   ),
-  'com.rezics.library.account-graph.purged.v1': Type.Object(
-    {
-      accountId: id,
-      kind: Type.String({ minLength: 1, maxLength: 64 }),
-      removed: Type.Integer({ minimum: 0, maximum: 100 }),
-    },
-    { additionalProperties: false },
-  ),
+  'com.rezics.library.erasure-advanced.v1': Type.Object({ marker: id }, { additionalProperties: false }),
   'com.rezics.library.pin.updated.v1': Type.Object({ collectionId: id }, { additionalProperties: false }),
-  'com.rezics.library.account-facts.purged.v1': Type.Object(
-    {
-      accountId: id,
-      kind: Type.Union([
-        Type.Literal('entry'),
-        Type.Literal('copy'),
-        Type.Literal('follow'),
-        Type.Literal('geo_subscription'),
-        Type.Literal('published_log'),
-      ]),
-      examined: Type.Integer({ minimum: 0, maximum: 100 }),
-      removed: Type.Integer({ minimum: 0, maximum: 100 }),
-    },
-    { additionalProperties: false },
-  ),
   'com.rezics.library.subject.listed.v1': Type.Object({ subjectId: id }, { additionalProperties: false }),
   'com.rezics.library.follow.audience.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.follow.updated.v1': Type.Object({ targetId: id }, { additionalProperties: false }),

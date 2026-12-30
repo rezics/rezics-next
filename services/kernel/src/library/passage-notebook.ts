@@ -1,3 +1,5 @@
+import sourceAdmission from './erasure-source-admission.sql';
+import placement from './erasure-placement.sql';
 import type { PoolClient } from 'pg';
 import { commandAttemptDeadline, noEffect, type CommandResult } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -283,6 +285,12 @@ export function createPassageNotebook(dependencies: Dependencies) {
             rows: rows.map(({ ordinal, status }) => ({ ordinal, status: status === 'ready' ? 'restored' : status })),
           };
           if (!rows.some(({ status }) => status === 'ready')) return noEffect(value);
+          if (sourceAccountId !== owner.accountId) {
+            const sourceRoute = routeOf(sourceAccountId);
+            if (sourceRoute === null || !(await placement.run(tx, {}))) throw new ProblemError('partition_unavailable');
+            const source = await sourceAdmission.run(tx, { route: sourceRoute, account_id: sourceAccountId });
+            if (!source || source.terminal) throw new ProblemError('invalid_request');
+          }
           for (const key of [...sets.keys()].sort()) {
             const set = sets.get(key)!;
             if (set.additions.length) await storeSet(tx, route, owner, sourceAccountId, set);
