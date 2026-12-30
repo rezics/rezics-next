@@ -20,7 +20,7 @@ const author = newId(route);
 const other = newId(0x7311);
 const moderator = newId(0x7311);
 const actions = [
-  'post:erase',
+  'post:delete',
   'post:read',
   'thread:read',
   'board:read',
@@ -137,28 +137,30 @@ test('an author deletes a post, it disappears from every read at once, and resto
   ).toEqual([{ data: { postId: f.post, securityRevision: '3' } }]);
 });
 
-test("a deleted post's revisions are purged only after 30 days by bounded durable work, and it cannot be restored after", async () => {
-  now = new Date();
-  const f = await fixture(author, 205);
-  expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
-  expect((await clearErasedPostRevisions(db.pool, { postId: f.post }, Date.now() + 10000)).clearedRevisions).toBe(0);
-  now = new Date(now.getTime() + 30 * day);
-  expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(404);
-  const modulePath = '../../src/content/deleted-post-purge.ts';
-  const { purgeDeletedPostPage } = await import(modulePath);
-  now = new Date(now.getTime() + 1);
-  const result = await purgeDeletedPostPage(db.pool, route, now, Date.now() + 10000);
-  expect(result.postIds).toContain(f.post);
-  expect(result.postIds.length).toBeLessThanOrEqual(100);
-  const rows = await revisions(f.post);
-  expect(rows).toHaveLength(205);
-  expect(
-    rows.every(
-      (r) => r.body === null && r.body_sha256 === null && r.search_text === null && r.availability === 'erased',
-    ),
-  ).toBe(true);
-  expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(404);
-  expect((await clearErasedPostRevisions(db.pool, { postId: f.post }, Date.now() + 10000)).clearedRevisions).toBe(0);
+test('clear and expiry end self-service while preserving every revision and the same public slot', async () => {
+  for (const mode of ['clear', 'expiry']) {
+    now = new Date();
+    const f = await fixture(author, 205);
+    const before = await revisions(f.post);
+    expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
+    const publicSlot = await (await request(`/posts/${f.post}`)).json();
+    if (mode === 'expiry') now = new Date(now.getTime() + 31 * day);
+    else {
+      const cleared = await db.admin.query(
+        "UPDATE core.trash_item SET cleared_at=statement_timestamp() WHERE route=$1 AND owner_id=$2 AND kind='post' AND resource_id=$3",
+        [route, author, f.post],
+      );
+      expect(cleared.rowCount).toBe(1);
+    }
+    expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(404);
+    expect((await (await request(`/posts/${f.post}`, 'GET', author)).json()).post.restorableUntil).toBeUndefined();
+    expect(await (await request(`/posts/${f.post}`)).json()).toEqual(publicSlot);
+    for (const accountErasure of [true, false]) {
+      const replay = await clearErasedPostRevisions(db.pool, { postId: f.post, accountErasure }, Date.now() + 10_000);
+      expect(replay.clearedRevisions).toBe(0);
+    }
+    expect(await revisions(f.post)).toEqual(before);
+  }
 });
 
 test('restoring a review whose slot now holds another live review answers 409', async () => {
@@ -176,28 +178,14 @@ test('restoring a review whose slot now holds another live review answers 409', 
   expect((await (await request(`/posts/${f.post}`)).json()).post.removed).toBe(true);
 });
 
-test('moderation keeps immediate purge without admitting a denied caller through receipt fallback', async () => {
+test('the old permanent endpoint is unavailable to the author even with an active Trash item', async () => {
   now = new Date();
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-    VALUES ($1,$2,$2,'account:read','(,)',$2)`,
-    [routeOf(other), other],
-  );
   const f = await fixture(author, 3);
   const before = await revisions(f.post);
   expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
-  expect(
-    (await request(`/posts/${f.post}:erase`, 'POST', other, randomUUID(), { reason: 'Denied erasure' })).status,
-  ).toBe(403);
+  expect((await request(`/posts/${f.post}:erase`, 'POST', author, randomUUID(), { reason: 'Bypass' })).status).toBe(404);
   expect(await revisions(f.post)).toEqual(before);
   expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(204);
-  expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
-  // This existing owner grant reaches the moderation route; its grant policy is unchanged.
-  expect(
-    (await request(`/posts/${f.post}:erase`, 'POST', author, randomUUID(), { reason: 'Permanent erasure' })).status,
-  ).toBe(200);
-  expect((await clearErasedPostRevisions(db.pool, { postId: f.post }, Date.now() + 10000)).clearedRevisions).toBe(3);
-  expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(404);
 });
 
 test('post delete and restore stay bounded', async () => {
@@ -266,87 +254,6 @@ test('post delete and restore stay bounded', async () => {
   expect(report.samples.map((s) => s.scale)).toEqual([64, 256, 1024]);
 });
 
-test('deleted post purge selection stays bounded', async () => {
-  const { default: page } = await import('../../src/content/page-deleted-posts.sql');
-  const { purgeDeletedPostPage } = await import('../../src/content/deleted-post-purge.ts');
-  now = new Date();
-  const dueAt = new Date(now.getTime() - 31 * day).toISOString();
-  const parent = await fixture();
-  const pending: string[] = [];
-  const population: Population = {
-    name: 'purged-neighbours',
-    hotPartition: partitionOf(route),
-    hotShare: 1,
-    rows: ({ ordinal }) => {
-      const post = newId(route),
-        revision = newId(route);
-      const completed = ordinal % 2 === 0;
-      return {
-        'content.post': [
-          {
-            route,
-            post_id: post,
-            thread_id: parent.thread,
-            author_account_id: author,
-            head_revision_id: revision,
-            visibility: 'published',
-            security_revision: 2,
-            availability: 'erased',
-            deleted_at: completed ? dueAt : now.toISOString(),
-            purge_started_at: completed ? dueAt : null,
-            purge_completed: completed,
-            recorded_transaction_id: revision,
-          },
-        ],
-        'content.revision': [
-          {
-            route,
-            post_id: post,
-            thread_id: parent.thread,
-            revision_id: revision,
-            body: completed ? null : body,
-            body_sha256: completed ? null : createHash('sha256').update(body).digest(),
-            search_text: completed ? null : 'Unexpired',
-            licence: 'CC-BY-4.0',
-            subject_ids: [],
-            board_id: parent.board,
-            availability: completed ? 'erased' : 'available',
-            recorded_transaction_id: revision,
-          },
-        ],
-      };
-    },
-  };
-  for (let i = 0; i < 101; i++) {
-    const f = await fixture(author, 1, parent);
-    await db.admin.query(
-      "UPDATE content.post SET availability='erased',deleted_at=$3,security_revision=2 WHERE route=$1 AND post_id=$2",
-      [route, f.post, dueAt],
-    );
-    pending.push(f.post);
-  }
-  const report = await checkGrowth(db, {
-    name: 'deleted post purge selection stays bounded',
-    scales: [64, 256, 1024],
-    repetitions: 1,
-    bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-    async grow(_db, scale, previous) {
-      await seed(db, population, { from: previous, to: scale });
-    },
-    async operation() {
-      const rows = await page.run(db.pool, { route, at: now.toISOString() });
-      expect(rows).toHaveLength(100);
-    },
-  });
-  expect(report.samples.map((s) => s.scale)).toEqual([64, 256, 1024]);
-  const first = await purgeDeletedPostPage(db.pool, route, now, Date.now() + 20000);
-  expect(first.postIds).toHaveLength(100);
-  const second = await purgeDeletedPostPage(db.pool, route, now, Date.now() + 20000);
-  expect(second.postIds).toHaveLength(1);
-  expect([...first.postIds, ...second.postIds].sort()).toEqual(pending.sort());
-  expect((await purgeDeletedPostPage(db.pool, route, now, Date.now() + 20000)).postIds).toEqual([]);
-});
-
 test('restored reply events re-admit author items and delayed erasure cannot remove them', async () => {
   now = new Date();
   const parent = await fixture();
@@ -379,145 +286,6 @@ test('restored reply events re-admit author items and delayed erasure cannot rem
   expect(listed.posts.map((p: { id: string }) => p.id)).toContain(reply.post);
   expect(listed.posts.map((p: { id: string }) => p.id)).not.toContain(parent.post);
 });
-
-test('concurrent expired-post cleanup clears each revision once', async () => {
-  now = new Date();
-  const f = await fixture(author, 205);
-  expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
-  const afterWindow = () => new Date(now.getTime() + 31 * day);
-  const outcomes = await Promise.all(
-    Array.from({ length: 2 }, () =>
-      clearErasedPostRevisions(db.pool, { postId: f.post }, Date.now() + 20000, afterWindow),
-    ),
-  );
-  expect(outcomes.reduce((sum, outcome) => sum + outcome.clearedRevisions, 0)).toBe(205);
-  expect(
-    (await revisions(f.post)).every((row) => row.body === null && row.body_sha256 === null && row.search_text === null),
-  ).toBe(true);
-  // Once fenced, even an earlier trusted clock cannot make the post restorable.
-  expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(404);
-});
-
-test('durable purge resumes after a recorded revision page without rescanning it', async () => {
-  now = new Date();
-  const f = await fixture(author, 205);
-  expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
-  const recorded = new Map<string, unknown>();
-  const executed: string[] = [];
-  let crash = true;
-  const step = async <T>(name: string, action: () => Promise<T>): Promise<T> => {
-    if (recorded.has(name)) return recorded.get(name) as T;
-    if (name.includes(':revisions:') && executed.filter((n) => n.includes(':revisions:')).length === 1 && crash) {
-      crash = false;
-      throw new Error('Simulated worker crash after the first revision page');
-    }
-    executed.push(name);
-    const output = await action();
-    recorded.set(name, output);
-    return output;
-  };
-  const afterWindow = () => new Date(now.getTime() + 31 * day);
-  await expect(
-    clearErasedPostRevisions(db.pool, { postId: f.post }, Date.now() + 20000, afterWindow, step),
-  ).rejects.toThrow('Simulated worker crash');
-  expect((await revisions(f.post)).filter((r) => r.body === null)).toHaveLength(100);
-  expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(404);
-  const resumed = await clearErasedPostRevisions(db.pool, { postId: f.post }, Date.now() + 20000, afterWindow, step);
-  expect(resumed).toEqual({ pageSizes: [100, 100, 5], clearedRevisions: 205 });
-  expect(executed.filter((n) => n.includes(':revisions:'))).toHaveLength(3);
-  expect(new Set(executed).size).toBe(executed.length);
-});
-
-test('the hourly durable sweep purges an expired post even without an erased event', async () => {
-  const { startWorker } = await import('../../src/worker.ts');
-  const { createWorkClient } = await import('../../src/work/client.ts');
-  const { workerTestEnv } = await import('../support/worker-env.ts');
-  now = new Date();
-  const f = await fixture(author, 205);
-  await db.admin.query(
-    "UPDATE content.post SET availability='erased',security_revision=2,deleted_at=$3 WHERE route=$1 AND post_id=$2",
-    [route, f.post, new Date(now.getTime() - 31 * day)],
-  );
-  const runtime = await startWorker(
-    { databaseUrl: db.url, poolSize: 8, executorId: `soft-deletion-${process.pid}`, clock: () => now },
-    undefined,
-    workerTestEnv({ CONTENT_TEST_COLLECTION_PARTITIONS: String(partitionOf(route)) }),
-  );
-  const client = await createWorkClient(db.url);
-  try {
-    const id = `soft-deletion-sweep-${randomUUID()}`;
-    const handle = await client.enqueue(
-      { workflowName: 'content.collect', queueName: 'maintenance', workflowID: id },
-      new Date(),
-      null,
-    );
-    await handle.getResult();
-    expect(
-      (await revisions(f.post)).every((r) => r.body === null && r.body_sha256 === null && r.search_text === null),
-    ).toBe(true);
-    async function counts(sweep: string) {
-      const rows = await db.admin.query<{ name: string; count: number }>(
-        `SELECT function_name AS name,count(*)::integer AS count FROM dbos.operation_outputs
-         WHERE workflow_uuid=$1 OR starts_with(workflow_uuid,$1 || ':') GROUP BY function_name`,
-        [sweep],
-      );
-      return new Map(rows.rows.map(({ name, count }) => [name, count]));
-    }
-    const worked = await counts(id);
-    expect(worked.get('content.retention.due')).toBe(1);
-    expect(worked.get('content.deletedPostPurge.step')).toBeGreaterThan(0);
-    expect(worked.has('content.collect.step')).toBe(false);
-    for (const workflowName of ['content.collect', 'content.notice-retention']) {
-      const workflowID = `empty-${workflowName}-${randomUUID()}`;
-      const empty = await client.enqueue({ workflowName, queueName: 'maintenance', workflowID }, new Date(), null);
-      await empty.getResult();
-      const recorded = await counts(workflowID);
-      expect(recorded.get('content.retention.due')).toBe(1);
-      expect(recorded.has('content.deletedPostPurge.step')).toBe(false);
-      expect(recorded.has('content.notice-retention.page')).toBe(false);
-      expect(recorded.has('content.collect.step')).toBe(false);
-    }
-    const notice = newId(route);
-    await db.admin.query(
-      "INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,created_at) VALUES($1,$2,$2,'reply',$2,$3)",
-      [route, notice, new Date(now.getTime() - 181 * day)],
-    );
-    const overlapping = await Promise.all(
-      [randomUUID(), randomUUID()].map(async (workflowID) => {
-        const handle = await client.enqueue(
-          { workflowName: 'content.notice-retention', queueName: 'maintenance', workflowID },
-          new Date(),
-          null,
-        );
-        await handle.getResult();
-        return workflowID;
-      }),
-    );
-    const pages = await db.admin.query<{ removed: number }>(
-      `SELECT sum((output::jsonb->>'json')::integer)::integer AS removed FROM dbos.operation_outputs
-       WHERE function_name='content.notice-retention.page' AND
-         (starts_with(workflow_uuid,$1 || ':') OR starts_with(workflow_uuid,$2 || ':'))`,
-      overlapping,
-    );
-    expect(pages.rows[0]?.removed).toBe(1);
-    expect(
-      (await db.admin.query('SELECT 1 FROM content.notice WHERE route=$1 AND notice_id=$2', [route, notice])).rows,
-    ).toHaveLength(0);
-    // The previous partition input keeps its original sixteen durable steps on recovery.
-    const oldID = `original-notice-partition-${randomUUID()}`;
-    const old = await client.enqueue(
-      { workflowName: 'content.notice-retention.partition', queueName: 'maintenance', workflowID: oldID },
-      partitionOf(route),
-      new Date(now.getTime() - 180 * day).toISOString(),
-    );
-    await old.getResult();
-    expect((await counts(oldID)).get('content.notice-retention.page')).toBe(16);
-    expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(404);
-  } finally {
-    await client.close();
-    await runtime.stop();
-  }
-}, 120_000);
 
 test('soft delete retains its authorized receipt replay while restore requires current authority', async () => {
   now = new Date();
@@ -595,7 +363,7 @@ test('restoring an opening post re-admits place, subject, author and reaction re
   // An unrelated native grant never substitutes for the exact author's identity.
   await db.admin.query(
     `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-    VALUES ($1,$2,$3,'post:erase','(,)',$2)`,
+    VALUES ($1,$2,$3,'post:delete','(,)',$2)`,
     [route, f.post, other],
   );
   expect((await request(`/posts/${f.post}:restore`, 'POST', other)).status).toBe(404);

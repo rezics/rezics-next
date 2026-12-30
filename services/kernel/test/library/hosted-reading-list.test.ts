@@ -892,7 +892,7 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
   const afterClear = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });
   expect(afterClear.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([subjectOne]);
 
-  await f.native.command(`/v1/posts/${firstTarget.postId}:erase`, { reason: 'Withdraw chapter source' }, 200);
+  await f.native.command(`/v1/posts/${firstTarget.postId}`, undefined, 204, 'DELETE');
   const unavailablePort = watchHostedReadingPort();
   try {
     unavailablePort.reset();

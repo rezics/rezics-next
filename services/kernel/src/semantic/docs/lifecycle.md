@@ -210,8 +210,7 @@ defaults, current extension head and adoption history, and respects current subj
 
 Only real transitions emit the registered `com.rezics.semantic.record.deleted.v1` or `.restored.v1` identity event,
 with Context kind, ID and monotonic version. Receipts, basis and outbox commit atomically; no subject revision or
-counter is rewound. Ordinary DELETE retains native rows and payload. Ordinary retention below removes local personal/private fragments at the original expiry; it creates no
-account erasure acknowledgement, legal-hold service or destructive takedown deadline.
+counter is rewound. Ordinary DELETE retains native rows and payload in both recovery stages.
 
 The bounded lifecycle derivation and evidence qualifications are recorded in the Context discovery,
 lifecycle and current disclosure row of the [Cost table](../README.md#cost).
@@ -222,42 +221,11 @@ does not substitute for the individual command's history declaration.
 
 ## Ordinary record retention
 
-`semanticRetention(pool,{clock}).step({partition,limit,key})` is the native ordinary-record adapter.
-A page accepts a limit through 100 and selects at most `min(limit, 4)` raw source keys (the scheduler uses two), then removes at most four physical
-payload fragments. Its rotating partition cursor revisits held and future-due keys. The original native
-720-hour window survives restart, and restoration remains exclusive at that deadline. Payload mutation,
-fragment progress and the exact page result share a native transaction. Reusing a page key with another
-limit is refused. Native Content and shared-history closure are required before a key counts as purged.
-
-`record-purge-authority.ts` owns the unchanged contribution `RecordPurgeReference`, the closed
-`NativeRecordPurgeReference` union with Context/Zone keys, `RecordPurgeSource`, and the original opaque
-`RecordPurgeAuthority` prepare/read/lock exports. Native resource deletion records its actual generation,
-transaction and original 720-hour deadline with deferred same-command commit provenance. Issuance and effect
-locks verify current native versions, home epoch, hold and restore disposition. Zone withholding prevents
-ordinary purge. No resource becomes a candidate, revision or authored document.
-
-Context creation/lifecycle/extension and Zone commands declare actual source roots before history serialization.
-Mounted/referenced resources acquire no ownership association. Source enrollment records original command
-positions without a deletion generation at birth; historical unconverted writers keep inventory pending.
-`record-purge-custody.ts` implements durable source holds, committed released-home receiving acceptance,
-receiver locks and native callback completion, and bounded source inventory cuts. Its opaque handles are lookup
-hints; native retained rows provide the proof. Source eligibility writers serialize against outstanding holds,
-and release requires exact committed target completion. See the [deletion contract](../deletion-contract.md#ordinary-owner-issued-purge-authority).
-
-Resource retention now uses the same issuer and Accounts history prepare/minimize port as contributions,
-releasing checkouts between homes. Content's authored-field hook remains contribution-only. Accounts owns
-native resource history storage/mapping and its copy minimizers; unsupported integration remains unavailable,
-with no shared completion from local payload cleanup or a source inventory cut. Verify physical absence,
-custody, growth and rollback against each owner.
-
-- Touches: only selected native source identities, their exact indexed fragments, owning source locks,
-  partition cursor and page result. Shared physical minimizers retain their existing immutable field guards.
-- Bound: source-key limits apply before eligibility/hold filtering; four payload rows per page, fixed store
-  prefixes and the existing command deadline. Discovery seeks by partition/key, and fragment lookup seeks
-  by source prefix/physical key. No unrelated revision, account, payload or outbox scan.
-- Growth check: the original `growth-deletion.test.ts` retains its 64/512/4096 native proof after integration.
-  Focused source/body, held revisit, rollback and restart cases are in `record-retention.test.ts` and
-  `test/zones/record-retention.test.ts`.
+[Trash policy](../../../../../docs/capabilities/accounts/deletion.md#personal-trash-and-platform-retention)
+governs access. The native deletion clock records the original event. The shared ticket determines
+whether the owner can still restore. Directories and action advice use the current recovery deadline,
+including a fresh window granted by staff. A pending History job cannot reacquire disposal authority.
+Terminal identity obligations and explicit legal decisions stay separate.
 
 ## Native command record sources
 

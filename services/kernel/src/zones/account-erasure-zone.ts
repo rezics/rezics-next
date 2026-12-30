@@ -26,8 +26,7 @@ export function accountErasureGrantProgress(row: ZoneHead): ZoneGrantCleanupCurs
   const scope = stored.scope;
   if (
     (scope.kind !== 'zone-disposition' && scope.kind !== 'terminal-account-subject') ||
-    (scope.branch !== 'ordinary-expiry' &&
-      scope.branch !== 'early-privacy' &&
+    (scope.branch !== 'early-privacy' &&
       scope.branch !== 'legal-order' &&
       scope.branch !== 'terminal-account') ||
     !record(scope.zone) ||

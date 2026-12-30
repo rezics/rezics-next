@@ -623,11 +623,10 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
     201,
   ).post as Json;
   const erased = requireStatus(
-    await kernel(stack, 'POST', `/v1/posts/${asId(disposable.id, 'erasable post')}:erase`, {
+    await kernel(stack, 'DELETE', `/v1/posts/${asId(disposable.id, 'erasable post')}`, {
       bearer: author.bearer,
-      body: { reason: 'Content walk synchronous point erasure' },
     }),
-    'point erasure',
+    'post withdrawal', 204,
   );
   const erasedRead = await kernel(stack, 'GET', `/v1/posts/${asId(disposable.id, 'erasable post')}`);
   if (
@@ -653,7 +652,7 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
   ).thread as Json;
   const erasureThreadId = asId(erasureThread.id ?? erasureThread.threadId, 'erasure thread');
   const authorErasure = requireStatus(
-    await kernel(stack, 'POST', `/v1/threads/${erasureThreadId}:erase`, {
+    await kernel(stack, 'POST', `/v1/threads/${erasureThreadId}:trash`, {
       bearer: author.bearer,
       body: { authorId: author.accountId },
     }),
@@ -1489,11 +1488,10 @@ async function walkTakedownErasure(context: WalkContext): Promise<Json> {
     'Author point that will be erased.',
   );
   const erased = requireStatus(
-    await kernel(stack, 'POST', `/v1/posts/${created.postId}:erase`, {
+    await kernel(stack, 'DELETE', `/v1/posts/${created.postId}`, {
       bearer: author.bearer,
-      body: { reason: 'Content walk synchronous point erasure' },
     }),
-    'point erasure',
+    'post withdrawal', 204,
   );
   const erasedRead = await kernel(stack, 'GET', `/v1/posts/${created.postId}`);
   if (
@@ -1519,7 +1517,7 @@ async function walkAuthorErasure(context: WalkContext): Promise<Json> {
     'This thread exists so author erasure can make bounded progress.',
   );
   const authorErasure = requireStatus(
-    await kernel(stack, 'POST', `/v1/threads/${created.threadId}:erase`, {
+    await kernel(stack, 'POST', `/v1/threads/${created.threadId}:trash`, {
       bearer: author.bearer,
       body: { authorId: author.accountId },
     }),

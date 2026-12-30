@@ -135,7 +135,7 @@ test('an Access wrapped without deriveAccess is refused by admission and both id
         },
         {
           operation: { route, id: operationId, kind: 'content.author-erasure', sourceId: operationId },
-          action: 'post:erase',
+          action: 'post:delete',
           anchor: {
             resource: { route, id: newId(route) },
             async validate() {
@@ -182,7 +182,7 @@ test('deriveAccess keeps admission, identity bridges, platform gate checks and r
           },
           {
             operation: { route, id: operationId, kind: 'content.author-erasure', sourceId: operationId },
-            action: 'post:erase',
+            action: 'post:delete',
             anchor: {
               resource: { route, id: newId(route) },
               async validate() {

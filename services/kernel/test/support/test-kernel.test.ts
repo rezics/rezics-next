@@ -105,9 +105,9 @@ test('testKernel shares production routes, declarations, rate metadata and Acces
     expect(routeContract(testComposition)).toEqual(routeContract(production.kernel));
     expect([...actionCatalogue(testComposition)]).toEqual([...actionCatalogue(production.kernel)]);
     expect(resourceRoleCatalogue(testComposition.testAccess)).toEqual(resourceRoleCatalogue(production.access));
-    expect(testComposition.testAccess.replayAuthorization?.('post:erase')).toBe('self-account-read');
-    expect(testComposition.testAccess.replayAuthorization?.('post:erase')).toBe(
-      production.access.replayAuthorization?.('post:erase'),
+    expect(testComposition.testAccess.replayAuthorization?.('post:delete')).toBe('self-account-read');
+    expect(testComposition.testAccess.replayAuthorization?.('post:delete')).toBe(
+      production.access.replayAuthorization?.('post:delete'),
     );
   } finally {
     composeRatingDependencies();

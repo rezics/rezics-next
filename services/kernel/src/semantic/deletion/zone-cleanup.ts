@@ -1,6 +1,5 @@
 import {
   minimizeZoneGrantPage,
-  type ZoneCleanupBranch,
   type ZoneCleanupBranchEvidence,
   type ZoneGrantCleanupAdmission,
   type ZoneGrantCleanupCursor,
@@ -10,10 +9,10 @@ import {
 } from '../../access/zone-grant-cleanup.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
-import { liveCoverage, purgeIntent } from '../../zones/cleanup-intent.ts';
+import { purgeIntent } from '../../zones/cleanup-intent.ts';
 import type { ZoneHead } from '../../zones/resource-head.ts';
 
-export type ZoneCleanupIntent = 'ordinary-expiry' | 'early-privacy' | 'legal-order' | 'terminal-account';
+export type ZoneCleanupIntent = 'early-privacy' | 'legal-order' | 'terminal-account';
 
 export type ZoneCleanupAdmission = Readonly<{
   branch: ZoneCleanupIntent;
@@ -29,23 +28,10 @@ export type ZoneCleanupAdmission = Readonly<{
 const issued = new WeakMap<ZoneGrantCleanupAdmission, ZoneCleanupAdmission>();
 const evidence = Object.freeze({}) as ZoneCleanupBranchEvidence;
 
-function branchOf(intent: ZoneCleanupIntent): ZoneCleanupBranch {
-  return intent === 'ordinary-expiry'
-    ? 'ordinary-expiry'
-    : intent === 'early-privacy'
-      ? 'early-privacy'
-      : intent === 'legal-order'
-        ? 'legal-order'
-        : 'terminal-account';
-}
-
-function intentOf(row: ZoneHead, at: string): ZoneCleanupIntent | null {
+function intentOf(row: ZoneHead): ZoneCleanupIntent | null {
   const intent = purgeIntent(row);
   if (intent?.branch === 'early_privacy') return 'early-privacy';
   if (intent?.branch === 'legal_order') return 'legal-order';
-  if (intent?.branch === 'ordinary') return 'ordinary-expiry';
-  if (row.state === 'deleted' && row.restoreUntil !== null && Date.parse(at) >= Date.parse(row.restoreUntil))
-    return 'ordinary-expiry';
   return null;
 }
 
@@ -117,9 +103,8 @@ export async function admitZoneCleanup(
 ): Promise<ZoneCleanupAdmission | null> {
   if (row.held) return null;
   const terminal = input.accountId !== undefined;
-  const branch = terminal ? 'terminal-account' : intentOf(row, input.at);
+  const branch = terminal ? 'terminal-account' : intentOf(row);
   if (!branch) return null;
-  if (branch === 'ordinary-expiry' && liveCoverage(row).length > 0) return null;
   const barrier = terminal ? await committedBarrier(tx, input.accountId!) : undefined;
   if (terminal && !barrier) return null;
   const continued =
@@ -151,7 +136,7 @@ export async function admitZoneCleanup(
         }
       : {
           kind: 'zone-disposition' as const,
-          branch: branchOf(branch),
+          branch,
           source,
           branchEvidence: evidence,
         }

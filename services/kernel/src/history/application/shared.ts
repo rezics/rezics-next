@@ -21,8 +21,6 @@ export const sharedHistoryWorkModule: HistoryComposition['sharedHistoryWorkModul
 export const advanceSelectedHistoryOriginal: HistoryComposition['advanceSelectedHistoryOriginal'] = (...args) =>
   historyComposition().advanceSelectedHistoryOriginal(...args);
 
-export const advanceOutstandingRecordHistory: HistoryComposition['advanceOutstandingRecordHistory'] = (...args) =>
-  historyComposition().advanceOutstandingRecordHistory(...args);
 
 export const localSharedHistoryWorkModule: HistoryComposition['localSharedHistoryWorkModule'] = {
   get name() {

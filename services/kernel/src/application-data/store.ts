@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { shareAccount } from '../access/account-share.ts';
 import type { CommandTransaction } from '../command/command.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeSourceQuery, nativeQueryValues } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { applicationDataLimits as limits } from './contract.ts';
@@ -9,6 +9,8 @@ import namespaceRead from './namespace-read.sql';
 import namespaceLock from './namespace-lock.sql';
 import namespaceClear from './namespace-clear.sql';
 import recordRead from './record-read.sql';
+import recordTrash from './record-trash.sql';
+import { registerTrash } from '../command/trash.ts';
 import recordList from './record-list.sql';
 import recordWrite from './record-write.sql';
 
@@ -119,7 +121,13 @@ export function createApplicationDataStore<K extends string, V>({
 
   /** Hold the account through commit. The namespace lock orders the change index and quota counters.
    * Each write still compares only its own record revision and the last full clear. */
-  async function mutateRecords(tx: CommandTransaction, keys: KeyRing, owner: Owner, input: Mutation<K, V>) {
+  async function mutateRecords(
+    tx: CommandTransaction,
+    keys: KeyRing,
+    owner: Owner,
+    input: Mutation<K, V>,
+    documentEpisode?: string,
+  ) {
     if (
       input.operation === 'write' &&
       (!isKey(input.key) ||
@@ -142,7 +150,16 @@ export function createApplicationDataStore<K extends string, V>({
         state.generation >= 2147483647
       )
         throw new ProblemError('conflict');
-      await nativeSourceQuery(tx, namespaceClear, scopeKeys);
+      const item = state.record_count
+        ? await registerTrash(tx, {
+            route: owner.route,
+            ownerId: owner.id,
+            kind: 'application_area',
+            id: name,
+            parentId: name,
+          })
+        : null;
+      await nativeSourceQuery(tx, namespaceClear, { ...scopeKeys, episode: item?.deletionId ?? crypto.randomUUID() });
       return { generation: state.generation + 1, revision: 0 };
     }
 
@@ -160,6 +177,26 @@ export function createApplicationDataStore<K extends string, V>({
     if (count > limits.records || used > limits.bytes || bytes > limits.recordBytes)
       throw new ProblemError('content_too_large');
 
+    // A null write still publishes the normal revision tombstone. Keep a complete private
+    // document under one episode, including every piece of a multi-row sync entry.
+    if (input.value === null && row?.value != null && (input.key.kind !== 'piece' || documentEpisode)) {
+      const episode =
+        documentEpisode ??
+        (
+          await registerTrash(tx, {
+            route: owner.route,
+            ownerId: owner.id,
+            kind: 'application_record',
+            id: crypto.randomUUID(),
+            parentId: name,
+          })
+        ).deletionId;
+      const retained = await tx.query(
+        recordTrash.sql,
+        nativeQueryValues(recordTrash, { ...scopeKeys, kind: input.key.kind, id: input.key.id, episode }),
+      );
+      if (retained.rowCount !== 1) throw new ProblemError('conflict');
+    }
     const revision = input.expectedRevision + 1;
     await nativeSourceQuery(tx, recordWrite, {
       ...scopeKeys,

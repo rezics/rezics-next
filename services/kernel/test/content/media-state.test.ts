@@ -406,7 +406,7 @@ test('collection fences refuse both first completion and completion receipt repl
     const body = completion(media.request.idempotencyKey);
     const request = context();
     if (completed) await completeMedia(dependencies(), author, media.id, body, request);
-    await db.admin.query('UPDATE content.media SET collection_pending=true WHERE route=$1 AND media_id=$2', [
+    await db.admin.query(`UPDATE content.media SET ${completed?'erased=true,trashed=true,security_revision=security_revision+1':'collection_pending=true'} WHERE route=$1 AND media_id=$2`, [
       routeOf(media.id),
       media.id,
     ]);
@@ -455,8 +455,7 @@ test('claims roll back with referencing command, including mixed lists and colle
   await unchanged(() => reference([good.id], { fail: true }));
   expect(await row(good.id)).toEqual(original);
   expect((await db.admin.query('SELECT count(*) FROM content.post WHERE route=$1', [route])).rows).toEqual(beforePosts);
-  for (const flag of ['erased', 'collection_pending']) {
-    // Erasure is irreversible, so each fence gets its own media identity.
+  for (const flag of ['erased', 'taken_down']) {
     const fenced = await available();
     await db.admin.query(
       `UPDATE content.media SET ${flag}=true, security_revision=security_revision+1 WHERE route=$1 AND media_id=$2`,

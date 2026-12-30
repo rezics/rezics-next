@@ -56,6 +56,8 @@ if (streak.canEdit && !day?.revision && confirmed) {
 A date’s `started` and `finished` flags record journal evidence. Only a non-null
 `revision` belongs to a check-in. Use the last observed revision with
 `{ from, to, revision, zone }` for an approved move or set `to: null` to remove.
+Removal retains the check-in in [Trash](lifecycle.md). Restore needs a free day
+and issues a fresh revision. Moving a date is a correction to the existing record.
 Use a fresh key for each new intent. An occupied destination or outdated revision
 returns `changed`. Read again before proposing a correction. After `uncertain`,
 keep the original identity, body and key for retry. A replay acknowledges the

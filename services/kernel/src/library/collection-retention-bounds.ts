@@ -6,10 +6,7 @@ import { RELEASE_LIMITS } from '@rezics/definitions';
 import accountShare from '../access/account-share.sql';
 import commandTime from '../command/time.sql';
 import commandFence from '../command/fence.sql';
-import commandNoEffectFence from '../command/no-effect-fence.sql';
 import readReceipt from '../command/read-receipt.sql';
-import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
-import { PARTITIONS } from '../route/route.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { NATIVE_SOURCE_CUSTODY_RETIREMENT_PAGE_BOUND } from './native-source-custody-bounds.ts';
 import collectionRead from './collection-store-collection-read.sql';
@@ -17,7 +14,6 @@ import collectionTombstone from './collection-store-collection-tombstone.sql';
 import collectionRestoreWindow from './collection-store-collection-restore-window.sql';
 import collectionRestore from './collection-store-collection-restore.sql';
 import authorizedCollection from './collection-store-collection-authorization.sql';
-import collectionDue from './collection-retention-due.sql';
 import collectionLock from './collection-retention-lock.sql';
 import collectionTitles from './collection-title-drain.sql';
 import collectionMembers from './collection-retention-members.sql';
@@ -28,7 +24,6 @@ import collectionMetadata from './collection-retention-metadata.sql';
 import collectionMetadataHistory from './collection-metadata-history-cleanup.sql';
 import collectionHead from './collection-retention-head.sql';
 import collectionRetireFence from './native-source-custody-retire-fence.sql';
-import retentionPartition from './collection-retention-partition.sql';
 import terminalScopeQuery from './erasure-scope.sql';
 import shelfCounterDelta from './shelf-counter-delta.sql';
 import shelfOwnerCollection from './shelf-maintenance-authorized-collection.sql';
@@ -53,14 +48,11 @@ export type StatementId =
   | 'commandTime'
   | 'receiptRead'
   | 'commandFence'
-  | 'noEffectFence'
   | 'collectionRead'
   | 'authorizedCollection'
   | 'tombstone'
   | 'restoreWindow'
   | 'restore'
-  | 'due'
-  | 'partition'
   | 'lock'
   | 'titles'
   | 'members'
@@ -96,17 +88,9 @@ const ISO_TIMESTAMP = '9999-12-31T23:59:59.999999Z';
 const PG_TIMESTAMP = '294276-12-31 23:59:59.999999+00';
 const ESCAPED = (characters: number) => '\u0001'.repeat(characters);
 const MAX_PAGE = 64;
-const MAX_DUE = 8;
 const MAX_METADATA_HISTORY = 25;
 const MAX_PINS = 100;
 const MAX_NATIVE_HOLDS = 80;
-const MAX_SEGMENT_ITERATIONS = 32;
-const MAX_DURABLE_JSON_BYTES = 4096;
-function RETRY_ATTEMPTS() {
-  return memoizedValue(RETRY_ATTEMPTS, () => COMMAND_STEP_RETRIES.maxAttempts);
-}
-const WORKFLOW_NAME = 'library.collectionRetention';
-const SEGMENT_WORKFLOW_NAME = 'library.collectionRetention.segment';
 const ROW = (row: object, count = 1) => Buffer.byteLength(JSON.stringify(Array.from({ length: count }, () => row)));
 const SIZE = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
@@ -138,22 +122,12 @@ function collectionRow() {
 function deletedCollectionRow() {
   return memoizedValue(deletedCollectionRow, () => Object.freeze({ ...collectionRow(), deletionId: UUID }));
 }
-const dueRow = Object.freeze({
-  route: ROUTE,
-  collectionId: UUID,
-  accountId: UUID,
-  deletionId: UUID,
-  revision: INT,
-  purgeAfter: PG_TIMESTAMP,
-});
 const lockRow = Object.freeze({
   accountId: UUID,
   revision: INT,
   deletionId: UUID,
   sourceGeneration: BIGINT,
   state: 'deleted',
-  deadlineMatches: true,
-  due: true,
   sourceCustody: true,
   publicCustody: true,
 });
@@ -327,30 +301,6 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         0,
         RELEASE_LIMITS.bytes - 2,
       ),
-      noEffectFence: statement(
-        commandNoEffectFence,
-        {
-          partition_no: INT,
-          transaction_id: UUID,
-          receipt: {
-            principal: { kind: 'account', id: UUID },
-            kind: 'library.collection.restore',
-            key: `rk1.255.${'x'.repeat(43)}`,
-            digest: 'A'.repeat(44),
-            response: collectionRow(),
-          },
-        },
-        2,
-        8,
-        4,
-        4,
-        { epoch: INT, position: BIGINT },
-        8,
-        0,
-        0,
-        0,
-        RELEASE_LIMITS.bytes - 2,
-      ),
       collectionRead: statement(
         collectionRead,
         { route: ROUTE, id: UUID },
@@ -407,20 +357,9 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         0,
         RELEASE_LIMITS.bytes - 2,
       ),
-      due: statement(
-        collectionDue,
-        { partition_no: INT, cutoff: PG_TIMESTAMP, after_time: PG_TIMESTAMP, after_route: ROUTE, after_id: UUID },
-        MAX_DUE,
-        MAX_DUE,
-        1,
-        1,
-        dueRow,
-        MAX_DUE,
-      ),
-      partition: statement(retentionPartition, { partition_no: 4095 }, 1, 1, 1, 1, { write_state: 'initializing' }),
       lock: statement(
         collectionLock,
-        { route: ROUTE, collection_id: UUID, purge_after: PG_TIMESTAMP, time: PG_TIMESTAMP },
+        { route: ROUTE, collection_id: UUID },
         4,
         4,
         4,
@@ -533,17 +472,11 @@ function runtimeStatementBound(id: StatementId, input: Readonly<Record<string, u
 }
 
 const control = (sql: string) => sqlBound({ sql, params: [] }, [], { statements: 1, engineRequests: 0 }, {}, 0);
-function begin() {
-  return memoizedValue(begin, () => control('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'));
-}
 function commandBegin() {
   return memoizedValue(commandBegin, () => control('BEGIN ISOLATION LEVEL SERIALIZABLE'));
 }
 function lockTimeout() {
   return memoizedValue(lockTimeout, () => control("SET LOCAL lock_timeout = '200ms'"));
-}
-function discoveryTimeout() {
-  return memoizedValue(discoveryTimeout, () => control("SET LOCAL statement_timeout = '5000ms'"));
 }
 function commandTimeout() {
   return memoizedValue(commandTimeout, () => control(`SET LOCAL statement_timeout = '${WORK_STEP_DEADLINE_MS}ms'`));
@@ -692,19 +625,6 @@ function cleanupPage() {
     plus(statementOperationBound('titles'), maxBound(childProgress(), headProgress())),
   );
 }
-function lockOnce() {
-  return memoizedValue(lockOnce, () =>
-    plus(
-      checkout(),
-      commandBegin(),
-      lockTimeout(),
-      commandTimeout(),
-      shapeBounds.get(shapes().commandTime)!,
-      shapeBounds.get(shapes().accountShare)!,
-      shapeBounds.get(shapes().lock)!,
-    ),
-  );
-}
 function finalCommandTimeout() {
   return memoizedValue(finalCommandTimeout, () =>
     control(`SET LOCAL statement_timeout = '${WORK_STEP_DEADLINE_MS}ms'`),
@@ -713,170 +633,6 @@ function finalCommandTimeout() {
 function committedEvent() {
   return memoizedValue(committedEvent, () =>
     plus(finalCommandTimeout(), shapeBounds.get(shapes().commandFence)!, commit()),
-  );
-}
-function noEffectCompletion() {
-  return memoizedValue(noEffectCompletion, () =>
-    plus(finalCommandTimeout(), shapeBounds.get(shapes().noEffectFence)!, commit()),
-  );
-}
-function failedCommand() {
-  return memoizedValue(failedCommand, () => plus(rollback()));
-}
-// Native capture retirement and local child cleanup are sequential alternatives. When a native
-// page removes work it returns before the local page; only a retired/empty capture can proceed.
-function removeLocalFresh() {
-  return memoizedValue(removeLocalFresh, () => plus(lockOnce(), cleanupPage(), committedEvent()));
-}
-function removeCaptureProgress() {
-  return memoizedValue(removeCaptureProgress, () => plus(lockOnce(), nativePage(), committedEvent()));
-}
-function removeCaptureThenLocal() {
-  return memoizedValue(removeCaptureThenLocal, () => plus(lockOnce(), nativePage(), cleanupPage(), committedEvent()));
-}
-function removeFresh() {
-  return memoizedValue(removeFresh, () =>
-    maxBound(removeLocalFresh(), removeCaptureProgress(), removeCaptureThenLocal()),
-  );
-}
-function removeNoEffect() {
-  return memoizedValue(removeNoEffect, () => plus(lockOnce(), noEffectCompletion()));
-}
-function removeRetained() {
-  return memoizedValue(removeRetained, () =>
-    plus(
-      statementOperationBound('titles'),
-      maxBound(removeNoEffect(), plus(lockOnce(), nativePage(), noEffectCompletion())),
-    ),
-  );
-}
-function removeFailedAfterWork() {
-  return memoizedValue(removeFailedAfterWork, () =>
-    maxBound(
-      plus(lockOnce(), cleanupPage(), rollback()),
-      plus(lockOnce(), nativePage(), cleanupPage(), rollback()),
-      plus(lockOnce(), cleanupPage(), finalCommandTimeout(), shapeBounds.get(shapes().commandFence)!, rollback()),
-      plus(
-        lockOnce(),
-        nativePage(),
-        cleanupPage(),
-        finalCommandTimeout(),
-        shapeBounds.get(shapes().commandFence)!,
-        rollback(),
-      ),
-      plus(lockOnce(), nativePage(), finalCommandTimeout(), shapeBounds.get(shapes().commandFence)!, rollback()),
-    ),
-  );
-}
-function removeCommandAttempt() {
-  return memoizedValue(removeCommandAttempt, () =>
-    maxBound(removeFresh(), removeNoEffect(), removeRetained(), failedCommand(), removeFailedAfterWork()),
-  );
-}
-function stepHistory() {
-  return memoizedValue(stepHistory, () => dimensions({ bytes: 2 * MAX_DURABLE_JSON_BYTES }));
-}
-function removeDBOSStep() {
-  return memoizedValue(removeDBOSStep, () =>
-    plus(
-      repeated(plus(removeCommandAttempt(), stepHistory()), RETRY_ATTEMPTS()),
-      dimensions({ engineRequests: RETRY_ATTEMPTS() }),
-    ),
-  );
-}
-function discoveryAvailable() {
-  return memoizedValue(discoveryAvailable, () =>
-    plus(
-      checkout(),
-      begin(),
-      discoveryTimeout(),
-      shapeBounds.get(shapes().partition)!,
-      shapeBounds.get(shapes().due)!,
-      commit(),
-    ),
-  );
-}
-function discoveryEmpty() {
-  return memoizedValue(discoveryEmpty, () =>
-    plus(
-      checkout(),
-      begin(),
-      discoveryTimeout(),
-      shapeBounds.get(shapes().partition)!,
-      shapeBounds.get(shapes().due)!,
-      commit(),
-    ),
-  );
-}
-function discoveryPending() {
-  return memoizedValue(discoveryPending, () =>
-    plus(checkout(), begin(), discoveryTimeout(), shapeBounds.get(shapes().partition)!, commit()),
-  );
-}
-function discoveryFailed() {
-  return memoizedValue(discoveryFailed, () =>
-    plus(checkout(), begin(), discoveryTimeout(), shapeBounds.get(shapes().partition)!, rollback()),
-  );
-}
-function discoveryFailedAfterDue() {
-  return memoizedValue(discoveryFailedAfterDue, () =>
-    plus(
-      checkout(),
-      begin(),
-      discoveryTimeout(),
-      shapeBounds.get(shapes().partition)!,
-      shapeBounds.get(shapes().due)!,
-      rollback(),
-    ),
-  );
-}
-function discoveryAttempt() {
-  return memoizedValue(discoveryAttempt, () =>
-    maxBound(discoveryAvailable(), discoveryPending(), discoveryFailed(), discoveryFailedAfterDue()),
-  );
-}
-function discoveryStep() {
-  return memoizedValue(discoveryStep, () =>
-    plus(
-      repeated(plus(discoveryAttempt(), stepHistory()), RETRY_ATTEMPTS()),
-      dimensions({ engineRequests: RETRY_ATTEMPTS() }),
-    ),
-  );
-}
-const continueRequestBytes = SIZE({
-  workflowName: SEGMENT_WORKFLOW_NAME,
-  queueName: 'maintenance',
-  workflowID: `${WORKFLOW_NAME}:${UUID}:${INT}`,
-  workflowIDReusePolicy: 'return-existing',
-});
-const segmentPayloadBytes = MAX_DURABLE_JSON_BYTES;
-function continuationEnqueue() {
-  return memoizedValue(continuationEnqueue, () =>
-    dimensions({
-      engineRequests: RETRY_ATTEMPTS(),
-      bytes: RETRY_ATTEMPTS() * (continueRequestBytes + segmentPayloadBytes),
-    }),
-  );
-}
-function continuationStep() {
-  return memoizedValue(continuationStep, () =>
-    plus(repeated(stepHistory(), RETRY_ATTEMPTS()), dimensions({ engineRequests: RETRY_ATTEMPTS() })),
-  );
-}
-function cutoffStep() {
-  return memoizedValue(cutoffStep, () => dimensions({ engineRequests: 1, bytes: SIZE(ISO_TIMESTAMP) }));
-}
-function segmentIteration() {
-  return memoizedValue(segmentIteration, () => maxBound(discoveryStep(), removeDBOSStep()));
-}
-function segment() {
-  return memoizedValue(segment, () =>
-    plus(
-      dimensions({ bytes: segmentPayloadBytes }),
-      repeated(segmentIteration(), MAX_SEGMENT_ITERATIONS),
-      continuationStep(),
-      continuationEnqueue(),
-    ),
   );
 }
 function publicReductionFull() {
@@ -1258,22 +1014,9 @@ function paths() {
       restoreResponse: mountedRestore(),
       shelfEntry: shelfEntry(),
       shelfCounter: shelfCounter(),
-      duePage: shapeBounds.get(shapes().due)!,
       cleanupPage: cleanupPage(),
-      removeCommand: removeCommandAttempt(),
-      discoveryStep: discoveryStep(),
-      removeStep: removeDBOSStep(),
-      retainedStep: repeated(removeRetained(), RETRY_ATTEMPTS()),
-      emptyDiscoveryStep: plus(
-        repeated(plus(discoveryEmpty(), stepHistory()), RETRY_ATTEMPTS()),
-        dimensions({ engineRequests: RETRY_ATTEMPTS() }),
-      ),
-      segment: segment(),
-      continuationStep: continuationStep(),
-      continuationEnqueue: continuationEnqueue(),
       terminalSharedCleanup: terminal(),
       publicReduction: publicReductionFull(),
-      cutoffStep: cutoffStep(),
     }),
   );
 }
@@ -1291,17 +1034,11 @@ export function COLLECTION_RETENTION_OPERATION_PLAN() {
       owner: 'Library' as const,
       axes: BOUND_AXES,
       limits: Object.freeze({
-        dueKeys: MAX_DUE,
         childRows: MAX_PAGE,
         metadataHistoryRows: MAX_METADATA_HISTORY,
         pinRows: MAX_PINS,
         nativeHoldRows: MAX_NATIVE_HOLDS,
-        segmentIterations: MAX_SEGMENT_ITERATIONS,
-        segmentPartitions: PARTITIONS,
-        durableJsonBytes: MAX_DURABLE_JSON_BYTES,
-        dbosAttempts: RETRY_ATTEMPTS(),
         restoreWindowHours: 720,
-        maintenanceSchedule: '*/10 * * * *',
       }),
       declarations: Object.freeze({
         statements: Object.fromEntries(Object.entries(shapes()).map(([id, shape]) => [id, shapeBounds.get(shape)])),
@@ -1320,13 +1057,7 @@ export function COLLECTION_RETENTION_OPERATION_PLAN() {
         restoreCommand: actorUndo(),
         deleteResponse: mountedDelete(),
         restoreResponse: mountedRestore(),
-        discoveryStep: discoveryStep(),
-        removeStep: removeDBOSStep(),
-        segment: segment(),
-        continuationStep: continuationStep(),
-        continuationEnqueue: continuationEnqueue(),
         terminalSharedCleanup: terminal(),
-        cutoffStep: cutoffStep(),
         perCleanupPage: cleanupPage(),
         perNativeRetirementPage: nativePage(),
       }),
@@ -1342,7 +1073,6 @@ export function COLLECTION_RETENTION_OPERATION_PLAN() {
         staleUndoCAS: actorUndoStaleCas(),
         failedDeleteRollback: actorDeleteRollback(),
         failedUndoRollback: actorUndoRollback(),
-        staleOrNotDue: removeNoEffect(),
         titleProgress: statementOperationBound('titles'),
         memberProgress: memberPage(),
         factProgress: factProgress(),
@@ -1351,16 +1081,6 @@ export function COLLECTION_RETENTION_OPERATION_PLAN() {
         metadataProgress: metadataProgress(),
         metadataHistoryProgress: historyProgress(),
         headPurged: headProgress(),
-        pendingDiscovery: discoveryPending(),
-        emptyDiscovery: discoveryEmpty(),
-        failedDiscoveryRollback: discoveryFailed(),
-        staleRemoval: removeNoEffect(),
-        notDueRemoval: removeNoEffect(),
-        retained: removeRetained(),
-        purged: removeLocalFresh(),
-        nativeCaptureProgress: removeCaptureProgress(),
-        failedRemovalRollback: removeFailedAfterWork(),
-        continuationEnqueue: continuationEnqueue(),
       }),
     }),
   );
@@ -1375,25 +1095,12 @@ export function withCollectionRetentionDeclaration<T>(path: CollectionRetentionP
   return dispatch();
 }
 
-/** Bind a durable DBOS step/enqueue call to its existing engine-request ceiling. */
-export function withCollectionRetentionEngineRequest<T>(path: CollectionRetentionPath, dispatch: () => T): T {
-  const cost = paths()[path];
-  if (cost.engineRequests < 1 || !withinCeiling(cost, cost))
-    throw new TypeError('Collection retention engine request exceeds its owner declaration');
-  return dispatch();
-}
 
 /** Export the pure arithmetic projection for tests and owner composition. */
 export function collectionRetentionMaximumStatement(id: StatementId): Bound {
   return shapeBounds.get(shapes()[id])!;
 }
 
-export function COLLECTION_RETENTION_DBOS_ATTEMPTS() {
-  return memoizedValue(COLLECTION_RETENTION_DBOS_ATTEMPTS, () => RETRY_ATTEMPTS());
-}
-export function COLLECTION_RETENTION_SEGMENT_BOUND() {
-  return memoizedValue(COLLECTION_RETENTION_SEGMENT_BOUND, () => segment());
-}
 export function COLLECTION_RETENTION_SQL_AXES() {
   return memoizedValue(COLLECTION_RETENTION_SQL_AXES, () => BOUND_AXES);
 }
@@ -1406,13 +1113,4 @@ export function collectionRetentionQueryBound(
 ): Bound {
   if (shapes()[id].query.sql !== sql) throw new TypeError(`Collection retention owner/query mismatch: ${id}`);
   return runtimeStatementBound(id, input);
-}
-export const COLLECTION_RETENTION_CONTROLS = Object.freeze({
-  'discover.begin': 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
-  'discover.timeout': "SET LOCAL statement_timeout = '5000ms'",
-  'discover.commit': 'COMMIT',
-  'discover.rollback': 'ROLLBACK',
-});
-export function collectionRetentionControlBound(sql: string): Bound {
-  return control(sql);
 }

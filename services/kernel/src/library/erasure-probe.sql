@@ -18,6 +18,7 @@ probe AS (
     EXISTS (SELECT 1 FROM library.resource WHERE route=input.route AND account_id=input.account_id) AS resource,
     EXISTS (SELECT 1 FROM library.resource_head WHERE route=input.route AND account_id=input.account_id) AS resource_head,
     EXISTS (SELECT 1 FROM library.hosted_reading WHERE route=input.route AND account_id=input.account_id) AS hosted_reading,
+    EXISTS (SELECT 1 FROM library.private_withdrawal WHERE route=input.route AND account_id=input.account_id) AS private_withdrawal,
     EXISTS (SELECT 1 FROM library.reading_day WHERE route=input.route AND account_id=input.account_id) AS reading_day,
     EXISTS (SELECT 1 FROM library.passage_bookmark_set WHERE route=input.route AND account_id=input.account_id) AS passage_bookmark_set,
     EXISTS (SELECT 1 FROM library.passage_notebook_import WHERE route=input.route AND account_id=input.account_id)
@@ -89,6 +90,7 @@ CROSS JOIN LATERAL (VALUES
   (resource, 'resource'::text),
   (resource_head, 'resource_head'::text),
   (hosted_reading, 'hosted_reading'::text),
+  (private_withdrawal, 'private_withdrawal'::text),
   (reading_day, 'reading_day'::text),
   (collection_reading_choice, 'collection_reading_choice'::text),
   (passage_bookmark_set, 'passage_bookmark_set'::text),

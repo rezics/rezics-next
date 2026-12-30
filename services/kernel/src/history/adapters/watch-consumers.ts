@@ -85,6 +85,8 @@ export function registerFavoriteHistoryConsumers(history: HistoryRegistry): void
 }
 
 export function registerPrivateFileHistoryConsumers(history: HistoryRegistry): void {
+  registerOwnerOnlyChange(history, ['access.trash.change'], 'com.rezics.access.trash.changed.v1',
+    'trash-owner-association-unavailable');
   registerOwnerOnlyChange(
     history,
     ['access.private_file.change'],

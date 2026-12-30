@@ -8,7 +8,6 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createAccess } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { clearErasedPostRevisions } from '../../src/content/erased-post-cleanup.ts';
-import readRevision from '../../src/content/read-revision.sql';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
@@ -23,7 +22,7 @@ beforeAll(async () => {
   const publicKey = { ...(await exportJWK(pair.publicKey)), kid: 'erased-digest', alg: 'ES256' };
   const issuer = 'https://erased-digest.auth.test';
   const audience = 'https://erased-digest.api.test';
-  const actions = ['thread:create', 'thread:read', 'board:read', 'post:read', 'post:revise', 'post:erase'];
+  const actions = ['thread:create', 'thread:read', 'board:read', 'post:read', 'post:revise', 'post:delete'];
   sign = (accountId) =>
     new SignJWT({
       client_id: 'web',
@@ -127,7 +126,7 @@ const cleanup = (f: Fixture) =>
     () => new Date(Date.now() + 31 * 86_400_000),
   );
 
-test('physical erasure clears each erased revision body and digest together and preserves immutable metadata', async () => {
+test('clearing Trash cannot remove the original revision bodies or digests', async () => {
   const f = await fixture();
   await revise(f, 'Second secret');
   await revise(f, 'Third secret');
@@ -138,20 +137,8 @@ test('physical erasure clears each erased revision body and digest together and 
   const page = await call(f.bearer, 'GET', `/threads/${f.thread}/posts`);
   expect(page.status).toBe(200);
   expect((await page.json()).posts).toMatchObject([{ id: f.post, body: null, sha256: null, removed: true }]);
-  expect(await cleanup(f)).toEqual({ pageSizes: [3], clearedRevisions: 3 });
-  expect(await stored(f)).toEqual(
-    before.map((row) => ({ ...row, body: null, body_sha256: null, search_text: null, availability: 'erased' })),
-  );
   expect(await cleanup(f)).toEqual({ pageSizes: [], clearedRevisions: 0 });
-  for (const row of before) {
-    const selected = await readRevision.run(db.admin, {
-      route: routeOf(f.post)!,
-      thread_id: f.thread,
-      post_id: f.post,
-      revision_id: row.revision_id,
-    });
-    expect(selected).toMatchObject([{ body: null, body_sha256: null, availability: 'erased' }]);
-  }
+  expect(await stored(f)).toEqual(before);
 });
 
 test('database refuses unpaired digests and any revision change except tombstone-authorized physical erasure', async () => {
@@ -187,6 +174,9 @@ test('database refuses unpaired digests and any revision change except tombstone
     "body=NULL,body_sha256=NULL,search_text=NULL,availability='erased',licence='MIT'",
   ])
     await expect(update(set)).rejects.toMatchObject({ code: '23514' });
+  await expect(update("body=NULL,body_sha256=NULL,search_text=NULL,availability='erased'")).rejects.toMatchObject({ code: '23514' });
+  await db.admin.query('UPDATE content.post SET purge_started_at=statement_timestamp() WHERE route=$1 AND post_id=$2',
+    [routeOf(f.post), f.post]);
   await update("body=NULL,body_sha256=NULL,search_text=NULL,availability='erased'");
   const forbidden: [string, unknown[]][] = [
     ["licence='MIT'", []],

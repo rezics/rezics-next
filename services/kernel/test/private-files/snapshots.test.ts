@@ -202,7 +202,7 @@ test('native erasure consumes committed chunks, incomplete uploads and spent ide
   }
 }, 60_000);
 
-test('interrupted deletion blocks download, retains quota and replays one page without advancing twice', async () => {
+test('withdrawal hides every chunk, frees active quota and retains the entire snapshot across clear and retry', async () => {
   const owner = accounts.paged;
   const client = native.client(native.access.bearer('paged'));
   const route = routeOf(owner)!;
@@ -233,16 +233,22 @@ test('interrupted deletion blocks download, retains quota and replays one page w
   const remote = client.accounts({ accountId: owner })['private-files']({ snapshotId: item.snapshotId });
   const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
   for (let i = 0; i < 2; i++) {
-    expect((await remote.$retire.post({}, { headers })).data).toEqual({ done: false });
-    expect(await chunkIndexes()).toEqual([0]);
+    expect((await remote.$retire.post({}, { headers })).data).toEqual({ done: true });
+    expect(await chunkIndexes()).toHaveLength(65);
   }
   expect(await listPrivateFiles(client, owner)).toMatchObject({
-    usedBytes: item.bytes,
-    snapshots: [{ state: 'deleting', nextChunk: 1 }],
+    usedBytes: 0,
+    snapshots: [],
   });
   await expect(downloadPrivateFileChunk(client, owner, item.snapshotId, 0)).rejects.toMatchObject({ status: 404 });
   await deletePrivateFile(client, owner, item.snapshotId);
-  expect(await chunkIndexes()).toEqual([]);
+  const cleared = await native.db.admin.query(
+    `UPDATE core.trash_item SET cleared_at=statement_timestamp()
+     WHERE route=$1 AND owner_id=$2 AND resource_id=$3 AND kind='private_file'`, key,
+  );
+  expect(cleared.rowCount).toBe(1);
+  await deletePrivateFile(client, owner, item.snapshotId);
+  expect(await chunkIndexes()).toHaveLength(65);
   expect((await listPrivateFiles(client, owner)).usedBytes).toBe(0);
 }, 60_000);
 

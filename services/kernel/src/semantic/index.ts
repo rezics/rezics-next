@@ -100,7 +100,6 @@ export type {
   SubjectIntroduction,
 } from './copy-work-reader-port.ts';
 
-export { semanticRetention } from './retention.ts';
 export type { RetentionPage, RetentionInput } from './retention.ts';
 export {
   prepareRecordPurgeAuthority,

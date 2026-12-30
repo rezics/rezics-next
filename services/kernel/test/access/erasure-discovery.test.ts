@@ -53,6 +53,18 @@ const discover = (accountId: string, store: string, role: string, page = 0) =>
 async function residue(table: string, role: string, id: string, routing: string) {
   const route = routing === 'owner' ? routeOf(id)! : routing === 'zero' ? 0 : 1;
   const nativeId = newId(route);
+  if(table==='application_record'){
+    await insert(table,{route,account_id:id,app:'launcher',kind:'record',record_id:nativeId,revision:1,change_no:1,value:{},bytes:2,deletion_id:crypto.randomUUID()});
+    return;
+  }
+  if(table==='trash_item'){
+    await insert(table,{route,owner_id:id,kind:'post',resource_id:nativeId,deleted_at:at,restore_until:later,deletion_id:crypto.randomUUID()});
+    return;
+  }
+  if(table==='trash_recovery'){
+    await insert(table,{route,owner_id:nativeId,actor_id:newId(16),ticket:crypto.randomUUID(),reason:'Requested',recorded_at:at,[role]:id});
+    return;
+  }
   if (table === 'agent_claim') {
     await insert(table, {
       route: 0,
@@ -121,7 +133,8 @@ async function residue(table: string, role: string, id: string, routing: string)
         });
       return;
     }
-    if (table === 'opening_intent') await insert(table, common);
+    if(table==='opening_retained_intent') await insert(table,{...common,intent_id:crypto.randomUUID(),request:{}});
+    else if (table === 'opening_intent') await insert(table, common);
     else {
       await db.admin.query(
         "INSERT INTO openings.attempt (venue_id, round_id, status, snapshot, slot) VALUES ($1,$1,'booked','{}','[1,2)')",
@@ -451,6 +464,9 @@ async function residue(table: string, role: string, id: string, routing: string)
 const inventory: Record<string, string> = {
   live_copy_inventory: 'account_id',
   live_copy_business_inventory: 'account_id',
+  trash_item:'owner_id',
+  trash_recovery:'owner_id,actor_id',
+  application_record:'account_id',
   footprint_entry: 'account_id',
   footprint_provider_total: 'account_id',
   launcher_report: 'reporter',
@@ -460,6 +476,7 @@ const inventory: Record<string, string> = {
   opening_standing: 'account_id',
   opening_activation: 'host_id',
   opening_intent: 'account_id,host_id',
+  opening_retained_intent:'account_id,host_id',
   opening_seat: 'account_id,host_id',
   opening_notice: 'account_id,host_id',
   account_discovery_intent: 'account_id',

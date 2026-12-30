@@ -25,7 +25,7 @@ export async function readCurrentRestorationConflict(
     const authorization = await accessCommandAuthorization(
       deps.access,
       actor,
-      'post:erase',
+      'post:delete',
       { route, id: postId },
       { pool: deps.pool, deadline: context.deadline },
       () => new ContentNotFoundError(),

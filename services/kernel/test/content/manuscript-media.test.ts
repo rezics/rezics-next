@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
-import { createManuscriptErasureEffect } from '../../src/content/manuscript-protection-erasure.ts';
-import type { CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { ManuscriptMediaSelection } from '../../src/content/manuscript-media-selection.ts';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
@@ -147,7 +145,7 @@ test('a manuscript image cannot cross principals, books on the same route, or si
   expect((await download(original, first.value, 'author')).status).toBe(200);
   const erased = await call(
     'POST',
-    chapters(a.catalogueId) + '/' + first.value.documentId + ':erase',
+    chapters(a.catalogueId) + '/' + first.value.documentId + ':trash',
     {},
     'author',
     first.value.revisionId,
@@ -158,26 +156,13 @@ test('a manuscript image cannot cross principals, books on the same route, or si
 
   const { pool } = currentMediaUploadScenario().system.database;
   const partition = partitionOf(routeOf(image.id)!);
-  const request = await pool.query<CloudEvent>(
-    `SELECT '1.0' AS specversion,id,'urn:rezics:log:'||partition_no||'.'||epoch AS source,type,subject,
-            lpad(position::text,19,'0') AS sequence,'application/json' AS datacontenttype,recorded_at::text AS time,data
-     FROM core.outbox WHERE partition_no=$1 AND type='com.rezics.content.manuscript.erasure-requested.v1'
-       AND subject=$2`,
-    [partition, first.value.documentId],
-  );
-  expect(request.rows).toHaveLength(1);
-  const event = request.rows[0]!;
-  const effect = createManuscriptErasureEffect(pool);
-  const delivery = { ...event, time: new Date(event.time).toISOString() };
-  await effect.run(delivery);
-  await effect.run(delivery);
   const purges = await pool.query(
     `SELECT data FROM core.outbox WHERE partition_no=$1 AND type='com.rezics.content.media.erased.v1'
        AND data->>'mediaId'=$2`,
     [partition, image.id],
   );
-  expect(purges.rows).toEqual([{ data: { mediaId: image.id, containerId: a.catalogueId } }]);
-  expect((await driver.inspect()).media.find((row) => row.id === image.id)?.erased).toBe(true);
+  expect(purges.rows).toEqual([]);
+  expect((await driver.inspect()).media.find((row) => row.id === image.id)?.erased).toBe(false);
   expect((await download({ ...second, variant: 'original' }, undefined, 'author')).status).toBe(200);
 });
 

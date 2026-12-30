@@ -105,7 +105,7 @@ test('the private uploader inventory follows reservation, processing, rejection 
         container: { id: media.containerId, kind: 'thread' },
         actions: {
           read: null,
-          remove: { operationId: 'media.erase' },
+          remove: { operationId: 'media.delete' },
           resume: {
             operationId: 'media.read_reservation',
             mode: 'same-reservation',
@@ -165,7 +165,7 @@ test('the private uploader inventory follows reservation, processing, rejection 
     actualByteCount: media.source.bytes.length,
     actions: {
       read: { operationId: 'media.authorize_download', recheckAtUse: true },
-      remove: { operationId: 'media.erase' },
+      remove: { operationId: 'media.delete' },
       resume: null,
       retry: null,
     },
@@ -217,7 +217,7 @@ test('rejected media stays rejected and directs the uploader to choose a new fil
     state: 'rejected',
     actions: {
       read: null,
-      remove: { operationId: 'media.erase' },
+      remove: { operationId: 'media.delete' },
       resume: null,
       retry: { operationId: 'media.create', guidance: 'choose-new-file' },
     },

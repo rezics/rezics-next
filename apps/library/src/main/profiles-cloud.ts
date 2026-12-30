@@ -199,7 +199,7 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetche
           const expected = privateSaveKind(game);
           if (
             !expected ||
-            !snapshots.some((item) => item.profileId === id && item.kind === expected && item.state !== 'deleting')
+            !snapshots.some((item) => item.profileId === id && item.kind === expected)
           )
             throw new ReviewError('Choose an available backup for this game type.');
           warnings.push(

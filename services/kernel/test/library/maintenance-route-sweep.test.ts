@@ -43,7 +43,6 @@ test('empty maintenance sources finish in one durable step and a sparse sweep vi
     expect(await run(bulk)).toEqual([{ name: expiry, output: ROUTES }]);
     for (const kind of [
       'entryIncarnationCutover',
-      'labelRetention',
       'labelConsolidationRetention',
       'entryAnnotationCorrectionRetention',
     ]) {

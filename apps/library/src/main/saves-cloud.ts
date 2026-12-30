@@ -253,7 +253,7 @@ export function createCloud(
             }),
           );
           hashes = result.hashes;
-          const same = remote.filter((s) => s.worldId === worldId && s.state !== 'deleting');
+          const same = remote.filter((s) => s.worldId === worldId);
           const parents = same.filter((s) => s.state === 'complete');
           const matching = [...parents, ...same].find((s) => s.sha256 === result.sha256 && s.bytes === result.bytes);
           if (!matching && usedBytes + result.bytes > quotaBytes) {

@@ -49,7 +49,7 @@ beforeAll(async () => {
     {
       accountId,
       clientId: 'rezics-website',
-      scopes: ['media:create', 'media:complete', 'media:read_reservation', 'media:erase'],
+      scopes: ['media:create', 'media:complete', 'media:read_reservation', 'media:delete'],
     },
   );
 });
@@ -294,7 +294,7 @@ test('avatar readers and downloads reject other purposes, owners, unknown ids an
     "state='rejected',decision='unsafe-image'",
     'taken_down=true,security_revision=1',
     'erased=true,security_revision=1',
-    'collection_pending=true',
+    'erased=true,trashed=true,security_revision=security_revision+1',
     "purpose='post-image'",
   ]) {
     const id = newId(targetRoute);

@@ -287,45 +287,48 @@ test('the hourly directory elects exactly aged unclaimed and already pending med
   await admin.query('DELETE FROM content.media WHERE route=$1 AND media_id=$2', [route + 16, young.id]);
 });
 
-test('all unclaimed states collect at exactly 24 hours; younger, claimed, erased and remote objects survive', async () => {
+test('only incomplete and rejected uploads collect at 24 hours, including when a completed upload is unclaimed', async () => {
   const targets = await Promise.all(
-    (['reserved', 'uploaded', 'available', 'rejected'] as const).map((state, i) => media(state, old, route + i)),
+    (['reserved', 'rejected'] as const).map((state, i) => media(state, old, route + i)),
   );
-  const younger = await media('available', young),
+  const younger = await media('reserved', young),
+    completed = await media('uploaded'),
+    available = await media('available'),
     claimed = await media(),
     erased = await media();
-  const remote = await media('available', old, route + 16);
+  const remote = await media('reserved', old, route + 16);
   await admin.query('UPDATE content.media SET claimed_at=$3 WHERE route=$1 AND media_id=$2', [route, claimed.id, at]);
   await admin.query(
     'UPDATE content.media SET erased=true, security_revision=security_revision+1 WHERE route=$1 AND media_id=$2',
     [route, erased.id],
   );
-  const retained = [younger, claimed, erased, remote].flatMap((m) =>
+  const retained = [younger, completed, available, claimed, erased, remote].flatMap((m) =>
     [...storage.keys.keys()].filter((key) => key.startsWith(`m/${m.id}/`)),
   );
-  expect(await job().collectPartition(partition, 100)).toMatchObject({ partition, collected: 4, complete: true });
+  expect(await job().collectPartition(partition, 100)).toMatchObject({ partition, collected: 2, complete: true });
   for (const m of targets) {
     expect(await row(m)).toBeUndefined();
     expect([...storage.keys.keys()].filter((k) => k.startsWith(`m/${m.id}/`))).toEqual([]);
   }
-  for (const m of [younger, claimed, erased, remote]) expect(await row(m)).toBeDefined();
+  for (const m of [younger, completed, available, claimed, erased, remote]) expect(await row(m)).toBeDefined();
   for (const key of retained) expect(storage.keys.has(key)).toBe(true);
   const snapshot = await effects();
   expect(await job().collectPartition(partition, 100)).toMatchObject({ examined: 0, collected: 0, complete: true });
   expect(await effects()).toEqual(snapshot);
   const events = (await admin.query('SELECT type,data FROM core.outbox')).rows;
   for (const event of events) expect(Object.hasOwn(CONTENT_EVENTS(), event.type)).toBe(true);
-  expect(events.filter((e) => e.type === 'com.rezics.content.media.collected.v1')).toHaveLength(4);
+  expect(events.filter((e) => e.type === 'com.rezics.content.media.collected.v1')).toHaveLength(2);
   expect(await job().collectPartition(partition + 1, 1)).toMatchObject({ collected: 1 });
 });
 
 for (const failAfter of [0, 1])
   test(`prefix failure after ${failAfter} keys leaves a durable fence and retries all variants`, async () => {
-    const m = await media();
+    const m = await media('reserved');
+    storage.keys.set(`m/${m.id}/draft`,Buffer.from('unconfirmed'));
     storage.failAfter = failAfter;
     await expect(job().collectPartition(partition, 1)).rejects.toThrow('remote prefix deletion failed');
     expect(await row(m)).toMatchObject({ collection_pending: true, claimed_at: null });
-    expect(storage.keys.size).toBe(3 - failAfter);
+    expect(storage.keys.size).toBe(2 - failAfter);
     // Pending retries remain eligible even if metadata age is subsequently corrected.
     await admin.query('UPDATE content.media SET created_at=$3 WHERE route=$1 AND media_id=$2', [route, m.id, at]);
     expect(await job().collectPartition(partition, 1)).toMatchObject({ collected: 1 });
@@ -363,7 +366,7 @@ test('selection enumerates sixteen exact routes with two bounded seeks and caps 
 });
 
 test('duplicate jobs replay per-object commands without duplicate collected effects', async () => {
-  const m = await media();
+  const m = await media('reserved');
   const barrier = gate();
   storage.deleting = barrier;
   const first = job().collectPartition(partition, 1);
@@ -401,7 +404,7 @@ test('claim commits after actual selection and fence revalidation preserves its 
 });
 
 test('collection commits its fence before deletion and claim refuses with no reference or receipt', async () => {
-  const m = await media();
+  const m = await media('reserved');
   const barrier = gate();
   storage.deleting = barrier;
   const collection = job().collectPartition(partition, 1);
@@ -425,7 +428,7 @@ test('collection commits its fence before deletion and claim refuses with no ref
   expect(storage.keys.size).toBe(0);
 });
 
-test('processing holds the actual row lock until all writes publish before collection can fence', async () => {
+test('the collector cannot interrupt an uploaded object during processing', async () => {
   const bytes = await sharp({ create: { width: 127, height: 61, channels: 3, background: 'red' } })
     .png()
     .toBuffer();
@@ -440,29 +443,10 @@ test('processing holds the actual row lock until all writes publish before colle
   selection.release();
   barrier.release();
   await image;
-  await collection;
-  expect(await row(m)).toBeUndefined();
-  expect(storage.keys.size).toBe(0);
-  await createImageJob(pool, storage).process(m.id);
-  expect(storage.keys.size).toBe(0);
-});
-
-test('processing started after a committed collection fence never writes', async () => {
-  const m = await media('uploaded');
-  const barrier = gate();
-  storage.deleting = barrier;
-  const collection = job().collectPartition(partition, 1);
-  await barrier.entered;
-  try {
-    const result = await createImageJob(pool, storage).process(m.id);
-    expect(result.state).toBe('already_terminal');
-    expect([...storage.keys.keys()]).toEqual([`m/${m.id}/original`]);
-  } finally {
-    barrier.release();
-    await collection;
-  }
-  await collection;
-  expect(storage.keys.size).toBe(0);
+  expect(await collection).toMatchObject({collected:0});
+  expect(await row(m)).toMatchObject({state:'available',collection_pending:false});
+  expect(storage.keys.size).toBeGreaterThan(1);
+  expect(storage.deletions).toEqual([]);
 });
 
 test('checkGrowth measures three scales of unrelated and same-partition rows through the real production pool', async () => {

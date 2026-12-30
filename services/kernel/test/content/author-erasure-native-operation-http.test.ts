@@ -18,7 +18,7 @@ const metadata = (scope: NativeScope, authorId: string, posts: number, revisions
   threadId: scope.threadId,
   authorId,
   processedPosts: posts,
-  erasedRevisions: revisions,
+  movedPosts: revisions,
   steps,
 });
 
@@ -33,7 +33,7 @@ function problem(result: NativeCall, status: number, code: string) {
 
 async function start(f: AuthorErasureFixture, scope: NativeScope) {
   const key = randomUUID();
-  const path = `/v1/threads/${scope.threadId}:erase`;
+  const path = `/v1/threads/${scope.threadId}:trash`;
   const body = { authorId: f.author.actor.accountId };
   const initial = await f.call('POST', path, { body, key, bearer: f.author.bearer });
   expect(initial.response.status).toBe(202);
@@ -208,7 +208,7 @@ async function recordedWork(f: AuthorErasureFixture, workflowId: string, scope: 
   return rows[0]!;
 }
 
-test('31 one-revision posts keep all 62 cleanup receipts with two mechanical checkpoints', async () => {
+test('31 posts are withdrawn with no cleanup receipts', async () => {
   const f = await createAuthorErasureFixture();
   try {
     const scope = await f.scope(31, 1);
@@ -216,9 +216,9 @@ test('31 one-revision posts keep all 62 cleanup receipts with two mechanical che
     await f.startWorker();
     const workflowId = await binding(f, started.id);
     const result = await f.client.retrieveWorkflow(workflowId).getResult({ pollingIntervalMs: 10 });
-    expect(result).toEqual({ processedPosts: 31, erasedRevisions: 31 });
-    // Source, first decision, remaining decisions, barrier event and cleanup driver.
-    expect(await recordedWork(f, workflowId, scope)).toEqual({ outputs: 5, keys: 1, history: 1, cleanup: 62 });
+    expect(result).toEqual({ processedPosts: 31, movedPosts: 31 });
+    // Source, first decision, remaining decisions, and final progress event.
+    expect(await recordedWork(f, workflowId, scope)).toEqual({ outputs: 4, keys: 1, history: 1, cleanup: 0 });
     expect((await status(f, started.id)).value).toEqual({
       name: started.initial.value!.name,
       done: true,
@@ -227,7 +227,7 @@ test('31 one-revision posts keep all 62 cleanup receipts with two mechanical che
     });
     const rows = await authorRows(f, scope);
     expect(rows).toHaveLength(31);
-    expect(rows.every((row) => row.body === null && row.revision_availability === 'erased')).toBe(true);
+    expect(rows.every((row) => row.body !== null && row.revision_availability === 'available')).toBe(true);
     await noSecrets(f, scope, workflowId);
   } finally {
     await f.close();
@@ -270,12 +270,11 @@ test('Posts: durable author erasure operation, current authority and bounded rec
     await f.stopWorker(true);
     await f.startWorker();
     const result = await f.client.retrieveWorkflow(workflowId).getResult({ pollingIntervalMs: 10 });
-    expect(result).toEqual({ processedPosts: 205, erasedRevisions: scope.revisionCount });
+    expect(result).toEqual({ processedPosts: 205, movedPosts: 205 });
     expect((await f.client.getWorkflow(workflowId))?.status).toBe('SUCCESS');
     const work = await recordedWork(f, workflowId, scope);
-    // 205 first revision pages, one extra, and one media command per revision.
-    expect(work.cleanup).toBe(206 + scope.revisionCount);
-    expect(work.outputs).toBe(5);
+    expect(work.cleanup).toBe(0);
+    expect(work.outputs).toBe(4);
     expect(work.history).toBe(1);
     expect(work.keys).toBe(1);
     const done = await status(f, started.id);
@@ -283,7 +282,7 @@ test('Posts: durable author erasure operation, current authority and bounded rec
     expect(done.value).toEqual({
       name: started.initial.value!.name,
       done: true,
-      metadata: metadata(scope, f.author.actor.accountId, 205, scope.revisionCount, 3),
+      metadata: metadata(scope, f.author.actor.accountId, 205, 205, 3),
       response: result,
     });
     const erased = await authorRows(f, scope);
@@ -291,11 +290,12 @@ test('Posts: durable author erasure operation, current authority and bounded rec
     for (const row of erased)
       expect(row).toMatchObject({
         availability: 'erased',
-        revision_availability: 'erased',
-        body: null,
-        digest: null,
-        search_text: null,
-        deleted_at: null,
+        revision_availability: 'available',
+        body: expect.any(String),
+        digest: expect.any(String),
+        search_text: expect.any(String),
+        deleted_at: expect.any(Date),
+        purge_started_at: null,
       });
     expect(await otherRows(f, scope)).toEqual(survivors);
     const media = (
@@ -304,9 +304,9 @@ test('Posts: durable author erasure operation, current authority and bounded rec
         scope.mediaId,
       ])
     ).rows;
-    expect(media).toEqual([{ erased: true, claimed_item_id: scope.posts[0]!.id }]);
-    expect(f.objects.inspect().filter(({ key }) => key.startsWith(`m/${scope.mediaId}/`))).toEqual([]);
-    expect(purged.filter((prefix) => prefix === `m/${scope.mediaId}/`)).toHaveLength(1);
+    expect(media).toEqual([{ erased: false, claimed_item_id: scope.posts[0]!.id }]);
+    expect(f.objects.inspect().filter(({ key }) => key.startsWith(`m/${scope.mediaId}/`))).not.toEqual([]);
+    expect(purged.filter((prefix) => prefix === `m/${scope.mediaId}/`)).toHaveLength(0);
     await tombstone(f, scope);
     const before = await effects(f, scope);
     expect(before.operations).toHaveLength(1);
@@ -358,12 +358,12 @@ test('a revoked native post grant stops the next attributed page, retains truthf
     expect(done.value).toEqual({
       name: started.initial.value!.name,
       done: true,
-      metadata: metadata(scope, f.author.actor.accountId, 100, 300, 2),
+      metadata: metadata(scope, f.author.actor.accountId, 100, 100, 2),
       error: { code: 7, message: 'Permission denied' },
     });
     const rows = await authorRows(f, scope);
     expect(rows.filter((row) => row.availability === 'erased')).toHaveLength(300);
-    for (const row of rows.slice(0, 300)) expect(row).toMatchObject({ body: null, digest: null, search_text: null });
+    for (const row of rows.slice(0, 300)) expect(row).toMatchObject({ body: expect.any(String), digest: expect.any(String), search_text: expect.any(String) });
     expect(rows.slice(300).every((row) => row.availability === 'available' && row.body !== null)).toBe(true);
     expect(await otherRows(f, scope)).toEqual(survivors);
     const before = await effects(f, scope);
@@ -376,10 +376,9 @@ test('a revoked native post grant stops the next attributed page, retains truthf
     expect(replay.text).toBe(started.initial.text);
     expect((await status(f, started.id)).value).toEqual(done.value);
     problem(
-      await f.call('POST', `/v1/posts/${deniedPost.id}:erase`, {
+      await f.call('DELETE', `/v1/posts/${deniedPost.id}`, {
         bearer: f.author.bearer,
         key: randomUUID(),
-        body: { reason: 'Current grant is revoked' },
       }),
       403,
       'forbidden',
@@ -412,7 +411,7 @@ test('real account suspension at a committed page invalidates the prior bearer a
     });
     expect(await f.client.getEvent(workflowId, CONTENT_OPERATION_PROGRESS, -1)).toEqual({
       processedPosts: 100,
-      erasedRevisions: 300,
+      movedPosts: 100,
       steps: 2,
     });
     expect((await f.client.getWorkflow(workflowId))?.status).toBe('ERROR');
@@ -434,7 +433,7 @@ test('real account suspension at a committed page invalidates the prior bearer a
     const rows = await authorRows(f, scope);
     expect(rows.filter((row) => row.availability === 'erased')).toHaveLength(300);
     expect(
-      rows.slice(0, 300).every((row) => row.body === null && row.digest === null && row.search_text === null),
+      rows.slice(0, 300).every((row) => row.body !== null && row.digest !== null && row.search_text !== null),
     ).toBe(true);
     expect(rows.slice(300).every((row) => row.availability === 'available' && row.body !== null)).toBe(true);
     expect(await otherRows(f, scope)).toEqual(survivors);

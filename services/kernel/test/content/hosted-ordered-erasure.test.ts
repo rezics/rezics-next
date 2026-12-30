@@ -12,16 +12,12 @@ import {
   readHostedVersionOccurrence,
   stageHostedVersionOccurrence,
 } from '../../src/content/hosted-version-store.ts';
-import redact from '../../src/content/manuscript-redact-page.sql';
-import { createManuscriptErasureEffect } from '../../src/content/manuscript-protection-erasure.ts';
-import { BATCH_ENVELOPES, readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { observeSql } from './support/sql-observer.ts';
 import { guest, manuscript, withManuscriptJourney } from './support/manuscript-journey.ts';
 
 setDefaultTimeout(180_000);
 
-test('a physically erased chapter stays withheld while the author appends and point-publishes another chapter', async () => {
+test('a withdrawn chapter stays withheld while the author appends and point-publishes another chapter', async () => {
   await withManuscriptJourney(async (f) => {
     const book = await f.createBook();
     const { path, catalogueId, documentPath } = book;
@@ -58,36 +54,9 @@ test('a physically erased chapter stays withheld while the author appends and po
     const estimates = async () =>
       (await f.get(`${path}?kind=publication&includeTitle=1&includeEstimates=1`, guest)).estimates;
     expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 14, wordCount: 2 });
-    await f.post(`${documentPath(revised.documentId)}:erase`, {}, { ifMatch: JSON.stringify(revised.revisionId) });
+    await f.post(`${documentPath(revised.documentId)}:trash`, {}, { ifMatch: JSON.stringify(revised.revisionId) });
     expect(await estimates()).toBeUndefined();
 
-    // Deliver the committed event to finish physical cleanup before exercising the ordered writer.
-    const type = 'com.rezics.content.manuscript.erasure-requested.v1';
-    const { rows } = await pool.query<{ partition_no: number; epoch: number; position: string }>(
-      'SELECT partition_no,epoch,position::text FROM core.outbox WHERE type=$1 AND subject=$2',
-      [type, revised.documentId],
-    );
-    expect(rows).toHaveLength(1);
-    const { partition_no, epoch, position } = rows[0]!;
-    const envelope = await readCommittedProjectionEnvelope(
-      pool,
-      { partition: partition_no, epoch, position: BigInt(position) },
-      BATCH_ENVELOPES,
-    );
-    const event = envelope?.events.find((item) => item.type === type && item.subject === revised.documentId);
-    if (!event) throw new Error('Missing committed chapter erasure');
-    const observer = observeSql(pool);
-    try {
-      await createManuscriptErasureEffect(pool).run(event);
-      expect(observer.records.filter(({ statement }) => statement === redact.sql)).toHaveLength(2);
-    } finally {
-      await observer.close();
-    }
-    const candidates = await pool.query(
-      'SELECT FROM content.hosted_manuscript_candidate WHERE route=$1 AND catalogue_id=$2',
-      [routeOf(catalogueId), catalogueId],
-    );
-    expect(candidates.rows).toHaveLength(0);
     const erased = await pool.query(
       `SELECT availability,body_sha256,character_count_v1,word_count_v1,
           EXISTS (SELECT FROM content.hosted_manuscript_pin WHERE route=$1 AND catalogue_id=$2 AND document_id=$3) AS pinned
@@ -95,15 +64,8 @@ test('a physically erased chapter stays withheld while the author appends and po
        WHERE route=$1 AND catalogue_id=$2 AND document_id=$3`,
       [routeOf(catalogueId), catalogueId, revised.documentId],
     );
-    expect(erased.rows).toEqual(
-      Array(2).fill({
-        availability: 'erased',
-        body_sha256: null,
-        character_count_v1: null,
-        word_count_v1: null,
-        pinned: false,
-      }),
-    );
+    expect(erased.rows).toHaveLength(2);
+    expect(erased.rows.every((row) => row.availability === 'available' && row.body_sha256 && row.pinned)).toBe(true);
 
     // Neither the current author nor a lower-level overlay can select an erased pin.
     await book.append(pinned.revisionId, f.id(), revised, { status: 404 });

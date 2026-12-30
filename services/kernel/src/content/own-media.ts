@@ -23,7 +23,7 @@ import { withOwnMediaReadSnapshot } from './own-media-read-connection.ts';
 export const OWN_MEDIA_PAGE_SIZE = 20;
 const firstMediaId = '00000000-0000-0000-0000-000000000000';
 const cursorFilter = 'all-media-v1';
-const mediaActions = ['media:read_reservation', 'media:read', 'media:erase', 'thread:read', 'post:read'] as const;
+const mediaActions = ['media:read_reservation', 'media:read', 'media:delete', 'thread:read', 'post:read'] as const;
 
 type MediaRow = Readonly<{
   id: string;
@@ -285,7 +285,7 @@ function baseCandidate(
     actions: {
       read,
       remove:
-        authorized.remove && state !== 'erased' && !row.collection_pending ? { operationId: 'media.erase' } : null,
+        authorized.remove && (isAvailable || (live && state === 'uploaded')) ? { operationId: 'media.delete' } : null,
       resume: canResume
         ? {
             operationId: 'media.read_reservation',
@@ -324,7 +324,7 @@ async function readObjectHome(
     const [reservation, read, remove] = await Promise.all([
       decisionsFor(decisions, bounded, 'media:read_reservation', 'content.media', ids, time),
       decisionsFor(decisions, bounded, 'media:read', 'content.media', ids, time),
-      decisionsFor(decisions, bounded, 'media:erase', 'content.media', ids, time),
+      decisionsFor(decisions, bounded, 'media:delete', 'content.media', ids, time),
     ]);
     const threadIds = rows.map(({ thread_id }) => thread_id).filter((id): id is string => id !== null);
     const postIds = rows.filter((row) => row.container_kind === 'post').map(({ context_id }) => context_id);

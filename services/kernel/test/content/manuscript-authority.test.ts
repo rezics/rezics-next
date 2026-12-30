@@ -14,7 +14,7 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createNativeContentSystemWithOrdinaryScopes, type NativeContentSystem } from './support/native-system.ts';
 
 setDefaultTimeout(180_000);
-const scopes = ['manuscript:create', 'manuscript:read', 'manuscript:revise', 'manuscript:erase'];
+const scopes = ['manuscript:create', 'manuscript:read', 'manuscript:revise', 'manuscript:delete'];
 const input = { title: 'Private opening', body: fromPlainText('Opening text'), licence: 'MIT', subjectIds: [] };
 let system: NativeContentSystem;
 beforeAll(async () => {
@@ -88,7 +88,7 @@ test('a new author with only manuscript scopes receives one private catalogue ro
   expect(system.actions.get('manuscript:read')?.anonymous).toBe(true);
   expect(system.actions.get('manuscript:revise')?.['x-resource-types']).toContain('content.media');
   expect(resourceRoleCatalogue(system.access)?.roles.get('content.manuscript.owner')).toEqual([
-    'manuscript:erase',
+    'manuscript:delete',
     'manuscript:manage_editors',
     'manuscript:read',
     'manuscript:revise',
@@ -154,7 +154,7 @@ test('a new author with only manuscript scopes receives one private catalogue ro
   const erase = await accessCheck(
     system.access,
     actor,
-    'manuscript:erase',
+    'manuscript:delete',
     { route, id: catalogueId },
     { pool, deadline: deadline() },
   );

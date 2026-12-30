@@ -45,13 +45,13 @@ const actionNames = [
   'post:create',
   'post:read',
   'post:revise',
-  'post:erase',
+  'post:delete',
   'report:create',
   'media:create',
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
 ];
 const loginScopes = actionNames.filter((action) => action !== 'media:complete');
 const websiteScopes = ['openid', 'offline_access', ...actionNames];

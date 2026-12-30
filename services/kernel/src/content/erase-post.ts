@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
 import type { DurableOperationAnchor, InitiatorRestorer } from '../access/durable-initiator.ts';
+import { registerTrash } from '../command/trash.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import {
   principalCommandIdentity,
@@ -82,12 +83,13 @@ type Point =
       mode: 'public' | 'hard';
       reason: string;
     }>
-  | Readonly<{ action: 'post:erase'; kind: 'post'; id: string; reason: string; softDelete?: boolean }>
-  | Readonly<{ action: 'media:erase'; kind: 'media'; id: string; reason: string }>;
+  | Readonly<{ action: 'post:delete'; kind: 'post'; id: string; reason: string }>
+  | Readonly<{ action: 'media:delete'; kind: 'media'; id: string; reason: string }>;
 type Scope = {
   id: string;
   container_id: string | null;
   collection_pending: boolean;
+  owner_id: string | null;
   board_id: string | null;
 };
 
@@ -102,7 +104,7 @@ async function prepareAuthorizedPoint(
   context: ErasePostContext,
 ) {
   if (actor.kind !== 'account' && actor.kind !== 'durable-initiator') throw new GrantDeniedError();
-  if (actor.kind === 'durable-initiator' && requested.action !== 'post:erase') throw new GrantDeniedError();
+  if (actor.kind === 'durable-initiator' && requested.action !== 'post:delete') throw new GrantDeniedError();
   const point = Object.freeze({ ...requested });
   const route = routeOf(point.id);
   if (route === null) throw new GrantDeniedError();
@@ -232,7 +234,7 @@ async function prepareAuthorizedPoint(
         if (
           !scope ||
           (await readRealm(tx, scope)) !== prepared.realm.resource.id ||
-          (point.action === 'media:erase' && scope.collection_pending)
+          (point.action === 'media:delete' && scope.collection_pending)
         )
           throw new GrantDeniedError();
         if ((await prepared.realm.authorize(tx, attempt, prepared.realmProof)) !== 'execute')
@@ -241,7 +243,7 @@ async function prepareAuthorizedPoint(
       }
       const rows = await tx.query<Scope>(readScope.sql, args(readScope));
       scope = rows.rows.length === 1 ? rows.rows[0] : undefined;
-      if (!scope || (point.action === 'media:erase' && scope.collection_pending)) throw new GrantDeniedError();
+      if (!scope || (point.action === 'media:delete' && scope.collection_pending)) throw new GrantDeniedError();
       return 'execute';
     },
   };
@@ -306,8 +308,10 @@ async function prepareAuthorizedPoint(
           ],
         };
       }
-      parameters.deleted_at =
-        point.action === 'post:erase' && point.softDelete ? authoritativeTimeValue(commandTime(tx)!) : null;
+      if (point.action !== 'moderation:takedown') {
+        if (scope.owner_id !== identity.principal.id) throw new GrantDeniedError();
+        parameters.deleted_at = authoritativeTimeValue(commandTime(tx)!);
+      }
       const statement = point.action === 'moderation:takedown' ? takedown : erase;
       const result = await tx.query<{ security_revision: string; prior_visibility?: string | null }>(
         statement.sql,
@@ -351,6 +355,14 @@ async function prepareAuthorizedPoint(
           ],
         };
       }
+      await registerTrash(tx, {
+        route,
+        ownerId: identity.principal.id,
+        kind: point.kind,
+        id: point.id,
+        parentId: scope.container_id,
+        deletedAt: parameters.deleted_at!,
+      });
       if (point.kind === 'post')
         return {
           value,
@@ -362,13 +374,11 @@ async function prepareAuthorizedPoint(
             },
           ],
         };
-      // The media purge consumer resolves this ID and purges only m/<id>/.
-      // No remote call or worker connection occurs inside the point transaction.
       return {
         value,
         events: [
           {
-            type: 'com.rezics.content.media.erased.v1',
+            type: 'com.rezics.content.media.trashed.v1',
             data: {
               mediaId: point.id,
               containerId: scope.container_id!,
@@ -493,9 +503,7 @@ export function mutateContentPostRevisionRestriction(
   );
 }
 
-/** Erase one actual post without enumerating its revisions or media. Native
- * author-erasure work separately pages physical rows and authorizes each post.
- */
+/** Owner withdrawal retains history and enrolls the exact episode in Trash. */
 async function logicalErasure(
   deps: Omit<ErasePostDependencies, 'routeKey'>,
   actor: Actor | ErasureInitiator,
@@ -506,7 +514,7 @@ async function logicalErasure(
     deps,
     actor,
     {
-      action: 'post:erase',
+      action: 'post:delete',
       kind: 'post',
       id: input.postId,
       reason: input.reason,
@@ -516,29 +524,7 @@ async function logicalErasure(
   return { ...result, value: { postId: result.value.targetId, securityRevision: result.value.securityRevision } };
 }
 
-/** The ordinary owner DELETE retains history during its restore window. */
-export async function softDeletePost(
-  deps: ErasePostDependencies,
-  actor: Actor,
-  input: ErasePostInput,
-  context: ErasePostContext,
-) {
-  const result = await mutateAuthorizedPoint(
-    deps,
-    actor,
-    {
-      action: 'post:erase',
-      kind: 'post',
-      id: input.postId,
-      reason: input.reason,
-      softDelete: true,
-    },
-    context,
-  );
-  return { ...result, value: { postId: result.value.targetId, securityRevision: result.value.securityRevision } };
-}
-
-export function erasePostLogical(
+export function softDeletePost(
   deps: ErasePostDependencies,
   actor: Actor,
   input: ErasePostInput,
@@ -569,8 +555,8 @@ export async function erasePostLogicalPageAsInitiator(
   initiator: ErasureInitiator,
   input: Readonly<{ postIds: readonly string[]; threadId: string; reason: string }>,
   context: ErasePostContext,
-  checkpoint?: (tx: CommandTransaction, erasedRevisions: number) => Promise<void>,
-): Promise<CommandOutcome<{ postIds: string[]; processedPosts: number; erasedRevisions: number }>> {
+  checkpoint?: (tx: CommandTransaction, movedPosts: number) => Promise<void>,
+): Promise<CommandOutcome<{ postIds: string[]; processedPosts: number; movedPosts: number }>> {
   const postIds = [...input.postIds];
   if (postIds.length < 1 || postIds.length > 100 || new Set(postIds).size !== postIds.length)
     throw new RangeError('Invalid erasure page');
@@ -589,7 +575,7 @@ export async function erasePostLogicalPageAsInitiator(
   };
   const target = Object.freeze({ route, id: postIds[0]! });
   async function validate(client: AccessClient, ids: readonly string[]) {
-    const parameters = { ids, route, thread_id: input.threadId };
+    const parameters = { ids, route, thread_id: input.threadId, author_id: initiator.accountId };
     const rows = await client.query<{ valid: boolean }>(
       validatePage.sql,
       validatePage.params.map((name) => parameters[name as keyof typeof parameters]),
@@ -603,7 +589,7 @@ export async function erasePostLogicalPageAsInitiator(
     validate: (client: AccessClient) => validate(client, postIds),
   };
   const authorization: CommandAuthorization = {
-    action: 'post:erase',
+    action: 'post:delete',
     resource: target,
     denied: () => new GrantDeniedError(),
     async prepare(attempt) {
@@ -612,7 +598,7 @@ export async function erasePostLogicalPageAsInitiator(
       const actor = await initiator.restorer.restoreInitiator(
         {
           operation: initiator.operation,
-          action: 'post:erase',
+          action: 'post:delete',
           anchor: { resource: target, validate: (client) => validate(client, [target.id]) },
           context: { pool: deps.pool, deadline: context.deadline },
         },
@@ -621,7 +607,7 @@ export async function erasePostLogicalPageAsInitiator(
       const current = resourceAuthorizationPage({
         access: deps.access,
         actor,
-        action: 'post:erase',
+        action: 'post:delete',
         context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(route) },
         anchor: page,
       });
@@ -642,7 +628,7 @@ export async function erasePostLogicalPageAsInitiator(
       .update(
         canonicalize([
           identity,
-          postIds.map((id) => ({ action: 'post:erase', kind: 'post', id, reason: input.reason })),
+          postIds.map((id) => ({ action: 'post:delete', kind: 'post', id, reason: input.reason })),
         ])!,
       )
       .digest(),
@@ -672,13 +658,14 @@ export async function erasePostLogicalPageAsInitiator(
       },
       async (tx) => {
         await lockDiscoveryMutation(tx, discovery);
-        const changed = await erasePostLogicalPage.run(tx, { route, post_ids: postIds });
-        // Every requested post was authorized at this attempt's T and must still
-        // be eligible for its first logical erasure in the same transaction.
-        if (changed.length !== postIds.length) throw new GrantDeniedError();
-        const erasedRevisions = changed.reduce((total, row) => total + Number(row.revisions), 0);
-        if (!Number.isSafeInteger(erasedRevisions) || erasedRevisions < 0)
-          throw new RangeError('Operation counter overflow');
+        const changed = await erasePostLogicalPage.run(tx, {
+          route,
+          post_ids: postIds,
+          author_id: initiator.accountId,
+          deleted_at: authoritativeTimeValue(commandTime(tx)!),
+        });
+        // Repeated selections never reopen an earlier deletion or reset its deadline.
+        const movedPosts = changed.length;
         const events: CommandEvent[] = changed.map((row) => {
           if (row.securityRevision === null) throw new Error('Erased post has no security revision');
           return {
@@ -689,8 +676,8 @@ export async function erasePostLogicalPageAsInitiator(
         });
         events.push(...(await applyDiscoveryMutation(tx, discovery)));
         // A stale execution rolls the whole page back, including disclosure changes.
-        await checkpoint?.(tx, erasedRevisions);
-        return { value: { postIds, processedPosts: postIds.length, erasedRevisions }, events };
+        await checkpoint?.(tx, movedPosts);
+        return { value: { postIds, processedPosts: postIds.length, movedPosts }, events };
       },
     );
   } catch (error) {

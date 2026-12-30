@@ -176,7 +176,7 @@ test('reference reader denies unknown, malformed, unprocessed, rejected, erased,
   for (const assignment of [
     "state='rejected', decision='invalid_image'",
     'erased=true, security_revision=security_revision+1',
-    'collection_pending=true',
+    'erased=true,trashed=true,security_revision=security_revision+1',
     'taken_down=true, security_revision=1',
   ]) {
     const id = await available();
@@ -357,7 +357,7 @@ test('cover claim rejects every unavailable state and wrong purpose inside a nat
     "state='uploaded'",
     "state='rejected', decision='invalid_image'",
     'erased=true, security_revision=security_revision+1',
-    'collection_pending=true',
+    'erased=true,trashed=true,security_revision=security_revision+1',
     'taken_down=true, security_revision=1',
     "purpose='post-image'",
     "credit=jsonb_set(credit,'{license}','\"unknown\"')",

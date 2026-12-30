@@ -23,10 +23,21 @@ CREATE TABLE application_data.record (
     value jsonb,
     bytes integer NOT NULL CHECK (bytes BETWEEN 0 AND 196608),
     CHECK ((value IS NULL AND bytes = 0) OR (value IS NOT NULL AND jsonb_typeof(value) = 'object' AND bytes > 0)),
-    PRIMARY KEY (route, account_id, app, kind, record_id),
-    UNIQUE (route, account_id, app, change_no),
-    FOREIGN KEY (route, account_id, app) REFERENCES application_data.namespace ON DELETE CASCADE
+    row_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    deletion_id uuid,
+    -- Terminal account closure cascades through bounded active namespaces only.
+    -- Retained generations are drained by key in the terminal participant.
+    active_app text COLLATE "C" GENERATED ALWAYS AS (CASE WHEN deletion_id IS NULL THEN app END) STORED,
+    PRIMARY KEY (route, account_id, row_id),
+    FOREIGN KEY (route, account_id, active_app) REFERENCES application_data.namespace ON DELETE CASCADE
 );
+CREATE UNIQUE INDEX record_active ON application_data.record (route,account_id,app,kind,record_id)
+WHERE deletion_id IS NULL;
+CREATE UNIQUE INDEX record_change ON application_data.record (route,account_id,app,change_no)
+WHERE deletion_id IS NULL;
+CREATE INDEX record_namespace ON application_data.record (route,account_id,active_app);
+CREATE UNIQUE INDEX record_retained ON application_data.record (route,account_id,app,deletion_id,kind,record_id)
+WHERE deletion_id IS NOT NULL;
 
 -- migrate:down
 DROP TABLE application_data.record;

@@ -1,4 +1,10 @@
-import { MUSIC_CHUNK_BYTES, type MusicRequest, type MusicSubmission } from '@rezics/operations/music';
+import { registerTrash } from '../../command/trash.ts';
+import {
+  MUSIC_CHUNK_BYTES,
+  type MusicRequest,
+  type MusicSubmission,
+  type MusicResponse,
+} from '@rezics/operations/music';
 import {
   AppliedCommandResponseError,
   authoritativeTimeValue,
@@ -31,7 +37,6 @@ import append from './append.sql';
 import decide from './decide.sql';
 import insert from './insert.sql';
 import reserved from './reserved.sql';
-import retire from './retire.sql';
 import submit from './submit.sql';
 import withdraw from './withdraw.sql';
 
@@ -124,22 +129,32 @@ async function transition(
         conflict('Withdraw the current file for this version before replacing it');
       throw error;
     }
-    if (!approve) await query(db)(retire, { id });
   } else {
-    if (state === 'withdrawn') stale();
-    await query(db)(withdraw, target);
-    await query(db)(retire, { id });
+    await registerTrash(db, { route: target.route, ownerId: item.owner_id, kind: 'music_submission', id });
+    await query(db)(withdraw, { ...target, at });
   }
 }
 
 /** Recheck the gate, role and current domain prerequisites before receipt replay.
  * Only the opaque submission ID survives in the receipt, never file or review data. */
+export function changeMusic(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  command: Extract<Command, { op: 'withdraw' }>,
+  context: RequestContext,
+): Promise<MusicResponse['withdraw']>;
+export function changeMusic(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  command: Exclude<Command, { op: 'withdraw' }>,
+  context: RequestContext,
+): Promise<MusicSubmission>;
 export async function changeMusic(
   deps: VideoDependencies,
   actor: AccountActor,
   command: Command,
   context: RequestContext,
-): Promise<MusicSubmission> {
+): Promise<MusicSubmission | MusicResponse['withdraw']> {
   const { deadline } = context;
   const review = command.op === 'review';
   const action = review ? 'music:review' : 'music:upload';
@@ -150,7 +165,9 @@ export async function changeMusic(
   let verified: Details | undefined;
   const authorization = hostedMediaAuthorization(deps, actor, action, partition, deadline, async (time) => {
     verified = undefined;
-    if (command.op === 'withdraw' || command.op === 'upload') {
+    // The withdrawal receipt contains no draft fields. A retry needs no private source lookup.
+    if (command.op === 'withdraw') return true;
+    if (command.op === 'upload') {
       snapshot = await read(deps.pool, deadline, (db) => getSubmission(db, home));
       allowed(actor, snapshot, command.op);
       return true;
@@ -212,7 +229,11 @@ export async function changeMusic(
         });
       } else {
         const current = await getSubmission(db, id, true);
-        if (!snapshot || current.state !== snapshot.state || current.next_index !== snapshot.next_index) stale();
+        if (
+          command.op !== 'withdraw' &&
+          (!snapshot || current.state !== snapshot.state || current.next_index !== snapshot.next_index)
+        )
+          stale();
         allowed(actor, current, command.op);
         await transition(db, actor, current, command, at, verified);
       }
@@ -222,10 +243,11 @@ export async function changeMusic(
   try {
     await requireHostedMedia(deps, actor, action, deadline);
     const { id } = outcome.value;
+    if (command.op === 'withdraw') return { id, state: 'trashed' };
     if (review) {
       return await readMusic(deps, actor, deadline, async (db, select) => {
         const entry = await getSubmission(db, id);
-        if (!independent(actor, entry) || entry.state === 'withdrawn' || !(await select([entry])).has(entry)) missing();
+        if (!independent(actor, entry) || !(await select([entry])).has(entry)) missing();
         return present(entry);
       });
     }

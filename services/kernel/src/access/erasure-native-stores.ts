@@ -81,6 +81,7 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['agent_identity_reversal_settlement', 'account_id'],
   ['live_copy_inventory', 'account_id'],
   ['live_copy_business_inventory', 'account_id'],
+  ['application_record','account_id'],
   ['footprint_entry', 'account_id'],
   ['footprint_provider_total', 'account_id'],
   ['private_file_chunk', 'account_id'],
@@ -91,6 +92,8 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['launcher_publisher', 'account_id'],
   ['opening_intent', 'account_id'],
   ['opening_intent', 'host_id'],
+  ['opening_retained_intent', 'account_id'],
+  ['opening_retained_intent', 'host_id'],
   ['opening_seat', 'account_id'],
   ['opening_seat', 'host_id'],
   ['opening_activation', 'host_id'],
@@ -100,15 +103,22 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['opening_notice', 'host_id'],
   ['agent_claim', 'account_id'],
   ['external_identity', 'account_id'],
+  ['trash_item','owner_id'],
+  ['trash_recovery','owner_id'],
+  ['trash_recovery','actor_id'],
 ] as const;
 
 export function nativeErasureTable(store: string): string {
+  if (store === 'trash_item') return 'core.trash_item';
+  if (store === 'trash_recovery') return 'core.trash_recovery';
+  if (store === 'application_record') return 'application_data.record';
   if (store === 'footprint_entry') return 'footprint.entry';
   if (store === 'footprint_provider_total') return 'footprint.provider_total';
   if (store === 'launcher_report') return 'launcher.report';
   if (store === 'launcher_submission') return 'launcher.submission';
   if (store === 'launcher_publisher') return 'launcher.publisher';
   if (store === 'opening_intent') return 'openings.intent';
+  if (store === 'opening_retained_intent') return 'openings.retained_intent';
   if (store === 'opening_seat') return 'openings.seat';
   if (store === 'opening_activation') return 'openings.activation';
   if (store === 'opening_venue') return 'openings.venue';

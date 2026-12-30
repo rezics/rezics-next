@@ -54,9 +54,6 @@ function counter(value: number) {
   expect(Number.isSafeInteger(value)).toBe(true);
   expect(value).toBeGreaterThanOrEqual(0);
 }
-function revisionCount(f: Fixture, ids = f.targeted.map((p) => p.id)) {
-  return f.targeted.filter((p) => ids.includes(p.id)).reduce((count, post) => count + post.revisions.length, 0);
-}
 async function operation(reply: Reply<Operation>, done: boolean, f: Fixture, status = 200) {
   const op = await ok(reply, status);
   // Compare the untouched HTTP JSON too: the port cannot repair invalid wire data.
@@ -68,11 +65,11 @@ async function operation(reply: Reply<Operation>, done: boolean, f: Fixture, sta
     threadId: f.thread,
     authorId: f.authorId,
     processedPosts: op.metadata.processedPosts,
-    erasedRevisions: op.metadata.erasedRevisions,
+    movedPosts: op.metadata.movedPosts,
     steps: op.metadata.steps,
   });
   counter(op.metadata.processedPosts);
-  counter(op.metadata.erasedRevisions);
+  counter(op.metadata.movedPosts);
   counter(op.metadata.steps);
   if (!done) {
     expect(op.response).toBeUndefined();
@@ -81,7 +78,7 @@ async function operation(reply: Reply<Operation>, done: boolean, f: Fixture, sta
     expect(Number(op.response !== undefined) + Number(op.error !== undefined)).toBe(1);
     if (op.response !== undefined) {
       counter(op.response.processedPosts);
-      counter(op.response.erasedRevisions);
+      counter(op.response.movedPosts);
     }
     if (op.error !== undefined) {
       expect(Number.isSafeInteger(op.error.code)).toBe(true);
@@ -97,16 +94,16 @@ async function operation(reply: Reply<Operation>, done: boolean, f: Fixture, sta
 }
 function completed(op: Operation, f: Fixture) {
   expect(op.error).toBeUndefined();
-  expect(op.response).toEqual({ processedPosts: f.targeted.length, erasedRevisions: revisionCount(f) });
+  expect(op.response).toEqual({ processedPosts: f.targeted.length, movedPosts: f.targeted.length });
   expect(op.metadata.processedPosts).toBe(f.targeted.length);
-  expect(op.metadata.erasedRevisions).toBe(revisionCount(f));
+  expect(op.metadata.movedPosts).toBe(f.targeted.length);
 }
 async function start(f: Fixture, actor: Persona = 'author', key = randomUUID()) {
   await d().barrier('hold');
   const reply = await d().erase(actor, f.thread, f.authorId, key);
   const op = await operation(reply, false, f, 202);
   expect(op.metadata.processedPosts).toBe(0);
-  expect(op.metadata.erasedRevisions).toBe(0);
+  expect(op.metadata.movedPosts).toBe(0);
   expect(op.metadata.steps).toBe(0);
   return { op, key, wire: await reply.response.clone().text() };
 }
@@ -120,7 +117,7 @@ async function bounded(f: Fixture) {
     expect(new Set(step.postIds).size).toBe(step.postIds.length);
     expect(step.checks.map((c) => c.postId).sort()).toEqual([...step.postIds].sort());
     for (const check of step.checks) {
-      expect(check.action).toBe('post:erase');
+      expect(check.action).toBe('post:delete');
       expect(check.at).toBe(step.at);
       expect(check.partition).toBe(f.partition);
     }
@@ -145,7 +142,7 @@ async function tombstones(f: Fixture, ids: string[]) {
   }
 }
 
-test('real API LRO per-post revocation and tombstone outcomes remain red without implementation', async () => {
+test('revoking authority stops further withdrawals and leaves prior tombstones in place', async () => {
   const f = await d().seed({ posts: 205, revisions: 3 });
   expect(f.targeted.length).toBeGreaterThan(200);
   const { op } = await start(f);
@@ -154,7 +151,7 @@ test('real API LRO per-post revocation and tombstone outcomes remain red without
   expect(first.length).toBeLessThanOrEqual(100);
   const progress = await operation(await d().status('author', op.name), false, f);
   expect(progress.metadata.processedPosts).toBe(first.length);
-  expect(progress.metadata.erasedRevisions).toBe(revisionCount(f, first));
+  expect(progress.metadata.movedPosts).toBe(first.length);
   const paused = await d().inspect(f);
   expect(
     paused.posts
@@ -165,17 +162,17 @@ test('real API LRO per-post revocation and tombstone outcomes remain red without
   expect(paused.revisions.filter((r) => first.includes(r.postId))).toHaveLength(first.length * 3);
   expect(paused.revisions.filter((r) => first.includes(r.postId)).every((r) => r.body !== null)).toBe(true);
   await tombstones(f, first);
-  await d().authority('author', 'post:erase', 'revoke');
+  await d().authority('author', 'post:delete', 'revoke');
   const revokedAt = await d().authorityTime();
   await denied(await d().status('author', op.name), [op.name], true);
   await d().finish(op.name);
   // Restore only status authority; the failed workflow must remain terminal.
-  await d().authority('author', 'post:erase', 'allow');
+  await d().authority('author', 'post:delete', 'allow');
   const terminal = await operation(await d().status('author', op.name), true, f);
   expect(terminal.error?.code).toBe(7);
   expect(terminal.response).toBeUndefined();
   expect(terminal.metadata.processedPosts).toBe(first.length);
-  expect(terminal.metadata.erasedRevisions).toBe(revisionCount(f, first));
+  expect(terminal.metadata.movedPosts).toBe(first.length);
   const final = await d().inspect(f);
   expect(
     final.posts
@@ -183,7 +180,7 @@ test('real API LRO per-post revocation and tombstone outcomes remain red without
       .map((p) => p.id)
       .sort(),
   ).toEqual([...first].sort());
-  expect(final.revisions.filter((r) => first.includes(r.postId)).every((r) => r.body === null && r.erased)).toBe(true);
+  expect(final.revisions.filter((r) => first.includes(r.postId)).every((r) => r.body !== null && !r.erased)).toBe(true);
   expect(final.posts.filter((p) => !first.includes(p.id))).toEqual(paused.posts.filter((p) => !first.includes(p.id)));
   expect(final.revisions.filter((r) => !first.includes(r.postId))).toEqual(
     paused.revisions.filter((r) => !first.includes(r.postId)),
@@ -196,14 +193,14 @@ test('real API LRO per-post revocation and tombstone outcomes remain red without
   expect(later.every((c) => !c.allowed && c.at >= revokedAt)).toBe(true);
 });
 
-test('native completion purges every targeted history and copies while retaining unrelated authors', async () => {
+test('native completion retains exact history and hides every targeted post from ordinary reads', async () => {
   const f = await d().seed({ posts: 205, revisions: 3 });
   expect(f.targeted.length).toBeGreaterThan(200);
   const before = await d().inspect(f);
-  const { op } = await start(f, 'legal');
+  const { op } = await start(f);
   await d().step(op.name);
   await d().finish(op.name);
-  const done = await operation(await d().status('legal', op.name), true, f);
+  const done = await operation(await d().status('author', op.name), true, f);
   completed(done, f);
   await tombstones(
     f,
@@ -212,7 +209,7 @@ test('native completion purges every targeted history and copies while retaining
   const final = await d().inspect(f);
   const ids = f.targeted.map((p) => p.id);
   expect(final.revisions.filter((r) => ids.includes(r.postId))).toHaveLength(615);
-  expect(final.revisions.filter((r) => ids.includes(r.postId)).every((r) => r.body === null && r.erased)).toBe(true);
+  expect(final.revisions.filter((r) => ids.includes(r.postId)).every((r) => r.body !== null && !r.erased)).toBe(true);
   expect(final.posts.filter((p) => ids.includes(p.id)).every((p) => p.erased)).toBe(true);
   expect(final.revisions.filter((r) => !ids.includes(r.postId))).toEqual(
     before.revisions.filter((r) => !ids.includes(r.postId)),
@@ -235,7 +232,7 @@ test('selection authorId supplies no authority and current account formula guard
   const f = await d().seed({ posts: 205, revisions: 3 });
   expect(f.targeted.length).toBeGreaterThan(200);
   const before = await d().inspect(f);
-  for (const actor of ['anonymous', 'unrelated', 'suspended', 'revoked'] as const) {
+  for (const actor of ['anonymous', 'legal', 'unrelated', 'suspended', 'revoked'] as const) {
     await denied(await d().erase(actor, f.thread, f.authorId, randomUUID()));
     expect(await d().inspect(f)).toEqual(before);
   }
@@ -243,7 +240,7 @@ test('selection authorId supplies no authority and current account formula guard
   const unknown = await hidden(await d().status('author', d().unknownOperation()));
   // unrelated has account:read on its own account, including consented scope.
   expect(await hidden(await d().status('unrelated', op.name))).toEqual(unknown);
-  for (const axis of ['account:read', 'account:read-scope', 'post:erase'] as const) {
+  for (const axis of ['account:read', 'account:read-scope', 'post:delete'] as const) {
     await d().authority('author', axis, 'revoke');
     await denied(await d().status('author', op.name), [op.name], true);
     const snapshot = await d().inspect(f);
@@ -274,7 +271,7 @@ test('a suspension ends an erasure started before it, and reinstatement does not
   expect(terminal.error?.code).toBe(7);
   expect(terminal.response).toBeUndefined();
   expect(terminal.metadata.processedPosts).toBe(0);
-  expect(terminal.metadata.erasedRevisions).toBe(0);
+  expect(terminal.metadata.movedPosts).toBe(0);
   expect(await d().inspect(f)).toEqual(held);
 });
 
@@ -302,18 +299,18 @@ test('durable native restart and duplicate original key retain one operation and
   expect(done.metadata.steps).toBe(trace.steps.length);
 });
 
-test('single post erase and takedown are synchronous point commands without thread scans', async () => {
+test('single post withdrawal and takedown are synchronous point commands without thread scans', async () => {
   const f = await d().seed({ posts: 205, revisions: 3 });
   expect(f.targeted.length).toBeGreaterThan(200);
   const before = await d().inspect(f);
-  await ok(await d().erasePost('author', f.targeted[0]!.id, randomUUID()));
+  expect((await d().erasePost('author', f.targeted[0]!.id, randomUUID())).response.status).toBe(204);
   await ok(await d().takedown('legal', f.targeted[1]!.id, randomUUID()));
   const final = await d().inspect(f);
   expect(final.operations).toEqual(before.operations);
   expect(final.posts.filter((p) => ![f.targeted[0]!.id, f.targeted[1]!.id].includes(p.id))).toEqual(
     before.posts.filter((p) => ![f.targeted[0]!.id, f.targeted[1]!.id].includes(p.id)),
   );
-  expect(final.revisions.filter((r) => r.postId === f.targeted[0]!.id).every((r) => r.body === null && r.erased)).toBe(
+  expect(final.revisions.filter((r) => r.postId === f.targeted[0]!.id).every((r) => r.body !== null && !r.erased)).toBe(
     true,
   );
   expect(final.posts.find((p) => p.id === f.targeted[1]!.id)?.visibility).toBe('taken_down');

@@ -18,7 +18,7 @@ export function threadSession() {
     SITE_ORIGINS: 'https://site.test',
     AUTH_ISSUER: 'https://auth.test',
     API_RESOURCE: 'https://api.test',
-    WEBSITE_SCOPES: 'realm:read thread:create post:create post:revise post:erase',
+    WEBSITE_SCOPES: 'realm:read thread:create post:create post:revise post:delete',
     WEBSITE_CLIENT_ID: 'web',
     WEBSITE_CLIENT_KEY: 'test-only',
     SESSIONS: {

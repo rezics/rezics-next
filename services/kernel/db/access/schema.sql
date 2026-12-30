@@ -4271,7 +4271,7 @@ CREATE TABLE access.governance_reach (
     action text NOT NULL,
     resource_id uuid NOT NULL,
     actor_account_id uuid NOT NULL,
-    CONSTRAINT governance_reach_action_check CHECK ((action = ANY (ARRAY['moderation:takedown'::text, 'moderation:read_reports'::text, 'post:erase'::text, 'media:erase'::text, 'access:grant'::text]))),
+    CONSTRAINT governance_reach_action_check CHECK ((action = ANY (ARRAY['moderation:takedown'::text, 'moderation:read_reports'::text, 'access:grant'::text]))),
     CONSTRAINT governance_reach_check CHECK ((route = ((get_byte(uuid_send(resource_id), 10) * 256) + get_byte(uuid_send(resource_id), 11)))),
     CONSTRAINT governance_reach_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
@@ -4804,6 +4804,7 @@ END)
 --
 
 CREATE TABLE access.private_file (
+    trashed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     snapshot_id uuid NOT NULL,
@@ -4826,7 +4827,7 @@ CREATE TABLE access.private_file (
     CONSTRAINT private_file_profile_id_check CHECK ((profile_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)),
     CONSTRAINT private_file_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT private_file_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= '2147483648'::bigint))),
-    CONSTRAINT private_file_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'complete'::text, 'deleting'::text]))),
+    CONSTRAINT private_file_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'complete'::text]))),
     CONSTRAINT private_file_world_id_check CHECK ((world_id ~ '^[A-Za-z0-9_-]{1,128}$'::text))
 );
 
@@ -7071,6 +7072,13 @@ CREATE UNIQUE INDEX organization_member_row_key ON access.organization_member US
 --
 
 CREATE INDEX principal_assignment_speakers ON access.principal_assignment USING btree (route, principal_id, assigned_actor_id, COALESCE(lower(valid), '-infinity'::timestamp with time zone)) INCLUDE (valid) WHERE (revoked_at IS NULL);
+
+
+--
+-- Name: private_file_active; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX private_file_active ON access.private_file USING btree (route, account_id, snapshot_id) WHERE (NOT trashed);
 
 
 --

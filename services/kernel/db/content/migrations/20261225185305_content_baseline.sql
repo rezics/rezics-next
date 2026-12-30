@@ -914,7 +914,7 @@ BEGIN
     ) THEN
       PERFORM 1 FROM content.manuscript opening
       WHERE opening.route=OLD.route AND opening.catalogue_id=OLD.catalogue_id
-        AND opening.document_id=OLD.catalogue_id AND opening.availability='erased'
+        AND opening.document_id=OLD.catalogue_id AND opening.author_erased AND opening.availability='erased'
       FOR UPDATE OF opening;
     ELSE
       PERFORM 1 FROM content.hosted_catalogue catalogue
@@ -1125,7 +1125,7 @@ BEGIN
          IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility,OLD.availability,OLD.author_erased)) THEN
     RAISE EXCEPTION 'Manuscript identity is fixed and changes require a new security revision' USING ERRCODE='23514';
   END IF;
-  IF (OLD.availability='erased' AND NEW.availability<>'erased')
+  IF (OLD.author_erased AND NEW.availability<>'erased')
      OR (OLD.author_erased AND NOT NEW.author_erased)
      OR ((OLD.availability='erased' OR OLD.author_erased)
          AND ROW(NEW.head_revision_id,NEW.visibility) IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility)) THEN
@@ -1242,7 +1242,7 @@ BEGIN
             NEW.recorded_transaction_id,NEW.recorded_at)
     AND EXISTS (SELECT FROM content.manuscript d
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
-                   AND d.availability='erased') THEN
+                   AND d.author_erased AND d.availability='erased') THEN
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'A manuscript revision is immutable until explicit erasure' USING ERRCODE='23514';
@@ -1257,7 +1257,7 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Erased media identity must survive cleanup' USING ERRCODE = '23514';
     END IF;
-    IF NOT NEW.erased OR
+    IF (NOT OLD.trashed AND (NOT NEW.erased OR NEW.trashed)) OR
        ROW(NEW.route, NEW.media_id, NEW.container_id, NEW.uploader_id, NEW.key,
            NEW.sha256, NEW.actual_byte_count, NEW.state, NEW.decision)
        IS DISTINCT FROM
@@ -1546,7 +1546,7 @@ BEGIN
      OR NOT EXISTS (
        SELECT 1 FROM content.post p
        WHERE p.route = OLD.route AND p.thread_id = OLD.thread_id AND p.post_id = OLD.post_id
-         AND (p.availability = 'erased' OR
+         AND ((p.availability = 'erased' AND p.purge_started_at IS NOT NULL) OR
            (p.author_erased AND p.availability = 'available' AND p.visibility = 'published'
             AND p.head_revision_id <> OLD.revision_id))
      ) THEN
@@ -1749,7 +1749,7 @@ BEGIN
   IF source_thread IS NULL THEN
     PERFORM 1 FROM content.manuscript m
       WHERE m.route=p_route AND m.catalogue_id=p_catalogue AND m.document_id=p_catalogue
-        AND CASE WHEN terminal THEN m.availability='erased'
+        AND CASE WHEN terminal THEN m.author_erased AND m.availability='erased'
                  ELSE m.availability='available' AND NOT m.author_erased AND m.visibility<>'taken_down' END
       FOR UPDATE;
   ELSE
@@ -2146,6 +2146,7 @@ CREATE TABLE content.authored_field_purge (
 );
 
 CREATE TABLE content.benchmark_entry (
+    deleted_at timestamptz,
     version_id uuid NOT NULL,
     id uuid NOT NULL,
     author_id uuid NOT NULL,
@@ -2174,6 +2175,7 @@ CREATE TABLE content.benchmark_response (
 );
 
 CREATE TABLE content.benchmark_version (
+    deleted_at timestamptz,
     route integer NOT NULL,
     id uuid NOT NULL,
     owner_id uuid NOT NULL,
@@ -2264,6 +2266,8 @@ CREATE TABLE content.community_poll_option (
 );
 
 CREATE TABLE content.conversation (
+    withdrawn_publication jsonb,
+    deleted_at timestamptz,
     route integer NOT NULL,
     conversation_id uuid NOT NULL,
     owner_account_id uuid NOT NULL,
@@ -3828,6 +3832,9 @@ CREATE TABLE content.manuscript_revision_restriction (
 );
 
 CREATE TABLE content.media (
+    trashed boolean DEFAULT false NOT NULL,
+    CONSTRAINT media_trashed_check CHECK (NOT trashed OR (erased AND state IN ('uploaded','available'))),
+    CONSTRAINT media_collection_state_check CHECK (NOT collection_pending OR state IN ('reserved','rejected')),
     route integer NOT NULL,
     media_id uuid NOT NULL,
     container_id uuid NOT NULL,
@@ -5613,15 +5620,17 @@ CREATE INDEX benchmark_model ON content.benchmark_entry (release_id, version_id 
 
 CREATE INDEX benchmark_owner ON content.benchmark_version (owner_id, id DESC);
 
-CREATE INDEX benchmark_public ON content.benchmark_version (id DESC) WHERE public;
+CREATE INDEX benchmark_public ON content.benchmark_version (id DESC) WHERE public AND deleted_at IS NULL;
+
+CREATE INDEX benchmark_active ON content.benchmark_version (owner_id, id DESC) WHERE deleted_at IS NULL;
 
 CREATE INDEX benchmark_respondent ON content.benchmark_response (account_id, version_id, target_id, task);
 
 CREATE INDEX benchmark_stalled ON content.benchmark_entry (started_at) WHERE (state = 'running'::text);
 
-CREATE INDEX benchmark_subject ON content.benchmark_version (subject_id, id DESC);
+CREATE INDEX benchmark_subject ON content.benchmark_version (subject_id, id DESC) WHERE deleted_at IS NULL;
 
-CREATE INDEX benchmark_waiting ON content.benchmark_entry (created_at, id) WHERE (state = 'pending'::text);
+CREATE INDEX benchmark_waiting ON content.benchmark_entry (created_at, id) WHERE (state = 'pending'::text) AND deleted_at IS NULL;
 
 CREATE INDEX board_global_directory_page ON content.publication_policy (route, board_id) WHERE ((realm_id IS NULL) AND (visibility = 'published'::text));
 
@@ -5698,6 +5707,8 @@ CREATE UNIQUE INDEX conversation_notice_mute_active_idx ON content.conversation_
 CREATE INDEX conversation_notice_mute_due_idx ON content.conversation_notice_mute (unmuted_at, route) WHERE (unmuted_at IS NOT NULL);
 
 CREATE INDEX conversation_notice_mute_expire_idx ON content.conversation_notice_mute (route, unmuted_at, account_id, thread_id) WHERE (unmuted_at IS NOT NULL);
+
+CREATE INDEX conversation_active ON content.conversation (route, owner_account_id, conversation_id) WHERE deleted_at IS NULL;
 
 CREATE INDEX conversation_owned ON content.conversation (route, owner_account_id, conversation_id);
 
@@ -5823,9 +5834,9 @@ CREATE UNIQUE INDEX manuscript_revision_restriction_live ON content.manuscript_r
 
 CREATE INDEX manuscript_whole_decisions ON content.moderation_decision (route, target_id, security_revision DESC) WHERE ((target_kind = 'manuscript'::text) AND (prior_visibility IS NOT NULL));
 
-CREATE INDEX media_collection_due ON content.media (created_at, route) WHERE ((claimed_at IS NULL) AND (NOT erased) AND (NOT collection_pending));
+CREATE INDEX media_collection_due ON content.media (created_at, route) WHERE ((claimed_at IS NULL) AND state IN ('reserved','rejected') AND (NOT erased) AND (NOT collection_pending));
 
-CREATE INDEX media_collection_eligible_idx ON content.media (route, created_at, media_id) WHERE ((claimed_at IS NULL) AND (NOT erased) AND (NOT collection_pending));
+CREATE INDEX media_collection_eligible_idx ON content.media (route, created_at, media_id) WHERE ((claimed_at IS NULL) AND state IN ('reserved','rejected') AND (NOT erased) AND (NOT collection_pending));
 
 CREATE INDEX media_collection_pending_idx ON content.media (route, created_at, media_id) WHERE collection_pending;
 

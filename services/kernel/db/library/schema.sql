@@ -2872,6 +2872,49 @@ $$;
 
 
 --
+-- Name: record_withdrawal(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.record_withdrawal() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  curator uuid;
+BEGIN
+  CASE TG_TABLE_NAME
+    WHEN 'progress_change' THEN
+      SELECT account_id INTO STRICT curator FROM library.progress_session
+       WHERE route=NEW.route AND session_id=NEW.session_id AND revision=NEW.change_no
+         AND transaction_id=NEW.transaction_id AND state='retired';
+      PERFORM core.register_trash(NEW.route, curator, 'library_session', NEW.session_id::text,
+                                  NULL, NEW.recorded_at, NEW.transaction_id);
+    WHEN 'entry_deleted' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_entry', NEW.subject_id::text,
+                                  NULL, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'copy' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_copy', NEW.copy_id::text,
+                                  NEW.subject_id::text, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'personal_label' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_label', NEW.label_id::text,
+                                  NULL, NEW.deleted_at, NEW.transaction_id);
+    WHEN 'published_log' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_published_log', NEW.log_id::text,
+                                  NEW.subject_id::text, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'collection' THEN
+      PERFORM core.register_trash(NEW.route, NEW.curator_account_id, 'library_collection', NEW.collection_id::text,
+                                  NULL, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'collection_member' THEN
+      SELECT curator_account_id INTO STRICT curator FROM library.collection
+       WHERE route=NEW.route AND collection_id=NEW.collection_id;
+      PERFORM core.register_trash(NEW.route, curator, 'library_collection_member', NEW.member_id::text,
+                                  NEW.collection_id::text, NEW.deleted_at, NEW.deletion_id);
+  END CASE;
+  RETURN NULL;
+END
+$$;
+
+
+--
 -- Name: refresh_collection_member_application_order(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -3258,6 +3301,19 @@ BEGIN
   END IF;
   RETURN NULL;
 END; $$;
+
+
+--
+-- Name: trash_deadline(integer, uuid, text, uuid, uuid); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.trash_deadline(p_route integer, p_owner uuid, p_kind text, p_id uuid, p_episode uuid) RETURNS timestamp with time zone
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT restore_until FROM core.trash_item
+   WHERE route=p_route AND owner_id=p_owner AND kind=p_kind AND resource_id=p_id::text
+     AND deletion_id=p_episode AND cleared_at IS NULL
+$$;
 
 
 SET default_tablespace = '';
@@ -7056,6 +7112,20 @@ CREATE TABLE library.personal_label (
 
 
 --
+-- Name: private_withdrawal; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.private_withdrawal (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    deletion_id uuid NOT NULL,
+    payload jsonb NOT NULL,
+    CONSTRAINT private_withdrawal_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT private_withdrawal_payload_check CHECK ((jsonb_typeof(payload) = 'object'::text))
+);
+
+
+--
 -- Name: progress_change; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -7714,7 +7784,12 @@ CREATE TABLE library.resource (
     resource_id uuid NOT NULL,
     revision bigint NOT NULL,
     draft jsonb,
+    retained_draft jsonb,
+    deletion_id uuid,
+    CONSTRAINT resource_check CHECK (((draft IS NULL) = (deletion_id IS NOT NULL))),
+    CONSTRAINT resource_check1 CHECK (((draft IS NULL) = (retained_draft IS NOT NULL))),
     CONSTRAINT resource_draft_check CHECK ((jsonb_typeof(draft) = 'object'::text)),
+    CONSTRAINT resource_retained_draft_check CHECK ((jsonb_typeof(retained_draft) = 'object'::text)),
     CONSTRAINT resource_revision_check CHECK (((revision >= 1) AND (revision <= '9007199254740991'::bigint)))
 );
 
@@ -8272,6 +8347,7 @@ CREATE TABLE library.test_workspace_curator (
 --
 
 CREATE TABLE library.test_workspace_record (
+    deletion_id uuid,
     owner_id uuid NOT NULL,
     entry_id uuid NOT NULL,
     revision integer DEFAULT 1 NOT NULL,
@@ -10023,6 +10099,14 @@ ALTER TABLE ONLY library.passage_notebook_import
 
 ALTER TABLE ONLY library.personal_label
     ADD CONSTRAINT personal_label_pkey PRIMARY KEY (route, account_id, label_id);
+
+
+--
+-- Name: private_withdrawal private_withdrawal_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.private_withdrawal
+    ADD CONSTRAINT private_withdrawal_pkey PRIMARY KEY (route, account_id, deletion_id);
 
 
 --
@@ -13702,6 +13786,55 @@ CREATE TRIGGER subject_collection_version_order BEFORE UPDATE ON library.subject
 --
 
 CREATE TRIGGER type_preparation_header_immutable BEFORE UPDATE ON library.type_preparation_header FOR EACH ROW EXECUTE FUNCTION library.guard_type_preparation_header();
+
+
+--
+-- Name: collection withdraw_collection; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER withdraw_collection AFTER UPDATE OF deleted_at ON library.collection FOR EACH ROW WHEN (((old.deleted_at IS NULL) AND (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION library.record_withdrawal();
+
+
+--
+-- Name: collection_member withdraw_collection_member; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER withdraw_collection_member AFTER UPDATE OF deleted_at ON library.collection_member FOR EACH ROW WHEN (((old.deleted_at IS NULL) AND (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION library.record_withdrawal();
+
+
+--
+-- Name: copy withdraw_copy; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER withdraw_copy AFTER UPDATE OF deleted_at ON library.copy FOR EACH ROW WHEN (((old.deleted_at IS NULL) AND (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION library.record_withdrawal();
+
+
+--
+-- Name: entry_deleted withdraw_entry; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER withdraw_entry AFTER INSERT ON library.entry_deleted FOR EACH ROW EXECUTE FUNCTION library.record_withdrawal();
+
+
+--
+-- Name: personal_label withdraw_personal_label; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER withdraw_personal_label AFTER UPDATE OF deleted_at ON library.personal_label FOR EACH ROW WHEN (((old.deleted_at IS NULL) AND (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION library.record_withdrawal();
+
+
+--
+-- Name: published_log withdraw_published_log; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER withdraw_published_log AFTER UPDATE OF deleted_at ON library.published_log FOR EACH ROW WHEN (((old.deleted_at IS NULL) AND (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION library.record_withdrawal();
+
+
+--
+-- Name: progress_change withdraw_session; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER withdraw_session AFTER INSERT ON library.progress_change FOR EACH ROW WHEN (((new.intent ->> 'lifecycle'::text) = 'retire'::text)) EXECUTE FUNCTION library.record_withdrawal();
 
 
 --

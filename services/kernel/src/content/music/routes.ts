@@ -86,7 +86,7 @@ export function musicRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
     .post(...write('upload', 'music:upload', 'Append the next immutable chunk of your submission'))
     .post(...write('submit', 'music:upload', 'Verify the pinned file and request independent review'))
     .post(...write('review', 'music:review', 'Approve or reject an exact music digest'))
-    .post(...write('withdraw', 'music:upload', 'Withdraw your submission and remove its audio'))
+    .post(...write('withdraw', 'music:upload', 'Move your submission to Trash and stop audio delivery'))
     .post(...read('list', 'account:read', 'Page through an authorized music queue'))
     .post(...read('resolve', 'music:view', 'Find current music by recording and asset version IDs'))
     .post(...read('read', 'account:read', 'Read one authorized audio chunk for playback, download or review'));

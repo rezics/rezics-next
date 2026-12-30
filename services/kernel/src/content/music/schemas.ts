@@ -47,7 +47,7 @@ function buildMusicSchemas() {
   const submission = t.Object(
     {
       ...release,
-      state: t.Enum(['uploading', 'pending', 'published', 'rejected', 'withdrawn']),
+      state: t.Enum(['uploading', 'pending', 'published', 'rejected']),
       nextIndex: t.Integer({ minimum: 0, maximum: count }),
     },
     closed,
@@ -67,7 +67,7 @@ function buildMusicSchemas() {
     upload: submission,
     submit: submission,
     review: submission,
-    withdraw: submission,
+    withdraw: t.Object({ id, state: t.Literal('trashed') }, closed),
     list: t.Object(
       { items: t.Array(submission, { maxItems: MUSIC_PAGE_SIZE }), next: t.Union([cursor, t.Null()]) },
       closed,

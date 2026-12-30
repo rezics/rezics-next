@@ -3,6 +3,10 @@ import { Type, type Static } from 'typebox';
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 
 export const REPORT_EVENTS = {
+  'com.rezics.content.report.restricted-inspected.v1': Type.Object(
+    { reportId: UUID, revisionId: UUID },
+    { additionalProperties: false },
+  ),
   'com.rezics.content.report-locator.installed.v1': Type.Object(
     {
       partition: Type.Integer({ minimum: 0, maximum: 4095 }),

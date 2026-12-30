@@ -42,4 +42,4 @@ LEFT JOIN LATERAL (
   FROM content.publication_policy b
   WHERE i.kind = 'board' AND b.route = i.route AND b.board_id = i.id
 ) a ON true
-WHERE m.media_id IS NOT NULL OR a.id IS NOT NULL;
+WHERE (m.media_id IS NOT NULL AND NOT m.trashed) OR a.id IS NOT NULL;

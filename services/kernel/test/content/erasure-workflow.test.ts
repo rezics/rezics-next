@@ -11,10 +11,8 @@ import {
   receiptKeysFor,
 } from '../../src/command/receipt-key.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
-import { erasePostLogical } from '../../src/content/erase-post.ts';
+import { softDeletePost } from '../../src/content/erase-post.ts';
 import { runAuthorErasure } from '../../src/content/erasure-workflow.ts';
-import advanceCheckpoint from '../../src/content/author-erasure-advance.sql';
-import nullErasedPage from '../../src/content/null-erased-revisions.sql';
 import { bindAuthorErasureWorkflow } from '../../src/content/erasure-workflow-identity.ts';
 import { beginAuthorErasure } from '../../src/content/operations.ts';
 import type { OperationProgress } from '../../src/content/operation-contract.ts';
@@ -54,12 +52,12 @@ beforeAll(async () => {
   configureTestReceiptKeys(fixture.reader, receiptKeys);
   const preparePage = fixture.access.preparePage!.bind(fixture.access);
   fixture.access.preparePage = async (actor, action, page, context) => {
-    if (action === 'post:erase') pagePrepares.push({ ids: page.ids });
+    if (action === 'post:delete') pagePrepares.push({ ids: page.ids });
     return preparePage(actor, action, page, context);
   };
   const authorizePage = fixture.access.authorizePage!.bind(fixture.access);
   fixture.access.authorizePage = async (tx, actor, action, page, evidence, time) => {
-    if (action === 'post:erase') pageChecks.push({ ids: page.ids, time });
+    if (action === 'post:delete') pageChecks.push({ ids: page.ids, time });
     return authorizePage(tx, actor, action, page, evidence, time);
   };
   systemPool = new Pool({ connectionString: process.env.DATABASE_URL!, max: 10 });
@@ -79,10 +77,6 @@ beforeAll(async () => {
                   readConsent: fixture.readConsent,
                   currentTime: () => new Date(),
                   durableStep: async (name, action) => {
-                    if (name === pauseAfter && name.endsWith(':cleanup')) {
-                      await DBOS.setEvent('barrier', name);
-                      expect(await DBOS.recv('continue', 30)).toBe(true);
-                    }
                     const value = await DBOS.runStep(
                       async () => {
                         const result = await action();
@@ -90,7 +84,7 @@ beforeAll(async () => {
                         if (revoke) {
                           crashes.delete(name);
                           await fixture.reader.query(
-                            "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=ANY($2::uuid[]) AND action='post:erase'",
+                            "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=ANY($2::uuid[]) AND action='post:delete'",
                             [route, revoke],
                           );
                           throw new Error('Commit completed before the native step checkpoint');
@@ -99,7 +93,7 @@ beforeAll(async () => {
                       },
                       { name, retriesAllowed: true, maxAttempts: 2, intervalSeconds: 0.001 },
                     );
-                    if (name === pauseAfter && !name.endsWith(':cleanup')) {
+                    if (name === pauseAfter) {
                       await DBOS.setEvent('barrier', name);
                       expect(await DBOS.recv('continue', 30)).toBe(true);
                     }
@@ -185,7 +179,7 @@ async function scope(posts: number, revisions = 1, accountId = fixture.actor) {
   });
   await fixture.reader.query(
     `INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id)
-     SELECT $1,g.id,$2,'post:erase','(,)'::tstzrange,g.id FROM unnest($3::uuid[]) AS g(id)
+     SELECT $1,g.id,$2,'post:delete','(,)'::tstzrange,g.id FROM unnest($3::uuid[]) AS g(id)
      ON CONFLICT DO NOTHING`,
     [route, actor.accountId, ids],
   );
@@ -197,7 +191,7 @@ test('production Access requires native identity evidence even when a persisted 
   const deps = { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey };
   // Positive control: the real Auth-issued actor and actual native point command work.
   expect(
-    (await erasePostLogical(deps, selected.actor, { postId: selected.ids[0]!, reason: 'Erase' }, context())).value
+    (await softDeletePost(deps, selected.actor, { postId: selected.ids[0]!, reason: 'Erase' }, context())).value
       .postId,
   ).toBe(selected.ids[0]!);
   // A database snapshot has the same fields but no Access factory's private evidence.
@@ -205,7 +199,7 @@ test('production Access requires native identity evidence even when a persisted 
   const snapshot = structuredClone(selected.actor);
   expect(snapshot).toEqual(selected.actor);
   await expect(
-    erasePostLogical(deps, snapshot, { postId: selected.ids[1]!, reason: 'Erase' }, context()),
+    softDeletePost(deps, snapshot, { postId: selected.ids[1]!, reason: 'Erase' }, context()),
   ).rejects.toBeInstanceOf(GrantDeniedError);
   expect(
     (
@@ -425,7 +419,7 @@ test('the content initiator reader accepts only the committed operation source a
   });
 });
 
-test('native workflow resolves persisted initiating identity and physically completes more than two post pages', async () => {
+test('native workflow resolves persisted initiating identity and withdraws more than two post pages', async () => {
   const selected = await scope(201, 3);
   const source = await beginAuthorErasure(
     {
@@ -473,11 +467,11 @@ test('native workflow resolves persisted initiating identity and physically comp
     { workflowName: 'content.authorErase', queueName: 'governance', workflowID: workflowId },
     operationId,
   );
-  expect(await handle.getResult()).toEqual({ processedPosts: 201, erasedRevisions: 603 });
+  expect(await handle.getResult()).toEqual({ processedPosts: 201, movedPosts: 201 });
   expect((await handle.getStatus())?.status).toBe('SUCCESS');
   expect(await client.getEvent<OperationProgress>(workflowId, 'progress', 0)).toMatchObject({
     processedPosts: 201,
-    erasedRevisions: 603,
+    movedPosts: 201,
     steps: 3,
   });
   const result = await fixture.reader.query(
@@ -490,16 +484,16 @@ test('native workflow resolves persisted initiating identity and physically comp
   for (const row of result.rows)
     expect(row).toEqual({
       availability: 'erased',
-      body: null,
-      search_text: null,
-      revision_availability: 'erased',
+      body: expect.any(Buffer),
+      search_text: expect.any(String),
+      revision_availability: 'available',
       licence: 'MIT',
     });
 });
 
 async function launchSelection(
   selected: Awaited<ReturnType<typeof scope>>,
-  pause: false | 'logical' | 'cleanup' = false,
+  pause: false | 'logical' = false,
   crash = false,
 ) {
   // Each launch is a new authenticated request, including growth runs after seeding.
@@ -546,7 +540,7 @@ async function launchSelection(
   }
   const workflowId = contentWorkWorkflowId(source, 0, 'authorErase', source.value.operationId);
   const logical = `wf:${source.value.operationId}:erase:-infinity:${source.value.operationId}`;
-  const barrier = pause === 'cleanup' ? `wf:${source.value.operationId}:cleanup` : logical;
+  const barrier = logical;
   if (crash) crashes.set(logical, selected.ids.slice(0, 100));
   // Initiation has its own T; observe only the workflow's logical commands.
   pagePrepares.length = 0;
@@ -598,7 +592,7 @@ test('author erasure preserves the complete account inbox and its seen marker', 
   const trace = observeSql(systemPool);
   try {
     const { handle } = await launchSelection(selected);
-    expect(await handle.getResult()).toEqual({ processedPosts: 1, erasedRevisions: 1 });
+    expect(await handle.getResult()).toEqual({ processedPosts: 1, movedPosts: 1 });
   } finally {
     await trace.close();
   }
@@ -615,7 +609,7 @@ test('author erasure preserves the complete account inbox and its seen marker', 
 });
 
 for (const revocation of ['grant', 'consent'] as const) {
-  test(`native ${revocation} revocation at the logical step barrier preserves cleanup and stops later posts`, async () => {
+  test(`native ${revocation} revocation at the logical step barrier preserves withdrawn history and stops later posts`, async () => {
     const selected = await scope(102, 3, revocation === 'consent' ? fixture.recipient : fixture.actor);
     const started = await launchSelection(selected, 'logical');
     expect(
@@ -636,7 +630,7 @@ for (const revocation of ['grant', 'consent'] as const) {
     ).toBe(true);
     if (revocation === 'grant') {
       await fixture.reader.query(
-        "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=ANY($2::uuid[]) AND subject_id=$3 AND action='post:erase'",
+        "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=ANY($2::uuid[]) AND subject_id=$3 AND action='post:delete'",
         [route, selected.ids, selected.actor.accountId],
       );
     } else {
@@ -667,7 +661,7 @@ for (const revocation of ['grant', 'consent'] as const) {
     expect((await started.handle.getStatus())?.status).toBe('ERROR');
     expect(await client.getEvent(started.workflowId, 'progress', 0)).toMatchObject({
       processedPosts: 100,
-      erasedRevisions: 300,
+      movedPosts: 100,
       steps: 2,
     });
     expect(
@@ -676,7 +670,7 @@ for (const revocation of ['grant', 'consent'] as const) {
           'SELECT body, search_text, availability FROM content.revision WHERE route=$1 AND post_id=$2',
           [route, selected.ids[0]],
         )
-      ).rows.every((row) => row.body === null && row.search_text === null && row.availability === 'erased'),
+      ).rows.every((row) => row.body !== null && row.search_text !== null && row.availability === 'available'),
     ).toBe(true);
     expect(
       (
@@ -689,13 +683,14 @@ for (const revocation of ['grant', 'consent'] as const) {
   });
 }
 
-test('all logical pages commit before cleanup, with one command and T per page and final counters already published', async () => {
+test('each page withdraws posts under a single authorization time and preserves revisions', async () => {
   const selected = await scope(205, 3);
-  const started = await launchSelection(selected, 'cleanup');
-  try {
+  const started = await launchSelection(selected);
+  await started.handle.getResult();
+  {
     expect(await client.getEvent(started.workflowId, 'progress', 0)).toEqual({
       processedPosts: 205,
-      erasedRevisions: 615,
+      movedPosts: 205,
       steps: 3,
     });
     const posts = await fixture.reader.query(
@@ -746,13 +741,11 @@ test('all logical pages commit before cleanup, with one command and T per page a
       [partition, selected.actor.accountId, keys],
     );
     expect(receipts.rows.map((row) => row.response.processedPosts).sort((a, b) => a - b)).toEqual([5, 100, 100]);
-  } finally {
-    await client.send(started.workflowId, true, 'continue');
   }
-  expect(await started.handle.getResult()).toEqual({ processedPosts: 205, erasedRevisions: 615 });
+  expect(await started.handle.getResult()).toEqual({ processedPosts: 205, movedPosts: 205 });
   expect(await client.getEvent(started.workflowId, 'progress', 0)).toEqual({
     processedPosts: 205,
-    erasedRevisions: 615,
+    movedPosts: 205,
     steps: 3,
   });
 });
@@ -760,14 +753,14 @@ test('all logical pages commit before cleanup, with one command and T per page a
 test('a denial on the last post rolls back the whole logical page', async () => {
   const selected = await scope(100, 3);
   await fixture.reader.query(
-    "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='post:erase'",
+    "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='post:delete'",
     [route, selected.ids.at(-1)],
   );
   const started = await launchSelection(selected);
   await expect(started.handle.getResult()).rejects.toMatchObject({ code: 7 });
   expect(await client.getEvent(started.workflowId, 'progress', 0)).toEqual({
     processedPosts: 0,
-    erasedRevisions: 0,
+    movedPosts: 0,
     steps: 1,
   });
   const posts = await fixture.reader.query(
@@ -782,337 +775,20 @@ test('a denial on the last post rolls back the whole logical page', async () => 
   expect(revisions.rows.every((row) => row.body !== null)).toBe(true);
 });
 
-test('a recovered prefix gets a checkpoint before a second independent failure', async () => {
-  const selected = await scope(4);
-  const observer = observeSql(systemPool);
-  try {
-    // Each stalled turn gets two attempts. The first post is checkpointed
-    // after the first fault. Post two then succeeds on execution three.
-    // Execution four belongs to post three and must get its own retry.
-    for (const occurrence of [2, 4])
-      observer.armFault({
-        match: { statement: nullErasedPage.sql, occurrence },
-        boundary: 'after',
-        error: new Error('Interrupted mechanical cleanup'),
-      });
-    const started = await launchSelection(selected);
-    expect(await started.handle.getResult()).toEqual({ processedPosts: 4, erasedRevisions: 4 });
-    expect(observer.records.filter((record) => record.statement === nullErasedPage.sql)).toHaveLength(6);
-  } finally {
-    await observer.close();
-  }
-});
-
-test('a lost first cleanup checkpoint replays the same 32 receipts before continuing', async () => {
-  const selected = await scope(31);
-  const observer = observeSql(systemPool);
-  observer.armFault({
-    match: { statement: advanceCheckpoint.sql, occurrence: 2 },
-    boundary: 'after',
-    error: new Error('Lost block checkpoint after 32 committed commands'),
-  });
-  const started = await launchSelection(selected);
-  try {
-    expect(await started.handle.getResult()).toEqual({ processedPosts: 31, erasedRevisions: 31 });
-    expect(
-      observer.records.filter((record) => record.statement === advanceCheckpoint.sql).length,
-    ).toBeGreaterThanOrEqual(4);
-  } finally {
-    await observer.close();
-  }
-  const events = await fixture.reader.query(
-    `SELECT count(*)::int AS events, count(DISTINCT r.idempotency_key)::int AS receipts
-       FROM core.outbox e JOIN core.receipt r USING (partition_no,epoch,position)
-      WHERE e.partition_no=$1 AND e.type='com.rezics.content.moderation.erasure.v1'
-        AND e.data->>'threadId'=$2 AND r.command_kind='content.author-erasure.cleanup'
-        AND r.principal_kind='account' AND r.principal_id=$3`,
-    [partition, selected.threadId, selected.actor.accountId],
-  );
-  expect(events.rows).toEqual([{ events: 62, receipts: 62 }]);
-  expect(await client.getEvent(started.workflowId, 'progress', -1)).toEqual({
-    processedPosts: 31,
-    erasedRevisions: 31,
-    steps: 1,
-  });
-});
-
 test('a committed logical page survives denied replay before its DBOS checkpoint and continues later pages', async () => {
   const selected = await scope(102, 3);
   const started = await launchSelection(selected, false, true);
-  expect(await started.handle.getResult()).toEqual({ processedPosts: 102, erasedRevisions: 306 });
+  expect(await started.handle.getResult()).toEqual({ processedPosts: 102, movedPosts: 102 });
   expect(await client.getEvent(started.workflowId, 'progress', 0)).toEqual({
     processedPosts: 102,
-    erasedRevisions: 306,
+    movedPosts: 102,
     steps: 2,
   });
   const revisions = await fixture.reader.query(
     'SELECT body FROM content.revision WHERE route=$1 AND post_id=ANY($2::uuid[])',
     [route, selected.ids],
   );
-  expect(revisions.rows.every((row) => row.body === null)).toBe(true);
-});
-
-test('every measured revision erasure is a HOT update while another backend holds a snapshot', async () => {
-  const { checkGrowth, openGrowthDatabase } = await import('../support/growth.ts');
-  const { nullErasedRevisionPage } = await import('../../src/content/erasure-workflow.ts');
-  const db = await openGrowthDatabase();
-  configureTestReceiptKeys(db.pool, receiptKeys);
-  const rollback = new Error('Rollback measured cleanup');
-  let snapshot: import('pg').PoolClient | undefined;
-  const values = new Map<number, Awaited<ReturnType<typeof scope>>>();
-  const hotUpdates: { scale: number; updated: number; hot: number }[] = [];
-  const check = {
-    name: 'affected erasure revisions',
-    scales: [1, 8, 64] as const,
-    warmups: 1,
-    repetitions: 5,
-    bounds: { rows: 'linear' as const, statements: 'constant' as const, blocks: 'linear' as const },
-  };
-  const runsPerScale = (check.warmups ?? 1) + (check.repetitions ?? 5);
-  let nextRepetition = 0;
-  async function closeSnapshot(): Promise<void> {
-    if (!snapshot) return;
-    const current = snapshot;
-    snapshot = undefined;
-    try {
-      await current.query('ROLLBACK');
-    } finally {
-      current.release();
-    }
-  }
-  async function eraseRun(target: typeof db, scale: number, repetition: number, measured: boolean): Promise<void> {
-    const value = values.get(repetition)!;
-    try {
-      await runCommand(target.pool, { maintenance: true, partition }, async (tx) => {
-        const before = measured
-          ? await tx.query<{ updated: string; hot: string }>(
-              `SELECT pg_stat_get_xact_tuples_updated('content.revision'::regclass) AS updated,
-                      pg_stat_get_xact_tuples_hot_updated('content.revision'::regclass) AS hot`,
-            )
-          : undefined;
-        expect(
-          await nullErasedRevisionPage(tx, {
-            route,
-            post_id: value.ids[0]!,
-            after_at: '-infinity',
-            after_id: value.ids[0]!,
-          }),
-        ).toHaveLength(scale);
-        if (measured) {
-          const counts = await tx.query<{ updated: string; hot: string }>(
-            `SELECT pg_stat_get_xact_tuples_updated('content.revision'::regclass) AS updated,
-                    pg_stat_get_xact_tuples_hot_updated('content.revision'::regclass) AS hot`,
-          );
-          const count = counts.rows[0]!;
-          const updated = Number(count.updated) - Number(before!.rows[0]!.updated);
-          const hot = Number(count.hot) - Number(before!.rows[0]!.hot);
-          if (updated !== scale || hot !== updated)
-            throw new Error(`Revision erasure was not entirely HOT: updated=${updated}, hot=${hot}`);
-          hotUpdates.push({ scale, updated, hot });
-        }
-        throw rollback;
-      });
-    } catch (error) {
-      if (error !== rollback) throw error;
-    }
-  }
-  try {
-    const report = await checkGrowth(db, {
-      ...check,
-      async grow(_target, scale) {
-        await closeSnapshot();
-        for (let run = 0; run < runsPerScale; run++) {
-          const value = await scope(1, scale);
-          await erasePostLogical(
-            { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
-            value.actor,
-            { postId: value.ids[0]!, reason: 'Erase' },
-            context(),
-          );
-          values.set(nextRepetition++, value);
-        }
-      },
-      async warmup(target, scale, repetition) {
-        await eraseRun(target, scale, repetition, false);
-      },
-      async prepare(target) {
-        snapshot = await target.admin.connect();
-        await snapshot.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-        await snapshot.query('SELECT count(*) FROM content.revision');
-      },
-      async operation(target, scale, repetition) {
-        try {
-          await eraseRun(target, scale, repetition, true);
-        } finally {
-          await closeSnapshot();
-        }
-      },
-    });
-    expect(report.samples.every((sample) => sample.cost.rows > 0 && sample.cost.blocks > 0)).toBe(true);
-    console.info('Revision erasure HOT updates under snapshot', JSON.stringify(hotUpdates));
-    console.info('Affected erasure growth', JSON.stringify(report.samples));
-  } finally {
-    await closeSnapshot();
-    await db.close();
-  }
-});
-
-test('checkGrowth proves fixed native erasure pages against unrelated and same-partition history', async () => {
-  const { checkGrowth, openGrowthDatabase, seed } = await import('../support/growth.ts');
-  const { pageAuthorErasurePosts, nullErasedRevisionPage, eraseRevisionMedia } =
-    await import('../../src/content/erasure-workflow.ts');
-  const db = await openGrowthDatabase();
-  configureTestReceiptKeys(db.pool, receiptKeys);
-  const policyId = await readPublicationPolicy(
-    db.pool,
-    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
-    Date.now() + 10_000,
-  );
-  if (!policyId) throw new Error('Missing Global discussion policy');
-  const population = {
-    name: 'erasure-history',
-    hotPartition: partition,
-    rows({ route: seededRoute, ordinal }: { route: number; ordinal: number }) {
-      const thread = newId(seededRoute),
-        post = newId(seededRoute),
-        revision = newId(seededRoute);
-      const media = newId(seededRoute),
-        author = newId(0x1234),
-        board = policyId;
-      const body = Buffer.from(serializeDocument(fromPlainText('Unrelated history')));
-      return {
-        'content.thread': [
-          {
-            route: seededRoute,
-            thread_id: thread,
-            board_id: board,
-            publication_place_id: GLOBAL_CONTEXT,
-            author_account_id: author,
-            title: 'Unrelated',
-            security_revision: 1,
-            visibility: 'published',
-            recorded_transaction_id: thread,
-          },
-        ],
-        'content.post': [
-          {
-            route: seededRoute,
-            thread_id: thread,
-            post_id: post,
-            author_account_id: author,
-            head_revision_id: revision,
-            security_revision: 1,
-            visibility: 'published',
-            recorded_transaction_id: post,
-          },
-        ],
-        'content.revision': [
-          {
-            route: seededRoute,
-            thread_id: thread,
-            post_id: post,
-            revision_id: revision,
-            body,
-            body_sha256: new Bun.CryptoHasher('sha256').update(body).digest(),
-            search_text: 'Unrelated',
-            licence: 'MIT',
-            subject_ids: [],
-            board_id: board,
-            availability: 'available',
-            recorded_transaction_id: post,
-          },
-        ],
-        'content.media': [
-          {
-            route: seededRoute,
-            media_id: media,
-            container_id: thread,
-            uploader_id: author,
-            reservation_request_id: `seed-${ordinal}`,
-            purpose: 'post-image',
-            media_type: 'image/png',
-            byte_count: 256,
-            state: 'reserved',
-            key: `m/${media}/original`,
-            transaction_id: media,
-          },
-        ],
-      };
-    },
-  };
-  const rollback = new Error('Rollback measured cleanup');
-  try {
-    const fixedOptions = {
-      name: 'native content erasure pages',
-      scales: [32, 256, 2048] as const,
-      warmups: 1,
-      repetitions: 5,
-      bounds: { rows: 'constant' as const, statements: 'constant' as const, blocks: 'logarithmic' as const },
-    };
-    const fixedRunsPerScale = (fixedOptions.warmups ?? 1) + (fixedOptions.repetitions ?? 5);
-    const fixedScopes = new Map<number, Awaited<ReturnType<typeof scope>>>();
-    let nextFixedRepetition = 0;
-    const report = await checkGrowth(db, {
-      ...fixedOptions,
-      async grow(target, scale, previous) {
-        await seed(target, population, { from: previous, to: scale });
-        for (let run = 0; run < fixedRunsPerScale; run++) {
-          const value = await scope(1, 100);
-          await erasePostLogical(
-            { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
-            value.actor,
-            { postId: value.ids[0]!, reason: 'Erase' },
-            context(),
-          );
-          fixedScopes.set(nextFixedRepetition++, value);
-        }
-      },
-      async operation(target, _scale, repetition) {
-        const selected = fixedScopes.get(repetition)!;
-        try {
-          await runCommand(target.pool, { maintenance: true, partition }, async (tx) => {
-            // This receipt-free measurement still invokes the native page-receipt reader.
-            bindReceiptKeys(tx, receiptKeysFor(target.pool));
-            expect(configuredReceiptKeys(tx)).toEqual(receiptKeys);
-            const posts = await pageAuthorErasurePosts(tx, {
-              route,
-              partition_no: partition,
-              operation_id: selected.threadId,
-              initiator_id: selected.actor.accountId,
-              thread_id: selected.threadId,
-              author_id: selected.actor.accountId,
-              after_at: '-infinity',
-              after_id: selected.threadId,
-              upper_at: selected.at,
-              upper_id: selected.ids[0]!,
-            });
-            expect(posts.map((post) => post.post_id)).toEqual(selected.ids);
-            const revisions = await nullErasedRevisionPage(tx, {
-              route,
-              post_id: selected.ids[0]!,
-              after_at: '-infinity',
-              after_id: selected.ids[0]!,
-            });
-            expect(revisions).toHaveLength(100);
-            expect(
-              await eraseRevisionMedia(tx, {
-                route,
-                post_id: selected.ids[0]!,
-                revision_id: revisions[0]!.revision_id,
-              }),
-            ).toEqual([]);
-            throw rollback;
-          });
-        } catch (error) {
-          if (error !== rollback) throw error;
-        }
-      },
-    });
-    expect(report.samples.every((sample) => sample.cost.rows > 0 && sample.cost.blocks > 0)).toBe(true);
-    console.info('Native erasure growth', JSON.stringify(report.samples));
-  } finally {
-    await db.close();
-  }
+  expect(revisions.rows.every((row) => row.body !== null)).toBe(true);
 });
 
 test('checkGrowth fixes a 205-post author while other authors grow in the same partition', async () => {
@@ -1188,7 +864,7 @@ test('checkGrowth fixes a 205-post author while other authors grow in the same p
                     route,
                     resource_id: postId,
                     subject_id: noiseAccount,
-                    action: 'post:erase',
+                    action: 'post:delete',
                     valid: '(,)',
                     transaction_id: postId,
                   },
@@ -1198,7 +874,7 @@ test('checkGrowth fixes a 205-post author while other authors grow in the same p
                     route,
                     resource_id: postId,
                     subject_id: noiseAccount,
-                    action: 'post:erase',
+                    action: 'post:delete',
                     reason: 'resource',
                     valid: '(,)',
                     transaction_id: postId,

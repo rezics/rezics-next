@@ -155,7 +155,7 @@ test('native root append retains old drafts/releases, races heads, and replays e
     expect(replaced.placementCount).toBe(1n);
     expect(await snapshot(created.revisionId)).toEqual(original);
     expect((await f.native.call('GET', exactPath, undefined, { anonymous: true })).value).toEqual(exactBefore.value);
-    await f.native.command(`/v1/posts/${f.catalogueId}:erase`, { reason: 'Withdraw catalogue authority' }, 200);
+    await f.native.command(`/v1/posts/${f.catalogueId}`, undefined, 204, 'DELETE');
     await expect(append(input, key)).rejects.toThrow();
     expect((await f.native.call('POST', `${path}:appendRootChapter`, input)).status).toBe(404);
   } finally {

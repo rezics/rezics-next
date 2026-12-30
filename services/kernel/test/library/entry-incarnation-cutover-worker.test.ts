@@ -14,7 +14,7 @@ import { createWorkClient } from '../../src/work/client.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { fact, legacy } from './support/entry-incarnation-cutover-runtime.ts';
-import { observeRetentionQueries, renewRetentionIdentities } from './entry-retention-worker-runtime.ts';
+import { observeRetentionQueries, renewRetentionIdentities } from './support/native-query-observer.ts';
 
 let f: NativeProfileFixture, client: Awaited<ReturnType<typeof createWorkClient>>;
 let runtime: Bun.Subprocess<'pipe', 'pipe', 'pipe'> | undefined;

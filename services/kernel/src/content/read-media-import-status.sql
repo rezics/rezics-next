@@ -10,4 +10,4 @@ SELECT m.media_id, m.container_id, m.uploader_id, m.reservation_request_id,
          LIMIT 1
        ) AS has_variants
 FROM content.media m CROSS JOIN input
-WHERE m.route = input.route AND m.media_id = ANY (ARRAY[:media_id::uuid]);
+WHERE NOT m.trashed AND m.route = input.route AND m.media_id = ANY (ARRAY[:media_id::uuid]);

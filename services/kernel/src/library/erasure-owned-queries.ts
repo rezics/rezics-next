@@ -44,6 +44,7 @@ import purgeCopyLoanGeneration from './erasure-owned-copy-loan-generation.sql';
 import purgeCollectionReading from './erasure-owned-collection-reading.sql';
 import purgeFic from './erasure-owned-fic.sql';
 import purgeReadingMatch from './erasure-owned-reading-match.sql';
+import purgePrivateWithdrawal from './erasure-owned-private-withdrawal.sql';
 import purgeReadingDay from './erasure-owned-reading-day.sql';
 import purgeResourceTarget from './erasure-owned-resource-target.sql';
 import purgeResource from './erasure-owned-resource.sql';
@@ -100,6 +101,7 @@ export function ownedQueries(): {
   readonly collection_reading_choice: typeof purgeCollectionReading;
   readonly fic: typeof purgeFic;
   readonly reading_match: typeof purgeReadingMatch;
+  readonly private_withdrawal: typeof purgePrivateWithdrawal;
   readonly reading_day: typeof purgeReadingDay;
   readonly resource_target: typeof purgeResourceTarget;
   readonly resource: typeof purgeResource;
@@ -159,6 +161,7 @@ export function ownedQueries(): {
         collection_reading_choice: purgeCollectionReading,
         fic: purgeFic,
         reading_match: purgeReadingMatch,
+        private_withdrawal: purgePrivateWithdrawal,
         reading_day: purgeReadingDay,
         resource_target: purgeResourceTarget,
         resource: purgeResource,

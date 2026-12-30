@@ -4,13 +4,11 @@ import { createPool } from '../../../src/database/pool.ts';
 import {
   libraryWorkModule,
   ENTRY_INCARNATION_CUTOVER_SCHEDULE,
-  LABEL_RETENTION_SCHEDULE,
 } from '../../../src/library/work-module.ts';
-import { ENTRY_RETENTION_SCHEDULE } from '../../../src/library/entry-due-work.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/composition/work.ts';
-import { observeRetentionQueries } from '../entry-retention-worker-runtime.ts';
+import { observeRetentionQueries } from './native-query-observer.ts';
 
 /** The sole historical-storage mutation: remove only the guard from a genuine native-created fact. */
 export async function legacy(pool: Pool, accountId: string, subjectId: string) {
@@ -80,8 +78,7 @@ if (import.meta.main) {
     clock: () => new Date(Number(readFileSync(timePath, 'utf8'))),
     env: {},
   });
-  for (const schedule of [ENTRY_RETENTION_SCHEDULE, LABEL_RETENTION_SCHEDULE, ENTRY_INCARNATION_CUTOVER_SCHEDULE])
-    await client.pauseSchedule(schedule);
+  await client.pauseSchedule(ENTRY_INCARNATION_CUTOVER_SCHEDULE);
   await work.launch();
   console.log('worker-ready');
   process.once(

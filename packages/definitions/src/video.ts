@@ -147,7 +147,7 @@ export type VideoResolution = {
   nextCursor: string | null;
   blocked: boolean;
 };
-export type VideoSubmissionState = 'draft' | 'uploading' | 'verifying' | 'failed' | 'ready' | 'cancelled' | 'erased';
+export type VideoSubmissionState = 'draft' | 'uploading' | 'verifying' | 'failed' | 'ready' | 'erased';
 export type VideoReviewState = 'pending' | 'approved' | 'rejected' | 'appealed';
 export type VideoAction =
   | 'create'
@@ -161,7 +161,7 @@ export type VideoAction =
   | 'publish'
   | 'withdraw'
   | 'appeal'
-  | 'erase'
+  | 'trash'
   | 'moderate'
   | 'master';
 export type VideoDraft = {
@@ -229,7 +229,7 @@ export type VideoRequest = {
     };
   withdraw: VideoChange & { subjectId: string; publicationId: string; publicationRevision: number; reason: string };
   appeal: VideoChange & { reason: string };
-  erase: VideoChange;
+  trash: VideoChange;
   moderate: VideoChange & { subjectId: string; reason: string; suspended: boolean };
   appearances: { subjectId: string; cursor?: string };
   summaries: { targets: VideoTarget[] };
@@ -239,7 +239,8 @@ export type VideoRequest = {
 export type VideoResponse = {
   policy: VideoWorkPolicy;
   restrict: VideoWorkPolicy;
-  erase: VideoChange & { state: 'erased' };
+  trash: VideoChange & { state: 'trashed' };
+  cancel: VideoChange & { state: 'trashed' };
   capabilities: VideoCapabilities;
   list: { items: VideoSubmission[]; nextCursor: string | null };
   read: VideoSubmission;
@@ -252,7 +253,7 @@ export type VideoResponse = {
   resolve: VideoResolution;
   begin: VideoPlayback;
 } & Record<
-  'create' | 'edit' | 'start' | 'seal' | 'cancel' | 'review' | 'publish' | 'withdraw' | 'appeal' | 'moderate',
+  'create' | 'edit' | 'start' | 'seal' | 'review' | 'publish' | 'withdraw' | 'appeal' | 'moderate',
   VideoSubmission
 >;
 export type VideoCallOptions = { signal?: AbortSignal; idempotencyKey?: string };

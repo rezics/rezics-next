@@ -4,7 +4,6 @@ WITH input AS NOT MATERIALIZED (
   SELECT d.* FROM library.entry_deleted AS d CROSS JOIN input
   WHERE d.route = input.route AND d.account_id = input.account_id AND d.deletion_id = input.deletion_id
     AND d.subject_id = :subject_id AND d.deleted_revision = :deleted_revision::integer
-    AND :time::timestamptz < d.restore_until
   FOR UPDATE OF d
 ), inserted AS (
   INSERT INTO library.entry
@@ -22,7 +21,8 @@ WITH input AS NOT MATERIALIZED (
   DELETE FROM library.entry_deleted AS d USING input
   WHERE d.route = input.route AND d.account_id = input.account_id AND d.deletion_id = input.deletion_id
     AND EXISTS (SELECT 1 FROM inserted)
-  RETURNING d.deletion_id
+  RETURNING core.consume_trash(d.route, d.account_id, 'library_entry', d.subject_id::text, d.deletion_id,
+                               :time::timestamptz) AS restored
 )
 SELECT route, account_id AS "accountId", subject_id AS "subjectId",
        requested_subject_id AS "requestedSubjectId", state, audience, revision,
@@ -33,4 +33,4 @@ SELECT route, account_id AS "accountId", subject_id AS "subjectId",
        type_source_position::text AS "typeSourcePosition", incarnation_id AS "incarnationId",
        library_profile_pin AS "libraryProfilePin", owner_write_seq::text AS "ownerWriteSeq"
 FROM inserted
-WHERE EXISTS (SELECT 1 FROM consumed);
+WHERE EXISTS (SELECT 1 FROM consumed WHERE restored);

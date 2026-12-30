@@ -538,7 +538,7 @@ test('Ratings and reviews: native vote citations remain immutable through review
     'post:read',
     'post:revise',
     'post:sell',
-    'post:erase',
+    'post:delete',
     'media:create',
   ]);
   const revoke = await f.call('POST', '/v1/roleGrants:revoke', {

@@ -301,10 +301,10 @@ test('recovering a cleared profile verifies the local game family and surviving 
   await expect(recover()).rejects.toThrow('game type');
   backup.kind = 'local-save';
   const proposal = await recover();
-  backup.state = 'deleting';
+  backup.kind = 'vn-save';
   await expect(pc.handlers.applyPortableProfile(account, proposal.key, 'push')).rejects.toThrow('game type');
   expect(await lookupProfile(pc.dataDir, catalogUrl, account, game.id)).toBeUndefined();
-  backup.state = 'complete';
+  backup.kind = 'local-save';
   await pc.handlers.applyPortableProfile(account, (await recover()).key, 'push');
   expect(await lookupProfile(pc.dataDir, catalogUrl, account, game.id)).toBe(id);
   expect(storage.read({ kind: 'profile', id }).value).toMatchObject({ kind: 'local', edition: 'Deluxe' });

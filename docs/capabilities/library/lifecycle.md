@@ -1,6 +1,6 @@
 # Library deletion, identity changes and acceptance
 
-Deleting a single reading status can offer Undo. Erasing an account immediately bars access
+Removing a reading status sends it to Trash. Erasing an account immediately bars access
 to its private records and prevents delayed work from bringing them back. Removing a Zone mount,
 withdrawing a publication and disposing of private storage are separate operations.
 
@@ -8,7 +8,8 @@ withdrawing a publication and disposing of private storage are separate operatio
 
 | Event | Effect |
 | --- | --- |
-| Individual deletion | Hide immediately. The owner can restore with the exact native receipt only while Kernel time is strictly before the original 720-hour deadline. Recheck authority, revision and capacity. Retain accepted pins and identity. Replay never renews the deadline. |
+| Individual deletion | Hide the record immediately. Give its owner 720 hours to inspect and restore the exact episode in Trash. Restore rechecks access, revision, capacity and the current ticket. Preserve identity and accepted pins. |
+| Owner clears Trash or reaches the deadline | End owner visibility and all owner restore paths. Keep the record intact. Staff can return the episode to Trash with a new window. Only owner restore makes it active again. |
 | Moderation takedown | Withhold the least material covered. A takedown alone schedules no purge. |
 | Account erasure at time T | Fence all private and unlisted reads, exports, counts, writes and producers immediately, including retries and delayed work. No account Undo or consumer wait postpones T. |
 

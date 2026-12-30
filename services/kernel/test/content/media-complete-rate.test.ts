@@ -38,7 +38,7 @@ beforeAll(async () => {
   const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'media-complete-rate', alg: 'ES256', use: 'sig' };
   const access = createAccess({
     actions: new Map(
-      [...actions, 'media:erase'].map((action) => [
+      [...actions, 'media:delete'].map((action) => [
         action,
         {
           anonymous: action.endsWith(':read'),

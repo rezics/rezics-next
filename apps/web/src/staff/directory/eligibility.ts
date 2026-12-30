@@ -191,6 +191,7 @@ async function globalDuties(client: KernelClient, authorization: string, signal:
       ({ action, operations }) =>
         (action === 'account:suspend' && operations.includes('account.suspend')) ||
         (action === 'account:reinstate' && operations.includes('account.reinstate')) ||
+        (action === 'trash:recover' && operations.includes('trash.retained')) ||
         (action === 'account:read_erasure' && operations.includes('account.read_erasure_status')),
     );
     const canReviewImports = entries.some(

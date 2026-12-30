@@ -27,11 +27,11 @@ import { validateInput } from './work-input.ts';
 function counters(value: unknown, steps: boolean): OperationProgress {
   const row = value as OperationProgress | undefined;
   const fields = steps
-    ? (['processedPosts', 'erasedRevisions', 'steps'] as const)
-    : (['processedPosts', 'erasedRevisions'] as const);
+    ? (['processedPosts', 'movedPosts', 'steps'] as const)
+    : (['processedPosts', 'movedPosts'] as const);
   if (!row || fields.some((key) => !Number.isSafeInteger(row[key]) || row[key] < 0))
     throw new Error('Invalid native content progress');
-  return { processedPosts: row.processedPosts, erasedRevisions: row.erasedRevisions, steps: steps ? row.steps : 0 };
+  return { processedPosts: row.processedPosts, movedPosts: row.movedPosts, steps: steps ? row.steps : 0 };
 }
 
 /** Enqueue/status adapter only. A committed, bound operation supplies all work
@@ -168,10 +168,10 @@ export function createContentOperationClient({
             });
         }
         const progress =
-          observed === null ? { processedPosts: 0, erasedRevisions: 0, steps: 0 } : counters(observed, true);
+          observed === null ? { processedPosts: 0, movedPosts: 0, steps: 0 } : counters(observed, true);
         if (workflow.status === 'SUCCESS') {
-          const { processedPosts, erasedRevisions } = counters(workflow.output, false);
-          const response: OperationResponse = { processedPosts, erasedRevisions };
+          const { processedPosts, movedPosts } = counters(workflow.output, false);
+          const response: OperationResponse = { processedPosts, movedPosts };
           return { done: true, progress, response };
         }
         if (['ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'].includes(workflow.status)) {

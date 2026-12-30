@@ -147,7 +147,7 @@ their existing implementation status. It removes only the captured personal entr
 deletion transition and event. Copies, sessions, Collection occurrences and financial facts remain independent.
 The same owner transaction stores terminal target evidence and its original command receipt. `TargetEvidence`
 adds optional `deletion: { deletionId, revision, restoreUntil }` for successful removals, preserving the original
-720-hour deadline. Undo remains a separate admitted command.
+720-hour deadline. Undo is a separate admitted command that consumes the current Trash ticket.
 
 Decision: present `admissionSequence` is native `entry.owner_write_seq`; absent `slotGeneration` is the captured
 `owner_write_counter.seq`, conservatively conflicting on any intervening owner state write, including create/clear ABA.

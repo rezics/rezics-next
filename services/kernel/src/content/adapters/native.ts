@@ -3,7 +3,6 @@ import { readRealmVotes } from '../../community/content-capabilities.ts';
 import type {
   ContentAmbient,
   ContentApplicationPorts,
-  ContentAuthoredFieldPort,
   ContentConfigPort,
   ContentDocumentPort,
   ContentPool,
@@ -55,15 +54,6 @@ function nativeDocuments(): ContentDocumentPort {
   };
 }
 
-function nativeAuthoredFields(ambient: ContentAmbient): ContentAuthoredFieldPort {
-  return {
-    async erase(_id, deadline) {
-      if (!Number.isFinite(deadline) || ambient.now() >= deadline) return null;
-      return null;
-    },
-  };
-}
-
 function nativeRanking(): ContentRankingPort {
   return {
     async pendingHomes(pool, at, partitions, deadline) {
@@ -93,7 +83,6 @@ export function createNativeContentPorts(
 ): ContentApplicationPorts {
   return {
     documents: nativeDocuments(),
-    authoredFields: nativeAuthoredFields(ambient),
     ranking: nativeRanking(),
     config: nativeConfig(),
     ambient,

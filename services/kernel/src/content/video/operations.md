@@ -30,7 +30,7 @@ also depend on the selected queue, record and current video grants. A visible sc
 | --- | --- | --- |
 | Find citations | `appearances` | Public or reader-admitted work and current published Post. Keep its exact node and pin. |
 | Choose a source | `summaries`, `resolve`, `begin` | Check current Subject disclosure. Hosted playback requires `video:view` and an eligible publication. |
-| Prepare or stop a submission | `create`, `edit`, `start`, `reserve`, `inventory`, `seal`, `cancel`, `erase` | `video:upload` and authority over the submission. Reopen by ID to check progress or terminal state. |
+| Prepare or stop a submission | `create`, `edit`, `start`, `reserve`, `inventory`, `seal`, `cancel`, `trash` | `video:upload` and authority over the submission. Reopen by ID to check progress or terminal state. |
 | Inspect the frozen package | `preview`, `review` | `video:review` on the exact digest. Verify the decision, reviewer, time and reason. |
 | Appeal a rejection | `appeal` | Submit the reason with `video:upload`. A reviewer can decide the appealed revision. |
 | Change availability | `publish`, `withdraw` | `video:publish`. Pass `subjectId` and the package ID and revision. Read each affected publication ID, revision, audience, dates and state. |
@@ -123,10 +123,10 @@ Keep handles, watch positions and private evidence out of citations and logs.
    After an uncertain PUT, consult the slot again or page through `inventory` before resending.
 4. Send `seal` with each track's count excluding init. Follow `read` through verification, including
    confirmed and verified part counts and any failure. Cancellation cannot recall in-flight bytes.
-   Check state after `cancel`. Start a new submission when production continuity is uncertain.
-   Only request `erase` with explicit approval after all releases have expired or been withdrawn.
-   Keep its ID, revision and `erased` acknowledgement. Remove the draft from private views.
-   Physical storage cleanup completes separately.
+   Use `cancel` for an unfinished transfer or `trash` after all releases have expired or been withdrawn.
+   Both return the ID, revision and `trashed` acknowledgement. Remove the draft from private views.
+   Restore through account Trash. Recovery renews the draft or transfer deadline and resumes an
+   interrupted verification at its checkpoint. It never publishes a release.
 5. The uploader cannot review or publish their own submission. Review the exact digest, rights
    and tracks before deciding. Confirm the chosen publication scope,
    schedule and featured status before release. A replacement includes the prior publication's
@@ -178,8 +178,11 @@ custody revision. A work hold has its own revision even if the last package has 
 A [job](worker.ts) holds a ten-minute lease. Storage I/O takes place outside the database transaction.
 A retry uses the last committed cursor. Verification rechecks ownership and the lease at commit.
 Invalid structure or changed bytes move the submission to failed. Repeated storage failure while
-verifying can also fail it. Failed submissions expire after seven days. Cancellation and erasure
-retire access immediately. Cleanup retries with backoff up to an hour and checks from the start
+verifying can also fail it. Failed submissions expire after seven days. Expiry, cancellation and
+moving to Trash immediately stop reads and pause the job. Reservations remain charged. Clearing
+or expiring the Trash item keeps the objects, draft and evidence. Storage cleanup requires an
+erased, detached submission and a terminal erasure account on the job. It retries with backoff
+up to an hour and checks from the start
 after the writer window. Never mark a storage purge complete on a listing error. Follow the
 [storage contract](../../../docs/content.md#video-object-storage) for private bucket configuration.
 

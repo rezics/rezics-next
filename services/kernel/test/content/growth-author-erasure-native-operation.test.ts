@@ -1,15 +1,10 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
-import { runCommand } from '../../src/command/command.ts';
 import { erasePostLogicalPageAsInitiator, type ErasureInitiator } from '../../src/content/erase-post.ts';
 import { readErasureInitiatorSnapshot } from './support/erasure-initiator-reader.ts';
 import {
-  pageAuthorErasurePosts,
-  nullErasedRevisionPage,
-  eraseRevisionMedia,
 } from '../../src/content/erasure-workflow.ts';
-import { createErasureJob } from '../../src/content/erasure-job.ts';
 import { partitionOf } from '../../src/route/route.ts';
 import {
   assertGrowthAccessPaths,
@@ -26,7 +21,7 @@ import {
 } from './author-erasure-native-operation-fixture.ts';
 
 async function requested(f: AuthorErasureFixture, scope: NativeScope) {
-  const result = await f.call('POST', `/v1/threads/${scope.threadId}:erase`, {
+  const result = await f.call('POST', `/v1/threads/${scope.threadId}:trash`, {
     bearer: f.author.bearer,
     key: randomUUID(),
     body: { authorId: f.author.actor.accountId },
@@ -37,7 +32,7 @@ async function requested(f: AuthorErasureFixture, scope: NativeScope) {
     threadId: scope.threadId,
     authorId: f.author.actor.accountId,
     processedPosts: 0,
-    erasedRevisions: 0,
+    movedPosts: 0,
     steps: 0,
   });
   return (result.value!.name as string).slice('operations/'.length);
@@ -145,7 +140,7 @@ test('Original documented privacy, replay and raw growth bounds remain strict', 
       expect(result.value).toEqual({
         postIds: page.posts.map(({ id }) => id),
         processedPosts: 100,
-        erasedRevisions: 300,
+        movedPosts: 100,
       });
       runs.push({ ids: result.value.postIds, operationId: page.operationId, key: page.key });
     }
@@ -203,155 +198,3 @@ test('Original documented privacy, replay and raw growth bounds remain strict', 
   }
 }, 240_000);
 
-test('Original documented privacy, replay and raw growth bounds remain strict: native revision and media pages', async () => {
-  const f = await createAuthorErasureFixture();
-  let db: GrowthDatabase | undefined;
-  try {
-    const scope = await f.scope(1, 1);
-    db = await openGrowthDatabase(f.pool.options.connectionString!);
-    const measured = db;
-    type CleanupPage = {
-      post: NativePost;
-      mediaId: string;
-      operationId: string;
-      revisions: string[];
-      after: { at: string; id: string };
-      upper: { at: string; id: string };
-    };
-    let prepared: CleanupPage | undefined;
-    const completed: CleanupPage[] = [];
-    async function preparePage() {
-      const after = (
-        await f.pool.query<{ at: string; id: string }>(
-          `SELECT created_at::text AS at,post_id AS id FROM content.post
-         WHERE route=$1 AND thread_id=$2 AND author_account_id=$3 ORDER BY created_at DESC,post_id DESC LIMIT 1`,
-          [scope.route, scope.threadId, f.author.actor.accountId],
-        )
-      ).rows[0]!;
-      const post = await f.reply(scope, f.author, 'Affected physical cleanup page');
-      for (let index = 1; index < 100; index++) await f.revise(post, `Affected revision ${index}`);
-      const mediaId = await f.claimMedia(scope, post);
-      const operationId = await requested(f, scope);
-      const result = await erasePostLogicalPageAsInitiator(
-        { clock: () => new Date(), pool: f.pool, access: f.system.access },
-        nativeInitiator(f, measured, scope, operationId),
-        {
-          threadId: scope.threadId,
-          postIds: [post.id],
-          reason: 'Author erasure',
-        },
-        {
-          idempotencyKey: `wf:${operationId}:erase:${after.at}:${after.id}`,
-          requestId: operationId,
-          deadline: Date.now() + 10_000,
-        },
-      );
-      expect(result.replayed).toBe(false);
-      expect(result.value).toEqual({ postIds: [post.id], processedPosts: 1, erasedRevisions: 101 });
-      const upper = (
-        await f.pool.query<{ at: string; id: string }>(
-          'SELECT upper_created_at::text AS at,upper_post_id AS id FROM content.operation WHERE route=$1 AND operation_id=$2',
-          [scope.route, operationId],
-        )
-      ).rows[0]!;
-      const revisions = (
-        await f.pool.query<{ revision_id: string }>(
-          'SELECT revision_id FROM content.revision WHERE route=$1 AND post_id=$2 ORDER BY recorded_at,revision_id',
-          [scope.route, post.id],
-        )
-      ).rows.map(({ revision_id }) => revision_id);
-      expect(revisions).toHaveLength(101);
-      prepared = { post, mediaId, operationId, revisions, after, upper };
-    }
-    async function operation(target: GrowthDatabase) {
-      if (!prepared) throw new Error('Native physical cleanup page was not prepared');
-      const page = prepared;
-      await runCommand(target.pool, { maintenance: true, partition: partitionOf(scope.route) }, async (tx) => {
-        const posts = await pageAuthorErasurePosts(tx, {
-          route: scope.route,
-          partition_no: partitionOf(scope.route),
-          operation_id: page.operationId,
-          initiator_id: f.author.actor.accountId,
-          author_id: f.author.actor.accountId,
-          thread_id: scope.threadId,
-          after_at: page.after.at,
-          after_id: page.after.id,
-          upper_at: page.upper.at,
-          upper_id: page.upper.id,
-        });
-        expect(posts.map(({ post_id }) => post_id)).toEqual([page.post.id]);
-        expect(posts[0]!.committed).toBe(true);
-        const revisions = await nullErasedRevisionPage(tx, {
-          route: scope.route,
-          post_id: page.post.id,
-          after_at: '-infinity',
-          after_id: page.post.id,
-        });
-        expect(revisions.map(({ revision_id }) => revision_id)).toEqual(page.revisions.slice(0, 100));
-        expect(revisions.every(({ changed }) => changed)).toBe(true);
-        const media = await eraseRevisionMedia(tx, {
-          route: scope.route,
-          post_id: page.post.id,
-          revision_id: page.revisions.at(-1)!,
-        });
-        expect(media).toEqual([{ media_id: page.mediaId, container_id: scope.threadId, changed: true }]);
-        return { value: null, events: [] };
-      });
-      // The irreversible media decision also requires its actual producer purge,
-      // after the partition command releases its connection, inside the capture.
-      expect(await createErasureJob(target.pool, f.objects.storage).purgeObject(page.mediaId)).toEqual({
-        mediaId: page.mediaId,
-        outcome: 'purged',
-      });
-      completed.push(page);
-    }
-    const report = await checkGrowth(measured, {
-      name: 'native content erasure pages',
-      scales: [32, 256, 2048],
-      warmups: 1,
-      repetitions: 5,
-      bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-      grow: (_db, scale, previous) => growOther(f, scope, scale, previous),
-      async warmup(target) {
-        await preparePage();
-        await operation(target);
-      },
-      prepare: preparePage,
-      operation,
-    });
-    expect(report.samples.map(({ scale }) => scale)).toEqual([32, 256, 2048]);
-    strictReport('Native revision and media raw growth', report.samples, [
-      'content.post',
-      'content.revision',
-      'content.media',
-      'core.receipt',
-    ]);
-    for (const page of completed) {
-      const erased = await f.pool.query(
-        `SELECT body,body_sha256,search_text,availability FROM content.revision
-         WHERE route=$1 AND post_id=$2 ORDER BY recorded_at,revision_id`,
-        [scope.route, page.post.id],
-      );
-      expect(erased.rows).toHaveLength(101);
-      expect(
-        erased.rows
-          .slice(0, 100)
-          .every(
-            (row) =>
-              row.body === null &&
-              row.body_sha256 === null &&
-              row.search_text === null &&
-              row.availability === 'erased',
-          ),
-      ).toBe(true);
-      expect(erased.rows[100]).toMatchObject({ availability: 'available', body: expect.any(Buffer) });
-      expect(f.objects.inspect().filter(({ key }) => key.startsWith(`m/${page.mediaId}/`))).toEqual([]);
-    }
-  } finally {
-    try {
-      await db?.close();
-    } finally {
-      await f.close();
-    }
-  }
-}, 240_000);

@@ -47,7 +47,7 @@ CROSS JOIN LATERAL (
          media.source_url, media.credit, media.provenance
   FROM content.media AS media
   WHERE media.route = i.route AND media.media_id = i.media_id
-    AND media.uploader_id = :uploader_id::uuid
+    AND NOT media.trashed AND media.uploader_id = :uploader_id::uuid
 ) AS m
 LEFT JOIN content.post AS p
   ON m.purpose = 'post-image'

@@ -1034,7 +1034,7 @@ BEGIN
     ) THEN
       PERFORM 1 FROM content.manuscript opening
       WHERE opening.route=OLD.route AND opening.catalogue_id=OLD.catalogue_id
-        AND opening.document_id=OLD.catalogue_id AND opening.availability='erased'
+        AND opening.document_id=OLD.catalogue_id AND opening.author_erased AND opening.availability='erased'
       FOR UPDATE OF opening;
     ELSE
       PERFORM 1 FROM content.hosted_catalogue catalogue
@@ -1275,7 +1275,7 @@ BEGIN
          IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility,OLD.availability,OLD.author_erased)) THEN
     RAISE EXCEPTION 'Manuscript identity is fixed and changes require a new security revision' USING ERRCODE='23514';
   END IF;
-  IF (OLD.availability='erased' AND NEW.availability<>'erased')
+  IF (OLD.author_erased AND NEW.availability<>'erased')
      OR (OLD.author_erased AND NOT NEW.author_erased)
      OR ((OLD.availability='erased' OR OLD.author_erased)
          AND ROW(NEW.head_revision_id,NEW.visibility) IS DISTINCT FROM ROW(OLD.head_revision_id,OLD.visibility)) THEN
@@ -1417,7 +1417,7 @@ BEGIN
             NEW.recorded_transaction_id,NEW.recorded_at)
     AND EXISTS (SELECT FROM content.manuscript d
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
-                   AND d.availability='erased') THEN
+                   AND d.author_erased AND d.availability='erased') THEN
     NEW.title_editor_id := NULL;
     NEW.byline_claim_id := NULL;
     NEW.byline_subject_id := NULL;
@@ -1461,7 +1461,7 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Erased media identity must survive cleanup' USING ERRCODE = '23514';
     END IF;
-    IF NOT NEW.erased OR
+    IF (NOT OLD.trashed AND (NOT NEW.erased OR NEW.trashed)) OR
        ROW(NEW.route, NEW.media_id, NEW.container_id, NEW.uploader_id, NEW.key,
            NEW.sha256, NEW.actual_byte_count, NEW.state, NEW.decision)
        IS DISTINCT FROM
@@ -1834,7 +1834,7 @@ BEGIN
      OR NOT EXISTS (
        SELECT 1 FROM content.post p
        WHERE p.route = OLD.route AND p.thread_id = OLD.thread_id AND p.post_id = OLD.post_id
-         AND (p.availability = 'erased' OR
+         AND ((p.availability = 'erased' AND p.purge_started_at IS NOT NULL) OR
            (p.author_erased AND p.availability = 'available' AND p.visibility = 'published'
             AND p.head_revision_id <> OLD.revision_id))
      ) THEN
@@ -2082,7 +2082,7 @@ BEGIN
   IF source_thread IS NULL THEN
     PERFORM 1 FROM content.manuscript m
       WHERE m.route=p_route AND m.catalogue_id=p_catalogue AND m.document_id=p_catalogue
-        AND CASE WHEN terminal THEN m.availability='erased'
+        AND CASE WHEN terminal THEN m.author_erased AND m.availability='erased'
                  ELSE m.availability='available' AND NOT m.author_erased AND m.visibility<>'taken_down' END
       FOR UPDATE;
   ELSE
@@ -3069,6 +3069,7 @@ CREATE TABLE content.authored_field_purge (
 --
 
 CREATE TABLE content.benchmark_entry (
+    deleted_at timestamp with time zone,
     version_id uuid NOT NULL,
     id uuid NOT NULL,
     author_id uuid NOT NULL,
@@ -3090,6 +3091,7 @@ CREATE TABLE content.benchmark_entry (
 --
 
 CREATE TABLE content.benchmark_report (
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     id uuid NOT NULL,
     owner_id uuid NOT NULL,
@@ -3182,6 +3184,7 @@ CREATE TABLE content.benchmark_sponsor_day (
 --
 
 CREATE TABLE content.benchmark_version (
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     id uuid NOT NULL,
     owner_id uuid NOT NULL,
@@ -3363,6 +3366,8 @@ CREATE TABLE content.community_poll_option (
 --
 
 CREATE TABLE content.conversation (
+    withdrawn_publication jsonb,
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     conversation_id uuid NOT NULL,
     owner_account_id uuid NOT NULL,
@@ -5022,7 +5027,6 @@ CREATE TABLE content.knowledge_memo (
     original_captured_at timestamp with time zone,
     captured_at timestamp with time zone GENERATED ALWAYS AS (COALESCE(original_captured_at, created_at)) STORED NOT NULL,
     deleted_at timestamp with time zone,
-    purge_order uuid DEFAULT gen_random_uuid() NOT NULL,
     purge_started_at timestamp with time zone,
     legal_hold boolean DEFAULT false NOT NULL,
     CONSTRAINT knowledge_memo_check CHECK (((original_captured_at >= '0001-01-01 00:00:00+00'::timestamp with time zone) AND (original_captured_at <= created_at))),
@@ -5319,6 +5323,7 @@ CREATE TABLE content.knowledge_structure_revision (
 --
 
 CREATE TABLE content.knowledge_table (
+    deleted_at timestamp with time zone,
     route integer NOT NULL,
     owner_account_id uuid NOT NULL,
     table_id uuid NOT NULL,
@@ -5501,6 +5506,7 @@ CREATE TABLE content.manuscript_title_locator_home (
 --
 
 CREATE TABLE content.media (
+    trashed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     media_id uuid NOT NULL,
     container_id uuid NOT NULL,
@@ -5550,6 +5556,7 @@ CREATE TABLE content.media (
     CONSTRAINT media_check7 CHECK ((NOT (collection_pending AND erased))),
     CONSTRAINT media_claimed_item_check CHECK (((claimed_item_id IS NULL) OR ((purpose = 'post-image'::text) AND (claimed_at IS NOT NULL)))),
     CONSTRAINT media_claimed_item_route_check CHECK ((route = ((get_byte(uuid_send(claimed_item_id), 10) * 256) + get_byte(uuid_send(claimed_item_id), 11)))),
+    CONSTRAINT media_collection_state_check CHECK (((NOT collection_pending) OR (state = ANY (ARRAY['reserved'::text, 'rejected'::text])))),
     CONSTRAINT media_cover_metadata_size CHECK (((purpose <> 'cover'::text) OR (((char_length(source_url) >= 1) AND (char_length(source_url) <= 2048)) AND (octet_length(convert_to((credit)::text, 'UTF8'::name)) <= 8192) AND ((char_length((credit ->> 'rightsHolder'::text)) >= 1) AND (char_length((credit ->> 'rightsHolder'::text)) <= 1024)) AND ((char_length(((credit -> 'via'::text) ->> 'name'::text)) >= 1) AND (char_length(((credit -> 'via'::text) ->> 'name'::text)) <= 1024)) AND ((char_length(((credit -> 'via'::text) ->> 'url'::text)) >= 1) AND (char_length(((credit -> 'via'::text) ->> 'url'::text)) <= 1024)) AND ((char_length((credit ->> 'license'::text)) >= 1) AND (char_length((credit ->> 'license'::text)) <= 128)) AND (((credit ->> 'license'::text) ~ '^[A-Za-z0-9.+-]+$'::text) OR ((credit ->> 'license'::text) ~ '^LicenseRef-[A-Za-z0-9.-]+$'::text)) AND (octet_length(convert_to((provenance)::text, 'UTF8'::name)) <= 65536) AND ((jsonb_array_length((provenance -> 'references'::text)) >= 1) AND (jsonb_array_length((provenance -> 'references'::text)) <= 128))))),
     CONSTRAINT media_cover_provenance_check CHECK (((purpose <> 'cover'::text) OR (((source_url IS NOT NULL) AND (source_url ~ '^https://[^[:space:]]+$'::text) AND (char_length(source_url) <= 2048) AND (credit IS NOT NULL) AND (jsonb_typeof(credit) = 'object'::text) AND (jsonb_typeof((credit -> 'rightsHolder'::text)) = 'string'::text) AND ((char_length((credit ->> 'rightsHolder'::text)) >= 1) AND (char_length((credit ->> 'rightsHolder'::text)) <= 1024)) AND (jsonb_typeof((credit -> 'via'::text)) = 'object'::text) AND (jsonb_typeof(((credit -> 'via'::text) -> 'name'::text)) = 'string'::text) AND ((char_length(((credit -> 'via'::text) ->> 'name'::text)) >= 1) AND (char_length(((credit -> 'via'::text) ->> 'name'::text)) <= 1024)) AND (((credit -> 'via'::text) ->> 'url'::text) ~ '^https://[^[:space:]]+$'::text) AND (jsonb_typeof((credit -> 'license'::text)) = 'string'::text) AND (char_length((credit ->> 'license'::text)) > 0) AND (jsonb_typeof((credit -> 'obligations'::text)) = 'array'::text) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND ((provenance ->> 'source'::text) ~ '^[a-z][a-z0-9_-]{0,31}$'::text) AND (char_length((provenance ->> 'external_id'::text)) > 0) AND (char_length((provenance ->> 'record_revision'::text)) > 0) AND ((provenance ->> 'digest'::text) ~ '^[0-9a-f]{64}$'::text) AND (char_length((provenance ->> 'converter_revision'::text)) > 0) AND ((provenance ->> 'field_group'::text) = 'cover'::text) AND (jsonb_typeof((provenance -> 'references'::text)) = 'array'::text) AND ((jsonb_array_length((provenance -> 'references'::text)) >= 1) AND (jsonb_array_length((provenance -> 'references'::text)) <= 128))) IS TRUE))),
     CONSTRAINT media_crop_check CHECK (((crop IS NULL) OR ((array_ndims(crop) = 1) AND (array_lower(crop, 1) = 1) AND (cardinality(crop) = 4) AND (array_position(crop, NULL::integer) IS NULL) AND (crop[1] >= 0) AND (crop[2] >= 0) AND (crop[3] >= 1) AND (crop[4] >= 1)))),
@@ -5574,7 +5581,8 @@ END),
     CONSTRAINT media_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT media_security_revision_check CHECK ((security_revision >= 0)),
     CONSTRAINT media_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT media_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'uploaded'::text, 'available'::text, 'rejected'::text])))
+    CONSTRAINT media_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'uploaded'::text, 'available'::text, 'rejected'::text]))),
+    CONSTRAINT media_trashed_check CHECK (((NOT trashed) OR (erased AND (state = ANY (ARRAY['uploaded'::text, 'available'::text])))))
 );
 
 
@@ -5762,6 +5770,7 @@ CREATE TABLE content.music_chunk (
 --
 
 CREATE TABLE content.music_submission (
+    deleted_at timestamp with time zone,
     id uuid NOT NULL,
     route integer NOT NULL,
     owner_id uuid NOT NULL,
@@ -5781,7 +5790,7 @@ CREATE TABLE content.music_submission (
     CONSTRAINT music_submission_check2 CHECK (((state <> ALL (ARRAY['pending'::text, 'published'::text])) OR ((details IS NOT NULL) AND (next_index > 0)))),
     CONSTRAINT music_submission_check3 CHECK (((state <> 'published'::text) OR (reviewed_at IS NOT NULL))),
     CONSTRAINT music_submission_next_index_check CHECK (((next_index >= 0) AND (next_index <= 171))),
-    CONSTRAINT music_submission_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text, 'rejected'::text, 'withdrawn'::text])))
+    CONSTRAINT music_submission_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text, 'rejected'::text])))
 );
 
 
@@ -7727,6 +7736,7 @@ CREATE TABLE content.video_quota (
 --
 
 CREATE TABLE content.video_submission (
+    deleted_at timestamp with time zone,
     id uuid NOT NULL,
     route integer NOT NULL,
     owner_id uuid,
@@ -7765,7 +7775,7 @@ CREATE TABLE content.video_submission (
     CONSTRAINT video_submission_reserved_parts_check CHECK (((reserved_parts >= 0) AND (reserved_parts <= 32768))),
     CONSTRAINT video_submission_review_check CHECK ((review = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'appealed'::text]))),
     CONSTRAINT video_submission_revision_check CHECK ((revision > 0)),
-    CONSTRAINT video_submission_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text, 'failed'::text, 'ready'::text, 'cancelled'::text, 'erased'::text])))
+    CONSTRAINT video_submission_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text, 'failed'::text, 'ready'::text, 'erased'::text])))
 );
 
 
@@ -9935,6 +9945,13 @@ CREATE INDEX author_item_post_page_idx ON content.author_item USING btree (route
 
 
 --
+-- Name: benchmark_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_active ON content.benchmark_version USING btree (owner_id, id DESC) WHERE (deleted_at IS NULL);
+
+
+--
 -- Name: benchmark_author; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -9959,7 +9976,14 @@ CREATE INDEX benchmark_owner ON content.benchmark_version USING btree (owner_id,
 -- Name: benchmark_public; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_public ON content.benchmark_version USING btree (id DESC) WHERE public;
+CREATE INDEX benchmark_public ON content.benchmark_version USING btree (id DESC) WHERE (public AND (deleted_at IS NULL));
+
+
+--
+-- Name: benchmark_report_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_report_active ON content.benchmark_report USING btree (owner_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -9973,7 +9997,7 @@ CREATE INDEX benchmark_report_owner ON content.benchmark_report USING btree (own
 -- Name: benchmark_report_public; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_report_public ON content.benchmark_report USING btree (id DESC) WHERE public;
+CREATE INDEX benchmark_report_public ON content.benchmark_report USING btree (id DESC) WHERE (public AND (deleted_at IS NULL));
 
 
 --
@@ -9987,7 +10011,7 @@ CREATE INDEX benchmark_report_releases ON content.benchmark_report USING gin (((
 -- Name: benchmark_report_subject; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_report_subject ON content.benchmark_report USING btree (subject_id, id DESC);
+CREATE INDEX benchmark_report_subject ON content.benchmark_report USING btree (subject_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -10029,14 +10053,14 @@ CREATE INDEX benchmark_stalled ON content.benchmark_entry USING btree (started_a
 -- Name: benchmark_subject; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_subject ON content.benchmark_version USING btree (subject_id, id DESC);
+CREATE INDEX benchmark_subject ON content.benchmark_version USING btree (subject_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
 -- Name: benchmark_waiting; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX benchmark_waiting ON content.benchmark_entry USING btree (created_at, id) WHERE (state = 'pending'::text);
+CREATE INDEX benchmark_waiting ON content.benchmark_entry USING btree (created_at, id) WHERE ((state = 'pending'::text) AND (deleted_at IS NULL));
 
 
 --
@@ -10226,6 +10250,13 @@ CREATE INDEX classification_pending_due_idx ON content.classification_pending US
 --
 
 CREATE INDEX community_poll_public_directory ON content.community_poll USING btree (realm_id, directory_ends_at DESC, thread_id DESC) WHERE ((realm_id IS NOT NULL) AND directory_published AND (question IS NOT NULL));
+
+
+--
+-- Name: conversation_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_active ON content.conversation USING btree (route, owner_account_id, conversation_id) WHERE (deleted_at IS NULL);
 
 
 --
@@ -10670,13 +10701,6 @@ CREATE INDEX knowledge_memo_active ON content.knowledge_memo USING btree (route,
 
 
 --
--- Name: knowledge_memo_due; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE UNIQUE INDEX knowledge_memo_due ON content.knowledge_memo USING btree (deleted_at, route, purge_order) WHERE ((deleted_at IS NOT NULL) AND (NOT legal_hold));
-
-
---
 -- Name: knowledge_memo_history; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -10824,7 +10848,7 @@ CREATE INDEX knowledge_structure_parent_root_at ON content.knowledge_structure_p
 -- Name: knowledge_table_created; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX knowledge_table_created ON content.knowledge_table USING btree (route, owner_account_id, created_at DESC, table_id DESC);
+CREATE INDEX knowledge_table_created ON content.knowledge_table USING btree (route, owner_account_id, created_at DESC, table_id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -10929,14 +10953,14 @@ CREATE INDEX manuscript_whole_decisions ON content.moderation_decision USING btr
 -- Name: media_collection_due; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX media_collection_due ON content.media USING btree (created_at, route) WHERE ((claimed_at IS NULL) AND (NOT erased) AND (NOT collection_pending));
+CREATE INDEX media_collection_due ON content.media USING btree (created_at, route) WHERE ((claimed_at IS NULL) AND (state = ANY (ARRAY['reserved'::text, 'rejected'::text])) AND (NOT erased) AND (NOT collection_pending));
 
 
 --
 -- Name: media_collection_eligible_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX media_collection_eligible_idx ON content.media USING btree (route, created_at, media_id) WHERE ((claimed_at IS NULL) AND (NOT erased) AND (NOT collection_pending));
+CREATE INDEX media_collection_eligible_idx ON content.media USING btree (route, created_at, media_id) WHERE ((claimed_at IS NULL) AND (state = ANY (ARRAY['reserved'::text, 'rejected'::text])) AND (NOT erased) AND (NOT collection_pending));
 
 
 --
@@ -11021,7 +11045,7 @@ CREATE INDEX music_contributor ON content.music_submission USING btree (contribu
 -- Name: music_mine; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_mine ON content.music_submission USING btree (owner_id, id DESC);
+CREATE INDEX music_mine ON content.music_submission USING btree (owner_id, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -11035,28 +11059,28 @@ CREATE INDEX music_principal ON content.music_submission USING btree (reviewer_p
 -- Name: music_published; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_published ON content.music_submission USING btree (id DESC) WHERE (state = 'published'::text);
+CREATE INDEX music_published ON content.music_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'published'::text));
 
 
 --
 -- Name: music_recording; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_recording ON content.music_submission USING btree (recording_id, id DESC) WHERE (state = 'published'::text);
+CREATE INDEX music_recording ON content.music_submission USING btree (recording_id, id DESC) WHERE ((deleted_at IS NULL) AND (state = 'published'::text));
 
 
 --
 -- Name: music_reserved; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_reserved ON content.music_submission USING btree (owner_id, id) WHERE (state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text]));
+CREATE INDEX music_reserved ON content.music_submission USING btree (owner_id, id) WHERE ((deleted_at IS NULL) AND (state = ANY (ARRAY['uploading'::text, 'pending'::text, 'published'::text])));
 
 
 --
 -- Name: music_review; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX music_review ON content.music_submission USING btree (id DESC) WHERE (state = 'pending'::text);
+CREATE INDEX music_review ON content.music_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'pending'::text));
 
 
 --
@@ -11070,7 +11094,7 @@ CREATE INDEX music_reviewer ON content.music_submission USING btree (reviewed_by
 -- Name: music_version; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE UNIQUE INDEX music_version ON content.music_submission USING btree (version_id) WHERE (state = 'published'::text);
+CREATE UNIQUE INDEX music_version ON content.music_submission USING btree (version_id) WHERE ((deleted_at IS NULL) AND (state = 'published'::text));
 
 
 --
@@ -11777,49 +11801,49 @@ CREATE INDEX video_submission_account_erasure ON content.video_submission USING 
 -- Name: video_submission_inflight; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_inflight ON content.video_submission USING btree (owner_id, id) WHERE (state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text]));
+CREATE INDEX video_submission_inflight ON content.video_submission USING btree (owner_id, id) WHERE ((deleted_at IS NULL) AND (state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text])));
 
 
 --
 -- Name: video_submission_managed; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_managed ON content.video_submission USING btree (id DESC) WHERE (state = 'ready'::text);
+CREATE INDEX video_submission_managed ON content.video_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text));
 
 
 --
 -- Name: video_submission_managed_work; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_managed_work ON content.video_submission USING btree (subject_id, id DESC) WHERE (state = 'ready'::text);
+CREATE INDEX video_submission_managed_work ON content.video_submission USING btree (subject_id, id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text));
 
 
 --
 -- Name: video_submission_mine; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_mine ON content.video_submission USING btree (owner_id, id DESC) WHERE (state <> 'erased'::text);
+CREATE INDEX video_submission_mine ON content.video_submission USING btree (owner_id, id DESC) WHERE ((deleted_at IS NULL) AND (state <> 'erased'::text));
 
 
 --
 -- Name: video_submission_mine_work; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_mine_work ON content.video_submission USING btree (owner_id, subject_id, id DESC) WHERE (state <> 'erased'::text);
+CREATE INDEX video_submission_mine_work ON content.video_submission USING btree (owner_id, subject_id, id DESC) WHERE ((deleted_at IS NULL) AND (state <> 'erased'::text));
 
 
 --
 -- Name: video_submission_review; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_review ON content.video_submission USING btree (id DESC) WHERE ((state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
+CREATE INDEX video_submission_review ON content.video_submission USING btree (id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
 
 
 --
 -- Name: video_submission_review_work; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX video_submission_review_work ON content.video_submission USING btree (subject_id, id DESC) WHERE ((state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
+CREATE INDEX video_submission_review_work ON content.video_submission USING btree (subject_id, id DESC) WHERE ((deleted_at IS NULL) AND (state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
 
 
 --

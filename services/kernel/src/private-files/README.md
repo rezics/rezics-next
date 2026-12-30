@@ -39,7 +39,7 @@ and chunk position enforcing convergence after an unknown outcome.
 | `uploadPrivateFileChunk` | PUT `/{snapshotId}/chunks/{index}` | Send canonical base64 and lowercase hex SHA-256 for exactly one 512 KiB chunk or the remaining tail. Only the next contiguous zero-based index or an identical retry is accepted. |
 | `completePrivateFile` | POST `/{snapshotId}:complete` with `{}` | Make the fully verified snapshot readable. Repetition returns the same completed snapshot. |
 | `downloadPrivateFileChunk` | GET `/{snapshotId}/chunks/{index}` | Read any completed chunk by index. Kernel and the helper both verify its SHA-256. |
-| `deletePrivateFile` | POST `/{snapshotId}:retire` with `{}` | Cancel or remove one snapshot. The helper follows up to 64 pages until `done` is true. |
+| `deletePrivateFile` | POST `/{snapshotId}:retire` with `{}` | Move a complete or partial snapshot to Trash in one command. |
 
 Begin accepts exactly `snapshotId`, `profileId`, `kind`, `worldId`, `parentId`, `bytes` and `sha256` (lowercase
 hex of the entire archive). Profile and world IDs have 1 to 128 ASCII letters, digits, hyphens or
@@ -49,9 +49,10 @@ successful begin and completion responses add `generation`, `createdAt`, `state`
 
 Resume an `uploading` file at `nextChunk`. The final append verifies the full archive digest before
 committing. Resume a download at the first missing local chunk and verify the assembled file against
-the reviewed size and digest before importing. An interrupted deletion leaves a `deleting` entry whose
-`nextChunk` counts the remaining prefix. It accepts only further removal. A missing snapshot is already
-removed for this operation. Deleting a cloud snapshot never changes the local game or restore history.
+the reviewed size and digest before importing. A retired snapshot disappears from inventory and all chunk reads immediately.
+Its owner can restore it from account Trash for 30 days unless cleared earlier. A partial
+transfer resumes at the same checkpoint after restoration. Clearing and expiry only close
+self-service access. Cloud changes never affect local game files or restore history.
 
 On 401 or 403 obtain fresh authorization for the same account before continuing. On 409 re-read the
 inventory and review changed identity, ancestry or position. On 413 review the quota or size limits.
@@ -69,17 +70,19 @@ chunks end on compression block boundaries. A restart needs only the eight words
 The checkpoint format depends on the pinned SHA-256 implementation. Verify resumed digests against an
 independent implementation when updating it.
 
-Each retirement transaction removes at most 64 chunks (32 MiB), starting from the end. The first page
-disables all further reads and uploads. The final page removes the metadata, including its digest.
-A spent identity keeps just the routed account, UUID and generation so delayed retries cannot recreate
-a deleted snapshot. Identity storage grows by one key per reservation until account erasure. Command
+Retirement changes the indexed active set and registers a Trash item atomically. Both
+retention stages preserve the identity, metadata, checkpoints and chunks. An inactive
+snapshot frees active quota, but its ID remains reserved. Restoration checks the current
+private file gate and write authority and re-admits its full declared bytes against the
+same serializable active quota and file limit. The user can free space and retry a conflict.
+Command
 receipts store a keyed request digest and a boolean acknowledgement. Events carry an empty payload.
 Replaying begin or complete rechecks current authorization and reads live progress, so historical
 receipts cannot return deleted metadata.
 
 The account fence denies further access. The native erasure worker consumes the chunk, metadata and
 identity inventories in that order in indexed pages of at most 100 keys. This includes partial uploads,
-interrupted deletions and spent IDs. Shared History records the
+both retention stages and spent IDs. Shared History records the
 owner for each command receipt and change event. Its account barrier and event dispatch requirements
 apply independently to these acknowledgements.
 

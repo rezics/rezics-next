@@ -93,7 +93,7 @@ export function parseOwnMediaInventoryPage(value: unknown): OwnMediaInventoryPag
             },
       actions: {
         read,
-        remove: actions.remove === null ? null : { operationId: 'media.erase' },
+        remove: actions.remove === null ? null : { operationId: 'media.delete' },
         resume,
         retry,
       },
@@ -165,6 +165,6 @@ function parseRetry(value: unknown, state: unknown): OwnMediaInventoryEntry['act
 function isRemove(value: unknown): boolean {
   return (
     value === null ||
-    (!!value && typeof value === 'object' && (value as Record<string, unknown>).operationId === 'media.erase')
+    (!!value && typeof value === 'object' && (value as Record<string, unknown>).operationId === 'media.delete')
   );
 }

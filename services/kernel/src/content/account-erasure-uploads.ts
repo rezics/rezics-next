@@ -55,7 +55,7 @@ export async function eraseAccountUploadItem(
       return readMedia.run(client, { route: sourceRoute, id });
     });
     if (!source || source.uploader_id !== accountId) return 'absent';
-    if (source.erased) {
+    if (source.erased && !source.trashed) {
       await purgeObject(deps.pool, deps.storage, id as MediaId);
       return 'erased';
     }
@@ -72,7 +72,7 @@ export async function eraseAccountUploadItem(
           ]);
           const current = await readMedia.run(tx, { route: sourceRoute, id });
           if (!current || current.uploader_id !== accountId) return noEffect('absent' as const);
-          if (current.erased) return noEffect('erased' as const);
+          if (current.erased && !current.trashed) return noEffect('erased' as const);
           if (current.collection_pending) return noEffect('pending' as const);
           const selection = await knowledgeMediaRetentionSelection(tx, sourceRoute, current.container_id);
           if (selection?.disposition === 'pending') return noEffect('pending' as const);

@@ -20,7 +20,8 @@ in history. The host sees totals by activity, which can reveal the amount for a 
    or more acceptable activities at a venue. A venue can publish before choosing any windows.
    A saved target moves into one venue by explicit review. The same transaction checks the
    listing version and saved revision, matches the activity again, creates a new request and
-   deletes the saved row. A failed transfer leaves it available.
+   retires the saved row in place. A failed transfer leaves it available. Removing a saved target
+   separately moves it to account Trash. Restore returns a private target without contacting a venue.
 2. [Poll](lifecycle.ts) a feasible set of windows. A new round receives a fresh ID. A reply
    lists acceptable windows. Leaving out an eligible start excludes that start on later rounds
    while it remains on the listing. Notice runs from the poll, or the request if it arrived later.
@@ -41,13 +42,16 @@ in history. The host sees totals by activity, which can reveal the amount for a 
    budget still breaks even. The transaction stores an immutable snapshot, one seat record
    per party and the shared activations. It consumes only assigned demand. A booked request
    keeps its cohort place until [cancellation or fulfillment](resolve.sql), so cancellation can
-   always restore it. Completion after the end clears preferences. Both outcomes keep the receipt.
+   always restore it. Completion closes the request. Both outcomes keep the receipt.
    Retirement requires a closed round and no unresolved booking.
 
 The operator may change terms between rounds. A live request pins its venue, region, currency,
 scale and requested projects' titles, versions and Subject identities. History always uses original
 prices, dates and terms. Withdrawals with no past bookings remove membership. A withdrawal with
-a booking history retains its directory key without the withdrawn preferences.
+a booking history retains its directory key. A [database trigger](../../db/openings/migrations/20261227194554_openings.sql)
+retains the complete private terms before withdrawal, expiry or completion removes them from
+live planning. Inactive requests never establish membership, reinstate consent or start a booking.
+Resubmitting requires an explicit decision against the venue’s current terms.
 
 ## Automatic scheduling
 
@@ -110,7 +114,7 @@ venue ownership, requests, activations and seats.
   Current Subject checks use batches of at most 100 IDs.
 - An opening holds up to 2,000 requests including reversible bookings. Admission reports a full
   cohort and never plans a truncated prefix. An elapsed, unbooked request leaves the live count.
-  An admission that needs space or a supply revision can reclaim elapsed rows within this bound.
+  An admission that needs space or a supply revision can retire elapsed rows within this bound.
   Accounts are checked in batches of 100. Private responses normally read one request. Standby
   and organizer views inspect the cohort to account for held places and current eligibility.
 - A solve examines at most 16 windows, six activities per window and 24 shared resources.

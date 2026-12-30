@@ -71,8 +71,9 @@ notice or a range. A send and a current read can legitimately produce different 
 
 ## Bound work and remove data
 
-[Memo purge](erasure-contract.md#memo-purge) removes up to eight revisions per transaction. Only the
-owner can restore a trashed memo before its 30-day deadline. Account erasure includes active memos.
+[Memo purge](erasure-contract.md#memo-purge) runs only during account erasure, eight revisions per
+transaction. Owners can restore memos in Trash for 30 days unless they clear them earlier. Both
+cleared and expired memos stay in custody with their revisions.
 
 Use the [cost table](cost-contract.md#cost) to find the operation, its bound and the cited growth case.
 The journey contracts above own nested reader, runner and byte limits. Follow

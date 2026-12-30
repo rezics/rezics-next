@@ -17,7 +17,7 @@ WITH scope AS NOT MATERIALIZED (
   SELECT registered.context_id,
     CASE WHEN registered.context_route IS NULL THEN 'gone'
          WHEN home.write_state IS DISTINCT FROM 'active' THEN 'unavailable'
-         WHEN context.state = 'active' OR (context.state = 'deleted' AND context.purge_after > statement_timestamp())
+         WHEN context.state IN ('active','deleted')
            THEN 'retained' ELSE 'gone' END AS state,
     COALESCE(
       context.defaults ->> scope.property = 'suppress'

@@ -42,10 +42,18 @@ the actor, checks its revision and repeats the same eligibility predicate with t
 current notice clock. It copies the selected activity and attendance terms, including
 any explicit bid. Hosts may infer bids from small group totals. The private ceiling
 remains visible only to its owner.
-The deletion and admission commit together under the same receipt. A failure rolls both
+The saved row becomes inactive and admission commits under the same receipt. A failure rolls both
 back. Retry an uncertain result with the same key. The ordinary venue lifecycle now owns
 later responses, cancellation and release. A different saved request never changes state
 as a side effect. The booking exclusion on attendee intervals still applies.
+
+## Recovery
+
+An explicit removal retains the target in [account Trash](../trash.ts) for owner recovery until
+cleared or expired. Restoring advances its revision. If another active target now occupies the
+same Subject, region and version, restore returns a conflict. Neither clearing nor expiry removes
+the stored terms. A completed transfer already created a separate venue request and stays inactive.
+Recovery never re-enrolls anyone, books a seat or carries over replies.
 
 ## Cost
 
@@ -53,7 +61,7 @@ as a side effect. The booking exclusion on attendee intervals still applies.
   duplicate targets across pages. Erasure follows the account and route through the
   saved primary key. Publication, revision and retirement reconcile at most six distinct
   [offer keys](index-offers.sql) per venue. No operation copies a request to venues or
-  scans interested accounts. Storage grows by one row per saved target and at most six
+  scans interested accounts. Storage grows by one row per saved or retired target and at most six
   rows per listed venue, independent of the number of possible matches.
 - One owner list seeks 21 records and returns at most 20. One [discovery page](reads.ts)
   reads one saved target and seeks 21 exact offer keys in descending venue order.

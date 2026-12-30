@@ -12,9 +12,8 @@ import lock from './lock.sql';
 import readChunk from './read-chunk.sql';
 import append from './append.sql';
 import complete from './complete.sql';
-import discard from './discard-chunks.sql';
-import markDeleting from './mark-deleting.sql';
-import remove from './remove.sql';
+import { registerTrash } from '../command/trash.ts';
+import trash from './trash-file.sql';
 
 export type Db = Pick<PoolClient, 'query'>;
 export type Owner = { route: number; id: string };
@@ -26,7 +25,7 @@ type Locked = {
   sha256: string;
   hash_state: Buffer | null;
 };
-export type Change = 'changed' | 'unchanged' | 'more';
+export type Change = 'changed' | 'unchanged';
 
 export function declareFileHistory(db: Db, owner: Owner, changed: boolean) {
   const accounts = [{ accountRoute: owner.route, accountId: owner.id, roles: ACCOUNT_ROLE_BITS.owner }];
@@ -50,7 +49,6 @@ export async function beginFile(db: Db, owner: Owner, input: Input, now: string)
   const existing = snapshots.find((file) => file.snapshotId === input.snapshotId);
   if (existing) {
     if (
-      existing.state === 'deleting' ||
       Object.entries(input).some(([key, value]) => existing[key as keyof Input] !== value)
     )
       throw new ProblemError('conflict');
@@ -108,7 +106,7 @@ export async function downloadChunk(db: Db, owner: Owner, id: string, index: num
 export async function uploadChunk(db: Db, owner: Owner, id: string, index: number, chunk: Chunk): Promise<Change> {
   const key = [owner.route, owner.id, id];
   const file = (await db.query<Locked>(lock.sql, key)).rows[0];
-  if (!file || file.state === 'deleting') throw new ProblemError('not_found');
+  if (!file) throw new ProblemError('not_found');
   if (index > file.next_chunk) throw new ProblemError('conflict');
   const payload = Buffer.from(chunk.base64, 'base64');
   const remaining = Number(file.size_bytes) - index * chunkBytes;
@@ -138,7 +136,7 @@ export async function uploadChunk(db: Db, owner: Owner, id: string, index: numbe
 export async function completeFile(db: Db, owner: Owner, id: string): Promise<Change> {
   const key = [owner.route, owner.id, id];
   const file = (await db.query<Locked>(lock.sql, key)).rows[0];
-  if (!file || file.state === 'deleting') throw new ProblemError('not_found');
+  if (!file) throw new ProblemError('not_found');
   if (file.state === 'complete') return 'unchanged';
   if (file.next_chunk !== Math.ceil(Number(file.size_bytes) / chunkBytes) || file.hash_state !== null)
     throw new ProblemError('conflict');
@@ -147,18 +145,12 @@ export async function completeFile(db: Db, owner: Owner, id: string): Promise<Ch
   return 'changed';
 }
 
-/** Cap one deletion at 32 MiB. A lost response leaves either a smaller, unreadable prefix or a spent ID. */
+// A partial transfer retains its exact upload checkpoint. Withdrawal never
+// reads, rewrites or discards archive bytes, even for the largest snapshot.
 export async function retireFile(db: Db, owner: Owner, id: string): Promise<Change> {
   const key = [owner.route, owner.id, id];
-  const file = (await db.query<Locked>(lock.sql, key)).rows[0];
-  if (!file) return 'unchanged';
-  const remaining = Math.max(0, file.next_chunk - 64);
+  if (!(await db.query(trash.sql, key)).rowCount) return 'unchanged';
   await declareFileHistory(db, owner, true);
-  await db.query(discard.sql, [...key, remaining, file.next_chunk]);
-  if (remaining > 0) {
-    await db.query(markDeleting.sql, [...key, remaining]);
-    return 'more';
-  }
-  await db.query(remove.sql, key);
+  await registerTrash(db, { route: owner.route, ownerId: owner.id, kind: 'private_file', id });
   return 'changed';
 }

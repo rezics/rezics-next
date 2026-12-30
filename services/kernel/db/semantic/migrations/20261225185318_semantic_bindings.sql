@@ -157,9 +157,6 @@ CREATE TRIGGER zone_record_purge_gate BEFORE DELETE OR UPDATE ON zones.zone
 CREATE CONSTRAINT TRIGGER zone_record_purge_writer AFTER INSERT OR UPDATE ON zones.zone DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION semantic.record_purge_resource_writer();
 
-CREATE TRIGGER zone_record_retention AFTER INSERT OR UPDATE OF state, deleted_at ON zones.zone
-    FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_retention();
-
 -- migrate:down
 DO $$ BEGIN
     RAISE EXCEPTION 'The initial database baseline cannot be rolled back';

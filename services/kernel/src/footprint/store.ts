@@ -1,3 +1,4 @@
+import { registerTrash } from '../command/trash.ts';
 import type { PoolClient, QueryResultRow } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
@@ -215,7 +216,11 @@ export async function replaceEntry(db: Db, owner: Owner, id: string, input: Entr
 }
 
 export async function deleteEntry(db: Db, owner: Owner, id: string, revision: number) {
-  return (await point<{ id: string; revision: number }>(db, entryDelete.sql, owner, [id, revision]))[0];
+  const row = await entryDelete.run(db, { route: owner.route, account: owner.accountId, id, revision });
+  if (!row?.deletion_id) return;
+  await registerTrash(db, { route: owner.route, ownerId: owner.accountId, kind: 'footprint_entry', id,
+    deletionId: row.deletion_id });
+  return { id, revision };
 }
 
 export async function readProviders(db: Db, owner: Owner, targetId: string, after: string, limit: number) {
@@ -238,5 +243,9 @@ export async function upsertProvider(db: Db, owner: Owner, id: string, input: Pr
 }
 
 export async function deleteProvider(db: Db, owner: Owner, id: string) {
-  return (await point<{ id: string }>(db, providerDelete.sql, owner, [id]))[0];
+  const row = await providerDelete.run(db, { route: owner.route, account: owner.accountId, id });
+  if (!row?.deletion_id) return;
+  await registerTrash(db, { route: owner.route, ownerId: owner.accountId, kind: 'footprint_provider_total', id,
+    deletionId: row.deletion_id });
+  return { id };
 }

@@ -85,7 +85,7 @@ readable retired profile or absent kind proves `unsupported`. Hidden, missing or
 is `unavailable`, without an inferred retirement. A changed source identity cannot advertise a status write that
 the native validator would reject. Missing original meaning cannot establish support. Unsupported
 or unavailable advice has no fabricated empty choices. Explicit status writes independently authorize and validate
-the submitted value at native command time. Metadata-only edits, delete, receipts and the exact 720-hour Undo
+the submitted value at native command time. Metadata-only edits, delete, receipts and the initial 720-hour Undo
 remain under their native contracts; the detail read creates no write, activation or preparation.
 
 The reader captures one actual copy and its private pins under current owner scope, principal, account and denial checks,
@@ -107,7 +107,7 @@ pair validation, CAS, source, denial and receipt rules. This split preserves the
 status advice remains independently selected from the current profile rather than the kind's original status list.
 
 Delete retains the row and its three pins. Undo verifies the accepted kind and status independently and preserves
-the identity, values and original 720-hour deadline. Due purge and terminal account erasure remove the entire row.
+the identity and values. The [Trash ticket](lifecycle.md) controls Undo. Terminal account erasure removes the entire row.
 
 ### Owner session display and current recording
 
@@ -205,13 +205,11 @@ curated occurrences alone do not count. Clearing state removes only state-view m
 the subject in Everything. Removing the last live personal fact removes it. Label-only subjects have no default state.
 Soft-deleted facts are hidden immediately and are not live inputs to Everything while their payload remains restorable.
 
-[Deletion](../accounts/deletion.md) governs ordinary fact hiding and undo: delete hides immediately everywhere, preserves only
-permitted tombstone references, and permits owner restore within 30 days. Restore rechecks current
-`deleted_at`/`purge_after`/CAS and restores the same historic fact and pin, never current-profile reinterpretation or a
-new fact. Automatic minimal purge follows the window; early purge needs separate platform
-permission. Business transitions (completion, abandonment, refund or revocation) do not establish undo authority or an
-earlier purge deadline. Takedown withholds only the least affected field/record and never auto-purges solely for the notice;
-a legal-order purge requires separate platform authority.
+[Record deletion](lifecycle.md) hides the fact from live consumers immediately.
+Undo restores the exact historic fact and pin after checking current authority,
+revision and Trash eligibility. Clearing or reaching the owner deadline preserves
+the payload privately. Completion, abandonment, refund and revocation retain their
+own semantics. Takedowns control disclosure independently.
 
 Account deletion is terminal at fresh authentication plus typed confirmation time `T`. Only
 `account-tombstoned.v1` exists; there is no account restore, scheduled/cancelled event, account-generation counter, or

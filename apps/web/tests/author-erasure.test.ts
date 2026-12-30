@@ -35,7 +35,7 @@ function operation(progress = 0): ErasureOperation {
       threadId,
       authorId,
       processedPosts: progress,
-      erasedRevisions: progress * 2,
+      movedPosts: progress * 2,
       steps: progress ? 1 : 0,
     },
   };
@@ -75,7 +75,7 @@ test('Author scope thread erasure to native operation progress and terminal outc
   expect(await attempt()).toEqual({ kind: 'accepted', operationId });
   expect(calls.slice(0, 2)).toEqual(
     Array.from({ length: 2 }, () => ({
-      path: `/v1/threads/${threadId}:erase`,
+      path: `/v1/threads/${threadId}:trash`,
       method: 'POST',
       key: JSON.stringify('one-explicit-intent'),
       authorization: identity.authorization,
@@ -91,7 +91,7 @@ test('Author scope thread erasure to native operation progress and terminal outc
         error: { code: 7, message: 'private SQL and authored content', details: ['secret'] },
       };
     if (expected === 'completed')
-      current = { ...operation(8), done: true, response: { processedPosts: 8, erasedRevisions: 16 } };
+      current = { ...operation(8), done: true, response: { processedPosts: 8, movedPosts: 16 } };
     const result = await readAuthorErasure(client, identity.authorization, operationId);
     expect(result.kind).toBe('available');
     if (result.kind !== 'available') throw new Error('Expected native operation');
@@ -143,7 +143,7 @@ test('native refusals, uncertain acknowledgements and unrelated operation IDs ne
   expect(await readAuthorErasure(mismatch, identity.authorization, operationId)).toEqual({ kind: 'unavailable' });
   for (const payload of [
     { ...operation(), done: true },
-    { ...operation(), done: true, response: { processedPosts: 0, erasedRevisions: 0 }, error: { code: 7 } },
+    { ...operation(), done: true, response: { processedPosts: 0, movedPosts: 0 }, error: { code: 7 } },
     { ...operation(), metadata: { ...operation().metadata, processedPosts: -1 } },
     { ...operation(), metadata: { ...operation().metadata, steps: Number.MAX_SAFE_INTEGER + 1 } },
   ])
@@ -172,7 +172,7 @@ test('session/CSRF supplies the own actor for native erasure', async () => {
   const config = {
     AUTH_ISSUER: 'https://auth.test',
     API_RESOURCE: 'https://api.test',
-    WEBSITE_SCOPES: 'post:erase',
+    WEBSITE_SCOPES: 'post:delete',
     WEBSITE_CLIENT_ID: 'web',
     WEBSITE_CLIENT_KEY: 'test-only',
     SITE_ORIGINS: 'https://site.test',
@@ -233,7 +233,7 @@ test('operation UI shows native counters without totals, keeps terminal denial d
   expect(failed).not.toContain('secret');
   const completed = render({
     kind: 'available',
-    operation: { ...operation(8), done: true, response: { processedPosts: 8, erasedRevisions: 16 } },
+    operation: { ...operation(8), done: true, response: { processedPosts: 8, movedPosts: 16 } },
   });
   expect(completed).toContain(m.author_erasure_completed());
   expect(completed).toContain(m.author_erasure_success());

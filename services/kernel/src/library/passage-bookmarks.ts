@@ -2,6 +2,9 @@ import { parseDocument } from '@rezics/document/snapshot';
 import { systemClock } from '../clock.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import { commandAttemptDeadline, noEffect, type CommandResult, type CommandTransaction } from '../command/command.ts';
+import { jsonObjectParameter } from '../database/json.ts';
+import retain from './trash-private-retain.sql';
+import { registerTrash } from '../command/trash.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
@@ -34,7 +37,7 @@ export const PASSAGE_BOOKMARK_NAME_LIMIT = 96;
 
 type Edition = Pick<HostedReadingAddress, 'catalogueId' | 'publicationRevisionId'>;
 type Address = HostedReadingAddress & { documentPosition: { blockId: string; offset: 0 } };
-type Bookmark = { id: string; name: string; address: Address };
+export type Bookmark = { id: string; name: string; address: Address };
 type SaveResult = { state: 'ready' | 'limit' };
 type Owner = Extract<Actor, { kind: 'account' }>;
 type Dependencies = Pick<HostedReadingDependencies, 'pool' | 'access' | 'clock' | 'content' | 'tokens'>;
@@ -103,6 +106,25 @@ async function readBookmarks(client: CommandTransaction, keys: ReturnType<typeof
   const bookmarks = result.rows[0]?.bookmarks ?? [];
   for (const bookmark of bookmarks) checkStoredPassage(bookmark.address, keys[2], keys[3]);
   return bookmarks;
+}
+
+export async function restorePassageBookmark(tx: CommandTransaction, owner: Owner, bookmark: Bookmark) {
+  const keys = coordinates(owner, editionOf(bookmark.address));
+  const rows = await readBookmarks(tx, keys);
+  if (rows.length >= PASSAGE_BOOKMARK_LIMIT ||
+      rows.some((row) => row.id === bookmark.id || samePassage(row.address, bookmark.address)))
+    throw new ProblemError('conflict');
+  await storeBookmarks(tx, keys, [bookmark, ...rows]);
+}
+
+async function storeBookmarks(tx: CommandTransaction, keys: ReturnType<typeof coordinates>, bookmarks: Bookmark[]) {
+  await tx.query(
+    `INSERT INTO library.passage_bookmark_set(route, account_id, catalogue_id, publication_revision_id, bookmarks)
+     VALUES ($1, $2, $3, $4, $5::jsonb)
+     ON CONFLICT (route, account_id, catalogue_id, publication_revision_id)
+     DO UPDATE SET bookmarks=EXCLUDED.bookmarks`,
+    [...keys, JSON.stringify(bookmarks)],
+  );
 }
 
 export async function passageBookmarksChanged<T>(
@@ -325,13 +347,7 @@ export function createPassageBookmarks(dependencies: Dependencies) {
           if (rows.length >= PASSAGE_BOOKMARK_LIMIT) return noEffect({ state: 'limit' as const });
           const bookmarks: Bookmark[] = [{ id: newId(keys[0]), name, address }, ...rows];
           // The Library command's serializable transaction retries a conflicting set write.
-          await tx.query(
-            `INSERT INTO library.passage_bookmark_set(route, account_id, catalogue_id, publication_revision_id, bookmarks)
-             VALUES ($1, $2, $3, $4, $5::jsonb)
-             ON CONFLICT (route, account_id, catalogue_id, publication_revision_id)
-             DO UPDATE SET bookmarks=EXCLUDED.bookmarks`,
-            [...keys, JSON.stringify(bookmarks)],
-          );
+          await storeBookmarks(tx, keys, bookmarks);
           return passageBookmarksChanged(tx, owner, { state: 'ready' as const });
         },
       );
@@ -355,6 +371,14 @@ export function createPassageBookmarks(dependencies: Dependencies) {
           const rows = await readBookmarks(tx, keys);
           const remaining = rows.filter((bookmark) => bookmark.id !== input.id);
           if (remaining.length === rows.length) return noEffect({ state: 'ready' as const });
+          const ticket = await registerTrash(tx, {
+            route: keys[0], ownerId: owner.accountId, kind: 'library_passage_bookmark', id: input.id,
+            parentId: edition.catalogueId,
+          });
+          await retain.run(tx, {
+            route: keys[0], account_id: owner.accountId, deletion_id: ticket.deletionId,
+            payload: jsonObjectParameter(rows.find((row) => row.id === input.id)!),
+          });
           if (remaining.length)
             await tx.query(
               `UPDATE library.passage_bookmark_set SET bookmarks=$5::jsonb

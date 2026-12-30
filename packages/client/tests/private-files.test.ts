@@ -37,13 +37,12 @@ function fixture(replies: unknown[]) {
   return { client, requests };
 }
 
-test('transport confines bytes to the account endpoint, verifies downloads and follows bounded removal pages', async () => {
+test('transport confines bytes to the account endpoint, verifies downloads and withdraws a snapshot in one command', async () => {
   const wire = { base64: 'YWJj', sha256: input.sha256 };
   const { client, requests } = fixture([
     { done: true },
     wire,
     { ...wire, base64: 'Y2Jh' },
-    { done: false },
     { done: true },
   ]);
   const source = new TextEncoder().encode('abc');
@@ -56,7 +55,6 @@ test('transport confines bytes to the account endpoint, verifies downloads and f
     ['PUT', path + '/chunks/0'],
     ['GET', path + '/chunks/0'],
     ['GET', path + '/chunks/0'],
-    ['POST', path + ':retire'],
     ['POST', path + ':retire'],
   ]);
   for (const request of requests) {

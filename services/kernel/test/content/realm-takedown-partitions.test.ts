@@ -144,7 +144,7 @@ for (const kind of ['thread', 'post'] as const) {
 test('author erasure never resolves the board Realm', async () => {
   const value = await target('post');
   const author = (await f.context(f.recipient)).actor;
-  await f.grant(author.accountId, 'post:erase', { route: targetRoute, id: value.id });
+  await f.grant(author.accountId, 'post:delete', { route: targetRoute, id: value.id });
   const observer = observeSql(f.pool);
   try {
     await erasePost(deps(), author, { postId: value.id, reason: 'Author erasure' }, context());

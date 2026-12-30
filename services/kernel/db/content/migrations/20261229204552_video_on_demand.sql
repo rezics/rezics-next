@@ -8,6 +8,7 @@ CREATE TABLE content.video_quota (
 -- A private submission is also the immutable storage namespace for one encode.
 -- Rights, catalogue selection and byte identity are frozen when the owner seals it.
 CREATE TABLE content.video_submission (
+    deleted_at timestamptz,
   id uuid PRIMARY KEY,
   route integer NOT NULL CHECK (route = get_byte(uuid_send(id),10)*256 + get_byte(uuid_send(id),11)),
   owner_id uuid,
@@ -15,7 +16,7 @@ CREATE TABLE content.video_submission (
   timeline_id uuid NOT NULL,
   draft jsonb NOT NULL,
   revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
-  state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','uploading','verifying','failed','ready','cancelled','erased')),
+  state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','uploading','verifying','failed','ready','erased')),
   review text NOT NULL DEFAULT 'pending' CHECK (review IN ('pending','approved','rejected','appealed')),
   reviewed_by uuid,
   reviewed_at timestamptz,
@@ -39,14 +40,14 @@ CREATE TABLE content.video_submission (
   CHECK (review <> 'approved' OR (state = 'ready' AND reviewed_at IS NOT NULL)),
   CHECK ((state IN ('draft','uploading')) = (expires_at IS NOT NULL))
 );
-CREATE INDEX video_submission_mine ON content.video_submission (owner_id, id DESC) WHERE state<>'erased';
-CREATE INDEX video_submission_mine_work ON content.video_submission (owner_id, subject_id, id DESC) WHERE state<>'erased';
+CREATE INDEX video_submission_mine ON content.video_submission (owner_id, id DESC) WHERE deleted_at IS NULL AND state<>'erased';
+CREATE INDEX video_submission_mine_work ON content.video_submission (owner_id, subject_id, id DESC) WHERE deleted_at IS NULL AND state<>'erased';
 CREATE INDEX video_submission_subject ON content.video_submission (subject_id, id DESC);
-CREATE INDEX video_submission_inflight ON content.video_submission (owner_id, id) WHERE state IN ('draft','uploading','verifying');
-CREATE INDEX video_submission_review ON content.video_submission (id DESC) WHERE state = 'ready' AND review IN ('pending','appealed');
-CREATE INDEX video_submission_review_work ON content.video_submission (subject_id, id DESC) WHERE state = 'ready' AND review IN ('pending','appealed');
-CREATE INDEX video_submission_managed ON content.video_submission (id DESC) WHERE state = 'ready';
-CREATE INDEX video_submission_managed_work ON content.video_submission (subject_id, id DESC) WHERE state = 'ready';
+CREATE INDEX video_submission_inflight ON content.video_submission (owner_id, id) WHERE deleted_at IS NULL AND state IN ('draft','uploading','verifying');
+CREATE INDEX video_submission_review ON content.video_submission (id DESC) WHERE deleted_at IS NULL AND state = 'ready' AND review IN ('pending','appealed');
+CREATE INDEX video_submission_review_work ON content.video_submission (subject_id, id DESC) WHERE deleted_at IS NULL AND state = 'ready' AND review IN ('pending','appealed');
+CREATE INDEX video_submission_managed ON content.video_submission (id DESC) WHERE deleted_at IS NULL AND state = 'ready';
+CREATE INDEX video_submission_managed_work ON content.video_submission (subject_id, id DESC) WHERE deleted_at IS NULL AND state = 'ready';
 CREATE INDEX video_submission_account_erasure ON content.video_submission (owner_id,id);
 CREATE INDEX video_submission_reviewer ON content.video_submission (reviewed_by, id);
 
@@ -218,6 +219,7 @@ FOR EACH ROW EXECUTE FUNCTION content.retire_post_videos();
 -- A music submission and its bounded chunks share their owner's home. Neither
 -- the catalogue facts nor an accepted review give direct access to the bytes.
 CREATE TABLE content.music_submission (
+    deleted_at timestamptz,
   id uuid PRIMARY KEY,
   route integer NOT NULL CHECK (route = get_byte(uuid_send(id),10)*256 + get_byte(uuid_send(id),11)),
   owner_id uuid NOT NULL CHECK (route = get_byte(uuid_send(owner_id),10)*256 + get_byte(uuid_send(owner_id),11)),
@@ -225,7 +227,7 @@ CREATE TABLE content.music_submission (
   recording_id uuid NOT NULL,
   version_id uuid NOT NULL,
   draft jsonb NOT NULL,
-  state text NOT NULL DEFAULT 'uploading' CHECK (state IN ('uploading','pending','published','rejected','withdrawn')),
+  state text NOT NULL DEFAULT 'uploading' CHECK (state IN ('uploading','pending','published','rejected')),
   next_index integer NOT NULL DEFAULT 0 CHECK (next_index BETWEEN 0 AND 171),
   details jsonb,
   created_at timestamptz NOT NULL,
@@ -235,12 +237,12 @@ CREATE TABLE content.music_submission (
   CHECK (state NOT IN ('pending','published') OR (details IS NOT NULL AND next_index > 0)),
   CHECK (state <> 'published' OR reviewed_at IS NOT NULL)
 );
-CREATE INDEX music_mine ON content.music_submission (owner_id,id DESC);
-CREATE INDEX music_reserved ON content.music_submission (owner_id,id) WHERE state IN ('uploading','pending','published');
-CREATE INDEX music_review ON content.music_submission (id DESC) WHERE state='pending';
-CREATE INDEX music_published ON content.music_submission (id DESC) WHERE state='published';
-CREATE INDEX music_recording ON content.music_submission (recording_id,id DESC) WHERE state='published';
-CREATE UNIQUE INDEX music_version ON content.music_submission (version_id) WHERE state='published';
+CREATE INDEX music_mine ON content.music_submission (owner_id,id DESC) WHERE deleted_at IS NULL;
+CREATE INDEX music_reserved ON content.music_submission (owner_id,id) WHERE deleted_at IS NULL AND state IN ('uploading','pending','published');
+CREATE INDEX music_review ON content.music_submission (id DESC) WHERE deleted_at IS NULL AND state='pending';
+CREATE INDEX music_published ON content.music_submission (id DESC) WHERE deleted_at IS NULL AND state='published';
+CREATE INDEX music_recording ON content.music_submission (recording_id,id DESC) WHERE deleted_at IS NULL AND state='published';
+CREATE UNIQUE INDEX music_version ON content.music_submission (version_id) WHERE deleted_at IS NULL AND state='published';
 CREATE INDEX music_contributor ON content.music_submission (contributor_principal,id) WHERE contributor_principal IS NOT NULL;
 CREATE INDEX music_reviewer ON content.music_submission (reviewed_by,id) WHERE reviewed_by IS NOT NULL;
 CREATE INDEX music_principal ON content.music_submission (reviewer_principal,id) WHERE reviewer_principal IS NOT NULL;

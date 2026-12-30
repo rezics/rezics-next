@@ -4,8 +4,11 @@ Private progress sessions are independent occurrences. The addressed session kee
 original accepted profile meaning, recorded values and start time. Entry state, labels and holdings are independent.
 A scalar amount equal to its total never establishes completion.
 
-Decision: reopening clears only terminal completion; retirement is final private removal with retained audit history
-until account erasure, and never changes an independently published snapshot.
+Reopening clears only terminal completion. Retirement moves the occurrence to
+[Trash](lifecycle.md) without changing any independent published snapshot.
+Restore checks current Subject and version access and reuses the exact private
+pre-retirement state and completion time under a new revision. Journal, units
+and history stay attached through both withdrawal stages.
 
 ## Native owner operations
 
@@ -18,7 +21,7 @@ The default authenticated progress routes mount these existing session-writer me
 - `POST /v1/progressSessions/:sessionId:retire` / `retireSession(actor, sessionId, {revision}, requestKey)`
   changes an active or terminal occurrence to `retired`. The successful response includes its incremented revision
   and explicit retired state. Ordinary addressed reads, units/history pages, native lists and private source exports
-  subsequently conceal it. There is no Undo or implicit replacement occurrence.
+  subsequently conceal it. Restore in Trash returns the same occurrence.
 
 The command runner retains native intrinsic own-account authority; authenticated HTTP scopes and the locked
 account/authentication epoch fence govern admission. Both operations use `progress_session:update`, the reading-progress gate, current account and terminal authority,
@@ -51,7 +54,7 @@ current facts. The existing private native source keysets exclude retired rows b
 
 A published log is an independent captured public output. Correction/retirement does not recapture, withdraw,
 restore, grant or otherwise modify it. A new publication cannot use a retired source. Explicit public-log withdrawal,
-exact deletion/revision Undo, the original expiry and terminal account erasure remain the only log lifecycle paths.
+exact deletion/revision Undo and terminal account erasure remain separate log lifecycle paths.
 A replay of a previously admitted publication keeps its original receipt subject to current command authority.
 
 ## Work bound

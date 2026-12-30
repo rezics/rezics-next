@@ -1,3 +1,4 @@
+import { registerTrash,consumeTrash } from '../command/trash.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { authoritativeTimeValue, currentCommand } from '../command/command.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
@@ -11,7 +12,7 @@ import restoreContribution from './contribution-lifecycle-restore.sql';
  */
 export async function writeContributionRetentionLifecycle(
   tx: CommandTransaction,
-  input: Readonly<{ subject: string; candidate: string; state: 'active' | 'deleted'; transactionId: string }>,
+  input: Readonly<{ subject: string; candidate: string; state: 'active' | 'deleted'; transactionId: string; deletionId?:string|null }>,
 ): Promise<boolean> {
   const command = currentCommand(tx);
   const route = routeOf(input.subject);
@@ -48,12 +49,13 @@ export async function writeContributionRetentionLifecycle(
   if (!candidate) return false;
   if (evidence.state === input.state) return false;
   const at = authoritativeTimeValue(command.time);
+  const target={route,ownerId:accountId,kind:'contribution',id:input.candidate,parentId:input.subject};
   if (input.state === 'active') {
+    if(!await consumeTrash(tx,{...target,deletionId:input.deletionId??null})) throw new Error('record_restore_expired');
     const result = await restoreContribution.run(tx, {
       route,
       subject_id: input.subject,
       candidate_id: input.candidate,
-      at,
     });
     if (!result) throw new Error('record_restore_expired');
     return true;
@@ -76,22 +78,6 @@ export async function writeContributionRetentionLifecycle(
       [route, input.subject, input.candidate],
     )
   ).rows[0]!.deletion_generation;
-  // These are Content's stored native reference positions, never a search for arbitrary embedded UUIDs.
-  await tx.query(
-    `INSERT INTO semantic.record_retention_document
-    (route,subject_id,candidate_id,deletion_generation,document_id)
-    SELECT $1,$2,$3,$4,document::uuid FROM (
-      SELECT statement#>>'{value,content,document}' AS document FROM semantic.candidate
-       WHERE route=$1 AND subject_id=$2 AND candidate_id=$3
-      UNION SELECT q#>>'{value,content,document}' FROM semantic.candidate c,
-       LATERAL jsonb_array_elements(coalesce(c.statement->'qualifiers','[]')) q
-       WHERE route=$1 AND subject_id=$2 AND candidate_id=$3
-      UNION SELECT p#>>'{value,content,document}' FROM semantic.candidate c,
-       LATERAL jsonb_array_elements(coalesce(c.statement->'references','[]')) r,
-       LATERAL jsonb_array_elements(coalesce(r->'parts','[]')) p
-       WHERE route=$1 AND subject_id=$2 AND candidate_id=$3
-    ) documents WHERE document IS NOT NULL ON CONFLICT DO NOTHING`,
-    [route, input.subject, input.candidate, generation],
-  );
+  await registerTrash(tx,{...target,deletionId:generation});
   return true;
 }

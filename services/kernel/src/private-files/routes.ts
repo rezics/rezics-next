@@ -131,7 +131,7 @@ async function write(
       async (db, { time }) => {
         await shareAccount(db, owner.id);
         const effect = await action(db, owner, authoritativeTimeValue(time));
-        const value = { done: effect !== 'more' };
+        const value = { done: true };
         if (effect === 'unchanged') {
           await declareFileHistory(db, owner, false);
           return noEffect(value);

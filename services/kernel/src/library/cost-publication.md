@@ -129,9 +129,10 @@ Saved catalogue rules page through the registered Search scope using their pinne
 
 Keep each native repair page at 128 raw original occurrences, independently of Source's 100-key ceiling; charge the failed edit, separately authorized begin, each outbox/DBOS continuation, and deliberate retry as separate stages.
 
-Preserve the existing Collection actor command, exact 720-hour Undo and purge key, ten-minute maintenance
-workflow, and every current page cap. Bind complete nine-axis costs at the existing command, page and segment
-executions, composed with the actual Shelf, public-reduction and native Source owners.
+Keep the existing Collection actor command and exact Undo. Bind the nine-axis costs
+at the command and terminal page, including reached Shelf, public-reduction and
+native Source owners. Each record deletion registers one owner ticket.
+
 
 Library owns one immutable closed nine-axis operation set: `candidateKeys`, `nativeRows`,
 `identityMetadataRows`, `nativePoints`, `witnessKeys`, `statements`, `bytes`, `emptySeeks` and `engineRequests`.
@@ -178,45 +179,19 @@ the existing Collection and Content owners; the response declaration accounts fo
 Delete and Undo branches retain current authentication/owner authorization before the five-key receipt lookup,
 then price fresh, exact replay, stale/expired, stale CAS and rollback separately. Fresh delete includes the active
 Collection lock/read, existing Shelf write gate and counter delta, tombstone trigger work, receipt/History/event
-fence and commit. Undo includes the original deletionId/revision/window SQL CAS, restore trigger work, existing
+fence and commit. Undo includes the exact deletionId/revision and current Trash window SQL CAS, restore trigger work, existing
 Shelf counter, event fence and commit. The actor uses the existing common `shelfMaintenanceCommandPlan`; individual
 Collection SQL leaves bind the same command association before dispatch. A public delete also binds
 `public-filter-collection-reduction-work.ts`, which prices the actual epoch/read-state, gate, advance, append and
 coverage statements. It does not replace the publication owner's disposition or custody.
 
-Retention binds the due partition's ordered eight-key seek, exact deletion episode and cutoff. Each cleanup call
-revalidates its key and authoritative time under the locked head, then commits at most one nonempty child page in
-the existing order. Empty probes, row triggers, history cleanup, metadata pin revision, head anti-existence checks
-and the final retirement fence remain priced. Public custody and extant native capture custody retain the head.
-Capture retirement composes the native custody owner's bounded generation/hold/fence checks and its independent
-80-row page. Ordinary cleanup keeps the 64-row member, fact and reference pages, 25-entry metadata-history page,
-4096-byte key ceiling, and existing indexes and source generations.
-
-The ordinary deletion declaration distinguishes member and canonical-fact pages, canonical state, reference source,
-built-in reference/pin metadata, metadata history and state, then head removal/fence. A reached empty probe keeps its
-full statement/projection ceiling; the page's returned count does not refund the index or trigger work. Member
-DELETEs include their retained-parent/order/public/native/history triggers; current pin removal includes its one
-revision mutation and native-source trigger. The final head includes child anti-existence probes, structure-history
-cascade, source-generation/revision CAS and retirement fence. Native capture retirement imports its actual
-`retire*` statements and `retireCapture` composition from `native-source-custody-bounds.ts`; its executor binds the
-same operation through `operationUse`, including the 80-hold page. The terminal participant shares the larger of
-one capture-plus-local page and a local-only page; this does not grant ordinary cleanup terminal authority.
-
-The ten-minute DBOS workflow uses at most 32 iterations per segment. Discovery and page removal remain independent
-retried steps; continuation keeps the original root, cutoff and exact frontier and carries at most one key. The
-segment cost distinguishes empty, pending, stale, not-due, retained and purged paths, repeated delivery and final
-enqueue. It is not a bound on an account's complete retained graph. Dense-order repair's separate stages remain
-composed with their existing Shelf, Source and command owners.
-
-Due discovery stays on the indexed `(purge_after, route, collection_id)` frontier with its eight-key LIMIT, plus the
-partition observation and transaction controls. Discovery and remove use the installed command-step retry count;
-each retry retains its own DBOS history/engine-request charge. The 32-iteration segment includes a full discovery or
-remove branch per iteration, the original bounded payload, and final continuation serialization/enqueue with
-return-existing workflow identity. Only the first key can be carried; the next seek revisits the remaining due keys.
-Growth evidence holds one selected deletion fixed while unrelated owners/Collections/history grow, then grows the
-selected child graph independently at 64, 512 and 4,096 occurrences. The focused retention suites exercise the
-mounted DELETE/Undo response, D1/Undo/D3 replay and stale-page cases, exact expiry, live Source/public custody and
-bounded continuation. The five existing Search receiving suites remain integration acceptance.
+Only a terminal erasure obligation can initiate Collection graph cleanup.
+Each page revalidates the current head, then commits at most one nonempty child page.
+Empty probes, row triggers, metadata pins and parent anti-existence checks remain priced.
+A member, fact or reference page has at most 64 rows. Metadata history uses 25 entries.
+Capture retirement composes the native custody owner's bounded generation, hold and fence
+checks and independent 80-row page. Public custody and existing capture custody retain
+the head until disposition. Ordinary record deadlines have no graph cleanup cost.
 
 ## Whole-query publication
 

@@ -98,6 +98,7 @@ export const OWNED_PHASES = [
   'resource_target',
   'resource',
   'resource_head',
+  'private_withdrawal',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -651,6 +652,7 @@ export async function purgeOwnedGraphPage(
           kind === 'yearly_completion_goals' ||
           kind === 'collection_reading_choice' ||
           kind === 'reading_match' ||
+          kind === 'private_withdrawal' ||
           kind === 'resource' ||
           kind === 'resource_target'
         )

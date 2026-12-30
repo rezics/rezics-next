@@ -108,7 +108,7 @@ function DecisionForm({
       case 'cancelUpload':
         return command.run(async (options) => {
           const result =
-            intent.kind === 'delete' ? await client.erase(change, options) : await client.cancel(change, options);
+            intent.kind === 'delete' ? await client.trash(change, options) : await client.cancel(change, options);
           void producer()
             .then((api) => api.forgetVideo(record.packageRevisionId, accountId))
             .catch(() => {});
@@ -123,7 +123,7 @@ function DecisionForm({
           {action} · <bdi>{record.title}</bdi>
         </h2>
         {intent.kind === 'suspend' && <p className="video-warning">{copy.suspendPackage}</p>}
-        {kind === 'delete' && <p className="video-warning">{copy.eraseWarning}</p>}
+        {(kind === 'delete' || kind === 'cancelUpload') && <p className="video-warning">{copy.trashWarning}</p>}
         {intent.kind === 'withdraw' && <Release release={intent.release} />}
         <p className="video-row">
           {copy.package}
@@ -291,7 +291,7 @@ export function Management({
             (record.suspended ? copy.restore : copy.suspend) + ' · ' + copy.package,
           )}
         {canModerate && linked && action({ kind: 'work' }, copy.workRestrictions)}
-        {allowed.includes('erase') && action({ kind: 'delete' }, copy.delete)}
+        {allowed.includes('trash') && action({ kind: 'delete' }, copy.delete)}
       </div>
       {intent && (
         <div

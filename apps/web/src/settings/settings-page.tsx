@@ -61,6 +61,7 @@ import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
 import { GameSaveSettings } from './game-save-settings';
+import { TrashPanel } from './trash';
 import { AccountDataExport } from './account-data-export';
 import { PaymentMethodsLink } from './payment-methods-link';
 import { ContributionProgressSettings } from '../features/engagement/progression-settings';
@@ -770,6 +771,7 @@ function SettingsSections({
             {selected === 'account' && owner.isCurrent() && (
               <SyncSelection key={page.accountId} owner={page.accountId} />
             )}
+            {selected === 'account' && owner.isCurrent() && <TrashPanel key={page.accountId} owner={owner}/>}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
           </AccountSafetySection>
         )}

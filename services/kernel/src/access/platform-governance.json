@@ -7,6 +7,8 @@
     "exposure:close",
     "exposure:manage_read",
     "staff:read_audit",
+    "trash:recover",
+    "moderation:inspect_restricted",
     "account:assign_reserved_handle",
     "account:suspend",
     "account:reinstate",
@@ -49,8 +51,6 @@
     "moderation:hide",
     "moderation:takedown",
     "moderation:read_reports",
-    "post:erase",
-    "media:erase",
     "offer:create",
     "payout_statement:mark_paid",
     "market:repair",
@@ -64,8 +64,6 @@
   "globalReach": [
     "moderation:takedown",
     "moderation:read_reports",
-    "post:erase",
-    "media:erase",
     "access:grant",
     "realm:restore"
   ]

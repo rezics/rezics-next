@@ -4,12 +4,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { deletionBody as body, deletionPosts } from './support/post-deletion.ts';
 import { types } from 'pg';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { runCommand } from '../../src/command/command.ts';
 import readOwnCompletion from '../../src/command/read-own-completion.sql';
 import readReceipt from '../../src/command/read-receipt.sql';
 import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { nullErasedRevisionPage } from '../../src/content/erasure-workflow.ts';
 import { clearErasedPostRevisions } from '../../src/content/erased-post-cleanup.ts';
 import erase from '../../src/content/erase-content.sql';
 import nullRevisions from '../../src/content/null-erased-revisions.sql';
@@ -18,14 +16,9 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
-  assertGrowth,
-  capture,
   checkGrowth,
-  costOf,
   openGrowthDatabase,
   seed,
-  settle,
-  type GrowthSample,
   type Population,
 } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -40,7 +33,7 @@ const author = newId(0x7311);
 const other = newId(0x7311);
 const moderator = newId(0x7311);
 const suspended = newId(0x7311);
-const actions = ['post:erase', 'post:read', 'thread:read', 'board:read', 'moderation:takedown'];
+const actions = ['post:delete', 'post:read', 'thread:read', 'board:read', 'moderation:takedown'];
 let fixture: ReturnType<typeof deletionPosts>;
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let app: ReturnType<typeof createKernel>;
@@ -81,31 +74,7 @@ function request(path: string, method = 'GET', account: string | null = null, ke
     }),
   );
 }
-async function cleanup(post: string, after = { at: '-infinity', id: post }) {
-  return (
-    await runCommand(
-      db.pool,
-      {
-        maintenance: true,
-        principal: { kind: 'account', id: author },
-        partition: partitionOf(route),
-        receipt: {
-          kind: 'content.author-erasure.cleanup',
-          key: `${post}:${after.at}:${after.id}`,
-          digest: createHash('sha256').update(`${post}:${after.at}:${after.id}`).digest(),
-        },
-      },
-      async (tx) => ({
-        value: await nullErasedRevisionPage(tx, { route, post_id: post, after_at: after.at, after_id: after.id }),
-        events: [
-          { type: 'com.rezics.content.moderation.erasure.v1', data: { threadId: post, postIds: [], mediaIds: [] } },
-        ],
-      }),
-    )
-  ).value;
-}
-
-test('an author deletes their own post: removed slots preserve replies and cleanup clears every revision', async () => {
+test('an author deletes their own post: removed slots preserve replies and neither removal nor late cleanup clears a revision', async () => {
   const f = await fixture(author, 205);
   const { post: reply } = await fixture(other, 1, f);
   const beforeRequest = new Request(`http://kernel.test/v1/threads/${f.thread}/posts`);
@@ -146,14 +115,14 @@ test('an author deletes their own post: removed slots preserve replies and clean
   const probes = executions.filter(({ statement }) => statement === completionProbe || statement === receiptProbe);
   expect(probes).toHaveLength(2);
   for (const { parameters } of probes) {
-    expect(parameters.slice(0, 4)).toEqual([partitionOf(route), 'account', author, 'content.post:erase']);
+    expect(parameters.slice(0, 4)).toEqual([partitionOf(route), 'account', author, 'content.post:delete']);
     const encoded = parameters[4];
     // PostgreSQL text-array OID: Reylo encodes arrays before entering the driver.
     const candidates =
       typeof encoded === 'string'
         ? types.getTypeParser(1009 as Parameters<typeof types.getTypeParser>[0], 'text')(encoded)
         : encoded;
-    expect(candidates).toEqual(nativeReceiptKeyCandidates(db.pool, 'content.post:erase', author, key));
+    expect(candidates).toEqual(nativeReceiptKeyCandidates(db.pool, 'content.post:delete', author, key));
   }
   expect(statements.filter((sql) => sql === erase.sql)).toHaveLength(1);
   expect(statements).not.toContain(nullRevisions.sql);
@@ -186,12 +155,12 @@ test('an author deletes their own post: removed slots preserve replies and clean
     Date.now() + 10_000,
     () => new Date(Date.now() + 31 * 86400000),
   );
-  expect(sizes).toEqual([100, 100, 5]);
+  expect(sizes).toEqual([]);
   expect(
     (
       await db.admin.query(
         `SELECT count(*)::int AS n FROM content.revision WHERE route=$1 AND post_id=$2
-    AND (body IS NOT NULL OR search_text IS NOT NULL OR availability <> 'erased')`,
+    AND (body IS NULL OR search_text IS NULL OR availability <> 'available')`,
         [route, f.post],
       )
     ).rows[0].n,
@@ -218,7 +187,7 @@ test('an author deletes their own post: removed slots preserve replies and clean
   expect((await request(`/posts/${reply}`)).status).toBe(200);
 });
 
-test('another account, a moderator without post:erase, anonymous and suspended accounts delete nothing; replay returns the stored outcome', async () => {
+test('another account, a moderator without post:delete, anonymous and suspended accounts delete nothing; replay returns the stored outcome', async () => {
   const f = await fixture();
   const s = await fixture(suspended);
   await suspendAccount(db.admin, suspended);
@@ -254,7 +223,7 @@ test('another account, a moderator without post:erase, anonymous and suspended a
   ).toEqual(outcome);
 });
 
-test('delete is one bounded tombstone and cleanup runs in bounded pages as posts and revisions grow', async () => {
+test('delete is one bounded tombstone with one Trash registration regardless of history size', async () => {
   const neighbour = await fixture();
   const population: Population = {
     name: 'author-delete-neighbours',
@@ -341,9 +310,9 @@ test('delete is one bounded tombstone and cleanup runs in bounded pages as posts
             transaction_id: revision,
           },
         ],
-        'access.resource_grant': [{ ...grant, action: 'post:erase' }],
+        'access.resource_grant': [{ ...grant, action: 'post:delete' }],
         'access.resource_role_grant': [{ ...grant, grant_role: 'content.post.owner' }],
-        'access.resource_denial': [{ ...grant, action: 'post:erase', reason: 'resource' }],
+        'access.resource_denial': [{ ...grant, action: 'post:delete', reason: 'resource' }],
         'access.write_rate_counter': [
           {
             route: routeOf(account),
@@ -358,7 +327,7 @@ test('delete is one bounded tombstone and cleanup runs in bounded pages as posts
             partition_no: partitionOf(route),
             principal_kind: 'account',
             principal_id: author,
-            command_kind: 'content.post:erase',
+            command_kind: 'content.post:delete',
             idempotency_key: post,
             request_digest: Buffer.alloc(32),
             epoch: 1,
@@ -408,7 +377,6 @@ test('delete is one bounded tombstone and cleanup runs in bounded pages as posts
   };
   let probe: Awaited<ReturnType<typeof fixture>>;
   let warmupProbe: Awaited<ReturnType<typeof fixture>>;
-  const pages: GrowthSample[] = [];
   const bounds = { rows: 'constant', statements: 'constant', blocks: 'logarithmic' } as const;
   const report = await checkGrowth(db, {
     name: 'Author post delete',
@@ -424,12 +392,6 @@ test('delete is one bounded tombstone and cleanup runs in bounded pages as posts
       await seed(db, population, { from: previous, to: scale });
       probe = await fixture(author, 205, neighbour);
       warmupProbe = await fixture(author, 205, neighbour);
-      const erased = await fixture(author, 205, neighbour);
-      expect((await request(`/posts/${erased.post}`, 'DELETE', author)).status).toBe(204);
-      await settle(db, { analyze: true });
-      const page = await capture(db, () => cleanup(erased.post));
-      expect(page.value).toHaveLength(100);
-      pages.push({ scale, cost: costOf(page.capture) });
     },
     async warmup() {
       expect((await request(`/posts/${warmupProbe.post}`, 'DELETE', author)).status).toBe(204);
@@ -443,11 +405,8 @@ test('delete is one bounded tombstone and cleanup runs in bounded pages as posts
     },
   });
   expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
-  assertGrowth(pages, bounds);
-  for (const { cost } of [...report.samples, ...pages]) {
+  for (const { cost } of report.samples) {
     expect(cost.rows).toBeGreaterThan(0);
     expect(cost.statements).toBeGreaterThan(0);
   }
-  const result = await capture(db, () => cleanup(neighbour.post));
-  expect(result.value).toEqual([]);
 });

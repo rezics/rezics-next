@@ -58,8 +58,8 @@ A resume point takes one parent lookup and one partial unique index probe by own
 An exact occurrence read joins one owner choice. A member window uses at most one such point per
 row including lookahead. Marking a step compares the parent and reading revisions and confirms
 one live occurrence. Up to two indexed choice deletes and one insert replace the pointer or one
-mark. Work is O(log N) and changes no public listing or Collection order. Transfer or physical
-purge forgets at most one mark per addressed occurrence.
+mark. Work is O(log N) and changes no public listing or Collection order. Transfer or terminal
+erasure forgets at most one mark per addressed occurrence.
 
 ## Collection metadata history
 
@@ -194,7 +194,7 @@ occurrence identities, with 1–100 selected occurrences. The previous per-membe
 
 Removal checks current original and terminal disclosure, including retained addressed rows on replay. It locks the current parent and exact selected live keys, validates the whole selection, and calls the same
 retained-deletion statement as single removal. Every episode keeps its own ID, note, added time, original ordinal
-and exact 720-hour cutoff. All episodes share the one resulting parent revision; existing exact episode Undo
+and initial 720-hour owner window. All episodes share the one resulting parent revision; existing exact episode Undo
 remains independent of unrelated sibling writes. The parent count, revision and source generation advance once.
 
 Transfer requires two distinct live curated Collections with the same immutable curator and exact route. Mixed
@@ -252,12 +252,12 @@ Physical respacing and order repair are not logical movement.
 History endpoints are private, current-curator only and `no-store`. They recheck the current curator and active
 account authority after reading the bounded journal page. Historical Subject context is explicitly withheld and raw
 Subject IDs are not returned; an authorized occurrence change remains inspectable without current Subject
-enrichment. Existing public Collection readers and `collection_listing_history` remain unchanged. Collection purge
+enrichment. Existing public Collection readers and `collection_listing_history` remain unchanged. Terminal Collection erasure
 cascades its history head and changes; curator erasure removes the private head when Collection ownership is retired;
 terminal member purge erases that occurrence's retained changes through its existing bounded member-delete lifecycle
 path.
 
 Cost: one current Collection authority read before and after a fixed repeatable-read journal page, at most 51 raw
 rows for a page, or two indexed address reads for comparison. Append and retention use the per-Collection change
-index and per-occurrence operation index. A member purge removes at most 32 retained rows; a Collection retains at
+index and per-occurrence operation index. Terminal member erasure removes at most 32 retained rows; a Collection retains at
 most 1,000. No foreign Subject calls or Library connection are held during external observations.

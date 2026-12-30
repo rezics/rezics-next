@@ -6,7 +6,7 @@ import type { WorkContext } from '../../work/registry.ts';
 import { isActiveKnowledgeAccount, shareAccount } from '../access-port.ts';
 import { withWritableNoticeRoute } from '../notices.ts';
 import { getCustody, query, read, requireVideoHomes } from './database.ts';
-import { retireVideo, scheduleVideo } from './lifecycle.ts';
+import { trashVideo, scheduleVideo } from './lifecycle.ts';
 import { DAY, route, type Submission } from './model.ts';
 import { VideoObjectConflict, VideoStorageError, videoPrefix, type VideoStorage } from './storage/index.ts';
 import { VideoVerificationError } from './verification/index.ts';
@@ -29,7 +29,7 @@ type Ref = { route: number; package_id: string };
 type Key = { id: string; route: number; lease: string };
 type Clock = () => Date;
 type Cleanup = { retiredAt: string; cursor?: string };
-type Job = { attempts: number } & (
+type Job = { attempts: number; erasure_account_id: string | null } & (
   | VerificationJob
   | { phase: 'expire'; progress: object }
   | { phase: 'purge' | 'sweep' | 'forget'; progress: Cleanup }
@@ -116,8 +116,7 @@ async function prepare(
       return async (db, at) => {
         if (s.expires_at && s.expires_at.getTime() > Date.parse(at))
           await scheduleVideo(db, s, 'expire', s.expires_at.toISOString());
-        else if (s.state === 'failed' || s.state === 'uploading' || s.state === 'draft')
-          await retireVideo(db, s, 'cancelled', at);
+        else if (s.state === 'failed' || s.state === 'uploading' || s.state === 'draft') await trashVideo(db, s, at);
         else throw new Error('Unexpected video expiry state');
         return 'continue';
       };
@@ -151,6 +150,7 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
     key.route,
     async (db) => {
       const s = await getCustody(db, key.id, true);
+      if (s.deleted_at) return null;
       const now = clock();
       const job = (
         await query<Job>(db)(claim, {
@@ -161,7 +161,7 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
       ).rows[0];
       if (!job) return null;
       if (
-        (job.phase === 'verify' || job.phase === 'playlists') &&
+        (job.phase === 'verify' || job.phase === 'playlists' || job.phase === 'expire') &&
         (!s.owner_id || !(await isActiveKnowledgeAccount(db, s.route, s.owner_id)))
       ) {
         // Keep the lease until a retry. Account retirement supersedes any lease.
@@ -176,7 +176,7 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
   const verifying = job.phase === 'verify' || job.phase === 'playlists';
   if (
     (verifying && s.state !== 'verifying') ||
-    (!verifying && job.phase !== 'expire' && s.state !== 'cancelled' && s.state !== 'erased')
+    (!verifying && job.phase !== 'expire' && (s.state !== 'erased' || s.owner_id || !job.erasure_account_id))
   )
     throw new Error('Video job outside custody state');
   let batch: CommitBatch;
@@ -202,7 +202,7 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
     pool,
     { maintenance: true, partition: partitionOf(key.route), deadline: deadline(), clock },
     async (db, { time }) => {
-      if (verifying) {
+      if (verifying || job.phase === 'expire') {
         if (!s.owner_id || !(await isActiveKnowledgeAccount(db, s.route, s.owner_id))) return noEffect(null);
         await shareAccount(db, s.owner_id);
       }

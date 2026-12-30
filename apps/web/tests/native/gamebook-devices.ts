@@ -361,7 +361,7 @@ export async function readAcrossDevices(
     const old = saves.getByRole('listitem').filter({ has: desktop.locator('a[href*="' + first + '"]') });
     await old.getByRole('button', { name: /Delete progress/ }).click();
     const [erasure] = await Promise.all([
-      saveResponse(desktop, edition + '/erase'),
+      saveResponse(desktop, edition + '/trash'),
       desktop.getByRole('dialog').getByRole('button', { name: 'Delete progress', exact: true }).click(),
     ]);
     expect(erasure.status()).toBe(200);

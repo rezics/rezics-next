@@ -1057,7 +1057,9 @@
         "services/kernel/src/content/setup.ts",
         "services/kernel/src/content/shelf-title-provenance.ts",
         "services/kernel/src/content/turnstile.ts",
-        "services/kernel/src/content/zone-presentation-media.ts"
+        "services/kernel/src/content/zone-presentation-media.ts",
+        "services/kernel/src/content/post-trash.ts",
+        "services/kernel/src/content/other-trash.ts"
       ]
     },
     {
@@ -1454,7 +1456,8 @@
         "services/kernel/src/library/yearly-goal-routes.ts",
         "services/kernel/src/library/geo-subscription-application.ts",
         "services/kernel/src/library/geo-subscription-work.ts",
-        "services/kernel/src/library/shelf-title-inputs-composition.ts"
+        "services/kernel/src/library/shelf-title-inputs-composition.ts",
+        "services/kernel/src/library/trash.ts"
       ]
     },
     {
@@ -1767,7 +1770,11 @@
         "services/kernel/src/semantic/setup.ts",
         "services/kernel/src/semantic/subject-page-feed.ts",
         "services/kernel/src/semantic/subject-page-publication.ts",
-        "services/kernel/src/semantic/viewer-actions.ts"
+        "services/kernel/src/semantic/viewer-actions.ts",
+        "services/kernel/src/semantic/context-lifecycle.ts",
+        "services/kernel/src/semantic/contribution-authorization.ts",
+        "services/kernel/src/semantic/contribution-lifecycle.ts",
+        "services/kernel/src/semantic/contribution-lifecycle-read-locator.sql"
       ]
     },
     {
@@ -1810,7 +1817,10 @@
       ],
       "capabilities": ["zones"],
       "postgresPaths": ["services/kernel/src/zones/**"],
-      "compositionEntries": ["services/kernel/src/zones/adapters/presentation-media.ts"]
+      "compositionEntries": [
+        "services/kernel/src/zones/adapters/presentation-media.ts",
+        "services/kernel/src/zones/takedown.ts"
+      ]
     },
     {
       "id": "kernel-achievement",
@@ -2027,6 +2037,9 @@
       "owner": "footprint",
       "paths": ["services/kernel/src/footprint/**", "services/kernel/db/footprint/**"],
       "publicEntries": ["services/kernel/src/footprint/routes.ts", "services/kernel/src/footprint/steam.ts"],
+      "compositionEntries": [
+        "services/kernel/src/footprint/trash.ts"
+      ],
       "allowedDependencies": ["kernel-footprint-contract", "kernel-platform", "kernel-problem"],
       "capabilities": ["personal-footprint"],
       "postgresPaths": ["services/kernel/src/footprint/**"],
@@ -2038,6 +2051,9 @@
       "owner": "content",
       "paths": ["services/kernel/src/openings/**", "services/kernel/db/openings/**"],
       "publicEntries": ["services/kernel/src/openings/routes.ts", "services/kernel/src/openings/work.ts"],
+      "compositionEntries": [
+        "services/kernel/src/openings/trash.ts"
+      ],
       "allowedDependencies": ["kernel-platform", "kernel-access", "openings", "openings-planner", "kernel-problem"],
       "capabilities": ["opening-requests", "opening-bookings"],
       "postgresPaths": ["services/kernel/src/openings/**"]
@@ -2176,6 +2192,7 @@
         "services/kernel/src/tokens/cursor.ts",
         "services/kernel/src/tokens/list-cursor.ts",
         "services/kernel/src/command/command.ts",
+        "services/kernel/src/command/trash.ts",
         "services/kernel/src/command/key.ts",
         "services/kernel/src/command/request.ts",
         "services/kernel/src/events/log.ts",
@@ -2317,7 +2334,9 @@
         "services/kernel/src/http/listeners.ts",
         "services/kernel/src/database/http-startup.ts",
         "services/kernel/src/launcher/published-release.ts",
-        "services/kernel/src/http/book-detail-admission.ts"
+        "services/kernel/src/http/book-detail-admission.ts",
+        "services/kernel/src/application-data/trash.ts",
+        "services/kernel/src/private-files/trash.ts"
       ]
     },
     {
@@ -3487,7 +3506,8 @@
         "apps/web/src/settings/ports/navigation-draft.ts",
         "apps/web/src/inbox/achievement-return.ts",
         "apps/web/src/settings/actions.server.ts",
-        "apps/web/src/settings/adapters/shell.ts"
+        "apps/web/src/settings/adapters/shell.ts",
+        "apps/web/src/settings/trash.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/inbox/inbox-notice-detail-page.tsx",

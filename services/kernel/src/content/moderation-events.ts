@@ -20,7 +20,11 @@ const manuscriptDecision = Type.Object(
 export const MODERATION_EVENTS = {
   'com.rezics.content.manuscript.restricted.v1': manuscriptDecision,
   'com.rezics.content.manuscript.restored.v1': manuscriptDecision,
-  'com.rezics.content.manuscript.erasure-requested.v1': Type.Object(
+  'com.rezics.content.manuscript.trashed.v1': Type.Object(
+    { catalogueId: UUID, documentId: UUID },
+    { additionalProperties: false },
+  ),
+  'com.rezics.content.manuscript.untrashed.v1': Type.Object(
     { catalogueId: UUID, documentId: UUID },
     { additionalProperties: false },
   ),

@@ -249,7 +249,7 @@ test('changing a listing schedule invalidates the discounted review even when li
 });
 
 test('partner consent requires the same proposal and upload retries cannot mutate a signed submission', async () => {
-  const { shop, seller, other, inventory } = await fixture();
+  const { shop, seller, other, inventory, bookId } = await fixture();
   const bytes = Buffer.from('abc');
   const sha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
   const proposal = {
@@ -282,6 +282,15 @@ test('partner consent requires the same proposal and upload retries cannot mutat
   expect((await shop.publish(other(), { kind: 'consent', submissionId, stamp })).ready).toBeTrue();
   await shop.publish(seller(), { kind: 'withdraw', submissionId, stamp });
   expect((await shop.submissions(other())).submissions).toEqual([]);
+  expect(
+    (
+      await pool.query('SELECT body FROM commerce.test_asset_upload WHERE book_id=$1 AND submission_id=$2', [
+        bookId,
+        submissionId,
+      ])
+    ).rows,
+  ).toEqual([{ body: bytes }]);
+  await expect(shop.publish(seller(), command)).rejects.toMatchObject({ code: 'not_found' });
   await expect(shop.publish(seller(), upload)).rejects.toMatchObject({ code: 'conflict' });
 });
 

@@ -1,3 +1,4 @@
+import { registerTrash } from '../command/trash.ts';
 import {
   conversationSubjects,
   parseConversation,
@@ -179,7 +180,7 @@ export async function changeConversation(
         anonymous: boolean | null;
       }>(
         `SELECT revision_id,public_id,publication_id,(publication->>'anonymous')::boolean AS anonymous
-        FROM content.conversation WHERE route=$1 AND conversation_id=$2 AND owner_account_id=$3 FOR UPDATE`,
+        FROM content.conversation WHERE route=$1 AND conversation_id=$2 AND owner_account_id=$3 AND deleted_at IS NULL FOR UPDATE`,
         [route, id, owner],
       )
     ).rows[0];
@@ -202,15 +203,19 @@ export async function changeConversation(
     }
     if (update.kind === 'delete') {
       if (current.public_id) throw new RevisionPreconditionError();
-      await tx.query('DELETE FROM content.conversation WHERE route=$1 AND conversation_id=$2', [route, id]);
-      return { events, value: receipt };
+      const item = await registerTrash(tx, { route, ownerId: owner, id, kind: 'conversation' });
+      await tx.query(
+        'UPDATE content.conversation SET deleted_at=$3::timestamptz,revision_id=$4 WHERE route=$1 AND conversation_id=$2',
+        [route, id, item.deletedAt, revisionId],
+      );
+      return { events, value: { ...receipt, revisionId } };
     }
     if (update.kind === 'withdraw') {
       if (!current.public_id || current.publication_id !== update.expectedPublicationId)
         throw new RevisionPreconditionError();
       await tx.query('DELETE FROM content.conversation_subject WHERE public_id=$1', [current.public_id]);
       await tx.query(
-        `UPDATE content.conversation SET revision_id=$3,public_id=NULL,publication_id=NULL,publication=NULL,
+        `UPDATE content.conversation SET revision_id=$3,withdrawn_publication=publication,public_id=NULL,publication_id=NULL,publication=NULL,
         disclosed_title=NULL,disclosed_count=NULL,disclosed_subjects='{}' WHERE route=$1 AND conversation_id=$2`,
         [route, id, revisionId],
       );

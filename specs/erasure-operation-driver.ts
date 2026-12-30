@@ -32,10 +32,10 @@ export interface Operation {
     threadId: string;
     authorId: string;
     processedPosts: number;
-    erasedRevisions: number;
+    movedPosts: number;
     steps: number;
   };
-  response?: { processedPosts: number; erasedRevisions: number };
+  response?: { processedPosts: number; movedPosts: number };
   /** Actual AIP/google.rpc.Status; PERMISSION_DENIED is code 7. */
   error?: { code: number; message: string; details?: unknown[] };
 }
@@ -97,7 +97,7 @@ export interface ErasureOperationDriver {
    * create unrelated-author history in that thread and another-partition sentinel.
    * Keep the thread's first post unrelated so targeted contains the entire selection.
    * Drain real search projection before returning; reset command instrumentation.
-   * Author has only own-erasure rights. Legal has explicit legal post:erase and
+   * Author has only own-erasure rights. Legal has explicit legal post:delete and
    * moderation:takedown grants/scopes/consent, no authorship. Unrelated has only
    * account:read on itself. Suspended has matching grants but is currently suspended;
    * revoked has real previously issued credentials with currently revoked grants.
@@ -106,7 +106,7 @@ export interface ErasureOperationDriver {
    * reads for author after erasure; erasure authority changes do not revoke reads.
    */
   seed(input: { posts: number; revisions: number }): Promise<Fixture>;
-  /** POST threads/{id}:erase; authorId is untrusted JSON selection, key is the
+  /** POST threads/{id}:trash; authorId is untrusted JSON selection, key is the
    * actual Idempotency-Key. Replay sends the same serialized request and credentials.
    * Preserve the stored original 202 on replay even after native completion.
    * Initiation uses at most two indexed endpoint seeks plus the identity insert;
@@ -140,13 +140,13 @@ export interface ErasureOperationDriver {
    * No new initiation, fixture-driven continuation or in-memory scheduler. */
   restart(): Promise<void>;
   /** Mutate ONLY this actual authority axis, preserving other grants and credentials.
-   * post:erase affects every selected post, including future steps; allow restores
+   * post:delete affects every selected post, including future steps; allow restores
    * the revoked grant. suspension revoke suspends; allow reactivates. Account axes
    * independently remove actor grant, consented scope or applicable principal grant.
    * Await authoritative commit before returning; do not issue replacement JWTs. */
   authority(
     actor: Persona,
-    axis: 'account:read' | 'account:read-scope' | 'account:read-principal' | 'post:erase' | 'suspension',
+    axis: 'account:read' | 'account:read-scope' | 'account:read-principal' | 'post:delete' | 'suspension',
     mode: 'allow' | 'revoke',
   ): Promise<void>;
   /** Last authority mutation's committed authoritative timestamp, comparable to T. */

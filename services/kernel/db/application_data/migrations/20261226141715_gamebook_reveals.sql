@@ -9,14 +9,14 @@ $$;
 CREATE INDEX gamebook_edition_records ON application_data.record
   (route, account_id, application_data.gamebook_edition(record_id),
    (CASE WHEN app = 'gamebook' AND kind = 'page' THEN split_part(record_id, '/', 3)::integer END))
-WHERE app = 'gamebook';
+WHERE deletion_id IS NULL AND app = 'gamebook';
 
 CREATE INDEX gamebook_recent_heads ON application_data.record (route, account_id, change_no DESC)
-WHERE app = 'gamebook' AND kind = 'head';
+WHERE deletion_id IS NULL AND app = 'gamebook' AND kind = 'head';
 
 CREATE INDEX gamebook_catalogue_heads ON application_data.record
   (route, account_id, split_part(record_id, '/', 1), change_no DESC)
-WHERE app = 'gamebook' AND kind = 'head';
+WHERE deletion_id IS NULL AND app = 'gamebook' AND kind = 'head';
 
 -- Index both meanings of a choice. A popular ending in someone else's save
 -- or another placement of the same text must not supply candidate pages.
@@ -34,7 +34,7 @@ $$;
 CREATE INDEX gamebook_selected_options ON application_data.record
 USING gin (application_data.gamebook_choices(account_id, record_id, value))
 WITH (fastupdate = off)
-WHERE app = 'gamebook' AND kind = 'page';
+WHERE deletion_id IS NULL AND app = 'gamebook' AND kind = 'page';
 
 -- migrate:down
 DROP INDEX application_data.gamebook_selected_options;

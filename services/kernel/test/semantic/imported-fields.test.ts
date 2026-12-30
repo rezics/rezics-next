@@ -81,7 +81,7 @@ const kernel = createKernel({
       'media:read_reservation',
       'media:read',
       'media:complete',
-      'media:erase',
+      'media:delete',
       'source_fence:read',
       'source_fence:takedown',
     ] as const)

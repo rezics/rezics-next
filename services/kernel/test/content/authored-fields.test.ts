@@ -397,14 +397,13 @@ beforeAll(async () => {
   creationAccess = admittedAccess({
     actions: new Map([
       [propose, { anonymous: false, 'x-resource-types': ['semantic.communal'] }],
-      ['document:erase', { anonymous: false }],
     ]),
     resourceRoles: { roles: {}, types: { 'semantic.communal': { standing: [] } } },
   });
   creationActor = await authenticateAccount(
     creationAccess,
     { pool: db.pool, deadline: Date.now() + 10_000 },
-    { ...actor, scopes: [propose, 'document:erase'] },
+    { ...actor, scopes: [propose] },
   );
 });
 
@@ -496,22 +495,7 @@ test("an authored field is admitted under a Global Context authorization when th
     FROM content.authored_field f WHERE route=$1 AND id=$2`,
     [route, stored.id, newId(route), newId(route + 1)],
   );
-  const { eraseAuthoredField } = await import('../../src/content/authored-fields.ts');
-  await eraseAuthoredField(
-    { clock: () => new Date(), pool: db.pool, access: creationAccess },
-    creationActor,
-    stored.id,
-    {
-      deadline: Date.now() + 10_000,
-      idempotencyKey: crypto.randomUUID(),
-      requestId: crypto.randomUUID(),
-    },
-  );
-  expect(await readAuthoredField(db.pool, route, stored.id)).toMatchObject({
-    anchor,
-    availability: 'erased',
-    body: null,
-  });
+  expect(await readAuthoredField(db.pool, route, stored.id)).toMatchObject({ anchor, availability: 'available' });
 });
 
 test('an authored field anchor that the command does not declare, or that is off the subject route, is refused and writes nothing', async () => {

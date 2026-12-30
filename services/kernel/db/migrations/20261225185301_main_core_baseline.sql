@@ -755,6 +755,74 @@ ALTER TABLE core.agent_identity_recovery_inventory
     FOREIGN KEY (source_route, source_account_id, source_direction, source_receipt_id)
     REFERENCES access.agent_identity_recovery(route, account_id, direction, receipt_id);
 
+-- One reference per withdrawal. Neither a deadline nor a clear authorizes source disposal.
+CREATE SEQUENCE core.trash_order;
+CREATE TABLE core.trash_item (
+    listed_at bigint NOT NULL DEFAULT nextval('core.trash_order'),
+    route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
+    owner_id uuid NOT NULL,
+    kind text NOT NULL CHECK (kind ~ '^[a-z][a-z0-9_]{0,63}$'),
+    resource_id text NOT NULL CHECK (octet_length(resource_id) BETWEEN 1 AND 512),
+    parent_id text CHECK (octet_length(parent_id) BETWEEN 1 AND 512),
+    deleted_at timestamptz NOT NULL,
+    deletion_id uuid NOT NULL,
+    restore_until timestamptz NOT NULL,
+    cleared_at timestamptz,
+    ticket uuid NOT NULL DEFAULT gen_random_uuid(),
+    PRIMARY KEY (route, owner_id, kind, resource_id, deletion_id),
+    UNIQUE (ticket)
+);
+CREATE INDEX trash_owner_page ON core.trash_item(owner_id, restore_until DESC, ticket DESC) WHERE cleared_at IS NULL;
+CREATE INDEX trash_retained_page ON core.trash_item(owner_id, (COALESCE(cleared_at, restore_until)) DESC, ticket DESC);
+CREATE INDEX trash_source ON core.trash_item(route, owner_id, kind, resource_id, deleted_at DESC, deletion_id DESC);
+CREATE INDEX trash_owner_cleanup ON core.trash_item(route, owner_id, ticket);
+
+CREATE TABLE core.trash_recovery (
+    route integer NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    owner_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    ticket uuid NOT NULL,
+    reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 512),
+    recorded_at timestamptz NOT NULL,
+    PRIMARY KEY (route, id)
+);
+CREATE INDEX trash_recovery_owner ON core.trash_recovery(route,owner_id,id);
+CREATE INDEX trash_recovery_actor ON core.trash_recovery(route,actor_id,id);
+
+CREATE FUNCTION core.register_trash(p_route integer, p_owner uuid, p_kind text, p_resource text, p_parent text,
+    p_deleted timestamptz, p_episode uuid) RETURNS uuid LANGUAGE sql AS $$
+    INSERT INTO core.trash_item(route, owner_id, kind, resource_id, parent_id, deleted_at, deletion_id, restore_until)
+    VALUES (p_route, p_owner, p_kind, p_resource, p_parent, p_deleted, COALESCE(p_episode, gen_random_uuid()),
+            p_deleted + interval '720 hours')
+    RETURNING deletion_id
+$$;
+
+CREATE FUNCTION core.consume_trash(p_route integer, p_owner uuid, p_kind text, p_resource text,
+    p_episode uuid, p_at timestamptz) RETURNS boolean LANGUAGE sql AS $$
+    WITH selected AS (
+        SELECT ticket FROM core.trash_item
+        WHERE route=p_route AND owner_id=p_owner AND kind=p_kind AND resource_id=p_resource
+          AND (p_episode IS NULL OR deletion_id=p_episode)
+        ORDER BY deleted_at DESC, deletion_id DESC LIMIT 1 FOR UPDATE
+    ), consumed AS (
+        DELETE FROM core.trash_item i USING selected s
+        WHERE i.ticket=s.ticket AND i.route=p_route AND i.owner_id=p_owner
+          AND i.cleared_at IS NULL AND i.restore_until > p_at
+        RETURNING true
+    )
+    SELECT EXISTS (SELECT FROM consumed)
+$$;
+
+CREATE INDEX trash_proposals ON core.trash_item(owner_id,restore_until DESC,(parent_id::uuid) DESC,(resource_id::uuid) DESC)
+WHERE kind='contribution' AND cleared_at IS NULL;
+CREATE INDEX trash_episode ON core.trash_item(route,kind,resource_id,deletion_id);
+CREATE FUNCTION core.trash_until(home integer, family text, source_id uuid, episode uuid)
+RETURNS timestamptz LANGUAGE sql STABLE AS $$
+    SELECT restore_until FROM core.trash_item
+    WHERE route=home AND kind=family AND resource_id=source_id::text AND deletion_id=episode AND cleared_at IS NULL
+$$;
+
 -- migrate:down
 DO $$ BEGIN
     RAISE EXCEPTION 'The initial database baseline cannot be rolled back';

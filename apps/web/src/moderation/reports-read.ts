@@ -104,6 +104,7 @@ export type ReportInspectionRead = Readonly<{
   canDismiss: boolean;
   canTakeDown: boolean;
   canRestrictRevision?: boolean;
+  canInspectRestricted?: boolean;
 }>;
 
 /** Board/thread/post queues keep those kinds; subject reports stay on the catalogue reports surface. */
@@ -349,6 +350,9 @@ function reportInspectionEnvelope(
       reportedRevisionState: report.revisionId ? reportedState : null,
       destination,
       canDismiss: viewer.canDismiss,
+      ...(viewer.canInspectRestricted === true && report.revisionId && reportedState !== 'available'
+        ? { canInspectRestricted: true }
+        : {}),
       canTakeDown: content && currentState === 'available' && viewer.canTakeDown,
       ...(viewer.canRestrictRevision === true &&
       report.target.kind === 'post' &&

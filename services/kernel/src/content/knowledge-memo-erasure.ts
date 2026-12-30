@@ -10,7 +10,7 @@ import finish from './knowledge-memo-purge-finish.sql';
 // At most eight 2 MiB bodies across all heads in one transaction. Each revision owns its excerpt and links.
 const PAGE = 8;
 
-/** Both callers hold the selected unheld heads through commit. The detach must precede the revision guard. */
+/** The account participant holds the selected unheld heads through commit. The detach must precede the revision guard. */
 export async function drainLockedKnowledgeMemos(
   tx: CommandTransaction,
   input: { route: number; owner: string; ids: string[]; at: string },

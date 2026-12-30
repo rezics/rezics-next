@@ -56,7 +56,7 @@ function TransferReview({
   ];
   return (
     <div className="version-list stack wrap-anywhere" aria-label="Cloud backup review">
-      <h3>{remove ? 'Delete cloud copy?' : upload ? 'Review upload' : 'Review download'}</h3>
+      <h3>{remove ? 'Move this cloud copy to Trash?' : upload ? 'Review upload' : 'Review download'}</h3>
       <bdi>{[instance.name, edition].filter(Boolean).join(' · ')}</bdi>
       <NativeDisclosure label="Verify backup">
         <p>
@@ -139,7 +139,7 @@ function TransferReview({
           <MetaLine items={['#' + review.remote.generation, ...details(review.remote)]} />
           <p>
             {remove
-              ? 'Permanently remove this generation from private storage. Other generations, local backups and live saves stay in place.'
+              ? 'You can restore this generation from account Trash for 30 days unless you clear it sooner. Other generations, local backups and live saves stay in place.'
               : 'Verify this copy and add it to local Save history. Preview the destinations separately before replacing live saves.'}
           </p>
         </>
@@ -160,7 +160,7 @@ function TransferReview({
             onClick={() => apply(parent === 'separate' ? null : parent, confirmed)}
           >
             {remove
-              ? 'Delete cloud copy'
+              ? 'Move to Trash'
               : upload
                 ? upload.matching
                   ? 'Resume upload'
@@ -212,7 +212,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
           setImported(result);
           setStatus('Added to Save history. Live saves are unchanged.');
           refresh();
-        } else setStatus(review.action === 'delete' ? 'Cloud copy removed.' : 'Backup uploaded.');
+        } else setStatus(review.action === 'delete' ? 'Cloud copy moved to Trash.' : 'Backup uploaded.');
       } finally {
         setReview(undefined);
         inventory.reload();
@@ -333,7 +333,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                       <strong>#{save.generation}</strong> {save.diverged && <Badge variant="secondary">Variant</Badge>}
                       {save.state !== 'complete' && (
                         <Badge variant="secondary">
-                          {save.state === 'uploading' ? 'Partial upload' : 'Deletion pending'}
+                          Partial upload
                         </Badge>
                       )}
                       <MetaLine className="muted" items={[...details(save), parent && 'From #' + parent.generation]} />
@@ -355,7 +355,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                         disabled={disabled}
                         onClick={() => begin('delete', save.snapshotId)}
                       >
-                        {save.state === 'deleting' ? 'Retry deletion…' : 'Delete…'}
+                        Move to Trash…
                       </Button>
                     </div>
                   </div>

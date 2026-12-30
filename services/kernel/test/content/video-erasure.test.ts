@@ -289,8 +289,8 @@ test('video erasure removes work parties across partitions, preserves a newer re
       [older, restrictionRoute],
     );
     await pool.query(
-      `INSERT INTO content.video_job(package_id,route,phase,available_at,progress)
-       SELECT id,$2,'purge',now()-interval '1 day',$3 FROM unnest($1::uuid[]) AS v(id)`,
+      `INSERT INTO content.video_job(package_id,route,phase,available_at,progress,erasure_account_id)
+       SELECT id,$2,'purge',now()-interval '1 day',$3,id FROM unnest($1::uuid[]) AS v(id)`,
       [older, restrictionRoute, { retiredAt: new Date(now - 86_400_000).toISOString() }],
     );
     const frozen = partitionOf(restrictionRoute);

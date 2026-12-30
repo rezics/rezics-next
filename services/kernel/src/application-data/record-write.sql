@@ -7,5 +7,5 @@ WITH advanced AS (
 INSERT INTO application_data.record (route, account_id, app, kind, record_id, revision, value, bytes, change_no)
 SELECT route, account_id, app, :kind::text, :id::text, :revision::integer, :value::nullable(text)::jsonb, :bytes::integer, change_no
 FROM advanced
-ON CONFLICT (route, account_id, app, kind, record_id) DO UPDATE
+ON CONFLICT (route, account_id, app, kind, record_id) WHERE deletion_id IS NULL DO UPDATE
 SET revision=EXCLUDED.revision, value=EXCLUDED.value, bytes=EXCLUDED.bytes, change_no=EXCLUDED.change_no;

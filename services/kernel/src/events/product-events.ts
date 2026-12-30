@@ -56,6 +56,7 @@ export function productEventTypes() {
         ...contentDeclaredEvents(),
         ...FOOTPRINT_EVENTS,
         'com.rezics.access.private-file.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.access.trash.changed.v1': Type.Object({}, { additionalProperties: false }),
         ...PLACE_EVENTS,
         ...spatialEvents,
         ...LIBRARY_EVENTS,

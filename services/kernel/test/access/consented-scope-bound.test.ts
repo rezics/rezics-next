@@ -204,7 +204,7 @@ test('the full default website catalogue commits membership and content actor sn
   }
   for (const [resource, action] of [
     [realm, 'realm:join'],
-    [post, 'post:erase'],
+    [post, 'post:delete'],
     [PLATFORM_RESOURCE.id, 'client:manage'],
   ])
     await pool.query(

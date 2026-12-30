@@ -1,27 +1,22 @@
 import { memoizedValue } from '../memoized.ts';
 import { BOUND_AXES, declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
-import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import accountCommandState from '../access/account-command-state.sql';
 import accountShare from '../access/account-share.sql';
 import fence from '../command/fence.sql';
-import noEffectFence from '../command/no-effect-fence.sql';
 import receiptRead from '../command/read-receipt.sql';
 import timeRead from '../command/time.sql';
 import partitionRead from '../partition/read.sql';
 import { sessionReadPlan, sessionSourceWork, sessionPartitionWork } from './session-operation-bounds.ts';
 import { followSubjectSummaryObservationWork } from './follow-operation-bounds.ts';
-import type { PublishedLogDueKey } from './published-log-retention.ts';
-import { PARTITIONS, routeOf } from '../route/route.ts';
+import { routeOf } from '../route/route.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import publicAccountRead from '../access/account-public-read.sql';
 import read from './published-log-read.sql';
 import lock from './published-log-lock.sql';
 import page from './published-log-page.sql';
-import due from './published-log-due.sql';
 import insert from './published-log-insert.sql';
 import remove from './published-log-delete.sql';
 import restore from './published-log-restore.sql';
-import purge from './published-log-purge.sql';
 
 // These closed leaves execute on the original caller's client. They do not open a
 // connection, acquire authority, or replace the enclosing command/source plan.
@@ -40,11 +35,6 @@ export type PublishedLogPagePlan = Readonly<{
   input: Readonly<Parameters<typeof page.run>[1]>;
   total: Bound;
 }>;
-export type PublishedLogDuePlan = Readonly<{
-  kind: 'published-log.due';
-  input: Readonly<Parameters<typeof due.run>[1]>;
-  total: Bound;
-}>;
 export type PublishedLogInsertPlan = Readonly<{
   kind: 'published-log.insert';
   input: Readonly<Parameters<typeof insert.run>[1]>;
@@ -58,11 +48,6 @@ export type PublishedLogDeletePlan = Readonly<{
 export type PublishedLogRestorePlan = Readonly<{
   kind: 'published-log.restore';
   input: Readonly<Parameters<typeof restore.run>[1]>;
-  total: Bound;
-}>;
-export type PublishedLogPurgePlan = Readonly<{
-  kind: 'published-log.purge';
-  input: Readonly<Parameters<typeof purge.run>[1]>;
   total: Bound;
 }>;
 
@@ -108,14 +93,6 @@ const readProjection = {
   deleted: false,
   deletionId: uuid,
   deletedAt: timestamp,
-  restoreUntil: timestamp,
-};
-const dueProjection = {
-  route: 65535,
-  logId: uuid,
-  accountId: uuid,
-  deletionId: uuid,
-  revision: 2147483646,
   restoreUntil: timestamp,
 };
 // Include null as an alternative to each short scalar: false and the positive
@@ -190,43 +167,9 @@ export function publishedLogPagePlan(input: Parameters<typeof page.run>[1]): Pub
     ),
   });
 }
-// Each visited home pays one partition point and at most one ordered due seek.
-// One frontier statement returns only its last visited home and pending count.
-function duePrefixBound(input: Parameters<typeof due.run>[1], visits: number): Bound {
-  const points = 2 * visits;
-  return leaf(
-    due.sql,
-    input,
-    points,
-    points,
-    points,
-    { visited: PUBLISHED_LOG_RETENTION_PAGE_BOUND, pending: PUBLISHED_LOG_RETENTION_PAGE_BOUND, ...dueProjection },
-    1,
-  );
-}
-
-export function publishedLogDuePlan(input: Parameters<typeof due.run>[1]): PublishedLogDuePlan {
-  if (
-    !Number.isInteger(input.partition_no) ||
-    input.partition_no < 0 ||
-    !Number.isInteger(input.width) ||
-    input.width < 1 ||
-    input.width > PUBLISHED_LOG_RETENTION_PAGE_BOUND ||
-    input.partition_no + input.width > PARTITIONS
-  )
-    throw new RangeError('Invalid published log retention range');
-  const original = Object.freeze({ ...input });
-  return Object.freeze({
-    kind: 'published-log.due',
-    input: original,
-    total: duePrefixBound(original, original.width),
-  });
-}
-
 // A successful row mutation also fires the Library native-source fence. Insert
 // advances one owner fence and one fact-source head. Delete and restore update
-// both old/new native-source fence anchors and one visibility head. Exact purge
-// advances the retained old-owner fence only; it does not change visibility.
+// both old/new native-source fence anchors and one visibility head. The owner Trash episode is written or consumed alongside the change.
 function mutation(
   sql: string,
   input: object,
@@ -285,16 +228,6 @@ export function publishedLogRestorePlan(input: Parameters<typeof restore.run>[1]
     total: mutation(restore.sql, original, 1, readProjection, 8, 14, 5, 4, 5),
   });
 }
-export function publishedLogPurgePlan(input: Parameters<typeof purge.run>[1]): PublishedLogPurgePlan {
-  const original = Object.freeze({ ...input });
-  return Object.freeze({
-    kind: 'published-log.purge',
-    input: original,
-    // Minimization removes the retained owner index and due entry; only the
-    // old owner fence is advanced. The deleted visibility head is unchanged.
-    total: mutation(purge.sql, original, 1, { purged: true }, 4, 6, 2, 1, 2),
-  });
-}
 
 export type PublishedLogOperationPlan = Readonly<{
   kind: string;
@@ -305,8 +238,6 @@ export type PublishedLogOperationPlan = Readonly<{
 
 const accountEpoch = '9223372036854775807';
 const maximumCursorBytes = 4096;
-export const PUBLISHED_LOG_RETENTION_PAGE_BOUND = 100;
-export const PUBLISHED_LOG_RETENTION_SEGMENT_BOUND = 100;
 function zero() {
   return memoizedValue(zero, () =>
     declareBound({
@@ -546,17 +477,6 @@ function eventFenceBound(input: {
     fenceRow,
     1,
   );
-}
-
-function noEffectFenceBound(accountId: string, commandKind: string, response: unknown): Bound {
-  const receipt = {
-    principal: { kind: 'account', id: accountId },
-    kind: commandKind,
-    key: receiptKey,
-    digest: 'f'.repeat(44),
-    response,
-  };
-  return leaf(noEffectFence.sql, { partition_no: 4095, transaction_id: uuid, receipt }, 5, 5, 4, fenceRow, 1);
 }
 
 function writableRecoveryBound(partitionNo: number, durationMs: number): Bound {
@@ -814,205 +734,6 @@ export function publishedLogPageReadOperationPlan(input: {
       pageSentinel: 1,
       witnessKeys: 0,
       engineRequests: 0,
-    },
-  );
-}
-
-export function publishedLogRetentionPurgeOperationPlan(
-  key: PublishedLogDueKey,
-  receiptKeyCount: number,
-  durationMs = WORK_STEP_DEADLINE_MS,
-): PublishedLogOperationPlan {
-  const lockBound = publishedLogLockPlan({
-    route: key.route,
-    account_id: key.accountId,
-    log_id: key.logId,
-    time: timestamp,
-  });
-  const purgeBound = publishedLogPurgePlan({
-    route: key.route,
-    log_id: key.logId,
-    deletion_id: key.deletionId,
-    revision: key.revision,
-    restore_until: key.restoreUntil,
-    time: timestamp,
-  });
-  const response = { purged: true };
-  const event = eventFenceBound({
-    accountId: key.accountId,
-    commandKind: 'library.published-log.retention.purge',
-    response,
-    eventType: 'com.rezics.library.published_log.purged.v1',
-    logId: key.logId,
-    withBasis: false,
-  });
-  const noEffect = noEffectFenceBound(key.accountId, 'library.published-log.retention.purge', { purged: false });
-  const route = key.route;
-  const commandKind = 'library.published-log.retention.purge';
-  const receiptInput = { kind: commandKind, key };
-  const freshBranch = sumBounds(purgeBound.total, event, jsonBytes({ purged: true }));
-  const noEffectBranch = sumBounds(noEffect, jsonBytes({ purged: false }));
-  const oneAttempt = sumBounds(
-    commandControls(false, durationMs),
-    commandReceiptReadBound(key.accountId, commandKind, receiptKeyCount, { purged: true }),
-    lockBound.total,
-    jsonBytes(receiptInput),
-    alternative(freshBranch, noEffectBranch),
-  );
-  const attempts = 1 + Math.ceil(durationMs / 25);
-  return operationPlan(
-    'published-log.retention.purge',
-    {
-      exactCommandAttempts: repeatBound(oneAttempt, attempts),
-      writableRecovery: repeatBound(
-        writableRecoveryBound(Math.floor(route / 16), durationMs),
-        Math.ceil(durationMs / 25),
-      ),
-    },
-    {
-      commandAttempts: attempts,
-      deadlineMs: durationMs,
-      receiptKeyCount,
-      rawRequestKeyBytes: 765,
-      noEffectAndPurgeBranches: 2,
-      exactDeletionLocator: JSON.stringify({
-        deletionId: key.deletionId,
-        revision: key.revision,
-        restoreUntil: key.restoreUntil,
-      }),
-    },
-  );
-}
-
-export function publishedLogRetentionPageOperationPlan(input: {
-  cutoff: string;
-  cursor: { partition: number; after?: PublishedLogDueKey };
-  receiptKeyCount: number;
-  durationMs: number;
-}): PublishedLogOperationPlan {
-  const locator: PublishedLogDueKey = {
-    route: 65535,
-    logId: uuid,
-    accountId: uuid,
-    deletionId: uuid,
-    revision: 2_147_483_646,
-    restoreUntil: timestamp,
-  };
-  // Charge the longest request and one result per visit. Successful prefixes
-  // advance by their actual length. A failed last request can spend only the
-  // remaining slots of this attempt, even when every earlier visit found a key.
-  const visit = duePrefixBound(
-    {
-      partition_no: PARTITIONS - PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      width: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      cutoff: timestamp,
-      after_time: timestamp,
-      after_route: 65535,
-      after_id: uuid,
-    },
-    1,
-  );
-  const maximumCursor = { partition: 4095, after: locator };
-  const pageTransactions = sumBounds(
-    sqlOnly('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'),
-    sqlOnly(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(input.durationMs))}ms'`),
-    alternative(sqlOnly('COMMIT'), sqlOnly('ROLLBACK')),
-  );
-  const pageStep = sumBounds(
-    repeatBound(pageTransactions, PUBLISHED_LOG_RETENTION_PAGE_BOUND),
-    repeatBound(visit, PUBLISHED_LOG_RETENTION_PAGE_BOUND),
-    repeatBound(
-      publishedLogRetentionPurgeOperationPlan(locator, input.receiptKeyCount, input.durationMs).total,
-      PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-    ),
-    jsonBytes({ cutoff: input.cutoff, cursor: maximumCursor }),
-    jsonBytes({
-      cursor: { partition: 4095, after: locator },
-      examined: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      purged: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      pending: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      probes: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-    }),
-  );
-  return operationPlan(
-    'published-log.retention.page',
-    { durableStepAttempts: repeatBound(pageStep, COMMAND_STEP_RETRIES.maxAttempts) },
-    {
-      pageBound: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      stepAttempts: COMMAND_STEP_RETRIES.maxAttempts,
-      dueKeysIncludingNegativeAndEof: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      partitionProbes: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      exactCommandsPerPage: PUBLISHED_LOG_RETENTION_PAGE_BOUND,
-      receiptKeyCount: input.receiptKeyCount,
-      rawRequestKeyBytes: 765,
-      deadlineMs: input.durationMs,
-      cutoff: input.cutoff,
-      cursor: JSON.stringify(input.cursor),
-    },
-  );
-}
-
-export function publishedLogRetentionSegmentOperationPlan(input: {
-  root: string;
-  sequence: number;
-  cutoff: string;
-  cursor: { partition: number; after?: PublishedLogDueKey };
-  receiptKeyCount: number;
-  durationMs: number;
-}): PublishedLogOperationPlan {
-  const page = publishedLogRetentionPageOperationPlan(input);
-  const next = {
-    root: input.root,
-    sequence: input.sequence + 1,
-    cutoff: input.cutoff,
-    cursor: {
-      partition: 4095,
-      after: {
-        route: 65535,
-        logId: uuid,
-        accountId: uuid,
-        deletionId: uuid,
-        revision: 2_147_483_646,
-        restoreUntil: timestamp,
-      },
-    },
-  };
-  const continuation = sumBounds(
-    jsonBytes({
-      workflowName: 'library.publishedLogRetentionSegment',
-      queueName: 'maintenance',
-      workflowID: `library.publishedLogRetention:${input.root}:${input.sequence + 1}`,
-      workflowIDReusePolicy: 'return-existing',
-      input: next,
-    }),
-    declareBound({ ...zero(), engineRequests: 1 }),
-  );
-  return operationPlan(
-    'published-log.retention.segment',
-    {
-      durablePages: repeatBound(page.total, PUBLISHED_LOG_RETENTION_SEGMENT_BOUND),
-      returnExistingContinuation: repeatBound(continuation, COMMAND_STEP_RETRIES.maxAttempts),
-      segmentInput: jsonBytes({
-        root: input.root,
-        sequence: input.sequence,
-        cutoff: input.cutoff,
-        cursor: input.cursor,
-      }),
-    },
-    {
-      segmentBound: PUBLISHED_LOG_RETENTION_SEGMENT_BOUND,
-      durablePages: PUBLISHED_LOG_RETENTION_SEGMENT_BOUND,
-      pageStepAttempts: COMMAND_STEP_RETRIES.maxAttempts,
-      continuationAttempts: COMMAND_STEP_RETRIES.maxAttempts,
-      receiptKeyCount: input.receiptKeyCount,
-      rawRequestKeyBytes: 765,
-      continuationPolicy: 'return-existing',
-      root: input.root,
-      sequence: input.sequence,
-      cutoff: input.cutoff,
-      cursor: JSON.stringify(input.cursor),
-      continuationCursor: JSON.stringify(next.cursor),
-      deadlineMs: input.durationMs,
     },
   );
 }

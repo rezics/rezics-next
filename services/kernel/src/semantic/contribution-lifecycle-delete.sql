@@ -8,7 +8,9 @@ WITH input AS NOT MATERIALIZED (
   SELECT route, subject_id, candidate_id, revision, 'deleted', gen_random_uuid(), transaction_id,
          at, at + interval '720 hours' FROM input
   ON CONFLICT (route, subject_id, candidate_id) DO UPDATE
-  SET state='deleted', version=semantic.record_lifecycle.version+1
+  SET state='deleted', version=semantic.record_lifecycle.version+1,
+      deletion_generation=excluded.deletion_generation, deletion_transaction_id=excluded.deletion_transaction_id,
+      deleted_at=excluded.deleted_at, purge_after=excluded.purge_after
   WHERE semantic.record_lifecycle.state='active'
   RETURNING route, subject_id, candidate_id, state, deleted_at, purge_after, held, version
 ), enrolled AS (

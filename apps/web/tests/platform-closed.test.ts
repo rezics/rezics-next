@@ -18,7 +18,7 @@ const scopes = [
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
   'order:create',
   'order:read',
 ];

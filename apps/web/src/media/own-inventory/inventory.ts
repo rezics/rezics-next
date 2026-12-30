@@ -7,7 +7,7 @@ export const OWN_MEDIA_SOURCE = 'media.own/v1' as const;
 export const OWN_MEDIA_CURSOR_LIMIT = 2048;
 
 export type OwnMediaEraseIntent = Readonly<{
-  action: 'media.erase';
+  action: 'media.delete';
   mediaId: string;
   viewer: string;
   source: typeof OWN_MEDIA_SOURCE;
@@ -59,7 +59,7 @@ export function eraseIntentFor(
   idempotencyKey: string,
 ): OwnMediaEraseIntent | null {
   if (
-    entry.actions.remove?.operationId !== 'media.erase' ||
+    entry.actions.remove?.operationId !== 'media.delete' ||
     entry.state === 'erased' ||
     entry.collectionPending ||
     !viewer ||
@@ -67,7 +67,7 @@ export function eraseIntentFor(
   )
     return null;
   return {
-    action: 'media.erase',
+    action: 'media.delete',
     mediaId: entry.id,
     viewer,
     source,

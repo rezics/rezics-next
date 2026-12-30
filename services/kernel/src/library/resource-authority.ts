@@ -1,4 +1,5 @@
-import { isLibraryScope, type LibraryWrite } from '@rezics/library-contract';
+import type { TrashAdapter, TrashContext, TrashItem } from '../command/trash.ts';
+import { isLibraryScope, type LibraryScope, type LibraryWrite } from '@rezics/library-contract';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, principalCommandIdentity, runCommand } from '../command/command.ts';
 import { declareCommandHistory } from '../history/application/records.ts';
@@ -20,7 +21,7 @@ import {
 } from './access-port.ts';
 import { withCollectionReadSnapshot } from './collection-read-connection.ts';
 import { libraryCommandAuthorization } from './command-support.ts';
-import { saveResource, type ResourceVisit } from './resource-store.ts';
+import { restoreResource, saveResource, withdrawnResource, type ResourceVisit } from './resource-store.ts';
 
 export type ResourceDependencies = { pool: Pool; tokens: KeyRing; access(): Access; clock(): Date };
 type Context = ResourceDependencies & { actor: Actor; accountId: string; deadline: number };
@@ -54,6 +55,7 @@ async function authority(
   { actor, account, owner, organization }: ReturnType<typeof selection>,
   at: string,
   write: boolean,
+  requireOwner = write,
 ): Promise<ResourceVisit> {
   const partition = partitionOf(owner.route);
   const homes = new Set([partition, partitionOf(account.route)]);
@@ -83,7 +85,7 @@ async function authority(
       account.id,
       at,
     );
-    if (!member || (member.role !== 'owner' && (write || member.role !== 'member'))) throw denied();
+    if (!member || (member.role !== 'owner' && (requireOwner || member.role !== 'member'))) throw denied();
     membership = member.membershipKey;
   }
   return { owner, actor, epoch: home.epoch, membership };
@@ -104,7 +106,13 @@ export async function visitResources<T>(
   });
 }
 
-export async function changeResource(context: Context, change: LibraryWrite) {
+export function changeResource(context: Context, change: LibraryWrite) {
+  return writeResource(context, change);
+}
+
+type Restore = { scope: LibraryScope; commandId: string; item: TrashItem };
+
+async function writeResource(context: Context, change: LibraryWrite | Restore) {
   const selected = selection(context, change.scope, resourceWrite);
   const { actor, owner, account } = selected;
   const { pool, deadline, clock } = context;
@@ -116,7 +124,7 @@ export async function changeResource(context: Context, change: LibraryWrite) {
     { pool, deadline },
     denied,
   );
-  const kind = 'library.resource.put';
+  const kind = 'item' in change ? 'library.resource.restore' : 'library.resource.put';
   return runCommand(
     pool,
     {
@@ -152,9 +160,35 @@ export async function changeResource(context: Context, change: LibraryWrite) {
         throw error;
       }
       return {
-        value: await saveResource(tx, owner, change),
+        value: 'item' in change ? await restoreResource(tx, owner, change.item) : await saveResource(tx, owner, change, actor.accountId),
         events: [{ type: 'com.rezics.library.resource.changed.v1', subject: owner.account_id, data: {} }],
       };
     },
   );
 }
+
+function restoreInputs(item: TrashItem, ctx: TrashContext): { context: Context; scope: LibraryScope } {
+  if (!item.parentId || ctx.actor.accountId !== item.ownerId || routeOf(item.ownerId) !== item.route ||
+      ctx.actor.requestedBy !== null) throw denied();
+  return {
+    context: { ...ctx, accountId: item.ownerId, access: () => ctx.access },
+    scope: item.ownerId === item.parentId ? 'personal' : `organization:${item.parentId}`,
+  };
+}
+
+export const resourceTrash: TrashAdapter = {
+  kinds: ['library_resource'],
+  async preview(tx, item, ctx) {
+    const { context, scope } = restoreInputs(item, ctx);
+    const selected = selection(context, scope, resourceRead);
+    const visit = await authority(tx, selected, ctx.clock().toISOString(), false, true);
+    const check = await accessCheck(ctx.access, ctx.actor, resourceRead, selected.account, ctx);
+    if (!(await check(tx))) throw denied();
+    const draft = await withdrawnResource(tx, visit.owner, item);
+    return { title: draft.name, ...(draft.description ? { text: draft.description } : {}) };
+  },
+  async restoreNative(item, ctx) {
+    const { context, scope } = restoreInputs(item, ctx);
+    return writeResource(context, { scope, commandId: ctx.idempotencyKey, item });
+  },
+};

@@ -82,7 +82,7 @@ const OWNER_ROLE = {
 /** Actions the public role-revoke command rechecks. They match the catalogue templates. */
 const OWNER_ACTIONS = {
   thread: ['thread:read', 'post:create', 'media:create'],
-  post: ['post:read', 'post:revise', 'post:sell', 'post:erase', 'media:create'],
+  post: ['post:read', 'post:revise', 'post:sell', 'post:delete', 'media:create'],
 } as const;
 const MODERATION_ACTIONS = ['moderation:read_reports', 'moderation:takedown'];
 const MEASURED_ROUTE = 16;
@@ -1083,7 +1083,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   async function erase(persona: Persona, thread: Target, _author: 'author', key: string): Promise<Reply<unknown>> {
     const response = await call({
       method: 'POST',
-      path: `/v1/threads/${thread.id}:erase`,
+      path: `/v1/threads/${thread.id}:trash`,
       persona,
       key,
       recordKey: key,

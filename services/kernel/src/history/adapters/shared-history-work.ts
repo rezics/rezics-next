@@ -3,7 +3,6 @@ import type { WorkModule } from '../../work/registry.ts';
 import { verifyAgentIdentityRecoveryArtifactReadiness } from '../application/identity.ts';
 import {
   admitSharedHistory,
-  advanceOutstandingRecordHistory,
   advanceSelectedHistoryOriginal,
 } from '../application/shared.ts';
 import {
@@ -85,16 +84,6 @@ export const sharedHistoryWorkModule: WorkModule = {
       },
     });
     history.registerOwner({
-      name: 'com.rezics.library.entry.purged.v1',
-      artifactType: 'outbox-event/v1',
-      version: 1,
-      // The closed deletionId event has no projection subscriber. Exact effects admission and
-      // completion are independently enforced by the outbox minimizer.
-      async readiness() {
-        return { ready: true };
-      },
-    });
-    history.registerOwner({
       name: 'com.rezics.access.account-updated.v1',
       artifactType: 'outbox-event/v1',
       version: 1,
@@ -162,7 +151,6 @@ export const sharedHistoryWorkModule: WorkModule = {
         // Reopen one dependency-pending job per unit when the actual registry changes.
         const { rows } = await context.pool.query<{
           reopened: boolean;
-          record_due: boolean;
           link_due: boolean;
           resource_due: boolean;
         }>(
@@ -172,12 +160,10 @@ export const sharedHistoryWorkModule: WorkModule = {
                  WHERE registry_generation<$2 ORDER BY registry_generation,job_id LIMIT 1
                  FOR UPDATE SKIP LOCKED) RETURNING 1)
                SELECT EXISTS (SELECT FROM reopened) AS reopened,
-                 EXISTS (SELECT FROM core.record_history_purge WHERE next_run <= now()) AS record_due,
                  EXISTS (SELECT FROM core.local_history_work WHERE receiver='semantic-link' AND next_attempt <= now()) AS link_due,
                  EXISTS (SELECT FROM core.local_history_work WHERE receiver='library-resource' AND next_attempt <= now()) AS resource_due`,
           [digest, generation],
         );
-        if (rows[0]!.record_due) await advanceOutstandingRecordHistory(context.pool, context.clock);
         // One local attempt per unit. An unavailable receiver cannot monopolize the other lane.
         const { resource_due, link_due } = rows[0]!;
         const resource = resource_due && (!link_due || preferResource);
@@ -192,7 +178,7 @@ export const sharedHistoryWorkModule: WorkModule = {
           env: context.env,
           clock: context.clock,
         });
-        return contextAdvanced || rows[0]!.reopened || rows[0]!.record_due || localAdvanced || selected !== null;
+        return contextAdvanced || rows[0]!.reopened || localAdvanced || selected !== null;
       }, 'shared_history_retry');
     });
   },

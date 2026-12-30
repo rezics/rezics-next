@@ -77,17 +77,13 @@ export const LIBRARY_EVENTS = {
   'com.rezics.library.follow-count.applied.v1': Type.Object({ targetId: id }, { additionalProperties: false }),
   'com.rezics.library.follow-count.withdrawn.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.shelf-maintenance.advanced.v1': Type.Object({ accountId: id }, { additionalProperties: false }),
-  // Native custody retires up to 80 holds, or up to 79 holds and the receipt and capture.
-  'com.rezics.library.collection.retention-purged.v1': Type.Object(
-    { collectionId: id, deletionId: id, removed: Type.Integer({ minimum: 1, maximum: 81 }) },
-    { additionalProperties: false },
-  ),
   'com.rezics.library.type-preparation.changed.v1': Type.Object({ preparationId: id }, { additionalProperties: false }),
   get 'com.rezics.library.yearly-goal.changed.v1'() {
     return yearlyGoalChangedEvent();
   },
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
   [READING_DAY_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
+  'com.rezics.library.workspace.restored.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.fic.changed.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.reading-match.changed.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.resource.changed.v1': Type.Object({}, { additionalProperties: false }),
@@ -136,9 +132,7 @@ export const LIBRARY_EVENTS = {
     { subjectId: id },
     { additionalProperties: false },
   ),
-  'com.rezics.library.entry.purged.v1': Type.Object({ deletionId: id }, { additionalProperties: false }),
   'com.rezics.library.entry.deleted.v1': Type.Object({ subjectId: id }, { additionalProperties: false }),
-  'com.rezics.library.label.retention-purged.v1': Type.Object({ labelId: id }, { additionalProperties: false }),
   'com.rezics.library.label.changed.v1': Type.Object({ labelId: id }, { additionalProperties: false }),
   'com.rezics.library.label.consolidation.changed.v1': Type.Object(
     { confirmationId: id },
@@ -149,7 +143,6 @@ export const LIBRARY_EVENTS = {
   'com.rezics.library.copy.deleted.v1': Type.Object({ copyId: id }, { additionalProperties: false }),
   'com.rezics.library.copy-loan.changed.v1': Type.Object({ loanId: id }, { additionalProperties: false }),
   'com.rezics.library.published_log.updated.v1': Type.Object({ logId: id }, { additionalProperties: false }),
-  'com.rezics.library.published_log.purged.v1': Type.Object({ logId: id }, { additionalProperties: false }),
   'com.rezics.library.published_log.deleted.v1': Type.Object({ logId: id }, { additionalProperties: false }),
   'com.rezics.library.collection.updated.v1': Type.Object({ collectionId: id }, { additionalProperties: false }),
   [COLLECTION_PUBLICATION_REQUESTED]: Type.Object(
@@ -167,10 +160,6 @@ export const LIBRARY_EVENTS = {
   get 'com.rezics.library.collection.member.changed.v1'() {
     return memberChangedEvent();
   },
-  'com.rezics.library.collection.member.purged.v1': Type.Object(
-    { memberId: id, deletionId: id },
-    { additionalProperties: false },
-  ),
   'com.rezics.library.collection.listing.changed.v1': Type.Object(
     { collectionId: id },
     { additionalProperties: false },

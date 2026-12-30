@@ -1,8 +1,8 @@
 UPDATE content.video_submission
-SET state=:state::text,review='pending',revision=revision+1,expires_at=NULL,
+SET state='erased',deleted_at=NULL,review='pending',revision=revision+1,expires_at=NULL,
     updated_at=:at::text::timestamptz,reviewed_at=NULL,reviewed_by=NULL,
     digest=NULL,reason=NULL,appeal=NULL,appealed=false,failure=NULL,counts=NULL,plan=NULL,
-    draft=CASE WHEN :state='erased' THEN '{}'::jsonb ELSE draft END,
-    subject_id=CASE WHEN :state='erased' AND state NOT IN ('ready','erased') THEN NULL ELSE subject_id END,
-    owner_id=CASE WHEN :anonymize::boolean THEN NULL ELSE owner_id END
+    draft='{}'::jsonb,
+    subject_id=CASE WHEN state NOT IN ('ready','erased') THEN NULL ELSE subject_id END,
+    owner_id=NULL
 WHERE route=:route::integer AND id=:id::uuid;

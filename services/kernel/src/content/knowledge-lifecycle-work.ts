@@ -1,3 +1,4 @@
+import { consumeTrash } from '../command/trash.ts';
 import invalidateTitles from './knowledge-title-invalidate.sql';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
@@ -266,7 +267,16 @@ export async function advanceKnowledgeLifecycleRestorePage(
         };
       }
       const instant = Date.parse(authoritativeTimeValue(time));
-      if (current.restore_until.getTime() <= instant) {
+      // Clearing Trash closes even a multi-page restore. A staff reopening starts a new window.
+      const episode = (
+        await tx.query<{ deletion_id: string }>(
+          `SELECT deletion_id FROM core.trash_item
+         WHERE route=$1 AND owner_id=$2 AND kind='knowledge_document' AND resource_id=$3
+           AND cleared_at IS NULL AND restore_until=$4::timestamptz FOR UPDATE`,
+          [current.route, current.owner_account_id, current.root_document_id, current.restore_until],
+        )
+      ).rows[0];
+      if (!episode || current.restore_until.getTime() <= instant) {
         await tx.query(
           `UPDATE content.knowledge_lifecycle_restore
            SET state='expired',completed_at=$2::timestamptz,pending_placements=0,
@@ -420,12 +430,21 @@ export async function advanceKnowledgeLifecycleRestorePage(
            SET deleted_at=NULL,lifecycle_generation=lifecycle_generation+1,current_publication_id=NULL
            WHERE route=$1 AND document_id=$2 AND lifecycle_generation=$3::bigint
              AND deleted_at IS NOT NULL AND purge_started_at IS NULL AND NOT purge_completed
-             AND deleted_at>$4::timestamptz-interval '30 days'
            RETURNING lifecycle_generation::text`,
-          [current.route, current.root_document_id, current.root_generation, authoritativeTimeValue(time)],
+          [current.route, current.root_document_id, current.root_generation],
         );
         const generation = reopened.rows[0]?.lifecycle_generation;
         if (generation !== undefined) {
+          if (
+            !(await consumeTrash(tx, {
+              route: current.route,
+              ownerId: current.owner_account_id,
+              kind: 'knowledge_document',
+              id: current.root_document_id,
+              deletionId: episode.deletion_id,
+            }))
+          )
+            throw new Error('Lost Knowledge restore episode');
           await invalidateTitles.run(tx, { route: current.route, notebook_id: current.notebook_id });
           await tx.query(
             `UPDATE content.knowledge_lifecycle_restore

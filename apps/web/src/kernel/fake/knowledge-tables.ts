@@ -5,7 +5,7 @@ import { knowledgeCreateAccount } from './knowledge-create-entry';
 import { isRecord } from './languages';
 
 const path = new RegExp(
-  '^/v1/accounts/' + knowledgeCreateAccount + '/knowledge/tables(?:/([0-9a-f-]+)(:rename|:erase)?)?$',
+  '^/v1/accounts/' + knowledgeCreateAccount + '/knowledge/tables(?:/([0-9a-f-]+)(:rename|:trash)?)?$',
 );
 const headers = { 'cache-control': 'private, no-store' };
 const invalid = { status: 400, code: 'invalid_request', headers };
@@ -48,7 +48,9 @@ type Receipt = { input: string; tableId: string; versionId: string };
 function summary({ table, ...entry }: Saved) {
   return { ...entry, rowCount: table.rows.length };
 }
-let active: { items: Saved[]; receipts: Map<string, Receipt>; conflict: boolean; lost: boolean } | undefined;
+let active:
+  | { items: Saved[]; trash: Saved[]; receipts: Map<string, Receipt>; conflict: boolean; lost: boolean }
+  | undefined;
 
 // This library is scoped to one story. Returning through Notes sees the same in-memory account.
 export function prepareTableLibrary(example: ResearchTable) {
@@ -73,7 +75,7 @@ export function prepareTableLibrary(example: ResearchTable) {
           };
     return { name, tableId: id(8100 + index), versionId: id(8200 + index), createdAt, savedAt: createdAt, table };
   });
-  const fixture = { items, receipts: new Map<string, Receipt>(), conflict: true, lost: true };
+  const fixture = { items, trash: [] as Saved[], receipts: new Map<string, Receipt>(), conflict: true, lost: true };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -136,7 +138,8 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       };
     }
     if (item.versionId !== input.expectedVersionId) return stale;
-    if (request.method === 'POST' && action === ':erase') visit.items.splice(visit.items.indexOf(item), 1);
+    if (request.method === 'POST' && action === ':trash')
+      visit.trash.push(...visit.items.splice(visit.items.indexOf(item), 1));
     else if (request.method === 'POST' && action === ':rename' && validTableName(input.name)) item.name = input.name;
     else if (request.method === 'PUT' && !action) item.table = parse();
     else return invalid;

@@ -28,7 +28,7 @@ WITH input AS NOT MATERIALIZED (
 SELECT b.principal_id::text AS account_id,
        CASE WHEN l.state='purging' THEN 'deleted' ELSE coalesce(l.state, 'active') END AS state,
        to_char(l.deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS deleted_at,
-       to_char(l.purge_after AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS purge_after,
+       to_char(core.trash_until(l.route,'contribution',l.candidate_id,l.deletion_generation) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS purge_after,
        coalesce(l.held, false) AS held
 FROM identity i CROSS JOIN input requested
 LEFT JOIN editorial.write_basis b

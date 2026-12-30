@@ -44,8 +44,7 @@ The same concealment predicate used in document previews applies down the full a
 `content.post_video` links each entry to one immutable revision on its Post route. It stores
 the node key, ordinal, typed citation and visibility flags. The Post trigger deletes the old
 set on head replacement, including a change to plain text. A takedown or [reversible deletion](../revisions-contract.md#deletion)
-suspends that head. Restoration still requires current reader authority. Permanent erasure,
-the start of purge and author erasure remove the entries in the same transaction. The separate
+suspends that head. Restoration still requires current reader authority. Neither Trash stage removes the entries. Only terminal account disposition removes them in the same transaction. The separate
 Account check covers the interval before author cleanup reaches this Post.
 
 ## Cost

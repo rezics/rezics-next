@@ -259,7 +259,7 @@ function site(): Promise<string> {
       WEBSITE_CLIENT_ID: 'rezics-website',
       WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
       API_RESOURCE: 'https://api.rezics.test',
-      WEBSITE_SCOPES: 'media:create media:read media:complete media:erase',
+      WEBSITE_SCOPES: 'media:create media:read media:complete media:delete',
     },
     warmUpPaths: [],
   }).then((running) => {

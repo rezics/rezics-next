@@ -41,6 +41,7 @@ function mediaRow(state = 'reserved', erased = false, pending = false, takenDown
     transaction_id: id,
     erased,
     collection_pending: pending,
+    trashed: false,
     taken_down: takenDown,
   };
 }
@@ -142,6 +143,7 @@ test('every persisted lifecycle and flag combination trusts only erased or termi
       [false, true],
       [true, false],
     ] as const) {
+      if (pending && !['reserved','rejected'].includes(state)) continue;
       for (const takenDown of [false, true]) {
         const row = await insert(mediaRow(state, erased, pending, takenDown));
         const keys = http.populate(row.media_id);
@@ -157,6 +159,18 @@ test('every persisted lifecycle and flag combination trusts only erased or termi
       }
     }
   }
+});
+
+test('stale cleanup cannot delete any retained upload', async () => {
+  const http = storageFixture();
+  const job = createErasureJob(pool, http.storage);
+  for (const state of ['uploaded','available']) {
+    const row = await insert({...mediaRow(state,true),trashed:true});
+    const keys = http.populate(row.media_id);
+    expect(await job.purgeObject(row.media_id)).toEqual({mediaId:row.media_id,outcome:'fenced'});
+    for (const key of keys) expect(http.objects.has(key)).toBe(true);
+  }
+  expect(http.requests).toEqual([]);
 });
 
 test('repeat and missing work are idempotent; stale work leaves an active replacement and its bytes intact', async () => {

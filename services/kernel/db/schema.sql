@@ -725,6 +725,28 @@ END; $$;
 
 
 --
+-- Name: consume_trash(integer, uuid, text, text, uuid, timestamp with time zone); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.consume_trash(p_route integer, p_owner uuid, p_kind text, p_resource text, p_episode uuid, p_at timestamp with time zone) RETURNS boolean
+    LANGUAGE sql
+    AS $$
+    WITH selected AS (
+        SELECT ticket FROM core.trash_item
+        WHERE route=p_route AND owner_id=p_owner AND kind=p_kind AND resource_id=p_resource
+          AND (p_episode IS NULL OR deletion_id=p_episode)
+        ORDER BY deleted_at DESC, deletion_id DESC LIMIT 1 FOR UPDATE
+    ), consumed AS (
+        DELETE FROM core.trash_item i USING selected s
+        WHERE i.ticket=s.ticket AND i.route=p_route AND i.owner_id=p_owner
+          AND i.cleared_at IS NULL AND i.restore_until > p_at
+        RETURNING true
+    )
+    SELECT EXISTS (SELECT FROM consumed)
+$$;
+
+
+--
 -- Name: enable_subject_retention_v1(); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -1886,6 +1908,20 @@ $$;
 
 
 --
+-- Name: register_trash(integer, uuid, text, text, text, timestamp with time zone, uuid); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.register_trash(p_route integer, p_owner uuid, p_kind text, p_resource text, p_parent text, p_deleted timestamp with time zone, p_episode uuid) RETURNS uuid
+    LANGUAGE sql
+    AS $$
+    INSERT INTO core.trash_item(route, owner_id, kind, resource_id, parent_id, deleted_at, deletion_id, restore_until)
+    VALUES (p_route, p_owner, p_kind, p_resource, p_parent, p_deleted, COALESCE(p_episode, gen_random_uuid()),
+            p_deleted + interval '720 hours')
+    RETURNING deletion_id
+$$;
+
+
+--
 -- Name: reset_publication_authority_on_move(); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -2032,6 +2068,18 @@ CREATE FUNCTION core.subject_retention_store_v1() RETURNS text
     AS $$
   SELECT c.system_identifier::text||'/'||d.oid::text||'/'||left(pg_walfile_name(pg_current_wal_insert_lsn()),8)
   FROM pg_control_system() c JOIN pg_database d ON d.datname=current_database()
+$$;
+
+
+--
+-- Name: trash_until(integer, text, uuid, uuid); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.trash_until(home integer, family text, source_id uuid, episode uuid) RETURNS timestamp with time zone
+    LANGUAGE sql STABLE
+    AS $$
+    SELECT restore_until FROM core.trash_item
+    WHERE route=home AND kind=family AND resource_id=source_id::text AND deletion_id=episode AND cleared_at IS NULL
 $$;
 
 
@@ -3417,6 +3465,57 @@ CREATE TABLE core.subject_subscription_v1 (
 
 
 --
+-- Name: trash_order; Type: SEQUENCE; Schema: core; Owner: -
+--
+
+CREATE SEQUENCE core.trash_order
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: trash_item; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.trash_item (
+    listed_at bigint DEFAULT nextval('core.trash_order'::regclass) NOT NULL,
+    route integer NOT NULL,
+    owner_id uuid NOT NULL,
+    kind text NOT NULL,
+    resource_id text NOT NULL,
+    parent_id text,
+    deleted_at timestamp with time zone NOT NULL,
+    deletion_id uuid NOT NULL,
+    restore_until timestamp with time zone NOT NULL,
+    cleared_at timestamp with time zone,
+    ticket uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT trash_item_kind_check CHECK ((kind ~ '^[a-z][a-z0-9_]{0,63}$'::text)),
+    CONSTRAINT trash_item_parent_id_check CHECK (((octet_length(parent_id) >= 1) AND (octet_length(parent_id) <= 512))),
+    CONSTRAINT trash_item_resource_id_check CHECK (((octet_length(resource_id) >= 1) AND (octet_length(resource_id) <= 512))),
+    CONSTRAINT trash_item_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: trash_recovery; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.trash_recovery (
+    route integer NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    owner_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    ticket uuid NOT NULL,
+    reason text NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT trash_recovery_reason_check CHECK (((length(reason) >= 1) AND (length(reason) <= 512)))
+);
+
+
+--
 -- Name: write_basis; Type: TABLE; Schema: editorial; Owner: -
 --
 
@@ -3971,6 +4070,30 @@ ALTER TABLE ONLY core.subject_subscription_v1
 
 
 --
+-- Name: trash_item trash_item_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.trash_item
+    ADD CONSTRAINT trash_item_pkey PRIMARY KEY (route, owner_id, kind, resource_id, deletion_id);
+
+
+--
+-- Name: trash_item trash_item_ticket_key; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.trash_item
+    ADD CONSTRAINT trash_item_ticket_key UNIQUE (ticket);
+
+
+--
+-- Name: trash_recovery trash_recovery_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.trash_recovery
+    ADD CONSTRAINT trash_recovery_pkey PRIMARY KEY (route, id);
+
+
+--
 -- Name: write_basis write_basis_partition_no_position_key; Type: CONSTRAINT; Schema: editorial; Owner: -
 --
 
@@ -4293,6 +4416,62 @@ CREATE INDEX subject_nonzero_command_home ON core.partition USING btree (partiti
 --
 
 CREATE INDEX subject_retention_creation_pin ON core.consumer_checkpoint USING btree (partition_no, "position");
+
+
+--
+-- Name: trash_episode; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_episode ON core.trash_item USING btree (route, kind, resource_id, deletion_id);
+
+
+--
+-- Name: trash_owner_cleanup; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_owner_cleanup ON core.trash_item USING btree (route, owner_id, ticket);
+
+
+--
+-- Name: trash_owner_page; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_owner_page ON core.trash_item USING btree (owner_id, restore_until DESC, ticket DESC) WHERE (cleared_at IS NULL);
+
+
+--
+-- Name: trash_proposals; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_proposals ON core.trash_item USING btree (owner_id, restore_until DESC, ((parent_id)::uuid) DESC, ((resource_id)::uuid) DESC) WHERE ((kind = 'contribution'::text) AND (cleared_at IS NULL));
+
+
+--
+-- Name: trash_recovery_actor; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_recovery_actor ON core.trash_recovery USING btree (route, actor_id, id);
+
+
+--
+-- Name: trash_recovery_owner; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_recovery_owner ON core.trash_recovery USING btree (route, owner_id, id);
+
+
+--
+-- Name: trash_retained_page; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_retained_page ON core.trash_item USING btree (owner_id, COALESCE(cleared_at, restore_until) DESC, ticket DESC);
+
+
+--
+-- Name: trash_source; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX trash_source ON core.trash_item USING btree (route, owner_id, kind, resource_id, deleted_at DESC, deletion_id DESC);
 
 
 --

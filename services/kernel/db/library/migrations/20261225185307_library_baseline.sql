@@ -6149,13 +6149,17 @@ CREATE TABLE library.resource_head (
     PRIMARY KEY (route, account_id)
 );
 
--- A portable UUID is independent of its owner's home. A retired UUID never becomes live again.
+-- A reserved portable UUID can be restored only with its own retained draft.
 CREATE TABLE library.resource (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     resource_id uuid NOT NULL,
     revision bigint NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
     draft jsonb CHECK (jsonb_typeof(draft) = 'object'),
+    retained_draft jsonb CHECK (jsonb_typeof(retained_draft) = 'object'),
+    deletion_id uuid,
+    CHECK ((draft IS NULL) = (deletion_id IS NOT NULL)),
+    CHECK ((draft IS NULL) = (retained_draft IS NOT NULL)),
     FOREIGN KEY (route, account_id) REFERENCES library.resource_head (route, account_id),
     PRIMARY KEY (route, account_id, resource_id)
 );
@@ -6575,6 +6579,7 @@ CREATE TABLE library.test_workspace_curator (
 );
 
 CREATE TABLE library.test_workspace_record (
+    deletion_id uuid,
     owner_id uuid NOT NULL,
     entry_id uuid NOT NULL,
     revision integer DEFAULT 1 NOT NULL,
@@ -8233,6 +8238,88 @@ CREATE TRIGGER shelf_score_vote_sync AFTER INSERT OR DELETE OR UPDATE ON rating.
 
 CREATE TRIGGER follow_count_new_subject AFTER INSERT ON semantic.subject
     FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();
+
+-- Immutable copies of small private records whose live keys can be reused.
+-- A new live record never replaces an earlier withdrawal.
+CREATE TABLE library.private_withdrawal (
+    route integer NOT NULL CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
+    account_id uuid NOT NULL,
+    deletion_id uuid NOT NULL,
+    payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object'),
+    PRIMARY KEY (route, account_id, deletion_id)
+);
+
+-- A withdrawal and its owner ticket commit together, including set-based bulk writes.
+-- Local deletion timestamps are immutable evidence. Only the ticket controls self service.
+CREATE FUNCTION library.record_withdrawal() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  curator uuid;
+BEGIN
+  CASE TG_TABLE_NAME
+    WHEN 'progress_change' THEN
+      SELECT account_id INTO STRICT curator FROM library.progress_session
+       WHERE route=NEW.route AND session_id=NEW.session_id AND revision=NEW.change_no
+         AND transaction_id=NEW.transaction_id AND state='retired';
+      PERFORM core.register_trash(NEW.route, curator, 'library_session', NEW.session_id::text,
+                                  NULL, NEW.recorded_at, NEW.transaction_id);
+    WHEN 'entry_deleted' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_entry', NEW.subject_id::text,
+                                  NULL, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'copy' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_copy', NEW.copy_id::text,
+                                  NEW.subject_id::text, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'personal_label' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_label', NEW.label_id::text,
+                                  NULL, NEW.deleted_at, NEW.transaction_id);
+    WHEN 'published_log' THEN
+      PERFORM core.register_trash(NEW.route, NEW.account_id, 'library_published_log', NEW.log_id::text,
+                                  NEW.subject_id::text, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'collection' THEN
+      PERFORM core.register_trash(NEW.route, NEW.curator_account_id, 'library_collection', NEW.collection_id::text,
+                                  NULL, NEW.deleted_at, NEW.deletion_id);
+    WHEN 'collection_member' THEN
+      SELECT curator_account_id INTO STRICT curator FROM library.collection
+       WHERE route=NEW.route AND collection_id=NEW.collection_id;
+      PERFORM core.register_trash(NEW.route, curator, 'library_collection_member', NEW.member_id::text,
+                                  NEW.collection_id::text, NEW.deleted_at, NEW.deletion_id);
+  END CASE;
+  RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER withdraw_session AFTER INSERT ON library.progress_change
+  FOR EACH ROW WHEN (NEW.intent->>'lifecycle'='retire')
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_entry AFTER INSERT ON library.entry_deleted
+  FOR EACH ROW EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_copy AFTER UPDATE OF deleted_at ON library.copy
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_collection AFTER UPDATE OF deleted_at ON library.collection
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_collection_member AFTER UPDATE OF deleted_at ON library.collection_member
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_personal_label AFTER UPDATE OF deleted_at ON library.personal_label
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE TRIGGER withdraw_published_log AFTER UPDATE OF deleted_at ON library.published_log
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION library.record_withdrawal();
+
+CREATE FUNCTION library.trash_deadline(p_route integer, p_owner uuid, p_kind text, p_id uuid, p_episode uuid)
+RETURNS timestamptz LANGUAGE sql STABLE AS $$
+  SELECT restore_until FROM core.trash_item
+   WHERE route=p_route AND owner_id=p_owner AND kind=p_kind AND resource_id=p_id::text
+     AND deletion_id=p_episode AND cleared_at IS NULL
+$$;
 
 -- migrate:down
 DO $$ BEGIN

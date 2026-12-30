@@ -138,9 +138,23 @@ test('only the reviewed digest of a disclosed music version plays, with an owner
     );
     expect(await music('resolve', requestIds)).toEqual({ items: [] });
     await music('read', point, 404);
-    expect(await music('withdraw', { id }, 200, true)).toMatchObject({ state: 'withdrawn' });
+    const withdrawal = crypto.randomUUID();
+    for (let retry = 0; retry < 2; retry++)
+      expect(await music('withdraw', { id }, 200, true, withdrawal)).toEqual({ id, state: 'trashed' });
     const remnants = await native.pool.query('SELECT 1 FROM content.music_chunk WHERE submission_id=$1 LIMIT 1', [id]);
-    expect(remnants.rowCount).toBe(0);
+    expect(remnants.rowCount).toBe(1);
+    await music('read', point, 404);
+    const path = '/v1/accounts/' + owner + '/trash';
+    const item = (await native.call('GET', path, undefined, { other: true })).value.items.find(
+      (row: { kind: string }) => row.kind === 'music_submission',
+    );
+    expect((await native.call('POST', path + '/' + item.ticket + '/restore', undefined, { other: true })).status).toBe(
+      200,
+    );
+    expect(
+      (await native.pool.query('SELECT state FROM content.music_submission WHERE id=$1', [id])).rows[0].state,
+    ).toBe('pending');
+    await music('read', point, 404);
   } finally {
     await native.close();
   }

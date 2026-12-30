@@ -29,7 +29,7 @@ back the transaction and no live entry or retained deletion row is written.
 private `library.entry_deleted` row. Its primary key is `(route, account_id, deletion_id)`, and `deletion_id` is
 the successful native delete command's `transactionId`. This is an opaque exact locator, not authority or a routed
 subject/account ID: derive `route` and `account_id` from the authorized owner, never from the locator. Do not add a
-live-slot foreign key or cascade, a subject uniqueness constraint, a generic trash/version-history engine, or an
+live-slot foreign key or cascade, a subject uniqueness constraint, or an
 archive union in ordinary reads. Every deletion occurrence remains independent; a refill creates a new live
 incarnation and never changes retained rows.
 
@@ -52,7 +52,7 @@ owner counter without adding a live tombstone. Its private `entry_clear` registe
 state reduction; archive/deleted rows do not. Clear alone contributes neither live family support nor presence.
 The register contains only `(route, account_id, subject_id)`, positive `owner_write_seq` and `transaction_id`, with
 no live-slot/archive foreign key. Keep the latest register per original until terminal account erasure, including
-after Undo payload expiry, because an older aliased state may still require suppression. Splits retain that original
+after the owner restore deadline, because an older aliased state may still require suppression. Splits retain that original
 ownership; set and Undo win with fresh order. Notes, labels, sessions, copies and occurrences retain their own facts.
 
 `entry-clear-state.ts` supplies the shared sequence reducer for owner truth, filters and native state Source groups.
@@ -76,37 +76,23 @@ profile, permission or cache authority. Use the existing `library_entry:update` 
 barrier for restore; delete keeps `library_entry:delete`. The locator is not permission. Missing or foreign handles remain concealed; occupied,
 stale or expired restores return `409`. A successful restore consumes exactly that archive row. An exact authorized
 restore replay is acknowledgement of its committed result, never a second insert; a fresh key cannot restore a
-consumed row. There is no unauthenticated receipt endpoint, latest-deletion search or trash list.
+consumed row. The private Trash list links each episode by its own ticket.
 
 Current authorization and account fencing precede exact receipt lookup on delete, restore and replay. Remove the
 ordinary live-row pre-read from DELETE admission so a same-key request can replay after refill or restore. An exact
 authorized replay returns its original deletion ID/revision metadata without touching the current slot. A receipt
-created by the pre-retention physical-delete path may still acknowledge `204` with an empty body, but cannot claim
-archive metadata that was never written. DELETE receipts store only the descriptor needed for replay, not the deleted
-entry or pin.
+stores only the descriptor needed for replay.
 The retained-point lookup for undo is exact and owner-authorized; it is not a new public state reader. A missing
 current profile does not prevent clearing or undoing the identical previously accepted pinned value, while a fresh
 profiled value still requires current profile validation after receipt handling.
 
-Take `shareAccount` in the command authorization path before receipt lookup for entry create, update, delete and
-restore, so both fresh writes and authorized replay serialize with terminal account deletion. Due work selects at
-most 100 raw archive keys before later eligibility filters and advances after the last examined key. The destructive
-transaction rechecks the exact `(route, account_id, deletion_id)`, authoritative due time or terminal account time;
-an absent or consumed deletion is a no-op. Purge removes only that retained snapshot, never a live row by subject,
-and never applies a second live-counter decrement. Register it through existing shared durable work; do not add a
-Library-local timer. Minimize actual Library receipt, event, outbox and workflow payloads at exact locators under
-their shared owners' retention protocols. Open shared-store and external inventory gaps remain explicit; no broader
-physical-erasure claim follows from empty Library tables.
-
-Native worker fixtures compose Access and Library through the ordinary profile Kernel before registering
-the full `libraryWorkModule`. It passes the same Pool, supplied domain clock and matching base64url
-`KERNEL_ROUTE_KEY`; crash children preserve their executor and clock-file identity, remove their SIGTERM listener, and
-settle the work runtime, client and Pool on startup failure or graceful shutdown.
-
-Profile worker fixtures use `workerTestEnv` with deterministic workflow-reference keys and the Kernel's
-dedicated receipt ring, overriding ambient route/reference/receipt credentials while preserving `DATABASE_URL`;
-fixture actors are authenticated after provisioning and home catch-up so their five-minute identity is current at
-first native admission, and plain Bun children install `installNativeHistoryPreload()` before Kernel/work composition.
+The current [Trash ticket](deletion.md) supplies the strict restore deadline. A clear
+or elapsed deadline ends owner access to that archive without releasing its contents.
+The original deadline in the archive stays fixed. Authorized return by staff changes
+only the ticket. A fresh restore must consume that exact ticket and archive atomically.
+A stale, occupied or disallowed restore leaves both intact. Every mutation and receipt
+replay takes the current account barrier. Terminal account cleanup drains all states
+through the [owned graph](retention-inventory.md).
 
 For replacement-safe fresh writes, expose opaque `incarnationId` in entry reads and write results. A revisioned PUT
 body and DELETE query carry `incarnationId` alongside `revision`; the spelling is consistent across both requests.
@@ -125,13 +111,6 @@ evidence. The bounded default repair below examines at most 100 raw live primary
 null/pending filters, with CAS on observed revision, transaction identity and `incarnation_id IS NULL`, preserving
 values, revision, pins and timestamps. GET never stamps. This API slice does not certify all historical NULL rows
 or retained-profile readiness as migrated.
-
-**Current implementation.** Native fills expose and persist incarnation identity. Revisioned PUT and retained
-DELETE enforce the locked current-row guard after authorized receipt lookup. DELETE atomically retains the complete
-row with its original sequence and returns exact receipt metadata; Undo restores its identity and values with a new
-owner sequence. Pre-retention physical-delete receipts still return empty 204 without invented headers. Automatic
-purge, terminal account full-graph cleanup and shared evidence minimization remain separate lifecycle work; this
-fresh-write guard slice makes no completion claim for them. First-public Library legal holds remain deferred.
 
 **Native incarnation repair.** `entry-incarnation-cutover.ts` exports the private
 `cutoverEntryIncarnationsPage({pool,clock?},{partition,after,limit})`. A partition is 0–4095 and a raw page limit is

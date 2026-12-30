@@ -62,6 +62,16 @@ const device = (id: string, scope = 'app_data:read app_data:write') =>
   credential(id, scope, DEVICE_AUTHORIZATION_CLIENT_ID);
 const gameScopes = 'game_save:read game_save:write';
 const website = (id: string, scope = gameScopes) => credential(id, scope, WEBSITE_CLIENT_ID);
+async function restoreTrash(accountId: string, kind: string, scope = 'app_data:read app_data:write') {
+  await installIdentityGrants(pool, accountId, accountId, ['account:read', 'account:update']);
+  const client = await website(accountId, scope + ' account:read account:update');
+  const trash = client.accounts({ accountId }).trash;
+  const items = (await trash.get({ query: {} })).data?.items ?? [];
+  const ticket = items.find((row) => row.kind === kind)?.ticket;
+  if (!ticket) throw new Error('Expected a recoverable item');
+  return trash({ ticket }).restore.post(undefined, { headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+}
+
 const createSave = (gameKey: string = uuid()) => ({
   gameKey,
   key: uuid(),
@@ -156,7 +166,15 @@ test('the declared kind controls admission, and clear and export act on one appl
   const page = await exportApplicationData(client, id);
   expect(page.items).toEqual([record]);
   await clearApplicationData(client, id, { cursor: page.cursor, key: uuid() });
-  const remaining = await pool.query('SELECT app,value FROM application_data.record WHERE account_id=$1', [id]);
+  const remaining = await pool.query(
+    'SELECT app,value FROM application_data.record WHERE account_id=$1 AND deletion_id IS NULL',
+    [id],
+  );
+  const snapshot = await pool.query(
+    "SELECT value FROM application_data.record WHERE account_id=$1 AND app='launcher' AND deletion_id IS NOT NULL",
+    [id],
+  );
+  expect(snapshot.rows).toEqual([{ value: record.value }]);
   expect(remaining.rows).toEqual([{ app: 'game_saves', value: game.value }]);
   expect(await readGameSave(web, id, game.gameKey)).toEqual({ ...receipt, value: game.value, writable: true });
 });
@@ -513,6 +531,9 @@ test('a saved millisecond belongs to one account and cut, and a stale save canno
     { id, revision: 2, value: null },
   ]);
   await expectPrivateChanges(accountId, 'sync_video_positions', [key, secondKey, clearKey], [first.title, id, other]);
+  expect((await restoreTrash(accountId, 'application_record')).status).toBe(200);
+  expect((await read()).data?.items).toContainEqual({ id, revision: 3, value: initial });
+  expect((await save(null, 2)).status).toBe(409);
 });
 
 test('a private Atlas journal is isolated from the Launcher and clearing fences stale playthroughs', async () => {
@@ -550,6 +571,9 @@ test('a private Atlas journal is isolated from the Launcher and clearing fences 
   });
   expect((await web.put(body, options())).status).toBe(409);
   expect((await web.get()).data).toEqual({ value: null, generation: 1, revision: 0, writable: true });
+  expect((await restoreTrash(accountId, 'application_area')).status).toBe(200);
+  expect((await web.get()).data).toEqual({ value: body.value, generation: 2, revision: 1, writable: true });
+  expect((await web.put({ ...body, generation: 1 }, options())).status).toBe(409);
   expect((await readApplicationData(launcher, accountId, settings)).value).toEqual(settingsValue);
 });
 
@@ -675,12 +699,18 @@ test('Gamebook trials join across a page boundary and deletion cannot revive an 
   const saved = await books.get({ query: {} });
   expect(saved.data?.items[0]).toMatchObject({ releaseId, cursor: 10, count: 10, bookmarks: 1, language: 'zh-Hans' });
   expect(JSON.stringify(saved.data)).not.toContain('Quay');
-  const erase = { generation: 0, expectedRevision: 2, change: { kind: 'erase' as const } };
+  const erase = { generation: 0, expectedRevision: 2, change: { kind: 'trash' as const } };
   const deletion = options();
   expect((await slot.put(erase, deletion)).data).toEqual({ generation: 1, revision: 0 });
   expect((await slot.put(erase, deletion)).data).toEqual({ generation: 1, revision: 0 });
   expect((await slot.put(fresh, options())).status).toBe(409);
   expect((await slot.get({ query: {} })).data).toMatchObject({ generation: 1, revision: 0, count: 0, visits: [] });
+  const archived = await pool.query(
+    "SELECT kind,deletion_id FROM application_data.record WHERE account_id=$1 AND app='gamebook' AND deletion_id IS NOT NULL ORDER BY kind",
+    [accountId],
+  );
+  expect(archived.rows.map((row) => row.kind)).toEqual(['head', 'page', 'page']);
+  expect(new Set(archived.rows.map((row) => row.deletion_id)).size).toBe(1);
   const after = await books.get({ query: {} });
   expect(after.data?.items).toHaveLength(1);
   expect(after.data!.usedBytes).toBeLessThan(saved.data!.usedBytes);
@@ -695,6 +725,9 @@ test('Gamebook trials join across a page boundary and deletion cannot revive an 
   const opening = { cursor: 0, visits: [], markers: [{ step: 0, name: 'Opening bell' }] };
   const claim = { generation: 1, expectedRevision: 0, change: { kind: 'import' as const, trial: opening } };
   expect((await slot.put(claim, options())).data).toEqual({ generation: 1, revision: 1 });
+  expect((await restoreTrash(accountId, 'gamebook_save', 'progress_session:read progress_session:update')).status).toBe(
+    409,
+  );
   expect((await slot.get({ query: {} })).data).toMatchObject({ ...opening, count: 0, first: 0 });
 });
 

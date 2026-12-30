@@ -51,7 +51,7 @@ test('an order editor swaps the selected chapter occurrences only while the same
         west,
       ],
     });
-    await f.post(book.documentPath(removed.documentId) + ':erase', {}, { ifMatch: JSON.stringify(removed.revisionId) });
+    await f.post(book.documentPath(removed.documentId) + ':trash', {}, { ifMatch: JSON.stringify(removed.revisionId) });
 
     const assign = async (resource: string, id: string | null) => {
       const { headers } = await f.request('GET', resource);

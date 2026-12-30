@@ -573,7 +573,7 @@ test('variants retain actual output metadata and route-scoped media ownership', 
 });
 
 test('collection fences and erased tombstones survive committed transactions', async () => {
-  const pending = await insertMedia({ state: 'available', actualByteCount: 256, sha256, collectionPending: true });
+  const pending = await insertMedia({ state: 'reserved', collectionPending: true });
   const erased = await insertMedia({ state: 'available', actualByteCount: 256, sha256, erased: true });
   const { rows } = await pool.query(
     `
@@ -589,8 +589,8 @@ test('collection fences and erased tombstones survive committed transactions', a
         media_id: pending.mediaId,
         collection_pending: true,
         erased: false,
-        state: 'available',
-        sha256,
+        state: 'reserved',
+        sha256:null,
       }),
       expect.objectContaining({
         media_id: erased.mediaId,
@@ -672,7 +672,7 @@ test('media collection indexes keep fixed old and pending reads bounded across s
     for (const route of growthRoutes) {
       const eligible = await database.pool.query(
         `SELECT media_id FROM content.media
-         WHERE route = $1 AND claimed_at IS NULL AND NOT erased AND NOT collection_pending
+         WHERE route = $1 AND claimed_at IS NULL AND state IN ('reserved','rejected') AND NOT erased AND NOT collection_pending
            AND created_at <= $2::timestamptz
          ORDER BY created_at, media_id
          LIMIT 100`,

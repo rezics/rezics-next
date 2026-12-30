@@ -3,7 +3,7 @@ import type { CommandOutcome } from '../command/command.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import {
-  erasePostLogical,
+  softDeletePost,
   mutateContentPoint,
   mutateContentPostRevisionRestriction,
   type ErasePostInput,
@@ -57,7 +57,7 @@ export function erasePost(
   input: ErasePostInput,
   context: RequestContext,
 ): Promise<CommandOutcome<{ postId: string; securityRevision: string }>> {
-  return erasePostLogical(dependencies, actor, input, context);
+  return softDeletePost(dependencies, actor, input, context);
 }
 
 export function eraseStandaloneMedia(
@@ -70,7 +70,7 @@ export function eraseStandaloneMedia(
     dependencies,
     actor,
     {
-      action: 'media:erase',
+      action: 'media:delete',
       kind: 'media',
       id: input.mediaId,
       reason: input.reason,

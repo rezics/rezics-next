@@ -84,13 +84,14 @@ authority on retry and update progress by compare-and-set.
 
 | Basis            | Required evidence                                                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ordinary expiry  | Committed deletion, original deadline passed, no live protection. [Ordinary retention](../../../services/kernel/src/zones/resource-retention.ts) also requires empty withholding. |
+| Ordinary expiry | End self-service only. Keep the head, grants, mounts, payload and original restrictions. |
 | Early privacy    | Explicit platform intent on a deleted Zone. Preserve protected originals if coverage changes before work.                                                                      |
 | Legal order      | Explicit intent plus the exact Zone, generation, scope and decision from Content. A supplied reference alone cannot establish that scope.                                      |
 | Terminal account | Committed `access.erasure` identity, version, time, terminal state and captured primary-owner evidence.                                                                        |
 
-The [ordinary record authority](../../../services/kernel/src/semantic/deletion-contract.md#ordinary-owner-issued-purge-authority)
-covers only ordinary retention. Account erasure ends owner restoration immediately, even
+A Trash deadline or an old ordinary cleanup cursor carries no authority to erase a Zone.
+The [shared recovery ticket](../accounts/deletion.md) governs native owner reads and restoration.
+Account erasure ends owner restoration immediately, even
 inside the individual window. The [terminal participant](../../../services/kernel/src/zones/account-erasure-zone.ts)
 defers held rows, retains grant progress and clears the matching owner. Its active public
 payload branch gives no ownerless read exception. An account fence applies independently
@@ -101,7 +102,6 @@ of physical cleanup. Recheck disclosure through each native owner.
 [`purgeZonePage`](../../../services/kernel/src/zones/purge.ts) targets a single Zone. Its limit is
 1–100. It can drain up to 32 grant pages under the command before yielding. The separate
 [account path](../../../services/kernel/src/semantic/account-erasure.ts) saves its grant position.
-The [retention path](../../../services/kernel/src/semantic/retention.ts) rechecks holds and restoration.
 A null successor can also mean held, cancelled or ineligible. Never report completion from it.
 
 **Requirements for complete cleanup.** Fence writes before destructive changes. Keep separate
@@ -130,7 +130,6 @@ owns receiving and shared copies.
 **Open work.** The standalone purge helper does not establish a scheduled end-to-end worker.
 Complete Content order validation, durable History processing and all-copy evidence remain
 necessary. Check [rebinding](../../../services/kernel/test/zones/lifecycle-rebinding.test.ts),
-[retention](../../../services/kernel/test/zones/record-retention.test.ts) and
 [terminal erasure](../../../services/kernel/test/zones/account-erasure-user-cases.test.ts).
 Race hold, restore and cleanup on separate connections through commit and rollback. At fixed
 selected work grow unrelated Zones, histories, copies, viewers, prepared results and grants

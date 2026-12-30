@@ -367,7 +367,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
     ),
     tool(
       'conversation_discard',
-      'Permanently discard an unpublished private draft after explicit authorization.',
+      'Move an unpublished private draft to Trash after explicit authorization.',
       t.Object({ id, key: id, expectedRevisionId: id, discardConfirmed: t.Literal(true) }, closed),
       async ({ id, key, expectedRevisionId }) =>
         result(await author()({ id }).discard.post({ expectedRevisionId }, command(key))),

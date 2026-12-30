@@ -68,22 +68,7 @@ export type CollectionCleanupPage = Readonly<{
   removed: number;
   custody?: 'collection_source_and_destination_disposition' | 'native_source_capture' | 'account_fence';
 }>;
-export type CollectionDeletionKey = Readonly<{
-  route: number;
-  collectionId: string;
-  accountId: string;
-  deletionId: string;
-  revision: number;
-  purgeAfter: string;
-}>;
-export type CollectionRetirementEpisode =
-  | Readonly<{
-      kind: 'deleted';
-      deletionId: string;
-      revision: number;
-      purgeAfter: string;
-    }>
-  | Readonly<{ kind: 'terminal' }>;
+export type CollectionRetirementEpisode = Readonly<{ kind: 'terminal' }>;
 export interface CollectionRetentionNativeCapability {
   retireCapture(
     tx: unknown,
