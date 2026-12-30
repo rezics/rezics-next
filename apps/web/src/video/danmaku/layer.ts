@@ -92,6 +92,7 @@ export function attachDanmaku(
   video: HTMLVideoElement,
   comments: readonly DanmakuComment[],
   options: DisplayOptions,
+  controls?: { upper: HTMLElement[]; center: HTMLElement | null },
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -149,14 +150,25 @@ export function attachDanmaku(
     const aspect = video.videoWidth / video.videoHeight || w / h;
     width = Math.min(w, h * aspect);
     const picture = Math.min(h, w / aspect);
-    const font = (Math.min(28, Math.max(15, Math.round(width / 46))) * options.size) / 100;
-    line = Math.ceil(font * 1.5);
     const x = (w - width) / 2;
-    const y = (h - picture) / 2 + 8;
-    // The compact player puts the touch transport in the center of the picture.
-    const available = Math.min(picture * 0.75, (w < 540 ? h / 2 - 48 : h - 80) - y);
+    const top = (h - picture) / 2;
+    let y = top + 8;
+    // Keep the subtitle band clear. On touch screens a single row may fit between
+    // the upper controls and Play. Measure the final positions, ignoring transitions.
+    let bottom = Math.min(top + picture * 0.75, h - 80);
+    if (controls) {
+      for (const item of controls.upper) {
+        if (item.offsetHeight && getComputedStyle(item).position === 'absolute')
+          y = Math.max(y, item.offsetTop + item.offsetHeight);
+      }
+      if (controls.center?.offsetHeight) bottom = Math.min(bottom, controls.center.offsetTop);
+    }
+    const available = Math.floor(bottom - y);
+    const requested = (Math.min(28, Math.max(15, Math.round(width / 46))) * options.size) / 100;
+    const font = Math.min(requested, Math.max(10, available * 0.76));
+    line = Math.max(1, Math.min(available, Math.ceil(font * 1.5)));
     const rows =
-      available > 0
+      available >= 13
         ? Math.max(1, Math.min(Math.floor(available / line), Math.round((available * options.area) / 100 / line)))
         : 0;
     height = rows * line;
@@ -181,6 +193,8 @@ export function attachDanmaku(
 
   const resize = new ResizeObserver(layout);
   resize.observe(canvas);
+  for (const item of controls?.upper ?? []) resize.observe(item);
+  if (controls?.center) resize.observe(controls.center);
   video.addEventListener('resize', layout);
   reduced.addEventListener('change', layout);
   const events = ['playing', 'pause', 'timeupdate', 'seeked', 'ended', 'emptied'];

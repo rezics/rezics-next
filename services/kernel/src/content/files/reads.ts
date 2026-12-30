@@ -9,6 +9,7 @@ import {
   type DriveProject,
   type DriveRequest,
   type DriveResponse,
+  type DriveVersion,
 } from '@rezics/operations/drive';
 import { authoritativeTimeValue, type CommandTransaction } from '../../command/command.ts';
 import { jsonObjectParameter } from '../../database/json.ts';
@@ -78,6 +79,20 @@ export function current(
 }
 export async function chunkAt(db: CommandTransaction, id: string, index: number) {
   return (await query<HeldChunk & { category: 'drive' | DriveProject }>(db)(part, { id, index })).rows[0] ?? missing();
+}
+
+export async function copyPart(
+  db: CommandTransaction,
+  actor: AccountActor,
+  at: string,
+  source: string,
+  index: number,
+  bytes: number,
+  digest: string,
+) {
+  const version = (await find(db, actor, 'owner', 'version', source, at)) as DriveVersion;
+  if (version.bytes !== bytes || version.sha256 !== digest) invalid();
+  return chunkAt(db, source, index);
 }
 
 // Only an opaque recipient or reviewed release handle can select another account's bytes.
@@ -214,6 +229,10 @@ export async function readDrive(deps: VideoDependencies, actor: Viewer, command:
     if (input.queue === 'received') action = (await can(deps, actor, 'download', deadline)) ? 'download' : 'transfer';
   }
   await requireHostedMedia(deps, actor, `drive:${action}`, deadline);
+  if (op === 'list') {
+    if (input.trash && (input.search || (input.sort && input.sort !== 'modified'))) invalid();
+    if (input.search && input.sort && input.sort !== 'name') invalid();
+  }
   switch (op) {
     case 'get':
     case 'status':

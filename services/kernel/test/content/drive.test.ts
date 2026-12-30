@@ -75,6 +75,12 @@ test('Drive reserves once, pins release review and moves a complete game only af
     const point = { shareId: share.id, versionId: id, index: 1 };
     await drive('public/read', point, 404);
     expect(await drive('read', point, 200, true)).toMatchObject({ sha256: digest(b) });
+    // Download access alone must never authorize server-side copying from a private version.
+    const destination = { ...spec, parentId: null };
+    const copy = await drive('begin', destination, 200, true);
+    const source = { id: copy.id, sourceVersionId: version.id, index: 0 };
+    await drive('append', source, 404, true);
+    expect((await drive('status', { id: copy.id }, 200, true)).nextIndex).toBe(0);
     const release = await drive('publishAnonymous', {
       versionId: id,
       label: '1.0',
@@ -104,11 +110,20 @@ test('Drive reserves once, pins release review and moves a complete game only af
     await drive('public/resolve', { id: release.id }, 404);
     await drive('resolve', { id: share.id }, 404, true);
     const received = await drive('get', { id: version.fileId }, 200, true);
+    await drive('append', source, 200, true);
     await drive('trash', { id: received.id, revision: received.revision }, 200, true);
     expect(await game(true)).toMatchObject({ files: 0, resources: 1, usedBytes: 0, reservedBytes: bytes });
+    await drive('append', { ...source, index: 1 }, 404, true);
     const { items } = await drive('list', { parentId: root.id, trash: true }, 200, true);
     await drive('restore', { id: received.id, revision: items[0].revision }, 200, true);
     expect(await game(true)).toMatchObject({ files: 1, resources: 1, usedBytes: bytes, reservedBytes: 0 });
+    await drive('append', { ...source, index: 1 }, 200, true);
+    const copied = await drive('complete', { id: copy.id }, 200, true);
+    expect(copied.fileId).not.toBe(version.fileId);
+    expect(copied).toMatchObject({ bytes, sha256 });
+    const bySize = await drive('list', { sort: 'size', direction: 'desc' }, 200, true);
+    expect(bySize.items[0].id).toBe(copied.fileId);
+    expect((await drive('list', { sort: 'name', direction: 'asc' }, 200, true)).items[0].id).toBe(root.id);
     expect((await drive('changes', { since: '0' }, 200, true)).items).toContainEqual(
       expect.objectContaining({ change: 'reset' }),
     );

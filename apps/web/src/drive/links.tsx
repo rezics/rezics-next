@@ -68,6 +68,31 @@ export function VersionAccess({ version, name }: { version: DriveVersion; name: 
   );
 }
 
+export function shareRecipient(data: FormData) {
+  const end = String(data.get('expires') ?? '');
+  const expiry = end && Date.parse(end + 'Z');
+  if (end && (!expiry || expiry <= Date.now() || expiry > Date.now() + 366 * 86400000)) return null;
+  return {
+    recipientId: String(data.get('account') ?? '').trim(),
+    ...(expiry ? { expiresAt: new Date(expiry).toISOString() } : {}),
+  };
+}
+
+export function RecipientFields() {
+  return (
+    <>
+      <label className="grid gap-1">
+        {m.access_recipient()} · {m.lifecycle_account_id()}
+        <Input required autoFocus name="account" pattern={idPattern} autoComplete="off" maxLength={36} />
+      </label>
+      <label className="grid gap-1">
+        {m.economy_expires_at()} (UTC)
+        <Input type="datetime-local" name="expires" />
+      </label>
+    </>
+  );
+}
+
 function Grant({
   action,
   version,
@@ -88,19 +113,9 @@ function Grant({
     const data = new FormData(event.currentTarget);
     const read = (key: string) => String(data.get(key) ?? '').trim();
     if (action === 'share') {
-      const end = read('expires');
-      const expiry = end && Date.parse(end + 'Z');
-      if (end && (!expiry || expiry <= Date.now() || expiry > Date.now() + 366 * 86400000))
-        return command.report(m.drive_invalid());
-      void command.run(
-        'share',
-        {
-          versionId: version.id,
-          recipientId: read('account'),
-          ...(expiry ? { expiresAt: new Date(expiry).toISOString() } : {}),
-        },
-        done,
-      );
+      const recipient = shareRecipient(data);
+      if (!recipient) return command.report(m.drive_invalid());
+      void command.run('share', { versionId: version.id, ...recipient }, done);
       return;
     }
     const dependencies = read('dependencies').split(/\s+/).filter(Boolean);
@@ -129,16 +144,7 @@ function Grant({
   return (
     <form className="grid max-w-xl gap-3 bg-muted/40 p-4" onSubmit={submit}>
       {action === 'share' ? (
-        <>
-          <label className="grid gap-1">
-            {m.access_recipient()} · {m.lifecycle_account_id()}
-            <Input required autoFocus name="account" pattern={idPattern} autoComplete="off" maxLength={36} />
-          </label>
-          <label className="grid gap-1">
-            {m.economy_expires_at()} (UTC)
-            <Input type="datetime-local" name="expires" />
-          </label>
-        </>
+        <RecipientFields />
       ) : (
         <>
           <label className="grid gap-1">

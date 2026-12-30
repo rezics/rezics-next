@@ -1,0 +1,28 @@
+.layout {
+  --video-top: var(--shell-header-height, 0px);
+  container: watch / inline-size;
+}
+
+.layout:has([data-theater]) > div {
+  padding-block-start: 0;
+}
+
+/* Measure the available page width without the scrollbar. Only the stage leaves the centered column. */
+.layout [data-slot='video-player-slot']:has([data-theater]) {
+  margin-inline: calc(50% - 50cqi);
+}
+
+@container watch (width >= 72rem) {
+  .layout
+    [data-slot='video-overview']
+    [data-slot='video-player-slot']:not(:has([data-theater], [data-browser-fullscreen], :fullscreen)) {
+    /* Share up to 24rem of panel space between the two gutters and leave 1.5rem on each side. */
+    &:has([data-reading]) {
+      margin-inline: max(-12rem, calc(50% - 50cqi + 1.5rem));
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: margin-inline 230ms cubic-bezier(0.22, 0.8, 0.26, 1);
+    }
+  }
+}

@@ -1,4 +1,11 @@
-import { downloadStream, uploadFile, type DriveCall, type DriveUploadOptions } from '@rezics/client/drive';
+import {
+  copyFile,
+  DriveError,
+  downloadStream,
+  uploadFile,
+  type DriveCall,
+  type DriveUploadOptions,
+} from '@rezics/client/drive';
 import { DRIVE_CHUNK_BYTES, type DriveNode, type DriveUpload, type DriveVersion } from '@rezics/operations/drive';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
@@ -8,8 +15,12 @@ import { m } from '../paraglide/messages.js';
 import { bytes, date, failure, Pages, useCommand, useDrive } from './state';
 
 type UploadTarget = { parentId: string | null; replace?: DriveNode; resume?: DriveUpload };
-type Job = { file: File; options: DriveUploadOptions };
-const Queue = createContext<{ busy: boolean; start(files: File[], target: UploadTarget): void } | null>(null);
+type Job = { file: File | DriveVersion; options: DriveUploadOptions };
+const Queue = createContext<{
+  busy: boolean;
+  start(files: File[], target: UploadTarget): void;
+  copy(files: { name: string; version: DriveVersion }[], parentId: string | null): void;
+} | null>(null);
 
 // One active file and one outstanding chunk. Keep the local file across pauses and route-local folder changes.
 export function Transfers({ children }: { children: ReactNode }) {
@@ -19,6 +30,7 @@ export function Transfers({ children }: { children: ReactNode }) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [progress, update] = useState<number>();
   const [paused, pause] = useState(false);
+  const [canceling, cancel] = useState(false);
   const [issue, report] = useState<string>();
   useLayoutEffect(
     () => () => {
@@ -47,7 +59,7 @@ export function Transfers({ children }: { children: ReactNode }) {
         const { file, options } = queue[0]!;
         setJobs(queue);
         update(undefined);
-        await uploadFile(call, file, {
+        const transfer: DriveUploadOptions = {
           ...options,
           signal: controller.signal,
           onProgress(bytes, upload) {
@@ -55,7 +67,9 @@ export function Transfers({ children }: { children: ReactNode }) {
             options.resume = upload;
             update(bytes);
           },
-        });
+        };
+        if ('fileId' in file) await copyFile(call, file, transfer);
+        else await uploadFile(call, file, transfer);
         if (running.current !== controller) return;
         queue = queue.slice(1);
         setJobs(queue);
@@ -91,9 +105,37 @@ export function Transfers({ children }: { children: ReactNode }) {
     );
   }
 
+  function copy(files: { name: string; version: DriveVersion }[], parentId: string | null) {
+    if (jobs.length || running.current || !can('read') || !files.length) return;
+    void send(
+      files.map(({ name, version }) => ({ file: version, options: { name, parentId, key: crypto.randomUUID() } })),
+    );
+  }
+
   const active = jobs[0];
+  const copying = active && 'fileId' in active.file;
+  const size = active && ('fileId' in active.file ? active.file.bytes : active.file.size);
+  async function dismiss(job: Job) {
+    if ('fileId' in job.file && job.options.resume) {
+      cancel(true);
+      const id = job.options.resume.id;
+      try {
+        await call('cancel', { id }, id + '-cancel');
+      } catch (error) {
+        if (!(error instanceof DriveError && error.status === 404)) {
+          report(failure(error, true));
+          refresh();
+          return;
+        }
+      } finally {
+        cancel(false);
+      }
+    }
+    setJobs([]);
+    refresh();
+  }
   return (
-    <Queue value={{ busy: !!active, start }}>
+    <Queue value={{ busy: !!active, start, copy }}>
       {active && (
         <div className="grid min-w-0 gap-2 border-y py-3 text-sm">
           <ActionBar
@@ -105,21 +147,24 @@ export function Transfers({ children }: { children: ReactNode }) {
                   ? m.library_state_paused()
                   : progress === undefined
                     ? m.candidate_loading()
-                    : bytes(progress) + ' / ' + bytes(active.file.size)}
+                    : bytes(progress) + ' / ' + bytes(size!)}
                 {jobs.length > 1 && ' · +' + (jobs.length - 1)}
               </span>
             }
           >
             {paused ? (
               <>
-                <ToolbarButton label={m.library_continue()} icon={<Play />} onClick={() => void send(jobs)} />
                 <ToolbarButton
-                  label={m.conversation_close()}
+                  label={m.library_continue()}
+                  icon={<Play />}
+                  disabled={canceling}
+                  onClick={() => void send(jobs)}
+                />
+                <ToolbarButton
+                  label={copying ? m.action_cancel() : m.conversation_close()}
                   icon={<X />}
-                  onClick={() => {
-                    setJobs([]);
-                    refresh();
-                  }}
+                  disabled={canceling}
+                  onClick={() => void dismiss(active)}
                 />
               </>
             ) : (
@@ -129,7 +174,7 @@ export function Transfers({ children }: { children: ReactNode }) {
           <progress
             className="h-1 w-full accent-primary"
             aria-label={active.options.name}
-            max={active.file.size || 1}
+            max={size || 1}
             value={progress}
           />
           {issue && (
@@ -137,7 +182,9 @@ export function Transfers({ children }: { children: ReactNode }) {
               {issue}
             </p>
           )}
-          {paused && active.options.resume && <p className="text-muted-foreground">{m.drive_resume_hint()}</p>}
+          {paused && !copying && active.options.resume && (
+            <p className="text-muted-foreground">{m.drive_resume_hint()}</p>
+          )}
         </div>
       )}
       {children}
@@ -145,12 +192,16 @@ export function Transfers({ children }: { children: ReactNode }) {
   );
 }
 
-export function UploadButton(props: UploadTarget) {
+export function useUploadPicker(props: UploadTarget) {
   const queue = useContext(Queue);
   const input = useRef<HTMLInputElement>(null);
   const label = props.replace ? m.drive_version() : props.resume ? m.drive_resume() : m.drive_upload();
-  return (
-    <>
+  return {
+    label,
+    disabled: !queue || queue.busy,
+    copy: queue?.copy,
+    open: () => input.current?.click(),
+    input: (
       <input
         ref={input}
         type="file"
@@ -162,12 +213,21 @@ export function UploadButton(props: UploadTarget) {
           event.target.value = '';
         }}
       />
+    ),
+  };
+}
+
+export function UploadButton(props: UploadTarget) {
+  const picker = useUploadPicker(props);
+  return (
+    <>
+      {picker.input}
       <ToolbarButton
         variant={props.resume || props.replace ? 'outline' : 'default'}
         icon={<ArrowUpFromLine />}
-        label={label}
-        disabled={!queue || queue.busy}
-        onClick={() => input.current?.click()}
+        label={picker.label}
+        disabled={picker.disabled}
+        onClick={picker.open}
       />
     </>
   );

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import type { Address } from '../routes/drive';
+import type { Address } from './address';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { PageHeading } from '../shell/page-heading';
 import { Files } from './files';
@@ -199,7 +199,7 @@ function WorkspaceBody({ call, address, go, grants, check }: Visit & { grants: C
               <p role="alert">{m.drive_unavailable()}</p>
             )
           ) : view === 'files' || view === 'trash' ? (
-            <Files key={view + address.folder} address={address} go={go} />
+            <Files key={view} address={address} go={go} />
           ) : view === 'uploads' ? (
             <Uploads />
           ) : view === 'storage' ? (
