@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { Pool } from 'pg';
+import { bindMainAuthority, verifyMainActor, type MainAuthority } from '../../src/command/main-protocol.ts';
+import { AuthenticationError } from '../../src/request/authentication-error.ts';
+import { createHostedReadingReads } from '../../src/library/hosted-reading.ts';
+import { testTokens } from '../support/test-kernel.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import readCheckpoint from '../../src/library/hosted-reading-read.sql';
 import { hostedReadingFixture, withChapterBodyReads, type ChapterBodyReads } from './support/hosted-reading-fixture.ts';
@@ -138,6 +143,46 @@ async function changeAfterCheckpointSelection<T>(
 test('point resume and metadata bind saved and empty results to the current owner home', () =>
   withChapterBodyReads(pointCurrentness));
 
+/** Leave the local account and saved address intact. Only the remote decision changes. */
+async function suspendAtDisclosure(subjectId: string) {
+  const deadline = Date.now() + 10_000;
+  const owner = await f.native.authenticate('other', deadline);
+  const pool = new Pool({ connectionString: f.native.pool.options.connectionString!, max: 1 });
+  let suspended = false;
+  const unexpected = (): never => {
+    throw new Error('Unexpected write while reading a checkpoint');
+  };
+  const authority: MainAuthority = {
+    current: async () => (suspended ? 'deny' : 'allow'),
+    decide: unexpected,
+    resolve: unexpected,
+    delivered: unexpected,
+  };
+  try {
+    bindMainAuthority(pool, authority);
+    await verifyMainActor(authority, owner, 1n, deadline, deadline);
+    const content = peekHostedReadingPort()!;
+    const reads = createHostedReadingReads({
+      pool,
+      tokens: testTokens(),
+      content: {
+        ...content,
+        async readMetadata(...args) {
+          const current = await content.readMetadata(...args);
+          suspended = true;
+          return current;
+        },
+      },
+    });
+    await expect(reads.getMetadata(owner, subjectId, deadline)).rejects.toBeInstanceOf(AuthenticationError);
+    expect(suspended).toBe(true);
+    suspended = false;
+    expect((await reads.get(owner, subjectId, deadline)).state).toBe('saved');
+  } finally {
+    await pool.end();
+  }
+}
+
 async function pointCurrentness(bodyReads: ChapterBodyReads) {
   const ownerId = f.native.system.actors.other.actor.accountId;
   const ownerRoute = routeOf(ownerId)!;
@@ -212,6 +257,8 @@ async function pointCurrentness(bodyReads: ChapterBodyReads) {
   expect(saved.status).toBe(200);
   const { documentPosition, ...chapterAddress } = saved.value.address;
   expect(documentPosition).toEqual({ blockId: 'keep-this-position', offset: 27 });
+  await suspendAtDisclosure(subjectId);
+  bodyReads.reset();
 
   const partitionNo = partitionOf(ownerRoute);
   const accountBefore = await f.native.pool.query<{ state: string }>(

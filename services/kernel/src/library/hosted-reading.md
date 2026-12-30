@@ -18,6 +18,11 @@ Mounted private progress reads require an account; anonymous session reads follo
 
 ## Checkpoint save, resume and export
 
+On split Main, the [Platform decision](../../../platform/README.md#ordering-a-progress-save-and-suspension)
+also orders a direct reader's checkpoint save or clear. A list, point or metadata read checks the private
+authority and unresolved work before selecting a checkpoint and again after confirming the current home
+and revision. This includes empty results. Release the local connection before each Platform call.
+
 Hosted Book resume uses a private `hosted_reading` checkpoint independent of Progress sessions. The owner can
 save or read it at `PUT|GET /v1/libraryHostedReading` and clear it at `POST /v1/libraryHostedReading:clear`.
 The checkpoint stores the catalogue, publication revision, occurrence, optional exact body language and

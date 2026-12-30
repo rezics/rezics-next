@@ -2,7 +2,12 @@ import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
 import { lockAccountAuthority, deadlineClient, within } from './access-port.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
-import { authoritativeTimeValue, type CommandResult, type CommandTransaction } from '../command/command.ts';
+import {
+  authoritativeTimeValue,
+  checkMainRead,
+  type CommandResult,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { boundedReadWindow, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
@@ -233,6 +238,8 @@ async function readHostedReadingCheckpoint(
   deadline: number,
   signal?: AbortSignal,
 ): Promise<HostedReadingCheckpointSelection> {
+  hostedReadingRequestAlive(deadline, signal);
+  await checkMainRead(dependencies.pool, owner, deadline, true);
   return withHostedReadingOwnerHome(
     dependencies,
     owner,
@@ -278,6 +285,10 @@ async function confirmHostedReadingOwnerCurrent(
     },
     signal,
   );
+  // Even an empty result exposes the owner's revision. Never hold the home
+  // connection across the private authority call, including on a one-slot pool.
+  await checkMainRead(dependencies.pool, owner, deadline, true);
+  hostedReadingRequestAlive(deadline, signal);
 }
 
 export function createHostedReadingReads(dependencies: HostedReadingDependencies) {
@@ -310,6 +321,7 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
       alive();
       const now = (dependencies.clock ?? systemClock)().getTime();
       const binding = hostedReadingListBinding(owner, route, limit, 'library.hosted_reading.list');
+      await checkMainRead(dependencies.pool, owner, deadline, true);
       const selected = await withHostedReadingOwnerHome(
         dependencies,
         owner,
