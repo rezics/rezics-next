@@ -57,6 +57,7 @@ test('walk process environment does not inherit check-host cgroup placement', ()
   });
   expect(env.KERNEL_CHECK_ON_REMOTE).toBeUndefined();
   expect(env.REZICS_WALK_STACK_SLOT).toBe('3');
+  expect(env.KERNEL_PRESENCE_REDIS_URL).toBe('redis://127.0.0.1:20036');
   expect(env.KERNEL_SEARCH_CONTAINER).toBe('rezics-walk-6a6ca25b-b24d-431b-bc8f-615cef277eda-3-search');
   expect(walkStackNames('6a6ca25b-b24d-431b-bc8f-615cef277eda', 3).database).toBe(
     'rezics-walk-6a6ca25b-b24d-431b-bc8f-615cef277eda-3-database',

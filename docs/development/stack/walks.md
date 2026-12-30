@@ -21,12 +21,13 @@ bun services/auth/scripts/dev-stack.ts walk -- <command...>
    at once, counted across worktrees in `/tmp/rezics-walk-stacks`. A further start waits in arrival
    order and prints its position, `walk <task> waiting (<held>/<limit> held, <n> ahead)`. It is never refused.
 2. Names the stack's containers and volumes `rezics-walk-<task>-<slot>-database` and
-   `rezics-walk-<task>-<slot>-search`, and gives it its slot's loopback ports: `20000 + 10 × slot` plus 0 for Web, 1
-   for the Auth pages, 2 for native Auth, 3 for Kernel, 4 for PostgreSQL and 5 for search. A stuck container from an
+   `rezics-walk-<task>-<slot>-search`. The disposable Redis container uses the suffix `-presence`.
+   The stack uses loopback ports at `20000 + 10 × slot` plus 0 for Web, 1
+   for the Auth pages, 2 for native Auth, 3 for Kernel, 4 for PostgreSQL, 5 for search and 6 for Redis. A stuck container from an
    earlier slot cannot occupy a later slot's names.
    Admission skips slots whose ports still have listeners, including containers surviving an interrupted launcher.
    Those listeners remain untouched; when all slots are occupied, the launch keeps its queue position.
-3. Runs `db up`, `search up` and `setup`, retires the previous seed journal for this fresh database, then starts native
+3. Runs `db up`, `presence:redis up`, `search up` and `setup`, retires the previous seed journal for this fresh database, then starts native
    Auth, Kernel, then the worker so the bundled release exists before discovery. Kernel verifies issuer-origin JWKS
    and fetches that exact public document from native Auth. Full-effect walks start Auth pages before Kernel so
    issuer-origin JWKS is available during seed; Web waits until the journey seeds. An admitted stack runs Kernel
@@ -54,7 +55,7 @@ bun services/auth/scripts/dev-stack.ts walk -- <command...>
    Readiness first checks that the port
    accepts TCP, then fetches with
    the remaining window so a short abort cannot strand a compile; a hard request budget
-   also bounds a listener that never writes. `db up` and `search up` retry once; a failed database bring-up first
+   also bounds a listener that never writes. `db up`, `presence:redis up` and `search up` retry once. A failed database bring-up first
    retires this task's containers. The walk `start` process stays up until SIGTERM or SIGINT and restarts a child that
    exits, so a native host registration timeout or worker database blip does not tear down the stack. Teardown SIGKILLs
    a stack process that ignores SIGTERM, then docker-kills and `docker rm -f -v` this task's containers with a bounded

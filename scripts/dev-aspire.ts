@@ -49,6 +49,7 @@ switch (process.argv[2]) {
     const config = await kernelEnvironment();
     const postgres = localDatabase(config.DATABASE_URL!);
     const search = new URL(config.OPENSEARCH_URL!);
+    const presence = new URL(config.KERNEL_PRESENCE_REDIS_URL!);
     const postgresAddress = `Host=${postgres.hostname};Port=${postgres.port || '5432'};Database=${postgres.pathname.slice(1)}`;
     const endpoints = {
       web: origins.web,
@@ -57,6 +58,7 @@ switch (process.argv[2]) {
       kernel: origins.kernel,
       postgres: `postgresql://${postgres.hostname}:${postgres.port || '5432'}${postgres.pathname}`,
       search: search.origin,
+      presence: `redis://${presence.host}`,
     };
     const env = {
       ...process.env,
@@ -75,6 +77,7 @@ switch (process.argv[2]) {
       ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: 'true',
       ASPIRE_TELEMETRY_OPTOUT: 'true',
       ConnectionStrings__postgresql: postgresAddress,
+      ConnectionStrings__presence: presence.host,
       REZICS_ASPIRE_BUN: process.execPath,
       REZICS_ASPIRE_ENDPOINTS: JSON.stringify(endpoints),
     };

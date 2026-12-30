@@ -8,6 +8,7 @@ const endpoints: {
   kernel: string;
   postgres: string;
   search: string;
+  presence: string;
 } = JSON.parse(process.env.REZICS_ASPIRE_ENDPOINTS ?? 'null');
 const bun = process.env.REZICS_ASPIRE_BUN;
 const frontendBindings = process.env.REZICS_ASPIRE_FRONTEND_BINDINGS;
@@ -48,6 +49,7 @@ async function application(name: string, role: string, origin: string, healthPat
 
 // Infrastructure already belongs to dev:infra. These entries only describe its existing endpoints.
 await builder.addConnectionString('postgresql').withConnectionProperty('Uri', endpoints.postgres);
+await builder.addConnectionString('presence').withConnectionProperty('Uri', endpoints.presence);
 await builder.addExternalService('opensearch', endpoints.search).withHttpHealthCheck({ path: '/_cluster/health' });
 
 const identity = await application('native-auth-and-kernel-worker', 'host', endpoints.native, '/_local/health');

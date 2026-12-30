@@ -41,10 +41,11 @@ tasks:
     cmds: ['bun scripts/dev-telemetry.ts stop']
 
   dev:infra:
-    desc: Start development PostgreSQL and OpenSearch and configure local content media
+    desc: Start PostgreSQL, Redis and OpenSearch and configure local content media
     run: once
     cmds:
       - bun run --cwd services/kernel db up
+      - bun run --cwd services/kernel presence:redis up
       - bun run --cwd services/kernel search up
       - bun services/auth/scripts/dev-stack.ts setup
 
@@ -56,6 +57,7 @@ tasks:
   dev:reset:
     desc: Reset local Kernel and Auth databases and local media, then regenerate setup (stop task dev first)
     cmds:
+      - bun run --cwd services/kernel presence:redis down
       - bun run --cwd services/kernel db reset
       - bun services/auth/scripts/dev-stack.ts reset
       - task: dev:infra
@@ -76,7 +78,7 @@ tasks:
     cmds: ['bun services/auth/scripts/dev-stack.ts pages {{.CLI_ARGS}}']
 
   dev:kernel:
-    desc: Start the Kernel API with development database and search
+    desc: Start the Kernel API with PostgreSQL, Redis and OpenSearch
     deps: [dev:infra]
     cmds: ['bun run --cwd services/kernel dev {{.CLI_ARGS}}']
 

@@ -38,6 +38,7 @@ const repository = resolve(import.meta.dir, '..');
 const stackRun = join(repository, 'scripts/stack-run.ts');
 const databaseScript = join(repository, 'services/kernel/scripts/database.ts');
 const searchScript = join(repository, 'services/kernel/scripts/search.ts');
+const presenceScript = join(repository, 'services/kernel/scripts/presence-redis.ts');
 
 // A fake ssh answers each kind of remote script by what it contains, so the tests see which host was chosen, what ran
 // there and what was released, without a network.
@@ -1030,7 +1031,7 @@ test('an empty or missing KERNEL_CHECK_REMOTE falls back to the shared hosts fil
 test('a worker cannot start a local stack container while a check host is reachable', async () => {
   const reachable = scenario({ a: { available: 30e9 } });
   const worker = { ...reachable.env, GOAL_TASK_ID: 'worker' };
-  for (const script of [databaseScript, searchScript]) {
+  for (const script of [databaseScript, searchScript, presenceScript]) {
     const child = Bun.spawn(['bun', script, 'up'], {
       cwd: root,
       env: worker,

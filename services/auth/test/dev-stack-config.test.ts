@@ -569,10 +569,12 @@ test('walk stacks start Kernel without a watcher and can omit Vite until mounted
   expect(deferred).toEqual([['bun', 'services/auth/scripts/dev-stack.ts', 'host']]);
   expect(walkSetupScripts({ REZICS_WALK_DEFER_FRONTENDS: '1' })).toEqual([
     ['services/kernel/scripts/database.ts', 'up'],
+    ['services/kernel/scripts/presence-redis.ts', 'up'],
     ['services/auth/scripts/dev-stack.ts', 'setup'],
   ]);
   expect(walkSetupScripts({})).toEqual([
     ['services/kernel/scripts/database.ts', 'up'],
+    ['services/kernel/scripts/presence-redis.ts', 'up'],
     ['services/kernel/scripts/search.ts', 'up'],
     ['services/auth/scripts/dev-stack.ts', 'setup'],
   ]);

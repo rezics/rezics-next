@@ -272,11 +272,12 @@ test('walk admission preserves an occupied slot and reuses it after its listener
     REZICS_STACK_SLOTS: '2',
     KERNEL_CHECK_REMOTE: join(directory, 'no-such-hosts.json'),
   };
-  const available = (index: number) =>
-    walkStackPortsAvailable({ web: 0, issuer: 0, native: 0, kernel: 0, database: 0, search: index === 1 ? port : 0 });
+  const ports = { web: 0, issuer: 0, native: 0, kernel: 0, database: 0, search: 0, presence: 0 };
+  const available = (index: number) => walkStackPortsAvailable({ ...ports, search: index === 1 ? port : 0 });
   const acquire = () =>
     acquireStackSlot('walk recovery', env, 1, undefined, 60_000, undefined, available, join(directory, 'tickets'));
   try {
+    expect(await walkStackPortsAvailable({ ...ports, presence: port })).toBe(false);
     const second = await acquire();
     try {
       expect(second.index).toBe(2);

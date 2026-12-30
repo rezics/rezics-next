@@ -792,6 +792,7 @@ export async function assemble(options?: {
     // Capture the same prepared SQL view before either SDK creates runtime schema objects.
     // This is ordinary Kernel configuration; Auth credentials never enter the worker channel.
     workEnvironment = { ...env, ...process.env, ...developmentKernelBindings() };
+    delete workEnvironment.KERNEL_PRESENCE_REDIS_URL;
     return phase('native-imports', () =>
       Promise.all([
         import('../src/index.ts'),
@@ -810,6 +811,7 @@ export async function assemble(options?: {
   const authUrl = options?.authDatabaseUrl ?? authDatabaseUrl(env);
   const kernelPool = new Pool({ connectionString: config.databaseUrl });
   const database = new Pool({ connectionString: authUrl });
+  let presence: import('../../kernel/src/presence/store.ts').PresenceStore | undefined;
   let stopAuth: (() => Promise<void>) | undefined;
   let startingWork: Promise<AuthBoundKernelWorker> | undefined;
   const workAbort = new AbortController();
@@ -833,6 +835,7 @@ export async function assemble(options?: {
         } finally {
           process.off('SIGINT', signal);
           process.off('SIGTERM', signal);
+          presence?.close();
           await kernelPool.end();
         }
       }
@@ -873,8 +876,13 @@ export async function assemble(options?: {
     const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
     const giveaways = bindGiveaways(kernelPool, config, env.NODE_ENV);
     const assetShop = bindAssetShop(kernelPool, config, env.NODE_ENV);
+    if (!registrationOnly && process.env.REZICS_WALK_DEFER_FRONTENDS === '1' && config.presenceRedisUrl) {
+      const { createLivePresenceStore } = await import('../../kernel/src/presence/runtime.ts');
+      presence = createLivePresenceStore(config.presenceRedisUrl, config.databaseUrl);
+    }
     const kernel = createKernel({
       pool: kernelPool,
+      ...(presence && { presence }),
       tokens: config.tokens,
       routeKey: config.routeKey,
       ...inference,
@@ -1404,6 +1412,8 @@ function loopbackServe(
     fetch: async (request, server) => {
       if (request.method === 'POST' && new URL(request.url).pathname === '/v1/inference/run')
         server.timeout(request, 40);
+      if (request.method === 'POST' && new URL(request.url).pathname === '/v1/presence/stream')
+        server.timeout(request, 25);
       if (new URL(request.url).hostname !== '127.0.0.1') return new Response('Loopback only', { status: 403 });
       return fetch(request);
     },
@@ -1503,6 +1513,7 @@ export function webLaunchEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv 
     CLOUDFLARE_CF_FETCH_ENABLED: 'false',
   };
   delete child.REZICS_TEST_RUNTIME;
+  delete child.KERNEL_PRESENCE_REDIS_URL;
   delete child[catalogueLocaleModules];
   delete child[catalogueWebOutputEnv];
   return child;
@@ -1766,6 +1777,7 @@ export function stackProcessCommands(env: Record<string, string | undefined> = p
 export function walkSetupScripts(env: Record<string, string | undefined> = process.env): string[][] {
   return [
     ['services/kernel/scripts/database.ts', 'up'],
+    ['services/kernel/scripts/presence-redis.ts', 'up'],
     ...(env.REZICS_WALK_DEFER_FRONTENDS === '1' ? [] : [['services/kernel/scripts/search.ts', 'up']]),
     ['services/auth/scripts/dev-stack.ts', 'setup'],
   ];
@@ -2022,7 +2034,7 @@ function dockerOutput(args: string[], timeoutMs?: number): string {
 /** Removes the task's containers and volumes that exist, so a partial start tears down completely. */
 function removeWalkStack(names: WalkNames, required = true): void {
   try {
-    for (const container of [names.database, names.search]) {
+    for (const container of [names.database, names.search, names.presence]) {
       if (!dockerOutput(['ps', '-aq', '--filter', `name=^${container}$`])) continue;
       try {
         dockerOutput(['kill', container], 15_000);
