@@ -137,6 +137,7 @@ import type { RelationDefinition } from '../../subject/relations';
 import type { Related, Subject, Summary } from '../../subject/read-contract';
 import { accountHref, canonicalRedirect, subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
 import { SubjectCoverCorrection, dataComponents, PageData, PublicationOverlayView, SubjectSources } from './data';
 import type { PageMessages } from './page-context';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
@@ -149,6 +150,7 @@ import { Exposure } from '../../kernel/exposure';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
 import { ChapterOverview, chapterFocus } from '../../books/reader/catalogue-contents';
+import { ChapterSubjectActions } from './chapter-subject-actions';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
 import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
 import {
@@ -1535,6 +1537,15 @@ export function SubjectPage({
   const CompositionRoot = readingOverview ? BookOverviewRoot : PageRoot;
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
   const detailTop = readingLayout && !!composition.header && placesType(composition.header.content, 'SubjectHeader');
+  const chapter =
+    overview &&
+    !framed &&
+    read?.subject.type === 'schema:Chapter' &&
+    !page.account &&
+    !read.account &&
+    read.subject.context === factsContext
+      ? read.subject
+      : undefined;
   const profileLead = detailTop && peopleFamily;
   const ProfileConnections = profileLead === 'person' && titleOnly === undefined ? RelationDiscovery : NativeDisclosure;
   const profileCredit =
@@ -1714,7 +1725,7 @@ export function SubjectPage({
   const reviewNode = Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
     (node) => node.type === 'ReviewList',
   )?.props.id;
-  const detailCommunity = detailTop && !readingOverview;
+  const detailCommunity = detailTop && !readingOverview && !chapter;
   const communityLinks = compactWatch
     ? [{ view: 'discussion' }]
     : (inlineViews || profileLead) && detailCommunity
@@ -1730,7 +1741,10 @@ export function SubjectPage({
       ? viewHref('details')
       : undefined;
   const leadTabs = overviewNavigation?.tabs.filter(
-    (tab) => !(profileLead && tab.view === 'details') && !communityLinks.some(({ view }) => view === tab.view),
+    (tab) =>
+      !(profileLead && tab.view === 'details') &&
+      !(chapter && tab.view === 'discussion') &&
+      !communityLinks.some(({ view }) => view === tab.view),
   );
   const chooseEdition =
     literarySubject &&
@@ -1817,9 +1831,8 @@ export function SubjectPage({
   const characterPreview = characterNode ? <dataComponents.Appearances {...characterNode.props} /> : null;
   // Use the admitted thread window, including its continuation and retry. A site can offer a
   // discussion destination without embedding that window in the overview.
-  const watchThreads =
-    compactWatch &&
-    (readingOverview || (detailTop && viewNavigation)) &&
+  const inlineThreads =
+    ((compactWatch && readingOverview) || ((compactWatch || chapter) && detailTop && viewNavigation)) &&
     placesType(selectedDocument.content, 'ThreadList') ? (
       <CompositionRender
         document={projectReadingDocument(
@@ -1835,7 +1848,7 @@ export function SubjectPage({
     ) : null;
   const watchDiscussion =
     compactWatch &&
-    (watchThreads ??
+    (inlineThreads ??
       (viewNavigation && (
         <ReadingCommunity
           {...viewNavigation}
@@ -2185,40 +2198,45 @@ export function SubjectPage({
         link={ContextLink}
       />
     ) : null;
-  const chapterOverview = overview &&
-    !framed &&
-    read &&
-    read.subject.type === 'schema:Chapter' &&
-    !page.account &&
-    !read.account &&
-    read.subject.context === factsContext && (
-      <ChapterOverview
-        title={subjectPageTitle(page, locale)}
-        preferencesPending={readerPreferencesPending}
-        subject={read.subject}
-        scope={{
-          id: read.subject.id,
-          context: read.subject.context,
-          realm,
-          locale,
-          spoiler: publicationReader.spoilerLevel,
-        }}
-        origin={visitReturn}
-        workReturn={finiteWorkRegionAddress ?? workReturn}
-        editor={(placement, allowUnqualified) => (
-          <HostedChapterEditor
-            placement={placement}
-            allowUnqualified={allowUnqualified}
-            id={read.subject.id}
-            type={read.subject.type}
-            label={subjectPageTitle(page, locale)}
-            context={read.subject.context}
-            realm={realm}
-            locale={locale}
-          />
-        )}
-      />
-    );
+  const chapterOverview = chapter && (
+    <ChapterOverview
+      title={subjectPageTitle(page, locale)}
+      preferencesPending={readerPreferencesPending}
+      subject={chapter}
+      actions={
+        <ChapterSubjectActions
+          id={chapter.id}
+          title={subjectPageTitle(page, locale)}
+          locale={locale as Locale}
+          discussion={
+            inlineThreads && page.community?.regions.discussion?.state === 'ready' ? undefined : viewHref('discussion')
+          }
+          returnTo={actions ? (currentHref ?? workAddress?.href) : undefined}
+        />
+      }
+      scope={{
+        id: chapter.id,
+        context: chapter.context,
+        realm,
+        locale,
+        spoiler: publicationReader.spoilerLevel,
+      }}
+      origin={visitReturn}
+      workReturn={finiteWorkRegionAddress ?? workReturn}
+      editor={(placement, allowUnqualified) => (
+        <HostedChapterEditor
+          placement={placement}
+          allowUnqualified={allowUnqualified}
+          id={chapter.id}
+          type={chapter.type}
+          label={subjectPageTitle(page, locale)}
+          context={chapter.context}
+          realm={realm}
+          locale={locale}
+        />
+      )}
+    />
+  );
   const assetReading =
     overview &&
     !framed &&
@@ -2264,7 +2282,7 @@ export function SubjectPage({
   const detailLead =
     detailTop && read && !bookTop
       ? {
-          family,
+          family: chapter ? 'chapter' : family,
           compactWatch,
           video: watch
             ? (caption: ReactNode, menu: ReactNode) => <VideoOverview {...watch} caption={caption} menu={menu} />
@@ -2306,6 +2324,7 @@ export function SubjectPage({
               placement="detail-lead"
               bookActions={bookActions}
               showFollow={!peopleFamily}
+              favoriteMode={chapter ? 'none' : undefined}
               extraEntries={
                 video
                   ? videoTools(video)
@@ -2366,7 +2385,7 @@ export function SubjectPage({
               )}
               {read.subject.type === gameReleaseType && <GameReleasePackages />}
               {benchmarkEntry}
-              {factLinks}
+              {!chapter && factLinks}
             </>
           ),
         }
@@ -2770,6 +2789,7 @@ export function SubjectPage({
         )}
       >
         {gameBody}
+        {chapter && detailTop && factLinks}
         {!gameBody && !bookParts && aboutArticle}
         {!header && gameBody && (
           <>
@@ -3468,6 +3488,7 @@ export function SubjectPage({
                       data-software-layout={software ? '' : undefined}
                       className={cn(
                         'flex w-full flex-col gap-8',
+                        chapter && 'mx-auto max-w-3xl gap-5',
                         watch && 'mx-auto max-w-[71rem] px-3 sm:px-6 sm:pt-5',
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
@@ -3499,13 +3520,20 @@ export function SubjectPage({
                           <CollectionVisitLink href={collectionVisit} locale={locale} />
                         </div>
                       ) : null}
-                      {gameOverview ? (
+                      {gameOverview || (chapter && inlineThreads) ? (
                         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
                           <SubjectCommunityContext.Provider
                             value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
                           >
                             <SubjectCommunityVerificationContext.Provider value={verification}>
-                              {gameOverview}
+                              {gameOverview || (
+                                <>
+                                  {overviewHeader}
+                                  <section data-slot="chapter-comments" className="min-w-0 border-t pt-4">
+                                    {inlineThreads}
+                                  </section>
+                                </>
+                              )}
                             </SubjectCommunityVerificationContext.Provider>
                           </SubjectCommunityContext.Provider>
                         </SubjectCommunityRefreshContext.Provider>

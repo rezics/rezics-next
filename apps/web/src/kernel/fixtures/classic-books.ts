@@ -170,6 +170,11 @@ for (const book of classicBooks) {
 }
 
 const redChamber = classicBook('dream-of-the-red-chamber');
+const hostedPositions = new Map<string, number>();
+export function redChamberHostedPosition(id: string) {
+  return hostedPositions.get(id);
+}
+
 export function redChamberChapterId(position: number) {
   return classicFixtureId(redChamber.id, 600 + position - 1);
 }
@@ -179,6 +184,8 @@ for (const [index, [chapterLabel, page]] of redChamberContents.chapters.entries(
   const position = index + 1;
   const source = new URL(encodeURIComponent(page!), redChamberContents.source).href;
   const id = redChamberChapterId(position);
+  // Keep a print-only record beside a same-titled online chapter with no approved match.
+  if (position !== 120) hostedPositions.set(id, position);
   node(
     id,
     'schema:Chapter',

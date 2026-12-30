@@ -40,6 +40,8 @@ import { offlineChapterHref } from './offline-visit';
 import { offlineBookHref } from './offline-source';
 import { ChapterQuote } from './chapter-quote';
 import { ChapterActions } from './reading-actions';
+import { hostedChapterNumber } from './chapter-number';
+import { subjectHref } from '../../subject/subject-href';
 import { OtherPublications } from './other-publications';
 import { CurrentChapterAction } from './current-chapter';
 import { HostedBookDiscussion } from './discussion';
@@ -973,12 +975,24 @@ export function HostedBookVisitView({
         <span className={returnToOpening ? exitLabel : undefined}>{m.arc_reader_book_opening({}, options)}</span>
       </a>
     ) : null;
+  // The return arrow may lead to a chapter, a Library list or the chooser. The title always names the book.
+  const fromRecord = workReturn?.endsWith(chapterRecordFragment);
+  const bookOrigin =
+    workReturn && fromRecord
+      ? bookWorkReturn(new URL(workReturn, 'https://rezics.invalid').searchParams.get('via'))
+      : workReturn;
+  const bookSubject = subjectId ?? (bookOrigin ? /^\/[^/]+\/subjects\/([^/?#]+)/.exec(bookOrigin)?.[1] : undefined);
+  const bookHref = bookSubject
+    ? subjectHref({ id: bookSubject, label: visit.admission.publicationTitle }, locale).href
+    : undefined;
   const publicationLinks = (leave: (href: string) => void) => (
     <div
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
       data-book-reader-tools
     >
-      {savedExit && workHref ? (
+      {savedExit &&
+      workHref &&
+      (visit.address.kind !== 'chapter' || !bookHref || (workReturn && workReturn !== bookHref)) ? (
         <a className={action} href={workHref}>
           <BookOpen aria-hidden className="size-4" />
           {workExitLabel}
@@ -1038,6 +1052,29 @@ export function HostedBookVisitView({
           ) : null)
         }
         address={visit.address}
+        {...(bookHref || fromRecord
+          ? {
+              destinations: {
+                bookHref,
+                navigate,
+                chapter: async (page: BookChapterPage, signal: AbortSignal) => {
+                  const { resolveReaderChapter } = await import('./native-chapter-record');
+                  signal.throwIfAborted();
+                  return resolveReaderChapter({
+                    data: {
+                      address: page.address,
+                      subjectId: subjectId ?? null,
+                      chapter: hostedChapterNumber(page) ?? null,
+                      workReturn: workReturn ?? null,
+                      locale,
+                      viewer,
+                    },
+                    signal,
+                  });
+                },
+              },
+            }
+          : {})}
         publicationLinks={publicationLinks}
         publicationActions={publicationActions}
         otherPublications={

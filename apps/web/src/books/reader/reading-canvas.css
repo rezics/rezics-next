@@ -33,6 +33,7 @@ html:has([data-slot='chapter-window']) {
 }
 [data-slot='chapter-window'] > section > header h1,
 [data-slot='chapter-window'] > section > header h2 {
+  min-block-size: 44px;
   font-size: clamp(1.65rem, 3.1vw, 2.25rem);
   letter-spacing: 0.025em;
 }
@@ -124,6 +125,80 @@ html:has([data-slot='chapter-window']) {
   overflow: hidden;
   clip-path: inset(50%);
 }
+[data-slot='chapter-title'] {
+  overflow: clip;
+  position: relative;
+  white-space: nowrap;
+}
+[data-slot='chapter-title'][data-fit]:not([data-fit='both']) [data-title-book] {
+  visibility: hidden;
+  position: absolute;
+  inline-size: max-content;
+}
+.reading-title-control {
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+.reading-title-control:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 38%, transparent);
+  text-underline-offset: 0.25em;
+}
+.reading-title-control:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+[data-slot='chapter-title'] .reading-title-control {
+  display: grid;
+  align-items: center;
+  min-inline-size: min(100%, 44px);
+  min-block-size: 44px;
+  padding-inline: 6px;
+  max-inline-size: 100%;
+  position: relative;
+}
+[data-slot='chapter-title'] bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-slot='chapter-window'] h1 .reading-title-control {
+  position: relative;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.reading-title-busy {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+  display: grid;
+  place-items: center;
+}
+.reading-title-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline-start: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+[data-reading-bar] > .reading-title-notice {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0.5rem;
+  max-inline-size: min(24rem, 100% - 1rem);
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+}
 [data-slot='chapter-footer'] {
   position: fixed;
   inset-inline: 0;
@@ -180,6 +255,7 @@ html:has([data-slot='chapter-window']) {
 [data-slot='hosted-book-reader'][data-mobile-tools='hidden']:not(
     :has(
       [data-reading-bar] :is(details[open], :focus),
+      [data-reading-bar] > .reading-title-notice,
       [data-slot='chapter-footer'] :focus,
       [data-reading-pending='true'],
       [data-slot='passage-return']

@@ -25,6 +25,12 @@
     display: none;
   }
 
+  & > [data-slot='reading-destinations'] {
+    margin-block-end: 0.25rem;
+    border-block-end: 1px solid var(--border);
+    padding-block-end: 0.25rem;
+  }
+
   & > :is([data-slot='reading-links'], [data-slot='reading-actions']) {
     margin-block-start: 0.25rem;
     border-block-start: 1px solid var(--border);

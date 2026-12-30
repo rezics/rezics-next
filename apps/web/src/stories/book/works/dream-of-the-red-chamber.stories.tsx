@@ -1,4 +1,5 @@
 import { ReadingLayoutContext, type ReadingLayout } from '../../../books/reader/reading-layout';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { openReaderPanel } from '../../support/reader-panel';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -29,6 +30,7 @@ const meta = {
   id: 'book-works-dream-of-the-red-chamber',
   parameters: {
     layout: 'fullscreen',
+    admitted: [...defaultStoryAdmissions, ...reviewActions],
     reportPreview: true,
     docs: {
       description: {
@@ -86,7 +88,8 @@ export const ReadingTools: Story = {
   name: 'Reader · Tools',
   render: readSample(2, { mode: 'scroll' }),
   play: async ({ canvasElement }) => {
-    await openReaderPanel(canvasElement, 'chapter-tools');
+    const tools = await openReaderPanel(canvasElement, 'chapter-tools');
+    await expect(within(tools).getByRole('button', { name: m.book_reader_chapter_comments() })).toBeVisible();
   },
 };
 export const ReadingBookmarks: Story = {
@@ -715,6 +718,15 @@ export const Contents: Story = {
   },
 };
 
+export const ChapterDetails: Story = {
+  name: 'Reader · Chapter details and favorites',
+  render: () => <ClassicBookStory chapter={2} />,
+};
+export const ChapterComments: Story = {
+  name: 'Reader · Chapter comments',
+  render: () => <ClassicBookStory chapter={2} view="discussion" />,
+};
+
 export const LinkedChapter: Story = {
   name: 'Guest · chapter record with online text',
   render: () => <ClassicBookStory member={false} chapter={1} />,
@@ -729,7 +741,7 @@ export const LinkedChapter: Story = {
 
 export const PrintChapter: Story = {
   name: 'Discuss and quote a print chapter',
-  render: () => <ClassicBookStory chapter={2} accountId={catalogueContributor} />,
+  render: () => <ClassicBookStory chapter={120} accountId={catalogueContributor} />,
   play: async (context) => {
     const page = within(context.canvasElement);
     await expect(await page.findByText(m.book_catalogue_unlinked())).toBeVisible();
@@ -753,7 +765,8 @@ export const ExpandContents: Story = {
     await userEvent.click(outline.getByRole('button', { name: m.disclosure_show_less() }));
     await expect(outline.getAllByRole('link')).toHaveLength(8);
     await userEvent.click(outline.getAllByRole('link')[1]!);
-    await expect(await canvas.findByText(m.book_catalogue_unlinked())).toBeVisible();
+    const second = await canvas.findByRole('link', { name: (label) => label.startsWith(m.book_catalogue_read()) });
+    await expect(second).toHaveAttribute('href', expect.stringContaining(catalogueStressId(220202)));
     await userEvent.click(await canvas.findByText(m.book_catalogue_previous()));
     const read = await canvas.findByRole('link', { name: (label) => label.startsWith(m.book_catalogue_read()) });
     await expect(read).toHaveAttribute('href', expect.stringContaining('bodySha256='));

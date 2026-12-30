@@ -26,7 +26,16 @@ available. A saved link with only a Subject ID leads to that work's overview, wh
 access. For a guest coming from the [public opening](contents.md#book-opening) in this tab, the arrow
 returns to **Book opening** on the same release when no other origin applies. Other visits return to Books.
 
-The top bar has a return link, a plain title and controls for **Bookmarks**, **Aa** and **Tools**.
+The top bar has a return link, book and chapter titles and controls for **Bookmarks**, **Aa** and **Tools**.
+The book title opens its Subject overview independently of the return link. The chapter title and the
+current chapter heading open its Chapter overview. **View chapter comments** in **Tools** opens the
+same Chapter’s discussion. When both titles cannot fit, move book details to **Tools** first. Keep a
+shortened chapter title clickable and include chapter details in the menu if that title also overflows.
+
+[Resolve the Chapter](chapter-record.ts) only on activation. Validate the exact released text and the
+accepted reading against the live placement, keeping that placement for the return to Contents.
+Printed numbers help seek candidates. Titles and numbers alone never establish a match. If the text
+has no verified Chapter, explain this in place and keep the current passage open.
 In both reading modes the only **Contents** button sits by the chapter slider. The other footer
 controls step between chapters in scrolling mode and turn pages in paged mode.
 

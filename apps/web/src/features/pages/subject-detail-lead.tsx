@@ -23,6 +23,32 @@ export function SubjectDetailLead({
 }) {
   const book = family === 'book';
   const actionLayout = 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden';
+  if (family === 'chapter')
+    return (
+      <article
+        id="subject-identity"
+        data-slot="subject-header"
+        data-subject-family={family}
+        data-detail-lead=""
+        aria-labelledby="subject-heading"
+        className="grid min-w-0 gap-2"
+      >
+        <header className="flex min-w-0 items-start gap-3">
+          {cover && <div className="w-16 shrink-0 sm:w-20">{cover}</div>}
+          <div data-slot="subject-identity" className="grid min-w-0 flex-1 gap-1">
+            {identity}
+          </div>
+          {menu}
+        </header>
+        {inspection}
+        <div data-slot="subject-description" className="min-w-0 space-y-2 empty:hidden">
+          {children}
+        </div>
+        <div data-slot="subject-primary-actions" className={actionLayout}>
+          {actions}
+        </div>
+      </article>
+    );
   if (!cover)
     return (
       <header
