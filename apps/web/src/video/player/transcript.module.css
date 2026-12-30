@@ -3,6 +3,10 @@
   --hover: rgb(255 255 255 / 8%);
   --active: rgb(255 255 255 / 12%);
   --unit: 36px;
+  --ink: white;
+  --popup: #303030;
+  --time: #ff8689;
+  --focus: rgb(255 255 255 / 65%);
   position: relative;
   display: flex;
   flex: 1 1 0;
@@ -10,11 +14,50 @@
   min-height: 0;
   min-width: 0;
   isolation: isolate;
-  color: #fff;
+  color: var(--ink);
   color-scheme: dark;
   font-size: 14px;
   line-height: 1.4;
   container: transcript / size;
+}
+
+.transcript[data-page] {
+  --ink: var(--foreground);
+  --dim: var(--muted-foreground);
+  --active: color-mix(in oklab, var(--destination) 11%, var(--background));
+  --time: var(--destination);
+  --popup: var(--popover);
+  --hover: var(--muted);
+  --focus: var(--ring);
+  color-scheme: inherit;
+}
+.transcript[data-page] .menu {
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px #0002;
+}
+.transcript[data-page] .line bdi {
+  max-width: 85ch;
+}
+.toolbar {
+  flex: none;
+}
+@container transcript (min-width: 36rem) {
+  .transcript[data-page] .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 12px;
+  }
+  .transcript[data-page] .search {
+    margin: 0;
+    flex: 1;
+  }
+  .transcript[data-page] .tools {
+    margin: 0;
+    max-width: 48%;
+    gap: 6px;
+  }
 }
 
 .transcript svg {
@@ -32,7 +75,7 @@
   cursor: default;
 }
 .transcript button:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 .search,
@@ -52,7 +95,7 @@
   background-color: var(--hover);
 }
 .search:focus-within {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 65%);
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 .search input {
   flex: 1;
@@ -60,7 +103,7 @@
   width: 0;
   background: none;
   border: 0;
-  color: white;
+  color: var(--ink);
   font: inherit;
   outline: none;
   appearance: none;
@@ -95,7 +138,7 @@
   width: var(--unit);
 }
 .icon[aria-pressed='true'] {
-  color: white;
+  color: var(--ink);
   background: var(--active);
 }
 .language,
@@ -105,7 +148,7 @@
   padding-inline: 10px;
   margin-inline-end: auto;
   gap: 6px;
-  color: white;
+  color: var(--ink);
 }
 .language bdi,
 .single {
@@ -131,7 +174,7 @@
   overscroll-behavior: contain;
   padding: 4px;
   border-radius: 12px;
-  background: #303030;
+  background: var(--popup);
   box-shadow: 0 6px 24px #0006;
   outline: none;
 }
@@ -143,7 +186,7 @@
   padding: 8px 12px;
   min-height: var(--unit);
   border-radius: 8px;
-  color: white;
+  color: var(--ink);
   cursor: pointer;
   overflow-wrap: anywhere;
   font-weight: 500;
@@ -164,7 +207,7 @@
   overscroll-behavior: contain;
   overflow-anchor: none;
   scrollbar-width: thin;
-  scrollbar-color: #ffffff4a transparent;
+  scrollbar-color: color-mix(in srgb, var(--ink) 29%, transparent) transparent;
 }
 .lines::before,
 .lines::after {
@@ -184,7 +227,7 @@
   width: 100%;
   min-height: var(--unit);
   padding: 9px 10px;
-  color: white;
+  color: var(--ink);
   font-weight: 450;
   line-height: 1.5;
   text-align: start;
@@ -211,7 +254,7 @@
   background-color: var(--active);
 }
 .line[aria-current] time {
-  color: #ff8689;
+  color: var(--time);
 }
 .status {
   display: grid;
@@ -227,7 +270,7 @@
 .status button {
   min-height: var(--unit);
   padding-inline: 14px;
-  color: white;
+  color: var(--ink);
   background: var(--hover);
   border-radius: 18px;
 }
@@ -249,7 +292,7 @@
 @media (hover: hover) {
   .transcript button:not(:disabled):hover {
     background: var(--hover);
-    color: white;
+    color: var(--ink);
   }
 }
 @media (pointer: coarse) {

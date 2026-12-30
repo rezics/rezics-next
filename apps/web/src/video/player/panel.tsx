@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { usePlayer } from '@videojs/react/video';
 import { ChevronLeft, X } from 'lucide-react';
-import { useEffect, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import styles from './player.module.css';
 
@@ -16,14 +16,20 @@ type Props = {
   onBack?: (() => void) | undefined;
 };
 
-function phoneLayout() {
-  return matchMedia('(max-width: 767px) and ((orientation: portrait) or (height > 560px))');
-}
-
-function subscribeLayout(update: () => void) {
-  const layout = phoneLayout();
-  layout.addEventListener('change', update);
-  return () => layout.removeEventListener('change', update);
+export function usePlayerLayout(query: string) {
+  const subscribe = useCallback(
+    (update: () => void) => {
+      const layout = matchMedia(query);
+      layout.addEventListener('change', update);
+      return () => layout.removeEventListener('change', update);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => matchMedia(query).matches,
+    () => false,
+  );
 }
 
 /** Leave the controls usable while the menu is open. The same trigger opens and closes it. */
@@ -31,11 +37,7 @@ export function PlayerPanel({ host, trigger, open, onOpen, onClose, title, child
   const lock = usePlayer((state) => state.requestControlsLock);
   const fullscreen = usePlayer((state) => state.isFullscreen);
   const sheet =
-    useSyncExternalStore(
-      subscribeLayout,
-      () => phoneLayout().matches,
-      () => false,
-    ) &&
+    usePlayerLayout('(max-width: 767px) and ((orientation: portrait) or (height > 560px))') &&
     !fullscreen &&
     !host.ownerDocument.fullscreenElement &&
     !host.hasAttribute('data-browser-fullscreen');

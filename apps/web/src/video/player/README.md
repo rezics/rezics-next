@@ -28,11 +28,15 @@ a manual popover in the document’s top layer and keeps the page’s place when
 F asks Video.js for platform fullscreen. On return, keep the previous view. Exercise W → F → F → Escape
 in a standalone canvas, since the browser view ends at an iframe boundary.
 
-[Chapters and Transcript](watch-panel.tsx) share a side panel with the [screenshot gallery](capture.tsx).
-On phones the panel sits below the picture in portrait and alongside it in landscape. Keep settings
-reachable and respect the reduced motion preference. The reading panel and controls stay in the fullscreen
-container. Compare the [YouTube chapter interaction](https://support.google.com/youtube/answer/12825599)
-and [Frametica’s viewing tools](https://github.com/rezics/frametica) when reviewing these placements.
+The chapter name opens the [side panel](watch-panel.tsx). On phones the panel sits below the picture
+in portrait and alongside it in landscape. Open saved screenshots from the capture preview or settings.
+Use settings for capture on touch and for the fullscreen transcript. Keep all three views reachable
+inside the fullscreen container. Compare [YouTube chapters](https://support.google.com/youtube/answer/12825599)
+and [Frametica](https://github.com/rezics/frametica) when reviewing these placements.
+
+On a Video work, **More** expands the [description](../description.tsx). The transcript prompt
+belongs inside that expanded description. **Show transcript** opens the reader below it and can
+prepare the selected stream paused. Switching sources releases the previous reader.
 
 - Only a full cut with an admitted track offers a [transcript](transcript.tsx).
   [Cue reading](transcript-cues.ts) reuses loaded cues or loads a disabled track separately, preserving
@@ -42,6 +46,22 @@ and [Frametica’s viewing tools](https://github.com/rezics/frametica) when revi
   browser restrictions and leave provider iframes alone. The current source owns at most 20 PNGs
   or 64 MiB in memory. Remove individual frames to make room. Load ZIP support on demand.
   Check repeated captures, timestamp seeking and the blocked-frame message.
+
+## Leaving the picture
+
+The [application session](../session.tsx) owns a single hosted player for a full Video work.
+An [outlet](../watch-player.tsx) moves the same surface between the page and a [miniplayer](mini.tsx)
+on scroll or site navigation. Only the active work can publish tracks to its own description.
+On return, resolve the current source before binding the surface. Keep the checked handle in memory.
+Ending the visit, changing identity, expiry or a replacement retires it. A gallery, excerpt, local
+file, review or provider never starts this session.
+
+[Picture preferences](../pip.ts) independently control automatic docking and the browser Media Session
+action. Leave manual entry available through the desktop context menu and native picture in picture
+in settings. The browser decides whether a tab switch qualifies. Allow the action to arrive before
+pausing hidden media. Exercise the [automatic transition](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback)
+in a top-level HTTPS tab with audible media and site permission. Verify the paused and disabled cases
+and return to the same page or miniplayer. The Storybook manager embeds its canvas in an iframe.
 
 ## Timed comments
 

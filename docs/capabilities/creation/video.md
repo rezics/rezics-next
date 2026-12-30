@@ -56,12 +56,20 @@ Select the active tool again to close it. T widens the picture under the header 
 W fills the browser window. F toggles device fullscreen. Returning from fullscreen keeps the same cut
 and playback position.
 
-Open **Chapters** or **Transcript** to read beside the picture, or below it on a phone in portrait.
-When a subtitle track is available, search the transcript, select a line to seek or switch languages
-without changing captions. Scroll to read ahead, then jump back to the current line to follow playback.
-Copy the transcript or download TXT, SRT or VTT.
+On a Video work, expand the description with **More**. When the selected cut has subtitles,
+**Show transcript** opens a reader below the description. You can start reading before playback.
+Search, select a line to seek or switch languages without changing captions. Scroll to read ahead,
+then jump back to the current line. Copy the transcript or download TXT, SRT or VTT.
+In fullscreen, open the transcript from settings.
 
-Select **Take screenshot** for a PNG of the current frame where the browser permits it. Open **Screenshots**
+Scroll past a playing hosted Video work or browse another page to keep watching in the miniplayer.
+Drag it to another corner, resize it or select the picture to return. Closing it stops playback.
+On desktop, right-click the picture to open the miniplayer yourself. **Playback settings** offers
+system picture in picture on supported devices. In **Playback preferences**, choose separately
+whether to shrink the video on the site or let the browser open a window when switching tabs.
+The latter depends on browser support and permission.
+
+Select **Take screenshot** (in settings on phones) for a PNG of the current frame where the browser permits it. Open **Screenshots**
 to revisit the moment, save individual images or download several as a ZIP. Save before changing
 source or closing the player. The gallery lives only in this playback session.
 

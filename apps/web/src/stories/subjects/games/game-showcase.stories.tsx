@@ -829,6 +829,24 @@ export const VideoWork: Story = {
     await expect(await canvas.findByRole('button', { name: m.video_player_play() })).toBeVisible();
   },
 };
+export const VideoTranscript: Story = {
+  name: 'Video transcript in the expanded description',
+  args: { entry: 'trailer' },
+  async play({ canvas, canvasElement }) {
+    await canvas.findByRole('button', { name: m.video_player_play() });
+    const description = within(canvasElement.querySelector<HTMLElement>('[data-slot="video-description"]')!);
+    const show = { name: m.video_transcript_show() };
+    await expect(canvas.queryByRole('button', show)).toBeNull();
+    await userEvent.click(description.getByRole('button', { name: m.disclosure_more() }));
+    const prompt = await description.findByRole('button', show);
+    await expect(prompt).toBeVisible();
+    // Expanding the description alone must not open a reader or start a player.
+    await expect(
+      canvasElement.querySelector('[data-slot="video-transcript-reader"], [data-slot="watch-slot"]'),
+    ).toBeNull();
+    prompt.scrollIntoView({ block: 'center' });
+  },
+};
 export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
 export const IndependentArtwork: Story = {
   name: 'Independent illustration and its component model',

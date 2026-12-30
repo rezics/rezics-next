@@ -1,7 +1,7 @@
 import { Tabs } from '@base-ui/react/tabs';
 import type { VideoPlayback } from '@rezics/definitions/video';
 import { chaptersTrack, useActiveTextCues } from '@videojs/react';
-import { ChevronRight, GalleryHorizontalEnd, ListVideo, NotepadText, X } from 'lucide-react';
+import { ChevronRight, GalleryHorizontalEnd, ListVideo, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { videoTime } from '../links';
@@ -74,10 +74,26 @@ export function useWatchPanel(
   playback: VideoPlayback | undefined,
   locale: string,
   captures: { count: number; gallery: ReactNode },
+  browser: boolean,
 ) {
   const id = useId();
   const [tab, setTab] = useState<Section>();
-  const [open, setOpen] = useState(false);
+  const [native, setNative] = useState(false);
+  useEffect(() => {
+    if (!host) return;
+    const doc = host.ownerDocument;
+    const sync = () => setNative(doc.fullscreenElement === host);
+    sync();
+    doc.addEventListener('fullscreenchange', sync);
+    return () => doc.removeEventListener('fullscreenchange', sync);
+  }, [host]);
+  const fullscreen = browser || native;
+  const transcript = fullscreen && !!playback?.subtitles.length;
+  const [shown, setOpen] = useState(false);
+  const open = shown && !!video && (tab !== 'transcript' || transcript);
+  useEffect(() => {
+    if (!open && shown) setOpen(false);
+  }, [open, shown]);
   const opener = useRef<HTMLButtonElement>(null);
   const pane = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -99,7 +115,7 @@ export function useWatchPanel(
   };
   const available = {
     chapters: !!playback?.chapters?.length,
-    transcript: !!playback?.subtitles.length,
+    transcript,
     screenshots: captures.count > 0 || (open && tab === 'screenshots'),
   };
   const close = () => {
@@ -107,44 +123,35 @@ export function useWatchPanel(
     const target = opener.current?.isConnected && opener.current.getClientRects().length ? opener.current : host;
     target?.focus({ preventScroll: true });
   };
-  const button = (section: Section) => {
-    if (!available[section]) return null;
-    const isChapter = section === 'chapters';
-    const Icon = isChapter ? ListVideo : section === 'transcript' ? NotepadText : GalleryHorizontalEnd;
-    const pressed = open && tab === section;
-    return (
-      <button
-        type="button"
-        data-watch-button={section}
-        className={isChapter ? styles.chapterButton : styles.button}
-        aria-label={labels[section]}
-        aria-controls={id}
-        aria-expanded={pressed}
-        onClick={(event) => {
-          if (pressed) return close();
-          opener.current = event.currentTarget;
-          setTab(section);
-          setOpen(true);
-          if (host && host.clientWidth < 680 && !host.matches(':fullscreen,[data-browser-fullscreen]'))
-            host.scrollIntoView({ block: 'start' });
-          if (event.detail === 0)
-            requestAnimationFrame(() =>
-              host
-                ?.querySelector<HTMLElement>('[data-watch-panel] [aria-selected="true"]')
-                ?.focus({ preventScroll: true }),
-            );
-        }}
-      >
-        <Icon />
-        {isChapter && (
-          <>
-            <ChapterTitle fallback={labels.chapters} />
-            <ChevronRight className={styles.arrow} />
-          </>
-        )}
-      </button>
-    );
+  const show = (section: Section, trigger?: HTMLButtonElement | null, focus = true) => {
+    opener.current = trigger ?? host?.querySelector<HTMLButtonElement>('[data-settings-button]') ?? null;
+    setTab(section);
+    setOpen(true);
+    if (host && host.clientWidth < 680 && !host.matches(':fullscreen,[data-browser-fullscreen]'))
+      host.scrollIntoView({ block: 'start' });
+    if (focus)
+      requestAnimationFrame(() =>
+        pane.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }),
+      );
   };
+  const chapters = available.chapters && (
+    <button
+      type="button"
+      data-watch-button="chapters"
+      className={styles.chapterButton}
+      aria-label={labels.chapters}
+      aria-controls={id}
+      aria-expanded={open && tab === 'chapters'}
+      onClick={(event) => {
+        if (open && tab === 'chapters') close();
+        else show('chapters', event.currentTarget, event.detail === 0);
+      }}
+    >
+      <ListVideo />
+      <ChapterTitle fallback={labels.chapters} />
+      <ChevronRight className={styles.arrow} />
+    </button>
+  );
   const rail = video && (
     <aside
       ref={pane}
@@ -164,7 +171,7 @@ export function useWatchPanel(
         event.stopPropagation();
       }}
     >
-      {tab && (
+      {tab && available[tab] && (
         <Tabs.Root
           className={css.inner}
           value={tab}
@@ -178,7 +185,7 @@ export function useWatchPanel(
                 (section) =>
                   available[section] && (
                     <Tabs.Tab key={section} value={section} className={css.tab} aria-label={labels[section]}>
-                      {section === 'screenshots' && (available.chapters || available.transcript) ? (
+                      {section === 'screenshots' && available.chapters && available.transcript ? (
                         <GalleryHorizontalEnd size={20} aria-hidden />
                       ) : (
                         labels[section]
@@ -215,5 +222,14 @@ export function useWatchPanel(
       )}
     </aside>
   );
-  return { open, close, button, rail };
+  return {
+    open,
+    fullscreen,
+    close,
+    chapters,
+    rail,
+    transcript: transcript ? () => show('transcript') : undefined,
+    screenshots: () => show('screenshots'),
+    openPreview: () => show('screenshots', host?.querySelector<HTMLButtonElement>('[data-capture-button]')),
+  };
 }

@@ -4801,6 +4801,8 @@
         "apps/web/src/video/passage-fields.tsx",
         "apps/web/src/video/view.tsx",
         "apps/web/src/video/watch-layout.tsx",
+        "apps/web/src/video/description.tsx",
+        "apps/web/src/video/session.tsx",
         "apps/web/src/video/summary.tsx",
         "apps/web/src/video/post-appearances.tsx",
         "apps/web/src/video/document-editor.tsx",

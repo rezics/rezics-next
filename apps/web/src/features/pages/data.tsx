@@ -11,6 +11,7 @@ import { detailFieldLabel, SubjectEncyclopedia } from './subject-encyclopedia';
 import { AssetDetailLayout } from './asset-detail';
 import { SubjectDetailLead } from './subject-detail-lead';
 import { DescriptionPassage } from './subject-passage';
+import { VideoDescription } from '../../video/description';
 import { FollowTargetControl } from '../../library/follow-target-control';
 import { BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
@@ -678,13 +679,13 @@ function subjectHeader(
     );
     if (detail.video)
       return (
-        <div id="subject-identity" data-slot="subject-header" data-detail-lead="" className="grid min-w-0 gap-5">
+        <div id="subject-identity" data-slot="subject-header" data-detail-lead="" className="grid min-w-0 gap-3">
           {detail.video(
             <div data-slot="subject-identity" className="grid min-w-0 gap-1.5">
               {heading}
               {designation}
               {credit}
-              {facts.length > 0 && (
+              {description.text?.trim() && facts.length > 0 && (
                 <div className="text-sm text-muted-foreground">
                   <MetaLine items={facts} />
                 </div>
@@ -692,10 +693,16 @@ function subjectHeader(
             </div>,
             detail.menu,
           )}
+          <VideoDescription
+            key={subject.id}
+            text={description.text}
+            language={description.lang ?? undefined}
+            locale={options.locale}
+            metadata={facts.length > 0 ? <MetaLine items={facts} /> : undefined}
+          />
           <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
             <div data-slot="subject-description" className="min-w-0 space-y-3">
               {rating}
-              {introduction}
               {detail.summary}
               {detail.tags}
               {detail.workPublication}

@@ -1,0 +1,143 @@
+.card {
+  --surface: color-mix(in srgb, var(--foreground) 5.5%, var(--background));
+  min-width: 0;
+  container: description / inline-size;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow: clip;
+  background: var(--surface);
+}
+
+.content {
+  position: relative;
+  min-width: 0;
+}
+
+.card:not([data-compact]) .content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.card[data-clipped] .content {
+  max-height: 3lh;
+  overflow: clip;
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@container description (max-width: 32rem) {
+  .card[data-compact] .text {
+    white-space: normal;
+  }
+}
+
+.toggle {
+  position: relative;
+  display: block;
+  order: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  scroll-margin-block: 5rem;
+  font-weight: 600;
+  margin-top: 12px;
+  min-height: 24px;
+  border-radius: 4px;
+}
+.card[data-compact] .toggle {
+  display: inline;
+  margin-top: 0;
+  margin-inline-start: 0.1em;
+  min-height: 0;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+}
+.card[data-compact] .toggle::after {
+  inset-block: -12px;
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
+}
+.toggle:hover {
+  text-decoration: underline;
+}
+.card[data-clipped] .toggle {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  padding-inline-start: 20px;
+  background: linear-gradient(to right, transparent, var(--surface) 18px);
+}
+.card[data-clipped] .toggle::after {
+  inset-block: -24px 0;
+}
+.card[data-clipped] .toggle::before {
+  content: '… ';
+}
+.prompt {
+  margin-block-start: 20px;
+}
+
+.prompt h2,
+.title h2 {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.prompt p {
+  margin-block: 4px 12px;
+  color: var(--muted-foreground);
+}
+
+.prompt button {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  min-height: 40px;
+  scroll-margin-block: 5rem;
+}
+.reader {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: clamp(18rem, 48dvh, 30rem);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  scroll-margin-block: calc(var(--video-top, 4rem) + 0.75rem) calc(var(--bottom-nav-height, 0px) + 1rem);
+  outline: none;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 0 16px;
+}
+
+.status {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  overflow: auto;
+  padding: 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 40rem) {
+  .reader {
+    height: clamp(19rem, 57dvh, 32rem);
+  }
+}

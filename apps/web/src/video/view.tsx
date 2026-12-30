@@ -26,10 +26,12 @@ import {
   VideoReaderContext,
   type ViewProps,
 } from './sources';
+import { usePlayback, useTranscriptSource, WatchSlot } from './session';
 import { SourcePicker } from './source-picker';
 import { videoPoster, type PlaybackFault } from './engine';
 
 const Stream = lazy(async () => ({ default: (await import('./stream')).Stream }));
+const Moments = lazy(async () => ({ default: (await import('./stream')).Moments }));
 const LocalVideo = lazy(async () => ({ default: (await import('./stream')).LocalVideo }));
 type Player =
   | { option: Extract<VideoOption, { mode: 'youtube' }>; start: number }
@@ -150,12 +152,17 @@ function Viewer(props: ViewProps) {
   const [pending, setPending] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [active, setActive] = useState<Player>();
+  const dock = usePlayback();
+  const watch = props.watch && target.use === 'watch' && !screen && reference.endMs === undefined && dock;
+  const owner = JSON.stringify([target, locale, selection.spoilerLevel, props.requirements]);
+  const work = watch && watch.current?.owner === owner ? watch.current : undefined;
+  const [inline, setInline] = useState<Player>();
+  const active = work ?? inline;
   const [starting, setStarting] = useState<string>();
   const [file, setFile] = useState<File>();
   const [fault, setFault] = useState<PlaybackFault>();
-  const [manual, setManual] = useState<string>();
-  const [preferences, setPreferences] = useState<VideoRequirements>(props.requirements ?? {});
+  const [manual, setManual] = useState<string | undefined>(work?.option.key);
+  const [preferences, setPreferences] = useState<VideoRequirements>(work?.preferences ?? props.requirements ?? {});
   const read = useRef<AbortController | null>(null);
   const request = useRef<AbortController | null>(null);
   const cue = useRef<Cue | undefined>(undefined);
@@ -176,9 +183,33 @@ function Viewer(props: ViewProps) {
 
   function stop() {
     request.current?.abort();
+    if (work) dock?.close(work.host);
     setStarting(undefined);
-    setActive(undefined);
+    setInline(undefined);
     setFile(undefined);
+  }
+
+  // A publication chosen on a later page may be absent from the new first page.
+  // Verify that exact publication with one targeted read before reattaching.
+  async function canReturn(delivery: VideoResolution, signal: AbortSignal) {
+    if (!work) return true;
+    const { publicationId, revision, packageRevisionId, timelineId } = work.option.source;
+    const same = (result: VideoResolution) =>
+      !result.blocked &&
+      result.sources.some(
+        (source) =>
+          source.subjectId === reference.subjectId &&
+          source.publicationId === publicationId &&
+          source.revision === revision &&
+          source.packageRevisionId === packageRevisionId &&
+          source.timelineId === timelineId,
+      );
+    if (same(delivery)) return true;
+    if (!delivery.nextCursor || selection.reference.sourceId) return false;
+    return same(
+      (await readPage(client, { ...selection, reference: { ...selection.reference, sourceId: publicationId } }, signal))
+        .delivery,
+    );
   }
 
   async function load(cursor?: string) {
@@ -191,11 +222,12 @@ function Viewer(props: ViewProps) {
       const next = await readPage(client, selection, signal, cursor);
       if (signal.aborted) return;
       const provider = active?.option;
-      if (
+      const withdrawn =
         next.delivery.blocked ||
-        (!cursor && provider?.mode === 'youtube' && !sameDestination(provider, next.delivery))
-      )
-        stop();
+        (!cursor && provider?.mode === 'youtube' && !sameDestination(provider, next.delivery)) ||
+        (!cursor && work && !(await canReturn(next.delivery, signal)));
+      if (signal.aborted) return;
+      if (withdrawn) stop();
       setPage(next);
     } catch {
       if (signal.aborted) return;
@@ -254,6 +286,26 @@ function Viewer(props: ViewProps) {
   );
   const sourceId = reference.sourceId ?? preferences.sourceId;
   const pinned = !!(reference.timelineId || sourceId);
+  const eligible = choices?.options.filter(choices.meetsRequirements) ?? [];
+  const selected = active?.option ?? choices?.selected ?? eligible[0];
+  const subtitles =
+    selected?.mode === 'stream' &&
+    (work ? work.playback.subtitles.length > 0 : selected.source.tracks.some((track) => track.kind === 'subtitle'));
+  useTranscriptSource(
+    watch && revealed && page && !choices?.restricted && !file && subtitles && selected
+      ? {
+          key: owner + selected.key,
+          video: work?.video,
+          playback: work?.playback,
+          failed: !!fault,
+          prepare() {
+            if (work || starting) return;
+            attempted.current.clear();
+            void start(selected, undefined, false);
+          },
+        }
+      : undefined,
+  );
   if (!revealed)
     return (
       <Status view={props}>
@@ -283,8 +335,6 @@ function Viewer(props: ViewProps) {
       </Status>
     );
   if (screen && !pinned && !cursor && !delivery.nextCursor && !choices.options.length) return null;
-  const eligible = choices.options.filter(choices.meetsRequirements);
-  const selected = active?.option ?? choices.selected ?? eligible[0];
   const canChoose = !!(
     cursor ||
     delivery.nextCursor ||
@@ -343,7 +393,7 @@ function Viewer(props: ViewProps) {
     failure(option, 'access');
   }
 
-  async function start(option: VideoOption, restore?: SelectedTracks) {
+  async function start(option: VideoOption, restore?: SelectedTracks, autoplay = true, filters = preferences) {
     if (attempted.current.has(option.key) || option.mode === 'link') return;
     attempted.current.add(option.key);
     stop();
@@ -365,11 +415,14 @@ function Viewer(props: ViewProps) {
           playback.durationMs !== durationMs
         )
           return failure(option, 'access');
-        setActive({ option, start, playback, restore });
+        if (watch)
+          watch.open({ owner, option, start, playback, restore, preferences: filters, title, locale, autoplay });
+        else setInline({ option, start, playback, restore });
       } else {
         const admitted = await authorizeDestination(option, signal);
         if (signal.aborted || admitted?.mode !== 'youtube') return;
-        setActive({ option: admitted, start });
+        if (dock?.current) dock.close(dock.current.host);
+        setInline({ option: admitted, start });
       }
       setStarting(undefined);
     } catch (error) {
@@ -398,8 +451,18 @@ function Viewer(props: ViewProps) {
     attempted.current.clear();
     fallback.current = !manual && option.key === choices?.selected?.key && !sourceId;
     setManual(option.key);
-    void start(option);
+    void start(option, undefined, true, filters);
   }
+  const standalone =
+    standaloneHref && target.use === 'watch' && reference.endMs === undefined
+      ? {
+          href: standaloneHref,
+          realm,
+          context: props.context,
+          packageRevisionId: reference.packageRevisionId,
+          sourceId,
+        }
+      : undefined;
   const provider = file ? m.asset_media_local({}, o) : selected ? providerName(selected) : m.subject_sources({}, o);
   const label = m.document_video_choose({}, o);
   const renderCaption = (actions?: ReactNode, credit?: string) => (
@@ -521,53 +584,66 @@ function Viewer(props: ViewProps) {
                   : m.subject_gallery_no_playback({}, o)}
             </p>
           ))}
+        {work && (
+          <>
+            <WatchSlot
+              work={work}
+              onPosition={(time) => mark(work.option, time)}
+              onFault={(reason, tracks) => failure(work.option, reason, tracks)}
+            />
+            <Suspense fallback={renderCaption()}>
+              {renderCaption(
+                work.video && standalone && (
+                  <Moments
+                    playback={work.playback}
+                    video={work.video}
+                    locale={locale}
+                    title={title}
+                    standalone={standalone}
+                  />
+                ),
+                work.playback.credit,
+              )}
+            </Suspense>
+          </>
+        )}
         <Suspense
           fallback={
             <>
               {loading}
-              {active && 'playback' in active && renderCaption()}
+              {inline && 'playback' in inline && renderCaption()}
             </>
           }
         >
-          {active &&
-            ('playback' in active ? (
+          {inline &&
+            ('playback' in inline ? (
               <Stream
-                key={active.playback.manifestUrl}
-                playback={active.playback}
-                restore={active.restore}
+                key={inline.playback.manifestUrl}
+                playback={inline.playback}
+                restore={inline.restore}
                 title={title}
                 locale={locale}
-                start={active.start}
+                start={inline.start}
                 onExpand={onExpand}
                 expanded={expanded}
                 renderCaption={renderCaption}
                 range={
                   reference.endMs === undefined ? undefined : { startMs: reference.startMs!, endMs: reference.endMs }
                 }
-                standalone={
-                  standaloneHref && target.use === 'watch' && reference.endMs === undefined
-                    ? {
-                        href: standaloneHref,
-                        realm,
-                        context: props.context,
-                        packageRevisionId: reference.packageRevisionId,
-                        sourceId,
-                      }
-                    : undefined
-                }
+                standalone={standalone}
                 preferences={preferences}
-                onPosition={(time) => mark(active.option, time)}
-                onFault={(reason, tracks) => failure(active.option, reason, tracks)}
+                onPosition={(time) => mark(inline.option, time)}
+                onFault={(reason, tracks) => failure(inline.option, reason, tracks)}
               />
             ) : (
               <YouTubePlayer
-                source={active.option.provider}
+                source={inline.option.provider}
                 title={title}
                 loading={m.subject_gallery_loading({}, o)}
-                seconds={active.start}
+                seconds={inline.start}
                 end={reference.endMs === undefined ? undefined : reference.endMs / 1000}
-                onPosition={(time) => mark(active.option, time)}
-                onFailure={() => failure(active.option, 'media')}
+                onPosition={(time) => mark(inline.option, time)}
+                onFailure={() => failure(inline.option, 'media')}
               />
             ))}
           {file && (

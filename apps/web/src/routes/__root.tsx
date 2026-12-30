@@ -42,6 +42,7 @@ import { InboxAmbientProvider } from '../inbox/adapters/ambient-view.tsx';
 import { SettingsAmbientProvider } from '../settings/adapters/ambient-view.tsx';
 import { createPerformanceAmbient } from '../session/performance-ambient';
 
+import { VideoPlaybackProvider } from '../video/session';
 import { MusicDockProvider } from '../music/dock';
 
 const noReader = () => undefined;
@@ -164,7 +165,9 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
             <InboxAmbientProvider ambient={performanceAmbient.inbox}>
               <LocaleNavigationProvider>
                 <RecentSearchBinding>
-                  <AppShell subjectPurchase={siteSubjectRegions}>{children}</AppShell>
+                  <VideoPlaybackProvider>
+                    <AppShell subjectPurchase={siteSubjectRegions}>{children}</AppShell>
+                  </VideoPlaybackProvider>
                 </RecentSearchBinding>
               </LocaleNavigationProvider>
             </InboxAmbientProvider>

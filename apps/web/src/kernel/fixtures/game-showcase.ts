@@ -960,11 +960,19 @@ visualNovel.statements['rezics:gamePart'] = novelParts.map(({ id }, index) =>
     ...(index === 2 ? [gameSnak('rezics:spoilerLevel', { amount: '+2', unit: '1' })] : []),
   ]),
 );
+const trailer = subject(930, 'rezics:VideoWork', 'Harbour Lights · Launch trailer', [
+  gameStatement('rezics:watchUrl', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
+  gameStatement('rezics:watchUrl', 'https://north-quay.example/harbour-lights/trailer'),
+]);
+trailer.descriptions = {
+  en: 'When the last ferry fails to arrive, a new lighthouse keeper heads out into the fog.\n\nWatch the launch trailer for Harbour Lights.\n\nMend the lamp with Iona, trace the footprints on the tidal flats and unravel the mystery of the missing crossing before the water returns.',
+  'zh-Hant':
+    '末班渡輪遲遲沒有靠岸，新任燈塔看守人走進了濃霧。\n\n《港灣燈火》上市預告片\n\n和伊歐娜一起修好燈塔，沿著潮間帶的腳印，在海水淹沒小徑之前找出渡輪失蹤的真相。',
+  'zh-Hans':
+    '末班渡轮迟迟没有靠岸，新任灯塔看守人走进了浓雾。\n\n《港湾灯火》发售预告片\n\n和伊欧娜一起修好灯塔，沿着潮间带的脚印，在海水淹没小径之前找出渡轮失踪的真相。',
+};
 export const gameSubjects = [
-  subject(930, 'rezics:VideoWork', 'Harbour Lights · Launch trailer', [
-    gameStatement('rezics:watchUrl', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
-    gameStatement('rezics:watchUrl', 'https://north-quay.example/harbour-lights/trailer'),
-  ]),
+  trailer,
   subject(931, 'rezics:VideoWork', 'Lantern turntable', [
     gameStatement('rezics:watchUrl', 'https://north-quay.example/previews/lantern'),
   ]),

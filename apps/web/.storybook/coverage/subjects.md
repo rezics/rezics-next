@@ -14,19 +14,22 @@ The segments require network access. The [local poster](../media/video/play/stor
 of the [observatory fixture](../../../../packages/ui/src/stories/gallery-observatory.webp).
 Chapters and the [English](../media/video/play/storybook/t5-1.vtt) and
 [Traditional Chinese](../media/video/play/storybook/t7-1.vtt) caption tracks are illustrative.
-Use Stream Failure to
-exercise recovery without a provider. The game story checks that expansion keeps the selected frame.
+On Video Work, expand the description and choose Show transcript before playing. Check a timestamp
+with playback paused. Play, scroll past the picture and follow a reviews link. Return with the miniplayer.
+Check the same route with automatic minimization disabled. For automatic system picture in picture use
+a standalone HTTPS canvas with browser permission. Use Stream Failure to exercise recovery without a provider. The game story checks that expansion keeps the selected frame.
 
 | Decision | Viewer | Story |
 | --- | --- | --- |
 | Give the work two cited viewing destinations. Mark only the studio link official. | contributor | apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx#CitedWatchLinks (interaction) |
 | Start the trailer. Toggle settings twice, widen the picture and return from browser and device fullscreen. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
+| Expand the description and find Show transcript without starting playback or mounting the reader. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript (interaction) |
 | Read The keeper’s first shift without a playable source. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWithoutDelivery |
 | Move from the first screenshot to the trailer with the keyboard. Select YouTube and expand the same frame. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#GalleryNavigation (interaction) |
 | Open the selected trailer on its own page and go back. Keep the trailer selected and restore focus to its title. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#ReturnToTrailer (interaction) |
 | Select the Fieldnotes walkthrough on Overview and check its address without embedding it. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#OverviewVideo (interaction) |
 | Follow the same walkthrough from Gallery and check the credit. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#GalleryVideoSelection |
-| Change quality, seek by chapter, search a transcript in another language and save two frames from the gallery. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
+| Change quality, seek by chapter, search the fullscreen transcript in another language and save two frames from the gallery. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
 | Send a local timed comment, change speed and seek back to it. Only this example enables comments. | anonymous | apps/web/src/stories/catalogue/presentation/video-danmaku.stories.tsx#Danmaku |
 | Preview a captions filter, close the source picker and reopen it with all options intact. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#PreviewSourceFilters (interaction) |
 | Choose an external option after a simulated stream failure. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#StreamFailure |

@@ -3,6 +3,21 @@
   container: watch / inline-size;
 }
 
+.layout [data-slot='watch-slot']:has([data-slot='video-surface']:empty) {
+  aspect-ratio: 16 / 9;
+  max-height: 75dvh;
+  border-radius: var(--radius-xl);
+  background: black;
+}
+
+@media (width < 40rem) {
+  .layout [data-slot='watch-slot']:has([data-slot='video-surface']:empty) {
+    margin-inline: -0.75rem;
+    width: calc(100% + 1.5rem);
+    border-radius: 0;
+  }
+}
+
 .layout:has([data-theater]) > div {
   padding-block-start: 0;
 }
