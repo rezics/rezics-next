@@ -1,3 +1,5 @@
+import { managerRemovalWorkflow } from './membership-workflow-id.ts';
+import { erasureEvent } from './erasure-event.ts';
 import type { Pool, PoolClient } from 'pg';
 import { readErasureStatus } from './domain-ports.ts';
 import { authoritativeTimeValue, mintReadTime, noEffect, runCommand } from '../command/command.ts';
@@ -5,9 +7,9 @@ import { withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { TERMINAL_WORKFLOW_STATUSES } from '../work/retention.ts';
-import { COMMUNITY_PLATFORM_IDENTITY } from './contract/index.ts';
 import page from './account-erasure-records-page.sql';
 import purgePage from './account-erasure-records-purge-page.sql';
+import retained from './account-erasure-records-retained.sql';
 import nextDue from './account-erasure-records-next-due.sql';
 import removeLocator from './party-locator-delete.sql';
 import eraseRealmRemover from './container-lifecycle-realm-erase.sql';
@@ -90,17 +92,15 @@ async function readKeys<T>(pool: Pool, route: number, read: (client: PoolClient)
     return read(client);
   });
 }
-function changed(accountId: string) {
-  return { type: 'com.rezics.community.account-records.erased.v1', subject: accountId, data: { accountId } };
-}
+
 async function remove(pool: Pool, accountId: string, route: number, row: Locator) {
-  await runCommand(pool, { partition: partitionOf(route), ...COMMUNITY_PLATFORM_IDENTITY }, async (tx) => {
+  await runCommand(pool, { partition: partitionOf(route), maintenance: true }, async (tx) => {
     const parameters = { ...row, route, account_id: accountId };
     const result = await tx.query(
       removeLocator.sql,
       removeLocator.params.map((name) => parameters[name as keyof typeof parameters]),
     );
-    return result.rowCount ? { value: null, events: [changed(accountId)] } : noEffect(null);
+    return result.rowCount ? { value: null, events: [erasureEvent()] } : noEffect(null);
   });
 }
 /** Read workflow disposition by its committed primary key, releasing the connection before the owner command.
@@ -112,17 +112,21 @@ async function erasableOperation(pool: Pool, row: Locator, at: number): Promise<
     if (!partition || partition.writeState === 'moved') throw new Error('Community owner partition is unavailable');
     const operation = await readOperation.run(client, row);
     if (!operation) return true;
-    // All membership producers commit the exact workflow ID as their command key.
-    // It also survives minimization of another party on the same operation.
-    const workflow = await readWorkflow.run(client, { id: operation.creation_idempotency_key });
+    // Manager removal accepts a caller command key and separately dispatches
+    // the concrete membership workflow under its committed operation identity.
+    const id = operation.kind === 'manager_removal'
+      ? managerRemovalWorkflow(row.owner_id)
+      : operation.creation_idempotency_key;
+    const workflow = await readWorkflow.run(client, { id });
     if (!workflow)
       return (
         operation.requested_at !== null &&
         Date.parse(operation.requested_at) < at - MEMBERSHIP_OPERATION_ENQUEUE_GRACE_MS
       );
-    return (
-      typeof workflow.status === 'string' && (TERMINAL_WORKFLOW_STATUSES as readonly string[]).includes(workflow.status)
-    );
+    const expected = operation.kind === 'join' ? 'community.join'
+      : operation.kind === 'leave' ? 'community.leave' : 'accounts.membership';
+    return workflow.name === expected && typeof workflow.status === 'string' &&
+      (TERMINAL_WORKFLOW_STATUSES as readonly string[]).includes(workflow.status);
   });
 }
 
@@ -149,7 +153,7 @@ export async function eraseAccountCommunityRecordItem(
     return { pending: true, reasonsKeptUntil: null };
   const result = await runCommand(
     deps.pool,
-    { partition: partitionOf(row.owner_route), ...COMMUNITY_PLATFORM_IDENTITY },
+    { partition: partitionOf(row.owner_route), maintenance: true },
     async (tx) => {
       const params = { ...row, ...key, purge: late };
       let kept: string | null = null;
@@ -180,10 +184,19 @@ export async function eraseAccountCommunityRecordItem(
         );
         affected = changed.rowCount ?? 0;
       }
-      return affected ? { value: kept, events: [changed(accountId)] } : noEffect(kept);
+      return affected ? { value: kept, events: [erasureEvent()] } : noEffect(kept);
     },
   );
-  if (row.kind !== 'ban_actor' || result.value === null) await remove(deps.pool, accountId, key.route, row);
+  if (row.kind !== 'ban_actor' || result.value === null || row.key === accountId) {
+    await remove(deps.pool, accountId, key.route, row);
+  } else {
+    // Only the committed owner response can move this key out of the pending prefix.
+    const expiry = result.value;
+    await runCommand(deps.pool, { partition: partitionOf(key.route), maintenance: true }, async (tx) => {
+      await retained.run(tx, { ...row, ...key, expiry });
+      return { value: null, events: [erasureEvent()] };
+    });
+  }
   return { pending: false, reasonsKeptUntil: result.value && row.key !== accountId ? iso(result.value) : null };
 }
 
@@ -237,13 +250,13 @@ export async function purgeAccountBanReasonsPage(
     purgePage.run(client, { ...key, ...cursor(input.after), as_of: input.asOf }),
   );
   for (const row of rows) {
-    await runCommand(pool, { partition: partitionOf(row.owner_route), ...COMMUNITY_PLATFORM_IDENTITY }, async (tx) => {
+    await runCommand(pool, { partition: partitionOf(row.owner_route), maintenance: true }, async (tx) => {
       const parameters = { ...key, ...row, purge: true };
       const result = await tx.query(
         eraseBan.sql,
         eraseBan.params.map((name) => parameters[name as keyof typeof parameters]),
       );
-      return result.rowCount ? { value: null, events: [changed(accountId)] } : noEffect(null);
+      return result.rowCount ? { value: null, events: [erasureEvent()] } : noEffect(null);
     });
     await remove(pool, accountId, key.route, row);
   }

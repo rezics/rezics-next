@@ -1,3 +1,4 @@
+import { erasureEvent } from './erasure-event.ts';
 import type { Pool } from 'pg';
 import { noEffect, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
@@ -10,10 +11,6 @@ import remove from './account-erasure-revisions-delete.sql';
 
 type Key = { kind: string; owner_route: number; owner_id: string; revision_id: string };
 const zero = '00000000-0000-0000-0000-000000000000';
-const serviceIdentity = {
-  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
-  basis: { clientId: 'internal-community-erasure', requestedBy: null },
-} as const;
 
 function cursor(after: string | null): Key {
   if (after === null) return { kind: '', owner_route: 0, owner_id: zero, revision_id: zero };
@@ -57,8 +54,8 @@ export async function eraseAccountRevisionsPage(
     partitions.set(partition, group);
   }
   for (const [partition, group] of partitions) {
-    await runCommand(pool, { partition, ...serviceIdentity }, async (tx) => {
-      // This transaction-local exception permits only empty archive text, never head or provenance changes.
+    await runCommand(pool, { partition, maintenance: true }, async (tx) => {
+      // The database guard verifies de-identification and the exact contribution policy under the head lock.
       await tx.query("SELECT set_config('community.erasure_account', $1, true)", [accountId]);
       let changed = 0;
       for (const key of group) {
@@ -78,17 +75,11 @@ export async function eraseAccountRevisionsPage(
       if (changed === 0) return noEffect(null);
       return {
         value: null,
-        events: [
-          {
-            type: 'com.rezics.community.revisions.erased.v1',
-            subject: accountId,
-            data: { accountId, found: group.length },
-          },
-        ],
+        events: [erasureEvent()],
       };
     });
   }
-  await runCommand(pool, { partition: partitionOf(route), ...serviceIdentity }, async (tx) => {
+  await runCommand(pool, { partition: partitionOf(route), maintenance: true }, async (tx) => {
     let changed = 0;
     for (const key of keys) {
       const parameters = { route, account_id: accountId, ...key };
@@ -101,13 +92,7 @@ export async function eraseAccountRevisionsPage(
     if (changed === 0) return noEffect(null);
     return {
       value: null,
-      events: [
-        {
-          type: 'com.rezics.community.revision-locators.removed.v1',
-          subject: accountId,
-          data: { accountId, found: changed },
-        },
-      ],
+      events: [erasureEvent()],
     };
   });
   return { next: keys.length === 50 ? JSON.stringify(keys.at(-1)) : null, found: keys.length, pending: 0 };

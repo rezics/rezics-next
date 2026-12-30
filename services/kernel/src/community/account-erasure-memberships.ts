@@ -1,3 +1,4 @@
+import { erasureEvent } from './erasure-event.ts';
 import type { Pool } from 'pg';
 import { createRealmOwnershipCommands } from './domain-ports.ts';
 import type { RealmErasureSuccessionResult } from '../access/realm-ownership.ts';
@@ -14,6 +15,7 @@ import close from './account-erasure-memberships-close.sql';
 import purge from './account-erasure-memberships-purge.sql';
 import unlink from './account-erasure-memberships-unlink.sql';
 import status from './account-erasure-memberships-status.sql';
+import remaining from './account-erasure-memberships-remaining.sql';
 
 /** One Realm segment for the membership producer's retained owner locator.
  * The locator selects work only: Accounts prepares the genuine committed root
@@ -108,11 +110,7 @@ export async function eraseAccountMembershipsPage(
         if (!inserted.length) return noEffect(null);
         return {
           value: null,
-          events: inserted.map(({ realmId }) => ({
-            type: 'com.rezics.community.member-locator.projected.v1',
-            subject: accountId,
-            data: { accountId, realmId },
-          })),
+          events: [erasureEvent()],
         };
       });
     }
@@ -141,7 +139,7 @@ export async function eraseAccountMembershipsPage(
         continue;
       }
     }
-    await runCommand(
+    const purged = await runCommand(
       pool,
       { maintenance: true, partition: partitionOf(key.realm_route), clock, deadline },
       async (tx, command) => {
@@ -154,32 +152,22 @@ export async function eraseAccountMembershipsPage(
         };
         await memberLocatorQuery(tx, close, realmArgs);
         await memberLocatorQuery(tx, purge, realmArgs);
+        const rest = await remaining.run(tx, realmArgs);
+        if (!rest) throw new Error('Missing membership purge evidence');
         return {
-          value: null,
-          events: [
-            {
-              type: 'com.rezics.community.realm.memberships-erased.v1',
-              subject: key.realm_id,
-              data: { accountId, realmId: key.realm_id, at: realmArgs.at, transactionId: command.transactionId },
-            },
-          ],
+          value: !rest.remaining,
+          events: [erasureEvent()],
         };
       },
     );
-    completedKeys.push(key.realm_id);
+    if (purged.value) completedKeys.push(key.realm_id);
   }
   if (completedKeys.length) {
     await runCommand(pool, { maintenance: true, partition: partitionOf(route), clock, deadline }, async (tx) => {
       await memberLocatorQuery(tx, unlink, { ...args, realm_ids: completedKeys });
       return {
         value: null,
-        events: [
-          {
-            type: 'com.rezics.community.member-locators.erased.v1',
-            subject: accountId,
-            data: { accountId, realmIds: completedKeys },
-          },
-        ],
+        events: [erasureEvent()],
       };
     });
   }

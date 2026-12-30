@@ -1,3 +1,4 @@
+import { declareRealmHistory } from './erasure-history.ts';
 import { realmContinuityView } from './realm-record.ts';
 import type { RealmContinuity } from './contract/index.ts';
 import { createHash } from 'node:crypto';
@@ -192,8 +193,9 @@ export async function requestRealmClaim(deps: RealmDependencies, actor: Actor, r
       const row = await read.run(tx, { route, id: realmId, at });
       if (!row?.orphaned_at || !row.claim_eligible_at) throw new GrantDeniedError();
       const key = { route, realm: realmId, account: actor.accountId, orphaned: row.orphaned_at };
-      const inserted = await insertRequest.run(tx, { ...key, request: newId(route), at });
-      const existing = inserted ? null : await readRequest.run(tx, key);
+      const existing = await readRequest.run(tx, key);
+      await declareRealmHistory(tx, kind, actor.accountId, !existing);
+      const inserted = existing ? null : await insertRequest.run(tx, { ...key, request: newId(route), at });
       if (existing && existing.state !== 'pending')
         throw new ProblemError('conflict', { detail: 'This account already closed its claim in this orphan episode.' });
       const pending = inserted ?? existing;

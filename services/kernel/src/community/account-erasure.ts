@@ -1,17 +1,22 @@
-import { createHash } from 'node:crypto';
+import { jsonParameter } from '../database/json.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
-import { acknowledgeErasure, readErasureStatus, resolveRetention, eraseAccountNoticesPage } from './domain-ports.ts';
-import type { ErasureOutcome, RetentionException } from '../access/erasure.ts';
+import { acknowledgeErasure, resolveRetention, eraseAccountNoticesPage } from './domain-ports.ts';
+import type { RetentionException } from '../access/erasure.ts';
 import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
-import type { CloudEvent } from '../events/log.ts';
-import type { Effect } from '../events/effects.ts';
+import type { NativeEffect } from '../events/effects.ts';
+import { enqueueWorkIntent } from '../work/client.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import type { CommunityAmbient } from './ambient.ts';
-import { COMMUNITY_PLATFORM_IDENTITY } from './contract/index.ts';
-import { closeErasureFence } from './erasure-fence.ts';
+import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
+import { captureCommunitySources, communityEvidence } from './account-erasure-source.ts';
+import { erasureEvent } from './erasure-event.ts';
+import admit from './account-erasure-admit.sql';
+import readJob from './account-erasure-job.sql';
+import readStatus from './account-erasure-status.sql';
+import save from './account-erasure-save.sql';
 import { eraseAccountMembershipsPage, type MembershipErasureCursor } from './account-erasure-memberships.ts';
 import { eraseAccountRevisionsPage } from './account-erasure-revisions.ts';
 import {
@@ -21,7 +26,7 @@ import {
   type CommunityRecordsCursor,
 } from './account-erasure-records.ts';
 import type { NoticeErasureCursor } from '../content/notices.ts';
-import { readRatingErasureDone } from '../rating/erasure-status.ts';
+import { readRatingErasureDone, verifyRatingErasureDone } from '../rating/erasure-status.ts';
 import nextDue from './account-erasure-records-next-due.sql';
 
 const workflow = 'community.account-erasure.step';
@@ -36,21 +41,13 @@ type Progress = {
   step: string;
   phase: Phase;
   cursor: Cursor;
-  erased_at: Date;
+  account_id: string;
+  at: string;
+  job_id: string;
   community_found: boolean;
   phase_pending: boolean;
   reasons_kept_until: Date | null;
   rating_had_votes: boolean;
-};
-type ProgressRow = Omit<Progress, 'phase' | 'cursor'> & { phase: string; cursor: unknown };
-type LocatorProof = {
-  fence_open: boolean;
-  member_locator: boolean;
-  revision_locator: boolean;
-  unexpected_party_locator: boolean;
-  notice: boolean;
-  notice_seen: boolean;
-  late_item: boolean;
 };
 type Continuation = {
   phase: Phase;
@@ -73,8 +70,8 @@ function homeRoute(accountId: string): number {
   return route;
 }
 
-function workflowId(accountId: string, phase: Phase, step: number): string {
-  return `community-account-erasure:${accountId}:${phase}:${step}`;
+function workflowId(jobId: string, phase: Phase, step: number): string {
+  return `community-account-erasure:${jobId}:${phase}:${step}`;
 }
 
 const phases: readonly string[] = [
@@ -134,54 +131,27 @@ function later(left: Date | null, right: string | null): Date | null {
   return left === null || value.getTime() > left.getTime() ? value : left;
 }
 
-async function readProgress(pool: Pool, accountId: string): Promise<Progress | null> {
-  const route = homeRoute(accountId);
-  return withConnection(pool, async (client) => {
-    const result = await client.query<ProgressRow>(
-      `SELECT step::text,phase,cursor,erased_at,community_found,phase_pending,
-              reasons_kept_until,rating_had_votes
-       FROM community.account_erasure_progress WHERE route=$1 AND account_id=$2`,
-      [route, accountId],
-    );
-    const row = result.rows[0];
-    if (!row) return null;
-    if (!phases.includes(row.phase)) throw new TypeError('Invalid community account-erasure progress phase');
-    return { ...row, phase: row.phase as Phase, cursor: pageCursor(row.cursor, row.phase) };
-  });
+async function readProgress(pool: Pool, jobId: string): Promise<Progress> {
+  const row = await withConnection(pool, (tx) => readStatus.run(tx, { job_id: jobId }));
+  if (!row || !phases.includes(row.phase) || row.version !== 1 ||
+      (row.phase === 'complete') !== (row.outcome !== null) || (row.phase !== 'close' && !row.closed))
+    throw new Error('Community erasure requires its native job and committed barrier');
+  return {
+    ...row,
+    phase: row.phase as Phase,
+    cursor: pageCursor(row.cursor, row.phase),
+    reasons_kept_until: row.reasons_kept_until ? new Date(row.reasons_kept_until) : null,
+  };
 }
 
-async function start(pool: Pool, accountId: string): Promise<Continuation> {
-  const route = homeRoute(accountId);
-  const status = await readErasureStatus(pool, accountId);
-  if (!status || status.participants.community?.outcome !== 'pending')
-    throw new Error('Community participant requires the committed account-erasure obligation');
-
-  await runCommand(
-    pool,
-    {
-      partition: partitionOf(route),
-      ...COMMUNITY_PLATFORM_IDENTITY,
-      receipt: {
-        kind: 'community.account-erasure.start',
-        key: accountId,
-        digest: createHash('sha256').update(status.at).digest(),
-      },
-    },
-    async (tx) => {
-      await closeErasureFence(tx, accountId);
-      await tx.query(
-        `INSERT INTO community.account_erasure_progress(route,account_id,step,phase,cursor,erased_at)
-         VALUES ($1,$2,1,'memberships',NULL,$3::timestamptz)
-         ON CONFLICT (route,account_id) DO NOTHING`,
-        [route, accountId, status.at],
-      );
-      return noEffect(null);
-    },
-  );
-
-  const progress = await readProgress(pool, accountId);
-  if (!progress) throw new Error('Community account-erasure progress was not created');
-  return resume(progress);
+function address(progress: Progress) {
+  return {
+    account_id: progress.account_id,
+    route: homeRoute(progress.account_id),
+    job_id: progress.job_id,
+    step: BigInt(progress.step),
+    at: progress.at,
+  };
 }
 
 function resume(progress: Progress): Continuation {
@@ -195,8 +165,7 @@ function resume(progress: Progress): Continuation {
 }
 
 async function persist(
-  pool: Pool,
-  accountId: string,
+  context: WorkContext,
   progress: Progress,
   next: {
     phase: Phase;
@@ -207,53 +176,23 @@ async function persist(
     ratingHadVotes: boolean;
   },
 ): Promise<string | null> {
-  const route = homeRoute(accountId);
-  const expectedStep = Number(progress.step);
-  const receiptKey = `${accountId}:${expectedStep}`;
+  const key = address(progress);
   const { value } = await runCommand(
-    pool,
-    {
-      partition: partitionOf(route),
-      ...COMMUNITY_PLATFORM_IDENTITY,
-      receipt: {
-        kind: 'community.account-erasure.progress',
-        key: receiptKey,
-        digest: createHash('sha256').update(JSON.stringify(next)).digest(),
-      },
-    },
+    context.pool,
+    { partition: partitionOf(key.route), maintenance: true, clock: context.clock },
     async (tx, command) => {
-      // Rating's producer runs on another queue. Spend one short recheck
-      // before the normal delay. Commit the absolute time with the progress
-      // and receipt, so a lost reply cannot renew the wait on every retry.
       const wait = progress.phase === 'rating' && !progress.phase_pending ? SHORT_RECHECK_MS : RECHECK_DELAY_MS;
       const ratingDueAt =
         next.phase === 'rating' && next.pending
           ? new Date(Date.parse(authoritativeTimeValue(command.time)) + wait).toISOString()
           : null;
-      const cursor = ratingDueAt ?? next.cursor;
-      const result = await tx.query(
-        `UPDATE community.account_erasure_progress
-         SET step=step+1,phase=$3,cursor=$4::jsonb,
-             community_found=community_found OR $5,
-             phase_pending=$6,
-             reasons_kept_until=CASE WHEN $7::timestamptz IS NULL THEN reasons_kept_until
-               ELSE GREATEST(COALESCE(reasons_kept_until,$7::timestamptz),$7::timestamptz) END,
-             rating_had_votes=rating_had_votes OR $8
-         WHERE route=$1 AND account_id=$2 AND step=$9`,
-        [
-          route,
-          accountId,
-          next.phase,
-          cursor === null ? null : JSON.stringify(cursor),
-          next.found,
-          next.pending,
-          next.reasonsKeptUntil?.toISOString() ?? null,
-          next.ratingHadVotes,
-          expectedStep,
-        ],
-      );
-      if (!result.rowCount) throw new Error('Community account-erasure progress step changed unexpectedly');
-      return noEffect(ratingDueAt);
+      const updated = await save.run(tx, {
+        ...key, phase: next.phase, cursor: jsonParameter(ratingDueAt ?? next.cursor),
+        found: next.found, pending: next.pending, expiry: next.reasonsKeptUntil?.toISOString() ?? null,
+        votes: next.ratingHadVotes,
+      });
+      if (!updated) throw new Error('Community account-erasure progress changed unexpectedly');
+      return { value: ratingDueAt, events: [erasureEvent()] };
     },
   );
   return value;
@@ -277,7 +216,7 @@ async function phasePage(
     return eraseAccountRevisionsPage({ pool }, accountId, stringCursor(progress.cursor, 'revision'));
   if (progress.phase === 'records') {
     const result = await eraseAccountCommunityRecordsPage({ pool, clock }, accountId, {
-      erasedAt: progress.erased_at.toISOString(),
+      erasedAt: progress.at,
       after: recordsCursor(progress.cursor),
     });
     return {
@@ -292,50 +231,62 @@ async function phasePage(
   throw new Error(`Community account-erasure phase ${progress.phase} is not a page phase`);
 }
 
-async function prove(pool: Pool, accountId: string, progress: Progress) {
-  const route = homeRoute(accountId);
-  const expiry = progress.reasons_kept_until?.toISOString() ?? null;
-  return withConnection(pool, async (client) => {
-    const result = await client.query<LocatorProof>(
-      `SELECT
-        EXISTS (
-          SELECT 1 FROM community.erasure_fence
-          WHERE route=$1::integer AND account_id=$2::uuid AND closed_at IS NULL
-        ) AS fence_open,
-        EXISTS (
-          SELECT 1 FROM community.member_locator
-          WHERE route=$1::integer AND account_id=$2::uuid
-        ) AS member_locator,
-        EXISTS (
-          SELECT 1 FROM community.revision_locator
-          WHERE route=$1::integer AND account_id=$2::uuid
-        ) AS revision_locator,
-        EXISTS (
-          SELECT 1 FROM community.party_locator
-          WHERE route=$1::integer AND account_id=$2::uuid
-            AND (kind <> 'ban_actor' OR $3::timestamptz IS NULL
-              OR due_at <= $4::timestamptz OR due_at > $3::timestamptz)
-        ) AS unexpected_party_locator,
-        EXISTS (
-          SELECT 1 FROM content.notice
-          WHERE route=$1::integer AND recipient_id=$2::uuid
-        ) AS notice,
-        EXISTS (
-          SELECT 1 FROM content.notice_seen
-          WHERE route=$1::integer AND account_id=$2::uuid
-        ) AS notice_seen,
-        EXISTS (
-          SELECT 1 FROM access.erasure_late_item
-          WHERE route=$1::integer AND account_id=$2::uuid
-            AND participant='community' AND resolved_at IS NULL
-        ) AS late_item`,
-      [route, accountId, expiry, progress.erased_at.toISOString()],
-    );
-    const due = await nextDue.run(client, { route, account_id: accountId });
-    const row = result.rows[0];
-    if (!row) throw new Error('Community account-erasure locator proof returned no row');
-    return { ...row, next_due_at: due?.due_at ?? null };
-  });
+/** The preliminary read chooses a bounded repair. The acknowledgement repeats all
+ * native checks under the barrier and commits the final cursor with its receipt. */
+async function prove(context: WorkContext, progress: Progress, hadVotes: boolean, ambient: CommunityAmbient) {
+  const { pool, clock } = context;
+  const key = address(progress);
+  const { account_id: accountId, route: accountRoute, at } = key;
+  const barrier = { accountId, accountRoute, version: 1, at };
+  const { value: evidence } = await runCommand(
+    pool,
+    { partition: partitionOf(accountRoute), maintenance: true, clock },
+    async (tx) => noEffect(await communityEvidence(tx, key)),
+  );
+  if (evidence.roles.length || evidence.memberships || evidence.revisions || evidence.records || evidence.notices)
+    return 'repair' as const;
+  if (evidence.late) return 'wait' as const;
+  // Retained keys survive a lost page reply and carry their own exact expiry.
+  const expiry = evidence.latest ? new Date(evidence.latest) : null;
+  if (evidence.earliest && (!expiry || Date.parse(evidence.earliest) <= Date.parse(at)))
+    throw new Error('Invalid Community retention frontier');
+
+  const community = await readHistoryOwnerCoverage({ pool }, barrier, 'community', { deadline: ambient.deadlineNow() + 5000 });
+  if (community.state === 'pending') return 'wait' as const;
+  const rating = await readHistoryOwnerCoverage({ pool }, barrier, 'rating', { deadline: ambient.deadlineNow() + 5000 });
+  if (rating.state === 'pending') return 'wait' as const;
+  const applicable = progress.community_found || progress.rating_had_votes || hadVotes || evidence.applicable ||
+    community.applicable || rating.applicable;
+  const retained: readonly RetentionException[] = expiry
+    ? [{ store: 'community.realm_ban', fields: ['reason'], purpose: RETENTION_PURPOSE, expiresAt: expiry }]
+    : [];
+
+  await acknowledgeErasure(
+    {
+      pool, clock,
+      async verify(tx) {
+        const current = await readStatus.run(tx, key);
+        if (!current || current.account_id !== accountId || current.phase !== 'proof' || current.step !== progress.step ||
+            current.at !== at || !current.closed || current.outcome !== null ||
+            current.community_found !== progress.community_found || current.rating_had_votes !== progress.rating_had_votes)
+          throw new Error('Community erasure lost its exact pending step');
+        const proof = await communityEvidence(tx, key);
+        const terminal = await verifyRatingErasureDone(tx, accountId);
+        if (!terminal.done || terminal.hadVotes !== hadVotes || proof.late || proof.roles.length ||
+            proof.memberships || proof.revisions || proof.records || proof.notices ||
+            proof.earliest !== evidence.earliest || proof.latest !== evidence.latest ||
+            !(await verifyHistoryOwnerCoverage(tx, barrier, 'community', community.coverage)) ||
+            !(await verifyHistoryOwnerCoverage(tx, barrier, 'rating', rating.coverage)) ||
+            !(await save.run(tx, {
+              ...key, phase: 'complete', cursor: null, found: applicable, pending: false,
+              expiry: expiry?.toISOString() ?? null, votes: hadVotes,
+            }))) throw new Error('Community erasure disposition changed during acknowledgement');
+      },
+    },
+    { accountId, participant: 'community', outcome: applicable ? 'erased' : 'none', retained },
+  );
+  return { phase: 'complete' as const, step: Number(progress.step) + 1,
+    retentionAt: evidence.earliest ? new Date(evidence.earliest).toISOString() : null };
 }
 
 function validateRatingStatus(value: unknown): { done: boolean; hadVotes: boolean } {
@@ -353,16 +304,20 @@ function validateRatingStatus(value: unknown): { done: boolean; hadVotes: boolea
 
 async function step(
   context: WorkContext,
-  accountId: string,
+  jobId: string,
   expectedStep: number,
   ambient: CommunityAmbient,
 ): Promise<Continuation> {
   const { pool, clock } = context;
-  const progress = await readProgress(pool, accountId);
-  if (!progress) return start(pool, accountId);
+  const progress = await readProgress(pool, jobId);
+  const accountId = progress.account_id;
+  if (progress.phase === 'complete') {
+    // Recover a lost DBOS reply after the acknowledgement transaction.
+    const due = await withConnection(pool, (tx) => nextDue.run(tx, address(progress)));
+    return { phase: 'complete', step: Number(progress.step),
+      retentionAt: due ? new Date(due.due_at).toISOString() : null };
+  }
   if (Number(progress.step) !== expectedStep) return resume(progress);
-
-  if (progress.phase === 'close') return start(pool, accountId);
 
   let nextPhase: Phase = progress.phase;
   let nextCursor = pageCursor(progress.cursor, progress.phase);
@@ -371,10 +326,14 @@ async function step(
   let reasonsKeptUntil: Date | null = progress.reasons_kept_until;
   let ratingHadVotes = false;
   let delayMs: number | undefined;
-  let retentionAt: string | null = null;
 
   try {
-    if (
+    if (progress.phase === 'close') {
+      await captureCommunitySources(pool, address(progress), clock);
+      nextPhase = 'memberships';
+      // A repair sweep already exhausted the immutable owner inventory.
+      nextCursor = progress.cursor === 'repair' ? '00000000-0000-0000-0000-000000000000' : null;
+    } else if (
       progress.phase === 'memberships' ||
       progress.phase === 'revisions' ||
       progress.phase === 'records' ||
@@ -421,49 +380,12 @@ async function step(
         nextPhase = 'proof';
         nextCursor = null;
       } else {
-        const current = await readErasureStatus(pool, accountId);
-        if (!current || Date.parse(current.at) !== progress.erased_at.getTime())
-          throw new Error('Community erasure proof lost its committed obligation');
-        const result = await prove(pool, accountId, progress);
-        if (result.late_item) {
-          nextPhase = 'proof';
-          nextCursor = null;
-          delayMs = RECHECK_DELAY_MS;
-        } else if (
-          result.fence_open ||
-          result.member_locator ||
-          result.revision_locator ||
-          result.unexpected_party_locator ||
-          result.notice ||
-          result.notice_seen
-        ) {
-          throw new Error('Community account-erasure locator proof found unhandled data');
-        } else {
-          if (progress.reasons_kept_until !== null && result.next_due_at === null)
-            throw new Error('Retained community ban reasons have no expiry locator');
-          if (progress.reasons_kept_until === null && result.next_due_at !== null)
-            throw new Error('Community ban reason locator has no retention exception');
-
-          const outcome: ErasureOutcome =
-            progress.community_found || progress.rating_had_votes || rating.hadVotes ? 'erased' : 'none';
-          const retained: readonly RetentionException[] = progress.reasons_kept_until
-            ? [
-                {
-                  store: 'community.realm_ban',
-                  fields: ['reason'],
-                  purpose: RETENTION_PURPOSE,
-                  expiresAt: progress.reasons_kept_until,
-                },
-              ]
-            : [];
-          await acknowledgeErasure({ pool, clock }, { accountId, participant: 'community', outcome, retained });
-          retentionAt = result.next_due_at;
-          nextPhase = 'complete';
-          nextCursor = null;
-        }
+        const result = await prove(context, progress, rating.hadVotes, ambient);
+        if (typeof result !== 'string') return result;
+        nextPhase = result === 'repair' ? 'close' : 'proof';
+        nextCursor = result === 'repair' ? 'repair' : null;
+        if (result === 'wait') delayMs = SHORT_RECHECK_MS;
       }
-    } else if (progress.phase === 'complete') {
-      return null;
     } else {
       throw new Error(`Unknown community account-erasure phase ${progress.phase}`);
     }
@@ -475,7 +397,7 @@ async function step(
     delayMs = RECHECK_DELAY_MS;
   }
 
-  const ratingDueAt = await persist(pool, accountId, progress, {
+  const ratingDueAt = await persist(context, progress, {
     phase: nextPhase,
     cursor: nextCursor,
     found,
@@ -483,7 +405,6 @@ async function step(
     reasonsKeptUntil,
     ratingHadVotes,
   });
-  if (nextPhase === 'complete') return { phase: 'complete', step: expectedStep + 1, retentionAt };
   return {
     phase: nextPhase,
     step: expectedStep + 1,
@@ -492,21 +413,21 @@ async function step(
   };
 }
 
-async function enqueueRetention(context: WorkContext, accountId: string, step: number, dueAt: string) {
+async function enqueueRetention(context: WorkContext, jobId: string, step: number, dueAt: string) {
   await context.client.enqueue(
     {
       workflowName: retentionWorkflow,
       queueName: 'governance',
-      workflowID: `${workflowId(accountId, 'complete', step)}:retention:${dueAt}`,
+      workflowID: `${workflowId(jobId, 'complete', step)}:retention:${dueAt}`,
       workflowIDReusePolicy: 'return-existing',
       delaySeconds: Math.max(0, Date.parse(dueAt) - context.clock().getTime()) / 1000,
     },
-    accountId,
+    jobId,
     dueAt,
   );
 }
 
-async function enqueue(context: WorkContext, accountId: string, next: Exclude<Continuation, null>) {
+async function enqueue(context: WorkContext, jobId: string, next: Exclude<Continuation, null>) {
   const remaining = next.ratingDueAt
     ? Math.max(0, Date.parse(next.ratingDueAt) - context.clock().getTime())
     : next.delayMs;
@@ -514,94 +435,99 @@ async function enqueue(context: WorkContext, accountId: string, next: Exclude<Co
     {
       workflowName: workflow,
       queueName: 'governance',
-      workflowID: workflowId(accountId, next.phase, next.step),
+      workflowID: workflowId(jobId, next.phase, next.step),
       workflowIDReusePolicy: 'return-existing',
       // Persist the wait on the successor so this page can release its governance slot.
       ...(remaining ? { delaySeconds: remaining / 1000 } : {}),
     },
-    accountId,
+    jobId,
     next.step,
   );
 }
 
-export function createCommunityAccountErasureEffect(context: Pick<WorkContext, 'client'>): Effect {
+export function createCommunityAccountErasureEffect(context: Pick<WorkContext, 'client'>): NativeEffect {
   return {
     name: 'community_account_erasure',
     types: ['com.rezics.access.account-tombstoned.v1'],
-    async run(event: CloudEvent) {
+    delivery: 'native',
+    async admit(tx, event) {
       const accountId = (event.data as { accountId?: unknown }).accountId;
-      if (typeof accountId !== 'string' || routeOf(accountId) === null)
+      const source = /^urn:rezics:log:([0-9]+)\.([1-9][0-9]*)$/.exec(event.source);
+      if (event.type !== 'com.rezics.access.account-tombstoned.v1' || typeof accountId !== 'string' ||
+          event.subject !== accountId || !source || !/^[0-9]{19}$/.test(event.sequence))
         throw new TypeError('Invalid community account-erasure tombstone event');
-      await context.client.enqueue(
-        {
-          workflowName: workflow,
-          queueName: 'governance',
-          workflowID: workflowId(accountId, 'close', 0),
-          workflowIDReusePolicy: 'return-existing',
-        },
-        accountId,
-        0,
-      );
+      const route = homeRoute(accountId);
+      const partition = partitionOf(route);
+      if (Number(source[1]) !== partition) throw new TypeError('Invalid Community tombstone partition');
+      const key = { route, account_id: accountId };
+      await admit.run(tx, {
+        ...key, partition, position: BigInt(event.sequence), event_id: event.id,
+        event_epoch: Number(source[2]), data: jsonParameter(event.data), time: event.time,
+      });
+      const job = await readJob.run(tx, key);
+      if (!job) throw new Error('Community erasure requires the original committed tombstone');
+      if (job.phase === 'complete') return;
+      await enqueueWorkIntent(context.client, tx, {
+        queue: 'governance', workflowName: workflow, workflowId: workflowId(job.job_id, 'close', 0),
+        input: { accounts: [], job: job.job_id }, arguments: [job.job_id, 0],
+      });
     },
   };
 }
 
-/** Registers bounded community erasure pages and the independent ban-reason expiry workflow. */
+/** The SDK only receives opaque job IDs, step numbers and scheduling times.
+ * Account IDs and private cursors stay in the owner transaction. */
 export function registerCommunityAccountErasureWork(context: WorkContext, ambient: CommunityAmbient): void {
+  if (!context.addNativeEffects) throw new Error('Community erasure requires native admission');
+  context.addNativeEffects([createCommunityAccountErasureEffect(context)]);
   const run = DBOS.registerStep(
-    async (accountId: string, expectedStep: number) => step(context, accountId, expectedStep, ambient),
+    async (jobId: string, expectedStep: number) => step(context, jobId, expectedStep, ambient),
     { name: 'community.account-erasure.run', retriesAllowed: true, maxAttempts: 10, intervalSeconds: 1 },
   );
   DBOS.registerWorkflow(
-    async (accountId: string, expectedStep: number) => {
-      const next = await run(accountId, expectedStep);
+    async (jobId: string, expectedStep: number) => {
+      const next = await run(jobId, expectedStep);
       if (!next) return;
       if (next.phase === 'complete') {
-        if (next.retentionAt) await enqueueRetention(context, accountId, next.step, next.retentionAt);
+        if (next.retentionAt) await enqueueRetention(context, jobId, next.step, next.retentionAt);
         return;
       }
-      await enqueue(context, accountId, next);
+      await enqueue(context, jobId, next);
     },
     { name: workflow },
   );
 
   const purge = DBOS.registerStep(
-    async (accountId: string, asOf: string, after: CommunityRecordsCursor | null) =>
-      purgeAccountBanReasonsPage({ pool: context.pool, clock: context.clock }, accountId, { asOf, after }),
+    async (jobId: string, asOf: string) => {
+      const progress = await readProgress(context.pool, jobId);
+      if (progress.phase !== 'complete' || !progress.reasons_kept_until)
+        throw new Error('Missing Community ban retention authority');
+      const page = await purgeAccountBanReasonsPage(
+        { pool: context.pool, clock: context.clock }, progress.account_id, { asOf },
+      );
+      if (!page.nextDueAt) {
+        await resolveRetention(
+          { pool: context.pool, clock: context.clock },
+          { accountId: progress.account_id, participant: 'community', store: 'community.realm_ban' },
+        );
+      }
+      return page.nextDueAt;
+    },
     { name: 'community.account-erasure.retention-page', retriesAllowed: true, maxAttempts: 10, intervalSeconds: 1 },
   );
-  const resolve = DBOS.registerStep(
-    async (accountId: string) =>
-      resolveRetention(
-        { pool: context.pool, clock: context.clock },
-        { accountId, participant: 'community', store: 'community.realm_ban' },
-      ),
-    { name: 'community.account-erasure.retention-resolve', retriesAllowed: true, maxAttempts: 10, intervalSeconds: 1 },
-  );
   DBOS.registerWorkflow(
-    async (accountId: string, firstDueAt: string) => {
+    async (jobId: string, firstDueAt: string) => {
       let dueAt = firstDueAt;
       for (;;) {
-        // The queue schedules the expiry. Recheck the owner clock in case it moved back.
         const waitMs = Date.parse(dueAt) - context.clock().getTime();
         if (waitMs > 0) await DBOS.sleep(waitMs);
-        let after: CommunityRecordsCursor | null = null;
-        let nextDueAt: string | null = null;
-        do {
-          const page = await purge(accountId, context.clock().toISOString(), after);
-          after = page.next;
-          nextDueAt = page.nextDueAt;
-        } while (after !== null);
-        if (nextDueAt === null) {
-          await resolve(accountId);
+        const next = await purge(jobId, context.clock().toISOString());
+        if (next === null) return;
+        if (Date.parse(next) > context.clock().getTime()) {
+          await enqueueRetention(context, jobId, 0, next);
           return;
         }
-        if (Date.parse(nextDueAt) <= context.clock().getTime()) {
-          dueAt = nextDueAt;
-          continue;
-        }
-        await enqueueRetention(context, accountId, 0, nextDueAt);
-        return;
+        dueAt = next;
       }
     },
     { name: retentionWorkflow },

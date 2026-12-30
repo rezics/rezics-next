@@ -11,7 +11,7 @@ SELECT i.account_id::text AS "accountId",
        EXISTS (
          SELECT 1
          FROM community.realm_membership_proof p
-         JOIN core.receipt r
+         LEFT JOIN core.receipt r
            ON r.partition_no = (i.route >> 4)
           AND r.principal_kind = 'account'
           AND r.principal_id = p.principal_id
@@ -25,7 +25,8 @@ SELECT i.account_id::text AS "accountId",
           AND r.response->'transition'->>'generationId' = p.generation_id::text
           AND r.response->'transition'->>'operationId' = p.operation_id
           AND r.response->'transition'->>'outcome' = p.outcome
-         WHERE p.route = i.route AND p.realm_id = i.realm_id AND p.account_id = i.account_id
+         WHERE ((p.principal_id IS NULL AND p.command_key IS NULL) OR r.transaction_id IS NOT NULL)
+           AND p.route = i.route AND p.realm_id = i.realm_id AND p.account_id = i.account_id
            AND p.reservation_id = m.reservation_id
            AND p.transaction_id = m.transaction_id
            AND p.publication_transaction_id = m.transaction_id

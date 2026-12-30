@@ -1,3 +1,4 @@
+import { declareRealmHistory } from './erasure-history.ts';
 import { RealmBanInputError } from './contract/index.ts';
 export { RealmBanInputError } from './contract/index.ts';
 import { createHash } from 'node:crypto';
@@ -12,6 +13,7 @@ import type { WorkClient } from '../work/client.ts';
 import { enqueueRealmRemoval } from './join.ts';
 import type { RealmDependencies } from './realm.ts';
 import openBan from './ban-open.sql';
+import originalBan from './ban-original.sql';
 import closeBan from './ban-close.sql';
 import lockRealm from './membership-realm.sql';
 import expireAdmission from './admission-expire.sql';
@@ -96,6 +98,12 @@ export async function banAccount(
       const realm = await lockRealm.run(tx, { ...resource, at });
       if (!realm) throw new GrantDeniedError();
       await assertRealmBanTarget(tx, { resource, accountId: input.accountId, at: command.time });
+      const previous = await originalBan.run(tx, { ...parameters, episode: null });
+      // A ban retry can copy the original moderator's reason. A detached
+      // retained reason is limited to complaint handling and cannot be recopied.
+      if (previous?.has_reason && !previous.actor) throw new GrantDeniedError();
+      await declareRealmHistory(tx, 'community.realm.ban', input.accountId, true,
+        previous?.actor && previous.actor !== actor.accountId ? previous.actor : undefined);
       const record = (
         await openBan.run(tx, {
           ...parameters,
@@ -216,6 +224,8 @@ export async function unbanAccount(
       const at = authoritativeTimeValue(command.time);
       const parameters = { route: resource.route, realm_id: input.realmId, account_id: input.accountId, at };
       if (!(await lockRealm.run(tx, { ...resource, at }))) throw new GrantDeniedError();
+      const previous = await originalBan.run(tx, { ...parameters, episode: input.expectedEpisode ?? null });
+      await declareRealmHistory(tx, 'community.realm.unban', input.accountId, !!previous?.closable);
       const closed = await closeBan.run(tx, { ...parameters, expected_episode: input.expectedEpisode ?? null });
       if (input.expectedEpisode !== undefined && closed.length === 0) throw new RealmBanEpisodeConflictError();
       for (const action of ['realm:join', 'realm:participate']) {

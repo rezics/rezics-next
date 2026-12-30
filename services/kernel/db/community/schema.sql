@@ -284,8 +284,16 @@ CREATE FUNCTION community.guard_realm() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF ROW(NEW.route, NEW.realm_id, NEW.created_at, NEW.creator)
-     IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.created_at, OLD.creator) THEN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.creator IS NULL THEN
+      RAISE EXCEPTION 'A new Realm requires its creator' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF ROW(NEW.route, NEW.realm_id, NEW.created_at) IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.created_at)
+     OR (NEW.creator IS DISTINCT FROM OLD.creator AND
+       (NEW.creator IS NOT NULL OR current_setting('community.erasure_account', true) IS DISTINCT FROM OLD.creator::text
+        OR (to_jsonb(NEW) - 'creator' - 'context_key') IS DISTINCT FROM (to_jsonb(OLD) - 'creator' - 'context_key'))) THEN
     RAISE EXCEPTION 'Realm identity and creation provenance are immutable' USING ERRCODE = '23514';
   END IF;
   IF OLD.context_id IS NOT NULL AND NEW.context_id IS NULL THEN
@@ -328,6 +336,39 @@ $$;
 --
 -- Name: guard_realm_membership_operation(); Type: FUNCTION; Schema: community; Owner: -
 --
+
+CREATE FUNCTION community.guard_membership_proof() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' AND NEW.principal_id IS NOT NULL AND NEW.command_key IS NOT NULL THEN RETURN NEW; END IF;
+  IF TG_OP = 'DELETE' AND current_setting('community.member_erasure_account', true) = OLD.account_id::text THEN
+    RETURN OLD;
+  END IF;
+  -- A foreign initiator can be erased only by consuming its exact committed receipt.
+  -- No inserted proof can assert this state, and the transition itself is immutable.
+  IF TG_OP = 'UPDATE' AND NEW.principal_id IS NULL AND NEW.command_key IS NULL
+     AND current_setting('community.erasure_account', true) = OLD.principal_id::text
+     AND OLD.account_id <> OLD.principal_id
+     AND (to_jsonb(NEW) - 'principal_id' - 'command_key') = (to_jsonb(OLD) - 'principal_id' - 'command_key')
+     AND EXISTS (
+       SELECT FROM core.receipt r
+       WHERE r.partition_no = OLD.route >> 4 AND r.principal_kind = 'account'
+         AND r.principal_id = OLD.principal_id AND r.command_kind = OLD.command_kind
+         AND r.idempotency_key = OLD.command_key AND r.transaction_id = OLD.transaction_id
+         AND r.response->>'realmId' = OLD.realm_id::text AND r.response->>'accountId' = OLD.account_id::text
+         AND r.response->>'reservationId' = OLD.reservation_id::text
+         AND (r.response->>'publicationTransactionId') IS NOT DISTINCT FROM OLD.publication_transaction_id::text
+         AND r.response->'transition'->>'generationId' = OLD.generation_id::text
+         AND r.response->'transition'->>'operationId' = OLD.operation_id
+         AND r.response->'transition'->>'outcome' = OLD.outcome
+       FOR SHARE OF r
+     ) THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Unverified membership proof change' USING ERRCODE = '23514';
+END;
+$$;
 
 CREATE FUNCTION community.guard_realm_membership_operation() RETURNS trigger
     LANGUAGE plpgsql
@@ -377,18 +418,23 @@ CREATE FUNCTION community.guard_realm_revision() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF TG_OP = 'UPDATE' THEN
-    IF current_setting('community.erasure_account', true) = OLD.author::text
-       AND NEW.title = '' AND NEW.summary = ''
-       -- BEFORE UPDATE sees the stored context_key only on OLD. Its sole
-       -- input context_id must still match, along with every other base field.
-       AND (to_jsonb(NEW) - 'title' - 'summary' - 'context_key')
-           = (to_jsonb(OLD) - 'title' - 'summary' - 'context_key')
-       AND EXISTS (SELECT 1 FROM community.realm
-                   WHERE route = OLD.route AND realm_id = OLD.realm_id
-                     AND head_revision_id <> OLD.revision_id) THEN
-      RETURN NEW;
-    END IF;
+  IF TG_OP = 'INSERT' AND NEW.author IS NOT NULL THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE'
+     AND current_setting('community.erasure_account', true) = OLD.author::text
+     AND NEW.author IS NULL
+     AND (to_jsonb(NEW) - 'title' - 'summary' - 'public_description' - 'author' - 'context_key')
+       = (to_jsonb(OLD) - 'title' - 'summary' - 'public_description' - 'author' - 'context_key')
+     AND EXISTS (
+       SELECT 1 FROM community.realm h WHERE h.route = OLD.route AND h.realm_id = OLD.realm_id
+       AND CASE WHEN h.head_revision_id = OLD.revision_id AND h.state = 'active'
+                      AND h.visibility = 'public' AND h.discoverability = 'listed'
+         THEN ROW(NEW.title,NEW.summary,NEW.public_description) = ROW(OLD.title,OLD.summary,OLD.public_description)
+         WHEN h.head_revision_id = OLD.revision_id
+         THEN NEW.title = 'Deleted Realm' AND NEW.summary = '' AND NEW.public_description = ''
+         ELSE NEW.title = '' AND NEW.summary = '' AND NEW.public_description = ''
+       END
+     ) THEN
+    RETURN NEW;
   END IF;
   RAISE EXCEPTION 'Realm revisions are append-only' USING ERRCODE = '23514';
 END;
@@ -930,6 +976,7 @@ SET default_table_access_method = heap;
 --
 
 CREATE TABLE community.account_erasure_progress (
+    job_id uuid DEFAULT gen_random_uuid() NOT NULL,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     step bigint DEFAULT 0 NOT NULL,
@@ -1109,6 +1156,7 @@ CREATE TABLE community.member_locator_pending (
 --
 
 CREATE TABLE community.party_locator (
+    retained boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     kind text NOT NULL,
@@ -1116,6 +1164,7 @@ CREATE TABLE community.party_locator (
     owner_route integer NOT NULL,
     owner_id uuid NOT NULL,
     key text NOT NULL,
+    CONSTRAINT party_locator_retained_check CHECK (NOT retained OR kind = 'ban_actor'),
     CONSTRAINT party_locator_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT party_locator_check1 CHECK ((owner_route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
     CONSTRAINT party_locator_due_at_check CHECK (isfinite(due_at)),
@@ -1290,7 +1339,7 @@ CREATE TABLE community.realm (
     context_key uuid[] GENERATED ALWAYS AS (ARRAY[context_id]) STORED NOT NULL,
     head_revision_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
-    creator uuid NOT NULL,
+    creator uuid,
     votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
     admission_epoch bigint DEFAULT 1 NOT NULL,
     discovery_epoch bigint DEFAULT 1 NOT NULL,
@@ -1982,9 +2031,9 @@ CREATE TABLE community.realm_membership_proof (
     outcome text NOT NULL,
     transaction_id uuid NOT NULL,
     publication_transaction_id uuid,
-    principal_id uuid NOT NULL,
+    principal_id uuid,
     command_kind text NOT NULL,
-    command_key text NOT NULL,
+    command_key text,
     at timestamp with time zone NOT NULL,
     CONSTRAINT realm_membership_proof_at_check CHECK (isfinite(at)),
     CONSTRAINT realm_membership_proof_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
@@ -2009,7 +2058,7 @@ CREATE TABLE community.realm_revision (
     context_id uuid,
     context_key uuid[] GENERATED ALWAYS AS (ARRAY[context_id]) STORED NOT NULL,
     created_at timestamp with time zone NOT NULL,
-    author uuid NOT NULL,
+    author uuid,
     address text,
     votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
     presentation jsonb DEFAULT '{"rules": null, "avatarMediaId": null, "bannerMediaId": null}'::jsonb NOT NULL,
@@ -2684,6 +2733,25 @@ CREATE INDEX realm_book_label_by_concept ON community.realm_book_label_head USIN
 -- Name: realm_claim_request_pending_review; Type: INDEX; Schema: community; Owner: -
 --
 
+CREATE INDEX erasure_party_open ON community.party_locator (route,account_id,kind,due_at,owner_route,owner_id,key) WHERE NOT retained;
+CREATE UNIQUE INDEX account_erasure_job ON community.account_erasure_progress (job_id);
+CREATE INDEX erasure_realm_creator ON community.realm (creator, route, realm_id) WHERE creator IS NOT NULL;
+CREATE INDEX erasure_realm_remover ON community.realm (removed_by, route, realm_id) WHERE removed_by IS NOT NULL;
+CREATE INDEX erasure_realm_author ON community.realm_revision (author, route, revision_id) WHERE author IS NOT NULL;
+CREATE INDEX erasure_realm_member ON community.realm_member (account_id, route, realm_id);
+CREATE INDEX erasure_realm_terminal ON community.realm_member_terminal (account_id, route, realm_id);
+CREATE INDEX erasure_realm_proof ON community.realm_membership_proof (account_id, route, realm_id);
+CREATE INDEX erasure_realm_proof_principal ON community.realm_membership_proof (principal_id, route, realm_id, account_id, generation_id) WHERE principal_id IS NOT NULL;
+CREATE INDEX erasure_realm_admission ON community.realm_admission (account_id, route, realm_id);
+CREATE INDEX erasure_realm_claim ON community.realm_claim_request (account_id, route, realm_id);
+CREATE INDEX erasure_realm_verdict ON community.publication (actor, route, publication_id) WHERE actor IS NOT NULL;
+CREATE INDEX erasure_realm_ban_issued ON community.realm_ban (actor, route, realm_id) WHERE actor IS NOT NULL;
+CREATE INDEX erasure_realm_ban_received ON community.realm_ban (account_id, route, realm_id);
+CREATE INDEX erasure_realm_operation_member ON community.realm_membership_operation (member_account_id, route, operation_id) WHERE member_account_id IS NOT NULL;
+CREATE INDEX erasure_realm_operation_initiator ON community.realm_membership_operation (initiator_account_id, route, operation_id) WHERE initiator_account_id IS NOT NULL;
+CREATE INDEX erasure_realm_operation_operator ON community.realm_membership_operation (original_operator_account_id, route, operation_id) WHERE original_operator_account_id IS NOT NULL;
+CREATE INDEX erasure_realm_operation_requested ON community.realm_membership_operation ((split_part(actor_requested_by, ':', 4)), route, operation_id) WHERE actor_requested_by IS NOT NULL;
+
 CREATE INDEX realm_claim_request_pending_review ON community.realm_claim_request USING btree (route, realm_id, orphaned_at, request_id) INCLUDE (account_id, requested_at) WHERE (state = 'pending'::text);
 
 
@@ -3021,7 +3089,7 @@ CREATE CONSTRAINT TRIGGER realm_discovery_thread_log AFTER INSERT OR UPDATE ON c
 -- Name: realm realm_identity; Type: TRIGGER; Schema: community; Owner: -
 --
 
-CREATE TRIGGER realm_identity BEFORE UPDATE ON community.realm FOR EACH ROW EXECUTE FUNCTION community.guard_realm();
+CREATE TRIGGER realm_identity BEFORE INSERT OR UPDATE ON community.realm FOR EACH ROW EXECUTE FUNCTION community.guard_realm();
 
 
 --
@@ -3077,7 +3145,7 @@ CREATE TRIGGER realm_membership_operation_immutable BEFORE DELETE OR UPDATE ON c
 -- Name: realm_membership_proof realm_membership_proof_immutable; Type: TRIGGER; Schema: community; Owner: -
 --
 
-CREATE TRIGGER realm_membership_proof_immutable BEFORE DELETE OR UPDATE ON community.realm_membership_proof FOR EACH ROW EXECUTE FUNCTION community.guard_realm_member_terminal();
+CREATE TRIGGER realm_membership_proof_immutable BEFORE INSERT OR DELETE OR UPDATE ON community.realm_membership_proof FOR EACH ROW EXECUTE FUNCTION community.guard_membership_proof();
 
 
 --
@@ -3105,7 +3173,7 @@ CREATE TRIGGER realm_revision_default_policy BEFORE INSERT ON community.realm_re
 -- Name: realm_revision realm_revision_immutable; Type: TRIGGER; Schema: community; Owner: -
 --
 
-CREATE TRIGGER realm_revision_immutable BEFORE DELETE OR UPDATE ON community.realm_revision FOR EACH ROW EXECUTE FUNCTION community.guard_realm_revision();
+CREATE TRIGGER realm_revision_immutable BEFORE INSERT OR DELETE OR UPDATE ON community.realm_revision FOR EACH ROW EXECUTE FUNCTION community.guard_realm_revision();
 
 
 --

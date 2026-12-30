@@ -234,6 +234,15 @@ test.serial(
         .rowCount,
     ).toBe(1);
 
+    // A locator is a hint. Exercise recovery from the real unprojected sources.
+    expect((await system.database.pool.query(
+      'DELETE FROM community.revision_locator WHERE route=$1 AND account_id=$2 AND owner_id=$3',
+      [routeOf(account.id), account.id, editedRealm.realmId],
+    )).rowCount).toBeGreaterThan(0);
+    expect((await system.database.pool.query(
+      'DELETE FROM community.member_locator WHERE route=$1 AND account_id=$2 AND realm_id=$3',
+      [routeOf(account.id), account.id, firstMemberRealm.realmId],
+    )).rowCount).toBe(1);
     await erase(state, [
       editedRealm.realmId,
       firstMemberRealm.realmId,
@@ -266,21 +275,21 @@ test.serial(
       revision_id: string;
       title: string;
       summary: string;
-      author: string;
+      author: string | null;
     }>(
       `SELECT revision_id::text,title,summary,author::text FROM community.realm_revision
-       WHERE realm_id=$1 AND author=$2 ORDER BY created_at,revision_id`,
-      [editedRealm.realmId, account.id],
+       WHERE realm_id=$1 ORDER BY created_at,revision_id`,
+      [editedRealm.realmId],
     );
     const archived = revisions.rows.filter((revision) => revision.revision_id !== head);
     expect(archived.length).toBeGreaterThan(0);
-    expect(archived.every((revision) => revision.title === '' && revision.summary === '')).toBe(true);
+    expect(archived.every((revision) => revision.title === '' && revision.summary === '' && revision.author === null)).toBe(true);
     const current = await system.database.pool.query<{
-      creator: string;
+      creator: string | null;
       revision_id: string;
       title: string;
       summary: string;
-      author: string;
+      author: string | null;
     }>(
       `SELECT realm.creator::text, revision.revision_id::text, revision.title, revision.summary, revision.author::text
        FROM community.realm JOIN community.realm_revision revision
@@ -289,11 +298,11 @@ test.serial(
       [editedRealm.realmId],
     );
     expect(current.rows[0]).toMatchObject({
-      creator: account.id,
+      creator: null,
       revision_id: head,
       title: 'Retained current head',
       summary: 'Retained current head summary',
-      author: account.id,
+      author: null,
     });
     for (const statement of [
       'SELECT 1 FROM content.notice WHERE recipient_id=$1',
@@ -315,11 +324,21 @@ test.serial('deleting an account with no community, rating or notice data acknow
   // Each continuation must settle exactly once without scheduling another sweep.
   const pages = await state.system.database.pool.query(
     `SELECT count(*)::integer AS pages, bool_and(status='SUCCESS') AS settled
-     FROM dbos.workflow_status
-     WHERE name='community.account-erasure.step' AND starts_with(workflow_uuid,$1)`,
-    [`community-account-erasure:${state.persona.accountId}:notices:`],
+     FROM dbos.workflow_status w JOIN community.account_erasure_progress p
+       ON starts_with(w.workflow_uuid,'community-account-erasure:'||p.job_id::text||':notices:')
+     WHERE w.name='community.account-erasure.step' AND p.account_id=$1 AND p.route=$2`,
+    [state.persona.accountId, routeOf(state.persona.accountId)],
   );
   expect(pages.rows).toEqual([{ pages: 3, settled: true }]);
+  const copies = await state.system.database.pool.query(
+    `SELECT FROM dbos.workflow_status w JOIN dbos.workflow_input wi USING (workflow_uuid)
+     JOIN community.account_erasure_progress p
+       ON starts_with(w.workflow_uuid,'community-account-erasure:'||p.job_id::text||':')
+     WHERE p.account_id=$1 AND p.route=$2
+       AND (strpos(w.workflow_uuid,$1::uuid::text)>0 OR strpos(wi.inputs::text,$1::uuid::text)>0)`,
+    [state.persona.accountId, routeOf(state.persona.accountId)],
+  );
+  expect(copies.rows).toEqual([]);
   expect(status?.participants.community?.outcome).toBe('none');
   expect(status?.participants.community?.retained).toEqual([]);
   expectGlobalPending(status);
@@ -369,7 +388,17 @@ test.serial('a replayed tombstone event neither repeats work nor acknowledges tw
   if (!connectionString) throw new Error('Community test database URL is missing');
   const work = await createWorkClient(connectionString);
   try {
-    await createCommunityAccountErasureEffect({ client: work }).run(event);
+    const replay = await pool.connect();
+    try {
+      await replay.query('BEGIN');
+      await createCommunityAccountErasureEffect({ client: work }).admit(replay, event);
+      await replay.query('COMMIT');
+    } catch (error) {
+      await replay.query('ROLLBACK');
+      throw error;
+    } finally {
+      replay.release();
+    }
     await state.driver.settle();
 
     // The active custody workflow is independent of the replay above.
@@ -506,10 +535,11 @@ test.serial(
     // The next expiry is thirty days away. It must be durable without a running worker.
     await waitUntil(async () => {
       const { rowCount } = await system.database.pool.query(
-        `SELECT 1 FROM dbos.workflow_status
-         WHERE workflow_uuid LIKE $1 AND name='community.account-erasure.retention'
-           AND queue_name='governance' AND status='DELAYED' AND delay_until_epoch_ms >= $2`,
-        [`community-account-erasure:${account.id}:complete:%:retention:${secondDue}`, Date.parse(secondDue)],
+        `SELECT 1 FROM dbos.workflow_status w JOIN community.account_erasure_progress p
+           ON w.workflow_uuid LIKE 'community-account-erasure:'||p.job_id::text||':complete:%:retention:'||$1
+         WHERE p.account_id=$3 AND p.route=$4 AND w.name='community.account-erasure.retention'
+           AND w.queue_name='governance' AND w.status='DELAYED' AND w.delay_until_epoch_ms >= $2`,
+        [secondDue, Date.parse(secondDue), account.id, routeOf(account.id)],
       );
       return rowCount === 1;
     }, 'the next ban expiry to wait in the governance queue');

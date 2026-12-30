@@ -170,7 +170,20 @@ test('a community party locator effect that runs after the fence closes writes n
   const event = await ban(target, realmId, person);
   const erased = await erase(person);
   await closeFence(person.accountId);
-  await createPartyLocatorEffect(system.database.pool, () => new Date()).run(event);
+  const effect = createPartyLocatorEffect(system.database.pool, () => new Date());
+  // Lose only the resolution reply. The source mutation committed on its own
+  // partition, so the replay can no longer recover the issuer from the ban.
+  await system.database.pool.query(`CREATE FUNCTION public.interrupt_late_resolution() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'interrupted late resolution'; END; $$;
+    CREATE TRIGGER interrupt_late_resolution BEFORE UPDATE OF resolved_at ON access.erasure_late_item
+      FOR EACH ROW WHEN (OLD.participant='community') EXECUTE FUNCTION public.interrupt_late_resolution()`);
+  try {
+    await expect(effect.run(event)).rejects.toThrow('interrupted late resolution');
+  } finally {
+    await system.database.pool.query(`DROP TRIGGER interrupt_late_resolution ON access.erasure_late_item;
+      DROP FUNCTION public.interrupt_late_resolution()`);
+  }
+  await effect.run(event);
 
   expect(
     (

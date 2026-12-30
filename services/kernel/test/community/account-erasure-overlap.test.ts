@@ -40,7 +40,7 @@ test('delayed Content continuations coexist with new Community obligations on th
              AND a.participant='delivery') AS delivery
         FROM jsonb_to_recordset($1::jsonb) r(slot integer,id uuid,at timestamptz,route integer)
         JOIN access.erasure e ON (e.route,e.account_id)=(r.route,r.id)
-        LEFT JOIN community.account_erasure_progress m ON (m.route,m.account_id,m.erased_at)=(r.route,r.id,r.at)
+        LEFT JOIN community.account_erasure_progress m ON (m.route,m.account_id,date_trunc('milliseconds',m.erased_at))=(r.route,r.id,r.at)
         LEFT JOIN content.account_erasure_progress c ON (c.route,c.account_id,c.erased_at)=(r.route,r.id,r.at)
         WHERE e.version=1 AND date_trunc('milliseconds',e.at)=r.at`,
       [JSON.stringify(input)],
@@ -82,9 +82,9 @@ test('delayed Content continuations coexist with new Community obligations on th
       SELECT * FROM jsonb_to_recordset($1::jsonb) r(slot integer,id uuid,at timestamptz,route integer)
     ), fresh AS (
       SELECT r.slot,opening.created_at,done.completed_at
-      FROM arrivals r JOIN community.account_erasure_progress m ON (m.route,m.account_id,m.erased_at)=(r.route,r.id,r.at)
-      JOIN dbos.workflow_status opening ON opening.workflow_uuid='community-account-erasure:'||r.id::text||':close:0'
-      JOIN dbos.workflow_status done ON done.workflow_uuid='community-account-erasure:'||r.id::text||':proof:'||(m.step-1)
+      FROM arrivals r JOIN community.account_erasure_progress m ON (m.route,m.account_id,date_trunc('milliseconds',m.erased_at))=(r.route,r.id,r.at)
+      JOIN dbos.workflow_status opening ON opening.workflow_uuid='community-account-erasure:'||m.job_id::text||':close:0'
+      JOIN dbos.workflow_status done ON done.workflow_uuid='community-account-erasure:'||m.job_id::text||':proof:'||(m.step-1)
       WHERE opening.name='community.account-erasure.step' AND done.name=opening.name
          AND opening.queue_name='governance' AND done.queue_name=opening.queue_name
          AND done.status='SUCCESS'
