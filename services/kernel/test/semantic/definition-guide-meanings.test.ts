@@ -74,7 +74,7 @@ test('The actual bundled release supplies useful localized Type and field meanin
     expect(cookTime.descriptions!.en).toContain('not a time of day');
     expect(guide.properties['schema:recipeIngredient']!.descriptions!.en).toContain('language-tagged text');
     expect(guide.properties['schema:recipeYield']!.descriptions!.en).toContain('Number of servings');
-    expect(guide.properties['schema:abstract']!.descriptions!.en).toContain('summary document');
+    expect(guide.properties['schema:abstract']!.descriptions!.en).toContain('About post');
     expect(guide.properties['wdt:P3831']!.descriptions!.en).toContain('Concept');
 
     // Publication and activation still use native grants. A genuine old bundle

@@ -32,7 +32,6 @@ classes:
       - descriptiveLink
       - distributedOn
       - author
-      - abstract
       - datePublished
       - recipeIngredient
       - madeFromMaterial

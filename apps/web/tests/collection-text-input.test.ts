@@ -4,6 +4,7 @@ import { collectionTextIssue } from '../src/library/collections/editor/collectio
 test('native Collection scalar bounds retain exact whitespace, supplementary characters and optional values', () => {
   for (const [field, limit] of [
     ['title', 200],
+    ['summary', 250],
     ['description', 2000],
     ['note', 1000],
   ] as const) {

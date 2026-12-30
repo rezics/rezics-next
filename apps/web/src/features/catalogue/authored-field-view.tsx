@@ -501,9 +501,10 @@ function AuthoredFieldLive({
   }, [visible]);
   const property = current?.property ?? requestedProperty.current;
   const propertyLabel = authoredLabel(current, property, locale);
-  const sectionHelp = encyclopediaProperty(property)
-    ? pageText(current?.release.properties[property]?.descriptions, locale)
-    : undefined;
+  const sectionHelp =
+    property === 'schema:abstract' || encyclopediaProperty(property)
+      ? pageText(current?.release.properties[property]?.descriptions, locale)
+      : undefined;
   const draft = drafts[property];
   const [citationOptions, setCitationOptions] = useState<string>();
   const citationFocus = useRef(false);

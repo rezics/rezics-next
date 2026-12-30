@@ -25,8 +25,6 @@ import { GameContents, GameReleaseLinks } from '../catalogue/game-reader/entry';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../about-post';
 import { subjectIntroduction } from '../../subject/about-selection';
-import { originalLanguage } from '../../subject/language';
-import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import {
   gameReaderEntry,
@@ -92,7 +90,6 @@ import { PublicationEditorEntry } from '../catalogue/publication-editor-entry';
 import {
   planReads,
   platformRegistry,
-  pickText,
   walkStructuralContent,
   type CompositionDocument,
   type View,
@@ -133,7 +130,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { selectedSummary, synopsisChoices } from './subject-summary-reading/model';
+import { synopsisChoices } from './subject-summary-reading/model';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
 import type { Related, Subject, Summary } from '../../subject/read-contract';
@@ -2091,10 +2088,6 @@ export function SubjectPage({
       ) : null}
     </>
   );
-  const gameDescription =
-    readingDomain === 'game' && read
-      ? pickText(read.subject.descriptions, locale, originalLanguage(read.subject))
-      : undefined;
   const benchmarkEntry = overview && !framed && read && !page.account && !read.account && (
     <SubjectBenchmarkEntry subjectId={read.subject.id} subjectType={read.subject.type} locale={locale} />
   );
@@ -2245,14 +2238,7 @@ export function SubjectPage({
               getCoverReport={() => catalogueCoverReport(read.subject, read.summary)}
             />
           ),
-          summary: gameDescription?.text ? (
-            <DescriptionPassage
-              book
-              text={gameDescription.text}
-              language={gameDescription.lang ?? undefined}
-              locale={locale}
-            />
-          ) : peopleFamily ? (
+          summary: peopleFamily ? (
             <PeopleProfileContext locale={locale} detailsHref={profileDetails}>
               {claimable && (
                 <PublicClaims key={read.subject.id} scope={{ subjectId: read.subject.id }} locale={locale} />
@@ -2342,7 +2328,11 @@ export function SubjectPage({
   const aboutArticle = aboutOwner && introduction && (
     <AboutPost
       owner={aboutOwner}
-      title={m.subject_about_article({ title: subjectPageTitle(page, locale) }, { locale: locale as never })}
+      title={
+        readingDomain === 'game'
+          ? m.game_reader_overview_title({}, { locale: locale as never })
+          : m.subject_about_article({ title: subjectPageTitle(page, locale) }, { locale: locale as never })
+      }
     />
   );
   const gameGalleryHref = viewHref('gallery');
@@ -2363,22 +2353,7 @@ export function SubjectPage({
         {...(gameInitial ? { initial: gameInitial } : {})}
         lead={overviewHeader}
         panel={renderDetailPanels}
-        about={
-          !aboutOwner ? (
-            readingLead
-          ) : (
-            <AboutPost owner={aboutOwner} title={m.game_reader_overview_title({}, { locale: locale as never })}>
-              {gameDescription?.text && selectedSummary(read.subject, locale, read.documents) ? (
-                <section data-slot="game-about" className="min-w-0 space-y-3">
-                  <h2 className="text-2xl font-semibold">
-                    {m.game_reader_overview_title({}, { locale: locale as never })}
-                  </h2>
-                  {readingLead}
-                </section>
-              ) : null}
-            </AboutPost>
-          )
-        }
+        about={aboutArticle}
         community={readingCommunity}
         visitHref={currentHref}
         media={

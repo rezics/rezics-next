@@ -1,3 +1,4 @@
+import type { StoredIntroductionPatch } from './collection-introduction.ts';
 import { collectionCapabilities } from './collection-capabilities.ts';
 import { nativeTargetFamily, type ReadingDestination } from '@rezics/operations/resource';
 import { jsonObjectParameter } from '../database/json.ts';
@@ -145,6 +146,7 @@ export async function updateCollection(
   changes: CollectionChanges,
   context: WriteContext,
   membership?: Pick<Collection, 'membershipKind' | 'builtinKind' | 'hasSavedRule'>,
+  introduction?: StoredIntroductionPatch,
 ): Promise<Collection | null> {
   const row = await collectionUpdate.run(client, {
     route,
@@ -152,6 +154,10 @@ export async function updateCollection(
     revision,
     title: changes.title,
     description: changes.description,
+    set_document: introduction?.description !== undefined,
+    document: introduction?.description ?? null,
+    set_about: introduction?.about !== undefined,
+    about: introduction?.about ?? null,
     visibility: changes.visibility,
     set_capabilities: changes.capabilities !== undefined,
     capabilities: [...(changes.capabilities ?? [])],
@@ -161,7 +167,14 @@ export async function updateCollection(
     cover_media_id: changes.coverMediaId ?? null,
     ...write(context),
   });
-  return row ? asCollection({ ...row, ...membership } as CollectionResult) : null;
+  return row
+    ? asCollection({
+        ...row,
+        ...(membership?.membershipKind === undefined ? {} : { membershipKind: membership.membershipKind }),
+        ...(membership?.builtinKind === undefined ? {} : { builtinKind: membership.builtinKind }),
+        ...(membership?.hasSavedRule === undefined ? {} : { hasSavedRule: membership.hasSavedRule }),
+      })
+    : null;
 }
 
 export async function tombstoneCollection(

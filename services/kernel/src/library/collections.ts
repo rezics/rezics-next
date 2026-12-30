@@ -24,6 +24,12 @@ import {
   type CollectionTarget,
   type ReadingDestination,
 } from '@rezics/operations/resource';
+import {
+  introductionPatch,
+  readIntroduction,
+  type CollectionPostCheck,
+  type IntroductionPatch,
+} from './collection-introduction.ts';
 import { readableMemberTargets, sameMemberTarget } from './member-target.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { writeCollectionMemberApplication } from './collection-member-applications.ts';
@@ -138,10 +144,12 @@ import {
 const MAX_MEMBER_COUNT = 2_147_483_647;
 const TITLE_LIMIT = 200;
 const DESCRIPTION_LIMIT = 2_000;
+const CURATED_SUMMARY_LIMIT = 250;
 const NOTE_LIMIT = 1_000;
 const COLLECTION_CREATE_KIND = 'library.collection.create';
 
 type CollectionPatch = PresentationSelection & {
+  introduction?: IntroductionPatch;
   revision: number;
   title?: string;
   description?: string | null;
@@ -430,6 +438,7 @@ export async function addCollectionMemberIfAbsentNative(
 }
 
 export function createCollectionCommands(config: {
+  checkCollectionPost?: CollectionPostCheck;
   readResources?: ResourceReader;
   pool: Pool;
   access: Access;
@@ -519,7 +528,13 @@ export function createCollectionCommands(config: {
     deadline = deadlineFor(WORK_STEP_DEADLINE_MS),
   ): Promise<CommandOutcome<Collection>> {
     const title = requiredText(draft.title, TITLE_LIMIT);
-    const description = draft.description === undefined ? null : optionalText(draft.description, DESCRIPTION_LIMIT);
+    const description =
+      draft.description === undefined
+        ? null
+        : optionalText(
+            draft.description,
+            draft.membershipKind === 'dynamic' ? DESCRIPTION_LIMIT : CURATED_SUMMARY_LIMIT,
+          );
     const visibility = visibilityOf(draft.visibility);
     const selection = presentationSelection(draft);
     if (draft.membershipKind === 'dynamic' && selection.capabilities !== undefined) throw invalid();
@@ -1063,6 +1078,8 @@ export function createCollectionCommands(config: {
     requestKey: string,
   ): Promise<CommandOutcome<Collection>> {
     const selection = presentationSelection(patch);
+    const introduction = patch.introduction === undefined ? undefined : introductionPatch(patch.introduction);
+    const target = introduction?.target;
     const revision = patch.revision === 0 ? 0 : revisionOf(patch.revision);
     const title = patch.title === undefined ? undefined : requiredText(patch.title, TITLE_LIMIT);
     const description =
@@ -1073,6 +1090,7 @@ export function createCollectionCommands(config: {
       revision,
       title: title ?? null,
       description: description ?? null,
+      ...(introduction && { introduction: introduction.changes }),
       visibility: visibility ?? null,
       ...selection,
       present: {
@@ -1081,7 +1099,7 @@ export function createCollectionCommands(config: {
         visibility: visibility !== undefined,
       },
     };
-    if (revision === 0 && selection.capabilities !== undefined) throw invalid();
+    if (revision === 0 && (selection.capabilities !== undefined || introduction)) throw invalid();
     if (revision === 0 && actor.kind === 'account' && actor.scopes.includes('collection:update')) {
       const route = routeOf(id);
       if (route !== null && routeOf(actor.accountId) === route) {
@@ -1142,7 +1160,19 @@ export function createCollectionCommands(config: {
       input,
       async (tx, command, route) => {
         const current = await activeCollection(tx, route, id);
-        if (current.membershipKind !== 'curated' && selection.capabilities !== undefined) throw invalid();
+        if (current.membershipKind !== 'curated' && (selection.capabilities !== undefined || introduction))
+          throw invalid();
+        if (current.membershipKind === 'curated' && description && codePoints(description) > CURATED_SUMMARY_LIMIT)
+          throw invalid();
+        let introductionChanged = false;
+        if (introduction) {
+          if (actor.kind !== 'account' || current.curatorAccountId !== actor.accountId) throw new GrantDeniedError();
+          const previous = await readIntroduction(tx, current);
+          const next = introduction.changes;
+          introductionChanged =
+            (next.description !== undefined && next.description !== previous.description) ||
+            (next.about !== undefined && next.about !== previous.about);
+        }
         // Built-in membership becomes shareable only through the explicit publication workflow.
         if (
           visibility &&
@@ -1163,17 +1193,12 @@ export function createCollectionCommands(config: {
         };
         const value = await collectionMutationApplication().updateMetadata(
           tx,
-          { route, before: current, revision, changes, ...command },
+          { route, before: current, revision, changes, introductionChanged, ...command },
           {
             conflict() {
               throw new ProblemError('conflict');
             },
-            write: () =>
-              updateCollectionRow(tx, route, id, revision, changes, command, {
-                ...(current.membershipKind === undefined ? {} : { membershipKind: current.membershipKind }),
-                ...(current.builtinKind === undefined ? {} : { builtinKind: current.builtinKind }),
-                ...(current.hasSavedRule === undefined ? {} : { hasSavedRule: current.hasSavedRule }),
-              }),
+            write: () => updateCollectionRow(tx, route, id, revision, changes, command, current, introduction?.changes),
             retirePublication: () => retireCollectionPublicationWork(tx, route, id),
             reducePublicSource: () => recordPublicCollectionReduction(tx, route, id, command.transactionId),
             readCurrent: () => activeCollection(tx, route, id),
@@ -1182,7 +1207,13 @@ export function createCollectionCommands(config: {
         return { value, events: collectionEvents('updated', id, wasListed !== listed(value)) };
       },
       undefined,
-      undefined,
+      target
+        ? async () => {
+            if (!config.checkCollectionPost) throw new ProblemError('dependency_unavailable');
+            if (!(await config.checkCollectionPost(actor, target, deadlineFor(WORK_STEP_DEADLINE_MS))))
+              throw notFound();
+          }
+        : undefined,
       selection,
     );
   }

@@ -20,7 +20,6 @@ classes:
     class_uri: schema:Chapter
     description: An independently addressable chapter, with optional links to published readings.
     slots:
-      - abstract
       - citation
       - alternateName
       - inLanguage
@@ -61,7 +60,6 @@ classes:
       - character
       - narrativeLocation
       - awardReceived
-      - abstract
       - openLibraryId
       - bangumiSubjectId
       - datePublished

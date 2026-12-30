@@ -295,9 +295,9 @@ See a [month-only example](imports.md#assemble-commands).
 
 Single-Subject and single-statement writes accept Text and Blocks snapshots
 `{ document, licence, language }` with an SPDX or `LicenseRef-` identifier and a BCP 47 language.
-The serialized document may occupy at most 2 MiB. Content restrictions on image and media
-nodes still apply. Content stores the document and licence. Semantic stores `{ language, document: id, digest }`.
-Media stays `unsupported` on those routes. [Bulk summaries and covers](imports.md#import-field-groups)
+The serialized document may occupy at most 2 MiB. Image, video and media nodes, even inside
+a quotation, return `unsupported` at the document path. Content stores the document and licence.
+Semantic stores `{ language, document: id, digest }`. [Bulk summaries and covers](imports.md#import-field-groups)
 have separate rights and provenance requirements.
 
 ## Compiler layers

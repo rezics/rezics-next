@@ -4,12 +4,28 @@ import type { ReadContext } from './model.ts';
 import readContainingThread from './read-containing-post-thread.sql';
 import { ContentNotFoundError, readPostMetadata, snapshot, type ContentReadDependencies } from './reads.ts';
 
-/** Catalogue proposals disclose the citation publicly. Check both readers without loading a body. */
-export async function canCiteIntroduction(
+type ExactPost = { postId: string; revisionId: string };
+
+export function canCiteIntroduction(
   dependencies: ContentReadDependencies,
   subject: string,
-  { postId, revisionId }: { postId: string; revisionId: string },
+  target: ExactPost,
   context: ReadContext,
+) {
+  return publicPost(dependencies, target, context, subject);
+}
+
+/** Library owns the placement. Selecting a Post does not claim it names a catalogue Subject. */
+export function canCiteCollectionPost(dependencies: ContentReadDependencies, target: ExactPost, context: ReadContext) {
+  return publicPost(dependencies, target, context, null);
+}
+
+/** Check both readers without loading a body. Only catalogue selections require a stated Subject. */
+async function publicPost(
+  dependencies: ContentReadDependencies,
+  { postId, revisionId }: ExactPost,
+  context: ReadContext,
+  subject: string | null,
 ): Promise<boolean> {
   const route = routeOf(postId);
   if (route === null || routeOf(revisionId) !== route) return false;
@@ -24,10 +40,11 @@ export async function canCiteIntroduction(
         post?.visibility === 'published' &&
         post.id === postId &&
         post.revisionId === revisionId &&
-        post.subjectIds.includes(subject)
+        (subject === null || post.subjectIds.includes(subject))
       );
     };
     if (!(await disclosed(context))) return false;
+    if (context.actor.kind === 'anonymous') return true;
     return await disclosed({ actor: { kind: 'anonymous' }, deadline: context.deadline });
   } catch (error) {
     if (error instanceof ContentNotFoundError) return false;

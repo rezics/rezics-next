@@ -5,9 +5,10 @@ export function authoredProperties(release: Release, type: string): string[] {
   const fields = (release.types[type]?.properties ?? []).filter(
     (id) => release.properties[id]?.datatype === 'document',
   );
-  // Keep the native summary or specialist document first when adding optional encyclopedia sections.
+  // A quotation opens on the quoted text even when it also has a Description.
   return [
-    ...fields.filter((id) => !encyclopediaProperty(id)),
+    ...fields.filter((id) => id === 'schema:text'),
+    ...fields.filter((id) => id !== 'schema:text' && !encyclopediaProperty(id)),
     ...Object.keys(encyclopediaSections).filter((id) => fields.includes(id)),
   ];
 }

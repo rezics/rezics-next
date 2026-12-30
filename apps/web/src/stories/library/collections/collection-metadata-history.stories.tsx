@@ -25,7 +25,7 @@ const source: CollectionMetadataHistorySource = {
       items: [9, 7].map((revision) => ({
         revision,
         recordedAt,
-        changedFields: ['title', 'description', 'visibility', 'capabilities', 'coverMediaId'],
+        changedFields: ['title', 'description', 'introduction', 'visibility', 'capabilities', 'coverMediaId'],
       })),
       next: null,
       actions: { review: true, reapply: false },
@@ -38,10 +38,10 @@ const source: CollectionMetadataHistorySource = {
       revision,
       recordedAt,
       basis,
-      changedFields: ['title', 'description', 'visibility', 'capabilities', 'coverMediaId'],
+      changedFields: ['title', 'description', 'introduction', 'visibility', 'capabilities', 'coverMediaId'],
       before: {
         title: 'Reading list',
-        description: 'First paragraph.\n\nOriginal second paragraph.',
+        description: 'Books for our reading group.',
         visibility: 'private',
         capabilities: [],
         presentationKind: null,
@@ -49,7 +49,7 @@ const source: CollectionMetadataHistorySource = {
       },
       after: {
         title: revision === 9 ? 'Books for winter' : 'Reading list for autumn',
-        description: 'First paragraph.\n\nRevised second paragraph.',
+        description: 'Seasonal picks for our Sunday reading group.',
         visibility: 'public',
         capabilities: ['reading', 'gallery'],
         presentationKind: 'schema:Book',
@@ -92,7 +92,11 @@ export const AddressedComparison: Story = {
         await canvas.findByRole('checkbox', { name: m.library_collection_metadata_history_select({ revision }) }),
       );
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_metadata_history_compare() }));
-    await expect(await canvas.findByRole('table')).toBeVisible();
-    await expect(canvas.getByText('Books for winter')).toBeVisible();
+    await expect(await canvas.findByText(m.library_collection_metadata_history_compared())).toBeVisible();
+    await expect(canvas.getByText(m.collection_introduction_history())).toBeVisible();
+    const titleComparison =
+      canvas.queryByRole('table') ??
+      canvas.getByRole('heading', { name: m.library_collection_title() }).closest('article')!;
+    await expect(within(titleComparison).getByText('Books for winter')).toBeVisible();
   },
 };

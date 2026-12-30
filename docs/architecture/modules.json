@@ -3108,6 +3108,7 @@
         "apps/web/src/features/pages/subject-page-load.ts",
         "apps/web/src/features/pages/document-value.tsx",
         "apps/web/src/features/pages/document-excerpt.ts",
+        "apps/web/src/features/pages/subject-passage.tsx",
         "apps/web/src/features/pages/recipe-publication/guide.ts",
         "apps/web/src/features/pages/values.tsx",
         "apps/web/src/features/pages/subject-community-lifetime.tsx",

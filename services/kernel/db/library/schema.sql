@@ -3688,6 +3688,8 @@ CREATE TABLE library.collection (
     copy_selection jsonb,
     reading_revision integer DEFAULT 0 NOT NULL,
     rule_geo json,
+    introduction_document text,
+    introduction_about text,
     CONSTRAINT collection_active_deletion CHECK (((state <> 'active'::text) OR (deleted_at IS NULL))),
     CONSTRAINT collection_builtin_identity_check CHECK (
 CASE membership_kind
@@ -3710,7 +3712,9 @@ END),
     CONSTRAINT collection_deletion_id_state_check CHECK (((state = 'deleted'::text) = (deletion_id IS NOT NULL))),
     CONSTRAINT collection_deletion_pair CHECK (((deleted_at IS NULL) = (purge_after IS NULL))),
     CONSTRAINT collection_deletion_window CHECK ((purge_after = (deleted_at + '720:00:00'::interval))),
-    CONSTRAINT collection_description_check CHECK (((description IS NULL) OR (char_length(description) <= 2000))),
+    CONSTRAINT collection_description_check CHECK (((description IS NULL) OR (char_length(description) <= 250) OR ((membership_kind = 'dynamic'::text) AND (char_length(description) <= 2000)))),
+    CONSTRAINT collection_introduction_about_check CHECK (((introduction_about IS NULL) OR ((membership_kind = 'curated'::text) AND (octet_length(introduction_about) <= 256)))),
+    CONSTRAINT collection_introduction_document_check CHECK (((introduction_document IS NULL) OR ((membership_kind = 'curated'::text) AND (octet_length(introduction_document) <= 65536)))),
     CONSTRAINT collection_member_count_check CHECK ((member_count >= 0)),
     CONSTRAINT collection_membership_kind_check CHECK ((membership_kind = ANY (ARRAY['curated'::text, 'dynamic'::text]))),
     CONSTRAINT collection_order_epoch_check CHECK ((order_epoch >= 0)),
@@ -4129,8 +4133,8 @@ CREATE TABLE library.collection_metadata_history (
     after_cover_media_id uuid,
     CONSTRAINT collection_metadata_history_after_visibility_check CHECK ((after_visibility = ANY (ARRAY['private'::text, 'unlisted'::text, 'public'::text]))),
     CONSTRAINT collection_metadata_history_before_visibility_check CHECK ((before_visibility = ANY (ARRAY['private'::text, 'unlisted'::text, 'public'::text]))),
-    CONSTRAINT collection_metadata_history_changed_fields_check CHECK (((cardinality(changed_fields) >= 1) AND (cardinality(changed_fields) <= 6))),
-    CONSTRAINT collection_metadata_history_changed_fields_check1 CHECK ((changed_fields <@ ARRAY['title'::text, 'description'::text, 'visibility'::text, 'presentationKind'::text, 'capabilities'::text, 'coverMediaId'::text])),
+    CONSTRAINT collection_metadata_history_changed_fields_check CHECK (((cardinality(changed_fields) >= 1) AND (cardinality(changed_fields) <= 7))),
+    CONSTRAINT collection_metadata_history_changed_fields_check1 CHECK ((changed_fields <@ ARRAY['title'::text, 'description'::text, 'introduction'::text, 'visibility'::text, 'presentationKind'::text, 'capabilities'::text, 'coverMediaId'::text])),
     CONSTRAINT collection_metadata_history_revision_check CHECK ((revision >= 2))
 );
 

@@ -28,7 +28,6 @@ classes:
     exact_mappings:
       - wd:Q95074
     slots:
-      - abstract
       - alternateName
       - birthDate
       - characterBirthday

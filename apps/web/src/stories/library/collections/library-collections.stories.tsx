@@ -737,21 +737,18 @@ export const CreateUnavailable: Story = {
 
 const readingTitle =
   'Winter reading by the sea — islands, lighthouses and long journeys home in novels from Scotland, Japan and the Caribbean';
-const readingDescription = [
-  'For our Sunday reading group, start with To the Lighthouse and The Sound of Waves. Bring both translations of the island chapter and mark where each narrator first mentions the weather.',
-  'For the last meeting, read Wide Sargasso Sea again. Compare the places Antoinette remembers with the ones other people describe for her. Which details would change if the story began at sea?',
-  'Keep this list private until we have agreed on the final selection and checked which editions everyone can borrow.',
-].join('\n\n');
+const readingSummary =
+  'Our Sunday reading group compares how Woolf, Mishima and Rhys write about islands, weather and the journey home.';
 
 async function preparePrivateDraft(context: { canvasElement: HTMLElement }) {
   const { view, title } = await creationReady(context);
-  const description = view.getByRole('textbox', { name: m.library_collection_description() });
+  const description = view.getByRole('textbox', { name: m.subject_short_description() });
   const visibility = view.getByRole('radio', { name: new RegExp(m.library_visibility_private()) });
   await userEvent.click(title);
   await userEvent.paste(readingTitle);
   await userEvent.click(visibility);
   await userEvent.click(description);
-  await userEvent.paste(readingDescription);
+  await userEvent.paste(readingSummary);
   await expect(visibility).toBeChecked();
   return { view, title, description, visibility };
 }
@@ -776,10 +773,10 @@ async function reviewRefusal(context: { canvasElement: HTMLElement }) {
   await expect(alert).toHaveTextContent(m.library_collection_create_refused());
   await expect(alert).toHaveFocus();
   await expect(refusedCreates).toMatchObject([
-    { reader: draftReader, body: { title: readingTitle, description: readingDescription, visibility: 'private' } },
+    { reader: draftReader, body: { title: readingTitle, description: readingSummary, visibility: 'private' } },
   ]);
   await expect(title).toHaveValue(readingTitle);
-  await expect(description).toHaveValue(readingDescription);
+  await expect(description).toHaveValue(readingSummary);
   await expect(visibility).toBeChecked();
   await expect(title).toBeEnabled();
   await expect(description).toBeEnabled();
@@ -814,7 +811,7 @@ export const ReplaceDraftReader: Story = {
     await expect(description).not.toBeInTheDocument();
     const fresh = await creationReady(context);
     await expect(fresh.title).toHaveValue('');
-    await expect(fresh.view.getByRole('textbox', { name: m.library_collection_description() })).toHaveValue('');
+    await expect(fresh.view.getByRole('textbox', { name: m.subject_short_description() })).toHaveValue('');
     await expect(fresh.view.queryByRole('alert')).toBeNull();
     await expect(fresh.view.queryByText(readingTitle, { exact: false })).toBeNull();
     const submit = fresh.view.getByRole('button', { name: m.library_collection_create() });
@@ -852,16 +849,14 @@ export const CreateDraftDeparture: Story = {
   play: async (context) => {
     const { view, title } = await creationReady(context);
     await userEvent.type(title, 'A small reading list');
-    await userEvent.type(view.getByRole('textbox', { name: m.library_collection_description() }), 'Keep these notes');
+    await userEvent.type(view.getByRole('textbox', { name: m.subject_short_description() }), 'Keep these notes');
     void creationVisit.router.navigate({ href: `/${getLocale()}/library/collections` });
     const dialog = await within(document.body).findByRole('alertdialog');
     const stay = within(dialog).getByRole('button', { name: m.library_collection_draft_navigation_stay() });
     await waitFor(() => expect(stay).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await expect(title).toHaveValue('A small reading list');
-    await expect(view.getByRole('textbox', { name: m.library_collection_description() })).toHaveValue(
-      'Keep these notes',
-    );
+    await expect(view.getByRole('textbox', { name: m.subject_short_description() })).toHaveValue('Keep these notes');
     void creationVisit.router.navigate({ href: `/${getLocale()}/library/collections` });
     await expect(await within(document.body).findByRole('alertdialog')).toHaveTextContent(
       m.library_collection_create_departure_description(),

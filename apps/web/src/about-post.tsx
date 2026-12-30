@@ -5,7 +5,8 @@ import type { ExactRevisionIdentity } from './threads/exact-revision';
 type Owner = { kind: 'subject'; id: string; context: string } | { kind: 'realm'; id: string };
 export type AboutPlacement =
   | NonNullable<ReturnType<typeof subjectIntroduction>>
-  | (ExactRevisionIdentity & { owner: { kind: 'realm'; id: string }; language: string });
+  | (ExactRevisionIdentity & { owner: { kind: 'realm'; id: string }; language: string })
+  | (ExactRevisionIdentity & { owner: { kind: 'collection'; id: string }; language: string });
 
 /** The host supplies its selected placement. A mention or a recent discussion cannot select a post. */
 const Selection = createContext<AboutPlacement | undefined>(undefined);
@@ -14,6 +15,24 @@ export const ReviewSummarySelection = createContext<{ node: string; pending: boo
 );
 export const AboutPostProvider = Selection.Provider;
 const Article = lazy(() => import('./threads/about-article'));
+
+/** A Library placement is only supplied by the currently disclosed curated list detail. */
+export function CollectionAboutPost({
+  id,
+  title,
+  article,
+}: {
+  id: string;
+  title: string;
+  article: ExactRevisionIdentity & { language: string };
+}) {
+  const selection = { ...article, owner: { kind: 'collection' as const, id } };
+  return (
+    <Suspense fallback={null}>
+      <Article key={JSON.stringify(selection)} selection={selection} title={title} />
+    </Suspense>
+  );
+}
 
 const LivingArticle = lazy(() => import('./threads/review-summary'));
 

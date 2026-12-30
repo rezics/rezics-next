@@ -4,6 +4,29 @@
 
 These are editor requirements. Use the [reading contract](collection-presentation.md#compact-collection-reading) to check how the result should appear and the [source inventory](collection-presentation.md#current-source-inventory) to see which operations exist.
 
+## Introduce a curated Collection
+
+Give readers one sentence in **Summary** when creating or editing a list. For example, a playlist can
+name the course and intended audience. In the editor the curator can also open **Description and About**.
+
+- Write a **Description** to explain the order or prerequisites. The Text document supports formatting
+  and links. It allows up to 64 KiB of canonical JSON and excludes embedded media.
+- Paste a published **About post** revision and choose its language for a longer guide with media.
+  Visitors can expand the guide below the list actions. The original author keeps the credit.
+  Editing the Post leaves this selection pinned. If it becomes unavailable, hide it from readers.
+  The curator can remove or replace a withheld selection without seeing private Post details.
+
+Library owns this placement on the managed Subject. The public Post can introduce a list without naming
+a catalogue Subject. It must be readable by both the visitor and a signed-out reader. A placement here
+does not publish a catalogue assertion or put the list in the Subject introduction feed.
+
+The plain Summary travels as `description`. Only curated detail returns the optional `introduction`
+with a rich `description` and an `about` reference containing `postId`, `revisionId` and `language`.
+PATCH only the changed members under the current Collection revision. Omit a field to preserve it,
+including a hidden selection, or send null to clear it. Review and conflict recovery retain those choices.
+History records the field change without copying the article or formatted text into earlier views.
+A dynamic list keeps its existing plain description.
+
 ## Model and definitions
 
 Collection `presentationKind` is a definitions TypeId, never a fixed vertical enum, Concept/public tag or private
@@ -163,7 +186,10 @@ with the [presentation](../../../services/kernel/test/library/collection-present
 [saved-rule cases](../../../services/kernel/test/library/collection-rules-http.test.ts).
 A route alone cannot establish deployment, eligibility or complete public membership.
 
-Decision: Collection title/description/occurrence-note inputs explain native limits of 200/2,000/1,000 Unicode scalar values, preserve whitespace and optional empty/null meaning, and show field corrections for overflow or NUL before capturing a new command; a new multi-step Save validates all staged text before any write, while uncertain commands replay their original capture. Controls allow correction without UTF-16 truncation.
+Limit titles to 200 Unicode scalar values, curated Summaries to 250, dynamic descriptions to 2,000
+and occurrence notes to 1,000. Preserve whitespace and optional empty or null values. Flag overflow
+and NUL before capturing a new command. Validate all staged text before the first write. Replay an
+uncertain command from its original capture. Allow corrections without UTF-16 truncation.
 
 Decision: Collection description and occurrence-note readers retain a focused collapsed disclosure through resize until deliberate blur remeasures its need; expanded text keeps its collapse action, and occurrence expansion remains parent-authoritative when controlled.
 

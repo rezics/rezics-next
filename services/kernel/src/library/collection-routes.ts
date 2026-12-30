@@ -1,3 +1,8 @@
+import {
+  collectionIntroductionSchema,
+  collectionIntroductionPatchSchema,
+  type CollectionPostCheck,
+} from './collection-introduction.ts';
 import { canManageUnavailable } from './member-presentation.ts';
 import { readableMemberTargets } from './member-target.ts';
 import { destinationSchema, planSchema, presentedDestinationSchema, previewPlan } from './collection-destinations.ts';
@@ -62,6 +67,7 @@ import { withCollectionRetentionDeclaration } from './collection-retention-bound
 type Dependencies = {
   exposeSubjects?: (reader: () => ReturnType<typeof createCollectionReads>) => void;
   readFavorites?: FavoriteCollectionReader;
+  checkCollectionPost?: CollectionPostCheck;
   readResources?: ResourceReader;
   pool: Pool;
   access: () => Access;
@@ -322,6 +328,7 @@ function collectionDetailSchema() {
       favoritesSchema(),
       embedded(collectionSchema(), {
         ...curatorFields,
+        introduction: t.Optional(collectionIntroductionSchema),
         readNext: t.Optional(t.Literal(true)),
         reading: t.Optional(readingSchema),
         copiedFrom: t.Optional(
@@ -359,6 +366,7 @@ function collectionResponse() {
 const metadataHistoryField = t.Union([
   t.Literal('title'),
   t.Literal('description'),
+  t.Literal('introduction'),
   t.Literal('visibility'),
   t.Literal('presentationKind'),
   t.Literal('capabilities'),
@@ -393,7 +401,7 @@ const metadataHistoryPageResponse = t.Object(
         {
           revision,
           recordedAt: t.String(),
-          changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 6 }),
+          changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 7 }),
         },
         closed,
       ),
@@ -435,7 +443,7 @@ function metadataHistoryChangeResponse() {
         collectionId: id,
         revision,
         recordedAt: t.String(),
-        changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 6 }),
+        changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 7 }),
         before: historicalSnapshot(),
         after: historicalSnapshot(),
         basis: metadataHistoryBasis,
@@ -859,6 +867,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
   }
   const write = () =>
     (commands ??= createCollectionCommands({
+      ...(dependencies.checkCollectionPost && { checkCollectionPost: dependencies.checkCollectionPost }),
       ...(dependencies.readResources ? { readResources: dependencies.readResources } : {}),
       pool,
       access: dependencies.access(),
@@ -870,6 +879,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
     }));
   const read = () =>
     (reads ??= createCollectionReads({
+      ...(dependencies.checkCollectionPost && { checkCollectionPost: dependencies.checkCollectionPost }),
       ...(dependencies.readResources ? { readResources: dependencies.readResources } : {}),
       pool,
       access: dependencies.access(),
@@ -1534,6 +1544,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               revision: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
               title: t.Optional(t.String()),
               description: t.Optional(nullableString),
+              introduction: t.Optional(collectionIntroductionPatchSchema),
               visibility: t.Optional(visibility),
               capabilities: t.Optional(capabilitySchema()),
               presentationKind: t.Optional(nullableString),

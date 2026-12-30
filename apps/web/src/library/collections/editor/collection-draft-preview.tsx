@@ -6,6 +6,8 @@ import { Eye } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { CollectionMemberList } from './collection-editor';
+import type { CollectionIntroduction } from '../collection-introduction';
+import { IntroductionPreview } from './collection-introduction-preview';
 import type { EditableCollectionPage } from '../reader/collection-load';
 import type { CollectionMember, CollectionVisibility } from '../../reads';
 import { visibilityLabel, visibilityNote } from './collection-visibility-field';
@@ -16,6 +18,8 @@ export function CollectionDraftPreview({
   title,
   capabilities,
   description,
+  introduction,
+  disabled,
   visibility,
   members,
 }: {
@@ -23,6 +27,8 @@ export function CollectionDraftPreview({
   title: string;
   capabilities: CollectionCapability[];
   description: string;
+  introduction: CollectionIntroduction | undefined;
+  disabled: boolean;
   visibility: CollectionVisibility;
   members: readonly CollectionMember[];
 }) {
@@ -33,6 +39,7 @@ export function CollectionDraftPreview({
     <>
       <Button
         ref={trigger}
+        disabled={disabled}
         type="button"
         variant="ghost"
         className="ui-control max-sm:size-11 max-sm:px-0"
@@ -65,6 +72,7 @@ export function CollectionDraftPreview({
               </p>
               {capabilities.length > 0 && <p className="text-sm">{capabilityLabels(capabilities)}</p>}
               {description && <p className="whitespace-pre-wrap">{description}</p>}
+              <IntroductionPreview value={introduction} />
             </header>
             {members.length ? (
               <CollectionMemberList

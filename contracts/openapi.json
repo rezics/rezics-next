@@ -105594,6 +105594,57 @@
                             "id": {
                               "type": "string"
                             },
+                            "introduction": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "about": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "language": {
+                                      "maxLength": 63,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "postId": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "revisionId": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "postId",
+                                    "revisionId",
+                                    "language"
+                                  ],
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ]
+                                },
+                                "aboutUnavailable": {
+                                  "const": true,
+                                  "type": "boolean"
+                                },
+                                "description": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/components/schemas/text_Document"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "description",
+                                "about"
+                              ],
+                              "type": "object"
+                            },
                             "memberCount": {
                               "type": [
                                 "integer",
@@ -106346,6 +106397,51 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "introduction": {
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "about": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "maxLength": 63,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "postId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "revisionId": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "postId",
+                          "revisionId",
+                          "language"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/text_Document"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [],
+                    "type": "object"
                   },
                   "presentationKind": {
                     "type": [
@@ -116244,6 +116340,7 @@
                               "enum": [
                                 "title",
                                 "description",
+                                "introduction",
                                 "visibility",
                                 "presentationKind",
                                 "capabilities",
@@ -116251,7 +116348,7 @@
                               ],
                               "type": "string"
                             },
-                            "maxItems": 6,
+                            "maxItems": 7,
                             "minItems": 1,
                             "type": "array"
                           },
@@ -116909,6 +117006,7 @@
                         "enum": [
                           "title",
                           "description",
+                          "introduction",
                           "visibility",
                           "presentationKind",
                           "capabilities",
@@ -116916,7 +117014,7 @@
                         ],
                         "type": "string"
                       },
-                      "maxItems": 6,
+                      "maxItems": 7,
                       "minItems": 1,
                       "type": "array"
                     },

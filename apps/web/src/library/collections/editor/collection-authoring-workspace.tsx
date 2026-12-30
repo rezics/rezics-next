@@ -1,5 +1,12 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowLeftIcon, FilePenLineIcon, ListOrderedIcon, ListChecksIcon, EyeIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  BookOpenTextIcon,
+  FilePenLineIcon,
+  ListOrderedIcon,
+  ListChecksIcon,
+  EyeIcon,
+} from 'lucide-react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import {
@@ -89,6 +96,16 @@ export function CollectionAuthoringWorkspace({
           >
             <FilePenLineIcon aria-hidden="true" />
             {m.library_collection_details()}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className={destinationClass}
+            onClick={() => goTo('[data-collection-introduction-editor] > summary')}
+          >
+            <BookOpenTextIcon aria-hidden="true" />
+            {m.collection_introduction()}
           </Button>
           <Button
             type="button"

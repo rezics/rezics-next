@@ -3,7 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import { bundledRelease } from '../src/bundled.ts';
 import { checkStatementInput, checkSubjectInput } from '../src/validate.ts';
 
-const value = { document: fromPlainText('An editor summary.'), licence: 'LicenseRef-editor', language: 'zh-Hant' };
+const value = { document: fromPlainText('An island seen from six boats.'), licence: 'LicenseRef-editor', language: 'en' };
 const statement = (content: unknown) => ({
   property: { id: 'schema:abstract' },
   value: { type: 'value', content },
@@ -16,7 +16,12 @@ const check = (content: unknown) =>
 
 test('authored document validation accepts the explicit envelope without widening bulk values', () => {
   expect(check(value)).toEqual([]);
-  const item = { type: 'schema:Book', labels: { en: 'Book' }, statements: { 'schema:abstract': [statement(value)] } };
+  const item = {
+    type: 'wd:Q7725310',
+    labels: { en: 'Series' },
+    descriptions: { en: 'A series of short films.' },
+    statements: { 'schema:abstract': [statement(value)] },
+  };
   expect(checkSubjectInput(item, bundledRelease, undefined, true).violations).toEqual([]);
   expect(checkStatementInput(statement(value), bundledRelease).violations).toEqual([
     { pointer: '/statement/value/content/licence', code: 'unknown_field' },
@@ -24,6 +29,12 @@ test('authored document validation accepts the explicit envelope without widenin
 });
 
 test('authored document validation names invalid snapshots and metadata precisely', () => {
+  const image = { type: 'image', attrs: { id: 'cover', src: 'cover.png' } };
+  const quote = { type: 'blockquote', attrs: { id: 'quote' }, content: [image] };
+  const embedded = { version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content: [quote] } };
+  expect(check({ ...value, document: embedded })).toEqual([
+    { pointer: '/statement/value/content/document', code: 'unsupported' },
+  ]);
   for (const document of [
     null,
     'text',

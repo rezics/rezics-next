@@ -702,8 +702,8 @@ function subjectHeader(
           />
           <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
             <div data-slot="subject-description" className="min-w-0 space-y-3">
-              {rating}
               {detail.summary}
+              {rating}
               {detail.tags}
               {detail.workPublication}
               {detail.destinations}
@@ -748,7 +748,12 @@ function subjectHeader(
     if (detail.family === 'game')
       return (
         <GameLeadLayout
-          title={heading}
+          title={
+            <>
+              {heading}
+              {introduction}
+            </>
+          }
           menu={detail.menu}
           portrait={coverOf(summary) ? cover('fill', '15:7') : null}
           identity={

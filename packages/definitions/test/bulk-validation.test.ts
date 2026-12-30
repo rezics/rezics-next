@@ -38,8 +38,13 @@ test('summary size counts canonical UTF-8 bytes, including the snapshot envelope
   ]);
 });
 
-test('only valid Text and Blocks snapshots are portable document fields', () => {
+test('portable document fields accept Text and Blocks snapshots without embedded media', () => {
   expect(check(command(fromPlainText('猫', 'blocks')))).toEqual([]);
+  const video = { type: 'video', attrs: { id: 'clip', reference: { subjectId: command().subject } } };
+  const embedded = { version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content: [video] } };
+  expect(check(command(embedded))).toEqual([
+    { pointer: '/commands/0/statement/value/content/document', code: 'unsupported' },
+  ]);
   for (const document of [
     null,
     [],

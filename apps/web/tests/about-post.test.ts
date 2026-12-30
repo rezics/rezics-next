@@ -33,7 +33,27 @@ test('the Book pin survives a new head and withdrawal never upgrades the citatio
   selectBookShowcase('about-withdrawn');
   expect((await exact()).status).toBe(404);
   expect(subjectIntroduction(page, { ...subject, statements: {} }, 'en')).toBeUndefined();
-  expect(subjectIntroduction(bookShowcasePage(book.id, 'overview', { realm: bookRealm }), subject, 'en')).toBeUndefined();
+  expect(
+    subjectIntroduction(bookShowcasePage(book.id, 'overview', { realm: bookRealm }), subject, 'en'),
+  ).toBeUndefined();
+});
+
+test('a chosen single-item introduction remains available on demand without displacing the item', () => {
+  const page = gameShowcasePage();
+  const subject = subjectBody(page)!.subject;
+  const forType = (type: string) => ({ ...page, catalogue: { ...page.catalogue!, type } });
+  for (const type of ['rezics:VideoWork', 'schema:Episode', 'schema:Chapter']) {
+    expect(subjectIntroduction(forType(type), { ...subject, type }, 'en')).toMatchObject({
+      ...gameIntroduction.en!,
+      secondary: true,
+    });
+    expect(subjectIntroduction(forType(type), { ...subject, type, statements: {} }, 'en')).toBeUndefined();
+  }
+  for (const type of ['schema:VideoGame', 'schema:TVSeries', 'schema:BookSeries', 'schema:SoftwareApplication'])
+    expect(subjectIntroduction(forType(type), { ...subject, type }, 'en')).toMatchObject({
+      ...gameIntroduction.en!,
+      secondary: false,
+    });
 });
 
 test('preferred rank in one language cannot displace a translation or choose between ambiguous pins', () => {
@@ -67,11 +87,18 @@ test('a pasted revision can supply its own citation without taking the site loca
     changeIntroductionLink(statement, exactRevisionHref(newer, 'en'), origin, 'ja');
   const cleared = changeIntroductionLink(first, '', origin, 'ja');
   expect(replace(cleared).references[0]?.parts[0]?.value).toEqual({
-    type: 'value', content: origin + exactRevisionHref(newer, 'ja'),
+    type: 'value',
+    content: origin + exactRevisionHref(newer, 'ja'),
   });
-  const evidence = [{ parts: [{ property: { id: 'schema:url' }, value: { type: 'value' as const, content: link + '#ref' } }] }];
+  const evidence = [
+    { parts: [{ property: { id: 'schema:url' }, value: { type: 'value' as const, content: link + '#ref' } }] },
+  ];
   expect(replace({ ...first, references: evidence }).references).toEqual(evidence);
-  for (const input of [link.replace(origin, 'https://elsewhere.example'), link + '?head=true', link.split('/revisions/')[0]!])
+  for (const input of [
+    link.replace(origin, 'https://elsewhere.example'),
+    link + '?head=true',
+    link.split('/revisions/')[0]!,
+  ])
     expect(aboutPostStatement(changeIntroductionLink(first, input, origin, 'ja'))).toBeUndefined();
 });
 

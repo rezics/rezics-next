@@ -5,6 +5,8 @@ import { isPlatformClosedError, isPlatformClosedProblem, PlatformClosedError } f
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
 import type { CollectionVisibility } from '../reads';
+import type { CollectionIntroductionPatch } from './collection-introduction';
+import { collectionTextIssue } from './editor/collection-text-input';
 import type { CollectionViewerActions, ViewerActionsInput } from './reader/collection-viewer/contract';
 export type { CollectionViewerActions } from './reader/collection-viewer/contract';
 
@@ -160,7 +162,13 @@ export async function createCollectionRecord(
   } & CollectionPresentationSelection,
 ): Promise<CollectionWriteResult> {
   const visibility = visibilityOf(input.visibility);
-  if (!input.title.trim() || input.title.length > 512 || !visibility || !uuid.test(input.idempotencyKey)) {
+  if (
+    !input.title.trim() ||
+    input.title.length > 512 ||
+    collectionTextIssue('summary', input.description) ||
+    !visibility ||
+    !uuid.test(input.idempotencyKey)
+  ) {
     return { ok: false, reason: 'invalid' };
   }
   const session = await writeSession(request, sessionEnv);
@@ -190,6 +198,7 @@ export async function updateCollectionRecord(
     revision: number;
     title: string;
     description: string;
+    introduction?: CollectionIntroductionPatch;
     visibility: string;
     idempotencyKey: string;
   } & CollectionPresentationSelection,
@@ -214,6 +223,7 @@ export async function updateCollectionRecord(
         revision: input.revision,
         title: input.title,
         description: input.description.length > 0 ? input.description : null,
+        ...(input.introduction ? { introduction: input.introduction } : {}),
         visibility,
         ...selectionOf(input),
       },

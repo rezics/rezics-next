@@ -115,7 +115,7 @@ export function NewCollectionForm({
         setTextSubmitted(true);
         const invalid = collectionTextIssue('title', title)
           ? 'title'
-          : collectionTextIssue('description', description)
+          : collectionTextIssue('summary', description)
             ? 'description'
             : null;
         if (invalid) {
@@ -201,7 +201,7 @@ export function NewCollectionForm({
           </Field>
           <VisibilityField onChange={setVisibility} value={visibility} disabled={retired || pending || uncertain} />
           <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor="collection-new-description">{m.library_collection_description()}</FieldLabel>
+            <FieldLabel htmlFor="collection-new-description">{m.subject_short_description()}</FieldLabel>
             <Textarea
               id="collection-new-description"
               className="min-h-20"
@@ -211,14 +211,14 @@ export function NewCollectionForm({
               onChange={(event) => setDescription(event.target.value)}
               {...collectionTextInputAttributes({
                 id: 'collection-new-description',
-                field: 'description',
+                field: 'summary',
                 value: description,
                 submitted: textSubmitted,
               })}
             />
             <CollectionTextInputHelp
               id="collection-new-description"
-              field="description"
+              field="summary"
               value={description}
               submitted={textSubmitted}
             />

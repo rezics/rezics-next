@@ -22,6 +22,8 @@ import {
 } from '../collection-commands';
 import { CollectionBatchRemoveConfirmation, removalIdentity, RemovedItem } from '../editor/collection-batch-remove';
 import { CollectionDraftPreview } from '../editor/collection-draft-preview';
+import { introductionDraft, reviewIntroduction } from '../editor/collection-introduction-draft';
+import { CollectionIntroductionFields } from '../editor/collection-introduction-fields';
 import { useCollectionDraftNavigation } from '../editor/collection-draft-navigation';
 import { CollectionMoveChooser, type CollectionMoveChoice } from '../editor/collection-move-chooser';
 import { readCollectionDestination } from './collection-read';
@@ -83,7 +85,7 @@ import {
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { CoverSources } from '../../../shell/cover-credit';
@@ -258,6 +260,8 @@ function collectionSnapshot(page: EditableCollectionPage) {
     page.revision,
     page.title,
     page.description ?? '',
+    page.introduction?.about,
+    page.introduction?.aboutUnavailable,
     page.following,
     page.capabilities,
     page.presentationKind,
@@ -476,6 +480,11 @@ function CollectionPageLifetime({
   const [coverMediaId, setCoverMediaId] = useState(page.coverMediaId ?? null);
   const [undo, setUndo] = useState<CollectionRestoreOffer[]>([]);
   const [description, setDescription] = useState(page.description ?? '');
+  const [introduction, setIntroduction] = useState(() => introductionDraft(page.introduction));
+  const introReview = useMemo(
+    () => reviewIntroduction(draftPage.introduction, introduction),
+    [draftPage.introduction, introduction],
+  );
   const [visibility, setVisibility] = useState<CollectionVisibility>(page.visibility ?? 'private');
   const [conflict, setConflict] = useState(false);
   const [failure, setFailure] = useState('');
@@ -501,6 +510,7 @@ function CollectionPageLifetime({
     initial: saveInitialMembers,
     desired: saveDesiredMembers,
     movedIds,
+    ...(introReview.patch ? { introduction: { current: draftPage.introduction, patch: introReview.patch } } : {}),
     before: {
       title: draftPage.title,
       description: draftPage.description,
@@ -556,6 +566,7 @@ function CollectionPageLifetime({
     batchRemovalIds,
     title,
     description,
+    introduction: introReview.patch,
     visibility,
     kind,
     storedKind,
@@ -984,6 +995,7 @@ function CollectionPageLifetime({
       setKind(editable.presentationKindSource === 'owner' ? (editable.presentationKind ?? null) : null);
       setCoverMediaId(editable.coverMediaId ?? null);
       setDescription(editable.description ?? '');
+      setIntroduction(introductionDraft(editable.introduction));
       setVisibility(editable.visibility);
       setSelectedIds(new Set());
       setBatchRemovalIds(new Set());
@@ -1023,6 +1035,7 @@ function CollectionPageLifetime({
     setKind(source.presentationKindSource === 'owner' ? (source.presentationKind ?? null) : null);
     setCoverMediaId(source.coverMediaId ?? null);
     setDescription(source.description ?? '');
+    setIntroduction(introductionDraft(source.introduction));
     setVisibility(source.visibility ?? 'private');
     setSelectedIds(new Set());
     setConflict(false);
@@ -1047,7 +1060,9 @@ function CollectionPageLifetime({
 
   const draftTextInvalid = () =>
     collectionTextIssue('title', title) ||
-    collectionTextIssue('description', description) ||
+    collectionTextIssue('summary', description) ||
+    introReview.invalid ||
+    introReview.pending ||
     members.some((member) => collectionTextIssue('note', member.note));
 
   function publishSaveRun(run: NonNullable<typeof saveIntent.current>) {
@@ -1111,6 +1126,7 @@ function CollectionPageLifetime({
     setMembers(rebased.members);
     setTitle(metadataConfirmed ? basis.title : run.title);
     setDescription(metadataConfirmed ? (basis.description ?? '') : run.description);
+    setIntroduction(introductionDraft(basis.introduction, metadataConfirmed ? undefined : run.introduction));
     // A remaining note was written for the reviewed audience. Never carry it into a wider one by default.
     const keepAudience =
       remaining.some(({ operation }) => operation.kind === 'note') &&
@@ -1184,6 +1200,7 @@ function CollectionPageLifetime({
         revision: run.currentRevision,
         title: run.title,
         description: run.description,
+        ...(run.introduction ? { introduction: run.introduction } : {}),
         visibility: run.visibility,
         ...(run.capabilitiesChanged ? { capabilities: run.capabilities } : {}),
         ...(run.kind !== run.storedKind ? { presentationKind: run.kind } : {}),
@@ -1301,7 +1318,13 @@ function CollectionPageLifetime({
       const status = collectionSaveOutcomeStatus(result.reason);
       setConflict(status !== 'unknown');
       // The review carries the uncertain step and the editor owns the conflict notice.
-      setFailure(status === 'unknown' || status === 'conflict' ? '' : writeMessage(result));
+      setFailure(
+        status === 'unknown' || status === 'conflict'
+          ? ''
+          : step.kind === 'metadata' && run.introduction?.about && result.reason === 'invalid'
+            ? m.collection_about_invalid()
+            : writeMessage(result),
+      );
       if (result.reason === 'closed' || result.reason === 'unavailable') setBulkUnavailable(true);
       if (step.kind === 'transfer') setTransferState(status === 'unknown' ? 'unknown' : 'refused');
       if (status !== 'unknown' && !run.transfer) {
@@ -1699,22 +1722,14 @@ function CollectionPageLifetime({
     .map((entry) => entry.operation.memberId);
   const transferHasIndependentDraft =
     memberDraftChanged ||
+    introReview.dirty ||
     title !== draftPage.title ||
     description !== (draftPage.description ?? '') ||
     visibility !== draftPage.visibility ||
     capabilitiesChanged ||
     kind !== storedKind ||
     coverMediaId !== (draftPage.coverMediaId ?? null);
-  const draftChanged =
-    editing &&
-    (memberDraftChanged ||
-      transfer !== null ||
-      title !== draftPage.title ||
-      description !== (draftPage.description ?? '') ||
-      visibility !== draftPage.visibility ||
-      capabilitiesChanged ||
-      kind !== storedKind ||
-      coverMediaId !== (draftPage.coverMediaId ?? null));
+  const draftChanged = editing && (transferHasIndependentDraft || transfer !== null);
   const activeSave = saveIntent.current;
   const activePlan = activeSave?.plan ?? savePlan;
   const activeInitial = activeSave?.editorMembers ?? activeSave?.page.members ?? saveInitialMembers;
@@ -2020,6 +2035,7 @@ function CollectionPageLifetime({
               headingRef={readingHeading}
               collection={page}
               description={page.description}
+              introduction={page.introduction}
               curator={page.curator}
               curatorHref={
                 page.curator?.handle ? `/${getLocale()}/@${encodeURIComponent(page.curator.handle)}` : undefined
@@ -2959,6 +2975,8 @@ function CollectionPageLifetime({
                 capabilities={capabilities}
                 title={title}
                 description={description}
+                introduction={introReview.value}
+                disabled={introReview.invalid || introReview.pending}
                 visibility={visibility}
                 members={saveDesiredMembers}
               />
@@ -2977,6 +2995,7 @@ function CollectionPageLifetime({
                   {m.library_collection_details()}
                 </h3>
                 <CollectionMetadataEditor
+                  curated
                   textSubmitted={textSubmitted}
                   title={title}
                   description={description}
@@ -3053,6 +3072,22 @@ function CollectionPageLifetime({
                     </div>
                   </details>
                 </CollectionMetadataEditor>
+                <CollectionIntroductionFields
+                  draft={introduction}
+                  review={introReview}
+                  submitted={textSubmitted}
+                  unavailable={!!draftPage.introduction?.aboutUnavailable}
+                  disabled={pending || draftFrozen || transfer !== null || !isCurrent('collection.update')}
+                  onChange={(changes) => {
+                    if (
+                      isCurrent('collection.update') &&
+                      !inFlight.current &&
+                      saveIntent.current === null &&
+                      transfer === null
+                    )
+                      setIntroduction((current) => ({ ...current, ...changes }));
+                  }}
+                />
                 <details className="min-w-0 border-t border-border" data-collection-advanced-settings>
                   <LibraryDisclosureSummary className="font-semibold">
                     {m.collection_workbench_secondary()}
@@ -3165,6 +3200,7 @@ function CollectionPageLifetime({
                   disabled={
                     separateSharing ||
                     !draftChanged ||
+                    introReview.pending ||
                     !hydrated ||
                     pending ||
                     conflict ||
