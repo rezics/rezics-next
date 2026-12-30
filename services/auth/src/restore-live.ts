@@ -3,6 +3,7 @@ import type {
   AuthErasureLivePage,
   AuthErasureLivePorts,
   AuthErasureLiveReceiver,
+  AuthErasureObligationVerification,
 } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
@@ -85,6 +86,40 @@ function sameSource(a: AuthErasureLiveObservation, b: AuthErasureLiveObservation
   )
     refuse();
 }
+/** An append after sealing deliberately makes finite verification pending.
+ * The locked subscription can bridge that gap without replacing the cut. */
+export async function bridgeRestoredAuthTail(
+  restored: AuthRestoredGeneration,
+  inventory: AuthRestoreInventory,
+  finite: AuthErasureObligationVerification,
+  deadline: number,
+) {
+  if (
+    !restored.live ||
+    !ordinal(finite.highWater) ||
+    !ordinal(finite.liveHighWater) ||
+    BigInt(finite.liveHighWater) <= BigInt(finite.highWater)
+  )
+    return false;
+  const receiver = receiverFor(inventory, finite.cutId);
+  const ports = liveAdapter(restored.live(receiver));
+  const partition = finite.partition;
+  const arm = await sourceCall(deadline, () => ports.armAuthErasureLivePartition({ partition, deadline }));
+  if (arm.state !== 'armed') return false;
+  observation(arm, receiver, partition);
+  const check = await sourceCall(deadline, () => ports.verifyAuthErasureLivePartition({ partition, deadline }));
+  if (check.state !== 'current') return false;
+  observation(check, receiver, partition);
+  sameSource(check, arm);
+  return (
+    check.sourceEpoch === finite.sourceEpoch &&
+    check.sourceGeneration === finite.sourceGeneration &&
+    check.sourceOwner === finite.sourceOwner &&
+    check.highWater === finite.highWater &&
+    BigInt(check.enrolledThrough!) >= BigInt(finite.liveHighWater)
+  );
+}
+
 function validatePage(page: AuthErasureLivePage, arm: AuthErasureLiveObservation, after: string) {
   if (
     !page ||
@@ -109,11 +144,17 @@ function validatePage(page: AuthErasureLivePage, arm: AuthErasureLiveObservation
   let previous = BigInt(after);
   for (const raw of page.obligations) {
     const item = exactObligation(raw);
-    if (BigInt(item.ordinal) <= previous || BigInt(item.ordinal) > BigInt(page.partition.enrolledThrough!)) refuse();
+    if (
+      Math.floor(item.route / 16) !== arm.partition ||
+      BigInt(item.ordinal) <= previous ||
+      (!page.pending.length && BigInt(item.ordinal) !== previous + 1n) ||
+      BigInt(item.ordinal) > BigInt(page.partition.enrolledThrough!)
+    )
+      refuse();
     previous = BigInt(item.ordinal);
   }
   if (
-    BigInt(page.next.afterOrdinal) < previous ||
+    (!page.pending.length && BigInt(page.next.afterOrdinal) !== previous) ||
     BigInt(page.next.afterOrdinal) > BigInt(page.partition.enrolledThrough!) ||
     (page.state === 'page' && BigInt(page.next.afterOrdinal) <= BigInt(after)) ||
     (page.state === 'tail-end' &&
@@ -352,4 +393,46 @@ async function nextNativeBoundary(database: Pool, generation: string): Promise<P
     [generation],
   );
   return { pending: receiving.rowCount ? 'receiving-closure-pending' : 'external-owner-pending' };
+}
+
+/** Re-observe one consumed home during the separately fenced cutover.
+ * Cached verified counts and an earlier tail-end cannot establish this. */
+export async function verifyRestoredAuthPartition(
+  database: Pool,
+  restored: AuthRestoredGeneration,
+  inventory: AuthRestoreInventory,
+  cutId: string,
+  partition: number,
+  deadline: number,
+) {
+  if (!restored.live) return false;
+  const checkpoint = (
+    await database.query<Checkpoint>(
+      `SELECT arm,after_ordinal,revision,verified FROM auth_restore_live_partition
+     WHERE generation=$1 AND partition=$2 AND verified`,
+      [inventory.generation, partition],
+    )
+  ).rows[0];
+  if (!checkpoint) return false;
+  const receiver = receiverFor(inventory, cutId);
+  const ports = liveAdapter(restored.live(receiver));
+  const check = await sourceCall(deadline, () => ports.verifyAuthErasureLivePartition({ partition, deadline }));
+  if (check.state !== 'current') return false;
+  observation(check, receiver, partition);
+  observation(checkpoint.arm, receiver, partition);
+  sameSource(check, checkpoint.arm);
+  if (check.enrolledThrough !== checkpoint.after_ordinal) return false;
+  const control = await restored.receiving?.readAuthReceivingControl?.({
+    partition,
+    restoreGeneration: inventory.generation,
+    deadline,
+  });
+  return (
+    control?.databaseIdentity === inventory.databaseIdentity &&
+    control.receivingIncarnation === inventory.generation &&
+    control.restoreGeneration === inventory.generation &&
+    control.sourceEpoch === check.sourceEpoch &&
+    control.sourceOwner === check.sourceOwner &&
+    control.sourceGeneration === check.sourceGeneration
+  );
 }

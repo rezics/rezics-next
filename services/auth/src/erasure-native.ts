@@ -992,7 +992,8 @@ export async function redriveNativeErasure(
   if (coverage) return coverage;
   const next = (
     await pool.query<{ id: string }>(
-      `SELECT id FROM auth_erasure WHERE native_completed_at IS NULL OR native_role_version=0 OR phase<${NATIVE_PHASE_END}
+      `SELECT id FROM auth_erasure WHERE original_native_id IS NULL AND source_route IS NULL
+      AND (native_completed_at IS NULL OR native_role_version=0 OR phase<${NATIVE_PHASE_END})
      ORDER BY revision,id LIMIT 1`,
     )
   ).rows[0];

@@ -1,6 +1,7 @@
 import type { AuthErasureBarrier, AuthErasureSource, TrustedAccessPorts } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import { beginAuthReceivingClosure, recordAuthReceivingCopy } from './receiving-closure.ts';
+import { allowNativeErasurePublication } from './restore-release.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { NATIVE_PHASE_END, nativePhaseComplete } from './erasure-phases.ts';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
@@ -12,6 +13,8 @@ type Progress = {
   account_id: string;
   kernel_version: number | null;
   kernel_at: string | null;
+  source_route: number | null;
+  original_native_id: string | null;
   source_continuation_id: string | null;
   source_receipt_id: string | null;
   source_accepted_at: Date | null;
@@ -83,7 +86,13 @@ export async function erasureHistoryPage(
       )
     ).rowCount;
     if (!replay) return false;
-  } else if (!row.native_completed_at || !row.consent_completed_at) return false;
+  } else if (
+    row.original_native_id !== null ||
+    row.source_route !== null ||
+    !row.native_completed_at ||
+    !row.consent_completed_at
+  )
+    return false;
   // One account prefix, eight raw exact keys. Multiple roles never duplicate an
   // artifact's cleanup; removed scopes are bounded independently of its history.
   const page = (
@@ -147,7 +156,6 @@ export async function erasureHistoryPage(
 export async function publishErasureProofs(database: Pool, ports: TrustedAccessPorts, id: string): Promise<number> {
   // Genuine original source consumption still redrives independently. A marked
   // image cannot publish carried history completion as closure of restored bytes.
-  const restored = Boolean((await database.query('SELECT 1 FROM auth_restore_generation LIMIT 1')).rowCount);
   const row = (await database.query<Progress>('SELECT * FROM auth_erasure WHERE id=$1', [id])).rows[0];
   if (!row) return 0;
   const root = barrier(row);
@@ -169,7 +177,6 @@ export async function publishErasureProofs(database: Pool, ports: TrustedAccessP
   // Recovered obligations revisit the same native engine and any exact local
   // copy roles before their existing immutable completion can be published.
   const historyCovered =
-    !restored &&
     row.copies_completed_at &&
     !row.copies_published_at &&
     row.native_role_version === 1 &&
@@ -178,6 +185,7 @@ export async function publishErasureProofs(database: Pool, ports: TrustedAccessP
     row.native_completed_at &&
     row.consent_completed_at &&
     row.source_discharged_at &&
+    (await allowNativeErasurePublication(database, id)) &&
     (
       await database.query(
         `SELECT 1 FROM auth_copy_coverage
@@ -206,7 +214,8 @@ export async function publishErasureProofs(database: Pool, ports: TrustedAccessP
 }
 export async function redriveErasureHistory(database: Pool, ports: TrustedAccessPorts): Promise<number> {
   const row = (
-    await database.query<{ id: string }>(`SELECT id FROM auth_erasure WHERE copies_published_at IS NULL
+    await database.query<{ id: string }>(`SELECT id FROM auth_erasure
+    WHERE original_native_id IS NULL AND source_route IS NULL AND copies_published_at IS NULL
     ORDER BY revision,id LIMIT 1`)
   ).rows[0];
   if (!row) return 0;

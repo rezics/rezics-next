@@ -116,6 +116,18 @@ export type {
   SecurityConsentsPage,
 } from './security-inventory.ts';
 export { createAuthHost, createAuthRestoreHost, AuthHostConfigurationError } from './host.ts';
+export {
+  openAuthRestoreOperator,
+  readAuthRestoreCheckpoint,
+  readyToSeal,
+  type AuthRestoreOwnerTask,
+} from './restore-operator.ts';
+export {
+  createPostgresAuthRestoreDatabaseOwner,
+  validateRecoveryImage,
+  verifyRecoveryImage,
+  type PostgresRecoveryImage,
+} from './restore-database.ts';
 export type { AuthHostOptions } from './host.ts';
 export { createAuthDeployment, authDeploymentConfiguration, websiteDeploymentScopes } from './deployment.ts';
 export type { AuthDeploymentOptions, AuthDeploymentConfiguration, AuthWebsiteDeployment } from './deployment.ts';

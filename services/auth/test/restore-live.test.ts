@@ -10,9 +10,10 @@ import {
 import { createAuthRestoreHost } from '../src/host.ts';
 import { startNativeErasure } from '../src/erasure-native.ts';
 import { importRestoredAuthProgress, requireRestoredAuthAdmission } from '../src/restore-admission.ts';
+import { bridgeRestoredAuthTail } from '../src/restore-live.ts';
 import { newId } from '../../kernel/src/route/route.ts';
 
-test('native Source live enrollment retains late deletions while restored Auth waits for original progress and physical receiving closure', async () => {
+test('restored Auth bridges deletions before verification and retains later deletions while waiting for progress and receiving closure', async () => {
   const resources = nativeFixtureResources();
   try {
     const f = await nativeFixture();
@@ -26,6 +27,39 @@ test('native Source live enrollment retains late deletions while restored Auth w
     const ports = restored.obligations!;
     const cutId = crypto.randomUUID();
     const request = () => ({ deadline: Date.now() + 10000 });
+    const { createLifecycleCommands, LIFECYCLE_ACTIONS } = await import('../../kernel/src/access/lifecycle.ts');
+    const { admittedAccess, authenticateAccount } = await import('../../kernel/test/support/admitted-access.ts');
+    const erase = async (route: number) => {
+      const accountId = newId(route);
+      await f.kernel.query(
+        `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','active',$2)`,
+        [route, accountId],
+      );
+      await f.kernel.query(
+        `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
+         VALUES($1,$2,$2,'account:delete','(,)'::tstzrange,$2)`,
+        [route, accountId],
+      );
+      const access = admittedAccess({ actions: LIFECYCLE_ACTIONS });
+      const actor = await authenticateAccount(
+        access,
+        { pool: f.kernel, ...request() },
+        {
+          accountId,
+          clientId: 'restore-live-source',
+          scopes: [...LIFECYCLE_ACTIONS.keys()],
+        },
+      );
+      await createLifecycleCommands({ pool: f.kernel, access }).tombstone(
+        { actor, ...request() },
+        { accountId, key: crypto.randomUUID() },
+      );
+      const point = await ports.readAuthErasureObligation({ accountId, ...request() });
+      if (point.state !== 'ready') throw new Error('Missing native erasure obligation');
+      return point.obligation;
+    };
+
+    const first = await erase(0);
     await ports.startAuthErasureObligationCut({ cutId, ...request() });
     // Seal only the two selected native partitions, through their owning feed.
     // This proves Source behavior, never complete restored-image admission.
@@ -36,15 +70,55 @@ test('native Source live enrollment retains late deletions while restored Auth w
         ...request(),
       });
       expect(page.state).toBe('partition-end');
+      expect(page.obligations).toEqual(partition === 0 ? [first] : []);
       expect(page.cut.sealedPartitions).toBe(partition + 1);
     }
-    const live = restored.live!({
+    // The second deletion is beyond the sealed page but precedes finite verification.
+    const second = await erase(0);
+    const verifyCut = () => ports.verifyAuthErasureObligationCut({ cutId, partition: 0, ...request() });
+    const finite = await verifyCut();
+    expect(finite).toMatchObject({ state: 'pending', highWater: '1', liveHighWater: '2' });
+    const inventory = await restored.databaseOwner!.verifyRestoredDatabase({
+      database,
+      generation: restored.generation,
+      ...request(),
+    });
+    if ('pending' in inventory) throw new Error('Missing restored database inventory');
+    const receiver = {
       cutId,
       authGeneration: restored.generation,
-      databaseIdentity: 'isolated-native-auth-fixture',
-      inventoryEntry: restored.generation,
-      inventoryVersion: 'one',
+      databaseIdentity: inventory.databaseIdentity,
+      inventoryEntry: inventory.inventoryEntry,
+      inventoryVersion: inventory.inventoryVersion,
+    };
+    const live = restored.live!(receiver);
+    expect(await bridgeRestoredAuthTail(restored, inventory, finite, request().deadline)).toBe(true);
+    expect(await verifyCut()).toEqual(finite);
+    expect(await live.verifyAuthErasureLivePartition({ partition: 0, ...request() })).toMatchObject({
+      state: 'current',
+      receiver,
+      partition: 0,
+      sourceGeneration: finite.sourceGeneration,
+      sourceEpoch: finite.sourceEpoch,
+      sourceOwner: finite.sourceOwner,
+      highWater: first.ordinal,
+      armHighWater: second.ordinal,
+      enrolledThrough: second.ordinal,
     });
+    const bridged = await live.readAuthErasureLivePage({
+      cursor: { partition: 0, afterOrdinal: first.ordinal },
+      ...request(),
+    });
+    expect(bridged.obligations).toEqual([second]);
+    expect(bridged).toMatchObject({
+      state: 'tail-end',
+      pending: [],
+      next: { partition: 0, afterOrdinal: second.ordinal },
+    });
+    expect(
+      await bridgeRestoredAuthTail(restored, inventory, { ...finite, sourceOwner: 'other' }, request().deadline),
+    ).toBe(false);
+
     const arm = await live.armAuthErasureLivePartition({ partition: 1, ...request() });
     expect(arm.state).toBe('armed');
     if (arm.state !== 'armed' || arm.highWater === null) throw new Error('Native Source arm unavailable');
@@ -57,36 +131,10 @@ test('native Source live enrollment retains late deletions while restored Auth w
     });
 
     // Commit a real native tombstone after enrollment, using its public command.
-    const { createLifecycleCommands, LIFECYCLE_ACTIONS } = await import('../../kernel/src/access/lifecycle.ts');
-    const { admittedAccess, authenticateAccount } = await import('../../kernel/test/support/admitted-access.ts');
-    const accountId = newId(16);
-    await f.kernel.query(
-      `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES(16,$1,'actor','active',$1)`,
-      [accountId],
-    );
-    await f.kernel.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-       VALUES(16,$1,$1,'account:delete','(,)'::tstzrange,$1)`,
-      [accountId],
-    );
-    const access = admittedAccess({ actions: LIFECYCLE_ACTIONS });
-    const actor = await authenticateAccount(
-      access,
-      { pool: f.kernel, ...request() },
-      {
-        accountId,
-        clientId: 'restore-live-source',
-        scopes: [...LIFECYCLE_ACTIONS.keys()],
-      },
-    );
-    await createLifecycleCommands({ pool: f.kernel, access }).tombstone(
-      { actor, ...request() },
-      { accountId, key: crypto.randomUUID() },
-    );
-    const point = await ports.readAuthErasureObligation({ accountId, ...request() });
-    if (point.state !== 'ready') throw new Error('Missing actual native late obligation');
+    const late = await erase(16);
+    const { accountId } = late;
     const page = await live.readAuthErasureLivePage({ cursor, ...request() });
-    expect(page).toMatchObject({ state: 'tail-end', obligations: [point.obligation], pending: [] });
+    expect(page).toMatchObject({ state: 'tail-end', obligations: [late], pending: [] });
     expect(page.obligations.length + page.pending.length).toBeLessThanOrEqual(48);
     expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(65536);
     expect(await live.verifyAuthErasureLivePartition({ partition: 1, ...request() })).toHaveProperty(
@@ -96,7 +144,7 @@ test('native Source live enrollment retains late deletions while restored Auth w
     await expect(importRestoredAuthProgress(database, restored, accountId)).rejects.toMatchObject({
       code: 'original-progress-unavailable',
     });
-    await startNativeErasure(f.pool, accountId, Number(point.obligation.minimumAuthnEpoch), point.obligation);
+    await startNativeErasure(f.pool, accountId, Number(late.minimumAuthnEpoch), late);
     await expect(importRestoredAuthProgress(database, restored, accountId)).rejects.toMatchObject({
       code: 'receiving-closure-pending',
     });
@@ -108,7 +156,7 @@ test('native Source live enrollment retains late deletions while restored Auth w
     await expect(importRestoredAuthProgress(database, resumed, accountId)).rejects.toMatchObject({
       code: 'receiving-closure-pending',
     });
-    expect((await live.readAuthErasureLivePage({ cursor, ...request() })).obligations).toEqual([point.obligation]);
+    expect((await live.readAuthErasureLivePage({ cursor, ...request() })).obligations).toEqual([late]);
     await expect(requireRestoredAuthAdmission(database, resumed)).rejects.toMatchObject({
       name: 'AuthRestoreAdmissionError',
     });
