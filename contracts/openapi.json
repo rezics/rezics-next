@@ -454177,6 +454177,62 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "chapterPreview": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "baseUrl": {
+                                "pattern": "^/media/video/play/(?!\\.{1,2}(?:/|$))[A-Za-z0-9_.-]{1,4096}/$",
+                                "type": "string"
+                              },
+                              "count": {
+                                "maximum": 32768,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "intervalMs": {
+                                "maximum": 21600000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "trackId": {
+                                "maximum": 64,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "baseUrl",
+                              "trackId",
+                              "intervalMs",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          "chapters": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "startMs": {
+                                  "maximum": 21599999,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "title": {
+                                  "maxLength": 160,
+                                  "minLength": 1,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "title",
+                                "startMs"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 128,
+                            "minItems": 1,
+                            "type": "array"
+                          },
                           "durationMs": {
                             "maximum": 21600000,
                             "minimum": 1,
@@ -454364,6 +454420,62 @@
                         "items": {
                           "additionalProperties": false,
                           "properties": {
+                            "chapterPreview": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "baseUrl": {
+                                  "pattern": "^/media/video/play/(?!\\.{1,2}(?:/|$))[A-Za-z0-9_.-]{1,4096}/$",
+                                  "type": "string"
+                                },
+                                "count": {
+                                  "maximum": 32768,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "intervalMs": {
+                                  "maximum": 21600000,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "trackId": {
+                                  "maximum": 64,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "baseUrl",
+                                "trackId",
+                                "intervalMs",
+                                "count"
+                              ],
+                              "type": "object"
+                            },
+                            "chapters": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "startMs": {
+                                    "maximum": 21599999,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "title": {
+                                    "maxLength": 160,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "startMs"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 128,
+                              "minItems": 1,
+                              "type": "array"
+                            },
                             "durationMs": {
                               "maximum": 21600000,
                               "minimum": 1,
