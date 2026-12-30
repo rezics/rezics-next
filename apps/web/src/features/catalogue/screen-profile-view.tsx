@@ -33,6 +33,7 @@ import {
   screenFactsFromDrafts,
   type ScreenReuseState,
 } from './screen-create-review';
+import { screenCreatePath } from './screen-create-location';
 import { ScreenCreateReview } from './screen-create-review-view';
 import { ScreenEpisodeMembership, ScreenEpisodeResult } from './screen-episode-membership.tsx';
 import {
@@ -131,6 +132,7 @@ function ScreenProfileLive({
   id,
   series,
   part = episodeType,
+  initialType,
   context = candidateContext,
   realm,
   locale,
@@ -147,6 +149,7 @@ function ScreenProfileLive({
   id?: string | undefined;
   series?: string | undefined;
   part?: ScreenPartType | undefined;
+  initialType?: string | undefined;
   context?: string;
   realm?: string | undefined;
   locale: string;
@@ -485,10 +488,11 @@ function ScreenProfileLive({
             headingTabIndex={-1}
             headingClassName="font-sans"
           />
-          {intro}
+          {!read.seriesId && <p className="text-sm text-muted-foreground">{m.screen_intro({}, o)}</p>}
         </header>
         <CreateSubjectForm
           locale={locale}
+          initialType={initialType && !read.seriesId && read.release.types[initialType] ? initialType : undefined}
           session={session}
           onNavigate={(href) => {
             if (read.seriesId) return;
@@ -527,7 +531,9 @@ function ScreenProfileLive({
             title: read.seriesId ? partTitle : m.screen_title({}, o),
             scope: read.seriesId ? `screen-part:${read.seriesId}:${part}` : 'screen-profile',
             hideHeading: true,
-            href: read.seriesId ? createScreenPartHref(read.seriesId, locale, part) : `/${locale}/catalogue/screen`,
+            href: read.seriesId
+              ? createScreenPartHref(read.seriesId, locale, part)
+              : `/${locale}${screenCreatePath(initialType)}`,
             ...(read.seriesId ? { type: part, readOnlyType: true } : {}),
             labelLanguage: (type) => pickText(read.release.types[type]?.labels ?? {}, locale).lang ?? undefined,
             descriptionLanguage: (type) =>

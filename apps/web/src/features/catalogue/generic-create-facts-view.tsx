@@ -1,3 +1,5 @@
+import { videoFormChoice, videoFormProperty } from './video-create';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../../resource-details';
 import { assetCodeLabel, assetCodeOptions, assetFormatLabel } from './asset-codes';
 import { workRoles } from './work-roles';
@@ -18,7 +20,6 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { quantityPresentation, quantityUnitLabel } from '../../subject/quantity-presentation';
 import { m } from '../../paraglide/messages.js';
-import { DefinitionGuideLink } from './definition-guide-view';
 import { DraftTargetLabel } from './draft-target-reading';
 import { targetChoices } from './credit-fields';
 import { useCatalogueTargetSearch } from './relation-editor-search';
@@ -27,6 +28,7 @@ import { presentStatementViolations } from './statement-validation-presentation'
 import {
   PartValue,
   StatementFields,
+  WatchLinkGuide,
   StatementViolationLinks,
   statementHolderKey,
   type StatementFieldsRead,
@@ -382,6 +384,9 @@ export function GenericCreateReview({
           <h3 className="text-sm font-semibold">{m.catalogue_create_type({}, options)}</h3>
           <p className="flex flex-wrap items-baseline gap-x-2">
             {descriptor.label && <bdi lang={descriptor.labelLanguage ?? undefined}>{descriptor.label}</bdi>}
+            {!item.statements?.[videoFormProperty]?.length && videoFormChoice(descriptor, []) && (
+              <span>· {m.work_role_video({}, options)}</span>
+            )}
             <code dir="ltr" className={descriptor.label ? 'text-xs text-muted-foreground' : 'text-sm'}>
               {item.type}
             </code>
@@ -461,6 +466,7 @@ export function GenericCreateFactsWorkspace({
   onInvalidate,
   descriptorIssue,
   specializedPath,
+  videoFormSelected = false,
 }: {
   type: string;
   descriptor: ReturnType<typeof genericCreateDescriptor> | undefined;
@@ -474,6 +480,7 @@ export function GenericCreateFactsWorkspace({
   onInvalidate: () => void;
   descriptorIssue: 'missing' | 'unavailable' | 'unadmitted' | null;
   specializedPath?: string | undefined;
+  videoFormSelected?: boolean;
 }) {
   const options = { locale: locale as never };
   const descriptor = genericCreateDescriptor(typeDescriptor);
@@ -658,6 +665,7 @@ export function GenericCreateFactsWorkspace({
       ? [...new Set([...priority, ...descriptor.definition.facets, ...usable])].filter(
           (id) =>
             !(watch && id === 'rezics:watchUrl') &&
+            !(videoFormSelected && id === videoFormProperty) &&
             usable.has(id) &&
             genericCreatePropertySupported(descriptor.propertyDefinitions[id]),
         )
@@ -788,10 +796,7 @@ export function GenericCreateFactsWorkspace({
             </Button>
           </div>
           {watch && facts.some((fact) => fact.property === 'rezics:watchUrl') && (
-            <div className="space-y-1 text-sm">
-              <p className="text-muted-foreground">{m.rw_catalogue_watch_help({}, options)}</p>
-              <DefinitionGuideLink locale={locale} field address={{ type, property: 'rezics:watchUrl' }} />
-            </div>
+            <WatchLinkGuide type={type} locale={locale} />
           )}
           {facts.map((fact) => {
             const admitted = usable.has(fact.property) && !!descriptor.propertyDefinitions[fact.property];
@@ -827,7 +832,8 @@ export function GenericCreateFactsWorkspace({
             };
             const prefix = Object.entries(factTargets).find(([, id]) => id === targetId)?.[0];
             const targetFeedback = localErrors.length ? localErrors.map((error) => error.pointer) : [];
-            return (
+            const videoEvidence = videoFormSelected && fact.property === videoFormProperty;
+            const field = (
               <fieldset
                 id={targetId}
                 key={fact.holder}
@@ -861,6 +867,7 @@ export function GenericCreateFactsWorkspace({
                   <fieldset disabled={disabled || !!descriptorIssue || !canEdit()} className="contents">
                     <StatementFields
                       draft={fact.statement}
+                      referencesOnly={videoEvidence}
                       current={read}
                       locale={locale}
                       heading="parent"
@@ -931,6 +938,20 @@ export function GenericCreateFactsWorkspace({
                 )}
                 <RemoveFact fact={fact} disabled={disabled} locale={locale} onRemove={() => remove(fact.holder)} />
               </fieldset>
+            );
+            if (!videoEvidence) return field;
+            return (
+              <NativeDisclosure
+                key={fact.holder}
+                open={!!feedback || focusCopy?.holder === fact.holder || undefined}
+                label={
+                  <>
+                    {m.correction_references({}, options)} · {pageText(definition?.labels, locale).text}
+                  </>
+                }
+              >
+                {field}
+              </NativeDisclosure>
             );
           })}
           {reuse && (

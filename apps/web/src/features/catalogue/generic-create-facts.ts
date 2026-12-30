@@ -1,3 +1,5 @@
+import { isScreenType } from './contract/media-types';
+import { screenCreatePath } from './screen-create-location';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import { RELEASE_LIMITS } from '@rezics/definitions/contract';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -48,10 +50,6 @@ const specializedCreatePaths: Record<string, string> = {
   'schema:Organization': '/catalogue/people',
   'schema:Book': '/catalogue/literary',
   'schema:BookSeries': '/catalogue/literary',
-  'schema:Movie': '/catalogue/screen',
-  'schema:TVSeries': '/catalogue/screen',
-  'schema:TVSeason': '/catalogue/screen',
-  'schema:Episode': '/catalogue/screen',
   'schema:VideoGame': '/catalogue/game',
   'wd:Q689445': '/catalogue/game',
   'wd:Q209163': '/catalogue/addon',
@@ -71,8 +69,9 @@ const specializedCreatePaths: Record<string, string> = {
 export function genericCreateSpecializedPath(
   type: string | Pick<CreateType, 'id' | 'specializedPath'>,
 ): string | undefined {
-  if (typeof type === 'string') return specializedCreatePaths[type];
-  return type.specializedPath ?? specializedCreatePaths[type.id];
+  if (typeof type !== 'string' && type.specializedPath) return type.specializedPath;
+  const id = typeof type === 'string' ? type : type.id;
+  return isScreenType(id) ? screenCreatePath(id) : specializedCreatePaths[id];
 }
 
 export function genericCreateDescriptor(type: CreateType | null | undefined): GenericCreateDescriptor | undefined {

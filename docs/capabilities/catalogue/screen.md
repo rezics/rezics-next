@@ -88,6 +88,12 @@ Complete Screen creation, recovery and long review examples render that shell wi
 production editor; independent field examples stay supplementary.
 The entry follows the existing contribution menu's Realm restrictions.
 
+From [Video](create.md#create-a-video-work), open the editor for a film, show, season or
+[episode](https://storybook.rezics.com/?path=/story/pages-catalogue-film-television-and-episode-editor--programme-episode).
+The `type` query preselects a released screen Type and leaves it editable. A visit from an existing
+series or season keeps its own parent and part. A private classification visit also takes precedence.
+For a film or an episode, **Add a watch link** records one destination and its citation on that entry.
+
 The active emitted release decides the four available Types and their effective properties, labels, targets,
 qualifiers and units. The editor groups dates, quantities, creators/cast, parts, classifications and text. Metadata
 uses the interface locale's normal fallback with its actual language; subject term languages remain independent.
@@ -111,9 +117,10 @@ qualifiers and citations retain their native shape.
 Standalone Screen creation reviews the exact prepared item before sealing: selected type and its label language,
 every multilingual term and alias, and every admitted initial assertion with its qualifiers, rank and grouped
 references. Confirmation seals that same item; an edit, type switch, reference copy or successful metadata change
-requires a current review again. Creating a standalone season or episode does not establish series or season
-membership; membership remains the existing separate native operation after this identity exists. Episode-from-series
-creation keeps immediate confirmation. Contributors may copy one complete reference group onto up to sixteen other
+requires a current review again. A season can link to a series. An episode can link to a series or
+one of its seasons. Choose the parent and add any known position to the membership. Review that link
+with the initial facts or add it later in [work parts](relationships.md#work-parts). When starting
+from a parent, confirm the offered link before creating the entry. Contributors may copy one complete reference group onto up to sixteen other
 initial statements in this creator; copies are independent, leave each destination's existing groups in place, and
 never copy values, qualifiers, rank or authority. Incompatible, removed, sealed and uncertain holders cannot receive
 a copy. Source or destination edits while copy review is open make it stale; Cancel leaves drafts unchanged.

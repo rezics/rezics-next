@@ -35,8 +35,10 @@ test('Film television and episode editor uses actual released metadata native wr
   expect(screenGroups(release, 'schema:Episode').parts).toContain('schema:isPartOf');
   expect(screenGroups(release, 'schema:Movie').credits).toContain('wdt:P725');
   expect(screenGroups(release, 'rezics:AnimeRelease').credits).toEqual([]);
-  expect(screenTarget(release, 'schema:isPartOf', 'schema:TVSeason')).toBe(true);
-  expect(screenTarget(release, 'schema:isPartOf', 'rezics:AnimeRelease')).toBe(false);
+  expect(screenTarget(release, 'schema:isPartOf', 'schema:TVSeason', 'schema:Episode')).toBe(true);
+  expect(screenTarget(release, 'schema:isPartOf', 'schema:TVSeason', 'schema:TVSeason')).toBe(false);
+  expect(screenTarget(release, 'schema:isPartOf', 'schema:TVSeries', 'schema:TVSeason')).toBe(true);
+  expect(screenTarget(release, 'schema:isPartOf', 'rezics:AnimeRelease', 'schema:Episode')).toBe(false);
   const initial = initialTerms('schema:Episode', [
     { language: 'ja', label: '観測所', description: '', aliases: '仮題' },
     { language: 'en', label: 'The observatory', description: 'An original episode', aliases: '' },
