@@ -32,6 +32,8 @@ to keep the journey, evidence and next observation available to the next session
 - For a consequential layout choice, render distinct structures with identical records. Explain which task
   gets easier or harder in each. Try removing a group or moving a decision to its own step. Keep important
   consequences and uncertain information visible. A new border or theme alone rarely resolves a hierarchy issue.
+- Use [external or original media](../../../fixtures/storybook/README.md) in stories. Preserve the
+  source dimensions and review the crop in the actual frame. Keep review inputs repeatable.
 - Use the [catalogue](../../../docs/development/storybook.md) to revisit both a common case and the state
   most likely to disprove your choice. An unnamed app beside three others needs a trustworthy discriminator.
   For repeated unknown permissions, keep the exact codes and explain the uncertainty once per group. Evaluate

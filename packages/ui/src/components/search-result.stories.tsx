@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
 import { expect, userEvent, within } from 'storybook/test';
 import { withSurface } from '../stories/support.tsx';
 import { Cover } from './cover.tsx';
@@ -22,7 +23,7 @@ export const WithMatchAndCredit: Story = {
         {...args}
         visual={
           <div className="w-[72px] sm:w-24">
-            <Cover subject={subject} cover={null} src={() => ''} size="fill" decorative />
+            <Cover subject={subject} {...storyCover('bay')} size="fill" decorative />
           </div>
         }
         matchEvidence={

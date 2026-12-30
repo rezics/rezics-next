@@ -1,6 +1,9 @@
 # Storybook review builds
 
-The published site combines six independent catalogues. Start each local server in its own terminal.
+The published site combines six independent catalogues.
+See [media in Storybook](../../../fixtures/storybook/README.md) for external sources, credits and the Images toolbar.
+
+Start each local server in its own terminal.
 Web can run alone. Set the matching URL on Web when using a different loopback port for a child catalogue.
 
 | Catalogue | Local command | Default port | Published path | Web override |

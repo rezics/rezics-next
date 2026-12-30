@@ -1,3 +1,4 @@
+import { storyCover } from '../../../../scripts/storybook/media.ts';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useState } from 'react';
 import { ChoiceField } from '../patterns/choice-field';
@@ -10,44 +11,34 @@ import { sharedRatio } from './cover.tsx';
 import { CoverCard, CoverGrid, CoverRow, type CoverCardLink } from './cover-card.tsx';
 
 const subjects = [
-  { id: 'book', title: 'A very long book title that continues over more than two lines', types: ['schema:Book'] },
-  { id: 'album', title: '夜空中最亮的星與漫長旅途的故事', types: ['schema:MusicAlbum'] },
-  { id: 'other', title: 'A short title', types: ['schema:Book'] },
-  { id: 'four', title: '四季', types: ['schema:MusicAlbum'] },
-  { id: 'person', title: 'A performer', types: ['schema:Person'] },
-  { id: 'organization', title: 'A studio', types: ['schema:Organization'] },
+  {
+    id: 'book',
+    title: 'The Moon over Port Meridian and Other Stories from the Bay',
+    types: ['schema:Book'],
+    art: 'moon',
+  },
+  { id: 'album', title: '夜空中最亮的星與漫長旅途的故事', types: ['schema:MusicAlbum'], art: 'fireworks' },
+  { id: 'other', title: 'Night Crossing', types: ['schema:Book'], art: 'bridge' },
+  { id: 'four', title: '四季', types: ['schema:MusicAlbum'], art: 'mountains' },
+  { id: 'person', title: 'The Painter', types: ['schema:Person'], art: 'portrait' },
+  { id: 'organization', title: 'Haru Works', types: ['schema:Organization'], art: 'lamp' },
   { id: 'recipe', title: 'Miso soup', types: ['schema:Recipe'] },
-  { id: 'screen', title: 'A film with wide artwork', types: ['schema:Movie'] },
+  { id: 'screen', title: '波の下', types: ['schema:Movie'], art: 'wave' },
 ];
 const ratio = sharedRatio(subjects);
-const cards = (remove?: () => void) =>
+function cardCover(subject: (typeof subjects)[number], mode?: unknown) {
+  return { subject, ...(subject.art ? storyCover(subject.art, mode) : { cover: null, src: () => '' }) };
+}
+
+const cards = (mode?: unknown, remove?: () => void) =>
   subjects.map((subject, index) => (
     <CoverCard
       key={subject.id}
       href={`/${subject.id}`}
       title={subject.title}
-      titleLang={index % 2 ? 'zh' : 'en'}
-      cover={{
-        subject,
-        cover:
-          subject.id === 'screen'
-            ? {
-                media: 'wide-film',
-                width: 1600,
-                height: 900,
-                variants: [{ format: 'webp', width: 640 }],
-                placeholder: { color: '#435c67', thumbhash: '' },
-                focalPoint: null,
-                credit: null,
-              }
-            : null,
-        src: () =>
-          'data:image/svg+xml,' +
-          encodeURIComponent(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#435c67"/><circle cx="800" cy="450" r="300" fill="#e2d3af"/></svg>',
-          ),
-      }}
-      secondary={index < 2 ? 'A creator' : undefined}
+      titleLang={subject.id === 'screen' ? 'ja' : index === 1 || index === 3 ? 'zh' : 'en'}
+      cover={cardCover(subject, mode)}
+      secondary={index === 0 ? 'Rin Mori' : index === 1 ? '陳初' : undefined}
       progress={index === 0 ? { value: 0.42, label: '42%' } : undefined}
       state={index === 1 ? 'Reading' : undefined}
       menuEntries={index === 0 && remove ? [{ type: 'destructive', label: 'Remove', onSelect: remove }] : undefined}
@@ -57,7 +48,7 @@ const meta = {
   title: 'Media/Cover Card',
   component: CoverCard,
   decorators: [withSurface],
-  args: { href: '/book', title: subjects[0]!.title, cover: { subject: subjects[0]!, cover: null, src: () => '' } },
+  args: { href: '/book', title: subjects[0]!.title, cover: cardCover(subjects[0]!) },
 } satisfies Meta<typeof CoverCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -68,7 +59,7 @@ async function cardActions() {
   return { panel, remove: within(panel).getByRole(isSheet ? 'button' : 'menuitem', { name: 'Remove' }) };
 }
 
-function ShelfGrid() {
+function ShelfGrid({ mode }: { mode: unknown }) {
   const [removed, setRemoved] = useState(false);
   return (
     <>
@@ -80,13 +71,18 @@ function ShelfGrid() {
           </Button>
         </div>
       )}
-      <CoverGrid ratio={ratio}>{cards(() => setRemoved(true)).slice(removed ? 1 : 0)}</CoverGrid>
+      <CoverGrid ratio={ratio}>{cards(mode, () => setRemoved(true)).slice(removed ? 1 : 0)}</CoverGrid>
     </>
   );
 }
 
 export const Grid: Story = {
-  render: () => <ShelfGrid />,
+  render: (_, { globals }) => <ShelfGrid mode={globals.media} />,
+};
+
+export const GridInteraction: Story = {
+  tags: ['!dev', '!autodocs'],
+  render: () => <ShelfGrid mode="pinned" />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const container = canvasElement.querySelector<HTMLElement>('.\\@container')!;
@@ -132,9 +128,9 @@ export const Grid: Story = {
 export const Row: Story = {
   name: 'Work Shelf',
   parameters: { padded: false },
-  render: () => (
+  render: (_, { globals }) => (
     <CoverRow ratio={ratio} label="Work shelf">
-      {cards()}
+      {cards(globals.media)}
     </CoverRow>
   ),
   async play({ canvasElement }) {
@@ -234,9 +230,9 @@ export const Shelf: Story = {
   args: { density: 'medium' },
   argTypes: { density: { control: 'inline-radio', options: ['small', 'medium', 'large'] } },
   parameters: { controls: { include: ['density'] } },
-  render: ({ density }) => (
+  render: ({ density }, { globals }) => (
     <CoverGrid ratio={ratio} density={density}>
-      {cards()}
+      {cards(globals.media)}
     </CoverGrid>
   ),
 };
@@ -252,7 +248,7 @@ function SelectionExample() {
         <CoverCard
           href="/book"
           title="A book"
-          cover={{ subject: subjects[0]!, cover: null, src: () => '' }}
+          cover={cardCover(subjects[0]!)}
           status={{ label: 'Reading' }}
           selectable={selectable}
           selected={selected}
@@ -300,27 +296,23 @@ const statusCards = () => (
     <CoverCard
       href="/book"
       title="A book with status and progress"
-      cover={{ subject: subjects[0]!, cover: null, src: () => '' }}
+      cover={cardCover(subjects[0]!)}
       status={{ label: 'In progress', href: '/library?status=active' }}
       progress={{ value: 0.4, label: '40%' }}
       menuEntries={[{ type: 'destructive', label: 'Remove', onSelect: () => {} }]}
     />
-    <CoverCard
-      href="/album"
-      title="A tile without status or progress"
-      cover={{ subject: subjects[1]!, cover: null, src: () => '' }}
-    />
+    <CoverCard href="/album" title="A tile without status or progress" cover={cardCover(subjects[1]!)} />
     <CoverCard
       href="/other"
       title="Long localized status"
-      cover={{ subject: subjects[2]!, cover: null, src: () => '' }}
+      cover={cardCover(subjects[2]!)}
       status={{ label: '非常に長い翻訳済みのライブラリ状態ラベルも全文を折り返して表示します' }}
       progress={{ value: null, label: 'Ep 3/12' }}
     />
     <CoverCard
       href="/four"
       title="Planned without progress"
-      cover={{ subject: subjects[3]!, cover: null, src: () => '' }}
+      cover={cardCover(subjects[3]!)}
       status={{ label: 'Planned', href: '/library?status=planned' }}
     />
   </CoverGrid>
@@ -392,7 +384,7 @@ function IndependentControlsExample() {
         <CoverCard
           href="/works/independent"
           title="A work with independent controls"
-          cover={{ subject: subjects[0]!, cover: null, src: () => '' }}
+          cover={cardCover(subjects[0]!)}
           secondary={
             <>
               <a href="/series/stars" onClick={(event) => event.preventDefault()}>
@@ -429,7 +421,7 @@ function IndependentControlsExample() {
         <CoverCard
           href="/works/metadata"
           title="A work with supplied metadata"
-          cover={{ subject: subjects[1]!, cover: null, src: () => '' }}
+          cover={cardCover(subjects[1]!)}
           meta={
             <>
               <a href="/people/editor" onClick={(event) => event.preventDefault()}>
@@ -445,13 +437,13 @@ function IndependentControlsExample() {
         <CoverCard
           href="/works/selection"
           title="Selection keeps controls available"
-          cover={{ subject: subjects[2]!, cover: null, src: () => '' }}
+          cover={cardCover(subjects[2]!)}
           selectable
           selected
           onSelectedChange={() => setSelectionActionCount((count) => count + 1)}
           secondary={<button type="button">Open independent action</button>}
         />
-        <CoverCard title="No destination is available" cover={{ subject: subjects[3]!, cover: null, src: () => '' }} />
+        <CoverCard title="No destination is available" cover={cardCover(subjects[3]!)} />
       </CoverGrid>
       <p role="status">
         Followed: {String(followed)}; saved: {String(saved)}; metadata checks: {metadataChecks}; selection actions:{' '}
@@ -518,7 +510,7 @@ function ComposedCompatibilityExample() {
           title="A translated work"
           titleLang="ja"
           linkLabel="Continue A translated work"
-          cover={{ subject: subjects[0]!, cover: null, src: () => '' }}
+          cover={cardCover(subjects[0]!)}
           status={{ label: 'Reading', href: '/library/book' }}
           progress={{ value: null, label: 'Progress unknown' }}
           menuEntries={[{ type: 'item', label: 'Remove', onSelect: () => {} }]}
@@ -526,7 +518,7 @@ function ComposedCompatibilityExample() {
         <CoverCard
           href="/works/selected"
           title="Selectable work"
-          cover={{ subject: subjects[1]!, cover: null, src: () => '' }}
+          cover={cardCover(subjects[1]!)}
           selectable
           selected={selected}
           onSelectedChange={setSelected}
@@ -538,7 +530,7 @@ function ComposedCompatibilityExample() {
           href="/works/qualified"
           link={CompatibilityLink}
           title="Qualified work"
-          cover={{ subject: subjects[2]!, cover: null, src: () => '' }}
+          cover={cardCover(subjects[2]!)}
           essentialCredit={
             <ul className="flex min-w-0 flex-col gap-1 text-sm leading-6">
               <li>
@@ -665,12 +657,6 @@ const placeholderSubjects = [
   subjects[2]!,
   subjects[3]!,
 ];
-const sampleImage =
-  'data:image/svg+xml,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#435c67"/><circle cx="100" cy="100" r="48" fill="#e2d3af"/></svg>',
-  );
-
 /** The phone grid widths, including the two word-boundary regressions and each last-row combination. */
 export const SharedPlaceholders: Story = {
   render: () => (
@@ -684,22 +670,7 @@ export const SharedPlaceholders: Story = {
                 key={subject.id}
                 title={subject.title}
                 href={`/${subject.id}`}
-                cover={{
-                  subject,
-                  cover:
-                    index === 4
-                      ? {
-                          media: 'sample',
-                          focalPoint: null,
-                          credit: null,
-                          width: 200,
-                          height: 300,
-                          placeholder: { color: '#435c67', thumbhash: '' },
-                          variants: [{ format: 'webp', width: 320 }],
-                        }
-                      : null,
-                  src: () => sampleImage,
-                }}
+                cover={index === 4 ? cardCover(subject) : { subject, cover: null, src: () => '' }}
                 meta={index % 2 === 0 ? 'Finished yesterday' : undefined}
                 state={index === 1 || index === 5 ? 'Reading' : undefined}
                 progress={index === 0 ? { value: 0.42, label: '42%' } : undefined}

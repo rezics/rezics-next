@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { storyCover } from '../../../../scripts/storybook/media.ts';
 import { metaText } from '../components/meta-line.tsx';
 import { RelativeTime } from '../components/relative-time.tsx';
 import { ShelfListRow } from '../components/shelf-list.tsx';
@@ -10,6 +11,7 @@ type ShelfFixture = {
   type: string;
   language: string;
   ratio: CoverRatio;
+  art?: string;
   metadata: string[];
   status: string;
   progress: number | null;
@@ -20,6 +22,7 @@ type ShelfFixture = {
 export const shelfEntries: ShelfFixture[] = [
   {
     id: 'book',
+    art: 'fireworks',
     title: 'A long journey through the city of stars and the people who changed its history',
     type: 'schema:Book',
     language: 'en',
@@ -32,6 +35,7 @@ export const shelfEntries: ShelfFixture[] = [
   },
   {
     id: 'game',
+    art: 'mountains',
     title: '星を越えて — 彼方の記憶をたどる旅',
     type: 'schema:VideoGame',
     language: 'ja',
@@ -58,16 +62,23 @@ export const shelfEntries: ShelfFixture[] = [
 
 const now = new Date('2026-10-27T12:00:00Z');
 
+export function shelfCover(entry: ShelfFixture) {
+  return {
+    subject: { id: entry.id, title: entry.title, types: [entry.type] },
+    ratio: entry.ratio,
+    ...(entry.art ? storyCover(entry.art) : { cover: null, src: () => '' }),
+  };
+}
+
 export function ShelfRowFixture({ entry, selectable = true }: { entry: ShelfFixture; selectable?: boolean }) {
   const [selected, setSelected] = useState(false);
   const [progress, setProgress] = useState(entry.progress);
   const [status, setStatus] = useState('current');
-  const subject = { id: entry.id, title: entry.title, types: [entry.type] };
 
   return (
     <ShelfListRow
       href={`#${entry.id}`}
-      cover={{ subject, cover: null, src: () => '', ratio: entry.ratio }}
+      cover={shelfCover(entry)}
       title={entry.title}
       titleLang={entry.language}
       meta={metaText(entry.metadata)}

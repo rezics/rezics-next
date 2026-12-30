@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@rezics/ui/shadcn/carousel';
+import { storyImage } from '../../../../scripts/storybook/media.ts';
 import { withSurface } from '../stories/support.tsx';
 
 const meta = {
@@ -12,26 +13,42 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const slides = ['Dune', 'Hyperion', 'Neuromancer', 'Solaris'];
+const slides = [
+  { title: 'Dune', art: 'mountains' },
+  { title: 'Hyperion', art: 'storm' },
+  { title: 'Neuromancer', art: 'fireworks' },
+  { title: 'Solaris', art: 'island' },
+];
 
-const Shelf = ({ titles = slides, ...props }: { titles?: string[] } & React.ComponentProps<typeof Carousel>) => (
-  <div className="mx-auto w-full max-w-xs px-12">
-    <Carousel aria-label="Featured books" {...props}>
-      <CarouselContent>
-        {titles.map((title) => (
-          <CarouselItem key={title}>
-            <div className="grid aspect-square place-items-center text-center text-lg font-medium">{title}</div>
-          </CarouselItem>
-        ))}
-      </CarouselContent>
-      <CarouselPrevious />
-      <CarouselNext />
-    </Carousel>
-  </div>
-);
+function Shelf({ mode, books = slides }: { mode?: unknown; books?: { title: string; art?: string }[] }) {
+  return (
+    <div className="mx-auto w-full max-w-xs px-12">
+      <Carousel aria-label="Featured books">
+        <CarouselContent>
+          {books.map(({ title, art }) => (
+            <CarouselItem key={title}>
+              <figure className="grid gap-2">
+                {art && (
+                  <img
+                    className="aspect-square w-full rounded-lg object-cover"
+                    src={storyImage(art, mode).src}
+                    alt=""
+                  />
+                )}
+                <figcaption className="text-center text-lg font-medium">{title}</figcaption>
+              </figure>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+        <CarouselPrevious />
+        <CarouselNext />
+      </Carousel>
+    </div>
+  );
+}
 
 export const Default: Story = {
-  render: () => <Shelf />,
+  render: (_, { globals }) => <Shelf mode={globals.media} />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const next = canvas.getByRole('button', { name: 'Next slide' });
@@ -63,13 +80,16 @@ export const KeyboardNavigation: Story = {
 };
 
 export const Vertical: Story = {
-  render: () => (
+  render: (_, { globals }) => (
     <div className="mx-auto w-full max-w-xs py-12">
       <Carousel orientation="vertical" aria-label="Featured books" opts={{ align: 'start' }}>
         <CarouselContent className="h-48">
-          {slides.map((title) => (
+          {slides.map(({ title, art }) => (
             <CarouselItem key={title} className="basis-1/2">
-              <div className="text-center font-medium">{title}</div>
+              <div className="flex items-center gap-3 font-medium">
+                <img className="size-16 rounded-md object-cover" src={storyImage(art, globals.media).src} alt="" />
+                {title}
+              </div>
             </CarouselItem>
           ))}
         </CarouselContent>
@@ -88,7 +108,7 @@ export const Vertical: Story = {
 };
 
 export const SingleSlideAndCjkText: Story = {
-  render: () => <Shelf titles={['三體：地球往事——一部很長很長的書名也應該在卡片內折行顯示']} />,
+  render: () => <Shelf books={[{ title: '三體：地球往事——一部很長很長的書名也應該在卡片內折行顯示' }]} />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/^三體/)).toBeVisible();

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
-import { ShelfRowFixture, shelfEntries } from '../stories/shelf-row-fixture.tsx';
+import { ShelfRowFixture, shelfCover, shelfEntries } from '../stories/shelf-row-fixture.tsx';
 import { waitForFocus } from '../test/focus.ts';
 import { ShelfList, ShelfListRow } from './shelf-list.tsx';
 
@@ -27,7 +27,7 @@ type Story = StoryObj<typeof meta>;
 export const IndependentControls: Story = {
   args: {
     href: '#book',
-    cover: { subject: { id: entry.id, title: entry.title, types: [entry.type] }, cover: null, src: () => '' },
+    cover: shelfCover(entry),
     title: entry.title,
     labels: { select: 'Select book', menu: 'More actions' },
   },
