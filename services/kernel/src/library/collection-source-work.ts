@@ -160,7 +160,7 @@ async function advanceSourceStep(
 }
 /** Advance one committed custody or cleanup step for the retained generation. */
 export async function advanceFrozenCollection(
-  context: WorkContext,
+  context: Pick<WorkContext, 'pool' | 'env' | 'clock' | 'getAuthorization'>,
   row: { route: number; collection: string },
   terminalAccountId?: string,
 ): Promise<'progress' | 'purged' | 'waiting'> {
