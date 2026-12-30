@@ -303,11 +303,15 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
             if (request.method() == RestRequest.Method.GET) return channel -> json(channel, Map.of("boot", boot));
             var verified = envelope(request, PURPOSE);
             var claims = verified.fields();
-            requireKeys(claims, "boot", "index", "index_uuid", "pit_id", "binding", "literal", "type",
+            requireKeys(claims, "boot", "index", "index_uuid", "pit_id", "binding", "literal", "mode", "types",
                 "after", "limit", "attempt", "expires");
+            if (!(claims.get("types") instanceof List<?> types) || types.isEmpty() || types.size() > 3
+                    || !types.stream().allMatch(String.class::isInstance))
+                throw refuse("invalid_subject_types", RestStatus.BAD_REQUEST);
             var step = new SubjectLiteralStep(label(claims, "index"), label(claims, "index_uuid"),
                 label(claims, "pit_id", 4096), label(claims, "binding"), label(claims, "literal", 4096),
-                label(claims, "type"), bounded(claims, "after", -1, Integer.MAX_VALUE - 1),
+                label(claims, "mode"), types.stream().map(String.class::cast).toList(),
+                bounded(claims, "after", -1, Integer.MAX_VALUE - 1),
                 bounded(claims, "limit", 1, 100), canonicalUuid(claims.get("attempt")), positive(claims, "expires"));
             var requestDigest = HEX.formatHex(digest(verified.claims()));
             return channel -> {
@@ -321,7 +325,8 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                         var page = result.get();
                         try (var body = JsonXContent.contentBuilder()) {
                             body.startObject().field("request", requestDigest)
-                                .field("examined", page.examined()).field("next", page.next()).field("eof", page.eof())
+                                .field("driver", page.driver()).field("examined", page.examined())
+                                .field("next", page.next()).field("eof", page.eof())
                                 .field("hits", page.hits()).field("leaves", page.leaves()).field("steps", page.steps())
                                 .endObject();
                             sendSigned(channel, "subject_literal_receipt", body);

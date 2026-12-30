@@ -67,7 +67,8 @@ test('Subject literal receipts bind the attempted prefix but retries settle the 
     generation: 1,
     planDigest: 'b'.repeat(64),
     literal: '世界',
-    type: 'schema:Book',
+    mode: 'score' as const,
+    types: ['schema:Book'],
     next: -1,
     quota: 2,
     expires: Date.now() + 30_000,
@@ -99,20 +100,36 @@ test('Subject literal receipts bind the attempted prefix but retries settle the 
       const { claims } = body as { claims: string };
       const asked = JSON.parse(claims);
       expect(body).toEqual(signed('subject_literal_step', asked, keys.request));
-      expect(asked).toMatchObject({ boot, literal: '世界', pit_id: input.pit, after: mode === 'end' ? 8 : -1, limit: 2 });
+      expect(asked).toMatchObject({
+        boot,
+        literal: '世界',
+        pit_id: input.pit,
+        after: mode === 'end' ? 8 : -1,
+        limit: 2,
+      });
+      expect(asked.types).toEqual(mode === 'union' ? ['schema:BookSeries', 'bf:Instance'] : input.types);
+      expect(asked.mode).toBe(mode === 'union' ? 'types' : 'score');
       const request = createHash('sha256').update(claims).digest('hex');
       requests.push(request);
       if (mode === 'unsupported') throw new OpenSearchError(409, signed('subject_literal_unsupported', { request }));
       if (mode === 'lost') throw new OpenSearchError(404, {});
+      const { score, ...nomination } = hit;
       return send(
         signed('subject_literal_receipt', {
+          driver:
+            mode === 'union' ? 'types' : mode === 'unknown' ? 'random' : mode === 'posting' ? 'term:dGVybQ' : 'score',
           request: mode === 'stale' ? requests[0] : request,
           next: 8,
           examined: mode === 'end' ? 0 : 2,
           eof: mode === 'end' || mode === 'premature',
           leaves: 1,
           steps: mode === 'underpaid' ? 135 : mode === 'end' ? 88 : 136,
-          hits: mode === 'empty' || mode === 'end' ? [] : [mode === 'foreign' ? { ...hit, partition: 1 } : hit],
+          hits:
+            mode === 'empty' || mode === 'end'
+              ? []
+              : mode === 'union' || mode === 'posting'
+                ? [nomination]
+                : [mode === 'foreign' ? { ...hit, partition: 1 } : { ...nomination, score }],
         }),
       );
     },
@@ -122,7 +139,8 @@ test('Subject literal receipts bind the attempted prefix but retries settle the 
   expect(first).toMatchObject({
     status: 'advanced',
     bytes: charged,
-    hits: [expect.objectContaining({ sort: [0.9, hit.id] })],
+    driver: 'score',
+    hits: [expect.objectContaining({ score: 0.9, id: hit.id })],
   });
   expect(await step(input, context())).toEqual(first);
   expect(requests[0]).not.toBe(requests[1]);
@@ -130,7 +148,16 @@ test('Subject literal receipts bind the attempted prefix but retries settle the 
   expect(await step(input, context())).toMatchObject({ status: 'advanced', next: 8, hits: [], eof: false });
   mode = 'end';
   expect(await step({ ...input, next: 8 }, context())).toMatchObject({ next: 8, examined: 0, hits: [], eof: true });
-  for (mode of ['stale', 'lost', 'foreign', 'premature', 'underpaid'])
+  mode = 'posting';
+  expect(await step(input, context())).toMatchObject({ driver: 'term:dGVybQ', hits: [{ id: hit.id }] });
+  mode = 'union';
+  expect(await step({ ...input, mode: 'types', types: ['schema:BookSeries', 'bf:Instance'] }, context())).toMatchObject(
+    {
+      driver: 'types',
+      hits: [{ id: hit.id }],
+    },
+  );
+  for (mode of ['stale', 'lost', 'foreign', 'premature', 'underpaid', 'unknown'])
     await expect(step(input, context())).rejects.toThrow(SearchUnavailableError);
   for (mode of ['absent', 'unsupported']) {
     expect(await step(input, context())).toEqual({

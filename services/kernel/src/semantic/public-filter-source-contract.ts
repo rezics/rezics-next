@@ -143,8 +143,8 @@ export type PublicFilterSubjectIdentityRequest = Readonly<{
   context: PublicFilterReadContext;
   /** Require current public Access and a direct identity for every requested key. */
   requireVisibleOriginals?: true;
-  /** Single public Book window. Require direct visible originals and the current active release. */
-  directBooks?: true;
+  /** One typed catalogue window. Preparation may discard a proven denial. Disclosure requires every original. */
+  directCatalogue?: Readonly<{ types: readonly string[]; phase: 'prepare' | 'disclose' }>;
   bookTerms?: true;
   /** Prepare the exact single-tag witness alongside the current terms when possible. */
   bookKeyword?: PublicFilterBookKeyword;
@@ -152,10 +152,10 @@ export type PublicFilterSubjectIdentityRequest = Readonly<{
 export type PublicFilterSubjectIdentities =
   | Readonly<{
       status: 'observed';
-      rows: readonly Pick<
+      rows: readonly (Pick<
         PublicFilterProjectionObservation,
         'subject' | 'terminal' | 'partition' | 'securityRevision' | 'currentRelease'
-      >[];
+      > & { catalogueVisible?: boolean })[];
       /** Request-local first predicate data. Null requests full Source hydration. */
       bookTerms?: ReadonlyMap<number, SubjectSnapshot> | null;
       cost: PublicFilterCost;

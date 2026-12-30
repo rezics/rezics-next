@@ -1,124 +1,98 @@
-import { createHash } from 'node:crypto';
-import { readBookCharacterSearch, type BookCharacterBand } from '@rezics/filter';
+import { isDeepStrictEqual } from 'node:util';
+import { digest } from './public-filter-registration.ts';
+import { advanceScorePosition, resumeScorePosition } from './subject-score-checkpoint.ts';
+import type { SubjectScoreOperand } from './subject-score-plan.ts';
+import { subjectScoreOwners, type SubjectScoreMeter } from './subject-score-disclosure.ts';
 import { scoredBookCharacterMatch } from './book-character-index.ts';
-import { withQueryAccounting } from '../database/pool.ts';
-import { treeByteLength } from './public-filter-codec.ts';
-import type { PublicFilterCost, PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/index.ts';
-import { SearchUnavailableError } from './opensearch.ts';
+import type { PublicFilterProjectionMeaning, PublicFilterSource, PublicSourceBootstrap } from '../semantic/index.ts';
+import { openScoreLayout, orderedSubjectNominations } from './subject-score-ordered.ts';
+import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
+import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type {
-  PublicCanonicalCaptureInput,
-  PublicFilterConsumerContext,
-  PublicFilterQueriedObservation,
-} from './public-filter-consumer-contract.ts';
-import type { CustodyCost, CustodyPreparationFrontier } from './public-filter-custody-contract.ts';
+  CustodyPreparationFrontier,
+  CustodyRegistration,
+  CustodyUse,
+  PublicFilterCustody,
+} from './public-filter-custody-contract.ts';
 import type { PublicFilterPreparationSegmentEntry } from './public-filter-preparation-segment.ts';
 import { PUBLIC_FILTER_PREPARATION_BYTE_LIMIT } from './public-filter-budget.ts';
 import type { SearchHit, SearchResult } from './query.ts';
-import { hasPublicBookSearchShape } from './request.ts';
 import {
   SUBJECT_LITERAL_STEP_BYTES,
   SUBJECT_LITERAL_STEP_ITERATORS,
   type SubjectLiteralStep,
+  type SubjectNomination,
 } from './subject-literal-step.ts';
-
-type SubjectScoreOperand =
-  | { kind: 'type'; literal: string }
-  | { kind: 'book-characters'; literal: string; bands: readonly BookCharacterBand[] };
-
-/** A term in the admitted tree can still produce several tokens. Only the held reader can qualify it. */
-export function subjectScoreOperand(plan: PublicCanonicalCaptureInput): SubjectScoreOperand | undefined {
-  if ('purpose' in plan || 'representation' in plan) return;
-  const { filterDocument: filter, text } = plan;
-  if (
-    plan.sort !== 'relevance' ||
-    text?.kind !== 'term' ||
-    !text.value.trim() ||
-    Buffer.byteLength(text.value) > 4096 ||
-    plan.boost !== text.value ||
-    !plan.pageSize ||
-    !plan.generation ||
-    plan.after ||
-    plan.rating ||
-    plan.ratingPhase ||
-    plan.facetPopulation !== undefined ||
-    plan.typeFacet ||
-    plan.catalogueCoverage ||
-    plan.catalogueProperties ||
-    plan.catalogueNameSort ||
-    plan.bookTypeList ||
-    !filter
-  )
-    return;
-  if (plan.bookCharacterIndex) {
-    if (plan.overflowProperties?.length !== 1 || plan.overflowProperties[0] !== 'rezics:characterCount') return;
-    const bands = readBookCharacterSearch(filter);
-    return bands ? { kind: 'book-characters', literal: text.value, bands } : undefined;
-  }
-  if (
-    plan.overflowProperties?.length ||
-    !('type' in filter) ||
-    !hasPublicBookSearchShape({ filter }) ||
-    filter.type.in.length !== 1 ||
-    filter.type.in[0] !== 'schema:Book'
-  )
-    return;
-  return { kind: 'type', literal: text.value };
-}
-
-type Meter = {
-  cost: { -readonly [K in keyof CustodyCost]: number };
-  inputLimit: number;
-  add(cost: PublicFilterCost): void;
-  check(): void;
-};
 
 const unavailable = () => new SearchUnavailableError('Unproved Subject literal prefix');
 
-/** An exact-ID search supplies the same named clauses, highlights and wire score as ordinary relevance.
- * Its local order and total say nothing about progress through the native posting. */
-function reconcile(scores: readonly SearchHit[], evidence: Pick<SearchResult, 'hits' | 'total'>) {
+/** An exact total for a keyed batch proves which nominations matched the full tree.
+ * Only the three-clause scorer also promises one wire score for every supplied ID. */
+function reconcileSubjectScores(
+  nominations: readonly SubjectNomination[],
+  scored: boolean,
+  evidence: Pick<SearchResult, 'hits' | 'total'>,
+) {
+  const { hits, total } = evidence;
+  const byId = new Map(hits.map((hit) => [hit.id, hit]));
   if (
-    evidence.total.relation !== 'exact' ||
-    evidence.total.value !== scores.length ||
-    evidence.hits.length !== scores.length
+    total.relation !== 'exact' ||
+    total.value !== hits.length ||
+    byId.size !== hits.length ||
+    (scored && hits.length !== nominations.length)
   )
     throw unavailable();
-  const byId = new Map(evidence.hits.map((hit) => [hit.id, hit]));
-  if (byId.size !== scores.length) throw unavailable();
-  return scores.map((score) => {
-    const hit = byId.get(score.id);
+  const ordered: SearchHit[] = [];
+  for (const candidate of nominations) {
+    if ((candidate.score !== undefined) !== scored) throw unavailable();
+    const hit = byId.get(candidate.id);
+    if (!hit && !scored) continue;
     if (
       !hit ||
-      hit.index !== score.index ||
-      hit.partition !== score.partition ||
-      hit.securityRevision !== score.securityRevision ||
-      hit.sort[1] !== score.id ||
+      hit.index !== candidate.index ||
+      hit.partition !== candidate.partition ||
+      hit.securityRevision !== candidate.securityRevision ||
+      hit.sort.length !== 2 ||
+      hit.sort[1] !== candidate.id ||
       typeof hit.sort[0] !== 'number' ||
-      typeof score.sort[0] !== 'number' ||
-      Math.fround(hit.sort[0]) !== Math.fround(score.sort[0]) ||
+      !Number.isFinite(hit.sort[0]) ||
+      hit.sort[0] <= 0 ||
+      (candidate.score !== undefined && Math.fround(hit.sort[0]) !== Math.fround(candidate.score)) ||
       !hit.engineEvidence
     )
       throw unavailable();
-    return hit;
-  });
+    ordered.push(hit);
+    byId.delete(candidate.id);
+  }
+  if (byId.size) throw unavailable();
+  return ordered;
 }
 
-/** One attempt against one leased reader. The caller commits these rows and the successor in one CAS. */
-export async function prepareSubjectLiteral(input: {
+type ScoreRead = {
   queried: PublicFilterQueriedObservation;
-  build: string;
-  workBytes: number;
-  publication: string;
   operand: SubjectScoreOperand;
-  frontier: CustodyPreparationFrontier;
   expires: number;
   context: PublicFilterConsumerContext;
-  meter: Meter;
+  meter: SubjectScoreMeter;
   meaning: PublicFilterProjectionMeaning;
-  source: PublicFilterSource;
-  step: SubjectLiteralStep;
-  evidence(ids: string[]): Promise<Pick<SearchResult, 'hits' | 'total'>>;
-}) {
+  source: Pick<PublicFilterSource, 'readPublicFilterSubjectIdentities'>;
+  step?: SubjectLiteralStep;
+  search: OpenSearch;
+  measure(body: unknown): number;
+};
+
+type Evidence = Pick<SearchResult, 'hits' | 'total'>;
+
+/** One attempt against one leased reader. The caller commits these rows and the successor in one CAS. */
+async function prepareSubjectLiteral(
+  input: ScoreRead & {
+    build: string;
+    workBytes: number;
+    publication: string | null;
+    frontier: CustodyPreparationFrontier;
+    evidence(ids: string[], primaries: number): Promise<Evidence>;
+  },
+) {
   const {
     queried: { consumer, snapshot },
     build,
@@ -132,7 +106,7 @@ export async function prepareSubjectLiteral(input: {
   const { literal } = operand;
   const { cost } = meter;
   const first = frontier.state === 'missing';
-  const [next, version] = frontier.after ?? [-1, 0];
+  const { next, version, ordered } = resumeScorePosition(frontier.after);
   if (
     snapshot.kind !== 'pit' ||
     consumer.meaningDigest !== meaning.digest ||
@@ -142,33 +116,28 @@ export async function prepareSubjectLiteral(input: {
     frontier.outputCount !== frontier.rawCount ||
     (first
       ? frontier.after !== undefined || frontier.rawCount !== 0
-      : frontier.state !== 'building' || !frontier.literal || frontier.after?.length !== 2) ||
-    typeof next !== 'number' ||
-    !Number.isSafeInteger(next) ||
-    next < (first ? -1 : 0) ||
-    typeof version !== 'number' ||
-    !Number.isSafeInteger(version) ||
-    version < (first ? 0 : 1)
+      : frontier.state !== 'building' || !frontier.literal || next < 0 || version < 1)
   )
     throw unavailable();
 
-  const planDigest = createHash('sha256')
-    .update(
-      JSON.stringify([
-        'subject-literal-v1',
-        build,
-        publication,
-        consumer.physicalTarget,
-        consumer.incarnation,
-        consumer.consumerGeneration,
-        consumer.projectionGeneration,
-        consumer.readDefinition,
-        meaning.digest,
-        literal,
-        ...(operand.kind === 'book-characters' ? ['book-characters-v1', operand.bands] : []),
-      ]),
-    )
-    .digest('hex');
+  // A held PIT cannot change allocations. The first turn verifies the physical
+  // UUID and shard count together. Ordered checkpoints retain that count even
+  // for empty turns. A signed posting checkpoint always belongs to one primary.
+  const layout = first ? await openScoreLayout(input.search, input.queried) : undefined;
+  const primaries = layout?.primaries ?? ordered?.primaries ?? 1;
+  const planDigest = digest([
+    primaries,
+    'subject-catalogue-score-v2',
+    build,
+    publication,
+    consumer.physicalTarget,
+    consumer.incarnation,
+    consumer.consumerGeneration,
+    consumer.projectionGeneration,
+    consumer.readDefinition,
+    meaning.digest,
+    operand,
+  ]);
   // Reserve the signed dispatch, keyed evidence and one direct identity window. A failed dispatch stays paid.
   // Include the admission keys, retained row per winner and a possible local drain notification.
   const quota = Math.min(100, Math.floor((meter.inputLimit - cost.inputKeys - 32) / 4));
@@ -182,110 +151,101 @@ export async function prepareSubjectLiteral(input: {
     throw unavailable();
   cost.inputKeys += quota;
   cost.candidates += quota;
-  cost.engineRequests += 2;
-  cost.engineSearches++;
-  cost.engineIteratorSteps += SUBJECT_LITERAL_STEP_ITERATORS;
-  cost.bytes += SUBJECT_LITERAL_STEP_BYTES;
   meter.check();
-  const reply = await input.step(
-    {
-      index: consumer.physicalTarget,
-      indexUuid: consumer.incarnation,
-      pit: snapshot.pit,
-      build,
-      generation: 1,
-      planDigest,
-      literal,
-      type: 'schema:Book',
-      next,
-      quota,
-      expires: Math.min(input.expires, context.deadline, Date.now() + 60_000),
-    },
-    context,
-  );
-  if (reply.status !== 'advanced') {
-    if (!first || (reply.status !== 'unsupported' && reply.status !== 'absent')) throw unavailable();
-    return undefined;
+  // The first successful checkpoint selects the reader for this entire build.
+  // A failed dispatch, a lost receipt or a changed capability cannot move an existing prefix.
+  let native;
+  if (!ordered && primaries === 1 && input.step) {
+    cost.engineRequests += 2;
+    cost.engineSearches++;
+    cost.engineIteratorSteps += SUBJECT_LITERAL_STEP_ITERATORS;
+    cost.bytes += SUBJECT_LITERAL_STEP_BYTES;
+    meter.check();
+    const received = await input.step(
+      {
+        index: consumer.physicalTarget,
+        indexUuid: consumer.incarnation,
+        pit: snapshot.pit,
+        build,
+        generation: 1,
+        planDigest,
+        literal,
+        mode: operand.mode,
+        types: operand.types,
+        next,
+        quota,
+        expires: Math.min(input.expires, context.deadline, Date.now() + 60_000),
+      },
+      context,
+    );
+    if (received.status === 'advanced') {
+      if (received.bytes > SUBJECT_LITERAL_STEP_BYTES || received.iteratorSteps > SUBJECT_LITERAL_STEP_ITERATORS)
+        throw unavailable();
+      cost.engineIteratorSteps -= SUBJECT_LITERAL_STEP_ITERATORS - received.iteratorSteps;
+      cost.bytes -= SUBJECT_LITERAL_STEP_BYTES - received.bytes;
+      native = received;
+    } else if (!first || (received.status !== 'unsupported' && received.status !== 'absent')) throw unavailable();
   }
-  const { hits: scores, examined } = reply;
+  if (!native && !ordered) {
+    if (!layout) throw unavailable();
+    if (!layout.ordered) return 'unsorted' as const;
+  }
+  const reply =
+    native ??
+    (await orderedSubjectNominations({
+      search: input.search,
+      measure: input.measure,
+      meter,
+      queried: input.queried,
+      operand,
+      quota,
+      position: next,
+      primaries,
+      ...(ordered && { after: ordered.after }),
+    }));
+  const { hits: nominations, examined } = reply;
   if (
     examined > quota ||
-    examined < scores.length ||
+    examined < nominations.length ||
     (!reply.eof && examined !== quota) ||
     reply.next < next + examined ||
     (examined === 0 && reply.next !== next) ||
-    reply.bytes > SUBJECT_LITERAL_STEP_BYTES ||
-    reply.iteratorSteps > SUBJECT_LITERAL_STEP_ITERATORS ||
-    new Set(scores.map((hit) => hit.id)).size !== scores.length
+    new Set(nominations.map((hit) => hit.id)).size !== nominations.length
   )
     throw unavailable();
   cost.inputKeys -= quota - examined;
   cost.candidates -= quota - examined;
-  cost.engineIteratorSteps -= SUBJECT_LITERAL_STEP_ITERATORS - reply.iteratorSteps;
-  cost.bytes -= SUBJECT_LITERAL_STEP_BYTES - reply.bytes;
-  cost.rows += scores.length;
+  cost.rows += nominations.length;
   meter.check();
 
   const entries: PublicFilterPreparationSegmentEntry[] = [];
-  if (scores.length) {
-    const subjects = scores.map(({ id }) => id);
+  if (nominations.length) {
+    const subjects = nominations.map(({ id }) => id);
     cost.inputKeys += subjects.length;
     cost.candidates += subjects.length;
     const before = cost.engineIteratorSteps;
-    const hits = reconcile(scores, await input.evidence(subjects));
+    const hits = reconcileSubjectScores(
+      nominations,
+      reply.driver === 'score',
+      await input.evidence(subjects, primaries),
+    );
     cost.rows += hits.length;
     if (cost.engineIteratorSteps - before > 256 * (subjects.length + 1)) throw unavailable();
     meter.check();
-    // One statement supplies every active home, privacy head, Subject, readiness, redirect and revision.
-    // The Source charges the identity and Access decision. Meter the underlying SQL and reply here.
-    const read = input.source.readPublicFilterSubjectIdentities;
-    const current = await withQueryAccounting(
-      {
-        connection: (dispatch) => dispatch(),
-        async query(sql, parameters, dispatch) {
-          if (cost.statements + 5 > 16) throw unavailable();
-          cost.statements++;
-          cost.bytes += Buffer.byteLength(sql) + treeByteLength(parameters, 'value');
-          // The Source charges the Subject itself. Reserve the keyed home, privacy, readiness,
-          // redirect, revision and erasure probes and the constant release and Access controls.
-          cost.rows += 4 + 7 * subjects.length;
-          cost.dependencyPoints += 4 + 6 * subjects.length;
-          meter.check();
-          const result = await dispatch();
-          if (!result || typeof result !== 'object' || !('rows' in result) || !Array.isArray(result.rows))
-            throw unavailable();
-          cost.bytes += treeByteLength(result.rows, 'value');
-          meter.check();
-          return result;
-        },
-      },
-      () =>
-        read({
-          subjects,
-          meaning,
-          context,
-          inputLimit: subjects.length,
-          requireVisibleOriginals: true,
-          directBooks: true,
-        }),
-    );
-    meter.add(current.cost);
-    meter.check();
-    if (current.status !== 'observed' || current.rows.length !== hits.length) throw unavailable();
-    const witnesses = new Map(current.rows.map((row) => [row.subject, row]));
-    for (const hit of hits) {
-      const row = witnesses.get(hit.id);
-      if (
-        !row ||
-        row.terminal !== hit.id ||
-        row.partition !== hit.partition ||
-        row.currentRelease !== meaning.digest ||
-        row.securityRevision !== String(hit.securityRevision)
-      )
-        throw unavailable();
+    const { rows, accepted } = await subjectScoreOwners({
+      hits,
+      types: operand.types,
+      phase: 'prepare',
+      context,
+      meter,
+      source: input.source,
+      meaning,
+    });
+    for (const position of accepted) {
+      const hit = hits[position]!;
       // Advance every scored posting. Keep only matching rows after reconciliation and
       // before assigning retained ordinals. Serving still checks the current count.
-      if (operand.kind === 'book-characters') {
+      if (operand.bands) {
         const evidence = scoredBookCharacterMatch(hit.matched);
         if (!evidence) throw unavailable();
         if (!evidence.eligible) continue;
@@ -295,7 +255,7 @@ export async function prepareSubjectLiteral(input: {
       entries.push({
         rawOrdinal: ordinal,
         outputOrdinal: ordinal,
-        payload: { hit, owner: { original: hit.id, terminal: row.terminal } },
+        payload: { hit, owner: rows[position]! },
       });
     }
   }
@@ -310,11 +270,93 @@ export async function prepareSubjectLiteral(input: {
   )
     throw unavailable();
   return {
-    plan: planDigest,
+    // Bind even empty turns to the same analyzed posting or type union at the append CAS.
+    plan: digest([planDigest, reply.driver]),
     receipt: reply.receiptDigest,
     entries,
     examined,
-    after: [reply.next, version + 1],
+    after: advanceScorePosition(reply.next, version, 'key' in reply ? reply.key : undefined, primaries),
     rawExhausted: reply.eof,
   };
+}
+
+/** The bootstrap owns the PIT between turns. An append consumes its lease in
+ * the same transaction that moves the physical prefix and enrolls any EOF. */
+export async function advanceSubjectScore(
+  input: ScoreRead & {
+    work: string;
+    registration: CustodyRegistration;
+    bootstrap: Omit<PublicSourceBootstrap, 'definition'>;
+    lifetime: number;
+    custody: Pick<PublicFilterCustody, 'renewPit' | 'openLiteralStep' | 'appendPreparationSegment'>;
+    engine: OpenSearch;
+    release(use: CustodyUse): Promise<void>;
+    recover(queried: PublicFilterQueriedObservation): Promise<void>;
+    evidence(ids: string[], use: CustodyUse, primaries: number): Promise<Evidence>;
+  },
+) {
+  const { queried, custody, work, registration, context, meter, lifetime } = input;
+  const { id: build, coveragePublication, consumer, covered } = input.bootstrap;
+  if (queried.snapshot.kind !== 'pit' || !isDeepStrictEqual(queried.consumer, consumer) || !custody.openLiteralStep)
+    throw unavailable();
+  if (input.expires - Date.now() <= lifetime / 2) {
+    const renewed = await custody.renewPit(queried, lifetime, input.engine, context);
+    meter.add(renewed.cost);
+    meter.check();
+    if (renewed.status !== 'retained' || !isDeepStrictEqual(renewed.queried, queried)) throw unavailable();
+    return;
+  }
+  const key = { registration, generation: 1n, build };
+  const acquired = await custody.openLiteralStep({ ...key, queried, work }, context);
+  meter.add(acquired.cost);
+  if (acquired.status !== 'acquired') throw unavailable();
+  const { use, frontier } = acquired;
+  let released = false;
+  try {
+    meter.check();
+    if (frontier.rawExhausted) {
+      const sealed = acquired.queried;
+      if (
+        !frontier.literal ||
+        sealed?.snapshot.kind !== 'prepared' ||
+        sealed.snapshot.build !== build ||
+        sealed.snapshot.generation !== 1n ||
+        !isDeepStrictEqual(sealed.consumer, consumer)
+      )
+        throw unavailable();
+      await input.recover(sealed);
+      return;
+    }
+    const prepared = await prepareSubjectLiteral({
+      ...input,
+      build,
+      workBytes: Buffer.byteLength(work),
+      publication: coveragePublication ?? null,
+      frontier,
+      evidence: (ids, primaries) => input.evidence(ids, use, primaries),
+    });
+    if (prepared === 'unsorted') return prepared;
+    const { rawCount, outputCount, after } = frontier;
+    const { entries, rawExhausted, examined, receipt } = prepared;
+    const result = await custody.appendPreparationSegment(
+      {
+        ...key,
+        consumer,
+        entries,
+        rawExhausted,
+        after: prepared.after,
+        expected: { rawCount, outputCount, after },
+        literal: { queried, use, examined, plan: prepared.plan, receipt, work },
+        ...(rawExhausted && { retain: { covered, expiresAt: Date.now() + lifetime } }),
+      },
+      context,
+    );
+    released = result.status === 'appended' || result.status === 'replayed';
+    meter.add(result.cost);
+    meter.check();
+    if (!released) throw unavailable();
+    return result.status;
+  } finally {
+    if (!released) await input.release(use);
+  }
 }

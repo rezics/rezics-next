@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { jsonArrayParameter, jsonObjectParameter } from '../database/json.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decode, encode, requireValue, tree } from './public-filter-codec.ts';
+import { scoreCheckpoint } from './subject-score-checkpoint.ts';
 import type { PublicFilterCustody } from './public-filter-custody-contract.ts';
 import type { PublicFilterPreparationSegmentEntry } from './public-filter-preparation-segment.ts';
 import type { SearchHit } from './query.ts';
@@ -13,8 +14,8 @@ type Window = Parameters<PublicFilterCustody['readPreparedWindow']>[0];
 const hash = (value: unknown) => createHash('sha256').update(encode(value)).digest('hex');
 const digest = /^[0-9a-f]{64}$/;
 
-// The producer qualifies the recovered Source capture and verifies the signed
-// receiver reply. Custody accepts only the exact work saved before dispatch.
+// The producer qualifies the recovered Source capture and verifies the
+// original reader's reply. Custody accepts only the exact work saved before dispatch.
 export function literalBinding({ registration, build, generation, queried, work }: Open) {
   const { consumer, snapshot } = queried;
   const state = decode<{
@@ -47,7 +48,8 @@ export function literalBinding({ registration, build, generation, queried, work 
       bootstrap.id === build &&
       bootstrap.snapshot === 'prepared' &&
       bootstrap.covered.observation === build &&
-      bootstrap.coveragePublication &&
+      (bootstrap.coveragePublication === undefined ||
+        (typeof bootstrap.coveragePublication === 'string' && bootstrap.coveragePublication.length > 0)) &&
       isDeepStrictEqual(bootstrap.consumer, consumer),
   );
   return {
@@ -61,7 +63,7 @@ export function literalBinding({ registration, build, generation, queried, work 
       work,
       consumer: encode(consumer),
       source: JSON.stringify(tree(consumer, 'value')),
-      publication: bootstrap.coveragePublication,
+      publication: bootstrap.coveragePublication ?? null,
       covered: encode(bootstrap.covered),
       observation: snapshot.observation,
       queried: encode(queried),
@@ -69,29 +71,6 @@ export function literalBinding({ registration, build, generation, queried, work 
       reader: hash(queried),
     }),
   };
-}
-
-// The single primary's absolute doc ID is independent of the retained hit
-// count. Even a zero-hit terminal receipt advances its own version.
-export function literalPosition(cursor: string) {
-  const [position, sequence, plan, receipt, lease, extra] = cursor.split(':');
-  const doc = Number(position);
-  const version = Number(sequence);
-  requireValue(
-    Number.isInteger(doc) &&
-      doc >= -1 &&
-      doc < 2 ** 31 &&
-      Number.isSafeInteger(version) &&
-      version > 0 &&
-      plan &&
-      digest.test(plan) &&
-      receipt &&
-      digest.test(receipt) &&
-      lease &&
-      digest.test(lease) &&
-      extra === undefined,
-  );
-  return [doc, version];
 }
 
 function scoreKey(tuple: Window['literalAfter']) {
@@ -137,7 +116,7 @@ export function literalAdvance(input: Append) {
     rawExhausted: eof,
     retain,
   } = input;
-  requireValue(literal && input.populationJob === undefined && after?.length === 2);
+  requireValue(literal && input.populationJob === undefined && after);
   const { queried, work, use, plan, receipt, examined } = literal;
   const binding = literalBinding({ registration, generation, build, queried, work });
   const first = expected.after === undefined;
@@ -151,7 +130,6 @@ export function literalAdvance(input: Append) {
       digest.test(receipt) &&
       typeof eof === 'boolean' &&
       eof === !!retain &&
-      (first || expected.after?.length === 2) &&
       typeof doc === 'number' &&
       Number.isInteger(doc) &&
       doc >= (first ? -1 : 0) &&
@@ -165,12 +143,7 @@ export function literalAdvance(input: Append) {
       total < 2 ** 31 &&
       Number.isInteger(examined) &&
       examined >= entries.length &&
-      examined <= 100 &&
-      typeof after[0] === 'number' &&
-      Number.isInteger(after[0]) &&
-      after[0] < 2 ** 31 &&
-      (examined ? after[0] >= doc + examined : eof && after[0] === doc) &&
-      after[1] === version + 1,
+      examined <= 100,
   );
   if (retain)
     requireValue(
@@ -186,7 +159,8 @@ export function literalAdvance(input: Append) {
   // The stable step excludes the attempt, use and expiry. A replay receives
   // the first committed observation, never a new locator or a longer lifetime.
   const seal = hash({ expected, after, examined, eof, plan, receipt, entries });
-  const step = [...after, plan, seal, ''].join(':');
+  const checkpoint = scoreCheckpoint(expected.after, after, examined, eof, plan);
+  const step = checkpoint.successor + seal + ':';
   const observation = '0:' + randomUUID();
   return {
     ...binding,
@@ -195,7 +169,7 @@ export function literalAdvance(input: Append) {
     total,
     first,
     eof,
-    predecessor: [doc, version, plan, ''].join(':'),
+    predecessor: checkpoint.predecessor,
     step,
     successor: step + hash(use),
     entries: jsonArrayParameter(entries.map((entry) => entry.payload)),

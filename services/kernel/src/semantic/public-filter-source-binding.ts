@@ -64,6 +64,7 @@ export { handoffDiscoveryBookPitForPage, handoffCleanDiscoveryBookPitForPage };
 import mixedBookRenewal from './public-filter-mixed-book-renewal.sql';
 import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
+import { hasSealedBaseline, ownsScoreDelivery } from './public-filter-score-binding.ts';
 import adoptBootstrap from './public-filter-source-binding-adopt.sql';
 import abortBootstrap from './public-filter-source-binding-abort.sql';
 import {
@@ -1675,14 +1676,7 @@ export function createNativePublicFilterSourceBinding(
     }
   >();
   function requirePopulationBaseline(row: NonNullable<Awaited<ReturnType<typeof readBootstrap.run>>>) {
-    if (
-      row.account_after !== 4096 ||
-      row.coverage_after !== 4096 ||
-      !row.coverage_sealed ||
-      row.coverage_generation === null ||
-      row.coverage_root === null
-    )
-      throw new BindingError('owner_unavailable');
+    if (!hasSealedBaseline(row)) throw new BindingError('owner_unavailable');
   }
   async function requireServingCoverage(cut: Awaited<ReturnType<typeof loadBootstrap>>, db: Pool) {
     const publication = cut.row.coverage_publication;
@@ -3689,20 +3683,7 @@ export function createNativePublicFilterSourceBinding(
       requireSameDefinition(definition, retained.definition);
       // Custody owns immutable root input and lineage. Never compare refill frontier/size to it.
       const cut = await loadBootstrap(retained.covered.observation, db, definition);
-      // First can read an already adopted cut. It cannot finish adoption, reopen
-      // the preparation or substitute its build locator for the assigned observation.
-      if (
-        typeof mode === 'object' &&
-        (cut.row.state !== 'adopted' ||
-          cut.row.queried !== retained.queried.snapshot.observation ||
-          !cut.row.coverage_publication ||
-          retained.queried.snapshot.kind !== 'prepared' ||
-          retained.queried.snapshot.generation !== 1n ||
-          retained.queried.snapshot.build !== cut.bootstrap.id ||
-          retained.execution !== null ||
-          !isDeepStrictEqual(retained.covered, cut.bootstrap.covered))
-      )
-        throw new BindingError('binding_mismatch');
+      if (typeof mode === 'object' && !ownsScoreDelivery(cut, retained)) throw new BindingError('binding_mismatch');
       if (
         cut.definition.readDefinition !== definition.readDefinition ||
         encode(cut.bootstrap.consumer) !== encode(retained.queried.consumer) ||

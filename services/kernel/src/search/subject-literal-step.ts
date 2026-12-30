@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { partitionOf, routeOf } from '../route/contract.ts';
 import type { BookRankReceiverContext } from './book-rank-receiver.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch, type SearchRequestWork } from './opensearch.ts';
-import type { SearchHit } from './query.ts';
+import type { SubjectHit } from './query.ts';
+import type { SubjectScoreOperand } from './subject-score-plan.ts';
 
 /** Reserve before dispatch. A refused or uncertain turn keeps the whole reservation. */
 export const SUBJECT_LITERAL_STEP_BYTES = 128 * 1024;
@@ -18,12 +20,14 @@ export type SubjectLiteralStepInput = Readonly<{
   generation: number;
   planDigest: string;
   literal: string;
-  type: string;
+  mode: SubjectScoreOperand['mode'];
+  types: readonly string[];
   /** Last consumed absolute Lucene doc ID. The first step starts at -1. */
   next: number;
   quota: number;
   expires: number;
 }>;
+export type SubjectNomination = SubjectHit & { score?: number };
 type Charge = Readonly<{ bytes: number; iteratorSteps: number }>;
 export type SubjectLiteralStepResult = Charge &
   (
@@ -33,7 +37,8 @@ export type SubjectLiteralStepResult = Charge &
         examined: number;
         next: number;
         eof: boolean;
-        hits: SearchHit[];
+        driver: string;
+        hits: SubjectNomination[];
         receiptDigest: string;
       }
   );
@@ -78,14 +83,22 @@ function receive(
   input: SubjectLiteralStepInput,
   bytes: number,
 ): SubjectLiteralStepResult {
-  if (!exact(value, ['request', 'examined', 'next', 'eof', 'hits', 'leaves', 'steps']) || value.request !== request)
-    throw new SearchUnavailableError();
-  const { examined, next, eof, hits, leaves, steps } = value;
   if (
+    !exact(value, ['request', 'driver', 'examined', 'next', 'eof', 'hits', 'leaves', 'steps']) ||
+    value.request !== request
+  )
+    throw new SearchUnavailableError();
+  const { driver, examined, next, eof, hits, leaves, steps } = value;
+  const scored = driver === 'score';
+  if (
+    typeof driver !== 'string' ||
+    (scored
+      ? input.mode !== 'score' || input.types.length !== 1
+      : driver !== 'types' && (input.mode === 'types' || !/^term:[A-Za-z0-9_-]{1,16384}$/.test(driver))) ||
     !integer(examined, 0, input.quota) ||
     !integer(next, input.next + examined, maxDoc) ||
     typeof eof !== 'boolean' ||
-    eof !== (examined < input.quota) ||
+    eof !== examined < input.quota ||
     (examined === 0 && next !== input.next) ||
     !integer(leaves, examined ? 1 : 0, 64) ||
     !integer(steps, examined, SUBJECT_LITERAL_STEP_ITERATORS) ||
@@ -97,10 +110,11 @@ function receive(
 
   let previous = input.next;
   const seen = new Set<string>();
-  const rows: SearchHit[] = [];
+  const rows: SubjectNomination[] = [];
   const positions: number[] = [];
   for (const entry of hits) {
-    if (!exact(entry, ['doc', 'id', 'partition', 'securityRevision', 'score'])) throw new SearchUnavailableError();
+    if (!exact(entry, ['doc', 'id', 'partition', 'securityRevision', ...(scored ? ['score'] : [])]))
+      throw new SearchUnavailableError();
     const { doc, id, partition, securityRevision, score } = entry;
     const route = typeof id === 'string' ? routeOf(id) : null;
     if (
@@ -111,29 +125,27 @@ function receive(
       !integer(partition, 0, 4095) ||
       partition !== partitionOf(route) ||
       !integer(securityRevision, 0) ||
-      typeof score !== 'number' ||
-      !Number.isFinite(Math.fround(score)) ||
-      Math.fround(score) <= 0
+      (scored && (typeof score !== 'number' || !Number.isFinite(Math.fround(score)) || Math.fround(score) <= 0))
     )
       throw new SearchUnavailableError();
     previous = doc;
     seen.add(id);
     positions.push(doc);
-    rows.push({ id, index: input.index, partition, securityRevision, matched: [], sort: [score, id] });
+    rows.push({ id, index: input.index, partition, securityRevision, ...(typeof score === 'number' && { score }) });
   }
   if (rows.length === examined && previous !== next) throw new SearchUnavailableError();
   // Only the attempt envelope changes on retry. Bind even an empty advance to this
   // exact physical prefix. The producer adds evidence from its own keyed PIT read.
-  const receiptDigest = digest(JSON.stringify([binding, examined, next, eof, positions, rows, leaves, steps]));
-  return { status: 'advanced', examined, next, eof, hits: rows, receiptDigest, bytes, iteratorSteps: steps };
+  const receiptDigest = digest(JSON.stringify([binding, driver, examined, next, eof, positions, rows, leaves, steps]));
+  return { status: 'advanced', driver, examined, next, eof, hits: rows, receiptDigest, bytes, iteratorSteps: steps };
 }
 
 /** This operation borrows the producer's exact PIT lease. It cannot open, renew or
  * replace it, or advance custody on the strength of a transport success alone. */
 export function createSubjectLiteralStep(engine: Pick<OpenSearch, 'request'>, protocol: Protocol): SubjectLiteralStep {
   return async (submitted, context) => {
-    const input = { ...submitted };
-    const { index, indexUuid, pit, build, generation, planDigest, literal, type, next, quota } = input;
+    const input = { ...submitted, types: [...submitted.types] };
+    const { index, indexUuid, pit, build, generation, planDigest, literal, mode, types, next, quota } = input;
     const physical = /^[a-z0-9][a-z0-9-]{0,47}subjects-g([1-9][0-9]{0,15})$/.exec(index);
     if (
       !physical ||
@@ -148,7 +160,11 @@ export function createSubjectLiteralStep(engine: Pick<OpenSearch, 'request'>, pr
       !literal.trim() ||
       !literal.isWellFormed() ||
       Buffer.byteLength(literal) > 4096 ||
-      type !== 'schema:Book' ||
+      !['score', 'term', 'types'].includes(mode) ||
+      !types.length ||
+      types.length > BOOK_CATALOGUE_TYPES.length ||
+      types.some((type) => !BOOK_CATALOGUE_TYPES.some((t) => t === type)) ||
+      new Set(types).size !== types.length ||
       !integer(next, -1, maxDoc) ||
       !integer(quota, 1, 100) ||
       !integer(input.expires, 1) ||
@@ -177,7 +193,21 @@ export function createSubjectLiteralStep(engine: Pick<OpenSearch, 'request'>, pr
       if (boot === null) return { status: 'absent', ...reserved };
       if (!boot) throw new SearchUnavailableError();
       const binding = digest(
-        JSON.stringify([operation, boot, index, indexUuid, pit, build, generation, planDigest, literal, type, next, quota]),
+        JSON.stringify([
+          operation,
+          boot,
+          index,
+          indexUuid,
+          pit,
+          build,
+          generation,
+          planDigest,
+          literal,
+          mode,
+          types,
+          next,
+          quota,
+        ]),
       );
       const envelope = protocol.sign(operation, {
         boot,
@@ -186,7 +216,8 @@ export function createSubjectLiteralStep(engine: Pick<OpenSearch, 'request'>, pr
         pit_id: pit,
         binding,
         literal,
-        type,
+        mode,
+        types,
         after: next,
         limit: quota,
         attempt: randomUUID(),

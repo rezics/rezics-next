@@ -1,5 +1,5 @@
 -- The input PIT and all execution children have drained. Retire only this
--- attachment. A new registration intent or original publication survives.
+-- serving cut. A new registration intent or original publication survives.
 WITH held AS MATERIALIZED (
   SELECT o.observation,o.registration,o.prepared_build,b.bootstrap
   FROM search.public_filter_observation o
@@ -17,7 +17,10 @@ WITH held AS MATERIALIZED (
     AND r.consumer=:consumer::text AND r.physical_target=:target::text
     AND h.write_state='active' AND h.moved_to IS NULL
     AND b.consumer=:source::text AND b.snapshot_kind='prepared'
-    AND b.coverage_publication IS NOT NULL AND b.publication_job IS NULL
+    AND b.publication_job IS NULL AND (b.coverage_publication IS NOT NULL OR (
+      b.publication_observation IS NULL AND b.publication_execution IS NULL
+      AND b.account_after=4096 AND b.coverage_after=4096 AND b.coverage_sealed
+      AND b.coverage_generation IS NOT NULL AND b.coverage_root IS NOT NULL))
     AND b.state IN ('begun','adopted','aborting','aborted') AND (b.queried IS NULL OR b.queried=o.observation)
     AND NOT EXISTS (SELECT FROM search.public_filter_observation i WHERE (i.partition_no,i.observation)=
       (0,semantic.public_filter_native_json(o.prepared_rows::jsonb)->>'materializing'))

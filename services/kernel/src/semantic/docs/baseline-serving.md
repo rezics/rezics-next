@@ -16,7 +16,14 @@ population read resolves the pinned publication again and applies the existing p
 and keyed own-row checks. A missing or incompatible parent follows ordinary independent enrollment at capture.
 Later loss of the parent prevents the attached read from completing. The first attached request may retain a
 single preparation segment within the existing prepared-page allowance. An unfinished build uses the ordinary
-worker; recovery identifies the original observation by bootstrap and snapshot kind.
+worker. Recovery identifies the original observation by bootstrap and snapshot kind.
+
+[Scored catalogue delivery](../public-filter-score-binding.ts) requires an adopted prepared
+observation from the same generation-one build. An independent cut must finish both home
+cursors and seal its coverage generation and root before scoring. An attached cut keeps its
+publication identity through every step. Only the worker can finish the handoff. First reads
+the sealed order and checks current coverage. Each page verifies the selected Type, direct
+original, security revision and release again before disclosure.
 
 Catalogue publication enrolls the physical `name_sort` field. New publications also enroll
 `rezics:characterCount` by default for [Book bands](../../search/docs/cost-filters.md#book-character-bands).

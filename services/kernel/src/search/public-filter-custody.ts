@@ -57,10 +57,11 @@ import openLiteral from './public-filter-literal-open.sql';
 import appendLiteral from './public-filter-literal-append.sql';
 import readLiteral from './public-filter-literal-read.sql';
 import literalDelivery from './subject-literal-delivery.sql';
-import dueLiterals from './public-filter-literal-due.sql';
+import { drainExpiredLiteralOrders } from './subject-literal-expiry.ts';
 import fenceLiteral from './public-filter-literal-fence.sql';
 import removeLiteral from './public-filter-literal-remove.sql';
-import { literalAdvance, literalBinding, literalHits, literalPosition, literalSeek } from './public-filter-scored.ts';
+import { literalAdvance, literalBinding, literalHits, literalSeek } from './public-filter-scored.ts';
+import { literalPosition } from './subject-score-checkpoint.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -3615,7 +3616,10 @@ export function createPublicFilterCustody(
                  SELECT FROM semantic.public_filter_bootstrap b
                  WHERE (b.partition_no,b.bootstrap)=(o.partition_no,CASE WHEN p.literal_rank THEN substring(p.build FROM 3)::uuid END)
                    AND b.queried=o.observation AND b.state='adopted' AND b.snapshot_kind='prepared'
-                   AND b.publication_job IS NULL AND b.coverage_publication IS NOT NULL FOR SHARE OF b
+                   AND b.publication_job IS NULL AND (b.coverage_publication IS NOT NULL OR (
+                     b.publication_observation IS NULL AND b.publication_execution IS NULL
+                     AND b.account_after=4096 AND b.coverage_after=4096 AND b.coverage_sealed
+                     AND b.coverage_generation IS NOT NULL AND b.coverage_root IS NOT NULL)) FOR SHARE OF b
                )))
              FOR UPDATE OF o,p`,
             [
@@ -4706,7 +4710,11 @@ export async function drainExpiredServingPits(
   const results = await Promise.allSettled([
     drainExpiredPitClaims(pool, search, prefix, context),
     drainExpiredDiscoveryWindows(pool, search, prefix, context),
-    drainExpiredLiteralOrders(pool, search, prefix, context),
+    drainExpiredLiteralOrders(prefix, context, {
+      due: (statement, values, charge) => sql(pool, operationCost(pool, context), statement, values, charge),
+      validate: queried,
+      cleanup: (copy, owner) => stepObservationCleanup(pool, copy, search, context, false, owner),
+    }),
   ]);
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) throw failed.reason;
@@ -4851,82 +4859,6 @@ async function drainExpiredDiscoveryWindows(
     }
   }
   return due.rows.length === 8;
-}
-
-/** A sealed Subject order has no serving PIT claim. Its own EOF marker also
- * identifies the input if the producer died between retention and handoff. */
-async function drainExpiredLiteralOrders(
-  pool: Pool,
-  search: OpenSearch,
-  prefix: string,
-  context: PublicFilterConsumerContext,
-) {
-  const now = Date.now();
-  if (now >= context.deadline) return true;
-  const meter = operationCost(pool, context);
-  const due = await sql(
-    pool,
-    meter,
-    dueLiterals.sql,
-    nativeQueryValues(dueLiterals, {
-      prefix,
-      now_ms: String(now),
-      retry_ms: String(now + 10_000),
-    }),
-    { points: 12, keys: 16, writes: 4 },
-  );
-  for (const row of due.rows) {
-    const q = decode<PublicFilterQueriedObservation>(row.queried);
-    queried(q);
-    if (
-      q.snapshot.kind !== 'prepared' ||
-      q.snapshot.observation !== row.observation ||
-      q.snapshot.build !== row.prepared_build ||
-      q.snapshot.generation !== 1n ||
-      row.covered !== encode({ observation: row.prepared_build }) ||
-      !q.consumer.physicalTarget.startsWith(prefix) ||
-      !/^subjects-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length))
-    )
-      continue;
-    const copy = {
-      partition: 0,
-      registration: row.registration,
-      incarnation: q.consumer.incarnation,
-      observation: q.snapshot.observation,
-      expiry: { queriedDigest: digest(q), expiresAt: Number(row.expires_at) },
-    };
-    let original: (RetainedErasureCopy & { input: PublicFilterQueriedObservation }) | undefined;
-    if (row.original) {
-      const input = decode<PublicFilterQueriedObservation>(row.input_query);
-      queried(input);
-      if (
-        input.snapshot.kind !== 'pit' ||
-        input.snapshot.observation !== row.original ||
-        row.input_cut !== row.covered ||
-        digest(input) !== row.reader ||
-        !isDeepStrictEqual(input.consumer, q.consumer)
-      )
-        continue;
-      original = {
-        ...copy,
-        input,
-        observation: input.snapshot.observation,
-        expiry: { queriedDigest: row.reader, expiresAt: Number(row.input_expiry) },
-      };
-    }
-    for (let unit = 0; unit < 16; unit++) {
-      if (Date.now() >= context.deadline) return true;
-      const result = await stepObservationCleanup(pool, original ?? copy, search, context, false, {
-        prefix,
-        build: q.snapshot.build,
-        queried: original?.input ?? q,
-      });
-      if (result.state === 'more') continue;
-      if (result.state !== 'removed' || !original) break;
-      original = undefined;
-    }
-  }
-  return due.rows.length === 4;
 }
 
 /** The worker owns one bounded scan. Quiet prefixes sleep; remaining work schedules the next scan promptly. */

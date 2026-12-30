@@ -1,3 +1,4 @@
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { MAX_PAGE_READS } from '@rezics/composition';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { releaseDigest, type Release } from '@rezics/definitions';
@@ -854,8 +855,8 @@ async function startIdentityWindow(
   );
 }
 
-/** The unmetered anonymous Book floor and current point come from one native snapshot. */
-async function readAnonymousBookIdentityPoints(
+/** The unmetered anonymous catalogue floor and current point come from one native snapshot. */
+async function readAnonymousCatalogueIdentityPoints(
   config: Configuration,
   keys: readonly { id: string; route: number }[],
   digest: string,
@@ -893,7 +894,7 @@ async function readAnonymousBookIdentityPoints(
         const currentIds = points.map(({ id }) => id);
         const visible = new Set(points.filter(({ visibility }) => visibility === 'visible').map(({ id }) => id));
         const allowed = decide?.(currentIds, visible);
-        if (!allowed) return result;
+        if (!allowed || currentIds.some((id) => !allowed.has(id))) return result;
         for (const row of points)
           result.set(row.id, { row, allowed: visible.has(row.id) && allowed.get(row.id) === true });
         if (readBook && result.size === keys.length) await readBook(client, [...result.values()]);
@@ -1016,13 +1017,13 @@ async function readIdentityWindows(
     firstFloors,
     retain,
     readBook,
-    directBooks,
+    directCatalogue,
   }: {
     time?: AuthoritativeTime;
     firstFloors?: readonly IdentityFloor[];
     retain?: (client: PoolClient, observation: IdentityRead) => Promise<boolean>;
     readBook?: BookIdentityReader;
-    directBooks?: true;
+    directCatalogue?: PublicFilterSubjectIdentityRequest['directCatalogue'];
   } = {},
 ) {
   if (!time && !hasVerifiedReleaseDigest(meaning.release, meaning.digest)) {
@@ -1088,26 +1089,30 @@ async function readIdentityWindows(
       const lastBatch = offset + keys.length === ids.length;
       // Only the complete direct root of one window can supply its initial terms.
       const direct = depth === 0 && windows.length === 1 && offset === 0 && lastBatch ? readBook : undefined;
-      if (directBooks || (direct && !time && !firstFloors && !retain)) {
-        const native = await readAnonymousBookIdentityPoints(config, keys, meaning.digest, deadline, direct);
+      if (directCatalogue || (direct && !time && !firstFloors && !retain)) {
+        const native = await readAnonymousCatalogueIdentityPoints(config, keys, meaning.digest, deadline, direct);
         if (
-          directBooks &&
+          directCatalogue &&
           (!native ||
             native.size !== keys.length ||
             keys.some(({ id, route }) => {
               const point = native.get(id);
               return (
-                !point?.allowed ||
+                !point ||
                 point.row.route !== route ||
-                point.row.type !== 'schema:Book' ||
-                point.row.erased !== false ||
-                point.row.redirect !== null ||
+                typeof point.row.erased !== 'boolean' ||
+                !directCatalogue.types.includes(point.row.type) ||
                 point.row.book_definition_digest !== meaning.digest
               );
             }))
         )
           return false;
         if (native) {
+          // A redirected original cannot stand in for the terminal's own ranked document.
+          // Never follow it across this window or treat missing Access evidence as a denial.
+          if (directCatalogue)
+            for (const point of native.values())
+              if (point.row.erased || point.row.redirect !== null) point.allowed = false;
           observe(native);
           continue;
         }
@@ -1192,11 +1197,16 @@ export async function readPublicFilterSubjectIdentityWindows(
   });
   if (identitySourceSupportRoot() || identitySourceSupportJob())
     return members.map(({ window }) => unready('identity_pending', window.cost));
-  const directBooks = requests.some((request) => request.directBooks);
+  const directCatalogue = requests.find((request) => request.directCatalogue)?.directCatalogue;
   if (
-    directBooks &&
+    directCatalogue &&
     (requests.length !== 1 ||
-      !requests[0]!.requireVisibleOriginals ||
+      !directCatalogue.types.length ||
+      directCatalogue.types.length > BOOK_CATALOGUE_TYPES.length ||
+      directCatalogue.types.some((type) => !BOOK_CATALOGUE_TYPES.some((allowed) => type === allowed)) ||
+      new Set(directCatalogue.types).size !== directCatalogue.types.length ||
+      (directCatalogue.phase !== 'prepare' && directCatalogue.phase !== 'disclose') ||
+      (directCatalogue.phase === 'disclose') !== (requests[0]!.requireVisibleOriginals === true) ||
       requests[0]!.bookTerms ||
       requests[0]!.bookKeyword ||
       !config.access.prepareReadDecisions ||
@@ -1254,7 +1264,7 @@ export async function readPublicFilterSubjectIdentityWindows(
         members.map(({ window }) => window),
         meaning,
         deadline,
-        directBooks ? { directBooks: true } : readBook ? { readBook } : undefined,
+        directCatalogue ? { directCatalogue } : readBook ? { readBook } : undefined,
       );
       if (!ready) return members.map(({ window }) => unready('metadata_missing', window.cost));
     } else {
@@ -1293,6 +1303,7 @@ export async function readPublicFilterSubjectIdentityWindows(
           securityRevision: row.securityRevision,
           currentRelease: row.currentRelease,
           terminal: identity.terminal,
+          ...(directCatalogue && { catalogueVisible: identity.visible && identity.terminal === subject }),
         });
       }
       return { status: 'observed', rows, ...(bookTerms === undefined ? {} : { bookTerms }), cost };
