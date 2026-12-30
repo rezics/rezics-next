@@ -48,7 +48,7 @@ this display metadata adds neither inclusion evidence nor a publication clock an
 
 ### Current native navigation projection
 
-`readPublicSubjectPageCandidates(deps: SummaryReaderDependencies, subjectIds: readonly string[])` in
+`readPublicSubjectPageCandidates(deps: SummaryReaderDependencies & SubjectPageAccountPort, subjectIds: readonly string[])` in
 `subject-page-navigation.ts` accepts at most 100 raw keys and returns
 `Promise<Map<string, PublicSubjectPageCandidate | null>>`. Its closed data declaration is:
 
@@ -77,8 +77,9 @@ changed data; it never grants permission. Missing or moved native home authority
 including rejected keys and failed native work, shares the caller deadline and original raw window; this adds no
 scan, free native-work allowance, raised SQL/row/point/byte/time budget or new physical-cost claim.
 
-Account family and canonical navigation come only from the delivered Accounts
-`readPublicAccountCanonicalTargets` reader with current reciprocal verification, publication mappings, Account
+The HTTP composition root supplies the [Access reader](../../access/adapters/index.ts)
+`readPublicAccountCanonicalTargets` for Account family and canonical navigation. It checks
+current reciprocal verification, publication mappings, Account
 and exact handle-claim guards. Preparation and finish each call that same native reader with the same at-most-100
 original keys and caller deadline, bracketing dependent publication work. Finish withholds missing or changed
 Account identity, canonical path or admitted views, then performs the final original Subject/profile/release and

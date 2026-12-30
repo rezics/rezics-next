@@ -18,6 +18,10 @@ const unused = (): never => {
 function fake(overrides: Partial<AgentIdentityMaintenancePort>): AgentIdentityMaintenancePort {
   return {
     runTerminalCommand: unused,
+    ensureAccountAgent: unused,
+    readClaimSubjects: unused,
+    penNameProducer: unused,
+    createPenNameSubject: unused,
     accountAgentId: unused,
     activeRelease: unused,
     withReadTransaction: unused,

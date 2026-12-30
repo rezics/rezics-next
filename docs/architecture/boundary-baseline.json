@@ -7,31 +7,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/access/account-agent-effect.ts",
-          "edge": "value import \"../semantic/account-agents.ts\" #1 => services/kernel/src/semantic/account-agents.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/account-discovery-reduction.ts",
-          "edge": "value import \"../semantic/public-filter-creation-consumer.ts\" #1 => services/kernel/src/semantic/public-filter-creation-consumer.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/account-discovery-reduction.ts",
-          "edge": "value import \"../semantic/public-filter-creation-consumer.ts\" #2 => services/kernel/src/semantic/public-filter-creation-consumer.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/account-discovery-source.ts",
-          "edge": "value import \"../search/account-context.ts\" #1 => services/kernel/src/search/account-context.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/account-discovery-work.ts",
-          "edge": "value import \"../semantic/public-filter-coverage-maintenance.ts\" #1 => services/kernel/src/semantic/public-filter-coverage-maintenance.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/access/gates/openapi-route.ts",
           "edge": "value import \"../../http/openapi.ts\" #1 => services/kernel/src/http/openapi.ts"
         },
@@ -74,11 +49,6 @@
           "rule": "rule 3",
           "file": "<module:kernel-access>",
           "edge": "kernel-access => kernel-platform (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "<module:kernel-access>",
-          "edge": "kernel-access => kernel-search (module dependency cycle)"
         },
         {
           "rule": "rule 3",
@@ -252,11 +222,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/reads.ts",
           "edge": "value import \"../community/ban-current.sql\" #1 => services/kernel/src/community/ban-current.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/register.ts",
-          "edge": "value import \"../access/resource-roles.json\" #1 => services/kernel/src/access/resource-roles.json"
         },
         {
           "rule": "rule 2",
@@ -564,11 +529,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/account-discovery.ts",
-          "edge": "value import \"../access/account-discovery-work.ts\" #1 => services/kernel/src/access/account-discovery-work.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/discovery-service.ts",
           "edge": "type import \"../content/feed-subject-scope.ts\" #1 => services/kernel/src/content/feed-subject-scope.ts"
         },
@@ -770,11 +730,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/semantic/subject-page-navigation.ts",
-          "edge": "value import \"../access/account-canonical-targets.ts\" #1 => services/kernel/src/access/account-canonical-targets.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/semantic/subject-page-publication-relay.ts",
           "edge": "type import \"../content/source-fence-events.ts\" #1 => services/kernel/src/content/source-fence-events.ts"
         },
@@ -782,16 +737,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/subject-source-key-pages.ts",
           "edge": "type import \"../search/public-filter-consumer-contract.ts\" #1 => services/kernel/src/search/public-filter-consumer-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/work-module.ts",
-          "edge": "value import \"../access/account-agent-effect.ts\" #1 => services/kernel/src/access/account-agent-effect.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/work-module.ts",
-          "edge": "value import \"../access/resource-roles.json\" #1 => services/kernel/src/access/resource-roles.json"
         },
         {
           "rule": "rule 3",

@@ -1,5 +1,5 @@
 import { foreignPurchasePool, forwardContentPurchases } from './content-purchases.ts';
-import { accessActionCatalogue } from './action-declarations.ts';
+import { effectiveAccessActions } from './action-declarations.ts';
 export { INTERNAL_ACTIONS, accessActionCatalogue, assertInternalActionDeclarations } from './action-declarations.ts';
 export { supportsDefinitionPoint } from './permission-point.ts';
 import { installSubjectPreparation } from './subject-birth-admission.ts';
@@ -141,14 +141,16 @@ export function privateSubjectBearer(access: Access, actor: AccountActor, pool: 
 }
 
 /**
- * App-local Access factory; the kernel supplies the mounted route catalogue.
+ * The host supplies its declared action catalogue. Current authority belongs to this Access instance.
  * Optional auth overrides the deployment's AUTH_ISSUER (HTTPS origin),
  * AUTH_AUDIENCE (HTTPS API URL), and AUTH_JWKS_URL (HTTPS public JWKS on the
  * issuer origin). All three are required only when authentication is used.
  * Only ES256 public keys are accepted; Auth credentials/private keys are never needed.
  */
 export function createAccess(config: AccessConfig): Access {
-  const actions = accessActionCatalogue(config.actions);
+  const registered = effectiveAccessActions(config.actions);
+  // Dynamic gate checks add names only to this verifier.
+  const actions = new Map(registered);
   const configuredClock = config.clock;
   const clock = configuredClock ?? (() => new Date(Date.now()));
   const authentication = createAuthenticator(config.auth, clock);
@@ -157,7 +159,7 @@ export function createAccess(config: AccessConfig): Access {
   const standingAccounts = new WeakMap<AccountActor, PermissionAccount>();
   const purchases = forwardContentPurchases(config);
   const permissions = permissionAccess({
-    actions,
+    actions: registered,
     resourceRoles: config.resourceRoles,
     standingAccounts,
     accountEvidence: (actor) => standingAccounts.get(actor) ?? authentication.identity(actor)?.account,

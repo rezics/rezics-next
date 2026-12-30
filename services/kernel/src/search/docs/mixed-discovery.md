@@ -186,8 +186,9 @@ outcomes remain useful evidence; old protocol-specific home-certificate proof is
 
 Handleless Account rows withhold biography because the native public profile requires an exact live handle; a proven native Subject mapping remains independently followable.
 
-Account result hydration opts into `account-context.ts`; attribution, curators and repeated review authors retain
-summary-only reads. Biography is public context, excluded from indexed text, eligibility, counts and cursors. The
+Account result hydration requests [Account context](../../access/account-discovery-contract.md#read-and-hydrate)
+from Access. Attribution, curators and repeated review authors retain summary-only reads.
+Biography is public context, excluded from indexed text, eligibility, counts and cursors. The
 native Account batch projects at most 1025 code points per row before foreign hydration (at most 4100 UTF-8 bytes),
 then retains a scalar-safe 1024-byte excerpt with explicit truncation. Absent, withheld and unavailable remain distinct.
 An Account context is at most 8192 serialized bytes; a selected page has at most 100 contexts (819200 bytes).

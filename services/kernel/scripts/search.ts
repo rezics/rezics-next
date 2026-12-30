@@ -235,32 +235,28 @@ async function rebuild(): Promise<void> {
     const { subjectListingSource } = await import('../src/library/listing-counts.ts');
     const { createKernelRuntimeDefaults } = await import('../src/composition/runtime-defaults.ts');
     const { createDiscoveryProducerEntry } = await import('../src/composition/discovery.ts');
-    const { createWorkClient } = await import('../src/work/client.ts');
+    const { initializeEventTypes } = await import('../src/events/catalogue.ts');
     const defaults = createKernelRuntimeDefaults({ env: process.env, searchNativePorts });
-    const workClient = await createWorkClient(databaseUrl, pool);
-    try {
-      const access = composeSearchNativeAccess({ pool, routeKey, defaults, workClient });
-      const producers = createDiscoveryProducerEntry({
-        pool,
-        routeKey,
-        access,
-        clock: defaults.clock,
-        tokens: defaults.tokens,
-      });
-      const discovery = await rebuildDiscovery({
-        pool,
-        search,
-        listing: subjectListingSource(pool),
-        observeWorker: true,
-        producers,
-        prefix: config.prefix,
-        ...(config.primaryShards !== undefined && { primaryShards: config.primaryShards }),
-        routeKey,
-      });
-      console.log(JSON.stringify({ ...result, discovery }));
-    } finally {
-      await workClient.close();
-    }
+    initializeEventTypes();
+    const access = composeSearchNativeAccess({ pool, defaults });
+    const producers = createDiscoveryProducerEntry({
+      pool,
+      routeKey,
+      access,
+      clock: defaults.clock,
+      tokens: defaults.tokens,
+    });
+    const discovery = await rebuildDiscovery({
+      pool,
+      search,
+      listing: subjectListingSource(pool),
+      observeWorker: true,
+      producers,
+      prefix: config.prefix,
+      ...(config.primaryShards !== undefined && { primaryShards: config.primaryShards }),
+      routeKey,
+    });
+    console.log(JSON.stringify({ ...result, discovery }));
   } catch (error) {
     if (error instanceof RebuildError) {
       console.error(

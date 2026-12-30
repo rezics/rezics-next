@@ -15,6 +15,8 @@ import {
 } from '../../src/access/core/index.ts';
 import { createAccessApplication } from '../../src/access/application/index.ts';
 import {
+  accountDiscoverySemantic,
+  agentIdentityMaintenance,
   bindAccessApplication,
   tryAccessApplication,
   unbindAccessApplication,
@@ -203,10 +205,17 @@ test('Access application qualifies avatars, admits original work and plans Kind 
   expect(application.collectionAuthorizationPreparation()).toEqual(EMPTY_ACCESS_WORK_DIMENSIONS);
 });
 
-test('bindAccessApplication exposes the fake application to Access facades', () => {
+test('replacing the Access application drops previous identity and discovery capabilities', async () => {
+  const restoreNative = tryAccessApplication() !== undefined;
   const application = createAccessApplication(fakePorts());
-  bindAccessApplication(application);
-  expect(tryAccessApplication()).toBe(application);
-  unbindAccessApplication();
-  expect(tryAccessApplication()).toBeUndefined();
+  try {
+    bindAccessApplication(application);
+    expect(tryAccessApplication()).toBe(application);
+    expect(accountDiscoverySemantic).toThrow('Access account discovery is not bound');
+    expect(agentIdentityMaintenance).toThrow('Access agent identity maintenance is not bound');
+  } finally {
+    unbindAccessApplication();
+    expect(tryAccessApplication()).toBeUndefined();
+    if (restoreNative) (await import('../../src/composition/access.ts')).composeAccessApplication();
+  }
 });

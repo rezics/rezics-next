@@ -15,7 +15,7 @@ import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { readIdentityMappings } from '../../src/semantic/identity-adapters/read.ts';
 import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { readAccountDiscoverySummaries } from '../../src/access/account-discovery-source.ts';
-import { readAccountContextBindings } from '../../src/search/account-context-native.ts';
+import { readAccountContextBindings } from '../../src/access/account-context-native.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
@@ -328,7 +328,8 @@ test('native account context reads the exact published agent graph and withholds
         const unavailable = (await read(true)).get(accountId);
         expect(unavailable?.context?.followTarget).toEqual({ state: 'unavailable' });
         expect((await read(true, false, true)).get(accountId)).toEqual(unavailable);
-        expect((await read(false, true)).get(accountId)?.verifiedAgent).toEqual(unavailable?.verifiedAgent);
+        expect(unavailable?.verifiedAgent).toBeNull();
+        expect((await read(false, true)).get(accountId)?.verifiedAgent).toBeNull();
       } finally {
         await fixture.admin.query(
           'UPDATE semantic.identity_epoch_mapping SET epoch=$3 WHERE route=$1 AND original=$2',

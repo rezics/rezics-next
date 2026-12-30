@@ -20,17 +20,16 @@ retention through their native suites.
 [Work registration](../../composition/work.ts) binds the authorization factory to the worker's own
 dependencies. SDK and queue adapters cannot choose an authority. The application creates it once,
 on the first request from a registered module. [Registration types](../registry.ts) import no runtime code.
-The first Accounts registration must not synchronously load the Kernel module graph from inside a lazy
-`getAuthorization()` call. The installed worker lifecycle and default discovery journeys cover that startup path;
-authorization still uses the worker's original pool, client, clock, environment and receipt keys.
-Worker authorization and HTTP hosts share Kernel route assembly and catalogue validation. The worker resolves native
-Access from that completed assembly; only HTTP hosts compile request handlers and schemas. Worker startup never
-spends its registration budget compiling a transport it does not serve. The existing authorization tests retain
-native Content roles, action refusals, consent freshness and no-I/O assertions; installed lifecycle tests retain
-readiness, link convergence, failure cleanup and graceful drain under their original deadlines.
-The completed assembly reads Elysia's composed route view once for write rates, viewer bindings, guest security,
-path declarations and the native action catalogue. Those consumers share the same final declarations instead of
-recomposing hooks and schemas for each validation; HTTP handler compilation keeps its own transport lifecycle.
+The first Accounts registration validates deployment inputs and resolves the [native Access](../../composition/kernel-access.ts)
+with the worker's pool, clock, environment and receipt keys. Search opens a separate root with its own Auth verifier,
+Realm reader and deadline clock. Both consume the same [validated declarations](../../access/authentication-contract.md)
+without loading the route assembly or compiling HTTP handlers. Current account, Realm, purchase and consent
+evidence stays local to the invoking host.
+
+HTTP reads Elysia's final route view once for write rates, viewer bindings, guest security and operation declarations.
+The same operation projection generates the default action catalogue for native hosts. Optional HTTP mounts
+and custom resource roles remain local to their deployment.
+
 The installed Worker reports bounded shutdown phases for relay, runtime, client, Content and pool
 settlement and each native service drain. On shutdown the worker stops native SDK receivers, seals service polling
 and lets already accepted workflows finish on their original execution. Service dependencies used by workflow steps
@@ -55,8 +54,7 @@ The independent idempotent-stop fixture and direct-entrypoint host start togethe
 lifecycle test deadline; both must settle, and the direct host must report every completed shutdown phase.
 
 Direct WorkContext hosts supply the real pool, queue catalogue, client, clock and effect collector before
-registration, start every owned service, and drain them before closing the client. Search derives worker Access from
-the complete native action catalogue instead of compiling an unused HTTP host.
+registration, start every owned service, and drain them before closing the client.
 
 ## Public modules
 

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import pg from 'pg';
+import { synchronizeAccountAgent } from '../../src/access/adapters/index.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { installNativeHistory } from '../../src/composition/history.ts';
@@ -634,8 +635,13 @@ test('default Semantic composition registers its real locator and bounded local 
   const env = { ...process.env, ...workerTestEnv() };
   const clock = () => new Date();
   try {
-    const authorization = createWorkerAuthorization({ pool, client, env, clock, receiptKeys: testReceiptKeys() });
-    await createSemanticWorkModule(composeSemanticIdentityParticipants, composeSearchNativePorts).register({
+    const authorization = createWorkerAuthorization({ pool, env, clock, receiptKeys: testReceiptKeys() });
+    const semantic = createSemanticWorkModule(
+      composeSemanticIdentityParticipants,
+      synchronizeAccountAgent,
+      composeSearchNativePorts,
+    );
+    await semantic.register({
       pool,
       env,
       clock,

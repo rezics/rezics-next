@@ -26,12 +26,12 @@ registers it from [`composition/work-modules.ts`](../composition/work-modules.ts
 first, then supplies `fetch`, wall-clock `now` and `id`, and shares `database.pool` between `WorkClient` and
 `composeWork`. Registration observation uses that original client; native queue registration refuses a stub.
 The composition root supplies `fetch`, wall-clock `now`, and the same required Semantic-backed Content identity reader used by the native Realm adapter. The worker forwards that reader to both lifecycle registration and relay effects; neither constructor defers a missing-producer failure. It consumes `WorkContext.getAuthorization()` from the shared worker registry. That port
-memoizes the actual fully mounted kernel Access and canonical Auth current-consent reader for the context.
+memoizes the worker's [Realm-aware Access](../work/authorization.ts) and Auth current-consent reader for the context.
 The same Access object goes to `createContentWork` and `contentNoticeEffects`; the same consent function goes to
 author-erasure restoration and to edition sale reads as an explicit operand. Content keeps no pool-keyed consent
 registry: `readContentConfig` builds `ContentRuntime.readConsent` from Auth configuration and the HTTP composition
-passes it to content and commerce dependencies. Mounted action metadata,
-resource roles, grant constructors and current authorization facts remain owned by that kernel.
+passes it to content and commerce dependencies. The [native resolver](../composition/kernel-access.ts) validates
+the same default action and resource declarations as HTTP. Access owns current authorization and grant construction.
 Missing or invalid configuration and unavailable current consent retain the shared port's typed failures.
 
 Author erasure keeps its native full-domain checks before and at the final step, current source, ancestry,

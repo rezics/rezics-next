@@ -51,6 +51,46 @@ export function accessActionCatalogue(declared: ActionCatalogue) {
   return actions;
 }
 
+/** A shared native declaration has no writable Map or mutable metadata exposed to a host factory. */
+function releasedActions(actions: ActionCatalogue): ActionCatalogue {
+  for (const metadata of actions.values()) {
+    if (metadata['x-resource-types']) Object.freeze(metadata['x-resource-types']);
+    Object.freeze(metadata);
+  }
+  const view: ActionCatalogue = {
+    size: actions.size,
+    get: (name) => actions.get(name),
+    has: (name) => actions.has(name),
+    keys: () => actions.keys(),
+    values: () => actions.values(),
+    entries: () => actions.entries(),
+    [Symbol.iterator]: () => actions.entries(),
+    forEach(callback, receiver) {
+      for (const [name, metadata] of actions) callback.call(receiver, metadata, name, view);
+    },
+  };
+  return Object.freeze(view);
+}
+
+let released: { declared: ActionCatalogue; effective: ActionCatalogue } | undefined;
+
+/** Only the default release can share a policy. Custom mounts keep their own declarations and roles. */
+export function defaultKernelActions(): ActionCatalogue {
+  if (!released) {
+    const declared = releasedActions(declaredAccountActions());
+    released = { declared, effective: releasedActions(accessActionCatalogue(declared)) };
+  }
+  return released.declared;
+}
+
+export function effectiveAccessActions(declared: ActionCatalogue): ActionCatalogue {
+  return released && released.declared === declared ? released.effective : accessActionCatalogue(declared);
+}
+
+export function isDefaultAccessActions(actions: ActionCatalogue) {
+  return released !== undefined && actions === released.effective;
+}
+
 export const ACCOUNT_INFERENCE_MOUNTS = {
   recovery: ['economy-inference'],
   hosted: ['economy-inference', 'hosted-inference'],
@@ -94,6 +134,7 @@ export function declaredAccountActions(inference?: keyof typeof ACCOUNT_INFERENC
       throw new Error('Invalid action declaration');
     actions.set(name, metadata);
   }
+  if (!actions.size) throw new Error('Missing action declarations');
   if (missing.size) throw new Error('Missing configured Account actions');
   return actions;
 }

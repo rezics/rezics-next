@@ -12,7 +12,7 @@ import { mintReadTime, releaseOperationalTime } from '../../src/command/command.
 import { createPool } from '../../src/database/pool.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
-import { createKernelAccessResolver } from '../../src/http/kernel-access.ts';
+import { createKernelAccessResolver } from '../../src/composition/kernel-access.ts';
 import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import { prepareReadDecisions, type AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';

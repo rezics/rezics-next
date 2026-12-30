@@ -189,7 +189,7 @@ delivery before preparation and at final disclosure. Source erasure immediately 
 [post cleanup](erased-post-cleanup.ts) nulls those same revision bytes; the edition has no surviving copy.
 
 The canonical benefit type comes from [Access](../access/content-benefit.ts).
-[Kernel composition](../http/kernel-access.ts) selects Commerce's exact edition and Post readers.
+[Kernel composition](../composition/kernel-access.ts) selects Commerce's exact edition and Post readers.
 After Commerce releases its buyer-home checkout, [Access](../access/publishing-contract.md#authenticated-content-benefits)
 binds the current observation privately and evaluates the ordinary formula. Content receives the complete
 Access check. Native owner and direct grants still use the same formula.

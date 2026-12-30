@@ -74,8 +74,8 @@ seller/buyer Actor.
 The default [worker](../work.ts), reached through [its registered module](../work-module.ts), constructs its existing
 commands with `context.getAuthorization().access`. Accounts owns
 [`WorkerAuthorization`](../../work/authorization.ts) and the lazy getter, memoized once per actual `WorkContext`.
-Its factory captures the existing kernel's Access only after mounted action/role validation through
-`createKernel.onAccessReady`, with the same current native Auth consent reader supplied to Content. Commerce
+Its factory validates [native declarations](../../composition/kernel-access.ts) before constructing the worker's
+Realm-aware Access and supplies the same current Auth consent reader to Content. Commerce
 retains the complete context and its pool/client/clock/registries; it creates no Access root, action map, listener,
 pool, client or work engine. The mechanical sale wrapper supplies no delivery Actor, and the native buyer fact
 reader never calls Content. Missing genuine authorization configuration is typed unavailable, never an empty or

@@ -34,7 +34,6 @@ export async function composeWork(modules: readonly WorkModule[], options: WorkO
     createAuthorization: () =>
       createWorkerAuthorization({
         pool,
-        client,
         env,
         clock,
         ...(receiptKeys === undefined ? {} : { receiptKeys }),

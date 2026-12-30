@@ -117,7 +117,7 @@ or for one exact edition, revision, SHA256 and `edition:read`. Content chooses a
 Post revision independently. Neither selector carries evidence. Page preparation, other actions and
 other targets reject them. No HTTP field, anonymous eligibility, Library entry or stored grant is introduced.
 
-The [kernel resolver](../http/kernel-access.ts) selects both Commerce factories.
+The [kernel resolver](../composition/kernel-access.ts) selects both Commerce factories.
 The [Access adapter](adapters/content-purchases.ts) checks their exact identities with
 [Commerce](../commerce/native-content-purchase.ts) before constructing either reader on the kernel pool.
 A [single construction](content-purchases.ts) carries the pair across synchronous factory copies.

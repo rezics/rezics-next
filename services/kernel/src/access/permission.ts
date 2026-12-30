@@ -123,7 +123,7 @@ import { createKindAudienceOriginal, type KindOriginalProducer } from './kind-au
 import { kindOriginalFormulaPlan } from './kind-audience-formula.ts';
 import { readExposure, GLOBAL_CONTEXT } from './gates/catalogue.ts';
 import {
-  compileNativePolicyCatalogue,
+  nativePermissionDeclarations,
   directViewerPolicy,
   decideNativePermission,
   hasNativePolicyProfile,
@@ -1045,10 +1045,7 @@ type NativePermissionAccess = Access & {
 
 export function createAccess(config: PermissionConfig): NativePermissionAccess {
   const purchases = takeContentPurchases(config);
-  // Copy metadata so later mutation of the caller's map cannot expand a mounted catalogue.
-  const actions = new Map([...config.actions].map(([action, metadata]) => [action, { ...metadata }]));
-  const catalogue = resolveResourceRoles(actions, config.resourceRoles);
-  const policyCatalogue = compileNativePolicyCatalogue(actions, catalogue);
+  const { actions, catalogue, policyCatalogue } = nativePermissionDeclarations(config.actions, config.resourceRoles);
   const standingAccounts = config.standingAccounts ?? new WeakMap<AccountActor, PermissionAccount>();
   const standingScopes = Object.freeze([...actions.keys()]);
   async function preparePermission(

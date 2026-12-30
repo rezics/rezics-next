@@ -9,9 +9,11 @@ index, full query and final disclosure.
 
 ## Retry a delivery
 
-`account-discovery-work.ts` exports `consumeAccountDiscoveryClaim({pool, clock?}, intent)`,
-`redriveAccountDiscovery({pool, clock?}, partition, limit?)` and `registerAccountDiscoveryWork(context)`.
-An intent is `{route, accountId, revision}` with a decimal revision string; foreign consumption verifies its
+[Accounts work](account-discovery-work.ts) and [Search composition](../composition/search-native.ts)
+use the same Access operation `redriveAccountDiscovery({pool, clock?}, partition, limit?)`.
+The [Semantic adapter](../semantic/adapters/account-discovery.ts) supplies the enrollment consumer,
+pending interval seek and receipt adoption used by both paths.
+An intent is `{route, accountId, revision}` with a decimal revision string. Foreign consumption verifies its
 persisted source obligation before starting the separate Account-anchor command. The ordinary Accounts work
 module installs event wakeups and bounded recovery through the native pending indexes. Source delivery emits the real durable
 `com.rezics.access.account-discovery-changed.v1` event with `{route, accountId, revision, source:'account'|'claim'}`.
@@ -44,8 +46,8 @@ The exact selected home still uses the original delivery and coverage transactio
 statements, and idle intervals execute none.
 `test/access/account-discovery-work.test.ts` pins startup/pool admission, empty-pass idle and timed recovery,
 event coalescing, pressure backoff/reset, fault-cleared recovery and shutdown with a fake clock and pool.
-`test/access/account-discovery-source.test.ts` also pins an actual durable obligation across a failed delivery
-transaction and subsequent recovery from its current revision.
+`test/access/account-discovery-source.test.ts` fences an Account during delivery backoff. The native source
+and current Search summary both withdraw it before recovery delivers the latest revision.
 
 ## Check a population change
 

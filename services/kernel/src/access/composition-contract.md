@@ -68,11 +68,15 @@ existing transport boundary. Existing Account, grant and contribution policies a
 
 Access contracts own vocabulary/bounds; core owns pure authorization, original-work and Kind-audience
 rules; application owns use cases over Access ports. Native adapters implement them through public producer entries.
-[`composition/access.ts`](../composition/access.ts) binds the application and `AgentIdentityMaintenancePort` for ordinary createKernel, server,
-worker and native preload. Unbinding Access clears both; isolated overrides return a disposer.
+[`composition/access.ts`](../composition/access.ts) binds the application, `AgentIdentityMaintenancePort`
+and `AccountDiscoverySemanticPort` for ordinary createKernel, server, worker and native preload.
+Unbinding Access clears all three. The existing identity port supplies reciprocal agent links.
+The [Semantic discovery adapter](../semantic/adapters/account-discovery.ts) supplies identity mappings,
+Subject summaries and Source maintenance. Search receives Access reads and
+redrive through [Search composition](../composition/search-native.ts).
 
-Agent verification, retained technical Source, recovery, publication and reversal consume that Access-owned native
-capability from [`adapters/bind.ts`](adapters/bind.ts). Its Semantic producer is [`semantic/adapters/agent-identity-maintenance.ts`](../semantic/adapters/agent-identity-maintenance.ts).
+Agent synchronization, verification, retained technical Source, recovery, publication and reversal consume
+`AgentIdentityMaintenancePort` from [`adapters/bind.ts`](adapters/bind.ts). Its Semantic producer is [`semantic/adapters/agent-identity-maintenance.ts`](../semantic/adapters/agent-identity-maintenance.ts).
 Access imports neither Semantic maintenance/terminal behavior nor private SQL. The producer owns accepted-binding
 and retained-reference SQL, published-scope reads and their exact declarations. It validates the original opaque
 accepted binding, never substitutes active admission. Terminal commands retain original fencing, bounded drain,

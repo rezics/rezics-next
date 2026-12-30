@@ -4,9 +4,9 @@ import { readPublicViews, type PublicViews } from './public-views.ts';
 import { AccessUnavailableError, CommandUnavailableError, requireAccessDeadline } from './unavailable.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { accountAgentId, accountAgentsForSubjects, type AccountAgentLink } from '../semantic/agents.ts';
-import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
-import { withReadTransaction } from '../semantic/read.ts';
+import { accessApplication, accountDiscoverySemantic } from './adapters/bind.ts';
+import type { AccessAccountAgentLink, AccessQueryClient } from './contract/index.ts';
+import { withReadTransaction } from './read-snapshot.ts';
 import type { SummaryReaderDependencies } from '../semantic/summaries.ts';
 
 export type PublicAccountCanonicalView = 'overview' | 'posts' | 'reviews' | 'collections';
@@ -88,10 +88,14 @@ async function observe(deps: SummaryReaderDependencies, ids: readonly string[]) 
     const binding = bindings.get(page.accountId);
     return binding?.agent?.subjectId === page.subjectId && binding.agent.receiptId === page.receiptId;
   });
-  const links = new Map<string, AccountAgentLink>();
+  const { identity } = accessApplication().ports;
+  const { readIdentityMappings } = accountDiscoverySemantic();
+  const links = new Map<string, AccessAccountAgentLink>();
   for (const group of homes(reciprocal.map((page) => page.subjectId)).values()) {
     requireAccessDeadline(deps.deadline);
-    const found = await withReadTransaction(deps.pool, (client) => accountAgentsForSubjects(client, group));
+    const found = await withReadTransaction(deps.pool, (client) =>
+      identity.accountAgentsForSubjects(client as AccessQueryClient, group),
+    );
     for (const [id, link] of found) links.set(id, link);
   }
   const candidates = reciprocal.filter((page) => {
@@ -101,11 +105,11 @@ async function observe(deps: SummaryReaderDependencies, ids: readonly string[]) 
       link.subject === page.subjectId &&
       link.account === page.accountId &&
       link.route === routeOf(page.accountId) &&
-      link.agent_id === accountAgentId(page.accountId) &&
+      link.agent_id === identity.accountAgentId(page.accountId) &&
       link.receipt_id === page.receiptId
     );
   });
-  const originals = [...new Set(candidates.flatMap((page) => [accountAgentId(page.accountId), page.subjectId]))];
+  const originals = [...new Set(candidates.flatMap((page) => [identity.accountAgentId(page.accountId), page.subjectId]))];
   const mappings = new Map<string, Awaited<ReturnType<typeof readIdentityMappings>>[number]>();
   // At most 200 exact keys, in the production reader's bounded batches of 100.
   for (let offset = 0; offset < originals.length; offset += 100) {
@@ -116,7 +120,7 @@ async function observe(deps: SummaryReaderDependencies, ids: readonly string[]) 
   }
   const result = new Map<string, Proven>();
   for (const page of candidates) {
-    const mapping = mappings.get(accountAgentId(page.accountId));
+    const mapping = mappings.get(identity.accountAgentId(page.accountId));
     const target = mappings.get(page.subjectId);
     if (
       !mapping ||

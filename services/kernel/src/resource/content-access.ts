@@ -25,8 +25,7 @@ const realmAwareWraps = new WeakSet<Access>();
 
 /** A Realm's read grant gates every content item on its boards. Bind the
  * relationship before checkout, then recheck it with both read formulas at T.
- * Wrapping is identity-preserving: parent Content and worker authorization share
- * one wrap of the mounted Access.
+ * Each host reuses one wrapper per root. Separate roots retain independent proofs.
  */
 export function realmAwareContentAccess(access: Access): Access {
   if (realmAwareWraps.has(access)) return access;

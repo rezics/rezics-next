@@ -24,20 +24,14 @@ import {
   createZoneResourceApplication,
 } from '../zones/resource-application.ts';
 import { withRealmDisclosureWork } from '../search/adapters/index.ts';
-import { MAX_CONSENTED_SCOPES } from '@rezics/auth-contract';
 import { createCommunityHttpDeclaration } from '../community/http-declaration.ts';
-import {
-  assertReceiptKeyRing,
-  configuredReceiptKeys,
-  configureReceiptKeys,
-  readReceiptKeyRing,
-} from '../command/receipt-key.ts';
+import { configuredReceiptKeys, readReceiptKeyRing } from '../command/receipt-key.ts';
 import { randomBytes } from 'node:crypto';
 import { zoneViewerActionResource } from '../zones/index.ts';
+import { composedAccessApplication } from '../composition/access.ts';
 import { zoneBookContent } from '../composition/zone-books.ts';
 import { ProblemError } from './problem.ts';
-import { accessActionCatalogue, assertInternalActionDeclarations, createAccess } from '../access/factory.ts';
-import { assertDeclaredResourceTypes } from '../access/resource-roles.ts';
+import { createAccess } from '../access/factory.ts';
 import {
   viewerActionBindingActions,
   type ViewerActionResources,
@@ -56,11 +50,16 @@ import { bindPageApplication, createPageApplication } from '../presentation/page
 import type { Access, AccessConfig, Actor } from '../request/access.ts';
 import { claimBookDetailAdmission, issueBookDetailAdmission } from './book-detail-admission.ts';
 import { searchRoutes } from '../search/http/routes.ts';
-import { configureDefinitionCatalogue } from '../semantic/definition-catalogue.ts';
 import { subjectRoutes } from '../semantic/http/subjects.ts';
 import { createApp } from './app.ts';
 import { actionCatalogue, bindKernelActionCatalogue } from './request.ts';
-import { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
+import {
+  bindKernelKeys,
+  createKernelAccessResolver,
+  kernelClock,
+  KernelAccessCompositionError,
+  verifyKernelActions,
+} from '../composition/kernel-access.ts';
 import { realmAwareContentAccess } from '../resource/content-access.ts';
 import { createWorkClient, type WorkClient } from '../work/client.ts';
 import { bindExecutionContract } from '../command/execution-contract.ts';
@@ -71,6 +70,7 @@ import type { KernelDependencies } from './kernel.ts';
 /** Bind the native capabilities before constructing a public or private HTTP app.
  * Each isolate builds its own Access and its own Viewer readers. */
 export function prepareKernel(dependencies: KernelDependencies) {
+  composedAccessApplication();
   bindOrdinaryContentLifecycle(nativeContentLifecycle());
   bindContextAccess(nativeContextAccess());
   bindZoneResourceApplication(
@@ -105,11 +105,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
     return opened;
   };
   const sourceClock = dependencies.clock ?? systemClock;
-  const clock = () => {
-    const instant = sourceClock();
-    if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) throw new TypeError('Invalid command clock');
-    return instant;
-  };
+  const clock = kernelClock(sourceClock);
   const communityAmbient = {
     deadlineNow: dependencies.deadlineNow ?? systemCommunityAmbient.deadlineNow,
   };
@@ -121,13 +117,11 @@ export function prepareKernel(dependencies: KernelDependencies) {
     current: 1,
     keys: new Map([[1, new Uint8Array(randomBytes(32))]]),
   };
-  configureDefinitionCatalogue(dependencies.pool, tokens);
   const receiptKeys = readReceiptKeyRing(
     process.env,
     dependencies.receiptKeys ?? configuredReceiptKeys(dependencies.pool),
   );
-  assertReceiptKeyRing(receiptKeys, tokens);
-  configureReceiptKeys(dependencies.pool, receiptKeys);
+  bindKernelKeys(dependencies.pool, tokens, receiptKeys);
   let composedActions: AccessConfig['actions'] | undefined;
   const accessFactory = typeof dependencies.access === 'function' ? dependencies.access : createAccess;
   const { resolveAccess, realmRoleReader, installedAccess } = createKernelAccessResolver({
@@ -252,15 +246,9 @@ export function prepareKernel(dependencies: KernelDependencies) {
       if (actions.size > 64)
         throw new Error(`${type}: viewer actions exceed 64 candidate actions or 256 operation bindings`);
     }
-    const consentedScopeCount = accessActionCatalogue(actions).size;
-    if (consentedScopeCount > MAX_CONSENTED_SCOPES)
-      throw new Error(
-        `Kernel action catalogue has ${consentedScopeCount} actions; consented scope bound is ${MAX_CONSENTED_SCOPES}`,
-      );
+    verifyKernelActions(actions, dependencies.resourceRoles);
     composedActions = actions;
     bindKernelActionCatalogue(app, actions);
-    assertInternalActionDeclarations(actions);
-    assertDeclaredResourceTypes(app, dependencies.resourceRoles, actions);
     dependencies.onAccessReady?.(resolveAccess({ actions, realmRoleReader }), {
       resources: mountedViewerResources,
       bindings: viewerBindings,

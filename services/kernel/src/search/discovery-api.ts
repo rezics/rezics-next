@@ -1,6 +1,7 @@
 import type { Release } from '@rezics/definitions';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
-import type { AvatarSummary, ReviewDiscoverySource } from '../content/index.ts';
+import type { AccountDiscoverySource, AccountDiscoverySummary } from '../access/contract/discovery.ts';
+import type { ReviewDiscoverySource } from '../content/index.ts';
 import type { FollowDiscovery } from '../library/contract/presentation.ts';
 import type {
   PublicCollectionDiscoverySummary as CollectionDiscoveryCard,
@@ -41,48 +42,15 @@ export type DiscoveryPublicOwnerKey =
   | { owner: 'community'; kind: 'realm'; route: number; id: string }
   | { owner: 'templates'; kind: 'template'; route: number; id: string };
 
-export type IndexedAccount = {
-  id: string;
-  accountKind: 'actor' | 'organization';
-  handle: string | null;
-  displayName: string | null;
-  revision: bigint;
-};
-export type AccountSnapshot = { partition: number; position: bigint; accounts: IndexedAccount[] };
-export type AccountPageKey = { route: number; id: string };
-export type AccountFrontier = AccountPageKey;
-export type AccountPage = AccountSnapshot & { next: AccountPageKey | null };
-
-/** Accounts' native partition source. Its count is generation evidence, never query or kind-count evidence. */
-export interface AccountDiscoverySource {
-  read(partition: number, ids: readonly string[]): Promise<AccountSnapshot>;
-  readHomes?(
-    homes: readonly Readonly<{ partition: number; ids: readonly string[] }>[],
-  ): Promise<readonly AccountSnapshot[]>;
-  count(partition: number): Promise<{ partition: number; position: bigint; count: number }>;
-  countPartitions?(
-    partitions: readonly number[],
-    options?: { includeRawAbsence?: boolean },
-  ): Promise<ReadonlyMap<number, { position: bigint; count: number; rawEmpty?: boolean }>>;
-  readEmptyFirstPages?(partitions: readonly number[]): Promise<ReadonlyMap<number, bigint>>;
-  page(
-    partition: number,
-    after: AccountPageKey | null,
-    limit: number,
-  ): Promise<AccountSnapshot & { next: AccountPageKey | null }>;
-}
-
-export type AccountDiscoverySummary = {
-  context?: import('./account-context.ts').AccountContext;
-  id: string;
-  accountKind: 'actor' | 'organization';
-  handle: string | null;
-  displayName: string | null;
-  automated: boolean;
-  operatorId: string | null;
-  avatar: AvatarSummary | null;
-  verifiedAgent: { id: string; label: string; type: string } | null;
-};
+export type {
+  AccountDiscoverySource,
+  AccountDiscoverySummary,
+  AccountFrontier,
+  AccountPage,
+  AccountPageKey,
+  AccountSnapshot,
+  IndexedAccount,
+} from '../access/contract/discovery.ts';
 export type DiscoverySummary =
   | { kind: 'subject'; value: SubjectSummary }
   | { kind: 'account'; value: AccountDiscoverySummary };

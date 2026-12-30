@@ -154,7 +154,10 @@ export function explainUnresolvedResourceType(
   type: string,
   extension?: ResourceRoleCatalogue,
 ): UnresolvedResourceType | undefined {
-  const compiled = compileResourceRoles(actions, extension);
+  return unresolvedResourceType(compileResourceRoles(actions, extension), type);
+}
+
+function unresolvedResourceType(compiled: CompiledResourceRoles, type: string): UnresolvedResourceType | undefined {
   if (compiled.types.has(type)) return undefined;
   const template = compiled.templates[type];
   const referenced: string[] = [];
@@ -168,18 +171,12 @@ export function explainUnresolvedResourceType(
 }
 
 /** Refuses composition when a mounted command declares a resource type that does not resolve. */
-export function assertDeclaredResourceTypes(
-  _app: object,
-  extension: ResourceRoleCatalogue | undefined,
-  actions: ActionCatalogue,
-): void {
-  const declared = new Set<string>();
-  for (const metadata of actions.values()) {
-    for (const type of metadata['x-resource-types'] ?? []) declared.add(type);
-  }
+export function assertDeclaredResourceTypes(actions: ActionCatalogue, extension?: ResourceRoleCatalogue): void {
+  const compiled = compileResourceRoles(actions, extension);
+  const declared = new Set([...compiled.declaredTypes.values()].flat());
   const failures: string[] = [];
   for (const type of [...declared].sort()) {
-    const unresolved = explainUnresolvedResourceType(actions, type, extension);
+    const unresolved = unresolvedResourceType(compiled, type);
     if (!unresolved) continue;
     failures.push(
       `Resource type ${unresolved.type} does not resolve: missing roles ${unresolved.missingRoles.join(', ')}; unmounted actions ${unresolved.unmountedActions.join(', ')}`,

@@ -703,7 +703,6 @@
         "kernel-memoized",
         "kernel-platform",
         "kernel-problem",
-        "kernel-search",
         "kernel-semantic",
         "kernel-semantic-contract",
         "operations"
@@ -731,6 +730,7 @@
         "services/kernel/src/access/contract/authentication.ts",
         "services/kernel/src/access/contract/bounds.ts",
         "services/kernel/src/access/contract/collection-policy.ts",
+        "services/kernel/src/access/contract/discovery.ts",
         "services/kernel/src/access/contract/errors.ts",
         "services/kernel/src/access/contract/erasure.ts",
         "services/kernel/src/access/contract/contribution-attribution.ts"
@@ -1496,7 +1496,6 @@
         "services/kernel/src/search/query-events.ts"
       ],
       "publicEntries": [
-        "services/kernel/src/search/account-context-native.ts",
         "services/kernel/src/search/source-publication-binding.ts",
         "services/kernel/src/search/index.ts",
         "services/kernel/src/search/composition.ts",
@@ -1506,7 +1505,6 @@
         "services/kernel/src/search/catalogue-publication.ts",
         "services/kernel/src/search/identity-epoch-participant.ts",
         "services/kernel/src/search/opensearch.ts",
-        "services/kernel/src/search/access-capabilities.ts",
         "services/kernel/src/search/facet-access-port.ts",
         "services/kernel/src/search/credit-search.ts",
         "services/kernel/src/search/account-erasure-source.ts",
@@ -1574,6 +1572,7 @@
       "compositionEntries": [
         "services/kernel/src/presentation/http/profiles.ts",
         "services/kernel/src/presentation/setup.ts",
+        "services/kernel/src/search/access-capabilities.ts",
         "services/kernel/src/search/collection-discovery.ts",
         "services/kernel/src/search/discovery-host.ts",
         "services/kernel/src/search/discovery-kind-directory.ts",
@@ -1760,6 +1759,7 @@
         "services/kernel/src/semantic/events.ts"
       ],
       "compositionEntries": [
+        "services/kernel/src/semantic/adapters/account-discovery.ts",
         "services/kernel/src/semantic/canonical-birth-coverage.ts",
         "services/kernel/src/semantic/definition-catalogue.ts",
         "services/kernel/src/semantic/geo-activity-places.ts",
@@ -2196,8 +2196,7 @@
         "services/kernel/src/http/subject-kernel.ts",
         "services/kernel/src/http/listener-worker.ts",
         "services/kernel/src/work/authorization.ts",
-        "services/kernel/src/http/problem-error.ts",
-        "services/kernel/src/http/kernel-access.ts"
+        "services/kernel/src/http/problem-error.ts"
       ],
       "publicEntries": [
         "services/kernel/src/economy/spot-routes.ts",
@@ -2399,8 +2398,7 @@
         "services/kernel/src/http/kernel-context.ts",
         "services/kernel/src/http/subject-kernel.ts",
         "services/kernel/src/http/listener-worker.ts",
-        "services/kernel/src/work/authorization.ts",
-        "services/kernel/src/http/kernel-access.ts"
+        "services/kernel/src/work/authorization.ts"
       ],
       "publicEntries": [],
       "allowedDependencies": [

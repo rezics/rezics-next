@@ -2,6 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import { withConnection } from '../../src/database/pool.ts';
+import { composeAccessApplication } from '../../src/composition/access.ts';
 import type { Effect, NativeEffect } from '../../src/events/effects.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
 import { handleRoute } from '../../src/access/handle-route.ts';
@@ -18,6 +19,7 @@ import {
 } from '../../src/access/account-discovery-work.ts';
 
 function fixture() {
+  composeAccessApplication();
   let now = 0;
   const scheduled = new Map<() => Promise<void>, number>();
   const time: AccountDiscoveryTimers = {

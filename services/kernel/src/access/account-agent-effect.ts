@@ -1,7 +1,7 @@
 import { Value } from 'typebox/value';
 import type { TSchema } from 'typebox';
 import type { Pool } from 'pg';
-import { ensureAccountAgent, NoActiveDefinitionReleaseError } from '../semantic/account-agents.ts';
+import { NoActiveDefinitionReleaseError } from '../semantic/contract/identity-errors.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
@@ -9,7 +9,7 @@ import { ACCESS_EVENTS } from './events.ts';
 import { reverseDeletedAccountAgent } from './agent-verification.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Account } from './account-data.ts';
-import { accountAgentId } from '../semantic/agents.ts';
+import { agentIdentityMaintenance } from './adapters/bind.ts';
 import accountAgentRead from './account-agent-effect-read.sql';
 
 export const ACCOUNT_AGENT_EVENT_TYPES: readonly string[] = [
@@ -91,6 +91,7 @@ export async function applyAccountAgentEffect(pool: Pool, event: CloudEvent): Pr
 /** Also the last reversal step: re-read current state only after the account node is restored. */
 export async function synchronizeAccountAgent(pool: Pool, accountId: string): Promise<void> {
   const route = routeOf(accountId)!;
+  const { accountAgentId, ensureAccountAgent } = agentIdentityMaintenance();
   const account = await withConnection(pool, (client) =>
     accountAgentRead.run(client, { route, account_id: accountId, agent_id: accountAgentId(accountId) }),
   );

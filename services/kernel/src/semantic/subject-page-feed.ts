@@ -1,6 +1,10 @@
 import type { Pool } from 'pg';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
-import { preparePublicSubjectPageCandidates, type PublicSubjectPageCandidate } from './subject-page-navigation.ts';
+import {
+  preparePublicSubjectPageCandidates,
+  type PublicSubjectPageCandidate,
+  type SubjectPageAccountPort,
+} from './subject-page-navigation.ts';
 import type { KernelClock } from '../clock.ts';
 import type { Access } from '../request/access.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
@@ -10,15 +14,17 @@ import { pageSubjectPageCandidates } from './subject-page-candidates.ts';
 import { createSubjectPagePublicationStore, type PublicationEntry } from './subject-page-publication-store.ts';
 import type { SubjectPagePublication } from './subject-page-publication.ts';
 
-/** The crawler advances one raw source home, including omitted candidates. */
-export function createSubjectPageFeed(config: {
+type SubjectPageFeedConfig = SubjectPageAccountPort & {
   pool: Pool;
   access: Access;
   clock: KernelClock;
   routeKey: Uint8Array;
   tokens: KeyRing;
   publication: SubjectPagePublication;
-}) {
+};
+
+/** The crawler advances one raw source home, including omitted candidates. */
+export function createSubjectPageFeed(config: SubjectPageFeedConfig) {
   const store = createSubjectPagePublicationStore(config);
   return {
     async page(options: { limit?: number; cursor?: string }) {

@@ -7,7 +7,7 @@ import { CoverSummarySchema } from '../../../semantic/contract/summaries.ts';
 import { MatchEvidenceSchema } from '../match-evidence-schema.ts';
 import { closed, id, nullableText, key, unavailable, evidenceOrDefault, admitIdentity } from './primitives.ts';
 import { AccountContextSchema } from '../../account-context-http.ts';
-import { ACCOUNT_CONTEXT_LIMITS } from '../../account-context.ts';
+import { ACCOUNT_CONTEXT_LIMITS } from '../../../access/contract/discovery.ts';
 function accountSummary() {
   return memoizedValue(accountSummary, () =>
     t.Object(

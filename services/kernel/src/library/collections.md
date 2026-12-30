@@ -57,7 +57,7 @@ unavailable edition targets.
 
 - `createCollectionPublicationFinalCommand` and `createCollectionPublicationFinalActivation` in
   `collection-publication-final.ts` use the actual Library operation/source/creation-receipt reader, the same
-  worker pool and mounted Access/current consent reader, and ordinary `runCommand`. Every attempt restores the
+  worker pool, Realm-aware Access and current consent reader, and ordinary `runCommand`. Every attempt restores the
   original initiator inside authorization preparation, compares its full native tuple and delegates ordinary
   Collection authorization at that attempt's time before receipt lookup. The body rechecks the actual staging
   seal, episode, pinned rule, selected output inventory and current owner/source fences before invoking the

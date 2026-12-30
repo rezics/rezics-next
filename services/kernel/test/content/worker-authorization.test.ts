@@ -57,7 +57,7 @@ function composition(extraEnv: Readonly<Record<string, string>> = {}) {
   const clock = () => new Date('2030-01-02T03:04:05Z');
   let authorization: WorkerAuthorization | undefined;
   const getAuthorization = mock(
-    () => (authorization ??= createWorkerAuthorization({ pool, client, env, clock, receiptKeys })),
+    () => (authorization ??= createWorkerAuthorization({ pool, env, clock, receiptKeys })),
   );
   const context: WorkContext = {
     pool,
@@ -92,7 +92,7 @@ function composition(extraEnv: Readonly<Record<string, string>> = {}) {
   };
 }
 
-test('default Content work and notice disclosure receive the actual fully mounted worker Access', async () => {
+test('default Content work and notice disclosure receive the same Realm-aware worker Access', async () => {
   const f = composition();
   try {
     expect(f.context.getAuthorization).not.toHaveBeenCalled();

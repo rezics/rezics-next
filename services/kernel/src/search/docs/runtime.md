@@ -76,9 +76,11 @@ Semantic and Search registration share that typed instance after the worker pool
 erasure, rated Source and runtime construction. HTTP defaults and preloads install through the same complete binding
 seam, while supplied application instances retain their producer object.
 
-The Search worker obtains its Access from Kernel's complete native action catalogue without compiling an
-HTTP host. Each direct host composes one producer instance before rated Source, then carries that same instance into
-Search and erasure. Receipt keys are resolved and bound at the server entry before native work is prepared.
+The Search worker and rebuild command open a [native Access root](../../composition/search-native.ts) with
+their own pool, clock, Auth verifier and current Realm reader. They share [default declarations](../../access/authentication-contract.md)
+with Work. Search adds the Realm association proof at the Content reader. No HTTP application or enqueue client
+is needed to construct Access. Each direct host carries one producer instance from rated Source into Search
+and erasure. Receipt keys are resolved and bound before native work is prepared.
 
 Native identity receiving refuses a missing or incomplete Source directory definition with typed unavailable;
 a complete unchanged retained definition must reach the native reader. Immutable projection meaning alone cannot

@@ -199,16 +199,21 @@ the session's complete scope ceiling; it does not narrow it to the operation's a
 
 `readAuthConsentConfig(env)` in [`auth-consent.ts`](auth-consent.ts) owns the shared configuration for every module that restores an initiator: `KERNEL_AUTH_CONSENT_URL`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. The group is optional and all or nothing. The URL must be the exact private HTTPS `/internal/v1/consents:read` endpoint, without credentials, query or fragment. Values retain the visible-ASCII limit of 1024 characters. A partial or invalid group fails startup with a variable name, never its value. Content erasure and the Realm adapter use this same Access reader.
 
-`WorkContext.getAuthorization()` lazily memoizes one `WorkerAuthorization` containing `access` and `readConsent`.
-`createWorkerAuthorization` composes `createKernel` with the worker's actual pool, enqueue client, domain clock,
-validated membership route/reference/Auth configuration and dedicated receipt keys. It captures Access through
-`onAccessReady` only after canonical routes, native container actions and resource-role validation finish. The
-kernel resolver supplies current Realm roles and binds both [native Content purchase readers](publishing-contract.md#authenticated-content-benefits).
-Action names and anonymous metadata come from mounted declarations. `onAccessReady` returns the same Realm-aware wrap parent Content uses, and wrapping
-the wrap is a no-op, so worker sale restoration and parent Kernel Content share one mounted Access identity.
-This constructs no listener, request, extra pool/client or DBOS launch. The getter
-and configuration confer no authority. Accounts uses this same Access and reader for its existing membership
-restorer; Content edition sale restoration receives the identical reader through the pool's existing registry.
+[`WorkContext.getAuthorization()`](../work/authorization.ts) memoizes one `WorkerAuthorization` per context.
+The worker validates membership route, reference and Auth configuration and supplies its pool, clock and dedicated
+receipt keys to the [native kernel resolver](../composition/kernel-access.ts). Search constructs its own root
+from its runtime defaults. The two roots share immutable declarations and the compiled default policy.
+Each root retains its own role maps, dynamic gate names, credential verifier, current Realm roles,
+[Content purchase readers](publishing-contract.md#authenticated-content-benefits) and actor evidence. Work uses the Realm-aware Content adapter. Search adds it only for Content disclosure.
+
+[Contract generation](../../scripts/action-manifest.ts) projects the default operation catalogue and fixed native
+actions in the same order as HTTP. The order is part of retained Kind formula digests. Native startup reads
+[`contracts/actions.json`](../../../../contracts/actions.json), checks internal action conflicts, the consent
+scope ceiling and declared resource roles before opening Access. HTTP validates its actual mounts, including
+extensions. Neither native host constructs an HTTP application or a queue client to authorize work.
+
+Accounts and Content receive the same current-consent reader explicitly from the Work context. Each restoration
+checks the current facts for its own operation. A configured reader or an installed Access grants no authority.
 
 The lazy Kernel Realm-role reader forwards `work` and `batchWork` from the same native
 membership reader as its scalar and batch calls. The work producers retain their exact invocation context and result
@@ -226,7 +231,8 @@ grants or denials. Inject faults at the database or Auth boundary.
 
 [Current authority cases](../../test/access/current-authority-permission.test.ts) use a protected Board publisher
 and current Auth consent to compare edition sale authority. Repeat reads after a grant, revocation, Realm join,
-leave, ban, anonymous floor change and session revocation. Check work receipt forwarding for scalar and batch
+leave, ban, anonymous floor change and session revocation. The Search root checks the same protected Realm
+before and after each grant change and rejects the revoked session. Check work receipt forwarding for scalar and batch
 calls. Prior publication or command replay cannot establish a current sale or read right.
 
 The permission fixture composes native workflow/provisioning/barrier proof ports with the exact Auth-owned Pool,

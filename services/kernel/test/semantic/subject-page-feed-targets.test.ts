@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { readPublicAccountCanonicalTargets } from '../../src/access/adapters/index.ts';
 import { completeAgentVerification, writeAgentVerificationPage } from '../../src/access/agent-verification.ts';
 import { CommandUnavailableError } from '../../src/access/unavailable.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -13,6 +14,7 @@ import {
   readPublicSubjectPageCandidates,
   preparePublicSubjectPageCandidates,
   type PublicSubjectPageCandidate,
+  type SubjectPageAccountPort,
 } from '../../src/semantic/subject-page-navigation.ts';
 import type { SummaryReaderDependencies } from '../../src/semantic/summaries.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
@@ -68,8 +70,15 @@ afterAll(async () => {
   await f?.close();
   await db?.close();
 });
-function deps(): SummaryReaderDependencies {
-  return { pool: f.pool, routeKey, access, actor: { kind: 'anonymous' }, deadline: Date.now() + 30_000 };
+function deps(): SummaryReaderDependencies & SubjectPageAccountPort {
+  return {
+    pool: f.pool,
+    routeKey,
+    access,
+    actor: { kind: 'anonymous' },
+    deadline: Date.now() + 30_000,
+    readPublicAccountCanonicalTargets,
+  };
 }
 async function catalogue(label: string, type = 'schema:Book') {
   const key = randomUUID();

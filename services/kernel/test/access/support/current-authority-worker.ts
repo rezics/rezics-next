@@ -296,7 +296,7 @@ async function runWorker() {
           KERNEL_SESSION_KEYS: config.referenceKeys.keys.map(([id, key]) => `${id}:${key}`).join(','),
           AUTH_JWKS_URL: `${config.issuer}/.well-known/jwks.json`,
         });
-        const { access } = createWorkerAuthorization({ pool, client, env, clock, receiptKeys: testReceiptKeys() });
+        const { access } = createWorkerAuthorization({ pool, env, clock, receiptKeys: testReceiptKeys() });
         const kernel = createKernel({
           pool,
           workClient: client,

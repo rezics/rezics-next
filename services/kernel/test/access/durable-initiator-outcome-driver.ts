@@ -17,6 +17,7 @@ import { R2Storage } from '../../src/content/r2-storage.ts';
 import { effectsRelay } from '../../src/events/effects.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { composeAccessApplication } from '../../src/composition/access.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import { authoritativeTimeValue, mintReadTime, runCommand } from '../../src/command/command.ts';
 import authoritativeTimeRead from '../../src/command/time.sql';
@@ -2533,6 +2534,7 @@ export async function runWorker() {
   });
   const client = await createWorkClient(config.databaseUrl, pool);
   const contentOperations = createContentOperationClient({ pool, client, clock });
+  composeAccessApplication();
   const work = await composeWork(
     [
       createAccountsWorkModule({ realm: realmMembership, access }),

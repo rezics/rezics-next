@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { accountBiography } from '../../src/search/account-context.ts';
+import { accountBiography } from '../../src/access/account-context.ts';
 import { discoveryHttpPage } from '../../src/search/discovery-http.ts';
 import type { DiscoveryPage } from '../../src/search/discovery.ts';
 const id = '018f0000-0000-7000-8000-00a000000001';

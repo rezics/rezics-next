@@ -1,7 +1,11 @@
-import { readPublicAccountCanonicalTargets } from '../access/account-canonical-targets.ts';
 import { presentationApplication } from '../presentation/page-application.ts';
 import { routeOf } from '../route/route.ts';
 import type { SummaryReaderDependencies } from './summaries.ts';
+
+export type SubjectPageAccountPort = Pick<
+  typeof import('../access/adapters/index.ts'),
+  'readPublicAccountCanonicalTargets'
+>;
 
 export type PublicSubjectPageCandidate = {
   id: string;
@@ -11,7 +15,7 @@ export type PublicSubjectPageCandidate = {
 
 /** Released native observations bracket the publication reader's existing proof, without new leaf reads. */
 export async function preparePublicSubjectPageCandidates(
-  deps: SummaryReaderDependencies,
+  deps: SummaryReaderDependencies & SubjectPageAccountPort,
   subjectIds: readonly string[],
 ) {
   if (subjectIds.length > 100) throw new RangeError('Public subject page candidates accept at most 100 ids');
@@ -20,7 +24,8 @@ export async function preparePublicSubjectPageCandidates(
     throw new TypeError('Public subject page candidates require full routed keys');
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Public subject page candidates require the server route key');
-  const reader: SummaryReaderDependencies = { ...deps, actor: { kind: 'anonymous' } };
+  const { readPublicAccountCanonicalTargets, ...summary } = deps;
+  const reader: SummaryReaderDependencies = { ...summary, actor: { kind: 'anonymous' } };
   const metadata = ids.length ? await presentationApplication().preparePublicSemanticPageMetadata(reader, ids) : null;
   const accounts = metadata ? await readPublicAccountCanonicalTargets(reader, ids) : null;
   return {
@@ -68,7 +73,7 @@ export async function preparePublicSubjectPageCandidates(
 
 /** Current anonymous navigation data, never publication, permission, ordering or custody authority. */
 export async function readPublicSubjectPageCandidates(
-  deps: SummaryReaderDependencies,
+  deps: SummaryReaderDependencies & SubjectPageAccountPort,
   subjectIds: readonly string[],
 ): Promise<Map<string, PublicSubjectPageCandidate | null>> {
   return (await preparePublicSubjectPageCandidates(deps, subjectIds)).finish();
