@@ -8,15 +8,23 @@
 }
 
 @media (width >= 48rem) {
-  [data-slot='sidebar-wrapper']:has([data-shell-navigation='drawer']) [data-shell-desktop-navigation] {
-    display: none;
-  }
+  /* Episodes without a playable stage keep the reader's usual navigation. */
+  [data-slot='sidebar-wrapper']:has(
+    [data-shell-navigation='drawer'],
+    [data-subject-layout='episode']
+      [data-slot='video-activation']
+      > :is([data-slot='video-choice'], [data-slot='watch-slot'])
+  ) {
+    & [data-shell-desktop-navigation] {
+      display: none;
+    }
 
-  [data-slot='sidebar-wrapper']:has([data-shell-navigation='drawer']) [data-open-navigation] {
-    display: inline-flex;
-  }
+    & :is([data-shell-navigation-trigger], [data-open-navigation]) {
+      display: inline-flex;
+    }
 
-  [data-slot='sidebar-wrapper']:has([data-shell-navigation='drawer']) [data-shell-script-free-navigation] {
-    display: block;
+    & [data-shell-script-free-navigation] {
+      display: block;
+    }
   }
 }

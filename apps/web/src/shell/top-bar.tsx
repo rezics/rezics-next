@@ -99,7 +99,12 @@ export function TopBar({
         leading={
           <>
             {navigation && (
-              <div className="size-11 shrink-0 md:hidden md:has-[[data-section-global]]:block">{navigation}</div>
+              <div
+                data-shell-navigation-trigger=""
+                className="size-11 shrink-0 md:hidden md:has-[[data-section-global]]:block"
+              >
+                {navigation}
+              </div>
             )}
             {logo}
             {compactZone && (

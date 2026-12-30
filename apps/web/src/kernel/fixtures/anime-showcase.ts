@@ -490,7 +490,10 @@ export function animeSummary(id: string, locale = 'en'): LabelledSummary {
   const creativeWork = item.type === 'schema:TVSeries' || type.bases.includes('schema:CreativeWork');
   const seasonIndex = animeSeasons.findIndex((season) => season.id === id);
   const isEpisode = item.type === 'schema:Episode';
-  const media = animeId(id === animeSpecial.id ? 73 : isEpisode ? 74 : seasonIndex >= 0 ? 71 + seasonIndex : 70);
+  // The showcase reuses its cleared landscape artwork across the observatory series.
+  const episodeIndex = animeEpisodes.findIndex((episode) => episode.id === id);
+  const illustration = episodeIndex >= 0 ? 74 + (episodeIndex % 6) : 73;
+  const media = animeId(isEpisode ? illustration : seasonIndex >= 0 ? 71 + seasonIndex : 70);
   const sparse = id === animeSeasons[2]!.id;
   const descriptionLanguage = item.descriptions[locale] ? locale : 'en';
   const description = item.type === 'wd:Q95074' && item.descriptions[descriptionLanguage];
@@ -509,7 +512,7 @@ export function animeSummary(id: string, locale = 'en'): LabelledSummary {
             height: isEpisode ? 360 : 960,
             placeholder: { thumbhash: '', color: isEpisode ? '#233e50' : '#183545' },
             variants: [
-              { format: 'webp', width: 320 },
+              ...(!isEpisode || illustration <= 74 ? [{ format: 'webp' as const, width: 320 }] : []),
               { format: 'webp', width: 640 },
             ],
             focalPoint: null,

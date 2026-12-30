@@ -2468,6 +2468,7 @@ export function SubjectPage({
         }}
       />
     ) : null;
+  const episodeOverview = compactWatch && presentation.layout === 'episode';
   const screenOverview =
     readingDomain === 'screen' && read ? (
       <ScreenProfileOverview
@@ -2479,7 +2480,7 @@ export function SubjectPage({
         charactersHref={charactersHref}
         characterPreview={characterPreview}
         sourcesHref={workAddress ? contextHref(`${workAddress.href}/sources`, realm) : undefined}
-        afterEpisodes={readingCommunity}
+        afterEpisodes={<Fragment key={panelScope}>{readingCommunity}</Fragment>}
         compact
         locale={locale}
         public={composedSubjectRead(read)}
@@ -3271,7 +3272,7 @@ export function SubjectPage({
                   {!bookParts && readingDomain === 'book' && characterPreview}
                   {bookWorkOverview && workConnections}
                   {!detailTop && !bookParts && factLinks}
-                  {screenOverview ?? (gameOverview ? null : readingCommunity)}
+                  {!episodeOverview && (screenOverview ?? (gameOverview ? null : readingCommunity))}
                   {!bookParts && literaryFocus}
                 </BookOverviewSections>
               ) : (
@@ -3464,7 +3465,9 @@ export function SubjectPage({
                     <PageLayout
                       data-subject-layout={overview && !page.account ? presentation.layout : undefined}
                       data-shell-layout={software || gameOverview || watch ? 'wide' : undefined}
-                      data-shell-navigation={software || watch ? 'drawer' : undefined}
+                      data-shell-navigation={
+                        software || (watch && presentation.layout !== 'episode') ? 'drawer' : undefined
+                      }
                       data-software-layout={software ? '' : undefined}
                       className={cn(
                         'flex w-full flex-col gap-8',
@@ -3533,6 +3536,17 @@ export function SubjectPage({
                         overviewHeader
                       )}
                       {page.account && accountReading}
+                      {episodeOverview && (
+                        <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
+                          <SubjectCommunityContext.Provider
+                            value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
+                          >
+                            <SubjectCommunityVerificationContext.Provider value={verification}>
+                              {screenOverview}
+                            </SubjectCommunityVerificationContext.Provider>
+                          </SubjectCommunityContext.Provider>
+                        </SubjectCommunityRefreshContext.Provider>
+                      )}
                       {!gameOverview && renderDetailPanels()}
                     </PageLayout>
                   </PageData>

@@ -1,0 +1,39 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: clamp(18rem, 61dvh, 35rem);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--background);
+  scroll-margin-block: calc(var(--shell-header-height, 4rem) + 0.75rem) calc(var(--bottom-nav-height, 0px) + 1rem);
+  outline: none;
+}
+.head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  justify-content: space-between;
+  height: 52px;
+  padding-inline: 16px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.head h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.head button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.head button:hover {
+  background: var(--muted);
+}
+.head svg {
+  width: 20px;
+  height: 20px;
+}
