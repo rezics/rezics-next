@@ -1,10 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
-  acknowledgeErasure,
   advanceErasureCompletion,
   ERASURE_LOCATOR_EFFECTS,
-  ERASURE_PARTICIPANTS,
   erasureWorkModule,
   readErasureStatus,
   resolveLocatorWork,
@@ -55,6 +53,15 @@ async function within<T>(promise: Promise<T>, label: string): Promise<T> {
   }
 }
 const status = (accountId: string) => readErasureStatus(db.pool, accountId);
+async function coordinator(accountId: string) {
+  const p = (
+    await db.pool.query('SELECT progress_id FROM access.erasure_native_progress WHERE route=$1 AND account_id=$2', [
+      routeOf(accountId),
+      accountId,
+    ])
+  ).rows[0];
+  return p ? `erasure:${p.progress_id}` : null;
+}
 const advance = (accountId: string) => advanceErasureCompletion({ pool: db.pool }, accountId);
 const record = (
   accountId: string,
@@ -143,7 +150,8 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const hold of holds.values()) {
     hold.purge.release();
-    await client?.cancelWorkflow(`erasure:${hold.accountId}`);
+    const id = await coordinator(hold.accountId);
+    if (id) await client?.cancelWorkflow(id);
   }
   if (work) await within(work.shutdown(), 'work shutdown');
   await client?.close();
@@ -166,10 +174,6 @@ async function account(erasure = true) {
     );
   return accountId;
 }
-async function acknowledgeAll(accountId: string) {
-  for (const participant of ERASURE_PARTICIPANTS[1])
-    await acknowledgeErasure({ pool: db.pool }, { accountId, participant, outcome: 'none' });
-}
 async function relayAll() {
   const heads = await db.admin.query('SELECT partition_no FROM core.partition WHERE position>0 ORDER BY partition_no');
   for (const { partition_no } of heads.rows) {
@@ -181,7 +185,7 @@ async function relayAll() {
   }
 }
 
-test('a locator transaction records late work atomically; acknowledgement waits for its committed purge and resolution', async () => {
+test('a locator transaction records late work atomically and resolution retires only that locator', async () => {
   const accountId = await account();
   const locator = newId(0x7361);
   await expect(
@@ -200,7 +204,6 @@ test('a locator transaction records late work atomically; acknowledgement waits 
   ).rejects.toThrow('rollback locator transaction');
   expect((await status(accountId))?.outstanding.lateItems).toBe(false);
   await record(accountId, locator);
-  await acknowledgeAll(accountId);
   await relayAll();
   expect((await advance(accountId)).value).toBe(false);
   expect(await status(accountId)).toMatchObject({
@@ -210,8 +213,11 @@ test('a locator transaction records late work atomically; acknowledgement waits 
   });
   expect(JSON.stringify(await status(accountId))).not.toContain(locator);
   await resolve(accountId, locator);
-  expect((await advance(accountId)).value).toBe(true);
-  expect((await status(accountId))?.state).toBe('complete');
+  expect((await advance(accountId)).value).toBe(false);
+  expect(await status(accountId)).toMatchObject({
+    state: 'pending',
+    outstanding: { effectsFrontier: false, lateItems: false },
+  });
 }, 180000);
 
 test('record and resolution are idempotent and refuse unknown accounts, participants and items; locators are bounded ids', async () => {
@@ -268,7 +274,7 @@ test('the undelivered frontier and a held locator effect block durable completio
       return { value: locator, events: [{ type: CREATED, data: { id: locator } }] };
     },
   );
-  // The relay is held by the test: no delivery call occurs until every participant acknowledges.
+  // Keep the relay stopped until the coordinator snapshots the original delivery boundary.
   await runCommand(
     db.pool,
     {
@@ -303,7 +309,6 @@ test('the undelivered frontier and a held locator effect block durable completio
       };
     },
   );
-  await acknowledgeAll(accountId);
   expect((await advance(accountId)).value).toBe(false);
   expect(await status(accountId)).toMatchObject({
     state: 'pending',
@@ -335,25 +340,20 @@ test('the undelivered frontier and a held locator effect block durable completio
   ).toBe('private payload');
   hold.purge.release();
   await within(DBOS.retrieveWorkflow(workflowId).getResult(), 'locator workflow');
-  // The root can finish after posting its successor. Require that root
-  // result and the actual account barrier within the same original window.
-  const deadline = Date.now() + 10_000;
-  const terminal = async () => {
-    await DBOS.retrieveWorkflow(`erasure:${accountId}`).getResult();
-    while (Date.now() < deadline) {
-      const current = await status(accountId);
-      if (current?.state === 'complete') return current;
-      await Bun.sleep(20);
-    }
-  };
-  expect((await within(terminal(), 'erasure workflow'))?.state).toBe('complete');
+  const id = await coordinator(accountId);
+  if (!id) throw new Error('Native erasure dispatch did not commit');
+  await within(DBOS.retrieveWorkflow(id).getResult(), 'erasure workflow');
+  expect((await advance(accountId)).value).toBe(false);
+  expect(await status(accountId)).toMatchObject({
+    state: 'pending',
+    outstanding: { effectsFrontier: false, lateItems: false },
+  });
   expect((await db.admin.query('SELECT 1 FROM public.erasure_test_copy WHERE id=$1', [locator])).rows).toEqual([]);
 }, 180000);
 
 test('the frontier finds non-zero priority pending work and ignores unrelated failed, slow and later workflows', async () => {
   await relayAll();
   const accountId = await account();
-  await acknowledgeAll(accountId);
   const pendingId = `priority-locator:${accountId}`;
   await client.enqueue(
     {
@@ -402,8 +402,11 @@ test('the frontier finds non-zero priority pending work and ignores unrelated fa
       return { value: null, events: [{ type: 'com.rezics.access.account-updated.v1', data: { accountId } }] };
     },
   );
-  expect((await advance(accountId)).value).toBe(true);
-  expect((await status(accountId))?.state).toBe('complete');
+  expect((await advance(accountId)).value).toBe(false);
+  expect(await status(accountId)).toMatchObject({
+    state: 'pending',
+    outstanding: { effectsFrontier: false, lateItems: false },
+  });
   await client.cancelWorkflow(`slow:${accountId}`);
   await client.cancelWorkflow(`later:${accountId}`);
 }, 180000);

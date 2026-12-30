@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { CommandTransaction } from '../../command/command.ts';
 import { cappedDeadlineFor } from '../../request/deadline.ts';
 import { claimAvatarMedia, readAvatarSummaries } from '../../content/access-capabilities.ts';
 import { applyRealmClaimApproval, lockRealmClaimApprovalSource } from '../../community/access-capabilities.ts';
@@ -53,7 +54,7 @@ function declarationOf(value: unknown): AccessWorkDeclaration | null {
 /** Native Access ports. Composition roots bind these; applications never import this module. */
 export function createNativeAccessPorts(
   acknowledgeErasure: (
-    deps: { pool: Pool },
+    deps: { pool: Pool; verify(tx: CommandTransaction): Promise<void> },
     input: { accountId: string; participant: 'access'; outcome: 'erased' },
   ) => Promise<unknown>,
   library: NativeAccessLibraryBindings = {
@@ -183,8 +184,12 @@ export function createNativeAccessPorts(
       },
     },
     nativeErasure: {
-      acknowledgeCompletion(pool, accountId) {
-        return acknowledgeErasure({ pool: asPool(pool) }, { accountId, participant: 'access', outcome: 'erased' });
+      async acknowledgeCompletion(pool, accountId) {
+        const { verifyNativeErasureCompletion } = await import('../erasure-native.ts');
+        return acknowledgeErasure(
+          { pool: asPool(pool), verify: (tx) => verifyNativeErasureCompletion(tx, accountId) },
+          { accountId, participant: 'access', outcome: 'erased' },
+        );
       },
     },
     collectionPolicy: createCollectionPolicyPorts(),

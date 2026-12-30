@@ -162,7 +162,13 @@ test('default registered tombstone effect resumes after process and DBOS loss, r
   bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
   try {
     // Supported SDK removal of exactly this test's work. Native state is untouched.
-    await client.deleteWorkflows([nativeId, effectId], false);
+    expect(await client.getWorkflow(effectId)).toBeUndefined();
+    const coordinator = (
+      await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [`erasure:${progressId}`])
+    ).rows[0];
+    expect(JSON.stringify(coordinator?.inputs)).toContain(progressId);
+    expect(JSON.stringify(coordinator?.inputs)).not.toContain(erased.accountId);
+    await client.deleteWorkflows([nativeId], false);
     expect(await client.getWorkflow(nativeId)).toBeUndefined();
     expect(await progress(erased.accountId)).toEqual(committed);
     // Resume the bounded native inventory independently; the restarted worker
@@ -174,7 +180,7 @@ test('default registered tombstone effect resumes after process and DBOS loss, r
       await advanceNativeErasure(pool, progressId);
     }
     await start();
-    // Redeliver the original committed tombstone through the real registered effect.
+    // Recover an already queued historical full-event delivery through the registered owner.
     await client.enqueue(
       { workflowName: 'effect', workflowID: effectId, workflowIDReusePolicy: 'return-existing', queueName: 'effects' },
       'account_erasure_native',

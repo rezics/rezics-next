@@ -376,7 +376,7 @@ export async function advanceErasureCompletion(deps: { pool: Pool; clock?: () =>
   const outcome = await advanceSettlement(deps, accountId);
   return { ...outcome, value: outcome.value === 'complete' };
 }
-async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accountId: string) {
+export async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accountId: string) {
   const key = { route: accountRoute(accountId), account_id: accountId };
   return runCommand<Settlement>(
     deps.pool,
@@ -416,34 +416,35 @@ async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accou
 export const erasureWorkModule: WorkModule = {
   name: 'account_erasure',
   async register(context) {
-    const { registerNativeErasureWork } = await import('./erasure-native.ts');
+    const { registerNativeErasureWork, openNativeErasureInTransaction } = await import('./erasure-native.ts');
     const { registerLiveCopyRecovery } = await import('./live-copy-work.ts');
-    const { registerErasureTurns } = await import('./erasure-dispatch.ts');
+    const { registerErasureTurns, erasureDispatchAccount } = await import('./erasure-dispatch.ts');
     await registerLiveCopyRecovery(context);
     registerNativeErasureWork(context);
     const turns = registerErasureTurns(context, 'coordinator');
     const advance = DBOS.registerStep(
       // Earlier recorded step results are booleans. A replayed false owes
       // the fast frontier retry until an actual new observation says otherwise.
-      async (accountId: string): Promise<boolean | 'owners'> => {
+      async (progressId: string): Promise<boolean | 'owners'> => {
+        const accountId = await erasureDispatchAccount(context.pool, progressId);
         const { value } = await advanceSettlement({ pool: context.pool }, accountId);
         return value === 'owners' ? value : value === 'complete';
       },
       { name: 'access.erasure.advance', retriesAllowed: true, maxAttempts: 10 },
     );
     DBOS.registerWorkflow(
-      async (accountId: string) => {
+      async (progressId: string) => {
         const bounded = await DBOS.patch('access-erasure-dispatch');
-        if (bounded && !(await turns.claim(accountId))) return;
+        if (bounded && !(await turns.claim(progressId))) return;
         let intervalMs = 1;
         for (;;) {
-          const state = await advance(accountId);
+          const state = await advance(progressId);
           if (state === true) return;
           // Replay an already recorded sleep at the old operation ordinal.
           if (bounded || (await DBOS.patch('access-erasure-continue'))) {
             // New ACKs and changed late resolutions try the same completion
             // directly. Keep a safety check for a later visible pre-cut charge.
-            await turns.post(accountId, state === 'owners' ? 60 : 1);
+            await turns.post(progressId, state === 'owners' ? 60 : 1);
             return;
           }
           await DBOS.sleep(intervalMs);
@@ -452,13 +453,20 @@ export const erasureWorkModule: WorkModule = {
       },
       { name: 'access.erasure' },
     );
-    context.addEffects([
+    if (!context.addNativeEffects) throw new Error('Erasure coordination requires transactional admission');
+    context.addNativeEffects([
       {
         name: 'account_erasure',
+        delivery: 'native',
+        async admit(tx, event) {
+          const { accountId } = event.data as { accountId: string };
+          await turns.admit(tx, await openNativeErasureInTransaction(tx, accountId));
+        },
         types: ['com.rezics.access.account-tombstoned.v1'],
         async run(event) {
           const { accountId } = event.data as { accountId: string };
-          await turns.open(accountId);
+          const { openNativeErasure } = await import('./erasure-native.ts');
+          await turns.open(await openNativeErasure(context.pool, accountId));
         },
       },
     ]);
