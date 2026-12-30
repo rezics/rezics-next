@@ -227,7 +227,20 @@ authorization revocation and admission before reopening.
 ## Adding Main
 
 Main remains closed. Follow the [Main admission prerequisites](../../services/platform/README.md#future-main-admission)
-before deployment. Configure `main-api.env` and `main-worker.env` using the
+before deployment. Qualify Platform first with both `vault-access:1` and `main-authority:1`.
+Verify Account sign-in and directly granted Vault entry with Main offline and again during
+Main schema maintenance. Keep the existing Vault protocol available through rollback.
+
+For isolated Main qualification, share a fresh `MAIN_AUTHORITY_SECRET` only among Platform,
+Main API and Main worker. Use 32 random bytes in unpadded base64url, separate from Vault.
+Set `MAIN_AUTHORITY_ENABLED=true` on Platform and `MAIN_AUTHORITY_URL=http://platform:8080`
+on both Main processes. Verify the private decision and recovery path before admitting any
+work. A build manifest declares protocol support even when the listener is disabled.
+Keep compatible Main readers and writers together. Resolve interrupted deployments before
+rolling back a provider. The planner refuses a pre-authority Main fallback or a Platform
+rollback that strands an installed Main process.
+
+Configure `main-api.env` and `main-worker.env` using the
 [Kernel environment](../../services/kernel/README.md#environment) and
 [worker startup requirements](../../services/kernel/docs/worker.md#launch-and-stop).
 Share Main's kernel database, receipt, route and session keys between the two processes. Keep them
