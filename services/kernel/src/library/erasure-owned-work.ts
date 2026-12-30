@@ -55,6 +55,13 @@ export async function runOwnedGraphSegment(
     stats.pages++;
     stats.removed += result.removed;
     if (kind === 'owner_index_control' && result.blocked) cursor.blockedCollection ??= result.pendingCollection ?? null;
+    if (kind === 'bulk_target' || kind === 'bulk_operation') {
+      // Resume after the last inspected key even when none could be removed.
+      // The final native probes retain every unsettled target and its root.
+      cursor.after = result.bulkAfter ?? null;
+      if (cursor.after === null) cursor.phase++;
+      continue;
+    }
     if (kind === 'native_source_capture') {
       if (result.blocked) cursor.blockedCollection ??= result.pendingCollection ?? null;
       if (result.parent === null) {

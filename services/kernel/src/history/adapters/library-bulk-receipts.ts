@@ -29,6 +29,7 @@ import { minimizeHistoryReceipt } from './receipt.ts';
 import { nativePool } from './handles.ts';
 
 type SourceRow = Readonly<{
+  phase: string;
   sourceDigest: string;
   request: Record<string, unknown>;
   target: Record<string, unknown>;
@@ -54,8 +55,9 @@ type LibraryBulkReceiptEvidence = Readonly<{
 type DispositionBinding = Readonly<{
   source: LibraryBulkReceiptBinding;
   barrier: HistoryBarrier;
-  transactionId: string;
-  locator: Buffer;
+  generation: string;
+  transactionId: string | null;
+  locator: Buffer | null;
 }>;
 
 const dispositions = new WeakMap<LibraryBulkReceiptDisposition, DispositionBinding>();
@@ -128,7 +130,7 @@ function validBinding(binding: LibraryBulkReceiptBinding): boolean {
     Number.isInteger(binding.receipt.partition) &&
     binding.receipt.partition >= 0 &&
     binding.receipt.partition < 4_096 &&
-    binding.receipt.partition !== partitionOf(binding.accountRoute) &&
+    binding.receipt.key === `${binding.operationId}:${binding.ordinal}` &&
     typeof binding.receipt.key === 'string' &&
     binding.receipt.key.length > 0 &&
     binding.receipt.key.length <= 255 &&
@@ -170,11 +172,13 @@ async function sourceRow(
 ): Promise<SourceRow | null> {
   const row = (
     await tx.query<SourceRow>(
-      `SELECT operation.source_digest AS "sourceDigest", operation.request, target.target, target.receipt,
+      `SELECT operation.source_digest AS "sourceDigest", operation.phase, operation.request, target.target, target.receipt,
         target.state, target.evidence
        FROM library.bulk_operation operation
        JOIN library.bulk_target target ON target.route=operation.route
          AND target.operation_id=operation.operation_id AND target.account_id=operation.account_id
+         AND target.source_digest=operation.source_digest AND target.ordinal < operation.target_count
+         AND target.receipt->>'digest'=encode(sha256(convert_to(target.source_digest||':'||target.target::text,'UTF8')),'hex')
        WHERE operation.route=$1 AND operation.operation_id=$2 AND operation.account_id=$3 AND target.ordinal=$4
        FOR ${lock.toUpperCase()} OF operation,target`,
       [binding.accountRoute, binding.operationId, binding.accountId, binding.ordinal],
@@ -207,10 +211,14 @@ function receiptToken(locator: HistoryArtifact['locator']): string {
 async function readReceipt(
   tx: CommandTransaction,
   binding: LibraryBulkReceiptBinding,
-): Promise<{
-  locator: Extract<HistoryArtifact['locator'], { artifactType: 'command-receipt/v1' }>;
-  receipt: CoreReceipt;
-} | null> {
+): Promise<
+  | {
+      locator: Extract<HistoryArtifact['locator'], { artifactType: 'command-receipt/v1' }>;
+      receipt: CoreReceipt;
+    }
+  | 'absent'
+  | null
+> {
   const keys = nativeReceiptKeyCandidates(tx, LIBRARY_BULK_TARGET_COMMAND_KIND, binding.accountId, binding.receipt.key);
   const rows = (
     await tx.query<CoreReceipt>(
@@ -221,6 +229,7 @@ async function readReceipt(
       [binding.receipt.partition, binding.accountId, LIBRARY_BULK_TARGET_COMMAND_KIND, keys],
     )
   ).rows;
+  if (rows.length === 0) return 'absent';
   if (rows.length !== 1) return null;
   const receipt = rows[0]!;
   if (!Buffer.from(receipt.digest).equals(Buffer.from(binding.receipt.digest, 'hex'))) return null;
@@ -350,6 +359,24 @@ async function readiness(
   return pending('library-bulk-receipt-source-acknowledgement-pending');
 }
 
+// A preview cannot dispatch a target command. Require the exact never-admitted
+// source and its terminal account, plus the absence of every retained key version.
+// A failed lookup or a conflicting receipt cannot enter the absence branch.
+async function lockDispositionDomain(tx: CommandTransaction, binding: LibraryBulkReceiptBinding) {
+  const result = await tx.query<{ generation: string }>(
+    `SELECT d.generation::text FROM core.history_family_domain d
+       JOIN core.partition p ON p.partition_no=$1 AND p.write_state='active' AND p.moved_to IS NULL
+       JOIN access.account a ON a.route=$2 AND a.account_id=$3 AND a.state='deleted' AND a.authn_fenced
+     WHERE d.singleton FOR SHARE OF d,p,a`,
+    [binding.receipt.partition, binding.accountRoute, binding.accountId],
+  );
+  return result.rows[0]?.generation;
+}
+
+function unusedPreview(row: SourceRow): boolean {
+  return row.phase === 'preview' && row.state === 'pending' && row.evidence === null;
+}
+
 export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry): LibraryBulkReceiptDispositionPort {
   return {
     async settle(poolHandle, source) {
@@ -370,8 +397,18 @@ export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry
           if (!(await lockHistoryBarrier(tx, barrier))) return noEffect(null);
           const row = await sourceRow(tx, source, 'share');
           if (!row) return noEffect(null);
+          const generation = await lockDispositionDomain(tx, source);
+          if (!generation) return noEffect(null);
           const resolved = await readReceipt(tx, source);
           if (!resolved) return noEffect(null);
+          if (resolved === 'absent') {
+            return noEffect(
+              unusedPreview(row)
+                ? { source: structuredClone(source), barrier, generation, transactionId: null, locator: null }
+                : null,
+            );
+          }
+          if (row.phase === 'preview') return noEffect(null);
           const evidence = resolved.receipt.response;
           if (resolved.receipt.payloadState === 'present' && !evidenceMatches(evidence, resolved.receipt, source))
             return noEffect(null);
@@ -410,6 +447,7 @@ export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry
           return noEffect({
             source: structuredClone(source),
             barrier,
+            generation,
             transactionId: resolved.receipt.transactionId,
             locator: locatorBytes,
           });
@@ -428,7 +466,11 @@ export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry
       if (partitionOf(binding.accountRoute) !== currentCommand(tx).partition) return false;
       if (!(await lockHistoryBarrier(tx, held.barrier))) return false;
       const source = await sourceRow(tx, binding, 'update');
-      if (!source) return false;
+      if (!source || (await lockDispositionDomain(tx, binding)) !== held.generation) return false;
+      // The account fence and unchanged preview prohibit a later target dispatch.
+      // Do not reenter a foreign receipt store while holding the source command.
+      if (held.transactionId === null) return unusedPreview(source);
+      if (source.phase === 'preview') return false;
       if (source.evidence !== null) {
         const raw = source.evidence;
         if (!isRecord(raw)) return false;

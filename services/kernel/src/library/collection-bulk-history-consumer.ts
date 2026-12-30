@@ -7,7 +7,7 @@ import {
 } from '../history/application/index.ts';
 import type { LibraryBulkReceiptBinding, LibraryBulkReceiptDisposition } from '../history/contract/index.ts';
 import { routeOf } from '../route/route.ts';
-import type { BulkAdmission } from './bulk-contract.ts';
+import candidates from './erasure-bulk-candidates.sql';
 import type { LibraryBulkReceiptLocator } from '../history/contract/index.ts';
 
 export type CollectionBulkHistoryDisposition = Readonly<{
@@ -15,23 +15,21 @@ export type CollectionBulkHistoryDisposition = Readonly<{
   disposition: LibraryBulkReceiptDisposition;
 }>;
 
-type SourceTarget = Readonly<{
-  operationId: string;
-  ordinal: string;
-  sourceDigest: string;
-  request: BulkAdmission;
-  target: { kind: 'subject' | 'occurrence'; collectionId?: string };
-  receipt: LibraryBulkReceiptLocator;
-}>;
+const BEGIN = '00000000-0000-0000-0000-000000000000';
 
-function isRemoteTarget(row: SourceTarget, route: number): boolean {
-  const remoteAction =
-    (row.request.action === 'add_to_collection' && row.target.kind === 'subject') ||
-    (row.request.action === 'remove_from_collection' && row.target.kind === 'occurrence');
-  const collectionId =
-    row.target.collectionId ?? ('collectionId' in row.request ? row.request.collectionId : undefined);
-  const collectionRoute = typeof collectionId === 'string' ? routeOf(collectionId) : null;
-  return remoteAction && collectionRoute !== null && collectionRoute !== route;
+export function bulkErasurePosition(route: number, after: string | null) {
+  if (after === null) return { after_operation: BEGIN, after_ordinal: -1n };
+  const [operation, ordinal, extra] = after.split(':');
+  if (
+    !operation ||
+    routeOf(operation) !== route ||
+    !ordinal ||
+    !/^(0|[1-9][0-9]{0,18})$/.test(ordinal) ||
+    BigInt(ordinal) > 9223372036854775807n ||
+    extra !== undefined
+  )
+    throw new TypeError('Invalid Library bulk erasure cursor');
+  return { after_operation: operation, after_ordinal: BigInt(ordinal) };
 }
 
 /** Prepare exact target-home closures before opening the source-home cleanup command. */
@@ -39,33 +37,23 @@ export async function prepareCollectionBulkHistoryDispositions(
   pool: Pool,
   route: number,
   accountId: string,
+  after: string | null,
 ): Promise<readonly CollectionBulkHistoryDisposition[]> {
-  const rows = await withConnection(
-    pool,
-    async (client) =>
-      (
-        await client.query<SourceTarget>(
-          `SELECT target.operation_id AS "operationId",target.ordinal::text AS ordinal,
-          operation.source_digest AS "sourceDigest",operation.request,target.target,target.receipt
-         FROM library.bulk_operation operation
-         JOIN library.bulk_target target ON target.route=operation.route
-           AND target.operation_id=operation.operation_id AND target.account_id=operation.account_id
-         WHERE operation.route=$1 AND operation.account_id=$2
-         ORDER BY target.operation_id,target.ordinal LIMIT 100`,
-          [route, accountId],
-        )
-      ).rows,
+  const rows = await withConnection(pool, (client) =>
+    candidates.run(client, { route, account_id: accountId, ...bulkErasurePosition(route, after) }),
   );
   const settled: CollectionBulkHistoryDisposition[] = [];
   for (const row of rows) {
-    if (!isRemoteTarget(row, route) || row.receipt.principalId !== accountId) continue;
+    const destination = row.collectionId ? routeOf(row.collectionId) : null;
+    const receipt = row.receipt as LibraryBulkReceiptLocator;
+    if (destination === null || destination === route || receipt.principalId !== accountId) continue;
     const binding: LibraryBulkReceiptBinding = {
       accountRoute: route,
       accountId,
       operationId: row.operationId,
       sourceDigest: row.sourceDigest,
       ordinal: row.ordinal,
-      receipt: row.receipt,
+      receipt,
     };
     const disposition = await settleLibraryBulkReceiptDisposition(pool, binding);
     if (disposition) settled.push({ binding, disposition });

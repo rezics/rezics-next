@@ -100,6 +100,23 @@ only on primitive exhaustion. An existing immutable participant ACK is returned 
 reopening it. Pending workflows return pending evidence rather than wait on another participant's ACK. DBOS
 success is not erasure success.
 
+## Bulk targets and owner manifests
+
+A blocked receipt in the first 100 targets must not hide later operations. The
+[raw target window](erasure-owned-bulk-target.sql) advances by the last inspected
+`(operation_id, ordinal)`, including pages with no deletions. The [header pass](erasure-owned-bulk-operation.sql)
+visits each owner operation once and keeps every header with a remaining child.
+A remote Collection target requires its exact [History disposition](collection-bulk-history-consumer.ts).
+The target writer holds the initiating account even on an early conflict or refusal that creates a receipt.
+A missing binding, source mismatch or unresolved disposition leaves the manifest and its owner probe outstanding.
+
+A command reads up to 100 indexed raw keys before filtering. It prepares at most 100 bounded receipt
+locators outside the source checkout and revalidates them with the locked manifest. Each receipt is
+at most 2 KiB and the continuation contains only a UUID and an ordinal. A pass costs one visit per
+target and per operation plus the exact History lookups. Retrying unresolved work requires another
+pass over the remaining rows. The [held-window case](../../test/library/collection-bulk-erasure-custody.test.ts)
+keeps 100 unresolved targets while a later operation and its header retire.
+
 ## Applied stores and exact producer gaps
 
 Inventory checked against `db/library/schema.sql`, its migrations, the module README and native writers:

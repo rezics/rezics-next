@@ -20,11 +20,11 @@ function curatorReference(accountId: string) {
 /** Hold both copied account roles against erasure and History's local late fence. */
 export async function guardCollectionBulkTargetHistory(
   tx: CommandTransaction,
-  curatorAccountId: string,
+  curatorAccountId: string | null,
   sourceAccountId: string,
 ) {
-  const curator = curatorReference(curatorAccountId);
-  for (const accountId of [...new Set([curatorAccountId, sourceAccountId])].sort()) {
+  const curator = curatorAccountId === null ? [] : [curatorReference(curatorAccountId)];
+  for (const accountId of [...new Set([curatorAccountId ?? sourceAccountId, sourceAccountId])].sort()) {
     try {
       await shareAccount(tx, accountId);
     } catch (error) {
@@ -34,7 +34,7 @@ export async function guardCollectionBulkTargetHistory(
   }
   const identity = commandHistoryIdentityAccounts(tx);
   if (identity.length === 0) throw new TypeError('Missing verified Collection bulk command identity');
-  const accounts = unionHistoryScope('command-receipt/v1', identity, [curator]).accounts;
+  const accounts = unionHistoryScope('command-receipt/v1', identity, curator).accounts;
   await guardHistoryAccounts(tx, currentCommand(tx).partition, accounts);
 }
 

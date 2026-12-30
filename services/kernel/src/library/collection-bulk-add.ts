@@ -377,6 +377,7 @@ export async function executeCollectionAddTarget(
             : state.expectation;
         const targetEffect = async (): Promise<CollectionBulkAddEffect> => {
           if (!subjectResult.matches) {
+            await guardCollectionBulkTargetHistory(tx, null, accountId);
             await declareCollectionBulkTargetHistory(tx, null, false);
             return {
               state: subjectResult.reason === 'target_denied' ? 'denied' : 'conflict',
@@ -390,6 +391,7 @@ export async function executeCollectionAddTarget(
               ? await checkEntryExpectation(tx, accountId, target.subjectId, target.expected)
               : state.expectation;
           if (!expectation.matches) {
+            await guardCollectionBulkTargetHistory(tx, null, accountId);
             await declareCollectionBulkTargetHistory(tx, null, false);
             return { state: 'conflict', reason: expectation.reason, resultingMemberId: null, events: [] };
           }
@@ -452,7 +454,10 @@ export async function executeCollectionAddTarget(
           operation.phase !== 'completed' &&
           Date.parse(authoritativeTimeValue(context.time)) < Date.parse(operation.expiresAt) &&
           (storedTarget.rows[0]?.state === 'pending' || storedTarget.rows[0]?.state === 'reconciling');
-        if (!targetWillRun) await declareCollectionBulkTargetHistory(tx, null, false);
+        if (!targetWillRun) {
+          await guardCollectionBulkTargetHistory(tx, null, accountId);
+          await declareCollectionBulkTargetHistory(tx, null, false);
+        }
         const applied = await applyCollectionBulkTarget(
           tx,
           {
