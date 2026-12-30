@@ -24,7 +24,7 @@ const entry = (id: string): OwnMediaInventoryEntry => ({
   container: null,
   actions: {
     read: { operationId: 'media.authorize_download', variants: ['original'], recheckAtUse: true },
-    remove: { operationId: 'media.erase' },
+    remove: { operationId: 'media.delete' },
     resume: null,
     retry: null,
   },

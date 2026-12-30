@@ -235,7 +235,7 @@ export function createBangumiLabelReview(
             review: BangumiRow['review'];
             labels: BangumiLabelState;
           }>(
-            `SELECT u.cancelled,r.review,r.labels FROM library.bangumi_upload u
+            `SELECT u.cancelled,r.review,r.labels FROM library.working_bangumi u
              JOIN library.bangumi_upload_row r USING(route,account_id,upload_id)
              WHERE u.route=$1 AND u.account_id=$2 AND u.upload_id=$3 AND u.expires_at>clock_timestamp()
                AND r.ordinal=$4 FOR UPDATE OF u`,
@@ -385,7 +385,7 @@ export function createBangumiLabelReview(
       // A cancelled/deleted/refreshed source never regains evidence from an in-flight acknowledgement.
       await host.change(actor, 'labels.ack', randomUUID(), { id, ordinal, token, result }, async (tx, a) => {
         const h = await tx.query(
-          `SELECT upload_id FROM library.bangumi_upload
+          `SELECT upload_id FROM library.working_bangumi
           WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND NOT cancelled FOR UPDATE`,
           args(a, id, ordinal).slice(0, 3),
         );

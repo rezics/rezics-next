@@ -1,3 +1,4 @@
+import { registerTrash } from '../../command/trash.ts';
 import { createHmac } from 'node:crypto';
 import { fileLimit, readTable, validTableName, type ResearchTable } from '@rezics/definitions/research-table';
 import {
@@ -114,12 +115,13 @@ export async function changeResearchTable(
       await tx.query(insert.sql, nativeQueryValues(insert, { ...values, name: change.name, ...content! }));
     } else {
       const expected = change.expectedVersionId;
+      if (change.kind === 'delete') await registerTrash(tx, { route, ownerId: owner, kind: 'knowledge_table', id });
       const result =
         change.kind === 'rename'
           ? await tx.query(rename.sql, nativeQueryValues(rename, { ...values, expected, name: change.name }))
           : change.kind === 'revise'
             ? await tx.query(revise.sql, nativeQueryValues(revise, { ...values, expected, ...content! }))
-            : await tx.query(remove.sql, nativeQueryValues(remove, { ...address, expected }));
+            : await tx.query(remove.sql, nativeQueryValues(remove, { ...values, expected }));
       if (result.rowCount !== 1) throw new RevisionPreconditionError();
     }
     return {

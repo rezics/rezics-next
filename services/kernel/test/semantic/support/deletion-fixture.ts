@@ -8,7 +8,6 @@ import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { createPool } from '../../../src/database/pool.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import * as semantic from '../../../src/semantic/index.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { contextRelationRepair, linkProjection } from '../../../src/semantic/links.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
@@ -61,6 +60,8 @@ export async function createDeletionFixture(database?: Pick<GrowthDatabase, 'poo
     'statement:delete',
     'statement:restore',
     'account:read',
+    'account:update',
+    'trash:recover',
     'account:delete',
     'access:grant',
     'context:delete',
@@ -172,30 +173,6 @@ export async function createDeletionFixture(database?: Pick<GrowthDatabase, 'poo
     }
     throw new Error('Link projection did not drain');
   }
-  // Required native retention adapter, not an HTTP purge permission or a simulated worker.
-  // The import above exists on the base. Route outcomes fail before this unimplemented adapter is reached.
-  type RetentionPage = { examined: number; purged: number; checkpoint: string | null; done: boolean };
-  function retention() {
-    const factory = Reflect.get(semantic, 'semanticRetention');
-    expect(typeof factory, 'Semantic must expose its native durable retention adapter').toBe('function');
-    return (
-      factory as (
-        pool: ReturnType<typeof createPool>,
-        options: { clock: () => Date },
-      ) => {
-        step(input: { partition: number; limit: number; key: string }): Promise<RetentionPage>;
-      }
-    )(pool, { clock });
-  }
-  async function drain(subject: string) {
-    const job = retention();
-    for (let page = 0; page < 100; page++) {
-      const result = await job.step({ partition: partitionOf(routeOf(subject)!), limit: 2, key: randomUUID() });
-      expect(result.examined).toBeLessThanOrEqual(2);
-      if (result.done) return;
-    }
-    throw new Error('Retention did not exhaust this small fixture');
-  }
   async function absentPayload(payload: string) {
     // Evidence reads only; no SQL fixture writes or invented purge progress.
     const tables = (await admin.query("SELECT tablename FROM pg_tables WHERE schemaname='semantic'")).rows;
@@ -220,7 +197,7 @@ export async function createDeletionFixture(database?: Pick<GrowthDatabase, 'poo
       await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'owner', action);
     for (const action of ['context:accept', 'context:adopt'])
       await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
-    for (const action of ['moderation:takedown', 'semantic:purge', 'semantic:hold'])
+    for (const action of ['moderation:takedown', 'trash:recover'])
       await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'platform', action);
   }
   async function close() {
@@ -250,8 +227,6 @@ export async function createDeletionFixture(database?: Pick<GrowthDatabase, 'poo
     current,
     revisions,
     caughtUp,
-    retention,
-    drain,
     absentPayload,
     setup,
     close,

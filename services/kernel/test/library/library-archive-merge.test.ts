@@ -39,7 +39,7 @@ const key = () => randomUUID();
 let f: NativeProfileFixture;
 let source: Identity, main: Identity, createOwner: Identity, staleRevision: Identity, staleIncarnation: Identity;
 let unknownStateOwner: Identity, cancelledOwner: Identity, deletedOwner: Identity;
-let staleFactOwner: Identity, missingFactOwner: Identity, pruneOwner: Identity;
+let staleFactOwner: Identity, missingFactOwner: Identity, archiveOwner: Identity;
 let duplicateOwner: Identity, correctionOwner: Identity, capOwner: Identity, identityOwner: Identity;
 let subjects: [string, string];
 let artifact: Archive;
@@ -130,7 +130,7 @@ beforeAll(async () => {
   deletedOwner = await f.identity(mergeScopes);
   staleFactOwner = await f.identity(mergeScopes);
   missingFactOwner = await f.identity(mergeScopes);
-  pruneOwner = await f.identity(mergeScopes);
+  archiveOwner = await f.identity(mergeScopes);
   duplicateOwner = await f.identity(mergeScopes);
   correctionOwner = await f.identity(mergeScopes);
   capOwner = await f.identity(mergeScopes);
@@ -960,7 +960,7 @@ test('the actual installed archive is privately reviewed, explicitly merged and 
      WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
     [routeOf(main.actor.accountId), main.actor.accountId, id],
   );
-  expect((await json(await send(main, 'POST', `${mergePath}/${id}/prune`))).complete).toBe(true);
+  expect((await json(await send(main, 'POST', `${mergePath}/${id}/trash`))).trashed).toBe(true);
   expect((await personal.readPersonalEntry(main.actor, subjects[0])).note).toBe('Recovered owner note');
   expect((await sessions.readSessionJournal(main.actor, targetSessionId)).startDate).toEqual({ year: 2004, month: 2 });
   expect(
@@ -1292,7 +1292,7 @@ test('missing personal targets stay inert and concurrent annotation or journal r
   ).toMatchObject([{ status: 'stale' }, { status: 'stale' }]);
 });
 
-test('annotation application rejects a recreated Entry and expiry cleanup removes retained personal evidence', async () => {
+test('annotation application rejects a recreated Entry and Trash retains expired personal evidence', async () => {
   const owner = await f.identity(mergeScopes);
   const original = (await f.commands.putEntry(owner.actor, subjects[0], { state: 'planned' }, entryKey())).value.entry;
   const { id } = await makeUpload(owner);
@@ -1318,12 +1318,12 @@ test('annotation application rejects a recreated Entry and expiry cleanup remove
     (await json(await send(owner, 'POST', `${mergePath}/${id}/apply`, selected([annotation.ordinal])))).applied,
   ).toMatchObject([{ status: 'stale' }]);
 
-  const expiring = await makeUpload(pruneOwner);
-  const expiredObservation = (await previewAll(pruneOwner, expiring.id)).records.find(
+  const expiring = await makeUpload(archiveOwner);
+  const expiredObservation = (await previewAll(archiveOwner, expiring.id)).records.find(
     (row: any) => row.section === 'provenance' && row.evidence.observation.recordId === 'source-visible-row',
   )!;
   await json(
-    await send(pruneOwner, 'PATCH', `${mergePath}/${expiring.id}/review`, {
+    await send(archiveOwner, 'PATCH', `${mergePath}/${expiring.id}/review`, {
       items: [
         {
           ordinal: expiredObservation.ordinal,
@@ -1340,22 +1340,28 @@ test('annotation application rejects a recreated Entry and expiry cleanup remove
   await f.pool.query(
     `UPDATE library.library_archive_merge_upload SET expires_at=clock_timestamp()-interval '1 second'
      WHERE route=$1 AND account_id=$2 AND upload_id=$3`,
-    [routeOf(pruneOwner.actor.accountId), pruneOwner.actor.accountId, expiring.id],
+    [routeOf(archiveOwner.actor.accountId), archiveOwner.actor.accountId, expiring.id],
   );
   expect(
-    (await send(pruneOwner, 'POST', `${mergePath}/${expiring.id}/apply`, selected([expiredObservation.ordinal])))
+    (await send(archiveOwner, 'POST', `${mergePath}/${expiring.id}/apply`, selected([expiredObservation.ordinal])))
       .status,
   ).toBe(404);
   expect(
     await createEntryPersonalCommands({ pool: f.pool, access: f.access }).readSourceObservation(
-      pruneOwner.actor,
+      archiveOwner.actor,
       subjects[0],
       'archive-fixture',
       'source-visible-row',
     ),
   ).toBeNull();
-  const pruned = await json(await send(pruneOwner, 'POST', `${mergePath}/${expiring.id}/prune`));
-  expect(pruned).toMatchObject({ removed: artifact.records.length, complete: true });
+  const withdrawn = await json(await send(archiveOwner, 'POST', `${mergePath}/${expiring.id}/trash`));
+  expect(withdrawn).toEqual({ uploadId: expiring.id, trashed: true });
+  expect((await send(archiveOwner, 'GET', `${mergePath}/${expiring.id}`)).status).toBe(404);
+  const retained = await f.pool.query(
+    'SELECT count(*)::integer AS n FROM library.library_archive_merge_item WHERE route=$1 AND account_id=$2 AND upload_id=$3',
+    [routeOf(archiveOwner.actor.accountId), archiveOwner.actor.accountId, expiring.id],
+  );
+  expect(retained.rows[0].n).toBe(artifact.records.length);
 });
 
 test('cancellation stops pending effects and terminal erasure removes retained archive data', async () => {
@@ -1446,7 +1452,7 @@ test('cancellation stops pending effects and terminal erasure removes retained a
     ],
     ['POST', `${mergePath}/${deletedId}/apply`, selected([0])],
     ['DELETE', `${mergePath}/${deletedId}`],
-    ['POST', `${mergePath}/${deletedId}/prune`],
+    ['POST', `${mergePath}/${deletedId}/trash`],
     ['POST', mergePath, artifact],
   ];
   for (const [method, path, body] of methods)
@@ -1899,13 +1905,13 @@ test('unsupported archived observation tokens stay private evidence with a field
       };
     return row;
   });
-  const { id } = await makeUpload(pruneOwner, framed(records));
-  const provenance = (await previewAll(pruneOwner, id)).records.filter((item: any) => item.section === 'provenance');
+  const { id } = await makeUpload(archiveOwner, framed(records));
+  const provenance = (await previewAll(archiveOwner, id)).records.filter((item: any) => item.section === 'provenance');
   const selected = provenance.filter((item: any) =>
     ['source-visible-row', 'unknown-and-partial-row', 'cleared-row'].includes(item.evidence.observation.recordId),
   );
   await json(
-    await send(pruneOwner, 'PATCH', `${mergePath}/${id}/review`, {
+    await send(archiveOwner, 'PATCH', `${mergePath}/${id}/review`, {
       items: selected.map((row: any) => ({
         ordinal: row.ordinal,
         kind: 'observation',
@@ -1917,7 +1923,7 @@ test('unsupported archived observation tokens stay private evidence with a field
       })),
     }),
   );
-  const reviewed = (await previewAll(pruneOwner, id)).records.filter((item: any) =>
+  const reviewed = (await previewAll(archiveOwner, id)).records.filter((item: any) =>
     selected.some((row: any) => row.ordinal === item.ordinal),
   );
   expect(

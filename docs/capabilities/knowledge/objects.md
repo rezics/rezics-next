@@ -85,7 +85,8 @@ link. A link can become visible again when the owner regains access. No memo app
 in notebook collaboration, in Search or in a notebook backup.
 
 Trash hides the body and history immediately. The owner can find the dated excerpt in Trash and restore it
-within 30 days. [Deletion](../accounts/deletion.md) governs physical removal and account erasure.
+for up to 30 days. A clear or expiry closes that window and preserves every private revision.
+[Deletion](../accounts/deletion.md) governs account erasure separately.
 The [native contract](../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
 covers concurrent saves, current disclosure and page limits.
 

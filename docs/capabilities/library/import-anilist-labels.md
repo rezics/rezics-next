@@ -70,10 +70,9 @@ cannot authorize a new operand. Parent deletion/restoration/recreation requires 
 
 All methods require current owner standing, Library read/update scopes, personal Library exposure and current Subject
 access. Responses are private, no-store. Cancel/remove uses the installed producer's `:cancel` method. Cancellation
-stops new admission; admitted native commands can finish. Removal deletes source review/work but leaves committed
-personal labels and assignments. All new evidence lives in the existing account-leading store and is covered by its
-100-key terminal-erasure owner. The installed producer has five-upload retention and explicit removal, with no timed
-expiry contract; this extension adds no new allowance or timer.
+stops new admission. Admitted commands may finish. Moving an upload to Trash hides the preserved review
+and source work. Committed personal labels and assignments stay in place. Terminal account erasure drains
+the account-leading store in 100-key pages. The producer allows five active uploads and has no timed expiry.
 
 Decision: Web keeps label confirmation separate from state/score confirmation on the existing retained page.
 Owners explicitly select positive evidence and either propose a name or select an identity from one 20-label search

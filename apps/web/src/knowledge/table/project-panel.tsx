@@ -433,7 +433,7 @@ export function ProjectPanel({
               <p>{dirty ? copy.lose : words.changed}</p>
             ) : action.kind === 'remove' ? (
               <p>
-                {words[target]} · {words.confirm}
+                {words[target]} · {target === 'account' ? words.accountTrash : words.confirm}
               </p>
             ) : (
               action.kind !== 'rename' && (

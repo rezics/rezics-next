@@ -13,7 +13,8 @@ WITH input AS NOT MATERIALIZED (
   SELECT current.*, input.time, input.restore, input.operation_transaction_id FROM current, input
   WHERE current.revision = input.revision
     AND ((NOT input.restore AND current.deleted_at IS NULL)
-      OR (input.restore AND current.deleted_at <= input.time AND input.time < current.purge_after))
+      OR (input.restore AND current.deleted_at <= input.time AND core.consume_trash(current.route, current.account_id,
+          'library_label', current.label_id::text, current.transaction_id, input.time)))
 ), changed AS (
   UPDATE library.personal_label AS label
   SET revision = label.revision + 1, updated_at = eligible.time, transaction_id = eligible.operation_transaction_id,

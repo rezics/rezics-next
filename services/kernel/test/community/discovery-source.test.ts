@@ -146,14 +146,14 @@ test('a terminal source CAS excludes late application, retries retain their own 
   const identity = principalCommandIdentity(actor);
   const key = randomUUID();
   const point = {
-    action: 'post:erase',
+    action: 'post:delete',
     kind: 'post',
     id: target.postId,
     reason: 'Deleted by author',
     softDelete: true,
   };
   const receipt = {
-    kind: 'content.post:erase',
+    kind: 'content.post:delete',
     key,
     digest: createHash('sha256')
       .update(canonicalize([identity, point])!)
@@ -168,7 +168,7 @@ test('a terminal source CAS excludes late application, retries retain their own 
   const authorization = await accessCommandAuthorization(
     deps.access,
     actor,
-    'post:erase',
+    'post:delete',
     { route: original.sourceRoute, id: target.postId },
     { pool: deps.pool, deadline: Date.now() + 30_000 },
     () => new Error('Denied'),

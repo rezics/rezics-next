@@ -18,14 +18,14 @@ account:verify_agent board:create board:pin_advice board:read classification_bal
 classification_ballot:read_own classification_ballot:set collection:create collection:delete collection:read
 collection:update commerce_sale:list context:accept context:adopt context:create context:delete context:read
 context:restore copy:create copy:delete copy:list copy:read copy:update definitions:activate definitions:publish
-definitions:read document:erase edition:read edition:sell edition:unpublish entitlement:list entitlement:read
+definitions:read edition:read edition:sell edition:unpublish entitlement:list entitlement:read
 exposure:close exposure:manage_read exposure:open exposure:read feed_item:list follow:create follow:delete
 follow:list follow:read library_archive:read library_entry:delete library_entry:list library_entry:read
-library_entry:update library_pin:list library_pin:update media:complete media:create media:erase
+library_entry:update library_pin:list library_pin:update media:complete media:create media:delete
 media:import_from_url media:read media:read_reservation moderation:hide moderation:read_reports
 moderation:takedown offer:create offer:list offer:manage offer:read openapi:read order:create order:read
 order:reconcile organization:create payout_statement:list payout_statement:mark_paid payout_statement:read
-post:create post:erase post:read post:revise presentation:activate presentation:publish presentation:read
+post:create post:delete post:read post:revise presentation:activate presentation:publish presentation:read
 progress_session:create progress_session:list progress_session:read progress_session:update published_log:create
 published_log:delete published_log:read rating:vote reaction:set realm:approve_claim realm:ban realm:create
 realm:join realm:manage realm:participate realm:publish realm:read realm:restore recent_search:read

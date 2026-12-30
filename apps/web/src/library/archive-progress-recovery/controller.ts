@@ -24,7 +24,6 @@ export type Snapshot<Choices = unknown> = {
   pendingApply: boolean;
   cancelled: boolean;
   removing: boolean;
-  removed: number;
   notice:
     | 'ready'
     | 'uncertain'
@@ -65,7 +64,6 @@ const empty = <Choices>(): Snapshot<Choices> => ({
   pendingApply: false,
   cancelled: false,
   removing: false,
-  removed: 0,
   notice: 'ready',
   refusal: null,
   originalName: null,
@@ -441,8 +439,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     if (!this.#idle() || !this.#state.upload) return;
     const id = this.#state.upload.uploadId;
     await this.#work(async () => {
-      // The first acknowledged page can already have deleted private evidence.
-      // Retire the reusable bytes before sending and allow only same-upload removal on interruption.
+      // Drop the device copy before sending. A lost response can only retry this same upload.
       this.#original = null;
       this.#state.removing = true;
       Object.assign(this.#state, {
@@ -459,20 +456,9 @@ export class ProgressRecoveryJourney<Choices = unknown> {
         result: null,
       });
       this.#emit();
-      let complete = false;
-      while (this.#live() && !complete) {
-        const reply = await this.port.remove(id);
-        // A lost final DELETE response may leave only the already-removed root.
-        if (reply.kind === 'refused' && reply.status === 404) complete = true;
-        else {
-          const value = this.#accept(reply);
-          if (!value) break;
-          this.#state.removed += value.removed;
-          complete = value.complete;
-        }
-        this.#emit();
-      }
-      if (this.#live() && complete) {
+      const reply = await this.port.remove(id);
+      const absent = reply.kind === 'refused' && reply.status === 404;
+      if (this.#live() && (absent || this.#accept(reply))) {
         this.#state = { ...empty<Choices>(), notice: 'removed' };
       }
     });

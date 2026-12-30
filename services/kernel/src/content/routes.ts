@@ -1701,7 +1701,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           operationId: 'post.restore',
           'x-resource-types': ['content.post'],
           'x-exposure': 'public',
-          'x-action': 'post:erase',
+          'x-action': 'post:delete',
           'x-replay-authorization': 'self-account-read',
           'x-rate-limit': writeRate(),
           security: writeSecurity,
@@ -1733,10 +1733,10 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         headers: commandHeaders(),
         response: { 204: withHeaders(t.Void(), sessionHeader()), ...writeFailures() },
         detail: {
-          operationId: 'post.erase',
+          operationId: 'post.delete',
           'x-resource-types': ['content.post'],
           'x-exposure': 'public',
-          'x-action': 'post:erase',
+          'x-action': 'post:delete',
           'x-replay-authorization': 'self-account-read',
           'x-rate-limit': writeRate(),
           security: writeSecurity,
@@ -1749,7 +1749,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         try {
           const result = await admission.run('normal', job, () =>
             softDeletePost(
-              { ...dependencies, access: postEraseReceiptAccess(dependencies.access, true) },
+              { ...dependencies, access: postEraseReceiptAccess(dependencies.access) },
               actor,
               { postId: id, reason: 'Author deletion' },
               context,

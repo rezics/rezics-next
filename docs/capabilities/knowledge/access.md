@@ -283,7 +283,7 @@ document content. Restore never republishes; publication selection remains expli
 `expectedStructureRevisionId` and exact decimal `expectedGeneration`. Both use native receipts. Notebook structure
 locking orders moves, insertions and lifecycle changes; current ownership, retained data and ancestor eligibility
 are checked before receipt replay. The owner-only document `/lifecycle` address returns IDs, structure/generation, state and restore deadline, never
-bytes or titles. Restore requires trash within 30 days and no purge start. Legal holds do not extend that deadline.
+bytes or titles. Restore requires an open account Trash item and no terminal purge. The 30-day window closes early on clear. Legal holds preserve evidence independently.
 Transitions advance generation and clear publication. Identity and private revisions survive; republication is
 explicit and creates a fresh publication.
 
@@ -301,7 +301,7 @@ writers. Moves cannot bypass trash; historical pages advance over hidden candida
 The restore frontier persists its child keyset cursor and discovered primary placements, so a restarted worker resumes
 without rediscovering the tree. Existing notebook locks and current eligibility fence subtree edits, insertion and
 moves while the root is hidden; unrelated branches remain writable. Independently trashed nested roots remain hidden.
-Purge/expiry must share those fences, preserve holds and use the erasure disposition below.
+Each restore page checks the open Trash window. Expiry or clearing a root keeps its subtree concealed and preserves every source and hold. Only terminal account erasure uses the disposition below.
 
 For account erasure, private drafts and never-published revisions are erased. Eligible published contributions may
 remain under the existing de-identified public-contribution policy. The retained publication must be independent of

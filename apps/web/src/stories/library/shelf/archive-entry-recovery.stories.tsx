@@ -368,7 +368,7 @@ function EntryStory({ stage }: { stage: EntryStage }) {
       },
       results: async () => ({ kind: 'ok', value: { uploadId, state: 'ready', results: [], next: null } }),
       cancel: async () => ({ kind: 'ok', value: { ...status, state: 'cancelled' } }),
-      prune: async () => ({ kind: 'ok', value: { uploadId, removed: 4, complete: true } }),
+      trash: async () => ({ kind: 'ok', value: { uploadId, trashed: true } }),
       entry: async (id) =>
         id === subjectId || (stage === 'entry' && id === reviewBooks[1]!.id)
           ? {

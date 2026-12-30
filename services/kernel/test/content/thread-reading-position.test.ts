@@ -52,6 +52,32 @@ test('discussion position is private, revisitable, idempotent and redacted after
   }
 }, 120_000);
 
+test('removing a position retains it and refuses to replace another saved position', async () => {
+  const fixture = await replyNoticeFixture();
+  try {
+    const reader = fixture.accounts.recipient;
+    const thread = await fixture.thread();
+    const reply = await fixture.post(thread.id);
+    const path = `/v1/threads/${thread.id}/reading-position`;
+    const save = (postId: string | null) => fixture.call(reader, 'PUT', path, { postId });
+    const trash = `/v1/accounts/${reader}/trash`;
+    expect((await save(reply.id)).status).toBe(204);
+    expect((await save(null)).status).toBe(204);
+    const [item] = (await fixture.call(reader, 'GET', trash)).value.items;
+    expect(item.kind).toBe('thread_position');
+    const restore = () => fixture.call(reader, 'POST', trash + '/' + item.ticket + '/restore');
+    expect((await save(thread.firstPost.id)).status).toBe(204);
+    expect((await restore()).status).toBe(409);
+    expect((await fixture.call(reader, 'GET', path)).value.postId).toBe(thread.firstPost.id);
+    expect((await save(null)).status).toBe(204);
+    expect((await restore()).status).toBe(200);
+    expect((await fixture.call(reader, 'GET', path)).value.postId).toBe(reply.id);
+    expect((await restore()).status).toBe(404);
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
 test('account cleanup deletes bounded pages of discussion positions without touching another reader', async () => {
   const fixture = await replyNoticeFixture();
   try {

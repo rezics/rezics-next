@@ -409,7 +409,7 @@ test('Imported document append and read stays within its bound as P grows', asyn
 
 async function erasureFixture(route: number, text: string, upperCreatedAt?: string) {
   const threadId = newId(route);
-  const { actor, access } = await createActor(route, ['post:erase', 'account:read']);
+  const { actor, access } = await createActor(route, ['post:delete', 'account:read']);
   const boardId = await globalPolicyId(db.admin);
   const body = Buffer.from(text);
   const bodyHash = createHash('sha256').update(body).digest();
@@ -464,7 +464,7 @@ async function erasureFixture(route: number, text: string, upperCreatedAt?: stri
       ],
     };
   });
-  await addGrant(route, first.postId, actor.accountId, 'post:erase');
+  await addGrant(route, first.postId, actor.accountId, 'post:delete');
   await addGrant(route, actor.accountId, actor.accountId, 'account:read');
   const deps: AuthorErasureDependencies = {
     pool: db.pool,
@@ -497,7 +497,7 @@ test('Author erasure request stays within its bound as p grows', async () => {
   const auth: AccessPopulation = {
     homeRoute: route,
     actorId: actor.accountId,
-    actions: ['post:erase'],
+    actions: ['post:delete'],
     roles: ['content.post.owner', 'content.media.owner', 'platform.governance'],
     receiptKind: 'content.author-erasure',
     name: 'growth-author-erasure',
@@ -601,7 +601,7 @@ test('Author erasure binding and status stays within its bound as P grows', asyn
   const auth: AccessPopulation = {
     homeRoute: route,
     actorId: actor.accountId,
-    actions: ['post:erase', 'account:read'],
+    actions: ['post:delete', 'account:read'],
     roles: ['content.post.owner', 'content.media.owner', 'platform.governance'],
     name: 'growth-operation-status',
   };
@@ -670,7 +670,7 @@ const mediaActions = [
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
 ] as const;
 const mediaRouteKey = new Uint8Array(32).fill(7);
 

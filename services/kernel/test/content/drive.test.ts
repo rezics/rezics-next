@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { DRIVE_ACTIONS, DRIVE_CHUNK_BYTES, type DriveResponse } from '@rezics/operations/drive';
+import { maintainDrive } from '../../src/content/files/cleanup.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { grantAccountActions } from './support/native-board-host.ts';
 import { nativeOperator } from './support/native-system.ts';
@@ -112,7 +113,13 @@ test('Drive reserves once, pins release review and moves a complete game only af
     const received = await drive('get', { id: version.fileId }, 200, true);
     await drive('append', source, 200, true);
     await drive('trash', { id: received.id, revision: received.revision }, 200, true);
-    expect(await game(true)).toMatchObject({ files: 0, resources: 1, usedBytes: 0, reservedBytes: bytes });
+    expect(await game(true)).toMatchObject({
+      files: 0,
+      resources: 1,
+      usedBytes: 0,
+      physicalBytes: bytes,
+      reservedBytes: 0,
+    });
     await drive('append', { ...source, index: 1 }, 404, true);
     const { items } = await drive('list', { parentId: root.id, trash: true }, 200, true);
     await drive('restore', { id: received.id, revision: items[0].revision }, 200, true);
@@ -124,6 +131,34 @@ test('Drive reserves once, pins release review and moves a complete game only af
     const bySize = await drive('list', { sort: 'size', direction: 'desc' }, 200, true);
     expect(bySize.items[0].id).toBe(copied.fileId);
     expect((await drive('list', { sort: 'name', direction: 'asc' }, 200, true)).items[0].id).toBe(root.id);
+    const recovered = await drive('get', { id: received.id }, 200, true);
+    const replacement = await drive(
+      'begin',
+      { ...spec, bytes: b.length, sha256: digest(b), replace: { id: received.id, revision: recovered.revision } },
+      200,
+      true,
+    );
+    await drive('append', { ...part(0, b), id: replacement.id }, 200, true);
+    await drive('complete', { id: replacement.id }, 200, true);
+    const prior = await drive('share', { versionId: id, recipientId: owner }, 200, true);
+    await drive('removeVersion', { versionId: id }, 200, true);
+    await drive('read', { versionId: id, index: 1 }, 404, true);
+    expect(await game(true)).toMatchObject({ usedBytes: b.length, physicalBytes: bytes + b.length, reservedBytes: 0 });
+    await maintainDrive(
+      { pool: system.database.pool, clock: () => new Date(Date.now() + 31 * 86400000) },
+      { first_home: 0, last_home: 1 },
+    );
+    const base = '/v1/accounts/' + recipient + '/trash';
+    const trash = await native.call('GET', base, undefined, { other: true });
+    expect(trash.status).toBe(200);
+    const ticket = trash.value.items.find((row: { kind: string }) => row.kind === 'drive_version').ticket;
+    const preview = await native.call('GET', base + '/' + ticket, undefined, { other: true });
+    expect(preview.status).toBe(200);
+    expect(preview.value).toMatchObject({ title: spec.name, text: sha256 });
+    expect((await native.call('POST', base + '/' + ticket + '/restore', undefined, { other: true })).status).toBe(200);
+    expect((await drive('get', { id: received.id }, 200, true)).version.id).toBe(replacement.id);
+    expect(await drive('read', { versionId: id, index: 1 }, 200, true)).toMatchObject({ sha256: digest(b) });
+    await drive('resolve', { id: prior.id }, 404);
     expect((await drive('changes', { since: '0' }, 200, true)).items).toContainEqual(
       expect.objectContaining({ change: 'reset' }),
     );

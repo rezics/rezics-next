@@ -629,31 +629,31 @@ export async function eraseAccountNoticesPage(
     if (cursor.stage === 'discussion-positions') {
       const result = await client.query(
         `WITH page AS MATERIALIZED (
-          SELECT thread_id FROM content.thread_reading_position
-          WHERE route=$1 AND account_id=$2 ORDER BY thread_id LIMIT 50 FOR UPDATE
+          SELECT row_id FROM content.thread_reading_position
+          WHERE route=$1 AND account_id=$2 ORDER BY row_id LIMIT 50 FOR UPDATE
         )
         DELETE FROM content.thread_reading_position AS position USING page
-        WHERE position.route=$1 AND position.account_id=$2 AND position.thread_id=page.thread_id`,
+        WHERE position.route=$1 AND position.account_id=$2 AND position.row_id=page.row_id`,
         [route, accountId],
       );
       const positions = result.rowCount ?? 0;
       const frontiers = await client.query(
         `WITH page AS MATERIALIZED (
-          SELECT thread_id FROM content.thread_read_frontier
-          WHERE route=$1 AND account_id=$2 ORDER BY thread_id LIMIT $3 FOR UPDATE
+          SELECT version FROM content.thread_read_frontier
+          WHERE route=$1 AND account_id=$2 ORDER BY version LIMIT $3 FOR UPDATE
         )
         DELETE FROM content.thread_read_frontier AS frontier USING page
-        WHERE frontier.route=$1 AND frontier.account_id=$2 AND frontier.thread_id=page.thread_id`,
+        WHERE frontier.route=$1 AND frontier.account_id=$2 AND frontier.version=page.version`,
         [route, accountId, 50 - positions],
       );
       const removed = positions + (frontiers.rowCount ?? 0);
       const lists = await client.query(
         `WITH page AS MATERIALIZED (
-          SELECT slot FROM content.discussion_list
-          WHERE route=$1 AND account_id=$2 ORDER BY slot LIMIT $3 FOR UPDATE
+          SELECT version FROM content.discussion_list
+          WHERE route=$1 AND account_id=$2 ORDER BY version LIMIT $3 FOR UPDATE
         )
         DELETE FROM content.discussion_list AS list USING page
-        WHERE list.route=$1 AND list.account_id=$2 AND list.slot=page.slot`,
+        WHERE list.route=$1 AND list.account_id=$2 AND list.version=page.version`,
         [route, accountId, 50 - removed],
       );
       const removedWithLists = removed + (lists.rowCount ?? 0);

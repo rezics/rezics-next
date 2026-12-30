@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { VerificationReadError } from '../../settings/contract/verification';
 import { readVerificationStatus } from '../../settings/adapters/verification';
@@ -18,6 +19,7 @@ export type AccountDetail = {
   deleted: boolean;
   verification: boolean;
   erasure: boolean;
+  recover?: boolean;
   unavailable: ('access' | 'erasure' | 'verification' | 'profile')[];
 };
 export type AccountResult = { status: 'ready'; account: AccountDetail } | { status: 'missing' | 'unavailable' };
@@ -37,7 +39,7 @@ export async function readAccountDetail(
   const accountId = identity?.id ?? ('ids' in query ? query.ids : null);
   if (!accountId) return { status: 'missing' };
   const handle = identity?.state === 'active' && isMentionHandle(identity.handle) ? identity.handle : null;
-  const [lifecycle, erasure, verification, profile] = await Promise.all([
+  const [lifecycle, erasure, verification, profile, recover] = await Promise.all([
     loadLifecycle(client, authorization, accountId, undefined, signal),
     readErasureStatus(kernelOrigin, authorization, { accountId, viewerId }, undefined, signal),
     readVerificationStatus(client, accountId, authorization, signal).then(
@@ -50,6 +52,27 @@ export async function readAccountDetail(
     handle && identity && !('publicViews' in identity)
       ? resolveAccount(client, authorization, { handle }, signal).catch(() => null)
       : identity,
+    client.viewerActions
+      .post(
+        { resources: [{ type: 'semantic.context', id: PAGE_GLOBAL_CONTEXT }] },
+        { headers: { authorization }, fetch: { cache: 'no-store', signal } },
+      )
+      .then((result) => {
+        const global = result.data?.resources[0];
+        return (
+          !!global &&
+          global.type === 'semantic.context' &&
+          global.id === PAGE_GLOBAL_CONTEXT &&
+          'viewerActions' in global &&
+          global.viewerActions.some(
+            (entry) =>
+              entry.action === 'trash:recover' &&
+              entry.operations.includes('trash.retained') &&
+              entry.operations.includes('trash.return'),
+          )
+        );
+      })
+      .catch(() => false),
   ]);
   signal.throwIfAborted();
   const selected = lifecycle.status === 'ready' ? lifecycle : null;
@@ -89,6 +112,7 @@ export async function readAccountDetail(
       currentState: selected?.currentState ?? null,
       deleted,
       verification: verification === 'ready',
+      recover: !deleted && recover,
       erasure: erasure.status === 'ready',
       unavailable,
     },

@@ -52,7 +52,7 @@ export async function readConversationDraft(
       await client.query<ConversationDraft>(
         `SELECT conversation_id AS id,revision_id AS "revisionId",draft AS conversation,
         public_id AS "publicId",publication_id AS "publicationId"
-        FROM content.conversation WHERE route=$1 AND owner_account_id=$2 AND conversation_id=$3`,
+        FROM content.conversation WHERE deleted_at IS NULL AND route=$1 AND owner_account_id=$2 AND conversation_id=$3`,
         [route, owner, id],
       )
     ).rows[0];
@@ -76,7 +76,7 @@ function publicationCandidates(deps: PublicationRead, ids: readonly string[], de
         await client.query<Candidate>(
           `SELECT conversation_id,public_id AS id,publication_id AS "revisionId",disclosed_subjects,
             disclosed_title AS title,disclosed_count AS "messageCount" FROM content.conversation
-            WHERE public_id=ANY($1::uuid[])`,
+            WHERE deleted_at IS NULL AND public_id=ANY($1::uuid[])`,
           [ids],
         )
       ).rows,
@@ -102,7 +102,7 @@ async function disclose(
     const row = (
       await client.query<{ owner_account_id: string; publication: PublishedConversation | null }>(
         `SELECT owner_account_id,CASE WHEN $5::boolean THEN publication ELSE NULL END AS publication
-      FROM content.conversation WHERE route=$1 AND conversation_id=$2 AND public_id=$3 AND publication_id=$4
+      FROM content.conversation WHERE deleted_at IS NULL AND route=$1 AND conversation_id=$2 AND public_id=$3 AND publication_id=$4
         AND CASE WHEN $6::text IS NULL THEN true ELSE
           (publication->'conversation'->'messages') @> jsonb_build_array(jsonb_build_object('id',$6::text))
         END`,
@@ -196,7 +196,7 @@ export async function listConversationDrafts(
     return (
       await client.query<ConversationSummary>(
         `SELECT conversation_id AS id,revision_id AS "revisionId",title,message_count AS "messageCount"
-       FROM content.conversation WHERE route=$1 AND owner_account_id=$2 AND conversation_id<$3
+       FROM content.conversation WHERE deleted_at IS NULL AND route=$1 AND owner_account_id=$2 AND conversation_id<$3
        ORDER BY conversation_id DESC LIMIT 33`,
         [route, owner, after?.id ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff'],
       )
@@ -228,7 +228,7 @@ export async function listSubjectConversations(
       ORDER BY public_id LIMIT 13
      ) SELECT c.public_id AS id,c.publication_id AS "revisionId",c.conversation_id,c.disclosed_subjects,
         c.disclosed_title AS title,c.disclosed_count AS "messageCount"
-       FROM selected JOIN content.conversation c USING(public_id) ORDER BY public_id`,
+       FROM selected JOIN content.conversation c USING(public_id) WHERE c.deleted_at IS NULL ORDER BY public_id`,
           [id, role ?? 'any', after?.id ?? '00000000-0000-0000-0000-000000000000'],
         )
       ).rows,

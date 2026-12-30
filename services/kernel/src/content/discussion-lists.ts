@@ -1,3 +1,6 @@
+import { registerTrash, type TrashItem } from '../command/trash.ts';
+import { restoreSavedDiscussion, withdrawSavedDiscussion } from './discussion-retention.ts';
+import lockList from './discussion-list-lock.sql';
 import { randomUUID } from 'node:crypto';
 import { noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
 import { readRealm } from '../community/realm-read.ts';
@@ -55,7 +58,7 @@ export async function readDiscussionLists(
     snapshot(deps, owner.id, { deadline }, async (client) => {
       const result = await client.query<Row>(
         `SELECT slot, version, title, realm_ids FROM content.discussion_list
-        WHERE route=$1 AND account_id=$2 ORDER BY slot LIMIT 8`,
+        WHERE route=$1 AND account_id=$2 AND deletion_id IS NULL ORDER BY slot LIMIT 8`,
         [owner.route, owner.id],
       );
       return result.rows;
@@ -80,6 +83,7 @@ export async function setDiscussionList(
   actor: Actor,
   { slot, expectedVersion, list }: Change,
   context: RequestContext,
+  retained?: TrashItem,
 ) {
   const owner = watchOwner(actor);
   if (!list && !expectedVersion) throw new ProblemError('invalid_request');
@@ -117,16 +121,18 @@ export async function setDiscussionList(
       deadline: context.deadline,
       clock: deps.clock,
       authorization,
-      receipt: watchReceipt(actor, kind, context.idempotencyKey, [slot, expectedVersion, list?.title, list?.realmIds]),
+      receipt: watchReceipt(actor, kind, context.idempotencyKey, [
+        slot,
+        expectedVersion,
+        list?.title,
+        list?.realmIds,
+        retained?.deletionId,
+      ]),
     },
     async (tx) => {
       if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
       const key = [owner.route, owner.id, slot];
-      const result = await tx.query<Row>(
-        'SELECT slot, version, title, realm_ids FROM content.discussion_list WHERE route=$1 AND account_id=$2 AND slot=$3 FOR UPDATE',
-        key,
-      );
-      const previous = result.rows[0];
+      const previous = await lockList.run(tx, { route: owner.route, owner: owner.id, slot });
       if ((previous?.version ?? null) !== expectedVersion) throw new ProblemError('conflict');
       const changed =
         !list ||
@@ -135,13 +141,21 @@ export async function setDiscussionList(
         previous.realm_ids.some((id, index) => id !== list.realmIds[index]);
       await declareWatchHistory(tx, kind, owner, changed);
       if (!changed) return noEffect(null);
-      if (!list) {
-        await tx.query('DELETE FROM content.discussion_list WHERE route=$1 AND account_id=$2 AND slot=$3', key);
+      if (retained) {
+        await restoreSavedDiscussion(tx, retained);
+      } else if (!list) {
+        const item = await registerTrash(tx, {
+          route: owner.route,
+          ownerId: owner.id,
+          kind: 'discussion_list',
+          id: previous!.version,
+        });
+        await withdrawSavedDiscussion(tx, item);
       } else {
         await tx.query(
           `INSERT INTO content.discussion_list (route, account_id, slot, version, title, realm_ids)
            VALUES ($1,$2,$3,$4,$5,$6::uuid[])
-           ON CONFLICT (route, account_id, slot) DO UPDATE
+           ON CONFLICT (route, account_id, slot) WHERE deletion_id IS NULL DO UPDATE
              SET version=EXCLUDED.version, title=EXCLUDED.title, realm_ids=EXCLUDED.realm_ids`,
           [...key, randomUUID(), list.title, list.realmIds],
         );

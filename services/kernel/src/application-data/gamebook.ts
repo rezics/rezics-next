@@ -1,3 +1,4 @@
+import { registerTrash } from '../command/trash.ts';
 import { memoizedValue } from '../memoized.ts';
 import {
   firstOnPage,
@@ -20,7 +21,7 @@ import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { applicationDataLimits as limits } from './contract.ts';
 import namespaceRead from './namespace-read.sql';
 import namespaceLock from './namespace-lock.sql';
-import gamebookErase from './gamebook-erase.sql';
+import gamebookTrash from './gamebook-trash.sql';
 import gamebookList from './gamebook-list.sql';
 import gamebookHints from './gamebook-choice-hints.sql';
 import gamebookAncestors from './gamebook-ancestors.sql';
@@ -67,7 +68,8 @@ export function gamebookResources() {
         const { head, active } = value;
         const flags = head.count - active.length;
         const digits = String(head.count).length - String(head.cursor).length;
-        const language = saveLimits.language - (head.language?.length ?? 0) + (head.language ? 0 : ',"language":""'.length);
+        const language =
+          saveLimits.language - (head.language?.length ?? 0) + (head.language ? 0 : ',"language":""'.length);
         return flags + digits + language;
       },
       isKey(key): key is { kind: RecordKind; id: string } {
@@ -87,7 +89,8 @@ export function gamebookResources() {
       },
       isValue(kind, input): input is Stored {
         if (kind === 'head') return isDatedHead(input);
-        if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== 1) return false;
+        if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== 1)
+          return false;
         if (!('visits' in input) || !Array.isArray(input.visits)) return false;
         return input.visits.length > 0 && input.visits.length <= saveLimits.page && input.visits.every(isVisit);
       },
@@ -253,8 +256,8 @@ async function activePath(
 }
 
 /** The namespace generation is the birth generation of a future save. Existing editions keep
- * their own generation when a neighbour is erased. A late first write cannot resurrect a deletion. */
-async function eraseGamebook(tx: CommandTransaction, owner: Owner, key: ReturnType<typeof keys>, input: SaveChange) {
+ * their own generation when a neighbour moves to Trash. A late first write cannot resurrect a deletion. */
+async function trashGamebook(tx: CommandTransaction, owner: Owner, key: ReturnType<typeof keys>, input: SaveChange) {
   await shareAccount(tx, owner.id);
   const state = await nativeSourceQuery(tx, namespaceLock, namespace(owner));
   if (!state || state.generation >= 2147483647 || Number(state.change_no) >= Number.MAX_SAFE_INTEGER)
@@ -262,7 +265,19 @@ async function eraseGamebook(tx: CommandTransaction, owner: Owner, key: ReturnTy
   const record = await stored(tx, owner, key.head);
   if (!record.value || record.revision !== input.expectedRevision || record.value.head.epoch !== input.generation)
     throw new ProblemError('conflict');
-  await nativeSourceQuery(tx, gamebookErase, { route: owner.route, account_id: owner.id, edition: key.head.id });
+  const episode = await registerTrash(tx, {
+    route: owner.route,
+    ownerId: owner.id,
+    kind: 'gamebook_save',
+    id: key.head.id,
+    parentId: 'gamebook',
+  });
+  await nativeSourceQuery(tx, gamebookTrash, {
+    route: owner.route,
+    account_id: owner.id,
+    edition: key.head.id,
+    episode: episode.deletionId,
+  });
   return { generation: state.generation + 1, revision: 0 };
 }
 
@@ -278,7 +293,7 @@ export async function writeGamebook(
 ) {
   if (!isSaveChange(input)) throw new ProblemError('invalid_request');
   const key = keys(edition);
-  if (input.change.kind === 'erase') return eraseGamebook(tx, owner, key, input);
+  if (input.change.kind === 'trash') return trashGamebook(tx, owner, key, input);
   const record = await stored(tx, owner, key.head);
   const generation = record.generation;
   const current = record.value?.head ?? { ...empty, epoch: generation };

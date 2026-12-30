@@ -1,8 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { CurrentConsentReader } from '../../src/access/auth-consent.ts';
-import type { ErasureJob } from '../../src/content/erasure-job.ts';
 import type { CommandOutcome } from '../../src/command/command.ts';
-import { erasePostLogical } from '../../src/content/erase-post.ts';
+import { softDeletePost } from '../../src/content/erase-post.ts';
 import {
   runAuthorErasure,
   type ErasureCheckpointAdapter,
@@ -24,27 +23,26 @@ test('uncalled erasure entry points retain exact native kernel signatures', () =
       pool: Pool;
       access: Access;
       readConsent: CurrentConsentReader;
-      erasureJob?: ErasureJob;
       currentTime: () => Date;
       durableStep: NativeDurableStep;
       retry: { maxAttempts: number; intervalSeconds: number; backoffRate: number };
       checkpoint: ErasureCheckpointAdapter;
     }>,
     operationId: string,
-  ) => Promise<Readonly<{ processedPosts: number; erasedRevisions: number }>>;
-  expectTypeOf<typeof erasePostLogical>().toEqualTypeOf<Erase>();
+  ) => Promise<Readonly<{ processedPosts: number; movedPosts: number }>>;
+  expectTypeOf<typeof softDeletePost>().toEqualTypeOf<Erase>();
   expectTypeOf<typeof runAuthorErasure>().toEqualTypeOf<Workflow>();
   expectTypeOf<NativeDurableStep>().toEqualTypeOf<<T>(name: string, action: () => Promise<T>) => Promise<T>>();
   expectTypeOf<ErasureCheckpointAdapter['write']>().toEqualTypeOf<
     (operationId: string, progress: OperationProgress) => Promise<void>
   >();
-  const erase: Erase = erasePostLogical;
+  const erase: Erase = softDeletePost;
   const workflow: Workflow = runAuthorErasure;
   const workflows: NativeAuthorErasureWorkflows = {
     enqueue: async () => {},
     status: async () => ({
       done: false,
-      progress: { processedPosts: 2, erasedRevisions: 3, steps: 1 },
+      progress: { processedPosts: 2, movedPosts: 3, steps: 1 },
     }),
   };
   const actor: Actor = { kind: 'anonymous' };

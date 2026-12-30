@@ -69,19 +69,17 @@ resolution authority alone keeps a permitted review readable and removes permiss
 
 ## Erasure and recovery
 
-The author sends `POST /v1/manuscripts/{catalogueId}/documents/{documentId}:erase` with an empty JSON object,
+The author sends `POST /v1/manuscripts/{catalogueId}/documents/{documentId}:trash` with an empty JSON object,
 an idempotency key and the quoted current head in `If-Match`. Admission checks the active author, account
-fence and catalogue read, revise and erase grants. A stale head fails with 412. A takedown or hard head hold
-prevents this command. The committed terminal transition immediately closes disclosure, including history.
-The response contains only `securityRevision`. A still-authorized identical replay can recover that receipt.
+fence and catalogue read, revise and delete grants. A stale head fails with 412. A takedown or hard head hold
+prevents this command. A chapter withdrawal closes its own placements. An opening withdrawal closes the Book
+including unplaced drafts through the parent. Each changes one document's availability and security revision,
+registers one Trash item and returns only `securityRevision`. A same-key replay never renews the episode.
 
-The erasure worker verifies the exact committed request and rechecks the terminal root and author in each
-transaction. A chapter request covers that document alone. An opening request includes every same-author
-document in the Book, including unplaced drafts. Each transaction takes at most 25 available revisions from
-one document. Revision tombstones lose title, body, digest, licence, subjects and media references.
-Repeated delivery can revisit documents safely. Terminal opening disposal redacts private occurrence, index
-and language titles in [bounded pages](hosted-title-lifecycle.md#private-title-pages).
-Previously public placement labels retained by the structure owner remain subject to current disclosure.
+Restoration checks the original owner, current grants, parent availability and outstanding restrictions, then
+consumes the matching episode. Restore a Book before a separately withdrawn chapter. Clearing Trash or
+reaching its deadline ends self-service. Both stages retain all versions, titles, digests, licences, references,
+editor roles, discovery selection, placements, pins and images. Only current disclosure may use them.
 
 Account deletion runs the manuscript phase after authored items and before Knowledge. A new page requires
 the matching Access erasure obligation, closed Content fence and exact pending participant step and cursor.

@@ -66,7 +66,7 @@ function entry(
       read: readable
         ? { operationId: 'media.authorize_download', variants: ['original', 'webp-320'], recheckAtUse: true }
         : null,
-      remove: state === 'erased' ? null : { operationId: 'media.erase' },
+      remove: state === 'erased' ? null : { operationId: 'media.delete' },
       resume:
         state === 'reserved' || state === 'uploaded'
           ? {

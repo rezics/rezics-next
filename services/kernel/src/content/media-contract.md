@@ -55,8 +55,8 @@ where present, creation and claim times, current admissible container ID/kind, c
 descriptors. Actual media type is null because the native media row stores the declared type and measured size, not
 a separately sniffed type. A read action names `media.authorize_download` and only lists stored `original` or actual
 variant slots; `recheckAtUse` is true because the existing transport repeats current media, container, source and
-Access checks before returning any storage key. Remove names the existing `media.erase` command only when its
-current owner authority is allowed. Prior uploaders cannot remove adopted Wiki assets, claimed Zone images
+Access checks before returning any storage key. Remove names the existing `media.delete` command only when its
+current owner authority is allowed. Prior uploaders cannot remove adopted Wiki assets, claimed Realm or Zone images
 or images on another account's post using their reservation grant. Resume appears only for live browser post-image reservations with a readable
 container and creation time less than 24 hours ago, retains the original reservation and requires the original file
 for the current Web transport. A rejected image stays rejected and only
@@ -184,9 +184,8 @@ remains private, and an image ID or copied context never grants global blob acce
 Publication atomically calls `publishKnowledgeMedia` for the selected revision and marks only its managed images
 with the native lifecycle generation. This marker is retention evidence, never a read grant. Account upload
 erasure retains a Knowledge image only when current source retention permits that same generation; private and
-never-selected uploads follow ordinary erasure and object deletion. Withdrawal and trash retire the generation
-without enumerating media. Claimed identities stay permanent through erasure, and collection remains the ordinary
-Media worker's responsibility.
+never-selected uploads follow terminal account disposition. Withdrawal and trash retire the generation
+without enumerating media. Claimed identities stay permanent through erasure. The collector handles only incomplete reservations and rejected transfers.
 
 Cost: each revision/publication touches at most 32 exact image keys. Exact source selection and Media slot reads
 are indexed points; Knowledge owns its bounded ancestry and selected Subject references. Foreign Subject reads
@@ -349,7 +348,7 @@ An avatar is an image media object with purpose `avatar`. Its container and uplo
 so it lives in that account's partition. Only the admitted account using the website client may reserve and
 complete it, with the same image types and upload limits as post images. The image job produces the same
 variants, ThumbHash and average colour. Available avatar variants are public; originals and pending, rejected,
-taken-down, erased or collection-pending avatars are never served. Owners erase avatars with the existing
+taken-down, erased or collection-pending avatars are never served. Owners move avatars to Trash with
 `DELETE /v1/media/{id}`.
 
 `GET /v1/media/avatar-upload-advice` (operation `media.avatar_upload_advice`) is the current authenticated
@@ -384,3 +383,18 @@ With both AVIF and WebP, the ordered aggregate can consume at most 12 live varia
 For 256 distinct eligible IDs that is 3,072 variants, including all partitions. A notification list with
 50 distinct avatar IDs can supply at most 600 variants per pass. The bound assumes the native constraints.
 It does not cap physical reads through dead tuples or the cost of acquiring account authority.
+
+## Media Trash
+
+`DELETE /v1/media/{id}` requires the uploader's current `media:delete` authority and an idempotency key.
+An uploaded or available file leaves inventory and delivery immediately. The source transaction advances
+its security revision, retains object keys, checksums, variants, claims and bytes, registers one private
+Trash item and emits an ID-only withdrawal event. Neither this event nor a redelivered cleanup task can
+purge the prefix. Manual clear and automatic expiry end only the owner's 30-day restore window.
+
+Restoration consumes the same active item under current uploader authority and keeps the original claims.
+A pending image resumes processing. Current parent and takedown checks still control delivery.
+The 24-hour collector selects only incomplete reservations or rejected objects through the partial indexes
+on age and route. It repeats the state and claim checks at fencing and completion. Successfully uploaded
+files survive even when no content claims them. Physical disposal requires a separate terminal account
+decision or technical rejection.

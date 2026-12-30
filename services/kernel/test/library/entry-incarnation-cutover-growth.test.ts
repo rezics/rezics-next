@@ -3,12 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { PoolClient } from 'pg';
 import type { AccountActor } from '../../src/request/access.ts';
 import { cutoverEntryIncarnationsPage } from '../../src/library/entry-incarnation-cutover.ts';
-import {
-  libraryWorkModule,
-  ENTRY_INCARNATION_CUTOVER_SCHEDULE,
-  LABEL_RETENTION_SCHEDULE,
-} from '../../src/library/work-module.ts';
-import { ENTRY_RETENTION_SCHEDULE } from '../../src/library/entry-due-work.ts';
+import { libraryWorkModule, ENTRY_INCARNATION_CUTOVER_SCHEDULE } from '../../src/library/work-module.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import { accountToken } from '../support/admitted-access.ts';
@@ -22,7 +17,7 @@ import {
 } from '../support/growth.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { fact, legacy } from './support/entry-incarnation-cutover-runtime.ts';
-import { observeRetentionQueries, renewRetentionIdentities } from './entry-retention-worker-runtime.ts';
+import { observeRetentionQueries, renewRetentionIdentities } from './support/native-query-observer.ts';
 
 let db: GrowthDatabase, f: NativeProfileFixture;
 let client: Awaited<ReturnType<typeof createWorkClient>>, work: Awaited<ReturnType<typeof composeWork>>;
@@ -84,8 +79,7 @@ beforeAll(async () => {
     ],
     { pool: db.pool, client, databaseUrl: db.url, env: {} },
   );
-  for (const schedule of [ENTRY_INCARNATION_CUTOVER_SCHEDULE, ENTRY_RETENTION_SCHEDULE, LABEL_RETENTION_SCHEDULE])
-    await client.pauseSchedule(schedule);
+  await client.pauseSchedule(ENTRY_INCARNATION_CUTOVER_SCHEDULE);
   await work.launch();
 }, 180000);
 afterAll(async () => {

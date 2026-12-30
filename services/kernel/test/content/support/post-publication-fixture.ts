@@ -81,7 +81,7 @@ export async function postPublicationFixture() {
     );
     return {
       status: response.status,
-      value: (await response.json()) as Record<string, any>,
+      value: (response.status === 204 ? {} : await response.json()) as Record<string, any>,
     };
   }
   async function command(path: string, body: unknown, status = 201, method = 'POST', head?: string) {

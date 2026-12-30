@@ -122,7 +122,7 @@ test.serial('identity bridges resolve through every derived access level', async
               kind: 'content.author-erasure',
               sourceId: operationId,
             },
-            action: 'post:erase',
+            action: 'post:delete',
             anchor: {
               resource: { route, id: resourceId },
               async validate() {
@@ -188,12 +188,12 @@ test.serial('the composed kernel lets an author start their own erasure operatio
   await system.database.pool.query(
     `INSERT INTO access.resource_grant
       (route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES ($1,$2,$3,'post:erase','(,)',$2)`,
+     VALUES ($1,$2,$3,'post:delete','(,)',$2)`,
     [route, postId, authorId],
   );
 
   const response = await system.kernel.handle(
-    new Request(`https://content.test/v1/threads/${threadId}:erase`, {
+    new Request(`https://content.test/v1/threads/${threadId}:trash`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${system.actors.author.bearer}`,

@@ -77,7 +77,7 @@ function client(host: VideoHost): VideoClient {
     publish: operation('publish', 'write'),
     withdraw: operation('withdraw', 'write'),
     appeal: operation('appeal', 'write'),
-    erase: operation('erase', 'write'),
+    trash: operation('trash', 'write'),
     moderate: operation('moderate', 'write'),
     policy: operation('policy', 'read'),
     restrict: operation('restrict', 'write'),

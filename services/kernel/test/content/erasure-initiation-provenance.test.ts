@@ -124,14 +124,14 @@ async function restore(operationId: string) {
       maintenance: true,
       partition: partitionOf(route),
       authorization: {
-        action: 'post:erase',
+        action: 'post:delete',
         resource: { route, id: postId },
         denied: () => new Error('Denied'),
         async prepare(attempt) {
           restored = await restorer.restoreInitiator(
             {
               operation: anchor(operationId),
-              action: 'post:erase',
+              action: 'post:delete',
               anchor: {
                 resource: { route, id: postId },
                 async validate(client) {
@@ -169,7 +169,7 @@ async function restore(operationId: string) {
 async function delegatedActor() {
   const principal = await verified(otherId);
   await grant(otherId, 'account:delegate', otherId);
-  await grant(postId, 'post:erase', otherId);
+  await grant(postId, 'post:delete', otherId);
   await grant(authorId, 'account:read', otherId);
   const requestedBy = (
     await createDelegationCommands({ pool: db.pool, access: f.access, action: 'account:delegate' }).create(
@@ -254,7 +254,7 @@ test('author erasure initiation commits the allowlisted durable initiator record
       type: 'content.author_erasure',
       ...input,
       processedPosts: 0,
-      erasedRevisions: 0,
+      movedPosts: 0,
       steps: 0,
     });
     expect(JSON.stringify(await readOperation(deps, creator, outcome.value.operationId, context()))).not.toContain(
@@ -492,7 +492,7 @@ test('initiation keeps its wire, admission and one-attempt cost; the growth chec
             route,
             resource_id: id(`grant-${ordinal}`),
             subject_id: authorId,
-            action: 'post:erase',
+            action: 'post:delete',
             valid: '(,)',
             transaction_id: id('transaction'),
           },
@@ -502,7 +502,7 @@ test('initiation keeps its wire, admission and one-attempt cost; the growth chec
             route,
             resource_id: id(`denial-${ordinal}`),
             subject_id: authorId,
-            action: 'post:erase',
+            action: 'post:delete',
             reason: 'resource',
             valid: '(,)',
             transaction_id: id('transaction'),

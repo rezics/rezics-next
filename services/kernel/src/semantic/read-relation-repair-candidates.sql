@@ -4,14 +4,6 @@ SELECT candidate.candidate_id::text,
       AND COALESCE(lifecycle.state, 'active') = 'active' THEN 'available'
     WHEN candidate.erasure_private AND candidate.statement = '{}'::jsonb AND (
       EXISTS (
-        -- Local retention commits the irreversible candidate fragment before shared History completes.
-        SELECT FROM semantic.record_retention_key AS retention
-        WHERE (retention.route, retention.kind, retention.owner_id, retention.record_id, retention.deleted_at) =
-          (lifecycle.route, 'candidate', lifecycle.subject_id, lifecycle.candidate_id, lifecycle.deleted_at)
-          AND lifecycle.revision = candidate.revision AND lifecycle.state IN ('deleted', 'purging', 'purged')
-          AND NOT lifecycle.held
-          AND (retention.fragment_store > 0 OR retention.fragment_key >= candidate.erasure_key)
-      ) OR EXISTS (
         -- A retained account-erasure receipt must still apply to this exact payload version.
         SELECT FROM semantic.erasure_source_disposition AS disposition
         JOIN semantic.erasure_source_commit AS committed USING (partition_no, transaction_id)
@@ -28,6 +20,15 @@ SELECT candidate.candidate_id::text,
   -- a committed retraction publication for a whole-slot adoption. A restore
   -- can also yield to its exact later moderation or lifecycle withdrawal.
   NOT candidate.erasure_private AND subject.visibility = 'visible' AND (
+    -- A committed withdrawal supersedes an earlier projection. Keep the candidate
+    -- and its attribution intact so a later restoration can publish a fresh delta.
+    (lifecycle.state='deleted' AND :source_revision::nullable(integer) IS NOT NULL AND EXISTS (
+       SELECT FROM semantic.record_retention_commit AS proof
+       WHERE (proof.route,proof.subject_id,proof.candidate_id,proof.deletion_generation) =
+             (lifecycle.route,lifecycle.subject_id,lifecycle.candidate_id,lifecycle.deletion_generation)
+         AND proof.transaction_id=lifecycle.deletion_transaction_id
+         AND proof.epoch=home.epoch AND proof.position<=home.position
+    )) OR
     (:source_revision::nullable(integer) IS NOT NULL AND EXISTS (
       SELECT FROM LATERAL (
         -- Only the first retraction can own repair. Further citations append

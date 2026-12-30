@@ -15,7 +15,7 @@ WITH input AS NOT MATERIALIZED (
   FROM input i JOIN content.hosted_catalogue c USING (route,catalogue_id)
   JOIN content.manuscript m ON m.route=c.route AND m.catalogue_id=c.catalogue_id AND m.document_id=c.manuscript_id
   WHERE c.thread_id IS NULL AND m.document_id=c.catalogue_id AND m.author_account_id=i.author_id
-    AND m.availability='erased'
+    AND m.author_erased AND m.availability='erased'
   FOR UPDATE OF m,c
 )
 SELECT thread_id FROM post_source

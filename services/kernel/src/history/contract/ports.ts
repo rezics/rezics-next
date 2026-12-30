@@ -486,7 +486,6 @@ export interface HistoryComposition {
       clock: () => Date;
     }>,
   ): Promise<SharedHistoryResult | null>;
-  advanceOutstandingRecordHistory(pool: HistoryPool, clock: () => Date): Promise<void>;
   localSharedHistoryWorkModule: HistoryWorkModule;
 }
 

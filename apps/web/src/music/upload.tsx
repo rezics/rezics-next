@@ -39,7 +39,6 @@ export function Status({ item }: { item: MusicSubmission }) {
     pending: m.economy_pending(),
     published: m.knowledge_published(),
     rejected: m.relation_rejected(),
-    withdrawn: m.creator_editions_withdrawn(),
   };
   return (
     <span className="text-sm font-medium">

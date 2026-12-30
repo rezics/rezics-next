@@ -18,7 +18,6 @@ import {
 import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 import { observeSql } from './support/sql-observer.ts';
 import {
-  capturePointEvent,
   commandEvidence,
   createNativePointFixture,
   partitionHeads,
@@ -272,90 +271,7 @@ for (const kind of ['thread', 'post'] as const) {
   }, 300_000);
 }
 
-test('Native point replay and rollback have no extra event; genuine erasure producer work stays in its capture', async () => {
-  const target = await fixture.fresh('Measured erasure producer', true);
-  const control = await fixture.fresh('Measured erasure survivor');
-  const canonical = await retainedRevisions(db.admin, control.postId);
-  const readEvent = await capturePointEvent(db.pool, target.postId);
-  const runtime = await fixture.startWork(db.pool);
-  const key = randomUUID();
-  const initial = await capture(
-    db,
-    async () => {
-      const result = await call(`/v1/posts/${target.postId}:erase`, fixture.author.bearer, key);
-      expect(result.status).toBe(200);
-      const envelope = await readEvent();
-      await runtime.produce(envelope, ['content_post_erased']);
-      return result;
-    },
-    { includeBackends: true },
-  );
-  const cost = costOf(initial.capture);
-  expect(cost.relations['content.post']).toBeDefined();
-  expect(cost.relations['content.revision']).toBeDefined();
-  expect(cost.relations['core.receipt']).toBeDefined();
-  const cleaned = await retainedRevisions(db.admin, target.postId);
-  expect(cleaned).toHaveLength(2);
-  for (const row of cleaned)
-    expect(row).toMatchObject({ body: null, body_sha256: null, search_text: null, availability: 'erased' });
-  expect(await retainedRevisions(db.admin, control.postId)).toEqual(canonical);
-  const footprint = (
-    await db.admin.query(
-      `SELECT n.nspname||'.'||c.relname AS name,c.reltuples,c.relpages,pg_relation_size(c.oid)::text AS bytes
-       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname IN ('content','access','core','dbos') AND c.relkind='r'`,
-    )
-  ).rows;
-  console.info(
-    JSON.stringify({
-      name: 'Native point erasure including actual registered producer completion',
-      cost,
-      raw: initial.capture,
-      footprint,
-    }),
-  );
-
-  const committed = await commandEvidence(db.admin, fixture.author.accountId, key, target.postId);
-  expect(committed.receipts).toHaveLength(1);
-  expect(committed.receipts[0]!.partition_no).toBe(partitionOf(target.postRoute));
-  expect(committed.events).toHaveLength(1);
-  expect(committed.events[0]!.data).toEqual({
-    postId: target.postId,
-    securityRevision: initial.value.value.securityRevision,
-  });
-  const noise = await population(target, 'post');
-  const replayHeads = await partitionHeads(db.admin);
-  const report = await checkGrowth(db, {
-    name: 'Native authorized point erasure replay',
-    scales,
-    bounds,
-    rule: 'series',
-    async grow(database, scale, previous) {
-      await growTargets(database, target, noise, scale, previous);
-    },
-    async operation() {
-      const replay = await call(`/v1/posts/${target.postId}:erase`, fixture.author.bearer, key);
-      expect(replay).toEqual(initial.value);
-    },
-  });
-  assertGrowthAccessPaths(report.name, report.samples, ['content.post', 'core.receipt', 'access.resource_grant']);
-  expect(await commandEvidence(db.admin, fixture.author.accountId, key, target.postId)).toEqual(committed);
-  expect(await partitionHeads(db.admin)).toEqual(replayHeads);
-  console.info(JSON.stringify(report));
-
-  const deniedKey = randomUUID();
-  const deniedHeads = await partitionHeads(db.admin);
-  const denied = await capture(db, () => call(`/v1/posts/${target.postId}:erase`, fixture.other.bearer, deniedKey), {
-    includeBackends: true,
-  });
-  expect(denied.value.status).toBe(403);
-  expect(denied.value.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
-  expect(await partitionHeads(db.admin)).toEqual(deniedHeads);
-  expect(await commandEvidence(db.admin, fixture.other.accountId, deniedKey, target.postId)).toEqual({
-    receipts: [],
-    events: [],
-  });
-
+test('Native point rollback leaves no event or receipt', async () => {
   const failure = await fixture.fresh('Rollback native target');
   await fixture.grant(failure.postId, ['moderation:takedown']);
   const observer = observeSql(db.pool);
@@ -384,7 +300,6 @@ test('Native point replay and rollback have no extra event; genuine erasure prod
     });
     console.info(
       JSON.stringify({
-        denied: { raw: denied.capture, cost: costOf(denied.capture) },
         rollback: { raw: rollback.capture, cost: costOf(rollback.capture) },
       }),
     );

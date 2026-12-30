@@ -3,7 +3,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { createKernel } from '../../src/http/kernel.ts';
-import { SESSION_HEADER } from '../../src/http/request.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
@@ -17,7 +16,7 @@ const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(12)]]) }
 const author = newId(0xc230);
 const other = newId(0xc231);
 const moderator = newId(0xc232);
-const actions = ['subject:create', 'subject:read', 'statement:propose', 'moderation:hide', 'document:erase'] as const;
+const actions = ['subject:create', 'subject:read', 'statement:propose', 'moderation:hide'] as const;
 const document = fromPlainText('Simmer gently for thirty minutes.');
 const licence = 'CC-BY-4.0';
 const language = 'en';
@@ -167,7 +166,7 @@ test('authored document read returns its account origin, author and licence whil
   });
 });
 
-test('undisclosed and retracted candidates, unreadable subjects and erased documents match an unknown id', async () => {
+test('undisclosed and retracted candidates, and unreadable subjects match an unknown id', async () => {
   const unknown = await unknownDocument();
   const hidden = await writeAuthoredDocument('Hidden recipe');
   const hiddenCandidate = await request(
@@ -216,50 +215,12 @@ test('undisclosed and retracted candidates, unreadable subjects and erased docum
     unreadable.subject,
     other,
   ]);
-
-  const erased = await writeAuthoredDocument('Erased recipe');
-  const deletion = await request('DELETE', `/v1/documents/${erased.id}`, 'author');
-  expect(deletion.status).toBe(204);
-  const erasedRead = await request('GET', `/v1/documents/${erased.id}`, 'author');
-  expect(erasedRead.status).toBe(404);
-  expect(problemShape((await erasedRead.json()) as Record<string, unknown>)).toEqual(problemShape(unknown.body));
 });
 
-test('DELETE lets only the author erase an authored document and replays with the original session position', async () => {
+test('the author cannot delete a wiki document outside its semantic candidate', async () => {
   const field = await writeAuthoredDocument('Deletion recipe');
-  const key = randomUUID();
-  const first = await request('DELETE', `/v1/documents/${field.id}`, 'author', key);
-  expect(first.status).toBe(204);
-  expect(await first.text()).toBe('');
-  expect(first.headers.get(SESSION_HEADER)).not.toBeNull();
-
-  const partition = partitionOf(routeOf(field.id)!);
-  const position = (
-    await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [partition])
-  ).rows[0];
-  const replay = await request('DELETE', `/v1/documents/${field.id}`, 'author', key);
-  expect(replay.status).toBe(204);
-  expect(await replay.text()).toBe('');
-  expect(replay.headers.get(SESSION_HEADER)).toBe(first.headers.get(SESSION_HEADER));
-  expect(
-    (await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [partition])).rows[0],
-  ).toEqual(position);
-
-  const refused = await request('DELETE', `/v1/documents/${field.id}`, 'other');
-  expect(refused.status).toBe(404);
-  expect((await refused.json()).code).toBe('not_found');
-
-  const importedId = await insertImportedDocument();
-  const importedDelete = await request('DELETE', `/v1/documents/${importedId}`, 'author');
-  expect(importedDelete.status).toBe(404);
-  expect(
-    (
-      await db.admin.query('SELECT availability FROM content.imported_field WHERE route=$1 AND id=$2', [
-        route,
-        importedId,
-      ])
-    ).rows[0],
-  ).toEqual({ availability: 'available' });
+  expect((await request('DELETE', `/v1/documents/${field.id}`, 'author')).status).toBe(404);
+  expect((await request('GET', `/v1/documents/${field.id}`, 'author')).status).toBe(200);
 });
 
 test('authored document read', async () => {

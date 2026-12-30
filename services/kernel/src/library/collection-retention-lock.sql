@@ -1,9 +1,6 @@
 -- The owning command holds this head through child deletion/commit. No retained payload is projected.
 SELECT curator_account_id::text AS "accountId", revision, deletion_id::text AS "deletionId",
        source_generation::text AS "sourceGeneration", state,
-       purge_after = :purge_after::nullable(timestamptz) AS "deadlineMatches",
-       deleted_at IS NOT NULL AND purge_after = deleted_at + interval '720 hours'
-         AND purge_after <= :time::timestamptz AS due,
        EXISTS (
          SELECT 1 FROM library.native_source_capture AS capture
          WHERE capture.route = collection.route AND capture.collection_id = collection.collection_id

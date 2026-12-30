@@ -600,13 +600,25 @@ export class ArchiveEntryRecoveryJourney {
     });
     await this.upload(file);
   }
-  async prune() {
-    const id = this.#evidenceId!;
+  async trash() {
+    const id = this.#evidenceId;
+    if (!id || !this.snapshot().canUpload) return;
     await this.#run(async () => {
-      const reply = await this.#port.prune(id);
+      const reply = await this.#port.trash(id);
       if (!this.#current() || this.#evidenceId !== id) return;
       this.#feedback(reply);
-      if (reply.kind === 'ok') this.#notice = reply.value.complete ? 'pruned' : 'prune_more';
+      if (reply.kind === 'ok' || (reply.kind === 'refused' && reply.status === 404)) {
+        this.#pendingUpload = null;
+        this.#originalBytes = null;
+        this.#evidenceId = null;
+        this.#reviewed = [];
+        this.#located = null;
+        this.#readback = null;
+        this.#clearInspection();
+        clearTimeout(this.#expiry);
+        this.visit.restart();
+        this.#notice = 'trashed';
+      }
     });
   }
 }

@@ -108,7 +108,7 @@ function standingCatalogue(actions: ActionCatalogue): ActionCatalogue {
   const copy = new Map(actions);
   // Production leaves these unmounted, which drops the standing roles. The role
   // text still has to name reaction:set beside them for when they mount.
-  for (const action of ['report:create', 'post:erase', 'media:erase']) {
+  for (const action of ['report:create', 'post:delete', 'media:delete']) {
     if (!copy.has(action)) copy.set(action, { anonymous: false });
   }
   return copy;
@@ -265,7 +265,7 @@ test.serial(
     expect(installedRoles.roles['content.post.standing']).toContain('reaction:set');
     expect(installedRoles.roles['content.thread.standing']).toContain('report:create');
     expect(installedRoles.roles['content.post.standing']).toContain('report:create');
-    expect(installedRoles.roles['content.post.owner']).toContain('post:erase');
+    expect(installedRoles.roles['content.post.owner']).toContain('post:delete');
     const resolved = resolveResourceRoles(standingCatalogue(actions));
     expect(resolved.roles.get('content.thread.standing')).toContain('reaction:set');
     expect(resolved.roles.get('content.post.standing')).toContain('reaction:set');

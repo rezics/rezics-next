@@ -52,12 +52,12 @@ withhold the action menu. A stranger’s report action cannot replace an author�
 2. Check the exact historical revision and return to the same Post. Replace a live author
    identity with unknown and then deleted identities. Preserve the permitted attribution.
    A deleted identity exposes no account ID.
-3. Compare a restorable tombstone with permanent author removal. The latter reads **Removed by
-   its author** without an action menu. Check null revision bodies and erased availability
-   on exact references. Old receipts, search text and durable events cannot recover the prose.
-4. Erase the author’s contributions to a long thread. Resume bounded work under current per-Post
-   authority. Preserve other authors' contributions. Test interruption, retry, a held item and
-   loss of authority. Point erasure and takedown retain their synchronous outcomes.
+3. Compare a withdrawn reply before and after its Trash deadline or manual clear. Both show **Deleted by
+   its author** with the same parent, descendants and order. Ordinary reads never return the withdrawn
+   body. Only an active owner episode offers restoration. Check that expiry leaves all source bytes intact.
+4. Move the author's posts in a long thread to Trash. Resume bounded work under current per-Post
+   authority. Preserve other authors' contributions. Test interruption, retry and loss of authority.
+   A moderation takedown has independent authority and does not become a user-restorable item.
 
 [Reading page](../../services/kernel/src/content/thread-reading-contract.md#current-thread-reading-page) ·
 [Post history](../../services/kernel/src/content/revisions-contract.md#native-post-history-selection) ·
@@ -445,7 +445,7 @@ effects. A successful response alone cannot establish those outcomes.
 | `late-revocation` | Recheck current access on detail and continued pages after withdrawal. |
 | `edit-history-return` | Return from a precise revision to the intended Post. |
 | `watches-and-reactions` | Check authorized subscription delivery and disclosed reaction state. |
-| `takedown-erasure` | Compare reversible withholding with permanent removal. |
+| `takedown-erasure` | Compare a moderation hold with both Trash stages. |
 | `author-erasure` | Confirm terminal progress without deleting another author’s contribution. |
 | `media` | Verify reservation, uploader, processing, permitted bytes and revocation separately. |
 | `realms-and-spaces` | Check creator, visitor and member access before and after lifecycle changes. |

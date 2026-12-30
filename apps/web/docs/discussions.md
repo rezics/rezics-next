@@ -192,7 +192,7 @@ uses [the original reservation](media.md#resume-a-known-reservation) when availa
 first and send the original file only if bytes are still needed.
 A failure before reservation supplies no ID. Never guess an ID or silently reserve again.
 A target or session change invalidates the old upload. Ask the author to remove or reselect the file.
-The native service retains its 24-hour abandoned-object collection window. Rejection requires
+Only abandoned reservations expire after 24 hours. The collector preserves completed uploads. Rejection requires
 a deliberate fresh file selection. Success, Editor dismissal/abort and unmount release pending entries and abort work.
 
 After native `media_unavailable`, the draft keeps its text, alternative text, title, subject/citation selections, target
@@ -266,7 +266,7 @@ authorization nor visual approval.
 
 ## Deletion
 
-The service owning the content also owns soft deletion, restoration and purge.
+The service owning the content also owns withdrawal, restoration and retained storage.
 References to deleted, withheld or unavailable records render with `Tombstone`; a withheld part renders with
 `Withheld`, leaving the other fields visible. A deleted or withheld page answers 404, following
 [the SEO policy](../../../docs/capabilities/search/seo.md). Sitemaps drop the URL at the next export; they never authorize page disclosure.
@@ -279,7 +279,7 @@ key and checks the current native tombstone before a deliberate retry. Session, 
 local intent and any pending disclosure. A private refresh must identify the current session actor; missing or
 mismatched actor data stays unavailable. Delete immediately substitutes a byte-free placeholder, then reads the
 current owner tombstone for its actual deadline. Until that read succeeds, the deadline is explicitly unknown;
-the browser clock never creates it. Native author, permission, expiry, purge and takedown rules remain authoritative.
+the browser clock never creates it. Native author, permission, expiry, clear and takedown rules remain authoritative.
 A restore conflict links to an existing review only when the native optional `existingThreadId` is supplied; other
 conflicts offer a generic current-state refresh.
 
@@ -304,9 +304,8 @@ retry after a known write; original-key retry after uncertainty; and optional na
 
 `threads/author-erasure-entry.tsx` is the narrow author action region mounted by `ThreadReading`. Opening its
 explanation and closing it leave the existing composer, reply target and draft mounted. Confirmation explains that
-only the acting account's posts and revisions in this thread are selected, physical cleanup is asynchronous and
-irreversible, and neither other authors' posts nor the account are deleted. Single-post deletion and restoration
-keep their existing native paths.
+only the acting account's posts in this thread move to private Trash. Clearing or expiry ends self-service.
+Each item has its own restore deadline. The deletion placeholder is independent of that deadline.
 
 Like the composer, an in-flight erasure intent stays mounted but hidden/inert during a transient personal-query gap;
 reloading personal permissions cannot discard an uncertain request's key. Operation hydration retains its refresh budget.
@@ -327,7 +326,7 @@ Admission is bound to the current thread, personal viewer identity and open regi
 scope discards late reads; each refresh clears the old value before requesting a replacement. A denied or
 mismatched refresh clears presentation authority. The separately held uncertain command intent/key survives a
 transient personal-query gap or admission failure and can be explicitly retried with its original request. Every
-native POST still checks current `post:erase`; a true presentation read is never sent as proof.
+native POST still checks current `post:delete`; a true presentation read is never sent as proof.
 
 - **Touches:** One existing generated thread GET per explicit open/refresh and ordinary safe session preparation;
   no lists, counts, per-post reads or new transport.
@@ -335,16 +334,16 @@ native POST still checks current `post:erase`; a true presentation read is never
 - **Growth check:** The producer's focused native admission suite owns indexed statement/row growth. Consumer
   tests cover missing/mismatched fields and late results after close, thread/account change and refresh refusal.
 
-The binding consumes the generated `threads({id}).$erase.post({authorId}, options)` and
+The binding consumes the generated `threads({id}).$trash.post({authorId}, options)` and
 `operations({id}).get(options)` methods, after inspection of Content's `operations.ts`, `operation-contract.ts` and
 mounted `moderation-routes.ts`. The POST server function uses the ordinary server session and CSRF preparation,
 derives the author exclusively from that session's subject and passes its credential to native Content. One explicit
 intent retains its key after an uncertain enqueue response. Only a valid 202 with the matching native selection and
-an actual operation name can open `/operations/{id}`. A successful enqueue is not completed cleanup. A lost or
+an actual operation name can open `/operations/{id}`. A successful enqueue starts the withdrawal operation. A lost or
 malformed response keeps the original request available for explicit retry.
 
 The authenticated operation route uses a private, no-store native GET. Rendering allowlists native AIP-151 metadata
-`processedPosts`, `erasedRevisions` and `steps`, and the terminal response or RPC error code. It never renders native
+`processedPosts`, `movedPosts` and `steps`, and the terminal response or RPC error code. It never renders native
 error text/details, authored bodies or workflow logs. Zero reported progress is labelled queued/waiting for progress;
 positive native counters indicate running. These labels describe the DTO's reported progress, without claiming an
 unexposed workflow scheduler state. Only native `done` plus its successful response establishes completion. Terminal
@@ -355,7 +354,7 @@ Opening the route costs one authenticated operation point read. It performs at m
 seconds apart while visible, stopping on terminal state or read failure, then exposes **Check again**. Hidden time
 does not spend the refresh budget. Each manual check reads the same ID once; no thread/post enumeration, upfront
 total, percentage, automatic enqueue retry or client workflow restoration is involved. Native Content alone restores
-the initiating account and checks each cleanup step. Rendering is constant in the three supplied counters.
+the initiating account and checks each withdrawal page. Rendering is constant in the three supplied counters.
 
 Review the mounted journey in Community / Authoring / Author Erasure Page. Open More actions after the reply
 composer. Current Admission Available and Enqueue Lost Response lead to the receipt. The latter keeps a draft

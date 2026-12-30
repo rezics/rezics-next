@@ -304,11 +304,7 @@ export async function purgeManuscriptEditor(tx: CommandTransaction, resource: Re
   const owner = receipt.principal.id;
   const terminal =
     command.basis === null && command.authorization === null && receipt.kind === 'content.account-erasure.manuscripts';
-  if (!terminal) {
-    requireResourceCommand(tx, resource);
-    if (command.authorization?.action !== 'manuscript:erase' || command.basis?.actorAccountId !== owner)
-      throw new GrantDeniedError();
-  }
+  if (!terminal) throw new GrantDeniedError();
   if (routeOf(owner) !== resource.route) throw new GrantDeniedError();
   const rows = await purge.run(tx, { ...key(resource), owner_id: owner, terminal });
   if (new Set(rows.map((row) => row.grant_role)).size !== rows.length) throw new AccessUnavailableError('overloaded');

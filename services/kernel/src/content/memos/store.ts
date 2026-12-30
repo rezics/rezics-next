@@ -36,6 +36,7 @@ export type MemoSummaryRow = {
   original_captured_at: Date | null;
   saved_at: Date;
   deleted_at: Date | null;
+  restore_until?: Date;
   pinned: boolean;
   tags: string[];
   excerpt: string;

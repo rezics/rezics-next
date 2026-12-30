@@ -1,3 +1,4 @@
+import { registerTrash, consumeTrash } from '../command/trash.ts';
 import invalidateTitles from './knowledge-title-invalidate.sql';
 import type { Actor, AccessClient } from '../request/access.ts';
 import {
@@ -46,6 +47,8 @@ type LifecycleRow = Readonly<{
   notebook_id: string;
   lifecycle_generation: string;
   deleted_at: Date | null;
+  restore_until: Date | null;
+  deletion_id: string | null;
   purge_started_at: Date | null;
   purge_completed: boolean;
   placement_id: string;
@@ -55,7 +58,6 @@ type RestoreProgressRow = Readonly<{
   processed_documents: string;
   pending_placements: string;
 }>;
-export const KNOWLEDGE_RESTORE_WINDOW_MS = 30 * 86400000;
 
 async function lifecycleRow(
   tx: CommandTransaction,
@@ -65,10 +67,14 @@ async function lifecycleRow(
 ): Promise<LifecycleRow | null> {
   const result = await tx.query<LifecycleRow>(
     `SELECT d.notebook_id,d.lifecycle_generation::text,d.deleted_at,d.purge_started_at,d.purge_completed,
-            d.current_publication_id,p.placement_id
+            d.current_publication_id,p.placement_id,t.restore_until,t.deletion_id
      FROM content.knowledge_document d
      JOIN content.knowledge_placement p
        ON p.route=d.route AND p.notebook_id=d.notebook_id AND p.document_id=d.document_id
+     JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
+     LEFT JOIN core.trash_item t ON t.route=d.route AND t.owner_id=n.owner_account_id
+       AND t.kind='knowledge_document' AND t.resource_id=d.document_id::text AND t.parent_id=d.notebook_id::text
+       AND t.cleared_at IS NULL
      WHERE d.route=$1 AND d.document_id=$2${lock ? ' FOR UPDATE OF d' : ''}`,
     [route, documentId],
   );
@@ -94,7 +100,7 @@ function retained(row: LifecycleRow, at: number): boolean {
   return (
     row.purge_started_at === null &&
     !row.purge_completed &&
-    (row.deleted_at === null || row.deleted_at.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS > at)
+    (row.deleted_at === null || (row.restore_until?.getTime() ?? 0) > at)
   );
 }
 
@@ -110,8 +116,7 @@ function lifecycleValue(
     structureRevisionId,
     generation: row.lifecycle_generation,
     state: row.deleted_at === null ? 'active' : 'trashed',
-    restoreUntil:
-      row.deleted_at === null ? null : new Date(row.deleted_at.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString(),
+    restoreUntil: row.deleted_at === null ? null : (row.restore_until?.toISOString() ?? null),
     restoreProgress: progress,
   };
 }
@@ -203,6 +208,7 @@ export async function changeKnowledgeLifecycle(
   action: 'trash' | 'restore',
   input: KnowledgeLifecycleInput,
   context: KnowledgeCommandContext,
+  deletionId?: string,
 ) {
   context = { ...context };
   const owner = await knowledgeOwner(deps.pool, documentId, context.deadline);
@@ -247,7 +253,11 @@ export async function changeKnowledgeLifecycle(
       deadline: context.deadline,
       clock: deps.clock,
       authorization,
-      receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { documentId, input }) },
+      receipt: {
+        kind,
+        key: context.idempotencyKey,
+        digest: requestDigest(kind, actor, { documentId, input, deletionId: deletionId ?? null }),
+      },
     },
     async (tx, { time }) => {
       if (
@@ -258,6 +268,7 @@ export async function changeKnowledgeLifecycle(
         throw new RevisionPreconditionError();
 
       if (action === 'restore') {
+        if (deletionId && current.deletion_id !== deletionId) throw new KnowledgeNotFoundError();
         const existing = await restoreProgress(tx, route, documentId);
         if (existing)
           return noEffect({
@@ -276,6 +287,20 @@ export async function changeKnowledgeLifecycle(
             )
           : null;
       const asyncRestore = action === 'restore' && Boolean(children?.rowCount);
+      const target = {
+        route,
+        ownerId: owner.owner_account_id,
+        kind: 'knowledge_document',
+        id: documentId,
+        parentId: owner.notebook_id,
+      };
+      const item = action === 'trash' ? await registerTrash(tx, target) : null;
+      if (
+        action === 'restore' &&
+        !asyncRestore &&
+        !(await consumeTrash(tx, { ...target, deletionId: current.deletion_id }))
+      )
+        throw new KnowledgeNotFoundError();
 
       const updated = await tx.query<{ lifecycle_generation: string; deleted_at: Date | null }>(
         `UPDATE content.knowledge_document SET
@@ -284,20 +309,24 @@ export async function changeKnowledgeLifecycle(
            current_publication_id=NULL
          WHERE route=$1 AND document_id=$2 AND lifecycle_generation=$3::bigint
            AND purge_started_at IS NULL AND NOT purge_completed
-           AND (deleted_at IS NULL OR deleted_at>$5::timestamptz-interval '30 days')
          RETURNING lifecycle_generation::text,deleted_at`,
         [
           route,
           documentId,
           input.expectedGeneration,
           action === 'trash' ? authoritativeTimeValue(time) : asyncRestore ? current.deleted_at : null,
-          authoritativeTimeValue(time),
         ],
       );
       const row = updated.rows[0];
       if (!row) throw new KnowledgeNotFoundError();
       if (!asyncRestore) await invalidateTitles.run(tx, { route, notebook_id: owner.notebook_id });
-      const changed: LifecycleRow = { ...current, ...row, current_publication_id: null };
+      const changed: LifecycleRow = {
+        ...current,
+        ...row,
+        current_publication_id: null,
+        restore_until: item ? new Date(item.restoreUntil) : current.restore_until,
+        deletion_id: item?.deletionId ?? current.deletion_id,
+      };
       let progress: KnowledgeLifecycleProgress | null = null;
       let complete = true;
 
@@ -339,7 +368,7 @@ export async function changeKnowledgeLifecycle(
               actor.requestedBy,
               actor.authnEpoch,
               row.lifecycle_generation,
-              new Date(current.deleted_at!.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString(),
+              current.restore_until!.toISOString(),
               authoritativeTimeValue(time),
             ],
           );

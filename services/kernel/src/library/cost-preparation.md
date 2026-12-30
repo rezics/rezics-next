@@ -158,7 +158,7 @@ fields without another metadata table or writes on GET.
 Retention inventory for the Library participant and Accounts shared-history owner:
 
 - `library.collection.presentation_kind` and `cover_media_id` are nullable values on the existing routed row. Ordinary
-  deletion retains them for the same exact 720-hour episode; restore updates the same row and preserves them. Terminal
+  deletion retains them for the same retained episode; restore updates the same row and preserves them. Terminal
   removal of that row removes both values. There is no private backup, new participant or independent cleanup ACK.
 - Native `library.collection.create`/`library.collection.update` receipts in `core.receipt.response` contain the returned
   Collection, hence both fields, including cleared nulls. Their exact existing receipt locator and account identity

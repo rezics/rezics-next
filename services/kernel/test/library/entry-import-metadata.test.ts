@@ -774,13 +774,25 @@ for (const provider of ['mal', 'anilist'] as const) {
         [f.owner.actor.accountId, expired.id],
       );
       expect((await expired.apply()).status).toBe(404);
-      await f.pool.query('DELETE FROM library.list_import_mal WHERE account_id=$1 AND id=$2', [
-        f.owner.actor.accountId,
-        expired.id,
-      ]);
+      expect(
+        (
+          await f.pool.query(
+            "SELECT 1 FROM library.list_import_mal WHERE account_id=$1 AND id=$2 AND document->>'xml' IS NOT NULL",
+            [f.owner.actor.accountId, expired.id],
+          )
+        ).rowCount,
+      ).toBe(1);
     } else {
       await expired.remove();
       expect((await expired.apply()).status).toBe(404);
+      expect(
+        (
+          await f.pool.query(
+            "SELECT 1 FROM library.list_import_anilist WHERE account_id=$1 AND import_id=$2 AND ordinal=-1 AND deletion_id IS NOT NULL AND payload->>'rawUpload' IS NOT NULL",
+            [f.owner.actor.accountId, expired.id],
+          )
+        ).rowCount,
+      ).toBe(1);
     }
     expect(await personal()).toEqual(saved);
   }, 120_000);

@@ -160,14 +160,13 @@ Native takedown and release (`:takedown`, `:releaseTakedown`) withhold and resto
 under `moderation:takedown`; configuration edits rebind live decisions to moved elements and retain superseded or
 removed originals in restricted custody; configuration reads with a live decision are owner-only (`takedown.ts`).
 Platform `:hold`/`:releaseHold`/`:purge` commit hold and cleanup intent on Global Context (`zone:purge`);
-`purgeZonePage` is the bounded worker. Account-erasure Zone payload and ordinary retention's final purged marker
+`purgeZonePage` is the bounded worker. Terminal account erasure and explicit platform disposal
 use `lockZoneHead`/`compareAndSetZone`; a live hold defers the locator and does not clear withholding.
 After the parent lock, Semantic issues cleanup admission through `admitZoneCleanup` and runs Access grant pages
 through `advanceZoneCleanupGrants`. Terminal grant drain binds the original committed `access.erasure` version and
 time and captured primary-owner evidence. The Zone CAS saves its separate grant cursor in the same transaction
 until both stores complete, independently of
-[History receiving](../history/docs/zones.md#zone-receipts-outbox-events-and-current-closure-boundary). The ordinary
-record authority remains unchanged. Zone cleanup follows the
+[History receiving](../history/docs/zones.md#zone-receipts-outbox-events-and-current-closure-boundary). A personal Trash transition never admits a grant drain or payload purge. Zone cleanup follows the
 [adopted branch contract](../../../../docs/capabilities/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
 Native, growth and browser acceptance for six-surface walks, source publication, privacy repair, withholding,
 purge, account cleanup and default-world outcomes remain unproved; helper setup and type evidence do not establish

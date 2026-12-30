@@ -834,7 +834,7 @@ test('lost score acknowledgements reconcile the original credential and exact na
     expect(await snapshot()).toEqual(effects);
     expect(await c.stored(uploadId)).toEqual({ ...frozen, status: 'applied' });
     expect(await c.votes.reconcilePutVote(c.actor, frozen.command.receipt)).toEqual(committed);
-    await c.send('DELETE', `${base}/${uploadId}`);
+    if (terminal === 'cancel') await c.send('DELETE', `${base}/${uploadId}`);
     expect((await f.send(c.bearer, 'GET', `${base}/${uploadId}/source`)).status).toBe(404);
     expect(await snapshot()).toEqual(effects);
   }
@@ -957,7 +957,7 @@ test('an original score intent cannot admit a fresh effect after source change, 
         await f.pool.query(
           'UPDATE semantic.identity_epoch_control SET allocated_epoch=allocated_epoch-1, published_epoch=published_epoch-1 WHERE partition_no=0',
         );
-      if (change !== 'remove') await c.send('DELETE', `${base}/${uploadId}`);
+      if (change !== 'remove' && change !== 'expire') await c.send('DELETE', `${base}/${uploadId}`);
     }
   }
 }, 180000);
@@ -1072,7 +1072,7 @@ test('VNDB typed dates select one repeat, preserve precision, and clear only wit
     outcomes: [{ fields: [{ status: 'cleared' }] }],
   });
   expect(await sessions.readSessionJournal(f.owner.actor, first.id)).toEqual(accepted);
-  await json('DELETE', `${base}/${uploadId}`);
+  expect((await f.send('owner', 'DELETE', `${base}/${uploadId}`)).status).toBe(404);
 }, 120000);
 test('lost state acknowledgement reconciles the original receipt after expiry without source disclosure or a second effect', async () => {
   const service = createVndbImport({ pool: f.pool, access: f.access, tokens: f.tokens, routeKey: testRouteKey() });
@@ -1118,7 +1118,7 @@ test('lost state acknowledgement reconciles the original receipt after expiry wi
     [f.owner.actor.accountId, id],
   );
   expect(stored.rows[0].receipt.transactionId).toBe(accepted.transactionId);
-  await json('DELETE', `${base}/${id}`);
+  expect((await f.send('owner', 'DELETE', `${base}/${id}`)).status).toBe(404);
 }, 120000);
 
 test('an interrupted state dispatch cannot create a fact after source cancellation', async () => {
@@ -1199,7 +1199,7 @@ test('correcting one match retires only that rows consent; metadata lost acknowl
   expect(await f.inspect()).toMatchObject({ entries: effects.entries, sessions: effects.sessions });
   expect((await json('GET', `/v1/libraryEntries/${corrected}/personal`)).personalEntry.note).toBeNull();
   expect((await json('GET', `/v1/libraryEntries/${second}/personal`)).personalEntry.note).toBe('Two');
-  await json('DELETE', `${base}/${id}`);
+  expect((await f.send('owner', 'DELETE', `${base}/${id}`)).status).toBe(404);
 }, 120000);
 
 test('XML bounds, exact identifier kinds, missing/zero/invalid evidence and native terminal denial', async () => {

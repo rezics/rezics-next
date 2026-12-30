@@ -28,6 +28,8 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { accountHref } from '../../subject/subject-href';
 import { staffHref } from '../address';
 import { useStaffDuty } from '../workspace';
+import { TrashPanel } from '../../settings/trash';
+import { useSettingsSessionOwner } from '../../settings/settings-session-owner';
 import { readStaffAccount } from './actions';
 import { accountSelector } from '../../accounts/identity-lookup';
 import { routedId } from '../../accounts/reference';
@@ -151,6 +153,7 @@ function AccountSearch({
   const session = source.read();
   const viewerId = session?.state === 'signed-in' ? session.subject : null;
   const csrf = session?.csrfToken ?? null;
+  const recoveryOwner = useSettingsSessionOwner(csrf, viewerId);
   const exact = routedId(initialQuery.toLowerCase());
   const searching = !!initialQuery && !!accountSelector(initialQuery) && input === initialQuery;
   useLoadingFeedback(searching && !result);
@@ -301,6 +304,11 @@ function AccountSearch({
         {(!account || problem) && m.staff_accounts_refresh()}
       </Button>
       {account && <AccountActions account={account} />}
+      {account?.recover && recoveryOwner?.isCurrent() && (
+        <div className="col-span-full">
+          <TrashPanel key={account.id} owner={recoveryOwner} retainedFor={account.id} />
+        </div>
+      )}
     </section>
   );
 }

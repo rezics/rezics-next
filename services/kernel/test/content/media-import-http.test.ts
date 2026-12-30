@@ -40,7 +40,7 @@ const actions = [
   'media:read_reservation',
   'media:read',
   'media:complete',
-  'media:erase',
+  'media:delete',
 ];
 const input: MediaImportRequest = {
   containerId,

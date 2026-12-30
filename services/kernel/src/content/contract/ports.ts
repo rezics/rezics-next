@@ -33,10 +33,6 @@ export type ContentAuthoredFieldInput = Readonly<{
   document: unknown;
 }>;
 
-export type ContentAuthoredFieldPort = {
-  erase(id: string, deadline: ContentDeadline): Promise<{ id: string; subject: string; authorId: string } | null>;
-};
-
 export type ContentBoardCursorKey = Readonly<{ publishedAt: string; threadId: string }>;
 export type ContentBoardRankCursorKey = Readonly<{ rank: number; threadId: string }>;
 
@@ -97,7 +93,6 @@ export type ContentConfigPort = {
 
 export type ContentApplicationPorts = {
   readonly documents: ContentDocumentPort;
-  readonly authoredFields: ContentAuthoredFieldPort;
   readonly ranking: ContentRankingPort;
   readonly publication?: ContentPublicationPort;
   readonly work?: ContentWorkRegistrationPort;
@@ -162,10 +157,6 @@ export type ContentApplication = {
   refreshRanks(pool: ContentPool, partitions?: readonly number[]): Promise<number>;
   admitAuthoredField(input: ContentAuthoredFieldInput): void;
   nextAuthoredFieldId(): string;
-  eraseAuthoredField(
-    id: string,
-    deadline: ContentDeadline,
-  ): Promise<{ id: string; subject: string; authorId: string } | null>;
   normalizeBoardQuery(query: string): string;
   workerStepDeadline(): number;
   workerLongStepDeadline(): number;

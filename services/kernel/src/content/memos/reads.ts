@@ -3,7 +3,6 @@ import type { AccessClient } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../../tokens/cursor.ts';
 import { readCanonicalBody } from '../document.ts';
-import { KNOWLEDGE_RESTORE_WINDOW_MS } from '../knowledge-lifecycle.ts';
 import {
   KNOWLEDGE_PAGE_LIMIT,
   KnowledgeInvalidCursorError,
@@ -186,9 +185,7 @@ function summary(row: MemoSummaryRow) {
     ...(row.task_total > 0 ? { checklist: { total: row.task_total, open: row.task_open } } : {}),
     ...saved(row),
     deletedAt: row.deleted_at?.toISOString() ?? null,
-    restoreUntil: row.deleted_at
-      ? new Date(row.deleted_at.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString()
-      : null,
+    restoreUntil: row.restore_until?.toISOString() ?? null,
   };
 }
 
@@ -310,11 +307,11 @@ export async function listMemos(
   const page = pageWindow(deps, viewer, { state }, input);
   const { anchor, value } = await viewer.read(async (client) => {
     const params = { ...page.params, owner };
-    const cutoff = new Date(deps.clock().getTime() - KNOWLEDGE_RESTORE_WINDOW_MS).toISOString();
+    const at = deps.clock().toISOString();
     const result =
       state === 'active'
         ? await client.query<ListRow>(active.sql, nativeQueryValues(active, params))
-        : await client.query<ListRow>(trash.sql, nativeQueryValues(trash, { ...params, cutoff }));
+        : await client.query<ListRow>(trash.sql, nativeQueryValues(trash, { ...params, at }));
     return result.rows;
   });
   const next = page.next(anchor.epoch, value);

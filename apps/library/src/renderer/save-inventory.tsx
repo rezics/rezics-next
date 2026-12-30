@@ -82,11 +82,7 @@ export function ProfileRecovery({
   ]);
   const kind = privateSaveKind(instance);
   const eligible = backups?.filter(
-    (row) =>
-      row.kind === kind &&
-      row.state !== 'deleting' &&
-      !reserved.has(row.profileId) &&
-      (!linked || linked === row.profileId),
+    (row) => row.kind === kind && !reserved.has(row.profileId) && (!linked || linked === row.profileId),
   );
   const needle = query.trim().toLowerCase();
   const matches =
@@ -237,13 +233,13 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
               <div className="actions">
                 <ConfirmAction
                   destructive
-                  label={row.state === 'deleting' ? 'Finish removal' : 'Delete cloud copy'}
+                  label="Move cloud copy to Trash"
                   title="Remove this account backup?"
                   description={
                     summary(row).join(' · ') +
                     ' · ' +
                     shortenIdentifier(row.snapshotId, peers.get(row.snapshotId)) +
-                    ' will be permanently removed from the cloud. Local files stay on this computer.'
+                    ' will move to account Trash for 30 days. Local files stay on this computer.'
                   }
                   confirm={async () => {
                     await api.removeAccountSave(inventory.review, row.snapshotId);

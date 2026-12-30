@@ -23,6 +23,20 @@ SET row_security = off;
 CREATE SCHEMA openings;
 
 
+--
+-- Name: retain_closed_intent(); Type: FUNCTION; Schema: openings; Owner: -
+--
+
+CREATE FUNCTION openings.retain_closed_intent() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    INSERT INTO openings.retained_intent (route,venue_id,account_id,host_id,intent_id,request)
+    VALUES (OLD.route,OLD.venue_id,OLD.account_id,OLD.host_id,OLD.intent_id,to_jsonb(OLD));
+    RETURN NEW;
+END $$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -70,6 +84,7 @@ CREATE TABLE openings.intent (
     venue_id uuid NOT NULL,
     host_id uuid NOT NULL,
     account_id uuid NOT NULL,
+    member boolean DEFAULT true NOT NULL,
     intent_id uuid,
     preferences jsonb,
     submitted_at bigint,
@@ -107,6 +122,22 @@ CREATE TABLE openings.notice (
 
 
 --
+-- Name: retained_intent; Type: TABLE; Schema: openings; Owner: -
+--
+
+CREATE TABLE openings.retained_intent (
+    route integer NOT NULL,
+    venue_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    host_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    request jsonb NOT NULL,
+    retained_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT retained_intent_route_check CHECK ((route = 0))
+);
+
+
+--
 -- Name: seat; Type: TABLE; Schema: openings; Owner: -
 --
 
@@ -135,6 +166,7 @@ CREATE TABLE openings.standing (
     route integer DEFAULT 0 NOT NULL,
     account_id uuid NOT NULL,
     id uuid NOT NULL,
+    deleted_at timestamp with time zone,
     revision integer DEFAULT 1 NOT NULL,
     subject_id uuid NOT NULL,
     region_key text NOT NULL COLLATE pg_catalog."C",
@@ -239,6 +271,14 @@ ALTER TABLE ONLY openings.notice
 
 
 --
+-- Name: retained_intent retained_intent_pkey; Type: CONSTRAINT; Schema: openings; Owner: -
+--
+
+ALTER TABLE ONLY openings.retained_intent
+    ADD CONSTRAINT retained_intent_pkey PRIMARY KEY (route, venue_id, account_id, intent_id);
+
+
+--
 -- Name: seat seat_account_id_slot_excl; Type: CONSTRAINT; Schema: openings; Owner: -
 --
 
@@ -268,14 +308,6 @@ ALTER TABLE ONLY openings.standing_offer
 
 ALTER TABLE ONLY openings.standing
     ADD CONSTRAINT standing_pkey PRIMARY KEY (route, account_id, id);
-
-
---
--- Name: standing standing_target; Type: CONSTRAINT; Schema: openings; Owner: -
---
-
-ALTER TABLE ONLY openings.standing
-    ADD CONSTRAINT standing_target UNIQUE (route, account_id, subject_id, region_key, version_key);
 
 
 --
@@ -313,6 +345,13 @@ CREATE INDEX intent_booking ON openings.intent USING btree (route, venue_id, boo
 --
 
 CREATE INDEX intent_host ON openings.intent USING btree (host_id, route, venue_id, account_id);
+
+
+--
+-- Name: intent_member; Type: INDEX; Schema: openings; Owner: -
+--
+
+CREATE INDEX intent_member ON openings.intent USING btree (account_id, route, venue_id) WHERE member;
 
 
 --
@@ -365,6 +404,20 @@ CREATE INDEX pending_bookings ON openings.attempt USING btree (route, venue_id) 
 
 
 --
+-- Name: retained_intent_host; Type: INDEX; Schema: openings; Owner: -
+--
+
+CREATE INDEX retained_intent_host ON openings.retained_intent USING btree (host_id, route, venue_id, account_id, intent_id);
+
+
+--
+-- Name: retained_intent_owner; Type: INDEX; Schema: openings; Owner: -
+--
+
+CREATE INDEX retained_intent_owner ON openings.retained_intent USING btree (account_id, route, venue_id, intent_id);
+
+
+--
 -- Name: seat_host; Type: INDEX; Schema: openings; Owner: -
 --
 
@@ -379,10 +432,24 @@ CREATE INDEX seat_owner ON openings.seat USING btree (account_id, route, venue_i
 
 
 --
+-- Name: standing_active; Type: INDEX; Schema: openings; Owner: -
+--
+
+CREATE INDEX standing_active ON openings.standing USING btree (route, account_id, id) WHERE (deleted_at IS NULL);
+
+
+--
 -- Name: standing_offer_directory; Type: INDEX; Schema: openings; Owner: -
 --
 
 CREATE INDEX standing_offer_directory ON openings.standing_offer USING btree (route, subject_id, region_key, version_key, venue_id);
+
+
+--
+-- Name: standing_target; Type: INDEX; Schema: openings; Owner: -
+--
+
+CREATE UNIQUE INDEX standing_target ON openings.standing USING btree (route, account_id, subject_id, region_key, version_key) WHERE (deleted_at IS NULL);
 
 
 --
@@ -411,6 +478,13 @@ CREATE INDEX venue_due ON openings.venue USING btree (route, evaluate_at, id) WH
 --
 
 CREATE INDEX venue_owner ON openings.venue USING btree (owner_id, route, id);
+
+
+--
+-- Name: intent retain_closed_intent; Type: TRIGGER; Schema: openings; Owner: -
+--
+
+CREATE TRIGGER retain_closed_intent BEFORE UPDATE OF intent_id ON openings.intent FOR EACH ROW WHEN (((old.intent_id IS NOT NULL) AND (new.intent_id IS NULL))) EXECUTE FUNCTION openings.retain_closed_intent();
 
 
 --

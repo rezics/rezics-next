@@ -30,6 +30,11 @@ its registered record shapes. The selected account needs the application data ga
 `app_data:read` or `app_data:write` scope. Record IDs are stable within their account, namespace and kind.
 A settings write changes the `settings/default` record independently of account preferences.
 
+Deleting a record or clearing the Launcher area moves its previous contents to account Trash.
+For 30 days, unless you clear the item sooner, you can restore it from the Website. The Website
+shows only the name “Launcher”. Only the authorized Launcher can read the stored keys or values.
+A newer value or a nonempty destination prevents replacement. Refresh on the device before editing.
+
 The [main process](../../../apps/library/src/main/cloud-rpc.ts) binds each operation to the account displayed
 by the [desktop](../../../apps/library/src/renderer/cloud-workspace.tsx). It validates the command and
 rechecks the session before delivering a result. Replacing or disconnecting the session aborts its work
@@ -52,11 +57,13 @@ people who must keep their local data separate should use separate OS profiles.
 
 ## Recover a backup after clearing profiles
 
-Open **Cloud saves** and choose **Show all backups**. The list also covers interrupted uploads,
-unfinished deletions and games no longer installed. A player with private file access can finish
-deleting a backup without first recreating its profile. Removing a cloud copy leaves local saves intact.
+Open **Cloud saves** and choose **Show all backups**. The list also covers interrupted uploads
+and games no longer installed. With private file access, you can move a backup to Trash without
+recreating its profile. Removing a cloud copy leaves local saves intact.
 Account storage separates completed saves from space reserved for transfers. A byte limit appears only
-when enforced. Resume an interrupted upload within seven days of starting it.
+when enforced. Resume an interrupted upload within seven days of starting it. Moving a backup
+or transfer to Trash preserves the uploaded bytes and storage reservation. The service keeps them
+after clearing or expiry. Restoring an incomplete transfer starts a fresh seven-day upload window.
 
 Select the correct installation and open **Game profiles** → **Recover a profile from a cloud backup**.
 Choose **Show eligible backups**. A surviving link limits the list to that profile. Otherwise, the list

@@ -85,8 +85,6 @@ CREATE UNIQUE INDEX zone_erasure_key ON zones.zone (erasure_key, route);
 
 CREATE INDEX zone_owner_keys ON zones.zone (route, owner_id, state, zone_id);
 
-CREATE INDEX zone_record_retention_due ON zones.zone (route, zone_id) WHERE (state = 'deleted'::text);
-
 -- Triggers
 CREATE TRIGGER zone_page_preparation_invalidation AFTER UPDATE OF revision, lifecycle_revision, state, owner_id, configuration, mounts, release_digest, withholding ON zones.zone
     FOR EACH ROW EXECUTE FUNCTION zones.clear_page_preparation();

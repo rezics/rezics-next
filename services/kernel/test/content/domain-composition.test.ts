@@ -18,21 +18,10 @@ const candidate = '22222222-2222-4222-8222-222222222222';
 
 function fakePorts(overrides: Partial<ContentApplicationPorts> = {}): ContentApplicationPorts {
   let now = 1_000;
-  const erased: { id: string; subject: string; authorId: string } | null = {
-    id: subject,
-    subject,
-    authorId: candidate,
-  };
   return {
     documents: {
       async read(_client, _route, id) {
         return id === subject ? { availability: 'available', origin: 'account', subject, candidate } : null;
-      },
-    },
-    authoredFields: {
-      async erase(id, deadline) {
-        if (now >= deadline) return null;
-        return id === subject ? erased : null;
       },
     },
     ranking: {
@@ -98,12 +87,6 @@ test('Content application ranks, rejects media authored fields and budgets worke
     AuthoredFieldRejectedError,
   );
   expect(application.workerStepDeadline()).toBe(1_000 + CONTENT_WORKER_STEP_MS);
-  expect(await application.eraseAuthoredField(subject, 2_000)).toEqual({
-    id: subject,
-    subject,
-    authorId: candidate,
-  });
-  expect(await application.eraseAuthoredField(subject, 500)).toBeNull();
 });
 
 test('rank selection uses the Content clock and cannot add or repeat a requested home', async () => {

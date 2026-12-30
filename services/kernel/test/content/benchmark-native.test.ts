@@ -118,6 +118,10 @@ test('a blind voter sees no model metadata before choosing, and cannot revise th
     for (const entry of aggregate.battles) expect(entry.reveal).toBeUndefined();
     await f.command(author, { kind: 'withdraw', id }, 200);
     expect((await read()).status).toBe(404);
+    const trash = '/v1/accounts/' + f.author.actor.accountId + '/trash';
+    const item = (await f.call('GET', trash)).value.items.find((r: { kind: string }) => r.kind === 'benchmark_version');
+    expect((await f.call('POST', trash + '/' + item.ticket + '/restore')).status).toBe(200);
+    expect((await publicRead()).rankings).toEqual(aggregate.rankings);
     const privateVersion = await f.command(
       author,
       {

@@ -118,11 +118,10 @@ describe('moderation HTTP with migrated storage and current Access', () => {
       }
     }
     expect(actions.get('moderation:takedown')?.anonymous).toBe(false);
-    expect(actions.get('post:erase')?.anonymous).toBe(false);
+    expect(actions.get('post:delete')?.anonymous).toBe(false);
     expect(actions.get('account:read')?.anonymous).toBe(false);
-    for (const kind of ['threads', 'posts']) {
-      expect(document.paths[`/v1/${kind}/{id}:erase`]?.post?.['x-action']).toBe('post:erase');
-    }
+    expect(document.paths['/v1/posts/{id}:erase']).toBeUndefined();
+    expect(document.paths['/v1/threads/{id}:trash']?.post?.['x-action']).toBe('post:delete');
     expect(document.paths['/v1/operations/{id}']?.get?.['x-action']).toBe('account:read');
     expect(Object.keys(document.paths).some((path) => path.includes('/$takeDown') || path.includes('/$erase'))).toBe(
       false,
@@ -135,7 +134,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
     const before = await effects();
     for (const body of [
       { ...reason, actorId: fixture.principal },
-      { ...reason, action: 'post:erase' },
+      { ...reason, action: 'post:delete' },
     ]) {
       const spoof = await call('POST', path, body, undefined, fixture.principal);
       expect(spoof.response.status).toBe(400);
@@ -275,8 +274,8 @@ describe('moderation HTTP with migrated storage and current Access', () => {
     const revised = await call('POST', `/v1/posts/${post.id}/revisions`, { body: snapshot('Second erased sentinel') });
     expect(revised.response.status).toBe(200);
     const unrelated = await create('Unrelated retained sentinel');
-    const erase = await call('POST', `/v1/posts/${post.id}:erase`, { reason: 'Author request' });
-    expect(erase.response.status).toBe(200);
+    const erase = await call('DELETE', `/v1/posts/${post.id}`);
+    expect(erase.response.status).toBe(204);
     expect(erase.response.headers.get(SESSION_HEADER)).toBeTruthy();
     await grant(thread.id, 'moderation:takedown');
     await grant(thread.id, 'thread:read');
@@ -308,7 +307,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
 
   test('author erasure initiation returns a bounded Operation and anonymous status is concealed', async () => {
     const thread = await create();
-    const initiated = await call('POST', `/v1/threads/${thread.id}:erase`, { authorId: fixture.actor });
+    const initiated = await call('POST', `/v1/threads/${thread.id}:trash`, { authorId: fixture.actor });
     expect(initiated.response.status).toBe(202);
     expect(initiated.response.headers.get(SESSION_HEADER)).toBeTruthy();
     expect(initiated.body).toMatchObject({
@@ -319,7 +318,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
         threadId: thread.id,
         authorId: fixture.actor,
         processedPosts: 0,
-        erasedRevisions: 0,
+        movedPosts: 0,
         steps: 0,
       },
     });

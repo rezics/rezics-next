@@ -35,7 +35,7 @@ export async function purgeObject(pool: Pool, storage: MediaStorage, mediaId: Me
     }
   });
   if (!media) return { mediaId, outcome: 'already_absent' };
-  if (!media.erased && media.state !== 'rejected') return { mediaId, outcome: 'fenced' };
+  if (media.trashed || (!media.erased && media.state !== 'rejected')) return { mediaId, outcome: 'fenced' };
   // Image/import publishers await all writes under the media row lock before
   // committing these terminal facts. No late output can follow this purge.
   // Release the read connection first; storage failures escape to the durable

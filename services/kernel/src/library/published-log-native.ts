@@ -10,7 +10,6 @@ import type { AccessContext } from '../request/access.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import {
   publishedLogDeletePlan,
-  publishedLogDuePlan,
   publishedLogFullDisclosureWork,
   publishedLogInsertPlan,
   publishedLogLockPlan,
@@ -19,7 +18,6 @@ import {
   publishedLogPointReadOperationPlan,
   publishedLogPublicAccountWork,
   publishedLogPublishOperationPlan,
-  publishedLogPurgePlan,
   publishedLogReadPlan,
   publishedLogRemainingMs,
   publishedLogRestoreOperationPlan,
@@ -40,11 +38,9 @@ import partitionRead from '../partition/read.sql';
 import read from './published-log-read.sql';
 import lock from './published-log-lock.sql';
 import page from './published-log-page.sql';
-import due from './published-log-due.sql';
 import insert from './published-log-insert.sql';
 import remove from './published-log-delete.sql';
 import restore from './published-log-restore.sql';
-import purge from './published-log-purge.sql';
 import sessionRead from './progress-store-session-read.sql';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -157,10 +153,6 @@ export const executePublishedLogPage = (
   client: Parameters<typeof page.run>[0],
   plan: ReturnType<typeof publishedLogPagePlan>,
 ) => consumePublishedLogWork(plan.kind, plan.total, () => page.run(client, plan.input));
-export const executePublishedLogDue = (
-  client: Parameters<typeof due.run>[0],
-  plan: ReturnType<typeof publishedLogDuePlan>,
-) => consumePublishedLogWork(plan.kind, plan.total, () => due.run(client, plan.input));
 export const executePublishedLogInsert = (
   client: Parameters<typeof insert.run>[0],
   plan: ReturnType<typeof publishedLogInsertPlan>,
@@ -173,10 +165,6 @@ export const executePublishedLogRestore = (
   client: Parameters<typeof restore.run>[0],
   plan: ReturnType<typeof publishedLogRestorePlan>,
 ) => consumePublishedLogWork(plan.kind, plan.total, () => restore.run(client, plan.input));
-export const executePublishedLogPurge = (
-  client: Parameters<typeof purge.run>[0],
-  plan: ReturnType<typeof publishedLogPurgePlan>,
-) => consumePublishedLogWork(plan.kind, plan.total, () => purge.run(client, plan.input));
 
 /** Original absolute deadline plus the existing Access ledger. Remaining ms size retries, not this cutoff. */
 export function publishedLogAccessContext(pool: Pool, deadline: number): AccessContext {
@@ -333,16 +321,12 @@ function logLeaf(sql: string, operands: readonly unknown[]): Bound | undefined {
       return publishedLogLockPlan(inputOf(lock, operands) as Parameters<typeof publishedLogLockPlan>[0]).total;
     if (sql === page.sql)
       return publishedLogPagePlan(inputOf(page, operands) as Parameters<typeof publishedLogPagePlan>[0]).total;
-    if (sql === due.sql)
-      return publishedLogDuePlan(inputOf(due, operands) as Parameters<typeof publishedLogDuePlan>[0]).total;
     if (sql === insert.sql)
       return publishedLogInsertPlan(inputOf(insert, operands) as Parameters<typeof publishedLogInsertPlan>[0]).total;
     if (sql === remove.sql)
       return publishedLogDeletePlan(inputOf(remove, operands) as Parameters<typeof publishedLogDeletePlan>[0]).total;
     if (sql === restore.sql)
       return publishedLogRestorePlan(inputOf(restore, operands) as Parameters<typeof publishedLogRestorePlan>[0]).total;
-    if (sql === purge.sql)
-      return publishedLogPurgePlan(inputOf(purge, operands) as Parameters<typeof publishedLogPurgePlan>[0]).total;
   } catch {
     return sqlAxes(bytesOf(sql, operands));
   }

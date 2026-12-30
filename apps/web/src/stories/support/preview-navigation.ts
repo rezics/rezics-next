@@ -26,6 +26,25 @@ type PreviewNavigateEvent = Event & {
   formData: FormData | null;
 };
 
+// Controls change the manager's shareable URL. A second write to the canvas URL would
+// retire the mounted reader and send the iframe address through the draft guard.
+export function keepStoryVisit() {
+  const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+  if (!navigation || window.parent === window) return;
+  function keepAddress(raw: Event) {
+    const event = raw as PreviewNavigateEvent;
+    if (!event.cancelable || event.navigationType !== 'replace') return;
+    const next = new URL(event.destination.url);
+    const current = new URL(window.location.href);
+    if (!current.searchParams.has('id') || next.searchParams.get('args') === current.searchParams.get('args')) return;
+    next.searchParams.delete('args');
+    current.searchParams.delete('args');
+    if (next.href === current.href) event.preventDefault();
+  }
+  navigation.addEventListener('navigate', keepAddress);
+  return () => navigation.removeEventListener('navigate', keepAddress);
+}
+
 export type PreviewNewTabs = boolean | ((destination: URL) => URL | undefined);
 
 /** Adapt document navigation to this mounted PageStory's existing router, including location.assign. */

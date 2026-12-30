@@ -20,7 +20,7 @@ All pages are private, no-store. Every call requires the receiving owner's curre
 admission. Progress pages, review, apply and result also require reading_progress exposure. Review requires copy:list
 and progress_session:read; apply requires copy:list, progress_session:read, progress_session:create and
 progress_session:update. Upload IDs, archived Session IDs and review IDs are scoped to the receiving account.
-Foreign, expired, cancelled-for-apply, removing and terminal-account evidence cannot disclose or start effects.
+Foreign, expired, cancelled-for-apply, trashed and terminal-account evidence cannot disclose or start effects.
 
 | Method                                                              | Body/query                                                                                               | Result                                                            |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -93,9 +93,14 @@ Cancellation prevents a command that has not yet been claimed. A claimed in-flig
 checkpointed before the application reports a partial result; accepted Sessions remain. Partial reports how many
 bounded steps were accepted. Ordinary addressed Session retirement remains a separate native command.
 
-Upload cancellation keeps inspection available until the fixed expiry and prevents new review/apply effects. The
-owner can delete expired evidence; account erasure calls the same bounded removeCopyArchivePage cleanup. Removing
-archive/review/application evidence does not undo a native Session already accepted.
+Cancellation keeps inspection available until the seven-day deadline and stops new effects.
+If the inspection has expired, a fresh upload can move the previous archive to Trash in the same
+transaction. Its 30-day window starts at the original expiry. A later upload cannot extend it.
+`POST /v1/libraryCopyArchives/{id}/trash` hides the upload and all reviews, application operands and results
+in one transaction. It also frees the active slot. An owner may restore the archive for inspection in
+an empty slot for 30 days after withdrawal unless they clear it earlier. Restoration opens a fresh
+seven-day inspection window in cancelled state. Existing Sessions and commitments remain independent.
+Clearing Trash or reaching its deadline never schedules a purge.
 
 ## Limits and caller cost
 
@@ -109,7 +114,7 @@ archive/review/application evidence does not undo a native Session already accep
 | I                 | 20 selected episode IDs, limited by the delivered direct-membership cap                                                                                                                                                           |
 | review retention  | 4,096 review rows and 32 MiB evidence per upload; each review at most 32 KiB                                                                                                                                                      |
 | command retention | 8 KiB canonical JSON operands per application; at most 4,096 applications per upload                                                                                                                                              |
-| lifetime/cleanup  | 7-day expiry is eligibility, not timed physical deletion; each removal or terminal-erasure call deletes at most 100 indexed child rows, then a separate empty-root delete; the helper's returned `removed` count is children only |
+| Lifetime | Inspection lasts seven days. Trash changes one root. Only terminal account erasure can drain up to 100 children and an empty root per step. |
 
 Parsing is O(U+N) under the byte/depth/record limits. Review uses one selected-occurrence lookup, at most 3I origin-distinguished selected
 unit rows, one current Subject/profile observation and final currentness fence, plus at most I bounded direct
@@ -142,16 +147,10 @@ review/application, then a currentness recheck) plus `readSession` and, when the
 A scalar plan with empty `unitIds` has E=0 episode reads. The complete journey is Apply + `progressResult` +
 serialization of both responses.
 
-Cleanup enters through owner `remove` or terminal-erasure `copy_archive`, each holding the root lock after
-admission, not through `removeCopyArchivePage` alone. The shared page budget is at most 100 child rows across
-application, review and upload-row tables and is not reset per table. Each visited table does one indexed bounded
-selection/delete. A separate indexed root DELETE with three bounded existence probes runs after that; the final page
-may therefore remove 100 children plus one root. The helper's returned `removed` counts children, not the root.
-SQL statement count is not the removed-row count. A 100-row all-application page can physically delete at most
-800 KiB of active command JSON, plus separately bounded row/review/result data; that 800 KiB is not a charge for
-the root, probes, locks or wrapper. Root/probes/locks/wrapper are charged separately. The seven-day expiry makes
-evidence eligible; it does not promise timed physical deletion. Explicit removal and terminal erasure continue while
-children remain.
+Terminal graph erasure locks one owner/upload root at a time. Its shared budget is 100 child rows
+across applications, reviews and upload records. The empty-root check probes all three child indexes.
+The final transaction counts the root as one additional row. A full page of application operands
+can include 800 KiB of active command JSON, plus row, review, outcome and transaction overhead.
 
 Completed-unit membership is paid by the native episode command once. Page and cleanup work use the archive's
 section/session indexes. No arbitrary LIMIT over unrelated units or History establishes the I/P bounds. No
@@ -175,20 +174,20 @@ Session/unit/History population is U.
   records `stale`/`failed`. Envelope in U remains constant/log.
 - Result: R=2, S=1, E=1 if unit IDs else 0. Scalar recovery here has E=0. Envelope in U: constant/log.
 - Journey: J = Apply + Result + both serializations. Zero Session reads describes Apply only.
-- Cleanup page: wrapper (admission, authorization, currentness, operational transaction) + root lock + removing
-  mark + per visited child table an indexed select/delete against the remaining shared budget + optional root
-  delete with three probes. Envelope in U: constant statements/rows, logarithmic blocks. Change-linear in C_child,
-  not in total owner history. Final page: C_child + C_root. 800 KiB is the application-command JSON maximum on an
-  all-application child page, charged beside the root/probes/locks/wrapper, not instead of them.
+- Moving an archive to Trash checks admission, locks the matching root, inserts one recovery ticket
+  and marks one root. Row and statement counts are constant. Index seeks grow logarithmically.
+- Terminal account erasure charges the root, its lock, three child probes and physical work for the
+  bounded child page separately.
 
-Decision: archive whole-caller checks use the public cost-folded capture and a post-drain boundary for read-only verification. The crossing-table cleanup callback contains only owner removal and bounded result assertions; exact-ID absence stays in post-drain verification.
+The growth fixture measures owner withdrawal through the service. Verification after the captured
+transactions drain checks the original review IDs and command sizes.
 
 Native64/512/4096 whole-caller statements, returned/affected rows and shared hit/read for apply, retry,
-rejection/rollback, `progressResult` and owner-remove cleanup remain unmeasured until each scale runs against the
+rejection/rollback, `progressResult` and withdrawal remain unmeasured until each scale runs against the
 admitted source, compiler and schema and records supported captured plans. The existing
 `services/kernel/test/library/copy-archive-progress-growth.test.ts` is the acceptance against an isolated native
 stack and bounded fixture. Unrelated same-owner Session/unit/History rows are seeded as planner population; measured
-callers remain the production apply, result and owner-remove paths. Sequential scans are allowed only while a
+callers remain the production apply, result and withdrawal paths. Sequential scans are allowed only while a
 relation stays within the shared eight-page tiny-heap limit; unit, History, archive child tables and
 `progress_session` are checked once they exceed it. Source review alone establishes neither a native Session
 failure nor a pass. The fixture encodes a canonical v1 artifact from the native Session; the focused owner-outcome test in
@@ -218,14 +217,13 @@ Upload/review/apply commands retain their exact operands, key and sealed origina
 commands survive mounted-visit retirement in private memory; matching bindings can reconcile them. Viewer,
 credential, exposure, locale or address replacement hides evidence and retires callbacks. A reload loses this
 memory, so navigation stays blocked while acknowledgement is unresolved. Native command storage remains authoritative.
-Cancellation stops unclaimed effects and original-command replay reconciles an in-flight claim. Removal repeats the
-native bounded DELETE until complete; accepted Sessions remain independently readable.
+Cancellation stops unclaimed effects and original-command replay reconciles an in-flight claim. One Trash request retires the inspection. Accepted Sessions remain independently readable.
 
 Canonical v1 files reach native validation as original bytes, including provider rows, exact version and final totals.
 Unsupported sections stay in manifest and coverage evidence; only explicitly reviewed Session/unit facts are adopted.
 
 For a composed caller let H/O/T be holdings/occurrence/unit pages inspected, M membership reviews, R final reviews,
-A confirmed applications, L original-command retries and D bounded deletion calls. Native HTTP operations are
+A confirmed applications, L original-command retries and D Trash requests. Native HTTP operations are
 `1+H+O+T+M+R+A+L+A+D+C` including upload, one result read per application and C cancellation requests; deliberate
 result refreshes add one each. A scalar application retains the existing ten-command/twenty-archive-operation bound,
 so A applications contribute at most 10A nested native commands and 20A archive operations before replay and result
@@ -233,7 +231,7 @@ reads. Membership reviews pay the same bounded current-profile/direct-membership
 pays its actual Session read and optional exact episode read; neither is an Apply-only cost.
 
 Let wire sizes be U for raw upload, h/o/t for page responses, q/r for review request/response, a/s for apply/result,
-and c/d for cancellation/deletion responses. Composed native bytes are
+and c/d for cancellation/Trash responses. Composed native bytes are
 `U + Σh + Σo + Σt + Σ(q+r) + Σ(a+s) + retryBytes + Σc + Σd`, plus paths, keys, headers and JSON framing for each
 operation. Web upload adds `4*ceil(U/3)` base64 characters plus its RPC framing; it is not another native evidence
 store. Review is at most 32 KiB, active canonical command at most 8 KiB, while cumulative checkpoint serialization

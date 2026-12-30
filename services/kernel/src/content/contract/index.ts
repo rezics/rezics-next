@@ -53,7 +53,6 @@ export type {
   ContentApplication,
   ContentApplicationPorts,
   ContentAuthoredFieldInput,
-  ContentAuthoredFieldPort,
   ContentBoardCursorBinding,
   ContentBoardCursorKey,
   ContentBoardRankCursorKey,

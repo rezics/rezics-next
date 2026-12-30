@@ -105,6 +105,7 @@ export async function getCustody(db: CommandTransaction, id: string, forUpdate =
 
 export async function getSubmission(db: CommandTransaction, id: string, forUpdate = false) {
   const s = await getCustody(db, id, forUpdate);
+  if (s.deleted_at) missing();
   if (forUpdate && s.state === 'ready' && s.subject_id) await requireVideoHomes(db, id, s.subject_id);
   return (await selectedSubmissions(db, [s]))[0]!;
 }

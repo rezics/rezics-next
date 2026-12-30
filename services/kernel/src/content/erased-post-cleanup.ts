@@ -2,7 +2,6 @@ import type { Pool } from 'pg';
 import { deadlineClient, within } from './access-port.ts';
 import { withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
-import startPurge from './start-post-purge.sql';
 import readPurge from './read-post-purge.sql';
 import finishPurge from './finish-post-purge.sql';
 import nullRevisions from './null-erased-revisions.sql';
@@ -14,7 +13,7 @@ import type { ErasureJob } from './erasure-job.ts';
 export type PostPurgeStep = <T>(name: string, action: () => Promise<T>) => Promise<T>;
 export type PostPurgeDeadline = number | (() => number);
 
-/** Permanent erasure or an expired soft tombstone supplies cleanup authority.
+/** Only a terminal account disposition may authorize physical cleanup.
  * Each durable action changes at most 100 revisions and releases its connection.
  * Replayed page outputs retain the cursor across worker crashes. Each retained
  * revision names at most 32 media; release the connection before storage work.
@@ -27,23 +26,16 @@ export async function clearErasedPostRevisions(
   step: PostPurgeStep = (_name, action) => action(),
   erasureJob?: ErasureJob,
 ) {
-  const clock = typeof clockOrErasureJob === 'function' ? clockOrErasureJob : () => new Date();
   erasureJob ??= typeof clockOrErasureJob === 'function' ? undefined : clockOrErasureJob;
+  if (input.accountErasure !== true) return { pageSizes: [], clearedRevisions: 0 };
   const route = routeOf(input.postId);
   if (route === null) throw new TypeError('Invalid post identity');
   const until = () => (typeof deadline === 'function' ? deadline() : deadline);
   const purge = await step(`post:${input.postId}:start`, async () => {
-    const at = clock().toISOString();
     const end = until();
     return within(end, () =>
       withConnection(pool, async (connection) => {
         const client = deadlineClient(connection, end);
-        await startPurge.run(client, {
-          route,
-          post_id: input.postId,
-          at,
-          account_erasure: input.accountErasure ?? false,
-        });
         const row = await readPurge.run(client, { route, post_id: input.postId });
         return {
           started: !!row && row.purge_started_at !== null,

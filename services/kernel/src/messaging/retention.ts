@@ -107,31 +107,3 @@ export async function purgeMessagingAccountPage(
   await eraseMessagingDelivery(client, accountId);
   return true;
 }
-
-/** Purge a room whose final active membership ended, with bounded work in a locked native page. */
-export async function purgeRetiredConversationPage(client: Connection) {
-  const {
-    rows: [retired],
-  } = await client.query<{ id: string }>(
-    `SELECT id FROM messaging.conversation WHERE retired_at IS NOT NULL
-     ORDER BY retired_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`,
-  );
-  if (!retired) return false;
-  const { rowCount } = await client.query(
-    `WITH page AS (
-       SELECT position FROM messaging.message WHERE conversation_id = $1 ORDER BY position LIMIT $2
-     )
-     DELETE FROM messaging.message m USING page WHERE m.conversation_id = $1 AND m.position = page.position`,
-    [retired.id, MESSAGING_RETENTION_PAGE],
-  );
-  if (rowCount === 0) {
-    await client.query('DELETE FROM messaging.conversation WHERE id = $1 AND direct_first IS NULL', [retired.id]);
-    // A closed pair keeps only its contact claim so an offline first-send retry cannot recreate it.
-    await client.query(
-      `UPDATE messaging.conversation SET retired_at = NULL, position = 0, accepted = false, created_at = 'epoch'
-       WHERE id = $1`,
-      [retired.id],
-    );
-  }
-  return true;
-}

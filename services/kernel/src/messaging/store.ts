@@ -253,6 +253,7 @@ export class MessagingStore {
     if (!existing) throw notFound();
     const member = await this.lockViewer(existing.id);
     await this.writes!.requireAccounts([this.viewer, accountId]);
+    if (member.direct_state === 'closed' && !member.accepted) throw conflict();
     const initial = await this.replay(member, input.clientMessageId, body);
     return { entry: await this.detail(existing.id), initialMessageId: initial?.id ?? null };
   }
@@ -369,11 +370,7 @@ export class MessagingStore {
     const departedAccountIds = [this.viewer];
 
     if (viewer.kind === 'direct') {
-      if (!viewer.accepted) {
-        await this.db.query('DELETE FROM messaging.message WHERE conversation_id = $1 AND position = 1', [
-          conversationId,
-        ]);
-      }
+      // Closing the invitation revokes disclosure. No participant can dispose of the sender's message.
       const { rows: invitations } = await this.db.query<{ account_id: string }>(
         "DELETE FROM messaging.member WHERE conversation_id = $1 AND state = 'invited' RETURNING account_id",
         [conversationId],

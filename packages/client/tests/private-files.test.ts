@@ -37,15 +37,9 @@ function fixture(replies: unknown[]) {
   return { client, requests };
 }
 
-test('transport confines bytes to the account endpoint, verifies downloads and follows bounded removal pages', async () => {
+test('transport confines bytes to the account endpoint, verifies downloads and withdraws a snapshot in one command', async () => {
   const wire = { base64: 'YWJj', sha256: input.sha256 };
-  const { client, requests } = fixture([
-    { done: true },
-    wire,
-    { ...wire, base64: 'Y2Jh' },
-    { done: false },
-    { done: true },
-  ]);
+  const { client, requests } = fixture([{ done: true }, wire, { ...wire, base64: 'Y2Jh' }, { done: true }]);
   const source = new TextEncoder().encode('abc');
   await uploadPrivateFileChunk(client, account, input.snapshotId, 0, source);
   expect(await requests[0]!.json()).toEqual(wire);
@@ -57,13 +51,11 @@ test('transport confines bytes to the account endpoint, verifies downloads and f
     ['GET', path + '/chunks/0'],
     ['GET', path + '/chunks/0'],
     ['POST', path + ':retire'],
-    ['POST', path + ':retire'],
   ]);
   for (const request of requests) {
     expect(request.headers.get('authorization')).toBe('Bearer private');
     expect(request.redirect).toBe('error');
   }
-  expect(requests[3]!.headers.get('idempotency-key')).not.toBe(requests[4]!.headers.get('idempotency-key'));
 });
 
 test('reject path or metadata injection before sending, and reject a mismatched receipt or inconsistent inventory', async () => {

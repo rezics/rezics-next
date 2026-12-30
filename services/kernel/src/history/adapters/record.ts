@@ -60,7 +60,9 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
   delivered: Object.freeze([
     'access.account.preferences',
     'access.private_file.change',
+    'access.trash.change',
     'content.contribution.claim',
+    'content.drive.recover',
     'access.external-identity.link',
     'access.external-identity.unlink',
     'access.agent-claim.create',

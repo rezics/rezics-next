@@ -1,3 +1,5 @@
+import { registerTrash } from '../../command/trash.ts';
+import trash from './trash.sql';
 import type { CommandTransaction } from '../../command/command.ts';
 import { jsonObjectParameter } from '../../database/json.ts';
 import { query } from './database.ts';
@@ -17,14 +19,16 @@ export function scheduleVideo(
 }
 
 /** Call with the submission locked. The same commit stops every read and fences any outstanding verifier. */
-export async function retireVideo(
-  db: CommandTransaction,
-  s: Submission,
-  state: 'cancelled' | 'erased',
-  at: string,
-  anonymize = false,
-) {
-  await query(db)(retire, { id: s.id, route: s.route, state, at, anonymize });
+export async function retireVideo(db: CommandTransaction, s: Submission, at: string) {
+  await query(db)(retire, { id: s.id, route: s.route, at });
 
   await scheduleVideo(db, s, 'purge', at, { retiredAt: at });
+}
+
+/** Pausing preserves the verification checkpoint. No storage deletion job is admitted. */
+export async function trashVideo(db: CommandTransaction, s: Submission, at: string) {
+  if (!s.owner_id || s.deleted_at) throw new Error('Missing active video submission');
+  await registerTrash(db, { route: s.route, ownerId: s.owner_id, kind: 'video_submission', id: s.id, deletedAt: at });
+  const result = await query(db)(trash, { route: s.route, id: s.id, at });
+  if (result.rowCount !== 1) throw new Error('Lost video submission');
 }

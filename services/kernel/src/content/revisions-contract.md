@@ -170,20 +170,22 @@ exact revision routes return 404 immediately. Replies retain their parent and or
 preserves the thread and replies; thread disclosure returns `title: null` until the opening post is restored.
 
 Posts, including thread opening posts and reviews, are soft-deleted and restorable. An author uses
-`DELETE /v1/posts/{id}` with an `Idempotency-Key` and the existing `post:erase` owner permission. Success and an
+`DELETE /v1/posts/{id}` with an `Idempotency-Key` and the existing `post:delete` owner permission. Success and an
 authorized replay return 204 with the stored session position. One tombstone records `deleted_at`, raises the post's
 security revision and emits the ID-only `com.rezics.content.post.erased.v1` event. Bodies, digests and search text
-remain stored but unreadable throughout the restore window.
+remain stored at both Trash stages. Ordinary lists and exact-history routes withhold the original immediately.
+The private owner preview uses the current Trash episode and content controls. An applicable moderation case has
+its own [audited inspection path](reports-contract.md#restricted-originals).
 
-`POST /v1/posts/{id}:restore` requires an `Idempotency-Key`, the native author and `post:erase`. Before 30 days have
-elapsed it returns 204, restores the same revisions, raises the security revision and emits
-`com.rezics.content.post.restored.v1` with `postId` and `securityRevision`. At the 30-day boundary, after purge starts,
+`POST /v1/posts/{id}:restore` requires an `Idempotency-Key`, the native author and `post:delete`. During the
+30-day window the command consumes the active Trash item atomically, returns 204, restores the same revisions,
+raises the security revision and emits `com.rezics.content.post.restored.v1`. After clear or expiry, during a hold,
 or for another account it returns the same 404 as an unknown post. A review whose slot holds another live review
 returns 409 `conflict`, optionally with `existingThreadId` using the same standard problem extension as creation.
 After the genuine native uniqueness failure has rolled back and discovery abort has resolved,
 `readCurrentRestorationConflict(deps: ContentReadDependencies, postId: string, context: ReadContext)` returns
 `Promise<{ existingThreadId: string } | null>`. It reads only the original opening review's immutable author/board/subject
-metadata under fresh native `post:erase` authority and restoration eligibility, then reuses [`live-review-read.sql`](live-review-read.sql)'s
+metadata under fresh native `post:delete` authority and restoration eligibility, then reuses [`live-review-read.sql`](live-review-read.sql)'s
 bounded author/board/subject probe. Its result is data until a fresh ordinary `readThread` with the actual request
 actor and fixed deadline independently permits disclosure and matches that original identity. The existing native
 source-subject guard (`prepareEditionSubject`) also checks the pinned subject before and after the thread read.
@@ -196,31 +198,11 @@ Author reply candidates are rebuilt from retained creation metadata by the resto
 board and subject thread candidates and reaction totals are retained, and current disclosure re-admits their content
 at once.
 
-The durable hourly `content.collection.hourly` sweep visits the fixed 4096 partitions, at most eight concurrently.
-Media collection uses two limited index branches on each of the partition's 16 exact routes, selecting at most
-3,200 candidates for a batch of at most 100. `COLLECTION_BOUNDS` records the composed ceilings: at most 300
-buffered candidates, 200 sequential command phases and 100 sequential storage prefix deletions per step.
-
-Retain only the oldest batch after each route merge; this lowers the host buffer bound while preserving
-selection order, expiry and claim fencing. A committed collection fence also denies first completion and receipt
-replay, so neither can revive the reservation while prefix deletion is interrupted.
-Each partition visits its 16 routes. [`page-deleted-posts.sql`](page-deleted-posts.sql) selects at most 100 expired posts per durable step through
-`post_deleted_page_idx(route,deleted_at,post_id)`. Each post gets an irreversible purge fence before its revision
-pages, so restore cannot race cleanup. `clearErasedPostRevisions` clears bodies, SHA-256 digests and search text together
-in existing [`null-erased-revisions.sql`](null-erased-revisions.sql) pages of 100, releasing the connection between pages. Completion removes the
-post from the partial selection index. Each revision page is a durable step whose stored output preserves the cursor
-after a worker crash. A lost step retries unfinished work; a duplicate erased event before expiry or
-after completion changes nothing. No available post is changed. The purge's selection has constant statements and
-at most 100 rows per page; body work is linear in affected revisions, without rescanning completed posts.
-
-Moderation `:erase` routes and account author-erasure workflows retain their immediate, irreversible cleanup.
-Reaction and vote clears change an answer in its slot rather than delete a record. Reports retain identifiers and
-decisions. Media and authored documents behind grants still erase immediately. Reversible deletion and
-legal holds for those paths need separate decisions. [Knowledge](knowledge-contract.md) owns its own hold guards.
-
-Media owners erase their own media with `DELETE /v1/media/{id}` and an `Idempotency-Key`. The route requires the current
-media owner and denies collection-pending media; success and authorized replay return 204 with the stored session
-position.
+The deadline and clear marker govern self-service only. Expiry has no cleanup job. Manual clear and expiry
+leave identical placeholders, ancestry, votes, links, media and original content intact. Repeating a withdrawal
+cannot renew a closed episode. Only an independent terminal account disposition can set a Post purge marker.
+[Post cleanup](erased-post-cleanup.ts) rejects other events and requires that stored marker even on redelivery.
+An authored withdrawal cannot supply it. [Media lifecycle](media-contract.md#media-trash) applies separately.
 
 ## Authored field documents
 
@@ -232,8 +214,7 @@ route and be declared by the command's live parent creation, without comparing t
 The row stores the declared anchor, or null for an anchorless append. It returns the document `{ id, digest }` for semantic
 to store as the statement value.
 The semantic command emits `com.rezics.content.authored-field.created.v1` with the document, subject, candidate and author IDs
-in the same transaction. Append also initializes the `content.authored_field.owner` Access role for the author at that
-command's authorization time; it carries `document:erase`.
+in the same transaction. The contribution owns disclosure of its underlying document.
 Documents are text-only until subject-field media claims exist; image and media nodes are refused.
 
 ### Original source history enrollment
@@ -248,16 +229,9 @@ row retention follows Content's existing owner policy, with no historical UUID o
 Semantic owns the outer native command containing `appendAuthoredField`. It collects all actual new, old and current
 contribution references from its native source snapshots and the returned append `id`, then calls
 `declareCommandRecordSources(tx, sources)` exactly once before any native history serialization. The helper is optional
-when Semantic already has the actual tuple. Append retains exactly `{ id, digest }`, its direct SQL and owner grants;
-neither append nor nested purge hooks declare sources. A command copying more than 16 distinct sources needs resolution
+when Semantic already has the actual tuple. Append retains exactly `{ id, digest }`, and its direct SQL.
+Only the outer command declares sources. A command copying more than 16 distinct sources needs resolution
 by Semantic and Accounts; callers must never truncate references or raise the shared limit silently.
-
-Content's standalone `eraseAuthoredField` owns its own declaration. After current `document:erase` admission and an
-exact native author check, it obtains that document's original metadata and declares the single source before mutation
-or serialization. Permanent command-kind ID 2000 binds `content.authored_field.erase` to the native shared-history sink.
-Its author association is separate from the automatic verified actor/principal/human/delegate associations supplied by
-Access. The actual serializers enroll the generated receipt and outbox locators; the public result and event gain no proof
-property. Replay uses the existing authorized receipt path; an unchanged tombstone rolls back the entire attempt.
 
 Source declarations associate ownership only: they confer no source validity, disclosure or maintenance authority,
 historical completeness or erasure acknowledgement. Old or foreign custody, active work and other resource coverage
@@ -266,14 +240,9 @@ sources; a referenced Context or invented semantic candidate cannot enroll them.
 
 Cost per operation:
 
-- **Touches:** The helper reads one exact metadata point in the current home. Standalone erase also probes the exact
-  author key, declares one source and one author's receipt/event scope, then performs the existing exact erase and
-  native receipt/outbox writes with their generated locator associations.
-- **Bound:** Fixed keys and statements; at most one metadata row and one source, with indexed O(log R) work as unrelated
-  rows grow. No source/history scan, body read, cross-home query or dependency fanout.
-- **Growth check:** Existing [`test/content/authored-fields.test.ts`](../../test/content/authored-fields.test.ts) covers the authored primary-key population;
-  [`test/content/authored-fields-history.test.ts`](../../test/content/authored-fields-history.test.ts) adds focused original-tuple and outer-declaration controls. No new
-  growth campaign or complete custody claim is made.
+- **Touches:** One exact metadata lookup in the current home.
+- **Bound:** Constant rows and statements, logarithmic index blocks.
+- **Checks:** [Native history source tests](../../test/content/authored-fields-history.test.ts).
 
 ### Reads and author erasure
 
@@ -289,9 +258,8 @@ repairs alone establish no production erasure defect.
 One [author workflow](erasure-workflow.ts) runs under the native ID of the original requested event.
 DBOS owns scheduling, execution, cancellation, terminal status, result and recovery. Content
 stores one [private checkpoint](author-erasure-checkpoint.ts) per operation, limited to 16 KiB.
-It contains the logical prefix and counters, denial flag, cleanup position, up to 100 pending
-revision IDs, up to 32 pending media IDs and the last confirmed deletion. The checkpoint
-cannot authorize a decision or prove completion. Only an authorized status read with the
+It contains the committed prefix, progress counters and denial flag. It cannot authorize a decision or prove
+completion. Only an authorized status read with the
 matching native workflow may use the counters before the single progress event.
 
 On the active partition, [Work](../work/author-erasure-execution.ts) compares the running
@@ -301,29 +269,22 @@ domain and no recorded output for this step. Lock the original operation and com
 the checkpoint version before advancing. A replacement executor, cancellation or
 retirement serializes with each guarded transaction. A late callback cannot advance
 a replacement's cursor. The source and first decision have separate recovery boundaries.
-The remaining logical loop and the cleanup loop each occupy one registered step.
+The remaining page loop occupies one registered step.
 [Drain existing executions on their original SDK application version](../../docs/worker.md#roll-out-a-release) when changing this sequence.
 
 For each page of up to 100 posts within the original upper bound, restore the initiator
 and enforce current Access. Commit counters and continuation with tombstones, events and
 the exact command receipt. A rollback leaves the previous version. A lost reply reloads
 the committed version. On denial or a receipt replay that skips the command body, recheck
-the version, exact ordered IDs, receipt and every tombstone. Only the matching committed
-page counts. A refusal adds one decision, freezes the preceding prefix and stops selection.
-Fail on ambiguous evidence. After the barrier clean only that committed prefix, then
-return the named permission failure (code 7) on refusal.
+the version, exact ordered IDs and receipt. Restoring a committed post cannot invalidate that receipt.
+A refusal adds one decision, freezes the preceding prefix and reports permission failure (code 7).
 
-Each revision page and each revision's owned media retain independent command receipts
-and events. [Save](author-erasure-turn.ts) after at most 32 commands, at a page boundary,
-before a purge or after the successful prefix of a failed block. Re-seek only the current
-receipted page. A recovered command can save alone before another failure. Release the
-connection before deleting one immutable media prefix. A lost storage reply may repeat
-that prefix. Reacquire the guard before acknowledging `purged` or `already_absent` for
-that exact ID. Only `purged` permits suppressing another deletion of the same ID.
-A fenced purge cannot advance. Step cancellation and ownership conflicts escape the
-turn retry loop. Exhaustion leaves a native failure (sanitized code 13) and never
-implies that cleanup succeeded. The [execution model](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts)
-prices retries, restarts and the remaining callback occupancy.
+`POST /v1/threads/{id}:trash` only accepts the current account's own author ID. A page registers each newly
+withdrawn Post and its deletion identity in the source transaction. `processedPosts` counts authorized selections,
+`movedPosts` counts actual withdrawals and `steps` counts page decisions. Already withdrawn Posts retain the
+earlier deadline and clear state. The operation never counts revisions, traverses media or enqueues disposal.
+[Execution cost](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts)
+depends on selected posts and authorization work.
 
 Authenticated `GET /v1/threads/{id}` adds the private optional envelope field
 `authorErasure: { authorId: string, mayErase: boolean }`. Anonymous reads omit it. The acting account supplies
@@ -332,7 +293,7 @@ Reaction-count privacy still withholds reactor identities; it does not treat tha
 [`test/content/reaction-counts-http.test.ts`](../../test/content/reaction-counts-http.test.ts) drops only that field before scanning for other accounts, and its
 post-page count growth uses cost-folded capture so Access nested plan notices stay inside the 32MiB telemetry cap.
 [`author-erasure-admission.ts`](author-erasure-admission.ts) reuses [`read-first-erasure-post.sql`](read-first-erasure-post.sql)'s two same-thread/same-author indexed prefix
-seeks, then current native Access `post:erase` on the actual first selected post. It binds native read time,
+seeks, then current native Access `post:delete` on the actual first selected post. It binds native read time,
 clock, deadline and account lifetime, releasing each connection before consulting an independent anchor.
 No selected post or an actual permission denial yields false. Unavailable/deadline failures propagate as 503.
 
@@ -346,7 +307,7 @@ continue to check their own current authority.
 - **Touches:** Ordinary thread/container disclosure, at most two indexed author-prefix seeks and Access on one
   selected post, followed by the same final disclosure; fixed response fields, zero writes/receipts/effects/workflows.
 - **Bound:** O(log R) index work at fixed chain/membership bounds, constant rows and statements independent of
-  author history. Original physical erasure bounds remain unchanged.
+  author history.
 - **Growth check:** `test/content/author-erasure-admission-http.test.ts` grows two histories by 4, 16 and 64 replies
   over an unrelated population of 256 authored Posts. Keep the actor and opening fixed and verify the latest
   endpoint at each scale. Charge the whole native read including Access.
@@ -355,58 +316,7 @@ continue to check their own current authority.
 handler. Disclosure follows the current semantic candidate, as it does for imported documents; a document ID by itself
 does not authorize disclosure.
 
-`eraseAuthoredField` requires account admission and `document:erase` on the document at the command's authorization time.
-
-Authored-field mutation preserves Access's current-account `AuthenticationError` for suspended actors before
-target concealment; missing and non-author document targets still answer not found.
-It runs in the document's partition, clears the body and marks the row erased, while retaining its identity and digest.
-Only the author receives this owner permission. A repeat succeeds without another erased event. Moderation is separate:
-moderators end a harmful field's disclosure with native candidate hide or takedown, so its body is no longer served.
-
-`GET /v1/documents/{id}` serves an authored field document only while its stored semantic candidate is disclosed and
-the subject passes the current `subject:read` check. Its response identifies `origin: account`, the author account and
-the document licence. Erased authored documents, like missing or undisclosed documents, answer not found. The matching
-`DELETE /v1/documents/{id}` requires an `Idempotency-Key` and the author's `document:erase` permission; a successful
-deletion and authorized replay return 204 with the stored session position.
-
-### Ordinary record physical purge
-
-`purgeAuthoredFieldForDeletedRecord(tx, authority)` is the adopted internal Content port for ordinary deleted
-semantic records. It consumes the same opaque `RecordPurgeAuthority` as shared-history minimization, from
-`semantic/record-purge-authority.ts`. Content itself calls `lockRecordPurgeAuthoritySource` inside the current
-source command. A structural payload, serialized authority, author identity, account deletion time or
-`document:erase` permission cannot authorize this maintenance operation.
-
-Semantic owns issuance and the native lifecycle lock: the real committed deletion, original tuple, generation,
-source version and deletion transaction, its thirty-day deadline, and current hold, takedown and restoration
-state at the current command T. Its source lock and progress must serialize hold, restore and generation
-changes, including refusal of ordinary restoration after expiry or irreversible purge. Takedown alone is not
-ordinary deletion. Content never reads Semantic lifecycle SQL or infers eligibility from an earlier issuance.
-Until Semantic supplies the native issuer, reader and lock, those original-module functions throw unavailable;
-the declarations alone confer no permission and this hook cannot purge through that seam.
-
-After that native lock, Content locks exactly one routed `authored_field` and compares its stored subject,
-candidate and revision. It clears physical `body` bytes and sets `availability = erased`, preserving the original
-digest, licence, language and reference skeleton. `authored_field_purge` records the exact source binding and
-deletion generation in that same transaction, alongside the source owner's progress. A pre-existing author or
-account tombstone also needs that live source validation and binding; its absence of bytes alone is no completion
-evidence. Existing author erasure and account erasure semantics are unchanged.
-
-`null` means ineligible source or no exact binding and authorizes no custody acknowledgement. `already-purged`
-requires the exact native tombstone, physical NULL bytes and the verified source generation; a mismatched stored
-generation or source binding returns no completion. `purged` requires the physical transition and binding in this
-transaction. Rollback loses both Content changes; source exceptions, dependency failures and unknown outcomes
-propagate. This is Content body custody only: shared-history copies, receiving custody and consumer closure belong
-to their owners. Neither return state claims global cleanup. The writer rejects image and media nodes, so this port
-has no attached-media acknowledgement; future media support needs an actual Content custody source.
-
-Cost per operation:
-
-- **Touches:** Semantic's exact native source lock; one exact authored row lock and one exact optional custody
-  binding read; at most one body transition and one binding insert in that source home.
-- **Bound:** Fixed keys, rows and statements; O(log R) indexed work as unrelated records grow. No source-history
-  walk, JSON scan, foreign-home SQL or cross-home transaction.
-- **Growth check:** The existing `test/content/authored-fields.test.ts` “authored document append and read”
-  covers the authored primary-key population. The purge adds one primary-key binding lookup and insert.
-  `test/content/authored-field-retention.test.ts` supplies focused custody controls, not a new growth campaign
-  or proof that the still-unavailable native source lifecycle has landed.
+`GET /v1/documents/{id}` serves an authored document only while its semantic candidate is disclosed and
+the subject passes current `subject:read`. A document has no independent deletion grant or endpoint.
+Contribution withdrawal, authorized shared history and candidate takedown each follow Semantic policy.
+The account-erasure participant alone may dispose of otherwise eligible private authored bytes.

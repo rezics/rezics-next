@@ -287,6 +287,23 @@ test('a private target survives a stale transfer and moves to exactly one venue 
   expect(mine?.intent).toMatchObject({ activityIds: [activityId], ceiling: preferences.ceiling });
   expect(JSON.stringify(await detail(host, id))).not.toContain(String(preferences.ceiling));
   await send(guest, { kind: 'withdraw', id, intentId: mine!.intentId });
+  const retained = await fixture.pool.query(
+    'SELECT request FROM openings.retained_intent WHERE route=0 AND venue_id=$1 AND intent_id=$2',
+    [id, mine!.intentId],
+  );
+  expect(retained.rows[0].request.preferences.ceiling).toBe(preferences.ceiling);
+  const again = await send(guest, { kind: 'saveStanding', preferences });
+  await send(guest, { kind: 'removeStanding', standingId: again.id, revision: again.version });
+  const savedRows = await fixture.pool.query(
+    `SELECT 1 FROM openings.standing WHERE id IN ($1,$2) AND deleted_at IS NOT NULL`,
+    [saved.id, again.id],
+  );
+  expect(savedRows.rowCount).toBe(2);
+  const tickets = await fixture.pool.query(
+    "SELECT resource_id FROM core.trash_item WHERE kind='opening_standing' AND resource_id IN ($1,$2)",
+    [saved.id, again.id],
+  );
+  expect(tickets.rows).toEqual([{ resource_id: again.id }]);
   expect((await read(guest, { view: 'mine' })).items.map((item) => item.id)).not.toContain(id);
   expect((await detail(host, id)).organizer?.requestCount).toBe(0);
 }, 60000);

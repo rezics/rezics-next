@@ -91,7 +91,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
         // Match native effect lock order, so cancel/remove cannot pass fresh admission.
         const header = (
           await tx.query<{ payload: { cancelled: boolean } }>(
-            'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
+            'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
             [route, account.accountId, id],
           )
         ).rows[0];
@@ -99,14 +99,14 @@ export function createAniListLabelAdoption(deps: Dependencies) {
         if (header.payload.cancelled && kind !== 'finish' && kind !== 'created') throw new LibraryConflictError();
         const row = (
           await tx.query<{ payload: AniListStored }>(
-            'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR UPDATE',
+            'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR UPDATE',
             [route, account.accountId, id, ordinal],
           )
         ).rows[0];
         if (!row) throw new LibraryNotFoundError();
         const next = transform(row.payload);
         await tx.query(
-          'UPDATE library.list_import_anilist SET payload=$5 WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
+          'UPDATE library.working_anilist SET payload=$5 WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4',
           [route, account.accountId, id, ordinal, JSON.stringify(next)],
         );
         return {
@@ -221,7 +221,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
       (await deps.snapshot(actor, async (tx, account) => {
         const header = (
           await tx.query<{ payload: { cancelled: boolean } }>(
-            'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1',
+            'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1',
             [requireRoute(account.accountId), account.accountId, id],
           )
         ).rows[0];
@@ -350,7 +350,7 @@ export function createAniListLabelAdoption(deps: Dependencies) {
               async (tx) =>
                 (
                   await tx.query(
-                    'SELECT 1 FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1',
+                    'SELECT 1 FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1',
                     [requireRoute(account.accountId), account.accountId, id],
                   )
                 ).rowCount,

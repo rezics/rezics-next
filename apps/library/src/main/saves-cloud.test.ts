@@ -192,7 +192,7 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     ).handlers;
     const orphan = await inventory.inspectAccountStorage();
     const orphanId = orphan.snapshots[0]!.snapshotId;
-    storage.snapshots[0]!.state = 'deleting';
+    storage.snapshots[0]!.state = 'uploading';
     await expect(inventory.removeAccountSave(orphan.review, orphanId)).rejects.toThrow('changed');
     await inventory.removeAccountSave((await inventory.inspectAccountStorage()).review, orphanId);
     expect(storage.snapshots).toHaveLength(0);

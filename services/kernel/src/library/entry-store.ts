@@ -2,7 +2,6 @@ import type { PoolClient } from 'pg';
 import type { EntryShelfWrite, HeadSnapshot } from './shelf-contract.ts';
 import { newId } from '../route/route.ts';
 import type copyRead from './entry-store-copy-read.sql';
-import entryDelete from './entry-store-entry-delete.sql';
 import entryInsert from './entry-store-entry-insert.sql';
 import entryPage from './entry-store-entry-page.sql';
 import entryRead from './entry-store-entry-read.sql';
@@ -189,24 +188,6 @@ export async function updateEntryState(
     library_profile_pin: acceptedPin,
     expected_incarnation_id: expectedIncarnationId ?? null,
     ...write(context),
-  });
-  return row ? asEntry(row) : null;
-}
-
-export async function deleteEntry(
-  client: Client,
-  route: number,
-  accountId: string,
-  subjectId: string,
-  revision: number,
-  expectedIncarnationId?: string,
-): Promise<Entry | null> {
-  const row = await entryDelete.run(client, {
-    route,
-    account_id: accountId,
-    subject_id: subjectId,
-    revision,
-    expected_incarnation_id: expectedIncarnationId ?? null,
   });
   return row ? asEntry(row) : null;
 }

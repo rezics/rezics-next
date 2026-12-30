@@ -113,8 +113,9 @@ without new effects. Outcomes are applied, skipped, stale, unsupported, failed o
 are nested per row. Retained lists identify fields not admitted. Failed attempts remain retryable. Stale started attempts retain their original identity for inspection;
 start a fresh upload for a new choice. Pages stop starting rows at cancellation, disconnection or the request
 deadline (20 seconds outside HTTP). Cancellation does not undo committed native effects. An in-flight command may
-finish after cancellation. `complete:false` leaves remaining confirmations resumable. Evidence remains until explicit
-remove or native account erasure; the account-leading store is erased in 100-key pages with the Library owned graph.
+finish after cancellation. `complete:false` leaves the remaining confirmations resumable. Explicit removal
+moves the upload to [Trash](../../../services/kernel/src/library/imports.md#private-upload-lifetime). Terminal account
+erasure drains the account-leading store in 100-key pages.
 Receipts/events contain locators and outcomes only, never uploads, raw notes or review evidence. These stores have
 no public Search projection. Read and update Library scopes are required. Shared history minimization retains its existing native owner responsibilities.
 
@@ -141,7 +142,7 @@ POST /v1/libraryImports/anilist/{importId}:apply
 // A native score action additionally requires confirmNativeVoteEffects: true. Missing consent reports skipped and
 // remains resumable; guarded success reports applied and is read back from Rating.
 POST /v1/libraryImports/anilist/{importId}:cancel
-{ remove: true } // 200 {cancelled:true}; false/omitted stops new work while retaining evidence
+{ remove: true } // 200 {cancelled:true}; true moves the upload to Trash, false/omitted stops new work
 ```
 
 Exact TypeScript request/result types are inferred by `list-import-anilist-routes.ts` from the native composition
@@ -155,7 +156,7 @@ The signed-in page is `/library/import-anilist`, documented in
 [personal AniList import](../../../apps/web/src/library/personal-anilist-import.md). Library navigation adds that entry
 beside the Bangumi and MyAnimeList importers; the three sources keep separate controllers. Upload, preview, review,
 confirmation, partial results, cancel and evidence removal stay in the mounted visit. JSON, notes and private rows
-never enter the URL or persistent browser storage. A replacement upload removes the previous native document first.
+never enter the URL or persistent browser storage. A replacement moves the previous upload to Trash first.
 Viewer or CSRF replacement retires retry authority. Web binds the generated `libraryImports.anilist` methods when
 present and otherwise shows unavailable.
 
@@ -170,8 +171,8 @@ omit this surface; missing methods render unavailable rather than a local parser
 
 Own-upload attestation does not verify an AniList account. Preview does not mutate Library facts. Apply revalidates
 identity, access, claim fingerprint and release; a stale unstarted review refreshes, and started original work keeps
-its identity. Cancellation stops new admission; already admitted work may finish. Evidence removal removes evidence,
-not admitted facts. `complete:false` is resumable, not success for every row.
+its identity. Cancellation stops new admission. Admitted work may finish. Withdrawal hides the source and
+reviews while preserving accepted facts. `complete:false` indicates remaining work.
 
 ## Cost
 
@@ -196,8 +197,8 @@ not admitted facts. `complete:false` is resumable, not success for every row.
 - Caps and encoding: the existing 1 MiB upload, 200-row, 65,536-byte row, 8,192-byte group and SQL 4 MiB row-payload
   limits retain `scoreLexeme`, reviewed operands and consent in the existing rows. Page encoding checks the existing
   result-byte bound after adding score/question details; apply still selects at most 20 bounded outcomes. There is
-  no additional evidence store. Upload deletion and account cleanup remain the existing explicit delete and 100-key
-  owned-graph phase. The bounded guard carries at most two epochs and a native witness capped at 4,096 bytes.
+  no additional evidence store. Withdrawal changes one header and creates its Trash episode. Terminal erasure
+  uses 100-key pages. The bounded guard carries at most two epochs and a native witness capped at 4,096 bytes.
   Native attempts include repeated question/target/account admission, identity epochs, receipt lookup, raw and
   counted vote locks and witness reads. Successful effects use Content's component/aggregate and receipt work
   through the same reviewed guarded command. No independent measurement writer is introduced.

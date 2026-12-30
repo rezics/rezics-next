@@ -13,7 +13,7 @@ SELECT 'thread'::text AS kind, t.thread_id AS id, t.thread_id AS thread_id,
        NULL::uuid[] AS subject_ids, NULL::uuid[] AS media_ids,
        NULL::bytea AS body, NULL::bytea AS sha256, t.kind AS thread_kind,
        NULL::text AS board_purpose, NULL::jsonb AS vote_citation, NULL::uuid AS realm_id,
-       NULL::timestamptz AS deleted_at, false AS restorable, NULL::uuid AS decision_id,
+       NULL::timestamptz AS restore_until, false AS restorable, NULL::uuid AS decision_id,
        NULL::text AS revision_restriction, NULL::uuid AS revision_restriction_decision_id,
        NULL::boolean AS matches, t.publication_place_id, t.question, t.published_by_delegate,
        to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at

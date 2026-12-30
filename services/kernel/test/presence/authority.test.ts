@@ -92,7 +92,9 @@ test('a retained presence sample loses names on audience changes, post removal o
         reader,
         requests.map((topic) => ({ topic, accountIds: [accountId] })),
       );
-    expect(await auth.read(reader, [{ kind: 'thread.viewing', threadId }])).toEqual([{ latestPostId: postId }]);
+    expect(await auth.read(reader, [{ kind: 'thread.viewing', threadId }])).toEqual([
+      { latestPostId: postId, latestPostAt: expect.any(String) },
+    ]);
     expect(await auth.publish(author, requests)).toEqual([{}, {}]);
     expect(await auth.publish(reader, [edit])).toEqual([null]);
     expect(await sample()).toEqual([shown, shown]);

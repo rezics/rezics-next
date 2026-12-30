@@ -28,7 +28,7 @@ export async function browserArchiveRecoveryPort(expected: ExpectedReader): Prom
     apply: (id, confirmation) => call('apply', [id, confirmation]),
     results: (id, after) => call('results', [id, after]),
     cancel: (id) => call('cancel', [id]),
-    prune: (id) => call('prune', [id]),
+    trash: (id) => call('trash', [id]),
     entry: (id) => call('entry', [id]),
     personal: (id) => call('personal', [id]),
     journal: (id) => call('journal', [id]),

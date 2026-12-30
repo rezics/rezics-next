@@ -44,8 +44,8 @@ An unavailable neighbor immediately disappears from reads. While the opening can
 the pair stays reserved. Restoring a soft deletion brings back the same link. Access denial,
 an appealable takedown or a revision restriction cannot retire it.
 
-[Post cleanup](erased-post-cleanup.ts) handles single and bulk permanent erasure and soft
-deletions once the purge has started. [Account erasure](account-erasure-authored.ts) also
+Both Trash stages preserve the pair, including after a bulk withdrawal. [Post cleanup](erased-post-cleanup.ts)
+requires terminal account disposition. [Account erasure](account-erasure-authored.ts) also
 handles a retained published opening with its irreversible author marker. Both the normal
 and late paths finish link cleanup before acknowledging the authored item. An erased reply
 does nothing to its Thread's links.

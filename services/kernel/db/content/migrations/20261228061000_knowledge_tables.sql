@@ -1,6 +1,7 @@
 -- migrate:up
 -- One private current table. The summary never depends on parsing or fetching the document.
 CREATE TABLE content.knowledge_table (
+    deleted_at timestamptz,
     route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
     owner_account_id uuid NOT NULL,
     table_id uuid NOT NULL,
@@ -19,7 +20,7 @@ CREATE TABLE content.knowledge_table (
 
 -- A saved table does not move past an in-progress listing when its name or body changes.
 CREATE INDEX knowledge_table_created ON content.knowledge_table
-    (route, owner_account_id, created_at DESC, table_id DESC);
+    (route, owner_account_id, created_at DESC, table_id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX knowledge_table_unheld ON content.knowledge_table
     (route, owner_account_id, table_id) WHERE NOT legal_hold;
 

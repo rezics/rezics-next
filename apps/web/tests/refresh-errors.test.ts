@@ -13,7 +13,7 @@ const clientId = 'rezics-website';
 const session = '__Host-rezics_session';
 const login = '__Host-rezics_login';
 const resource = 'https://api.rezics.test';
-const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'];
+const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:delete'];
 
 const clientKeys = await generateKeyPair('ES256', { extractable: true });
 const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };

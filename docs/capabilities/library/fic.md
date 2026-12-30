@@ -40,12 +40,13 @@ are private and uncached. A request never supplies another account as its destin
 | `fic.get` | `GET /v1/libraryFic/{id}` | One `item`, or 404 if absent from this shelf |
 | `fic.create` | `POST /v1/libraryFic` with a `FicDraft` | 201 with `id` and `revision` starting at 1 |
 | `fic.update` | `PUT /v1/libraryFic/{id}` with the replacement draft and current `revision` | Same `id` and incremented `revision` |
-| `fic.delete` | `DELETE /v1/libraryFic/{id}?revision=…` | 204 after removing the record and its references |
+| `fic.delete` | `DELETE /v1/libraryFic/{id}?revision=…` | 204 after moving the record and its references to [Trash](lifecycle.md) |
 
 Reads use `progress_session:list`. Writes use `progress_session:update` and a fresh structured
 `Idempotency-Key` for each decision. Retry the identical intent and key after an uncertain response.
 Reusing a key with changed input fails with 422. Read the item by ID for current state after a receipt.
 A missing or superseded write target returns 409. Reconcile edits before making a new decision.
+Restore preserves the draft and its Post IDs under a new revision. Current access still controls each linked Post.
 Replacement removes omitted fields. A single serialized draft is limited to 32 KiB, 32 distinct
 Post IDs and 64 readings. Oversized inputs fail together without truncation.
 

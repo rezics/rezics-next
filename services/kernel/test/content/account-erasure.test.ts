@@ -423,12 +423,19 @@ test('Content erasure purges the deleted account’s private favorite and leaves
 
   const ownedRows = async (owner: Person) =>
     (
-      await system.database.pool.query<{ id: string; note: string }>(
+      await system.database.pool.query<{ id: string; note: string | null }>(
         'SELECT favorite_id::text AS id,note FROM content.favorite WHERE route=$1 AND account_id=$2',
         [routeOf(owner.accountId), owner.accountId],
       )
     ).rows;
-  expect(await ownedRows(person)).toEqual([{ id: saved.id, note: 'Private note to erase' }]);
+  await f.call(person, 'POST', `${path}/${saved.id}/remove`, { expectedNote: 'Private note to erase' });
+  const replacement = await f.call<{ id: string }>(person, 'PUT', `${path}/target`, { target });
+  expect(await ownedRows(person)).toEqual(
+    expect.arrayContaining([
+      { id: saved.id, note: 'Private note to erase' },
+      { id: replacement.id, note: null },
+    ]),
+  );
 
   await erase(person);
   await f.waitParticipant(person, 'content', 'erased');

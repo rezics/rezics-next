@@ -162,7 +162,6 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
   let system: ContentSystem | undefined;
   let client: Awaited<ReturnType<typeof createWorkClient>> | undefined;
   let worker: Awaited<ReturnType<typeof startNativeCollectionWorker>> | undefined;
-  let releaseFailedDeletion: (() => void) | undefined;
   try {
     system = await createContentSystem({
       databaseUrl,
@@ -494,127 +493,7 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
 
     await system.clock.setCommandTime(MEDIA_NATIVE_CUT);
     await worker.setClock(MEDIA_NATIVE_CUT);
-    const failure = await store.failDeleteOnce(`m/${abandoned.id}/`);
-    releaseFailedDeletion = failure.release;
     const atCut = await client.triggerSchedule(CONTENT_COLLECTION_SCHEDULE);
-    await failure.entered;
-
-    const pendingSnapshot = await mediaSnapshot(system, abandoned.id);
-    expect(pendingSnapshot).toMatchObject({
-      state: 'available',
-      collection_pending: true,
-      claimed_at: null,
-    });
-    const pendingFence = await system.database.pool.query(
-      `SELECT r.command_kind,r.idempotency_key,r.response
-           FROM core.receipt r
-          WHERE r.partition_no=$1 AND r.principal_id=$2 AND r.command_kind='content.media.collection.fence'
-            AND r.idempotency_key=$3`,
-      [thread.partition, system.actors.author.actor.accountId, abandoned.id],
-    );
-    expect(pendingFence.rows).toHaveLength(1);
-    expect(pendingFence.rows[0]).toMatchObject({
-      command_kind: 'content.media.collection.fence',
-      idempotency_key: abandoned.id,
-      response: { mediaId: abandoned.id, containerId: thread.id },
-    });
-    const pendingEvents = await system.database.pool.query(
-      `SELECT type,data FROM core.outbox WHERE partition_no=$1 AND subject=$2
-          AND type IN ('com.rezics.content.media.collection-pending.v1','com.rezics.content.media.collected.v1')
-          ORDER BY position,event_seq`,
-      [thread.partition, abandoned.id],
-    );
-    expect(pendingEvents.rows).toEqual([
-      {
-        type: 'com.rezics.content.media.collection-pending.v1',
-        data: {
-          mediaId: abandoned.id,
-          containerId: thread.id,
-          actorId: system.actors.author.actor.accountId,
-        },
-      },
-    ]);
-    expect((await client.getWorkflow(atCut.workflowID))?.status).toBe('PENDING');
-
-    const pendingOwnerDownload = await contentHttp(
-      system,
-      system.actors.author,
-      'GET',
-      `/v1/media/${abandoned.id}:authorizeDownload?variant=original`,
-    );
-    const pendingOtherDownload = await contentHttp(
-      system,
-      system.actors.otherWorker,
-      'GET',
-      `/v1/media/${abandoned.id}:authorizeDownload?variant=original`,
-    );
-    for (const decision of [pendingOwnerDownload, pendingOtherDownload]) {
-      expect(decision.response.status).toBe(404);
-      assertConcealedProblem(decision.body);
-    }
-    expect(withoutRequestId(pendingOwnerDownload.body)).toEqual(withoutRequestId(pendingOtherDownload.body));
-    expect(withoutRequestId(pendingOwnerDownload.body)).toEqual(withoutRequestId(missingOriginalDownload.body));
-
-    const countsBeforeRace = await system.database.pool.query(
-      `SELECT (SELECT count(*)::integer FROM content.post WHERE route=$1) AS posts,
-                (SELECT count(*)::integer FROM content.revision WHERE route=$1) AS revisions,
-                (SELECT count(*)::integer FROM content.revision
-                  WHERE route=$1 AND media_ids @> ARRAY[$3::uuid]) AS media_references,
-                (SELECT count(*)::integer FROM core.receipt WHERE partition_no=$2) AS receipts,
-                (SELECT count(*)::integer FROM core.outbox WHERE partition_no=$2) AS events`,
-      [thread.route, thread.partition, abandoned.id],
-    );
-    const ownerPendingClaim = await claimMedia(
-      system,
-      system.actors.author,
-      thread.id,
-      abandoned,
-      'owner-pending-claim',
-    );
-    expect(ownerPendingClaim.response.status).toBe(409);
-    expect(ownerPendingClaim.body).toMatchObject({
-      status: 409,
-      code: 'media_unavailable',
-    });
-    const otherPendingClaim = await claimMedia(
-      system,
-      system.actors.otherWorker,
-      thread.id,
-      abandoned,
-      'other-pending-claim',
-    );
-    expect(otherPendingClaim.response.status).toBe(409);
-    expect(otherPendingClaim.body).toMatchObject({
-      status: 409,
-      code: 'media_unavailable',
-    });
-    const pendingCompletion = await contentHttp(
-      system,
-      system.actors.otherWorker,
-      'POST',
-      `/v1/media/${abandoned.id}:complete`,
-      completionBody,
-      `owner-pending-completion-${crypto.randomUUID()}`,
-    );
-    expect(pendingCompletion.response.status).toBe(403);
-    expect(pendingCompletion.body).toMatchObject({
-      status: 403,
-      code: 'forbidden',
-    });
-    const countsAfterRace = await system.database.pool.query(
-      `SELECT (SELECT count(*)::integer FROM content.post WHERE route=$1) AS posts,
-                (SELECT count(*)::integer FROM content.revision WHERE route=$1) AS revisions,
-                (SELECT count(*)::integer FROM content.revision
-                  WHERE route=$1 AND media_ids @> ARRAY[$3::uuid]) AS media_references,
-                (SELECT count(*)::integer FROM core.receipt WHERE partition_no=$2) AS receipts,
-                (SELECT count(*)::integer FROM core.outbox WHERE partition_no=$2) AS events`,
-      [thread.route, thread.partition, abandoned.id],
-    );
-    expect(countsAfterRace.rows).toEqual(countsBeforeRace.rows);
-    expect(await mediaSnapshot(system, abandoned.id)).toEqual(pendingSnapshot);
-    expect(pendingEvents.rows).toHaveLength(1);
-
-    failure.release();
     await atCut.getResult();
     const afterWorkflow = await workflowCollectionResult(client, atCut.workflowID, thread.partition);
     expect(afterWorkflow.result?.status).toBe('SUCCESS');
@@ -626,14 +505,12 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
       complete: true,
     });
     expect((collectionSteps[0]?.output as { collected?: unknown }).collected).toBeGreaterThan(0);
-    expect(store.failedDeletes).toHaveLength(1);
-    expect(store.failedDeletes[0]).toMatch(new RegExp(`^m/${abandoned.id}/`));
-    expect(store.listPrefixes.filter((prefix) => prefix === `m/${abandoned.id}/`)).toHaveLength(2);
-    expect(store.inspect(`m/${abandoned.id}/`)).toEqual([]);
-    expect(await mediaSnapshot(system, abandoned.id)).toBeNull();
+    expect(store.failedDeletes).toHaveLength(0);
+    expect(store.inspect(`m/${abandoned.id}/`)).toEqual(beforeCollection.get(abandoned.id)!);
+    expect(await mediaSnapshot(system, abandoned.id)).toEqual(abandonedInitial);
     expect(await mediaSnapshot(system, rejected.id)).toBeNull();
 
-    for (const media of [abandoned, rejected]) {
+    for (const media of [rejected]) {
       const events = await system.database.pool.query<{ type: string }>(
         `SELECT type FROM core.outbox WHERE partition_no=$1 AND subject=$2
             AND type IN ('com.rezics.content.media.collection-pending.v1','com.rezics.content.media.collected.v1')
@@ -727,7 +604,7 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
           WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.media.collected.v1'`,
       [thread.partition, abandoned.id],
     );
-    expect(collected.rows[0]?.count).toBe(1);
+    expect(collected.rows[0]?.count).toBe(0);
     expect(abandoned.sourceDigest).toBe(sha256(abandoned.sourceBytes));
     expect(rejected.sourceDigest).toBe(sha256(rejected.sourceBytes));
     expect(claimed.image.variants.map((variant) => variant.sha256).sort()).toEqual(
@@ -737,7 +614,6 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
         .sort(),
     );
   } finally {
-    releaseFailedDeletion?.();
     try {
       await worker?.stop();
     } finally {

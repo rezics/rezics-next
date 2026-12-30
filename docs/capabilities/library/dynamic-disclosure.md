@@ -254,6 +254,6 @@ missing whole-role proof stays pending. Heads/counters are removed last after fa
 
 The durable terminal handoff records freeze/revoke and bounded purge work, then returns without waiting for projection consumers; the
 delete response may precede purge completion. Delayed delivery cannot adopt B or resurrect erased facts. [Deletion](../accounts/deletion.md)
-governs individual-record tombstones and 30-day undo: restore rechecks `deleted_at`/`purge_after`/CAS and restores the same historic
-fact and pin. Individual early purge needs platform permission. Takedown never schedules purge; legal-order purge needs platform authority. Business transitions define neither undo
-nor purge timing, and this contract adds no lifecycle engine or synchronous wait.
+governs withdrawal. Restore checks the current [Trash ticket](lifecycle.md), revision and
+authority before returning the historic fact and pin. Ordinary expiry only ends owner
+access. Publication controls and takedowns remain independent.

@@ -1,6 +1,8 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
-import { PARTITIONS } from '../../route/route.ts';
+import { PARTITIONS, partitionOf } from '../../route/route.ts';
+import { noEffect, runCommand } from '../../command/command.ts';
+import { lockKnowledgeRevisionAccounts } from '../access-port.ts';
 import type { WorkContext } from '../../work/registry.ts';
 import { withWritableNoticeRoute } from '../notices.ts';
 import { query, read } from '../video/database.ts';
@@ -61,16 +63,29 @@ export async function expireTransferPage(pool: Pool, clock: () => Date, window: 
     async (db) => (await query<Transfer>(db)(expired, { ...range(window), before })).rows,
   );
   for (const { route, id, kind, owner } of entries) {
-    await withWritableNoticeRoute(
-      pool,
-      route,
-      async (db) => {
-        const input = { route, id, owner, before };
-        if (kind === 'music') await query(db)(expireMusic, input);
-        else await query(db)(expireSave, input);
-      },
-      budget(),
-    );
+    const input = { route, id, owner, before };
+    if (kind === 'music') {
+      // Terminal erasure may have fenced the account since discovery. Never
+      // register an owner recovery reference after its cleanup proof.
+      await runCommand(
+        pool,
+        { maintenance: true, partition: partitionOf(route), deadline: budget(), clock },
+        async (db) => {
+          if ((await lockKnowledgeRevisionAccounts(db, owner, owner, route)) !== 'active') return noEffect(null);
+          if (!(await query(db)(expireMusic, input)).rowCount) return noEffect(null);
+          return { value: null, events: [{ type: 'com.rezics.content.music.changed.v1', subject: id, data: {} }] };
+        },
+      );
+    } else {
+      await withWritableNoticeRoute(
+        pool,
+        route,
+        async (db) => {
+          await query(db)(expireSave, input);
+        },
+        budget(),
+      );
+    }
   }
 }
 

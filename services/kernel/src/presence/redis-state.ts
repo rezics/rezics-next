@@ -1,9 +1,5 @@
 import type { PresenceWrite } from './store.ts';
-
-// Keep a sequence fence beyond the longest lease, even after a tab sends leave.
-export const actorLifetimeMs = 180_000;
-const activeClients = 8;
-const retainedClients = 64;
+import { activeClients, actorLifetimeMs, retainedClients } from './redis-bounds.ts';
 
 type Lease = { channel: string; until: number };
 type Client = { id: string; sequence: number; keepUntil: number; leases: Lease[] };

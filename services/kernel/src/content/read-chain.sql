@@ -14,7 +14,7 @@ SELECT 'board'::text AS kind, b.board_id AS id, NULL::uuid AS thread_id,
        NULL::uuid[] AS media_ids, NULL::bytea AS body, NULL::bytea AS sha256,
        NULL::timestamptz AS revised_at, NULL::text AS thread_kind,
        b.purpose AS board_purpose, NULL::jsonb AS vote_citation, b.realm_id AS realm_id,
-       NULL::timestamptz AS deleted_at, false AS restorable, NULL::uuid AS decision_id,
+       NULL::timestamptz AS restore_until, false AS restorable, NULL::uuid AS decision_id,
        NULL::text AS revision_restriction, NULL::uuid AS revision_restriction_decision_id,
        NULL::uuid AS publication_place_id, NULL::boolean AS question, NULL::text AS published_at,
        NULL::uuid[] AS review_tag_ids, NULL::uuid[] AS platform_review_tag_ids,
@@ -37,14 +37,18 @@ SELECT 'post', p.post_id, p.thread_id, NULL::uuid, p.reply_to_post_id, p.author_
        p.head_revision_id, NULL::uuid, NULL::text, p.visibility, p.security_revision::text,
        CASE WHEN p.availability='erased' THEN 'erased' ELSE h.availability END, p.created_at, NULL::text, NULL::uuid[], NULL::uuid[], NULL::bytea, NULL::bytea,
        CASE WHEN h.recorded_transaction_id IS DISTINCT FROM p.recorded_transaction_id THEN h.recorded_at ELSE NULL::timestamptz END,
-       NULL::text, NULL::text, NULL::jsonb, NULL::uuid, p.deleted_at,
-       p.purge_started_at IS NULL AND NOT p.purge_completed AND h.availability='available', d.decision_id,
+       NULL::text, NULL::text, NULL::jsonb, NULL::uuid, trash.restore_until,
+       p.purge_started_at IS NULL AND NOT p.purge_completed AND h.availability='available'
+         AND p.visibility <> 'taken_down' AND rr.mode IS NULL, d.decision_id,
        rr.mode, rr.decision_id, NULL::uuid, NULL::boolean, NULL::text, NULL::uuid[], NULL::uuid[], NULL::jsonb, NULL::bytea,
        p.published_by_delegate
 FROM input i JOIN content.post p ON p.route=i.route AND p.thread_id=i.thread_id
   AND p.post_id=CASE WHEN i.kind='opening' THEN (
     SELECT t.first_post_id FROM content.thread t WHERE t.route=i.route AND t.thread_id=i.thread_id
   ) ELSE i.id END
+LEFT JOIN core.trash_item trash ON trash.route = p.route AND trash.owner_id = p.author_account_id
+  AND trash.kind = 'post' AND trash.resource_id = p.post_id::text AND trash.cleared_at IS NULL
+  AND trash.deleted_at = p.deleted_at
 JOIN content.revision h ON h.route=i.route AND h.thread_id=p.thread_id
   AND h.post_id=p.post_id AND h.revision_id=p.head_revision_id
 LEFT JOIN content.post_revision_restriction rr ON rr.route=p.route AND rr.revision_id=p.head_revision_id

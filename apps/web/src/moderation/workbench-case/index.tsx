@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import type { PrivateReaderOrigin } from '../private-reader-origin';
+import { RestrictedOriginal } from '../restricted-original';
 import { TriagePanel } from '../triage-panel';
 import { QueryClientContext } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
@@ -239,6 +240,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
       {...(current.page.inspection
         ? {
             reportedRevisionState: current.page.inspection.reportedRevisionState,
+            canInspectRestricted: current.page.inspection.canInspectRestricted === true,
             actionAdvice: {
               dismiss: current.page.inspection.canDismiss,
               takeDown: current.page.inspection.canTakeDown,
@@ -266,6 +268,7 @@ export function WorkbenchCaseDetail({
   search,
   origin,
   canTriage,
+  canInspectRestricted,
   onContinue,
   report,
   boardId,
@@ -285,6 +288,7 @@ export function WorkbenchCaseDetail({
   search?: WorkbenchCaseSearch;
   origin?: PrivateReaderOrigin;
   canTriage?: () => boolean;
+  canInspectRestricted?: boolean;
   onContinue?: (source: HTMLElement) => void;
   report: Report;
   boardId?: string;
@@ -343,12 +347,23 @@ export function WorkbenchCaseDetail({
         <ReportReviewCard
           coordination={
             origin && canTriage ? (
-              <TriagePanel
-                report={report}
-                origin={origin}
-                canWrite={!!actionAdvice?.dismiss && !settled && report.outcome === null}
-                isCurrent={canTriage}
-              />
+              <>
+                {canInspectRestricted && report.revisionId && (
+                  <RestrictedOriginal
+                    key={report.id}
+                    origin={origin}
+                    reportId={report.id}
+                    revisionId={report.revisionId}
+                    isCurrent={canTriage}
+                  />
+                )}
+                <TriagePanel
+                  report={report}
+                  origin={origin}
+                  canWrite={!!actionAdvice?.dismiss && !settled && report.outcome === null}
+                  isCurrent={canTriage}
+                />
+              </>
             ) : null
           }
           continuation={

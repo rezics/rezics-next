@@ -62,7 +62,7 @@ test('the native inventory exposes one uploader page with safe reserved advice a
     container: { id: anchors.containers.thread.id, kind: 'thread' },
     actions: {
       read: null,
-      remove: { operationId: 'media.erase' },
+      remove: { operationId: 'media.delete' },
       resume: {
         operationId: 'media.read_reservation',
         mode: 'same-reservation',

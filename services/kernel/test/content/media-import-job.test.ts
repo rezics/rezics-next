@@ -608,7 +608,7 @@ test('media lock spans network and original write so collection cannot commit ah
     await collector.query('BEGIN');
     const pid = (await collector.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
     const collecting = collector.query(
-      'UPDATE content.media SET collection_pending=true WHERE route=$1 AND media_id=$2',
+      "UPDATE content.media SET collection_pending=true WHERE route=$1 AND media_id=$2 AND state IN ('reserved','rejected')",
       [row.route, row.mediaId],
     );
     let blocked = false;
@@ -620,13 +620,9 @@ test('media lock spans network and original write so collection cannot commit ah
     expect(blocked).toBe(true);
     resume.resolve();
     await importing;
-    await collecting;
+    expect((await collecting).rowCount).toBe(0);
     await collector.query('COMMIT');
-    await http.storage.deletePrefix(`m/${row.mediaId}/`);
-    const requests = http.requests.length;
-    await processImportedMedia(deps(http.storage), row.mediaId);
-    expect(http.requests.length).toBe(requests);
-    expect(http.objects.size).toBe(0);
+    expect(http.objects.has(`m/${row.mediaId}/original`)).toBe(true);
   } finally {
     resume.resolve();
     await collector.query('ROLLBACK');

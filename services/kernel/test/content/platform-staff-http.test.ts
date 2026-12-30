@@ -8,7 +8,7 @@ import { createNativeContentSystem, type NativeContentSystem } from './support/n
 
 let system: NativeContentSystem;
 type Credential = NativeContentSystem['actors']['author'];
-const actions = ['moderation:takedown', 'post:erase', 'media:erase'];
+const actions = ['moderation:takedown'];
 
 beforeAll(async () => {
   // The native composition migrates Auth, provisions accounts and runs the
@@ -125,16 +125,16 @@ async function seed(baseRoute = 0x7500) {
       kind,
       postId,
       revisionId,
-      method: kind === 'media' ? 'DELETE' : 'POST',
+      method: kind === 'media' || kind === 'erase' ? 'DELETE' : 'POST',
       path:
         kind === 'thread'
           ? `/v1/threads/${id}:takeDown`
           : kind === 'post'
             ? `/v1/posts/${id}:takeDown`
             : kind === 'erase'
-              ? `/v1/posts/${id}:erase`
+              ? `/v1/posts/${id}`
               : `/v1/media/${id}`,
-      action: kind === 'erase' ? 'post:erase' : kind === 'media' ? 'media:erase' : 'moderation:takedown',
+      action: kind === 'erase' ? 'post:delete' : kind === 'media' ? 'media:delete' : 'moderation:takedown',
     });
   }
   // There is no local moderator or local grant holder on any seeded resource.
@@ -177,7 +177,7 @@ test('Global staff grants authorize unmoderated content through HTTP and revocat
   expect({ status: granted.status, body: granted.body }).toMatchObject({ status: 201 });
   const targets = await seed();
   for (const target of targets) {
-    const body = target.kind === 'media' ? undefined : { reason: 'Platform policy' };
+    const body = target.method === 'DELETE' ? undefined : { reason: 'Platform policy' };
     const before = await snapshot();
     const denied = await call(ordinary, target.method, target.path, body);
     expect({ status: denied.status, body: denied.body }).toMatchObject({ status: 403, body: { code: 'forbidden' } });
@@ -185,20 +185,19 @@ test('Global staff grants authorize unmoderated content through HTTP and revocat
     expect(await snapshot()).toEqual(before);
 
     const allowed = await call(staff, target.method, target.path, body);
-    expect({ status: allowed.status, body: allowed.body }).toMatchObject({
-      status: target.kind === 'media' ? 204 : 200,
-    });
+    if (target.method === 'DELETE') {
+      expect(allowed.status).toBe(403);
+      expect(allowed.session).toBeNull();
+      expect(await snapshot()).toEqual(before);
+      continue;
+    }
+    expect(allowed.status).toBe(200);
     expect(allowed.session).toBeString();
     const table = target.kind === 'thread' ? 'thread' : target.kind === 'media' ? 'media' : 'post';
     const stored = (
       await pool.query(`SELECT * FROM content.${table} WHERE route=$1 AND ${table}_id=$2`, [target.route, target.id])
     ).rows[0]!;
-    if (target.kind === 'thread' || target.kind === 'post') expect(stored.visibility).toBe('taken_down');
-    else if (target.kind === 'media') expect(stored.erased).toBe(true);
-    else {
-      expect(stored.availability).toBe('erased');
-      expect(stored.head_revision_id).toBe(target.revisionId);
-    }
+    expect(stored.visibility).toBe('taken_down');
     const reach = (
       await pool.query(
         'SELECT action,actor_account_id,transaction_id FROM access.governance_reach WHERE route=$1 AND resource_id=$2',
@@ -219,7 +218,7 @@ test('Global staff grants authorize unmoderated content through HTTP and revocat
       staff,
       target.method,
       target.path,
-      target.kind === 'media' ? undefined : { reason: 'Platform policy' },
+      target.method === 'DELETE' ? undefined : { reason: 'Platform policy' },
     );
     expect({ status: denied.status, body: denied.body }).toMatchObject({ status: 403, body: { code: 'forbidden' } });
     expect(denied.session).toBeNull();

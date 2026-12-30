@@ -67,7 +67,7 @@ function example(): MusicAccess {
     } else if (op === 'resolve') response = { items: items.slice(0, 4) };
     else if (op === 'review' && 'approve' in input)
       response = { ...first, state: input.approve ? 'published' : 'rejected' };
-    else if (op === 'withdraw') response = { ...first, state: 'withdrawn' };
+    else if (op === 'withdraw') response = { id: first.id, state: 'trashed' };
     else throw new Error('No uploads in the example');
     return response as MusicResponse[K];
   };

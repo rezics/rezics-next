@@ -23,7 +23,7 @@ the enclosing catalogue and occurrence.
 ## Terminal authority
 
 Each page of private title erasure requires the exact opening and author. For an original catalogue the command
-locks the opening manuscript and requires erased availability. For a Post catalogue it locks the opening Post and
+locks the opening manuscript and requires both erased availability and its terminal account marker. For a Post catalogue it locks the opening Post and
 requires either erased availability with a purge marker or a published Post with the author-erasure marker.
 A visibility change, withdrawal, revision replacement or the erasure of an individual chapter grants no such
 authority. No caller-supplied status can bypass the native check.

@@ -13,7 +13,7 @@ export function videoSchemas() {
 function buildVideoSchemas() {
   const media = buildMediaSchemas();
   const { appearances, deliveryRequests, master, playback, resolution, summaries } = buildDeliverySchemas(media);
-  const { capabilities, erasure, policy, submission, submissionPage, submissionRequests } =
+  const { capabilities, trashed, policy, submission, submissionPage, submissionRequests } =
     buildSubmissionSchemas(media);
   const { transportRequests, transportResponses } = buildTransportSchemas(media);
 
@@ -31,12 +31,12 @@ function buildVideoSchemas() {
     edit: submission,
     start: submission,
     seal: submission,
-    cancel: submission,
+    cancel: trashed,
     review: submission,
     publish: submission,
     withdraw: submission,
     appeal: submission,
-    erase: erasure,
+    trash: trashed,
     policy,
     restrict: policy,
     moderate: submission,

@@ -11,7 +11,6 @@ import {
 } from '../../src/content/community-poll-store.ts';
 import erasePost from '../../src/content/erase-content.sql';
 import restorePost from '../../src/content/restore-post.sql';
-import startPurge from '../../src/content/start-post-purge.sql';
 import { newId } from '../../src/route/route.ts';
 import {
   call,
@@ -194,7 +193,7 @@ test('permanent opening erasure clears authored poll data and preserves subtract
     await transaction((client) => setCommunityPollBallot(client, route, id, voter, 0, optionId, beforeClose)),
   ).toMatchObject({ state: 'changed' });
 
-  await erase(reply.id, null);
+  await erase(reply.id, beforeClose);
   expect((await readCommunityPoll(pool, route, id, voter))?.question).toBe('Sensitive question');
   await erase(thread.firstPost.id, beforeClose);
   await transaction(async (client) => {
@@ -202,7 +201,6 @@ test('permanent opening erasure clears authored poll data and preserves subtract
       route,
       post_id: thread.firstPost.id,
       author_id: author.actor.accountId,
-      at: scheduledClose,
     });
   });
   expect(await readCommunityPoll(pool, route, id, voter)).toMatchObject({
@@ -212,7 +210,11 @@ test('permanent opening erasure clears authored poll data and preserves subtract
 
   await erase(thread.firstPost.id, beforeClose);
   await transaction(async (client) => {
-    await startPurge.run(client, { route, post_id: thread.firstPost.id, at: scheduledClose, account_erasure: true });
+    await client.query('UPDATE content.post SET purge_started_at=$3 WHERE route=$1 AND post_id=$2', [
+      route,
+      thread.firstPost.id,
+      scheduledClose,
+    ]);
   });
   expect(await readCommunityPoll(pool, route, id, voter)).toBeNull();
   expect(await transaction((client) => closeCommunityPoll(client, route, id, scheduledClose))).toBe('missing');

@@ -250,7 +250,7 @@ test('Review discovery source versions and continued reads stay physically bound
     );
     await invalidate(db.pool, created, 'com.rezics.content.thread.created.v1');
     const beforeDelete = (await source.read(partition, [created.value.threadId])).reviews[0]!;
-    await fixture.grant(author.accountId, 'post:erase', {
+    await fixture.grant(author.accountId, 'post:delete', {
       route: routeOf(created.value.itemId)!,
       id: created.value.itemId,
     });

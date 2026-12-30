@@ -1,3 +1,6 @@
+import { registerTrash, type TrashItem } from '../command/trash.ts';
+import { restoreSavedDiscussion, withdrawSavedDiscussion } from './discussion-retention.ts';
+import lockPosition from './thread-position-lock.sql';
 import { noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
@@ -45,7 +48,7 @@ export async function readThreadReadingPosition(
       deadline,
       async (client) => {
         const result = await client.query<{ post_id: string }>(
-          'SELECT post_id::text FROM content.thread_reading_position WHERE route=$1 AND account_id=$2 AND thread_id=$3',
+          'SELECT post_id::text FROM content.thread_reading_position WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND deletion_id IS NULL',
           [owner.route, owner.id, threadId],
         );
         return result.rows[0]?.post_id;
@@ -106,7 +109,7 @@ export async function listThreadReadingPositions(
       const result = await client.query<{ threadId: string; postId: string }>(
         `SELECT thread_id AS "threadId", post_id AS "postId"
          FROM content.thread_reading_position
-         WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid
+         WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid AND deletion_id IS NULL
          ORDER BY thread_id LIMIT $4`,
         [owner.route, owner.id, after, limit],
       );
@@ -150,6 +153,7 @@ export async function setThreadReadingPosition(
   threadId: string,
   postId: string | null,
   context: RequestContext,
+  retained?: TrashItem,
 ) {
   const owner = watchOwner(actor);
   const threadRoute = routeOf(threadId);
@@ -176,16 +180,13 @@ export async function setThreadReadingPosition(
       deadline: context.deadline,
       clock: deps.clock,
       authorization,
-      receipt: watchReceipt(actor, commandKind, context.idempotencyKey, [threadId, postId]),
+      receipt: watchReceipt(actor, commandKind, context.idempotencyKey, [threadId, postId, retained?.deletionId]),
     },
     async (tx) => {
       if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
-      const current = await tx.query<{ post_id: string }>(
-        `SELECT post_id::text FROM content.thread_reading_position
-         WHERE route=$1 AND account_id=$2 AND thread_id=$3 FOR UPDATE`,
-        [owner.route, owner.id, threadId],
-      );
-      const changed = (current.rows[0]?.post_id ?? null) !== postId;
+      const current = await lockPosition.run(tx, { route: owner.route, owner: owner.id, thread_id: threadId });
+      if (retained && current) throw new ProblemError('conflict');
+      const changed = (current?.post_id ?? null) !== postId;
       const accounts = [{ accountId: owner.id, accountRoute: owner.route, roles: ACCOUNT_ROLE_BITS.owner }];
       await declareCommandHistory(tx, commandKind, {
         response: { artifactType: 'command-receipt/v1', accounts },
@@ -193,15 +194,20 @@ export async function setThreadReadingPosition(
       });
       if (!changed) return noEffect(null);
 
-      if (postId === null) {
-        await tx.query(
-          'DELETE FROM content.thread_reading_position WHERE route=$1 AND account_id=$2 AND thread_id=$3',
-          [owner.route, owner.id, threadId],
-        );
+      if (retained) {
+        await restoreSavedDiscussion(tx, retained);
+      } else if (postId === null) {
+        const item = await registerTrash(tx, {
+          route: owner.route,
+          ownerId: owner.id,
+          kind: 'thread_position',
+          id: current!.row_id,
+        });
+        await withdrawSavedDiscussion(tx, item);
       } else {
         await tx.query(
           `INSERT INTO content.thread_reading_position (route,account_id,thread_id,post_id) VALUES ($1,$2,$3,$4)
-           ON CONFLICT (route,account_id,thread_id) DO UPDATE SET post_id=EXCLUDED.post_id`,
+           ON CONFLICT (route,account_id,thread_id) WHERE deletion_id IS NULL DO UPDATE SET post_id=EXCLUDED.post_id`,
           [owner.route, owner.id, threadId, postId],
         );
       }

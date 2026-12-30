@@ -124,6 +124,7 @@ export function ConversationBranches({
   complete = true,
   streamOrder = 'oldest',
   onStreamOrder,
+  onRefreshNewest,
   menuTools = false,
   commentHeader,
   replyComposer,
@@ -149,6 +150,7 @@ export function ConversationBranches({
   beforeReplies?: ReactNode;
   tail?: ReactNode;
   complete?: boolean;
+  onRefreshNewest?: (() => void) | undefined;
   streamOrder?: 'oldest' | 'new';
   onStreamOrder?: ((order: 'oldest' | 'new') => void) | undefined;
   menuTools?: boolean;
@@ -360,6 +362,7 @@ export function ConversationBranches({
 
   const returnPoint = visit.returns.at(-1);
   const openingRow = openingPostId ? model.byId.get(openingPostId) : undefined;
+  const currentOrder = complete ? visit.order : streamOrder;
   const tree = conversationTree(model, openingRow, findPage?.posts, complete ? visit.order : null, visit.collapsed);
   // Keep the same gutter under the pointer when folding the deepest branch on a narrow screen.
   const columns = model.rows.reduce((max, row) => {
@@ -495,17 +498,27 @@ export function ConversationBranches({
         label={m.thread_posts_heading()}
         className="comment-tools flex-nowrap gap-2"
         sort={
-          (complete ? readableReplies.length > 1 : onStreamOrder && readableReplies.length > 0) && findPage ? (
+          (onRefreshNewest || (complete ? readableReplies.length > 1 : onStreamOrder && readableReplies.length > 0)) &&
+          findPage ? (
             <PageSort<PageOrder>
               scope={m.search_sort_label()}
               compact
               orders={complete ? ['best', 'new', 'oldest'] : ['new', 'oldest']}
-              order={complete ? visit.order : streamOrder}
+              order={currentOrder}
+              onOpen={() => {
+                // The selected radio item cannot be selected again.
+                if (currentOrder === 'new' && ownsVisit()) onRefreshNewest?.();
+              }}
               onChange={(order) => {
                 if (!ownsVisit()) return;
                 if (!complete) {
                   if (order !== 'best' && order !== streamOrder) onStreamOrder?.(order);
                   return;
+                }
+                if (order === 'new' && onRefreshNewest) {
+                  // The formerly complete discussion may now span several pages.
+                  if (onStreamOrder) return onStreamOrder(order);
+                  onRefreshNewest();
                 }
                 setVisit((previous) => ({ ...previous, order, focus: null }));
               }}

@@ -64,7 +64,7 @@ async function fixture() {
 }
 test('logical erasure immediately returns current and exact authorized tombstones', async () => {
   const value = await fixture();
-  await f.grant(actor.accountId, 'post:erase', { route: routeOf(value.itemId)!, id: value.itemId });
+  await f.grant(actor.accountId, 'post:delete', { route: routeOf(value.itemId)!, id: value.itemId });
   await f.grant(actor.accountId, 'post:read', { route: routeOf(value.itemId)!, id: value.itemId });
   await erasePost(deps(), actor, { postId: value.itemId, reason: 'Erase' }, context());
   const reads = { ...deps(), tokens };
@@ -122,7 +122,7 @@ async function permit(id: string, action: string, accountId = actor.accountId) {
 }
 async function eraseFixture() {
   const value = await fixture();
-  await permit(value.itemId, 'post:erase');
+  await permit(value.itemId, 'post:delete');
   await permit(value.itemId, 'post:read');
   return value;
 }
@@ -270,7 +270,7 @@ test('logical point changes no revision bytes, licence, descendant or media; edi
       context(),
     ),
   ).rejects.toThrow();
-  await f.reader.query(`DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='post:erase'`, [
+  await f.reader.query(`DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='post:delete'`, [
     routeOf(value.itemId),
     value.itemId,
   ]);
@@ -336,12 +336,12 @@ async function media(
       collectionPending,
     ],
   );
-  await permit(mediaId, 'media:erase');
+  await permit(mediaId, 'media:delete');
   await permit(mediaId, 'media:read_reservation');
   return mediaId;
 }
 
-test('standalone media commits one ID-only purge source and retries prefix failure without reopening access', async () => {
+test('withdrawal fences even a previously queued prefix purge without reopening access', async () => {
   const value = await fixture();
   const mediaId = await media(value.itemId);
   const unrelated = await media(value.itemId);
@@ -352,21 +352,20 @@ test('standalone media commits one ID-only purge source and retries prefix failu
   const first = await eraseStandaloneMedia(deps(), actor, input, context(key));
   expect(first.value).toEqual({ targetId: mediaId, securityRevision: '1' });
   expect(await domainEvent(first)).toEqual({
-    type: 'com.rezics.content.media.erased.v1',
+    type: 'com.rezics.content.media.trashed.v1',
     data: { mediaId, containerId: value.itemId },
     event_count: 1,
   });
   expect((await eraseStandaloneMedia(deps(), actor, input, context(key))).replayed).toBe(true);
-  expect(await stored('media', mediaId)).toEqual({ ...prior, erased: true, security_revision: '1' });
+  expect(await stored('media', mediaId)).toEqual({ ...prior, erased: true, trashed: true, security_revision: '1' });
   expect(await stored('media', unrelated)).toEqual(untouched);
   const metadata = await readReservation(deps(), mediaId, { actor, deadline: Date.now() + 10000 });
-  expect(metadata).toMatchObject({ id: mediaId, erased: true, sha256: prior.sha256 });
+  expect(metadata).toBeNull();
   const objects = new Map<string, Uint8Array>([
     [`m/${mediaId}/original`, new Uint8Array([1, 2, 3])],
     [`m/${mediaId}/avif-320`, new Uint8Array([1, 2, 3])],
     [`m/${unrelated}/original`, new Uint8Array([1, 2, 3])],
   ]);
-  let fail = true;
   const storage: MediaStorage = {
     async get(id) {
       return objects.get(id) ?? null;
@@ -374,31 +373,22 @@ test('standalone media commits one ID-only purge source and retries prefix failu
     async put(id, bytes) {
       objects.set(id, bytes);
     },
-    async deletePrefix(prefix) {
-      expect(prefix).toBe(`m/${mediaId}/`);
-      // The production job must release its database connection first.
-      expect(f.pool.idleCount).toBe(f.pool.totalCount);
-      if (fail) {
-        fail = false;
-        throw new Error('Remote storage unavailable');
-      }
-      for (const id of objects.keys()) if (id.startsWith(prefix)) objects.delete(id);
+    async deletePrefix() {
+      throw new Error('A trashed object cannot authorize prefix deletion');
     },
   };
-  await expect(createErasureJob(f.pool, storage).purgeObject(mediaId)).rejects.toThrow('Remote storage unavailable');
-  expect((await stored('media', mediaId)).erased).toBe(true);
-  expect(await createErasureJob(f.pool, storage).purgeObject(mediaId)).toMatchObject({ outcome: 'purged' });
-  expect([...objects.keys()]).toEqual([`m/${unrelated}/original`]);
+  expect(await createErasureJob(f.pool, storage).purgeObject(mediaId)).toMatchObject({ outcome: 'fenced' });
+  expect(objects.size).toBe(3);
   const committed = await effects();
-  await f.reader.query(`DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='media:erase'`, [
-    routeOf(mediaId),
-    mediaId,
-  ]);
+  await f.reader.query(
+    `DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND action='media:delete'`,
+    [routeOf(mediaId), mediaId],
+  );
   await expect(eraseStandaloneMedia(deps(), actor, input, context(key))).rejects.toThrow();
   expect(await effects()).toEqual(committed);
   for (const [state, pending] of [
     ['rejected', false],
-    ['available', true],
+    ['rejected', true],
   ] as const) {
     const id = await media(value.itemId, state, pending);
     if (pending) {
@@ -409,8 +399,10 @@ test('standalone media commits one ID-only purge source and retries prefix failu
       expect(await effects()).toEqual(before);
       expect((await stored('media', id)).collection_pending).toBe(true);
     } else {
-      await eraseStandaloneMedia(deps(), actor, { mediaId: id, reason: 'Already rejected' }, context());
-      expect(await stored('media', id)).toMatchObject({ erased: true, state: 'rejected', decision: 'unsafe' });
+      await expect(
+        eraseStandaloneMedia(deps(), actor, { mediaId: id, reason: 'Already rejected' }, context()),
+      ).rejects.toThrow();
+      expect(await stored('media', id)).toMatchObject({ erased: false, state: 'rejected', decision: 'unsafe' });
     }
   }
 });
@@ -489,7 +481,7 @@ test('checkGrowth proves point writes include shared Access within the three-sca
     const points = Array.from({ length: 6 }, () => population(newId(route), newId(route)));
     await insertRows(points);
     for (const point of points) {
-      await permit(point.postId, 'post:erase');
+      await permit(point.postId, 'post:delete');
       await permit(point.postId, 'moderation:takedown');
       const mediaId = await media(point.postId);
       targets.push({ postId: point.postId, mediaId });

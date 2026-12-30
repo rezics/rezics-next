@@ -58,7 +58,7 @@ owns evaluation and the additional [Realm restoration checks](../../../services/
 belong to Community.
 
 The original Accounts design limited this exception to `moderation:takedown`,
-`moderation:read_reports`, `post:erase`, `media:erase` and `access:grant`. The installed list
+`moderation:read_reports`, `post:delete`, `media:delete` and `access:grant`. The installed list
 also permits `realm:restore`. Never infer reach from a role name, another action or the historical list.
 
 Grantors need `access:grant` and cannot grant actions they lack. Renouncing one’s own direct grant can

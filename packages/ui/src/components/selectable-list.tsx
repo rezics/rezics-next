@@ -4,7 +4,6 @@ import { Checkbox } from '../shadcn/checkbox.tsx';
 import { cn } from '../utils.ts';
 import { ListRow, ListRowControl } from './list-row.tsx';
 
-const checkStyle = 'rounded-[4px] border-foreground/25';
 type Selection = ReturnType<typeof useSelection<string>>;
 
 /** Scope the range anchor and Select All to one ordered result. A refreshed page must never retain invisible targets. */
@@ -26,10 +25,7 @@ export function ListPageCheckbox({ selection, count, label }: { selection: Selec
       disabled={!count}
       checked={count > 0 && size === count}
       indeterminate={size > 0 && size < count}
-      className={cn(
-        checkStyle,
-        'data-indeterminate:before:h-0.5 data-indeterminate:before:w-2.5 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden',
-      )}
+      className="data-indeterminate:before:h-0.5 data-indeterminate:before:w-2.5 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
       onCheckedChange={(checked) => (checked ? selection.selectAll() : selection.exit())}
     />
   );
@@ -63,7 +59,6 @@ export function SelectableListRow({
         <Checkbox
           aria-label={label}
           checked={selected}
-          className={checkStyle}
           onCheckedChange={(_, { event }) => selection.toggle(id, { shift: 'shiftKey' in event && !!event.shiftKey })}
         />
       </ListRowControl>

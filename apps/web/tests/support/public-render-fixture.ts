@@ -12,7 +12,7 @@ const clientId = 'rezics-website';
 const sessionCookie = '__Host-rezics_session';
 // The API's RFC 8707 resource identifier in tests; production uses https://api.rezics.com.
 const resource = 'https://api.rezics.test';
-const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'];
+const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:delete'];
 const desktop = { width: 1280, height: 860 };
 // Router timestamps and issuer claims share the server's fixed render clock.
 const renderTime = Date.now();

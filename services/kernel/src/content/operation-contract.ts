@@ -33,18 +33,18 @@ export type OperationMetadata = Readonly<{
   threadId: string;
   authorId: string;
   processedPosts: OperationCount;
-  erasedRevisions: OperationCount;
+  movedPosts: OperationCount;
   steps: OperationCount;
 }>;
 
 export type OperationResponse = Readonly<{
   processedPosts: OperationCount;
-  erasedRevisions: OperationCount;
+  movedPosts: OperationCount;
 }>;
 
 export type OperationProgress = Readonly<{
   processedPosts: OperationCount;
-  erasedRevisions: OperationCount;
+  movedPosts: OperationCount;
   steps: OperationCount;
 }>;
 

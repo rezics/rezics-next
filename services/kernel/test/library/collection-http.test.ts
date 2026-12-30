@@ -24,7 +24,7 @@ import { testKernel, registerTestClient } from '../support/test-kernel.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
-import { observeRetentionQueries } from './entry-retention-worker-runtime.ts';
+import { observeRetentionQueries } from './support/native-query-observer.ts';
 
 const owner = newId(0x6c31);
 const other = newId(0x6c31);

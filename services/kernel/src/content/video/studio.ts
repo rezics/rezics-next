@@ -93,8 +93,8 @@ function available(
         if (s.subject_id && s.reserved_parts > 0 && s.confirmed_parts === s.reserved_parts) actions.push('seal');
       }
     }
-    if (!s.suspended && !open) actions.push('erase');
-    if (s.state !== 'ready' && s.state !== 'cancelled') actions.push('cancel');
+    if (!s.suspended && !open) actions.push('trash');
+    if (s.state !== 'ready') actions.push('cancel');
     if (s.state === 'ready' && s.review === 'rejected' && !s.appealed) actions.push('appeal');
   }
   if (s.state === 'ready') {

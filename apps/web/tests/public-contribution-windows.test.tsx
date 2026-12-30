@@ -150,7 +150,7 @@ beforeAll(async () => {
       WEBSITE_CLIENT_ID: 'rezics-contribution-windows',
       WEBSITE_CLIENT_KEY: JSON.stringify({ kty: 'EC', crv: 'P-256', d: 'fixture', kid: 'contribution-windows' }),
       API_RESOURCE: 'https://api.rezics.test',
-      WEBSITE_SCOPES: 'media:create media:read media:complete media:erase',
+      WEBSITE_SCOPES: 'media:create media:read media:complete media:delete',
     },
     firstPath: '/en/@mira/posts',
     warmUpPaths: ['/en/@mira/posts'],

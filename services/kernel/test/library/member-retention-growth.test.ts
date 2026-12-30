@@ -1,29 +1,20 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import type { PoolClient } from 'pg';
 import { createCollectionCommands } from '../../src/library/collections.ts';
 import { readCollection } from '../../src/library/collection-store.ts';
-import { pageDueMemberDeletions, type DueMemberDeletionKey } from '../../src/library/member-retention.ts';
-import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/composition/work.ts';
-import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { accountToken } from '../support/admitted-access.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
-import { observeRetentionQueries } from './entry-retention-worker-runtime.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
 let db: GrowthDatabase, f: NativeProfileFixture;
 let commands: ReturnType<typeof createCollectionCommands>;
 let owner: Awaited<ReturnType<NativeProfileFixture['identity']>>;
 let parentId: string, privateId: string, publicId: string, subjectId: string;
-let work: Awaited<ReturnType<typeof composeWork>>;
-let client: Awaited<ReturnType<typeof createWorkClient>>;
 let time = Date.now();
 const origin = time;
 const partition = 4094;
 const scopes = ['subject:read', 'collection:create', 'collection:read', 'collection:update', 'collection:delete'];
-const completed = new Map<string, () => void>();
 beforeAll(async () => {
   db = await openGrowthDatabase();
   f = await createProfileEntryFixture({ pool: db.pool, clock: () => new Date(time), projectLinks: false });
@@ -52,30 +43,8 @@ beforeAll(async () => {
       entryKey(),
     )
   ).value.id;
-  const outcomes = new WeakMap<PoolClient, string>();
-  await observeRetentionQueries(db.pool, ({ connection, sql, values }) => {
-    if (/INSERT INTO "dbos"\.workflow_output\b/i.test(sql)) outcomes.set(connection, String(values[0]));
-    if (/^COMMIT$/i.test(sql.trim())) {
-      const id = outcomes.get(connection);
-      outcomes.delete(connection);
-      if (id) completed.get(id)?.();
-    } else if (/^ROLLBACK$/i.test(sql.trim())) outcomes.delete(connection);
-  });
-  client = await createWorkClient(db.url, db.openPool());
-  work = await composeWork([libraryWorkModule], {
-    pool: db.pool,
-    client,
-    databaseUrl: db.url,
-    clock: () => new Date(time),
-    env: {},
-  });
-  await client.pauseSchedule('library.entryRetention.every-10-minutes');
-  await client.pauseSchedule('library.memberRetention.every-10-minutes');
-  await work.launch();
 }, 120000);
 afterAll(async () => {
-  await work?.shutdown();
-  await client?.close();
   await f?.close();
   await db?.close();
 });
@@ -173,74 +142,6 @@ test('whole native occurrence lifecycle and indexed raw readers stay bounded at 
       await operation();
     },
     operation,
-  });
-  expect(report.samples).toHaveLength(3);
-  for (const sample of report.samples) expect(sample.cost.plans).toBeGreaterThan(0);
-}, 300000);
-
-async function segment(cutoff: string) {
-  const root = `member-retention-growth:${crypto.randomUUID()}`;
-  let timer: ReturnType<typeof setTimeout>;
-  const committed = new Promise<void>((resolve, reject) => {
-    completed.set(root, resolve);
-    timer = setTimeout(() => reject(new Error(`Native member workflow did not commit: ${root}`)), 120000);
-  });
-  try {
-    const handle = await client.enqueue(
-      { workflowName: 'library.memberRetentionSegment', workflowID: root, queueName: 'maintenance' },
-      { root, sequence: 0, cutoff, cursor: { partition } },
-    );
-    await committed;
-    await handle.getResult();
-  } finally {
-    clearTimeout(timer!);
-    completed.delete(root);
-  }
-  const steps = await client.listWorkflowSteps(root);
-  const pages = steps?.filter((step) => step.name === 'library.memberRetentionPage') ?? [];
-  expect(pages.length).toBeGreaterThan(0);
-  for (const step of pages) {
-    const page = step.output as { examined: number; cursor: { partition: number; after?: DueMemberDeletionKey } };
-    expect(page.examined).toBeLessThanOrEqual(100);
-    expect(Buffer.byteLength(JSON.stringify(step.output))).toBeLessThanOrEqual(4096);
-    expect(page.cursor.partition).toBeGreaterThanOrEqual(partition);
-  }
-}
-test('actual default durable member due discovery and exact physical work include SDK and checkpoint cost as unrelated future histories grow', async () => {
-  let target: Awaited<ReturnType<typeof add>>;
-  const report = await checkGrowth(db, {
-    name: 'default member maintenance queue: private physical purge and raw due cursor',
-    scales: [64, 512, 4096],
-    repetitions: 1,
-    bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-    async grow(_db, scale, previous) {
-      time = origin + 2 * 86400000;
-      for (let n = previous; n < scale; n++) {
-        if (n % 16 === 0) await renew();
-        const member = await add(privateId);
-        await remove(privateId, member.id);
-      }
-    },
-    async prepare() {
-      time = origin - 86400000;
-      await renew();
-      target = await add(privateId);
-      await remove(privateId, target.id);
-      time += 720 * 3600000;
-    },
-    async operation() {
-      const keys = await pageDueMemberDeletions(db.pool, { partition, cutoff: new Date(time).toISOString(), limit: 1 });
-      expect(keys).toHaveLength(1);
-      await segment(new Date(time).toISOString());
-      expect(
-        (
-          await db.pool.query(
-            'SELECT member_id FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND member_id=$3',
-            [routeOf(privateId), privateId, target.id],
-          )
-        ).rows,
-      ).toEqual([]);
-    },
   });
   expect(report.samples).toHaveLength(3);
   for (const sample of report.samples) expect(sample.cost.plans).toBeGreaterThan(0);

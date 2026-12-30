@@ -474,7 +474,7 @@ test('ordered staging pages more than 512 placements and keeps sparse candidates
       },
       200,
     );
-    await f.native.command(`/v1/posts/${erasedTarget.postId}:erase`, { reason: 'Erase ordered staging slot' }, 200);
+    await f.native.command(`/v1/posts/${erasedTarget.postId}`, undefined, 204, 'DELETE');
 
     const selectionSourceReadStart = observer.records.length;
     const selection = await begin(updatedErased.revisionId, book.published.revisionId, 'selection');

@@ -112,6 +112,7 @@ export async function updateSubmission(
     }
     const stamp = submissionStamp(bookId, inventory, proposal);
     if (row) {
+      if (row.withdrawn) return missing();
       if (row.owner_id !== actor || stamp !== row.stamp) return conflict('Choose a new submission ID.');
       return progress(tx, bookId, inventory, row);
     }
@@ -144,19 +145,17 @@ export async function updateSubmission(
   }
   if (!row || !row.proposal.creators.some((c) => c.accountId === actor)) return missing();
   if (command.stamp !== row.stamp) return conflict('Review the proposed terms again.');
+  if (row.withdrawn) return conflict('Draft withdrawn.');
   if (command.kind === 'withdraw') {
     if (row.owner_id !== actor) return missing();
-    if (!row.withdrawn) {
-      await tx.query('DELETE FROM commerce.test_asset_upload WHERE book_id=$1 AND submission_id=$2', key);
-      await tx.query(
-        'UPDATE commerce.test_asset_submission SET withdrawn=true,received=0 WHERE book_id=$1 AND submission_id=$2',
-        key,
-      );
-      row.withdrawn = true;
-    }
+    // The test shop retains every submitted byte. A withdrawn proposal cannot be reviewed or resumed.
+    await tx.query(
+      'UPDATE commerce.test_asset_submission SET withdrawn=true WHERE book_id=$1 AND submission_id=$2',
+      key,
+    );
+    row.withdrawn = true;
     return progress(tx, bookId, inventory, row);
   }
-  if (row.withdrawn) return conflict('Draft withdrawn.');
   if (command.kind === 'consent') {
     if (!row.accepted.includes(actor)) {
       await tx.query(

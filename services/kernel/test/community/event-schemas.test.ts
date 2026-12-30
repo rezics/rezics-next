@@ -30,7 +30,7 @@ const mounted = [
   'context:read',
   'media:create',
   'post:create',
-  'post:erase',
+  'post:delete',
   'post:read',
   'post:revise',
   'reaction:set',

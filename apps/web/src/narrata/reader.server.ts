@@ -47,11 +47,11 @@ async function read(request: Request, env: Partial<SessionEnv>) {
       (parts.length !== 3 ||
         !v.is(hostedId, catalogueId) ||
         !v.is(hostedId, release) ||
-        !['chapter', 'program', 'languages', 'progress', 'hints', 'erase'].includes(action)))
+        !['chapter', 'program', 'languages', 'progress', 'hints', 'trash'].includes(action)))
   )
     return refused(404);
-  const write = (action === 'progress' || action === 'erase') && request.method === 'PUT';
-  if (!write && (request.method !== 'GET' || action === 'erase')) return refused(405);
+  const write = (action === 'progress' || action === 'trash') && request.method === 'PUT';
+  if (!write && (request.method !== 'GET' || action === 'trash')) return refused(405);
   if (
     write &&
     (request.headers.get('origin') !== url.origin ||
@@ -64,7 +64,7 @@ async function read(request: Request, env: Partial<SessionEnv>) {
   const authorization = viewerCredential(request);
   if (
     (accountId ?? null) !== request.headers.get('x-rezics-reader') ||
-    ((listing || action === 'progress' || action === 'hints' || action === 'erase') && (!accountId || !authorization))
+    ((listing || action === 'progress' || action === 'hints' || action === 'trash') && (!accountId || !authorization))
   )
     return refused(401);
   if (!hasKernelOrigin()) return refused(503);
@@ -81,8 +81,8 @@ async function read(request: Request, env: Partial<SessionEnv>) {
     if (result.status !== 200) return failure(result.status);
     return json(await describeSaves(api, result.data, preview));
   }
-  // Even after withdrawal the reader can erase their own private edition. This path discloses no publication.
-  if (action === 'erase') {
+  // Even after withdrawal the reader can move their own private edition to Trash. This path discloses no publication.
+  if (action === 'trash') {
     if (!accountId) return refused(401);
     let raw: unknown;
     try {
@@ -91,7 +91,7 @@ async function read(request: Request, env: Partial<SessionEnv>) {
       return refused(error instanceof RangeError ? 413 : 400);
     }
     const command = v.safeParse(saveRequest, raw);
-    if (!command.success || command.output.input.change.kind !== 'erase') return refused(400);
+    if (!command.success || command.output.input.change.kind !== 'trash') return refused(400);
     const { input, key } = command.output;
     const result = await client
       .accounts({ accountId })
@@ -151,7 +151,7 @@ async function read(request: Request, env: Partial<SessionEnv>) {
       const command = v.safeParse(saveRequest, raw);
       if (!command.success) return refused(400);
       const { input, key } = command.output;
-      if (input.change.kind === 'erase') return refused(400);
+      if (input.change.kind === 'trash') return refused(400);
       const result = await target.put(input, { headers: { 'idempotency-key': JSON.stringify(key) }, fetch });
       if (result.status !== 200) return failure(result.status);
       if (

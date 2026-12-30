@@ -15,18 +15,15 @@ workers cannot start local stack containers. Follow [remote placement rules](../
 bun services/auth/scripts/dev-stack.ts walk -- <command...>
 ```
 
-`walk` runs in this order:
+## Startup
 
-1. Waits for a walk slot. At most `REZICS_WALK_STACKS` stacks (default 6; an integer from 1 to 1000) run on the host
-   at once, counted across worktrees in `/tmp/rezics-walk-stacks`. A further start waits in arrival
-   order and prints its position, `walk <task> waiting (<held>/<limit> held, <n> ahead)`. It is never refused.
-2. Names the stack's containers and volumes `rezics-walk-<task>-<slot>-database` and
-   `rezics-walk-<task>-<slot>-search`. The disposable Redis container uses the suffix `-presence`.
-   The stack uses loopback ports at `20000 + 10 × slot` plus 0 for Web, 1
-   for the Auth pages, 2 for native Auth, 3 for Kernel, 4 for PostgreSQL, 5 for search and 6 for Redis. A stuck container from an
-   earlier slot cannot occupy a later slot's names.
-   Admission skips slots whose ports still have listeners, including containers surviving an interrupted launcher.
-   Those listeners remain untouched; when all slots are occupied, the launch keeps its queue position.
+1. The host admits `REZICS_WALK_STACKS` concurrent stacks (default 6, range 1–1000).
+   Worktrees share `/tmp/rezics-walk-stacks`. Extra launches queue in arrival order and print
+   `walk <task> waiting (<held>/<limit> held, <n> ahead)`.
+2. Each slot reserves `rezics-walk-<task>-<slot>-` names ending in `database`, `search` or `presence`.
+   From loopback port `20000 + 10 × slot`, offsets 0–6 serve Web, Auth pages, native Auth, Kernel,
+   PostgreSQL, search and Redis in order. Admission skips slots with surviving listeners and leaves
+   them intact. If all slots are busy, the launch keeps its queue position.
 3. Runs `db up`, `presence:redis up`, `search up` and `setup`, retires the previous seed journal for this fresh database, then starts native
    Auth, Kernel, then the worker so the bundled release exists before discovery. Kernel verifies issuer-origin JWKS
    and fetches that exact public document from native Auth. Full-effect walks start Auth pages before Kernel so

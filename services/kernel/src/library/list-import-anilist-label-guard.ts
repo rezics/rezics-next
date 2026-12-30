@@ -48,13 +48,13 @@ export async function assertAniListLabel(tx: Pick<PoolClient, 'query'>, actor: A
   const args = [requireRoute(actor.accountId), actor.accountId, guard.importId];
   const header = (
     await tx.query<{ payload: { cancelled: boolean } }>(
-      'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
+      'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=-1 FOR SHARE',
       args,
     )
   ).rows[0];
   const row = (
     await tx.query<{ payload: { source: unknown; labelReview?: { id: string } } }>(
-      'SELECT payload FROM library.list_import_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR SHARE',
+      'SELECT payload FROM library.working_anilist WHERE route=$1 AND account_id=$2 AND import_id=$3 AND ordinal=$4 FOR SHARE',
       [...args, guard.ordinal],
     )
   ).rows[0];

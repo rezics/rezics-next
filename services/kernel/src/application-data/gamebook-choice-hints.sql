@@ -3,7 +3,7 @@
 WITH candidates AS MATERIALIZED (
   SELECT record_id, value
   FROM application_data.record
-  WHERE route=:route AND account_id=:account_id AND app='gamebook' AND kind='page'
+  WHERE deletion_id IS NULL AND route=:route AND account_id=:account_id AND app='gamebook' AND kind='page'
     AND application_data.gamebook_choices(account_id, record_id, value) && ARRAY(
       SELECT :account_id::uuid::text || '/' || :edition::text || '/' || wanted.key
       FROM unnest(:keys::text[]) AS wanted(key)

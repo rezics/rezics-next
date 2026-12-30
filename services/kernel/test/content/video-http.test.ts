@@ -148,13 +148,13 @@ test('erasure acknowledges the exact change without returning private submission
     suspended: false,
     workSuspended: false,
     workRevision: 0,
-    actions: ['erase'],
+    actions: ['trash'],
     publications: [],
   } satisfies VideoSubmission;
-  const erased = { id, revision: 7, state: 'erased' };
+  const erased = { id, revision: 7, state: 'trashed' };
   expect(Value.Check(videoResponses.read, draft)).toBe(true);
-  expect(Value.Check(videoResponses.erase, erased)).toBe(true);
-  expect(Value.Check(videoResponses.erase, { ...erased, rights: draft.rights })).toBe(false);
+  expect(Value.Check(videoResponses.trash, erased)).toBe(true);
+  expect(Value.Check(videoResponses.trash, { ...erased, rights: draft.rights })).toBe(false);
   expect(Value.Check(videoResponses.read, { ...draft, ...erased })).toBe(false);
 });
 

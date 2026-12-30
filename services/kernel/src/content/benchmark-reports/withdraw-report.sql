@@ -1,1 +1,3 @@
-DELETE FROM content.benchmark_report WHERE route=:route AND id=:id AND owner_id=:owner RETURNING id;
+UPDATE content.benchmark_report SET deleted_at=:at::text::timestamptz
+WHERE route=:route AND id=:id AND owner_id=:owner AND deleted_at IS NULL
+RETURNING id;

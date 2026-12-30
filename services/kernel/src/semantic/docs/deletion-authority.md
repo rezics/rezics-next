@@ -17,7 +17,8 @@ The closed shapes are declared in `lifecycle-state.test.ts`: target is either
 `{kind:'candidate',subject,candidate}` or `{kind:'context',context}`; a known result contains exactly
 `{target,owner,state,deletedAt,purgeAfter,held}`. State is `active | deleted | purged`; timestamps are canonical
 ISO strings or null. An active record with no lifecycle event has null timestamps and `held:false`.
-The state reader never writes a transition. Owner is null unless the
+The internal `purgeAfter` field describes the current self-service deadline and is null after a manual
+clear. Reaching this instant cannot authorize a purge. The state reader never writes a transition. Owner is null unless the
 queried account has exact current evidence, otherwise `{kind:'write_basis'|'owner_grant',accountId}`.
 Unknown/mismatched locators return null. No body, provenance, role assignment or authorization boolean is returned.
 This internal evidence includes tombstones and is never exposed without the caller's real Access check.

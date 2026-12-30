@@ -948,6 +948,52 @@ test('a private saved intersection enrolls separately and all overlapping views 
     expect(await (await publish(editor)).deliver()).toEqual([{ kind: 'discussion_view' }]);
     await put({ action: 'remove', viewId: search.viewId, expectedRevision: 4 });
 
+    const trash = '/v1/accounts/' + reader.accountId + '/trash';
+    const latestView = async () => {
+      const page = await w.checked('GET', trash, undefined, 200, viewer);
+      expect(page.items[0].kind).toBe('discussion_view');
+      return trash + '/' + page.items[0].ticket;
+    };
+    const removedView = await latestView();
+    await w.checked('GET', removedView, undefined, 403);
+    expect(await w.checked('GET', removedView, undefined, 200, viewer)).toMatchObject({
+      title: 'Bugs and subcategories',
+    });
+    expect(
+      (
+        await w.db.admin.query(
+          'SELECT 1 FROM content.discussion_view_alert WHERE route=$1 AND account_id=$2 AND view_id=$3',
+          [routeOf(reader.accountId), reader.accountId, search.viewId],
+        )
+      ).rowCount,
+    ).toBe(0);
+    const replacement = await put({ ...save, name: 'Bugs and subcategories' });
+    await w.checked('POST', removedView + '/restore', undefined, 409, viewer);
+    await put({ ...save, viewId: replacement.viewId, expectedRevision: 1, name: 'Renamed replacement' });
+    await w.checked('POST', removedView + '/restore', undefined, 200, viewer);
+    expect(await list()).toContainEqual({
+      viewId: search.viewId,
+      realmId,
+      name: 'Bugs and subcategories',
+      revision: 5,
+      subscribed: false,
+      selection: { filters: section.options[0].id, descendants: 'yes' },
+    });
+    await put({ action: 'subscribe', viewId: search.viewId, expectedRevision: 4 }, 409);
+    await put({ action: 'remove', viewId: replacement.viewId, expectedRevision: 2 });
+    await put({ action: 'remove', viewId: search.viewId, expectedRevision: 5 });
+    const clearedView = await latestView();
+    await w.checked('POST', clearedView + '/clear', undefined, 200, viewer);
+    await w.checked('POST', clearedView + '/restore', undefined, 404, viewer);
+    expect(
+      (
+        await w.db.admin.query(
+          'SELECT name,trashed,enrolled_at FROM content.discussion_view WHERE route=$1 AND account_id=$2 AND view_id=$3',
+          [routeOf(reader.accountId), reader.accountId, search.viewId],
+        )
+      ).rows,
+    ).toEqual([{ name: 'Bugs and subcategories', trashed: true, enrolled_at: null }]);
+
     const earlier = await publish();
     await put({ action: 'subscribe', viewId, expectedRevision: 1 });
     expect(await earlier.deliver()).toEqual([]);

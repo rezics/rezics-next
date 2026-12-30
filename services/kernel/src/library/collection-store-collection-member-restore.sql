@@ -12,13 +12,13 @@ WITH input AS NOT MATERIALIZED (
     AND collection.state = 'active' AND collection.member_count < 2147483647
     AND EXISTS (SELECT 1 FROM library.collection_member m WHERE m.route=input.route AND m.collection_id=input.collection_id
       AND m.member_id=input.member_id AND m.deletion_id=input.deletion_id
-      AND m.deletion_revision=input.expected_revision AND m.purge_after > input.time)
+      AND m.deletion_revision=input.expected_revision)
     AND NOT EXISTS (SELECT 1 FROM library.collection_member occupied WHERE occupied.route=input.route
       AND occupied.collection_id=input.collection_id AND occupied.deletion_id IS NULL
       AND occupied.member_id<>input.member_id AND occupied.ordinal_key=(SELECT saved.deleted_ordinal_key
         FROM library.collection_member saved WHERE saved.route=input.route AND saved.collection_id=input.collection_id
           AND saved.member_id=input.member_id AND saved.deletion_id=input.deletion_id))
-  RETURNING collection.route, collection.collection_id
+  RETURNING collection.route, collection.collection_id, collection.curator_account_id
 ), restored AS (
   UPDATE library.collection_member AS member
   SET ordinal_key=member.deleted_ordinal_key, deleted_ordinal_key=NULL,
@@ -27,7 +27,8 @@ WITH input AS NOT MATERIALIZED (
   FROM input JOIN parent USING(route, collection_id)
   WHERE member.route=input.route AND member.collection_id=input.collection_id AND member.member_id=input.member_id
     AND member.deletion_id=input.deletion_id AND member.deletion_revision=input.expected_revision
-    AND member.purge_after > input.time
+    AND core.consume_trash(member.route, parent.curator_account_id, 'library_collection_member',
+                           member.member_id::text, member.deletion_id, input.time)
   RETURNING member.collection_id, member.member_id, member.target_family, member.target_id, member.subject_id, member.note, member.ordinal_key, member.added_at
 )
 SELECT collection_id AS "collectionId", member_id AS id, target_family AS "targetFamily", target_id AS "targetId", subject_id AS "subjectId", note,

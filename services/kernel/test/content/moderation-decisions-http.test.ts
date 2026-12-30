@@ -83,7 +83,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
     });
     await fixture.grant(fixture.actor, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
     await fixture.grant(fixture.actor, 'realm:create', { route: 0, id: GLOBAL_CONTEXT });
-    // Author erasure initiation requires the initiator's own account read as well as post:erase.
+    // Author erasure initiation requires the initiator's own account read as well as post:delete.
     await fixture.grant(fixture.actor, 'account:read', { route: routeOf(fixture.actor)!, id: fixture.actor });
   });
   afterAll(async () => {

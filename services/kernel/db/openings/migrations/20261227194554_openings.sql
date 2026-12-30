@@ -39,6 +39,7 @@ CREATE TABLE openings.intent (
     venue_id uuid NOT NULL,
     host_id uuid NOT NULL,
     account_id uuid NOT NULL,
+    member boolean NOT NULL DEFAULT true,
     intent_id uuid,
     preferences jsonb,
     submitted_at bigint,
@@ -55,6 +56,33 @@ CREATE TABLE openings.intent (
 );
 CREATE INDEX intent_owner ON openings.intent (account_id, route, venue_id);
 CREATE INDEX intent_host ON openings.intent (host_id, route, venue_id, account_id);
+CREATE INDEX intent_member ON openings.intent (account_id,route,venue_id) WHERE member;
+
+-- Scheduling terms remain private after withdrawal, expiry and completed bookings.
+-- None of these historical rows can grant membership, supply a vote or book a seat.
+CREATE TABLE openings.retained_intent (
+    route integer NOT NULL CHECK (route=0),
+    venue_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    host_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    request jsonb NOT NULL,
+    retained_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (route,venue_id,account_id,intent_id)
+);
+CREATE INDEX retained_intent_owner ON openings.retained_intent (account_id,route,venue_id,intent_id);
+CREATE INDEX retained_intent_host ON openings.retained_intent (host_id,route,venue_id,account_id,intent_id);
+
+CREATE FUNCTION openings.retain_closed_intent() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO openings.retained_intent (route,venue_id,account_id,host_id,intent_id,request)
+    VALUES (OLD.route,OLD.venue_id,OLD.account_id,OLD.host_id,OLD.intent_id,to_jsonb(OLD));
+    RETURN NEW;
+END $$;
+CREATE TRIGGER retain_closed_intent BEFORE UPDATE OF intent_id ON openings.intent
+    FOR EACH ROW WHEN (OLD.intent_id IS NOT NULL AND NEW.intent_id IS NULL)
+    EXECUTE FUNCTION openings.retain_closed_intent();
+
 CREATE INDEX intent_pool ON openings.intent (route, venue_id, intent_id) WHERE intent_id IS NOT NULL;
 CREATE INDEX intent_booking ON openings.intent (route, venue_id, booking) WHERE booking IS NOT NULL;
 
@@ -110,5 +138,7 @@ CREATE INDEX seat_owner ON openings.seat (account_id, route, venue_id, round_id)
 CREATE INDEX seat_host ON openings.seat (host_id, route, venue_id, round_id, account_id);
 
 -- migrate:down
-DROP TABLE openings.seat, openings.activation, openings.attempt, openings.intent, openings.subject, openings.venue;
+DROP TRIGGER retain_closed_intent ON openings.intent;
+DROP FUNCTION openings.retain_closed_intent();
+DROP TABLE openings.retained_intent,openings.seat, openings.activation, openings.attempt, openings.intent, openings.subject, openings.venue;
 DROP SCHEMA openings;

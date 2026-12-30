@@ -245,7 +245,7 @@ function publishedSignatures(): void {
   same<Equal<typeof operations.readOperation, ReadOperation>>();
   same<
     Equal<
-      typeof erasePost.erasePostLogical,
+      typeof erasePost.softDeletePost,
       Command<erasePost.ErasePostInput, { postId: string; securityRevision: string }, erasePost.ErasePostDependencies>
     >
   >();
@@ -1070,7 +1070,7 @@ test('named content ports are exported', () => {
     moderation.takedown,
     operations.beginAuthorErasure,
     operations.readOperation,
-    erasePost.erasePostLogical,
+    erasePost.softDeletePost,
     moderation.eraseStandaloneMedia,
     reports.createReport,
     reports.readReport,

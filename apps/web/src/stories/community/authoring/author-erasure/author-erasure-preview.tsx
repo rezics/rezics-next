@@ -65,12 +65,12 @@ export function erasureStoryOperation(state: ErasureStoryState): ErasureOperatio
       threadId: owned.thread.id,
       authorId: owned.thread.authorId,
       processedPosts: state === 'queued' ? 0 : 2,
-      erasedRevisions: state === 'queued' ? 0 : 19,
+      movedPosts: state === 'queued' ? 0 : 19,
       steps: state === 'queued' ? 0 : 2,
     },
   };
   if (state === 'permission-denied') return { ...base, done: true, error: { code: 7, message: 'Permission denied' } };
-  if (state === 'completed') return { ...base, done: true, response: { processedPosts: 2, erasedRevisions: 19 } };
+  if (state === 'completed') return { ...base, done: true, response: { processedPosts: 2, movedPosts: 19 } };
   return { ...base, done: false };
 }
 

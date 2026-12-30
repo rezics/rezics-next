@@ -685,23 +685,17 @@ saved name belongs to the private draft. If the name is unavailable, check the B
 The opening stays visible. Earlier links still require current access. Withdrawal is available even if an
 unavailable chapter prevents editing the whole outline.
 
-## Permanent erasure
+## Move a Book or chapter to Trash
 
-Withdrawal lets you publish again. Erasure permanently removes access to the source and starts
-background cleanup. For a single placement, remove the entry from the outline instead.
+Use **Draft actions** to review the selected Book opening or chapter and confirm its current version.
+Moving an opening to Trash hides the whole Book and its releases. Moving a chapter hides it everywhere
+it appears. Other chapters and reused Posts keep their own identities. To remove a single placement,
+edit the outline.
 
-- Open **Book opening** to review erasure of the whole Book. This includes unplaced chapters,
-  private drafts and version histories. Readers lose access to all releases. Reused Posts stay with
-  their authors.
-- Open a document from **Chapter drafts** to review erasure of that chapter. Every placement,
-  translation and release using any of its versions loses access to that text. Other chapters keep
-  their own identities.
-
-Finish edits and uploads first. Expand **Draft actions**, choose the erasure review link, check the Book, document and current
-version, then acknowledge the consequences and confirm. Opening a review link or refreshing it
-cannot erase anything. A changed document requires a fresh review. If the result is unknown,
-stay on the review page and retry the same request to recover its receipt. A missing document
-does not confirm erasure. [Erasure and recovery](../../../../services/kernel/src/content/manuscript-protection.md#erasure-and-recovery)
+The author can restore an eligible document from account Trash for 30 days. Restore the Book before
+a separately withdrawn chapter. Clearing or expiry closes self-service and retains versions, titles,
+images and placements on the platform. Outstanding moderation restrictions still apply.
+[Erasure and recovery](../../../../services/kernel/src/content/manuscript-protection.md#erasure-and-recovery)
 
 ## Recovery and private access
 

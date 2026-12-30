@@ -132,7 +132,7 @@ export async function writeAccountTable(
       case 'rename':
         return target.$rename.post({ ...basis, name: change.name }, options);
       case 'delete':
-        return target.$erase.post(basis, options);
+        return target.$trash.post(basis, options);
     }
   }
   const result = await send();
