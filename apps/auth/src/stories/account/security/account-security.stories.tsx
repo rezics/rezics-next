@@ -373,6 +373,55 @@ function targetState(phase: 'review' | 'busy' | 'unknown' | 'present' | 'truncat
   };
 }
 export const PasskeyReview = targetState('review');
+
+// The registration times print in the same minute. Only the middle of the record IDs differs.
+const unnamedKeys = ['7', '9'].map((digit, index) => ({
+  id: `9cec8108-e9ea-4${digit}c7-a386-f0276ccd0092`,
+  name: '',
+  created_at: `2026-10-29T09:00:${index ? '12' : '55'}Z`,
+  last_used_at: null,
+  remove: 'allowed' as const,
+}));
+function UnnamedPasskeysExample() {
+  const saved = useRef(unnamedKeys);
+  const inventory = () => ({
+    ...initial,
+    passkeys: { kind: 'ready' as const, passkeys: saved.current },
+    page: { ...initial.page!, passkeys: { kind: 'ready' as const, rows: saved.current, limit: 32, truncated: false } },
+  });
+  return (
+    <AuthStory
+      onRenamePasskey={(id, name) => {
+        if (!saved.current.some((row) => row.id === id)) return false;
+        saved.current = saved.current.map((row) => (row.id === id ? { ...row, name } : row));
+        return true;
+      }}
+    >
+      <SecurityPage
+        identitySource={identitySource}
+        initial={inventory()}
+        inventorySource={emptyInventory}
+        securitySource={{
+          load: async () => inventory(),
+          act: async () => ({ kind: 'unknown' }),
+          read: async () => ({
+            kind: 'ready',
+            sessions: initial.sessions,
+            passkeys: saved.current,
+            page: inventory().page,
+            presence: 'present',
+          }),
+        }}
+      />
+    </AuthStory>
+  );
+}
+
+export const UnnamedPasskeys = {
+  name: 'Choose between two unnamed passkeys',
+  render: () => <UnnamedPasskeysExample />,
+};
+
 export const RemovalBusy = targetState('busy');
 export const RemovalUnknown = targetState('unknown');
 export const CurrentTargetPresent = targetState('present');

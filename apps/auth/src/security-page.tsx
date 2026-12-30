@@ -8,7 +8,7 @@ import { AuthButton as Button, authLinkClass } from './button';
 import { AuthNotice } from './auth-task-view';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@rezics/ui/shadcn/item';
+import { Item, ItemActions, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react';
 import { flushSync } from 'react-dom';
@@ -45,6 +45,8 @@ import { SecuritySocial, type SocialTransport } from './security-social';
 import { SecurityAuthenticatorView, type AuthenticatorLease } from './security-authenticator-view';
 import type { AuthenticatorTarget, AuthenticatorTransport } from './security-authenticator';
 import {
+  describePasskeys,
+  PasskeySummary,
   SecurityActionReview,
   SecurityTargetReview,
   sessionIdentity,
@@ -70,7 +72,6 @@ import {
 } from './security-reconciliation';
 import {
   dispatchPasswordChangePhase,
-  formatSecurityDate,
   loadSecurity,
   reviewPasskeyRegistration,
   type PasskeysLoad,
@@ -818,7 +819,7 @@ function SecurityPageView({
       held.target.kind === target.kind &&
       held.target.id === target.id;
     if ((held && !retryAllowed) || activeAccount.current !== target.accountId || !target.accountId) return;
-    const selected = securityTargetRow(target, sessions, passkeys);
+    const selected = securityTargetRow(target, sessions, passkeyRows);
     if (!selected || !canAct(targetAdvice(selected))) return;
     targetOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const outcome = retryAllowed && held?.kind === 'recovery' ? held.outcome : null;
@@ -861,7 +862,7 @@ function SecurityPageView({
       activeAccount.current !== target.accountId
     )
       return;
-    const selected = securityTargetRow(target, sessions, passkeys);
+    const selected = securityTargetRow(target, sessions, passkeyRows);
     const advice = targetAdvice(selected);
     if (!selected || !canAct(advice)) {
       cancelTargetReview(held);
@@ -1533,6 +1534,9 @@ function SecurityPageView({
       (operation?.kind === 'recovery' && (operation.reading || operation.phase !== 'present'))) &&
     operation.target.kind === kind &&
     operation.target.id === id;
+  const passkeyRows = describePasskeys(passkeys);
+  const activeTarget = targetReview ?? recovery;
+  const selected = activeTarget ? securityTargetRow(activeTarget.target, sessions, passkeyRows) : null;
   const orderedSessions = [...sessions].sort((left, right) => Number(right.current) - Number(left.current));
   const showEmail = !initial || Boolean(securitySource?.emailChange);
   const showAuthenticator = !protectedAccount && (!initial || Boolean(securitySource?.authenticator));
@@ -1574,9 +1578,9 @@ function SecurityPageView({
             priorUnknown={firstUnknownConsent.current}
             reference={consentHistoryRef}
           />
-          {loadState === 'ready' && targetReview && securityTargetRow(targetReview.target, sessions, passkeys) ? (
+          {loadState === 'ready' && targetReview && selected ? (
             <SecurityTargetReview
-              selected={securityTargetRow(targetReview.target, sessions, passkeys)!}
+              selected={selected}
               locale={locale}
               retry={targetReview.retry}
               confirm={() => void confirmTarget(targetReview)}
@@ -1589,9 +1593,9 @@ function SecurityPageView({
               target={recovery.target}
               phase={recovery.phase}
               reading={reading}
-              selected={securityTargetRow(recovery.target, sessions, passkeys)}
+              selected={selected}
               locale={locale}
-              retryAllowed={canAct(targetAdvice(securityTargetRow(recovery.target, sessions, passkeys)))}
+              retryAllowed={canAct(targetAdvice(selected))}
               statusRef={recoveryStatus}
               check={() => void recoverTarget()}
               review={() => reviewTarget(recovery.target, true)}
@@ -1760,40 +1764,21 @@ function SecurityPageView({
                           ) : null}
                           {passkeys.length ? (
                             <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_passkeys_heading()}>
-                              {passkeys.map((passkey) => (
+                              {passkeyRows.map((passkey) => (
                                 <Item key={passkey.id} render={<li />}>
                                   <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
                                     <ItemContent className="min-w-0 w-full sm:w-auto">
-                                      <ItemTitle className="line-clamp-none wrap-anywhere">
-                                        <h3 className="text-base font-semibold">
-                                          <bdi>{passkey.name.trim() || m.auth_security_passkey_unnamed()}</bdi>
-                                        </h3>
-                                      </ItemTitle>
-                                      <ItemDescription className="line-clamp-none wrap-anywhere">
-                                        {historicalTarget('passkey', passkey.id) ? (
-                                          <span className="block">{m.auth_security_target_historical()}</span>
-                                        ) : null}
-                                        {m.auth_security_created_at()}{' '}
-                                        <time dateTime={passkey.created_at}>
-                                          {formatSecurityDate(passkey.created_at, locale)}
-                                        </time>
-                                        {' · '}
-                                        {passkey.last_used_at ? (
-                                          <>
-                                            {m.auth_security_passkey_last_used()}{' '}
-                                            <time dateTime={passkey.last_used_at}>
-                                              {formatSecurityDate(passkey.last_used_at, locale)}
-                                            </time>
-                                          </>
-                                        ) : (
-                                          m.auth_security_passkey_never_used()
-                                        )}
-                                      </ItemDescription>
+                                      <PasskeySummary
+                                        row={passkey}
+                                        locale={locale}
+                                        historical={historicalTarget('passkey', passkey.id)}
+                                      />
                                     </ItemContent>
                                     <ItemActions className="max-w-full flex-wrap items-start">
                                       <PasskeyRenameView
                                         accountId={accountId}
                                         passkey={passkey}
+                                        subject={passkey.subject}
                                         disabled={operationBlocked}
                                         begin={beginPasskeyRename}
                                         onDraftPresenceChange={updatePasskeyRenameDraft}
@@ -1811,9 +1796,11 @@ function SecurityPageView({
                                         onClick={() => void removeOnePasskey(passkey)}
                                         disabled={operationBlocked || !canAct(passkey.remove)}
                                         aria-busy={passkeyRemoving === passkey.id}
-                                        aria-label={m.auth_security_passkey_remove_named({
-                                          name: passkey.name.trim() || m.auth_security_passkey_unnamed(),
-                                        })}
+                                        aria-label={
+                                          passkey.name.trim()
+                                            ? m.auth_security_passkey_remove_named({ name: passkey.subject })
+                                            : `${m.auth_security_passkey_remove()} · ${passkey.subject}`
+                                        }
                                       >
                                         {m.auth_security_passkey_remove()}
                                       </Button>

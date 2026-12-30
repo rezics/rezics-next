@@ -1,16 +1,37 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { AuthButton as Button } from './button';
 import { Badge } from '@rezics/ui/shadcn/badge';
+import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
+import { AuthIdentifier } from './auth-identifier';
 import { m } from './paraglide/messages.js';
 import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
 import { formatSecurityDate, securityDevice, type SecuritySession, type SecurityPasskey } from './security';
 import type { SecurityTarget } from './security-reconciliation';
 
-export type TargetRow = { kind: 'session'; row: SecuritySession } | { kind: 'passkey'; row: SecurityPasskey };
+// The action names have less room than the list. Compare the label both expose,
+// including a saved name that happens to match the localized unnamed fallback.
+export function describePasskeys(rows: SecurityPasskey[]) {
+  const name = (row: SecurityPasskey) => row.name.trim() || m.auth_security_passkey_unnamed();
+  const peers = identityPeers(
+    rows,
+    (row) => row.id,
+    (row) => [name(row)],
+  );
+  return rows.map((row) => {
+    const displayName = name(row);
+    const namesakes = peers.get(row.id);
+    const reference = namesakes && identifierPreview(row.id, namesakes);
+    const subject = reference ? `${displayName} · ${reference.text}` : displayName;
+    return { ...row, displayName, reference, subject };
+  });
+}
+
+type PasskeyRow = ReturnType<typeof describePasskeys>[number];
+export type TargetRow = { kind: 'session'; row: SecuritySession } | { kind: 'passkey'; row: PasskeyRow };
 export function securityTargetRow(
   target: SecurityTarget,
   sessions: SecuritySession[],
-  passkeys: SecurityPasskey[],
+  passkeys: PasskeyRow[],
 ): TargetRow | null {
   if (target.kind === 'session') {
     const row = sessions.find((row) => row.id === target.id);
@@ -38,30 +59,36 @@ export function sessionIdentity(row: SecuritySession) {
   return { device, clientName, rawClientId, knownDevice: !!(row.device?.name || parsedDevice) };
 }
 
+export function PasskeySummary({ row, locale, historical }: { row: PasskeyRow; locale: string; historical?: boolean }) {
+  return (
+    <div className="grid min-w-0 gap-1 wrap-anywhere">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <h3 className="text-base font-semibold">
+          <bdi>{row.displayName}</bdi>
+        </h3>
+        {row.reference && <AuthIdentifier value={row.id} preview={row.reference} label={row.displayName} />}
+      </div>
+      {historical && <span className="text-sm">{m.auth_security_target_historical()}</span>}
+      <p className="text-sm text-muted-foreground">
+        {m.auth_security_created_at()}{' '}
+        <time dateTime={row.created_at}>{formatSecurityDate(row.created_at, locale)}</time>
+        {' · '}
+        {row.last_used_at ? (
+          <>
+            {m.auth_security_passkey_last_used()}{' '}
+            <time dateTime={row.last_used_at}>{formatSecurityDate(row.last_used_at, locale)}</time>
+          </>
+        ) : (
+          m.auth_security_passkey_never_used()
+        )}
+      </p>
+    </div>
+  );
+}
+
 function TargetDescription({ selected, locale }: { selected: TargetRow; locale: string }) {
   if (selected.kind === 'passkey') {
-    const { row } = selected;
-    return (
-      <div className="space-y-2 wrap-anywhere">
-        <p className="font-semibold">
-          <bdi>{row.name.trim() || m.auth_security_passkey_unnamed()}</bdi>
-        </p>
-        <p>
-          {m.auth_security_created_at()}{' '}
-          <time dateTime={row.created_at}>{formatSecurityDate(row.created_at, locale)}</time>
-        </p>
-        <p>
-          {row.last_used_at ? (
-            <>
-              {m.auth_security_passkey_last_used()}{' '}
-              <time dateTime={row.last_used_at}>{formatSecurityDate(row.last_used_at, locale)}</time>
-            </>
-          ) : (
-            m.auth_security_passkey_never_used()
-          )}
-        </p>
-      </div>
-    );
+    return <PasskeySummary row={selected.row} locale={locale} />;
   }
   return <SessionSummary session={selected.row} locale={locale} />;
 }
@@ -120,6 +147,7 @@ export function SecurityTargetReview({
   return (
     <SecurityActionReview
       title={isSession ? m.auth_security_review_session() : m.auth_security_review_passkey()}
+      subject={!isSession && selected.row.reference ? selected.row.subject : undefined}
       confirmLabel={isSession ? m.auth_security_confirm_session() : m.auth_security_confirm_passkey()}
       consequence={
         <>
@@ -146,6 +174,7 @@ export function SecurityTargetReview({
 
 export function SecurityActionReview({
   title,
+  subject,
   confirmLabel,
   consequence,
   children,
@@ -153,6 +182,7 @@ export function SecurityActionReview({
   cancel,
 }: {
   title: string;
+  subject?: string | undefined;
   confirmLabel: string;
   consequence: ReactNode;
   children?: ReactNode;
@@ -177,14 +207,17 @@ export function SecurityActionReview({
         }
       }}
     >
-      <h2 id="security-target-review-title">{title}</h2>
+      <h2 id="security-target-review-title">
+        {title}
+        {subject && <span className="sr-only"> · {subject}</span>}
+      </h2>
       {children}
       <div id="security-target-consequence">{consequence}</div>
       <div className="flex flex-wrap gap-2">
         <Button ref={cancelButton} type="button" variant="outline" onClick={cancel}>
           {m.auth_inventory_cancel()}
         </Button>
-        <Button type="button" onClick={confirm}>
+        <Button type="button" onClick={confirm} aria-label={subject ? `${confirmLabel} · ${subject}` : undefined}>
           {confirmLabel}
         </Button>
       </div>

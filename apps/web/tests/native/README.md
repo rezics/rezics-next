@@ -79,6 +79,12 @@ entry and absence of the Vite client on all three hydrated documents. It records
 counts, document policy, no-store Fetch/XHR responses per Profile and anonymous locale cookie renewal.
 It keeps cookie values out of evidence. The cold Back and old-cursor case retains its own selector.
 
+Each original Profile document must return `no-store` and receive at least one same-origin server function
+Fetch or XHR response with `no-store`. The persistent locale cookie must match all three localized addresses.
+Its expiry must advance on entry to the named view and again on entry to the public Collection. The observer
+allows one second after each cookie sample before opening the next document so same-value renewals are
+distinguishable at whole-second precision. It never writes cookies or delays Back.
+
 Check eligibility before repeating a cold result. [Chrome's no-store rules](https://developer.chrome.com/docs/web-platform/bfcache-ccns)
 exclude a no-store document that also receives a no-store Fetch or XHR response. Web serves
 [Profile reads](../../src/features/pages/agent-actions.ts) and [session reads](../../src/session/query.ts)
@@ -113,9 +119,12 @@ Record a verdict per original document. A stale row, preview or Next control tha
 reproduces stale presentation on a confirmed restore. With the controls satisfied, absence of those surfaces at
 every sampled frame through settlement clears the exercised document. Settlement requires the original
 document to show the hydrated Profile overview with the owner's heading and no pending Profile read.
+Each return must also complete a fresh `200` server function read for the handle with `no-store`.
+An empty request log cannot establish that the restored page checked the current publication.
 The withdrawn named view must reach the exact [unavailable-view fallback](../../src/accounts/public-profile/page-read.ts)
 with `?viewUnavailable=1`. Back to the original overview must retain its bare Profile address.
-A cold return, a missing event or a different document leaves the BFCache question open. The case
+A confirmed stale presentation remains a failure even if a policy control is missing. A cold return, a missing
+event, a different document or missing cache or cookie evidence leaves the BFCache question open. The case
 records this as `INCONCLUSIVE` and exits nonzero. Each Back captures Chromium's `Page.backForwardCacheNotUsed` reasons
 alongside navigation timing's `notRestoredReasons` when supplied, including across a server redirect.
 Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep

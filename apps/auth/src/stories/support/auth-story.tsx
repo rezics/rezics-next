@@ -100,6 +100,7 @@ export function AuthStory({
   mode = 'success',
   grants = defaultGrants,
   onConsent,
+  onRenamePasskey,
   sharing,
   returning,
   returningSubmitted,
@@ -108,6 +109,7 @@ export function AuthStory({
   mode?: Mode;
   sharing?: SharingTransport;
   onConsent?: (client: string, retained: string[]) => void;
+  onRenamePasskey?: (id: string, name: string) => boolean;
   grants?: Pick<GrantedConsent, 'client_id' | 'display_name' | 'granted'>[];
   returning?: 'delete' | 'organization';
   returningSubmitted?: boolean;
@@ -143,6 +145,12 @@ export function AuthStory({
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
       const path = url.pathname;
+      if (path === '/passkeys/rename' && onRenamePasskey) {
+        const { id, name, reviewed_account_id } = JSON.parse(String(init?.body));
+        return reviewed_account_id === storyAccount && onRenamePasskey(id, name)
+          ? Response.json({ id, name })
+          : Response.json({ error: 'credential_effect_denied', effect_status: 'not_applied' }, { status: 409 });
+      }
       if (path === '/connect/sharing') {
         const request = JSON.parse(String(init?.body));
         if (!sharing) return Response.json(null, { status: 503 });
@@ -210,7 +218,7 @@ export function AuthStory({
     return () => {
       globalThis.fetch = originalFetch;
     };
-  }, [mode, returning, grants, onConsent, sharing]);
+  }, [mode, returning, grants, onConsent, onRenamePasskey, sharing]);
   return <AuthShell>{children}</AuthShell>;
 }
 
