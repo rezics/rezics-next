@@ -343,7 +343,7 @@
     },
     {
       "path": "packages/operations/src",
-      "extensions": [".ts"]
+      "extensions": [".ts", ".json"]
     },
     {
       "path": "packages/conversion/src",

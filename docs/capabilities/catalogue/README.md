@@ -25,7 +25,7 @@ The same Subject and statement connect these journeys.
 ## Follow a particular work
 
 - [Books and editions](books.md) · [Manga, literary corrections and story arcs](book-editing.md)
-- [Music and live performances](music.md) · [Film and episodes](screen.md)
+- [Music and live performances](music.md) · [Open music](open-music.md) · [Film and episodes](screen.md)
 - [Games and add-ons](games.md) · [Multiplayer servers](games.md#index-a-multiplayer-server) · [Publications, releases and files](releases.md)
 - [Recipes](recipes.md) · [Quotations](text.md#read-an-admitted-quotation)
 

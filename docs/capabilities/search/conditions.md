@@ -151,7 +151,7 @@ matching catalogue conditions. Normal advanced admission applies to both filters
 Keep every operand unchanged when following `nextCursor`, including on an empty page.
 The [native reader](../../../services/kernel/src/search/docs/documents.md#search-within-selected-about-posts)
 rechecks current publication, selection and visibility before returning an excerpt.
-The [scene picker](../catalogue/music.md#find-and-deliver-open-music) consumes this same API.
+The [scene picker](../catalogue/open-music.md) consumes this same API.
 No model is required for literal search.
 
 ## Text and order
