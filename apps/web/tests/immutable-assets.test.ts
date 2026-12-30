@@ -28,6 +28,8 @@ test('the immutable rule covers only generated production assets', () => {
       generatedChunk,
       asset('assets/maplibre-gl-worker-BfbughZS.js'),
       ...browserWorkers.map((name) => asset(`assets/${name}-HgYv-01_.js`)),
+      asset('assets/mediabunny-aac-encoder.worker-HgYv-01_.js'),
+      asset('assets/NOTICE-HgYv-01_.txt'),
       asset('assets/styles-0Abcd_1-.css'),
       asset('assets/noto-sans-v9BfGOqr.woff2'),
       asset('assets/photo-BKuVAwL-.webp'),
@@ -50,6 +52,9 @@ test('a fixed filename or a copied public file cannot inherit a year of freshnes
     'inner/app-DL78kaX3.js',
     'maplibre-gl-worker.js',
     ...browserWorkers.map((name) => `${name}.js`),
+    'mediabunny-aac-encoder.worker.js',
+    'NOTICE.txt',
+    'other-HgYv-01_.txt',
     'unregistered.worker-DgYuM__7.js',
   ])
     expect(() => checkImmutableAssets([asset('assets/' + name)], false)).toThrow('Unversioned');

@@ -4,9 +4,10 @@ import type { Plugin } from 'vite';
 
 // Vite's generated names end in its eight-character digest. The share-card renderer emits its own SHA-256 prefix.
 const generated = /^assets\/[^/]+-[\w-]{8}\.(?:m?js|css|woff2?|webp|svg|wasm)$/;
-// Vite emits the map, archive, reader EPUB and Studio manuscript workers as separate assets.
+// Vite emits these workers as assets, including the video producer's nested AAC worker.
 const generatedWorker =
-  /^assets\/(?:maplibre-gl-worker|(?:archive|epub|manuscript-epub|manuscript-intake)\.worker)-[\w-]{8}\.js$/;
+  /^assets\/(?:maplibre-gl-worker|(?:archive|epub|manuscript-epub|manuscript-intake|producer|mediabunny-aac-encoder)\.worker)-[\w-]{8}\.js$/;
+const videoProducerNotice = /^assets\/NOTICE-[\w-]{8}\.txt$/;
 const shareFont = /^assets\/share-font-[a-z]+-[a-f0-9]{16}\.woff2$/;
 
 type GeneratedFile = {
@@ -24,7 +25,7 @@ export function checkImmutableAssets(files: Iterable<GeneratedFile>, copied: boo
       throw new Error(`Unversioned Web chunk under the immutable cache rule: ${file}`);
     if (output.type === 'asset' && /\.m?js$/.test(file) && !generatedWorker.test(file))
       throw new Error(`Unversioned script asset outside the generated chunk graph: ${file}`);
-    if (!generated.test(file) && !shareFont.test(file))
+    if (!generated.test(file) && !shareFont.test(file) && !videoProducerNotice.test(file))
       throw new Error(`Unversioned or unknown Web asset under the immutable cache rule: ${file}`);
   }
 }
