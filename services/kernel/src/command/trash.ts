@@ -37,9 +37,9 @@ export type TrashPreview = { title: string; text?: string; public?: boolean };
 export type TrashAdapter = {
   kinds: readonly string[];
   /** Prepare foreign evidence before checkout. Evaluate it on the reselected source snapshot. */
-  preparePreview?(item:TrashItem,ctx:TrashContext):Promise<(db:CommandTransaction)=>Promise<void>>;
+  preparePreview?(item: TrashItem, ctx: TrashContext): Promise<(db: CommandTransaction) => Promise<void>>;
   /** Only direct restores need this hook. Native commands own their own preparation. */
-  prepareRestore?(item:TrashItem,ctx:TrashContext):Promise<(db:CommandTransaction)=>Promise<void>>;
+  prepareRestore?(item: TrashItem, ctx: TrashContext): Promise<(db: CommandTransaction) => Promise<void>>;
   preview(tx: CommandTransaction, item: TrashItem, ctx: TrashContext): Promise<TrashPreview | null>;
   /** Use the source command for resources with additional publication or access checks. */
   restoreNative?(

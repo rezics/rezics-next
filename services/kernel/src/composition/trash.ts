@@ -219,27 +219,28 @@ function adapterFor(kind: string): TrashAdapter {
   return adapter;
 }
 async function view(config: Config, req: Request & { params: { ticket: string } }) {
-  const {ctx,target,ownerId}=scope(config,req,false);
-  return req.admission.run('normal',req.job,async()=>{
+  const { ctx, target, ownerId } = scope(config, req, false);
+  return req.admission.run('normal', req.job, async () => {
     // Never hold an account snapshot across an adapter's product or permission reads.
-    const snapshot=async <T>(use:(db:CommandTransaction,item:TrashReference)=>Promise<T>)=>{
-      const check=await accessCheck(ctx.access,ctx.actor,'account:read',target,ctx);
-      return withBoundedReadOnlyTransaction(config.pool,ctx.deadline,async(db)=>{
-        const client=await partitionReadClient(db,partitionOf(target.route));
-        if(!await check(client)) throw denied();
-        const item=await selectItem(client,ownerId,req.params.ticket,ctx.clock().toISOString(),false);
-        return use(client,item);
+    const snapshot = async <T>(use: (db: CommandTransaction, item: TrashReference) => Promise<T>) => {
+      const check = await accessCheck(ctx.access, ctx.actor, 'account:read', target, ctx);
+      return withBoundedReadOnlyTransaction(config.pool, ctx.deadline, async (db) => {
+        const client = await partitionReadClient(db, partitionOf(target.route));
+        if (!(await check(client))) throw denied();
+        const item = await selectItem(client, ownerId, req.params.ticket, ctx.clock().toISOString(), false);
+        return use(client, item);
       });
     };
-    const selected=await snapshot(async(_db,item)=>item);
-    const adapter=adapterFor(selected.kind);
-    const verify=await adapter.preparePreview?.(selected,ctx);
-    return snapshot(async(db,item)=>{
-      if(item.deletionId!==selected.deletionId||item.kind!==selected.kind||item.route!==selected.route)throw missing();
-      const home=await partitionReadClient(db,partitionOf(item.route));
+    const selected = await snapshot(async (_db, item) => item);
+    const adapter = adapterFor(selected.kind);
+    const verify = await adapter.preparePreview?.(selected, ctx);
+    return snapshot(async (db, item) => {
+      if (item.deletionId !== selected.deletionId || item.kind !== selected.kind || item.route !== selected.route)
+        throw missing();
+      const home = await partitionReadClient(db, partitionOf(item.route));
       await verify?.(home);
-      const preview=await adapter.preview(home,item,ctx);
-      if(!preview||Date.parse(item.restoreUntil)<=ctx.clock().getTime())throw missing();
+      const preview = await adapter.preview(home, item, ctx);
+      if (!preview || Date.parse(item.restoreUntil) <= ctx.clock().getTime()) throw missing();
       return preview;
     });
   });
@@ -261,7 +262,7 @@ async function change(config: Config, req: Write, verb: 'clear' | 'restore' | 'r
     });
     const adapter = verb === 'restore' ? adapterFor(selected.kind) : undefined;
     if (adapter?.restoreNative) return adapter.restoreNative(selected, ctx);
-    const verify=await adapter?.prepareRestore?.(selected,ctx);
+    const verify = await adapter?.prepareRestore?.(selected, ctx);
     const authorization = await accessCommandAuthorization(ctx.access, actor, action, target, ctx, denied);
     const kind = 'access.trash.change';
     return runCommand(

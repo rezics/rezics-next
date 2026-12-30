@@ -5539,7 +5539,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
     "drive": {
       "append": {
         "post": { // drive.append
-          body: { id: string; index: number; base64: string; sha256: string; };
+          body: { id: string; index: number; base64: string; sha256: string; } | { id: string; index: number; sourceVersionId: string; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
@@ -5787,7 +5787,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "list": {
         "post": { // drive.list
-          body: { cursor?: string; parentId?: string | null; search?: string; trash?: boolean; };
+          body: { cursor?: string; parentId?: string | null; search?: string; trash?: boolean; sort?: 'modified' | 'name' | 'size'; direction?: 'asc' | 'desc'; };
           headers: unknown;
           params: {};
           query: unknown;

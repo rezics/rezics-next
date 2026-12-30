@@ -66,10 +66,17 @@ Use `POST /v1/drive/{operation}`. Obtain the signed-in account's current actions
 1. Use `list`, `get` and `folder` for navigation. Set project on a root folder for a game, model or package.
    Prefix search and trash operate inside the selected workspace. A project has a separate workspace.
    Names are NFC with no edge whitespace, separators or control characters. Folder depth is bounded at 64.
+   A folder accepts `sort` of `name` (default), `modified` or `size` and `direction` of `asc` (default)
+   or `desc`. Size uses the current version. Search supports name order and trash supports deletion time
+   through `modified`. Changing order starts a new cursor chain. IDs break ties in both directions.
    Each page has at most 24 results. Follow next even for an empty filtered page. Tokens expire in 15 minutes.
 2. Use `begin` with a destination, size and full SHA-256. A replacement also supplies the current revision.
    A session expires after 24 hours. A file holds 1 byte through 128 GiB. Send sequential 1 MiB parts to
-   `append`, except for the final remainder. Each request carries canonical base64 and the part SHA-256.
+   `append`, except for the final remainder. Supply canonical base64 and the part SHA-256 for local bytes.
+   To [copy a version](../../../../../packages/client/src/drive.ts), supply `sourceVersionId` with the upload
+   ID and index. Each part requires both upload and read authority. The source must still be owned, ready,
+   outside trash and match the reservation's byte count and digest. Kernel rechecks the source after provider
+   I/O and claims a new object. The destination's ordinary quota and retention rules apply.
    Up to 32 simultaneous uploads can be staged per account. Use `uploads` and `status` after interruption.
    The incremental hash checkpoint and part claim commit together. `complete` requires the verified final
    part and rechecks the destination. Use `cancel` to retire unfinished work.

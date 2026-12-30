@@ -30,7 +30,5 @@ export async function storedViews(client: AccessClient, owner: { route: number; 
 // Retained rows are independent of the twenty active slots and have no alerts.
 export async function deleteDiscussionViews(client: AccessClient, route: number, accountId: string, limit: number) {
   if (limit <= 0) return 0;
-  return (
-    await nativeSourceQuery(client, erase, { route, owner: accountId, limit })
-  ).length;
+  return (await nativeSourceQuery(client, erase, { route, owner: accountId, limit })).length;
 }

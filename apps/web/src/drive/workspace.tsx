@@ -199,7 +199,7 @@ function WorkspaceBody({ call, address, go, grants, check }: Visit & { grants: C
               <p role="alert">{m.drive_unavailable()}</p>
             )
           ) : view === 'files' || view === 'trash' ? (
-            <Files key={view + address.folder} address={address} go={go} />
+            <Files key={view} address={address} go={go} />
           ) : view === 'uploads' ? (
             <Uploads />
           ) : view === 'storage' ? (

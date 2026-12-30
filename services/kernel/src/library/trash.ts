@@ -4,6 +4,7 @@ import type { TrashAdapter, TrashContext, TrashItem } from '../command/trash.ts'
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import { accessCheck } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { createCollectionCommands } from './collections.ts';
 import { LibraryNotFoundError } from './command-support.ts';
@@ -12,7 +13,8 @@ import { createEntryCommands } from './entries.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import { createPersonalLabelCommands } from './label-commands.ts';
 import { createPublishedLogCommands } from './published-logs.ts';
-import { admitGroup } from './access-port.ts';
+import { admitGroup, readAccount } from './access-port.ts';
+import { grantCapable } from './account-grant.ts';
 import { resourceTrash } from './resource-authority.ts';
 import { sessionTrash } from './trash-session.ts';
 import { importTrash } from './trash-imports.ts';
@@ -56,6 +58,33 @@ async function requireScope(item: TrashItem, ctx: TrashContext, index: 0 | 1) {
   )
     throw new ProblemError('forbidden');
   await admitGroup({ ...ctx, access: () => ctx.access, group, clientAction: action });
+  return action;
+}
+
+async function preparePreview(item: TrashItem, ctx: TrashContext) {
+  const action = await requireScope(item, ctx, 0);
+  // Withdrawn Collections and logs no longer have a public point reader. The
+  // retained read binds their curator or author and checks current owner standing.
+  if (action === 'collection:read' || action === 'published_log:read') {
+    return async (db: CommandTransaction) => {
+      const owner = await readAccount(db, item.route, item.ownerId);
+      if (
+        !owner ||
+        owner.kind !== 'actor' ||
+        owner.state !== 'active' ||
+        owner.fenced ||
+        !Number.isSafeInteger(ctx.actor.authnEpoch) ||
+        ctx.actor.authnEpoch < 1 ||
+        BigInt(ctx.actor.authnEpoch) < owner.minimumAuthnEpoch ||
+        (action === 'collection:read' && !grantCapable(owner, ctx.actor))
+      )
+        throw new ProblemError('forbidden');
+    };
+  }
+  const check = await accessCheck(ctx.access, ctx.actor, action, { route: item.route, id: item.ownerId }, ctx);
+  return async (db: CommandTransaction) => {
+    if (!(await check(db))) throw new ProblemError('forbidden');
+  };
 }
 
 async function retained(tx: CommandTransaction, item: TrashItem) {
@@ -134,10 +163,8 @@ export const libraryTrash: readonly TrashAdapter[] = [
   importTrash,
   ...[nativeTrash, privateTrash, resourceTrash, sessionTrash].map((adapter): TrashAdapter => ({
     kinds: adapter.kinds,
-    async preview(tx, item, ctx) {
-      await requireScope(item, ctx, 0);
-      return adapter.preview(tx, item, ctx);
-    },
+    preparePreview,
+    preview: adapter.preview,
     async restoreNative(item, ctx) {
       await requireScope(item, ctx, 1);
       return adapter.restoreNative!(item, ctx);

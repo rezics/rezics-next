@@ -19,6 +19,7 @@ export function sampleStream(subjectId: string) {
       { id: 3, kind: 'video', height: 720, width: 1280 },
       { id: 4, kind: 'audio', language: 'en', label: 'English' },
       { id: 5, kind: 'subtitle', language: 'en', label: 'English', captions: true },
+      { id: 7, kind: 'subtitle', language: 'zh-Hant', label: '繁體中文' },
     ],
   };
   const begin: VideoClient['begin'] = async ({ reference, publicationId, revision }) => {
@@ -33,7 +34,10 @@ export function sampleStream(subjectId: string) {
         { startMs: 30000, title: 'Thirty seconds' },
         { startMs: 300000, title: 'Halfway' },
       ],
-      subtitles: [{ url: base + 't5-1.vtt', language: 'en', label: 'English', captions: true }],
+      subtitles: [
+        { url: base + 't5-1.vtt', language: 'en', label: 'English', captions: true },
+        { url: base + 't7-1.vtt', language: 'zh-Hant', label: '繁體中文', captions: false },
+      ],
       previews: [],
     };
   };

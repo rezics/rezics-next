@@ -41,6 +41,24 @@ owner access early. Restoration leaves old deliveries invalid. Restoring a versi
 adds it to the file history and keeps the current version selected. A transfer
 excludes withdrawn records, which remain private to the previous owner.
 
+## Working with several files
+
+Use **New** for folders, projects and uploads. The [file toolbar](file-list.tsx) stays above the results.
+Use **More** for commands that do not fit. Sort before paging by name, modification time or current size.
+Search orders matches by name. Trash orders items by deletion time.
+
+Select a checkbox, long-press a row, press Space or use Ctrl/Cmd-click. Shift extends a range from the
+last choice. While the list has focus, Ctrl/Cmd+A selects the current page. Escape clears the selection.
+Switching between List and Grid preserves it. A new result page, folder, order or search starts empty.
+
+- F2 renames one item. Delete opens a review of the exact targets. Restore works on selected trash entries.
+- Use Cut or Copy, open a destination, then Paste. Ctrl/Cmd+X, C and V work inside the list.
+  The clipboard belongs to this account's file browser. Cut moves files and empty folders inside one workspace.
+  Copy pins each selected file version and queues an independent upload at the destination. A name collision
+  never overwrites another file. Cancel a paused copy to release its reservation.
+- Share grants one account access to each selected version. Confirm the names and optional expiration together.
+  For each [batch](file-actions.tsx), retry acts only on the failures and preserves uncertain request keys.
+
 ## Requests and recovery
 
 The [transport](transport.ts) sends same-origin POST requests through a [server function](server.ts).

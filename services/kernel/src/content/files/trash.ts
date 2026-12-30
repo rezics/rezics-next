@@ -22,11 +22,16 @@ function locator(item: TrashItem, ctx: TrashContext) {
 export const driveTrash: readonly TrashAdapter[] = [
   {
     kinds: ['drive_node', 'drive_version'],
-    async preview(tx, item, ctx) {
+    async preparePreview(item, ctx) {
       const key = locator(item, ctx);
       await requireHostedMedia(ctx, ctx.actor, 'drive:read', ctx.deadline);
-      await videoCoverage(tx);
-      await requireServingHomes(tx, [key.owner, key.id]);
+      return async (tx) => {
+        await videoCoverage(tx);
+        await requireServingHomes(tx, [key.owner, key.id]);
+      };
+    },
+    async preview(tx, item, ctx) {
+      const key = locator(item, ctx);
       const { rows } = await query<{ title: string; detail: string | null }>(tx)(read, key);
       const row = rows[0];
       return row ? { title: row.title, ...(row.detail ? { text: row.detail } : {}) } : null;

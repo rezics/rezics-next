@@ -79,43 +79,53 @@ export type DriveUploadOptions = {
 
 /** Verify the reselected file before sending a later chunk. The server acknowledges only a contiguous prefix. */
 export async function uploadFile(call: DriveCall, file: Blob, options: DriveUploadOptions): Promise<DriveVersion> {
-  const { signal, name, parentId, replace, resume, onProgress } = options;
   if (!file.size || file.size > 128 * 1024 ** 3) throw new DriveError(413);
-  const digest = await digestFile(file, signal);
+  return writeFile(call, file.size, await digestFile(file, options.signal), options, async (index, end) => {
+    const bytes = new Uint8Array(await file.slice(index * DRIVE_CHUNK_BYTES, end).arrayBuffer());
+    return { base64: encode(bytes), sha256: bytesToHex(sha256(bytes)) };
+  });
+}
+
+/** Copy one immutable version without streaming its bytes through the browser. */
+export function copyFile(call: DriveCall, version: DriveVersion, options: Omit<DriveUploadOptions, 'replace'>) {
+  return writeFile(call, version.bytes, version.sha256, options, async () => ({ sourceVersionId: version.id }));
+}
+
+async function writeFile(
+  call: DriveCall,
+  size: number,
+  digest: string,
+  options: DriveUploadOptions,
+  part: (index: number, end: number) => Promise<{ base64: string; sha256: string } | { sourceVersionId: string }>,
+) {
+  const { signal, name, parentId, replace, resume, onProgress } = options;
   signal?.throwIfAborted();
   let current = resume
-    ? await call('status', { id: resume.id })
+    ? resume.nextIndex * DRIVE_CHUNK_BYTES >= size
+      ? resume
+      : await call('status', { id: resume.id })
     : await call(
         'begin',
-        { name, parentId, bytes: file.size, sha256: digest, ...(replace ? { replace } : {}) },
+        { name, parentId, bytes: size, sha256: digest, ...(replace ? { replace } : {}) },
         options.key,
       );
-  if (
-    current.bytes !== file.size ||
-    current.sha256 !== digest ||
-    current.name !== name ||
-    current.parentId !== parentId
-  )
+  if (current.bytes !== size || current.sha256 !== digest || current.name !== name || current.parentId !== parentId)
     throw new DriveError(409);
   const { id } = current;
-  onProgress?.(Math.min(file.size, current.nextIndex * DRIVE_CHUNK_BYTES), current);
-  for (let index = current.nextIndex; index * DRIVE_CHUNK_BYTES < file.size; index++) {
+  onProgress?.(Math.min(size, current.nextIndex * DRIVE_CHUNK_BYTES), current);
+  for (let index = current.nextIndex; index * DRIVE_CHUNK_BYTES < size; index++) {
     signal?.throwIfAborted();
-    const end = Math.min(file.size, (index + 1) * DRIVE_CHUNK_BYTES);
-    const bytes = new Uint8Array(await file.slice(index * DRIVE_CHUNK_BYTES, end).arrayBuffer());
+    const end = Math.min(size, (index + 1) * DRIVE_CHUNK_BYTES);
+    const data = await part(index, end);
     signal?.throwIfAborted();
-    const { nextIndex } = await call(
-      'append',
-      { id, index, base64: encode(bytes), sha256: bytesToHex(sha256(bytes)) },
-      id + '-' + index,
-    );
+    const { nextIndex } = await call('append', { id, index, ...data }, id + '-' + index);
     if (nextIndex !== index + 1) throw new DriveError(409);
     current = { ...current, nextIndex };
     onProgress?.(end, current);
   }
   signal?.throwIfAborted();
   const version = await call('complete', { id }, id + '-complete');
-  if (version.bytes !== file.size || version.sha256 !== digest) throw new DriveError(422);
+  if (version.bytes !== size || version.sha256 !== digest) throw new DriveError(422);
   return version;
 }
 

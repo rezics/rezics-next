@@ -61,18 +61,19 @@ export const postTrash: readonly TrashAdapter[] = [
   discussionViewTrash,
   {
     kinds: ['post', 'manuscript', 'media'],
-    async preparePreview(item,ctx) {
+    async preparePreview(item, ctx) {
       const { route, ownerId, id, kind, parentId } = item;
       if (ownerId !== ctx.actor.accountId) throw missing();
       const resource = { route, id: kind === 'manuscript' ? (parentId ?? id) : id };
       const check = await accessCheck(ctx.access, ctx.actor, kind + ':delete', resource, ctx);
-      const read = kind==='manuscript' ? await accessCheck(ctx.access, ctx.actor, 'manuscript:read', resource, ctx):null;
-      return async client=>{
-        if(!await check(client)|| (read&&!await read(client))) throw missing();
+      const read =
+        kind === 'manuscript' ? await accessCheck(ctx.access, ctx.actor, 'manuscript:read', resource, ctx) : null;
+      return async (client) => {
+        if (!(await check(client)) || (read && !(await read(client)))) throw missing();
       };
     },
-    async preview(client,item){
-      const {route,ownerId,id,kind}=item;
+    async preview(client, item) {
+      const { route, ownerId, id, kind } = item;
       const key = { route, id, owner_id: ownerId };
       if (kind === 'post') {
         const row = await postPreview.run(client, { ...key, deleted_at: item.deletedAt });

@@ -155,7 +155,7 @@ export function PlayerSettings(props: TrackProps & { host: HTMLElement }) {
         <button
           className={styles.button}
           type="button"
-          title={subtitles}
+          data-cc-button=""
           aria-label={subtitles}
           aria-pressed={subtitle !== -1}
           onClick={toggle}
@@ -163,19 +163,14 @@ export function PlayerSettings(props: TrackProps & { host: HTMLElement }) {
           <Captions />
         </button>
       )}
-      <button
-        className={styles.button}
-        type="button"
-        title={settings}
-        aria-label={settings}
-        aria-haspopup="dialog"
-        aria-expanded={view !== undefined}
-        onClick={open}
-      >
-        <Settings />
-      </button>
       <PlayerPanel
         host={host}
+        trigger={
+          <button className={styles.button} type="button" aria-label={settings} data-settings-button="">
+            <Settings />
+          </button>
+        }
+        onOpen={open}
         open={view !== undefined}
         onClose={close}
         title={page?.label ?? settings}

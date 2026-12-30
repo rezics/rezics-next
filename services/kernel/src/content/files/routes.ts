@@ -99,7 +99,7 @@ export function driveRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
   }
   return app
     .post(...read('capabilities', 'account:read', 'Read the acting account’s current Drive grants and sync position'))
-    .post(...read('list', 'drive:read', 'Page a folder, search by name prefix or inspect recoverable trash'))
+    .post(...read('list', 'drive:read', 'Page a sorted folder, a name prefix by name or trash by deletion time'))
     .post(...read('get', 'drive:read', 'Read one owned file, project or folder'))
     .post(...write('folder', 'drive:write', 'Create a folder or a game, model or package project'))
     .post(...write('edit', 'drive:write', 'Move or rename an exact revision within its storage owner'))
@@ -110,7 +110,9 @@ export function driveRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
     .post(...write('begin', 'drive:upload', 'Reserve storage for a new file or version'))
     .post(...read('uploads', 'drive:upload', 'Page through resumable transfers'))
     .post(...read('status', 'drive:upload', 'Find the first missing chunk of a transfer'))
-    .post(...write('append', 'drive:upload', 'Verify and accept the next contiguous file chunk'))
+    .post(
+      ...write('append', 'drive:upload', 'Append uploaded bytes or copy a matching chunk of a readable owned version'),
+    )
     .post(...write('complete', 'drive:upload', 'Commit a verified version to the selected destination'))
     .post(...write('cancel', 'drive:upload', 'Cancel an upload and queue object retirement'))
     .post(...write('share', 'drive:share', 'Share an immutable version with one account'))

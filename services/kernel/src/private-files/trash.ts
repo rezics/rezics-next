@@ -31,13 +31,15 @@ async function snapshot(db: Db, key: (string | number)[]) {
 export const privateFileTrash: readonly TrashAdapter[] = [
   {
     kinds: ['private_file'],
-    async preparePreview(item,ctx){
+    async preparePreview(item, ctx) {
       const owner = await ownerFor(item, ctx, 'private_file:read');
       const check = await accessCheck(ctx.access, ctx.actor, 'private_file:read', owner, ctx);
-      return async client=>{if (!await check(client)) throw forbidden()};
+      return async (client) => {
+        if (!(await check(client))) throw forbidden();
+      };
     },
-    async preview(client,item) {
-      const file = await snapshot(client, [item.route,item.ownerId,item.id]);
+    async preview(client, item) {
+      const file = await snapshot(client, [item.route, item.ownerId, item.id]);
       return file ? { title: file.world_id ?? file.profile_id, text: file.kind } : null;
     },
     async restoreNative(item, ctx) {

@@ -1,0 +1,295 @@
+.feedback,
+.gallery {
+  color: white;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.feedback {
+  position: absolute;
+  z-index: 4;
+  inset-inline-start: var(--gutter, 14px);
+  bottom: 88px;
+  max-width: min(376px, calc(100% - 24px));
+  padding: 7px;
+  border: 1px solid #ffffff26;
+  border-radius: 14px;
+  background: rgb(21 21 23 / 93%);
+  box-shadow: 0 6px 24px #0004;
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+  cursor: auto;
+  animation: arrive 160ms ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+
+.feedback,
+.summary,
+.list li,
+.action,
+.seek,
+.archive {
+  display: flex;
+  align-items: center;
+}
+
+.feedback img,
+.seek img {
+  flex: none;
+  border-radius: 7px;
+  width: 80px;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  background-color: black;
+}
+
+.message {
+  margin-inline: 10px;
+  min-width: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.message bdi,
+.seek small {
+  display: block;
+  font-size: 12px;
+  color: #ffffffb3;
+  margin-top: 2px;
+  font-weight: 400;
+}
+
+.feedback > svg {
+  margin-inline-start: 6px;
+  height: 20px;
+  width: 20px;
+}
+
+.action,
+.seek,
+.archive {
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.action,
+.archive {
+  flex: none;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+}
+
+.action svg,
+.archive svg {
+  width: 17px;
+  height: 17px;
+}
+
+.error {
+  color: #ff898b;
+}
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  container: captures / inline-size;
+}
+
+.empty {
+  margin: auto;
+  padding: 16px;
+  text-align: center;
+  color: #ffffffb3;
+}
+
+.summary {
+  flex: none;
+  padding: 8px 12px;
+  justify-content: space-between;
+  gap: 12px;
+  color: #ffffffb3;
+  font-size: 12px;
+}
+
+.archive {
+  gap: 6px;
+  width: auto;
+  height: 32px;
+  padding-inline: 10px;
+  color: white;
+  font-weight: 600;
+  background-color: #ffffff1f;
+}
+
+.archive:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.list {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding: 0 6px 8px;
+}
+
+.list li {
+  gap: 1px;
+  padding-block: 4px;
+}
+
+.list li + li {
+  border-top: 1px solid #ffffff14;
+}
+
+.seek {
+  min-width: 0;
+  flex: 1;
+  padding: 6px;
+  gap: 10px;
+  text-align: start;
+  font-weight: 600;
+}
+
+.seek img {
+  width: min(46%, 100px);
+}
+.seek span {
+  overflow-wrap: anywhere;
+}
+.seek small {
+  font-size: 11px;
+}
+
+@media (hover: hover) {
+  .action:hover,
+  .seek:hover {
+    background: #ffffff1f;
+  }
+  .archive:hover {
+    background: #ffffff30;
+  }
+}
+
+@media (pointer: coarse) {
+  .gallery .action {
+    height: 44px;
+    width: 40px;
+  }
+  .archive {
+    height: 40px;
+  }
+}
+
+@container captures (width < 330px) {
+  .seek {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .seek img {
+    width: min(42%, 72px);
+  }
+}
+
+/* Keep the upper controls and center transport clear. Every action remains in the gallery. */
+@container stage (width < 600px) {
+  .feedback {
+    bottom: auto;
+    top: max(9px, env(safe-area-inset-top));
+    inset-inline-start: calc(max(var(--gutter), env(safe-area-inset-left)) + 46px);
+    padding: 1px 3px;
+    border-radius: 11px;
+    font-size: 12px;
+  }
+  .feedback:has(img) {
+    container: snapshot / inline-size;
+    width: clamp(36px, var(--preview-gap, 104px), 252px);
+    justify-content: space-between;
+  }
+  .feedback img {
+    width: auto;
+    min-width: 0;
+    max-width: 56px;
+    max-height: 32px;
+    flex: 1;
+    border-radius: 6px;
+  }
+  .feedback .action {
+    height: 36px;
+  }
+  .message {
+    margin-inline: 6px;
+  }
+  .message bdi {
+    margin-top: 0;
+    font-weight: 600;
+    color: white;
+  }
+  .feedback:not(:has(img)) {
+    inset-inline: 8px;
+    top: calc(50% - 30px);
+    margin-inline: auto;
+    width: fit-content;
+    max-width: calc(100% - 16px);
+    padding: 8px;
+    pointer-events: none;
+  }
+  .feedback:not(:has(img)) .action {
+    display: none;
+  }
+  .message span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@container stage (width < 370px) {
+  .feedback {
+    inset-inline-start: calc(max(var(--gutter), env(safe-area-inset-left)) + 42px);
+  }
+  .feedback .action {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@container snapshot (width < 234px) {
+  .message {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@container snapshot (width < 140px) {
+  .action:last-child {
+    display: none;
+  }
+}
+@container snapshot (width < 95px) {
+  .action[data-copy] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feedback {
+    animation: none;
+  }
+}

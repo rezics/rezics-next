@@ -7,6 +7,7 @@ import { relationDefinitions } from '../../subject/relations';
 import { SubjectStreamDirectory, selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { videoSource } from '../../video/passage';
+import { WatchLayout } from '../../video/watch-layout';
 import { VideoDiscussion, VideoOverview, videoTools, videoType } from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -2185,6 +2186,7 @@ export function SubjectPage({
       ? { subject: read.subject, locale, reader: publicationReader, realm: realm ?? factsRealm }
       : undefined;
   const watch = detailTop && !bookTop && video?.subject.type === videoType && video;
+  const PageLayout = watch ? WatchLayout : 'div';
   const detailLead =
     detailTop && read && !bookTop
       ? {
@@ -3371,14 +3373,13 @@ export function SubjectPage({
                       ),
                     })}
                   >
-                    <div
-                      data-video-theater={watch ? '' : undefined}
+                    <PageLayout
                       data-shell-layout={software || gameOverview || watch ? 'wide' : undefined}
                       data-shell-navigation={software || watch ? 'drawer' : undefined}
                       data-software-layout={software ? '' : undefined}
                       className={cn(
                         'flex w-full flex-col gap-8',
-                        watch && 'mx-auto max-w-[71rem] px-3 has-[[data-theater]]:max-w-none sm:px-6 sm:pt-5',
+                        watch && 'mx-auto max-w-[71rem] px-3 sm:px-6 sm:pt-5',
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >
@@ -3444,7 +3445,7 @@ export function SubjectPage({
                       )}
                       {page.account && accountReading}
                       {!gameOverview && renderDetailPanels()}
-                    </div>
+                    </PageLayout>
                   </PageData>
                 </PageHost>
               </BookOverviewContext.Provider>

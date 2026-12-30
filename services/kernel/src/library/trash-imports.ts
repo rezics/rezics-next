@@ -3,6 +3,7 @@ import type { CommandTransaction } from '../command/command.ts';
 import { consumeTrash, registerTrash, type TrashAdapter, type TrashContext, type TrashItem } from '../command/trash.ts';
 import { pg } from '../database/pg-fragment.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import { accessCheck } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { admitGroup } from './access-port.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
@@ -48,7 +49,7 @@ const providers = {
     renew: pg`, expires_at=clock_timestamp()+interval '7 days', cancelled=cancelled OR expires_at<=clock_timestamp()`,
   },
 } as const;
-type Provider = keyof typeof providers;
+type Provider = 'anilist' | 'mal' | 'vndb' | 'bangumi';
 const locator = (name: Provider, item: TrashItem) =>
   pg`route=${item.route} AND account_id=${item.ownerId}::uuid AND ${providers[name].key}=${item.id}::uuid
     ${name === 'anilist' ? pg`AND ordinal=-1` : pg``}`;
@@ -65,15 +66,21 @@ export async function withdrawImport(tx: CommandTransaction, name: Provider, own
   if (result.rowCount !== 1) throw new ProblemError('not_found');
 }
 
-async function authority(item: TrashItem, ctx: TrashContext) {
+function provider(item: TrashItem, ctx: TrashContext) {
   const name = item.kind.slice('library_import_'.length) as Provider;
   if (
+    !item.kind.startsWith('library_import_') ||
     !Object.hasOwn(providers, name) ||
     item.ownerId !== ctx.actor.accountId ||
     item.route !== routeOf(item.ownerId) ||
     ctx.actor.requestedBy !== null
   )
     throw new ProblemError('forbidden');
+  return name;
+}
+
+async function authority(item: TrashItem, ctx: TrashContext) {
+  const name = provider(item, ctx);
   try {
     if (name === 'mal' || name === 'anilist') requireEntryReviewer(ctx.actor);
     if (
@@ -96,8 +103,17 @@ async function authority(item: TrashItem, ctx: TrashContext) {
 
 export const importTrash: TrashAdapter = {
   kinds: Object.keys(providers).map((name) => 'library_import_' + name),
-  async preview(tx, item, ctx) {
+  async preparePreview(item, ctx) {
     const name = await authority(item, ctx);
+    const action =
+      name === 'bangumi' ? 'library_entry:list' : name === 'vndb' ? 'library_entry:update' : 'library_entry:read';
+    const check = await accessCheck(ctx.access, ctx.actor, action, { route: item.route, id: item.ownerId }, ctx);
+    return async (db) => {
+      if (!(await check(db))) throw new ProblemError('forbidden');
+    };
+  },
+  async preview(tx, item, ctx) {
+    const name = provider(item, ctx);
     const result = await tx.query(
       pg`SELECT 1 FROM ${providers[name].table}
           WHERE ${locator(name, item)} AND deletion_id=${item.deletionId}::uuid`.compile(),

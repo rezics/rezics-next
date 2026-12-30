@@ -56,6 +56,10 @@ empty read keeps the work and its return path available.
 
 ## Play and share
 
+On a standalone Video work, [theater mode](../../../video/watch-layout.tsx) extends the picture
+to both edges below the site header. The title, source, actions and discussion keep their normal
+width and remain reachable by scrolling. Gallery expansion stays in the gallery viewer.
+
 After an explicit Play action, the server authorizes the current publication revision. The
 [media engine](../../../video/engine.ts) attaches the authorized HLS presentation and retires it on
 expiry, selection, session or Context change. The delivery owner rechecks each resource request.

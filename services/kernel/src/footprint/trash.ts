@@ -5,7 +5,7 @@ import { nativeQueryValues } from '../database/native-source-query.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
-import { accessCommandAuthorization } from '../request/access.ts';
+import { accessCheck, accessCommandAuthorization } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import restoreEntry from './entry-restore.sql';
@@ -47,8 +47,20 @@ async function retained(tx: CommandTransaction, item: TrashItem) {
 
 const footprints: TrashAdapter = {
   kinds: ['footprint_entry', 'footprint_provider_total'],
-  async preview(tx, item, ctx) {
-    owner(item, ctx, 'footprint:read');
+  async preparePreview(item, ctx) {
+    const account = owner(item, ctx, 'footprint:read');
+    const check = await accessCheck(
+      ctx.access,
+      ctx.actor,
+      'footprint:read',
+      { route: account.route, id: account.accountId },
+      ctx,
+    );
+    return async (db) => {
+      if (!(await check(db))) throw denied();
+    };
+  },
+  async preview(tx, item) {
     const row = await retained(tx, item);
     // No Subject or session identifier is disclosed outside its current read gate.
     return row ? { title: row.title, ...(row.seconds === null ? {} : { text: row.seconds + ' s' }) } : null;

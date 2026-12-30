@@ -128,7 +128,14 @@ export function driveSchemas() {
   const done = obj({ done: t.Boolean() });
   const requests = {
     capabilities: obj({}),
-    list: obj({ parentId: t.Optional(maybe(id)), search: t.Optional(name), trash: t.Optional(t.Boolean()), ...page }),
+    list: obj({
+      parentId: t.Optional(maybe(id)),
+      search: t.Optional(name),
+      trash: t.Optional(t.Boolean()),
+      sort: t.Optional(t.Enum(['name', 'modified', 'size'])),
+      direction: t.Optional(t.Enum(['asc', 'desc'])),
+      ...page,
+    }),
     get: obj({ id }),
     folder: obj({ name, parentId: maybe(id), project: t.Optional(project) }),
     edit: obj({ ...target, name, parentId: maybe(id) }),
@@ -140,7 +147,7 @@ export function driveSchemas() {
     uploads: obj(page),
     status: obj({ id }),
     cancel: obj({ id }),
-    append: obj({ id, index: number, base64, sha256 }),
+    append: t.Union([obj({ id, index: number, base64, sha256 }), obj({ id, index: number, sourceVersionId: id })]),
     complete: obj({ id }),
     share: obj({ versionId: id, recipientId: id, expiresAt: t.Optional(date) }),
     publish: obj({ versionId: id, ...metadata, anonymous: t.Boolean(), rightsConfirmed: t.Literal(true) }),

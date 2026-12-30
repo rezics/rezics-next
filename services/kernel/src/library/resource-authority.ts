@@ -191,8 +191,6 @@ export const resourceTrash: TrashAdapter = {
     const { context, scope } = restoreInputs(item, ctx);
     const selected = selection(context, scope, resourceRead);
     const visit = await authority(tx, selected, ctx.clock().toISOString(), false, true);
-    const check = await accessCheck(ctx.access, ctx.actor, resourceRead, selected.account, ctx);
-    if (!(await check(tx))) throw denied();
     const draft = await withdrawnResource(tx, visit.owner, item);
     return { title: draft.name, ...(draft.description ? { text: draft.description } : {}) };
   },

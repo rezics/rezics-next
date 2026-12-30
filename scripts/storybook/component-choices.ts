@@ -221,6 +221,12 @@ export const decisions: Decision[] = [
         example: 'actions-toolbars--chapter-actions',
       },
       {
+        name: 'SelectableListRow',
+        use: 'Select a range or the current page and keep each row’s secondary action independent.',
+        caller: 'apps/web/src/drive/files.tsx',
+        example: 'data-display-selectable-list--page-selection',
+      },
+      {
         name: 'SelectionBar',
         use: 'Keep the selected count, primary action and exit available while scrolling or resizing.',
         caller: 'apps/web/src/library/shelf/shelf-view.tsx',

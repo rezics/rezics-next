@@ -3,6 +3,7 @@ import { journal, scope, setSyncEnabled } from '@rezics/account-sync/core';
 import { encodeVideoPosition, videoPositionId, type VideoPosition } from '@rezics/operations/account-sync';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { VideoView } from '../../../video/view';
+import { WatchLayout } from '../../../video/watch-layout';
 import { VideoReaderContext } from '../../../video/sources';
 import { storyVideoReader, trailerStream } from '../../support/video-reader';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -124,18 +125,19 @@ export const Playback: Story = {
   beforeEach: prepare([{ ...trailer, subjectId, timelineId, durationMs }]),
   render: () => (
     <PatternStory visitor="Signed In" accountId={viewer}>
-      <div className="mx-auto grid max-w-2xl gap-3 p-4">
-        <h2 className="text-lg font-semibold">{trailer.title}</h2>
+      {/* Keep enough scroll room below the pinned cut to align the theater with the top edge. */}
+      <WatchLayout className="mx-auto max-w-2xl p-4 [&_[data-slot=video-activation]]:content-start [&_[data-slot=video-activation]:has([data-theater])]:min-h-dvh">
         <VideoReaderContext.Provider value={storyVideoReader}>
           <VideoView
             reference={{ subjectId, timelineId }}
             context={PAGE_GLOBAL_CONTEXT}
             title={trailer.title}
+            caption={<h2 className="text-lg font-semibold">{trailer.title}</h2>}
             locale={getLocale()}
             standaloneHref={'/' + getLocale() + '/subjects/' + subjectId}
           />
         </VideoReaderContext.Provider>
-      </div>
+      </WatchLayout>
     </PatternStory>
   ),
 };

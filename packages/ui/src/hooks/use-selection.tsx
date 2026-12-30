@@ -30,7 +30,7 @@ export function useSelection<Id>({ ids }: { ids: readonly Id[] }) {
   }, [clear, cancelPress]);
   useEffect(() => {
     const key = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape' && active) exit();
+      if (event.key === 'Escape' && active && !event.defaultPrevented) exit();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

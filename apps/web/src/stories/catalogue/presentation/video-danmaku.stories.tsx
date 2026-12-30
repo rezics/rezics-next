@@ -7,6 +7,7 @@ import { AnonymousSessionContext } from '../../../session/query';
 import { DanmakuProvider, type DanmakuComment, type DanmakuLabels } from '../../../video/danmaku';
 import { VideoReaderContext, type VideoReader } from '../../../video/sources';
 import { VideoView } from '../../../video/view';
+import { WatchLayout } from '../../../video/watch-layout';
 import { sampleStream } from '../../support/video-stream';
 
 const stream = sampleStream('0192f3a0-6c1e-7b2a-9d4e-000000000004');
@@ -106,21 +107,20 @@ function TimedComments() {
             labels={labels}
             send={(comment) => setComments((list) => [...list, comment])}
           >
-            <main
-              data-video-theater=""
-              className="mx-auto max-w-5xl space-y-4 py-5 has-[[data-theater]]:max-w-none sm:px-5"
-            >
-              <VideoView
-                reference={{ subjectId }}
-                context={PAGE_GLOBAL_CONTEXT}
-                locale={locale}
-                title={stream.source.label}
-                screen
-              />
-              <div className="space-y-1 px-4 sm:px-0">
-                <h1 className="text-xl font-semibold">{labels.title}</h1>
-                <p className="text-sm text-muted-foreground">{labels.note}</p>
-              </div>
+            <main>
+              <WatchLayout className="mx-auto max-w-5xl space-y-4 py-5 sm:px-5">
+                <VideoView
+                  reference={{ subjectId }}
+                  context={PAGE_GLOBAL_CONTEXT}
+                  locale={locale}
+                  title={stream.source.label}
+                  screen
+                />
+                <div className="space-y-1 px-4 sm:px-0">
+                  <h1 className="text-xl font-semibold">{labels.title}</h1>
+                  <p className="text-sm text-muted-foreground">{labels.note}</p>
+                </div>
+              </WatchLayout>
             </main>
           </DanmakuProvider>
         </VideoReaderContext.Provider>

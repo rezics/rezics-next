@@ -2,6 +2,7 @@ import { DriveError } from '@rezics/client/drive';
 import {
   DRIVE_ACTIONS,
   DRIVE_CATEGORIES,
+  DRIVE_CHUNK_BYTES,
   DRIVE_PAGE_SIZE,
   type DriveAction,
   type DriveCall,
@@ -137,6 +138,8 @@ function usage(input: DriveRequest['usage']): DriveResponse['usage'] {
 
 function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCall {
   const nodes = names.map(node);
+  const uploads = new Map<string, DriveResponse['begin']>();
+  let fresh = 600;
   const proposal: DriveLink = {
     ...release,
     id: id(301),
@@ -182,9 +185,19 @@ function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCal
               ? row.name.toLowerCase().startsWith(read.search.toLowerCase())
               : row.parentId === read.parentId),
         );
+        results.sort((a, b) => {
+          const by =
+            read.trash || read.sort === 'modified'
+              ? (a.trashedAt ?? a.modifiedAt).localeCompare(b.trashedAt ?? b.modifiedAt)
+              : read.sort === 'size'
+                ? (a.version?.bytes ?? 0) - (b.version?.bytes ?? 0)
+                : (!read.search && Number(a.kind === 'file') - Number(b.kind === 'file')) ||
+                  a.name.localeCompare(b.name);
+          return (by || a.id.localeCompare(b.id)) * (read.direction === 'desc' ? -1 : 1);
+        });
         const offset = Number(read.cursor ?? 0);
         return {
-          items: results.slice(offset, offset + DRIVE_PAGE_SIZE),
+          items: results.slice(offset, offset + DRIVE_PAGE_SIZE).map((row) => ({ ...row })),
           next: results.length > offset + DRIVE_PAGE_SIZE ? String(offset + DRIVE_PAGE_SIZE) : null,
         };
       }
@@ -235,9 +248,87 @@ function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCal
       case 'revoke':
         sent[0] = { ...release, state: 'revoked' };
         return { done: true };
+      case 'share': {
+        const share = input as DriveRequest['share'];
+        const item = nodes.find((row) => row.version?.id === share.versionId);
+        if (!item) throw new DriveError(404);
+        const link: DriveLink = {
+          ...release,
+          id: id(fresh++),
+          kind: 'share',
+          anonymous: false,
+          release: null,
+          recipientId: share.recipientId,
+          nodeId: item.id,
+          name: item.name,
+          version: item.version,
+          expiresAt: share.expiresAt ?? null,
+        };
+        sent.unshift(link);
+        return link;
+      }
+      case 'begin': {
+        const { bytes, sha256, name, parentId, replace } = input as DriveRequest['begin'];
+        const upload = {
+          id: id(fresh++),
+          fileId: replace?.id ?? null,
+          bytes,
+          sha256,
+          name,
+          parentId,
+          nextIndex: 0,
+          expiresAt: timestamp,
+        };
+        uploads.set(upload.id, upload);
+        return { ...upload };
+      }
+      case 'status':
+      case 'cancel':
+      case 'append':
+      case 'complete': {
+        const upload = uploads.get(read.id);
+        if (!upload) throw new DriveError(404);
+        if (operation === 'status') return { ...upload };
+        if (operation === 'cancel') return { done: uploads.delete(upload.id) };
+        if (operation === 'append') {
+          const part = input as DriveRequest['append'];
+          if (
+            part.index !== upload.nextIndex ||
+            ('sourceVersionId' in part &&
+              !nodes.some((row) => !row.trashedAt && row.version?.id === part.sourceVersionId))
+          )
+            throw new DriveError(409);
+          return { nextIndex: ++upload.nextIndex };
+        }
+        if (upload.nextIndex * DRIVE_CHUNK_BYTES < upload.bytes) throw new DriveError(409);
+        const existing = upload.fileId && find(upload.fileId);
+        if (
+          !existing &&
+          nodes.some((row) => !row.trashedAt && row.parentId === upload.parentId && row.name === upload.name)
+        )
+          throw new DriveError(409);
+        const file = existing || { ...node(upload.name, fresh++), parentId: upload.parentId };
+        file.version = {
+          id: upload.id,
+          bytes: upload.bytes,
+          sha256: upload.sha256,
+          fileId: file.id,
+          createdAt: timestamp,
+        };
+        if (!existing) nodes.push(file);
+        else file.revision++;
+        uploads.delete(upload.id);
+        return file.version;
+      }
       case 'edit': {
         const edit = input as DriveRequest['edit'];
-        return Object.assign(find(edit.id), { name: edit.name, parentId: edit.parentId, revision: 2 });
+        const item = find(edit.id);
+        if (
+          item.revision !== edit.revision ||
+          (item.parentId !== edit.parentId && nodes.some((row) => row.parentId === item.id))
+        )
+          throw new DriveError(409);
+        return Object.assign(item, { name: edit.name, parentId: edit.parentId, revision: item.revision + 1 });
       }
       case 'folder': {
         const edit = input as DriveRequest['folder'];
@@ -252,9 +343,12 @@ function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCal
         return created;
       }
       case 'trash':
+        if (nodes.some((row) => row.parentId === read.id)) throw new DriveError(409);
+        find(read.id).revision++;
         find(read.id).trashedAt = timestamp;
         return { done: true };
       case 'restore':
+        find(read.id).revision++;
         find(read.id).trashedAt = null;
         return find(read.id);
       default:
@@ -288,7 +382,13 @@ function Entry({
   );
 }
 
-export const Browse: Story = { render: () => <Entry /> };
+export const Browse: Story = {
+  render: () => <Entry />,
+  play: async ({ canvasElement }) => {
+    // The shell can finish its own render before Drive receives its first page.
+    await within(canvasElement).findByText(names[7]!, {}, { timeout: 15000 });
+  },
+};
 export const Storage: Story = { render: () => <Entry path="/drive?view=storage" /> };
 export const AdminPolicy: Story = { render: () => <Entry grants={DRIVE_ACTIONS} path="/drive?view=storage" /> };
 export const Versions: Story = { render: () => <Entry path={'/drive?item=' + id(8)} /> };
@@ -312,5 +412,35 @@ export const ReturnToSecondPage: Story = {
     await userEvent.click(await screen.findByRole('button', { name: m.atlas_reader_back() }));
     await waitFor(() => expect(screen.getByText(names[24]!)).toBeVisible());
     await expect(screen.queryByText(names[0]!)).toBeNull();
+  },
+};
+
+export const MultiSelect: Story = {
+  tags: ['!dev'],
+  render: () => <Entry />,
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    const checkbox = (name: string) => screen.findByRole('checkbox', { name });
+    const select = (index: number) => checkbox(m.library_collection_select_member({ title: names[index]! }));
+    const all = m.collection_workbench_select_page();
+    await userEvent.click(await select(7));
+    await userEvent.keyboard('{Shift>}');
+    await userEvent.click(await select(9));
+    await userEvent.keyboard('{/Shift}');
+    await expect(await select(8)).toHaveAttribute('aria-checked', 'true');
+    await expect(await checkbox(all)).toHaveAttribute('aria-checked', 'mixed');
+    await expect(screen.getByText(m.library_collection_selection_count({ count: 3 }))).toBeVisible();
+    await userEvent.click(await checkbox(all));
+    await expect(screen.getByText(m.library_collection_selection_count({ count: DRIVE_PAGE_SIZE }))).toBeVisible();
+    const second = m.library_window_number({ page: 2 }) + ' · ' + m.drive_files();
+    await userEvent.click(screen.getByRole('button', { name: second }));
+    await expect(await select(24)).toHaveAttribute('aria-checked', 'false');
+    await expect(await checkbox(all)).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(await checkbox(all));
+    await expect(
+      screen.getByText(m.library_collection_selection_count({ count: names.length - DRIVE_PAGE_SIZE })),
+    ).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(await checkbox(all)).toHaveAttribute('aria-checked', 'false');
   },
 };

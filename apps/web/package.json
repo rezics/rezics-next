@@ -72,6 +72,7 @@
     "@xyflow/react": "13.1.0",
     "date-fns": "4.4.0",
     "fast-png": "8.0.0",
+    "fflate": "0.8.4",
     "hls.js": "1.7.5",
     "lucide-react": "1.96.0",
     "maplibre-gl": "6.23.1",
