@@ -65,7 +65,7 @@ import { operatorTransferPageTransport, type OperatorTransferPageAccess } from '
 export function createAuthRestoreHost(options: {
   database: Pool;
   restoredGeneration: AuthRestoredGeneration;
-  emailChangeDelivery?: AuthServiceOptions['emailChangeDelivery'];
+  emailChangeDelivery?: Pick<NonNullable<AuthServiceOptions['emailChangeDelivery']>, 'erase'>;
   /** Original native Access controls, as on the ordinary host. No physical owner is installed by this port. */
   trustedAccess?: AuthServiceOptions['trustedAccess'];
 }) {

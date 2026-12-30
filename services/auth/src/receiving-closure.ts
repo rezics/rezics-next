@@ -2,6 +2,7 @@ import type { AuthReceivingBinding, AuthReceivingClosureProducer, TrustedAccessP
 import type { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { restoreDatabaseWithin } from './restore-progress.ts';
+import { allowNativeErasurePublication } from './restore-release.ts';
 import { copyTransaction } from './erasure-copy.ts';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
 import { NATIVE_PHASE_VERSION, NATIVE_PHASE_END } from './erasure-phases.ts';
@@ -21,7 +22,7 @@ type Work = { control_revision: string; binding: AuthReceivingBinding; restore_g
  * owner. No URL, live enrollment or image-carried identity is substituted here. */
 export async function beginAuthReceivingClosure(
   database: Pool,
-  ports: TrustedAccessPorts,
+  ports: Pick<TrustedAccessPorts, 'registerAuthReceivingClosure'>,
   id: string,
   deadline: number,
 ) {
@@ -42,16 +43,20 @@ export async function beginAuthReceivingClosure(
     await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-erasure:${root.accountId}`]);
     const restored = (
       await tx.query<{ generation: string; database_identity: string | null }>(
-        "SELECT generation,inventory->>'databaseIdentity' AS database_identity FROM auth_restore_generation WHERE generation=$1",
-        [binding.restoreGeneration],
+        `SELECT g.generation,g.inventory->>'databaseIdentity' AS database_identity
+         FROM (SELECT generation,inventory FROM auth_restore_generation ORDER BY declaration_id DESC LIMIT 1) g
+         JOIN auth_restore_replay r ON r.generation=g.generation AND r.obligation_id=$2
+         WHERE g.generation=$1`,
+        [binding.restoreGeneration, id],
       )
     ).rows[0];
-    // Prior generations retain their lineage. Only the exact bound generation
-    // may supply current replay; a marked image cannot claim an original binding.
+    // Only imported obligations use a restore cursor. For new tombstones the
+    // binding still names the admitted image, but the native worker writes
+    // completion against a NULL restore_generation.
     if (
       restored
         ? restored.database_identity !== binding.databaseIdentity
-        : (await tx.query('SELECT 1 FROM auth_restore_generation LIMIT 1')).rowCount
+        : !(await allowNativeErasurePublication(tx, id, binding))
     )
       return false;
     const result = await tx.query(
@@ -118,7 +123,7 @@ export async function recordAuthReceivingCopy(database: Pool, id: string, workfl
  */
 export function createAuthReceivingClosureProducer(
   database: Pool,
-  ports: TrustedAccessPorts,
+  ports: Pick<TrustedAccessPorts, 'registerAuthReceivingClosure'>,
   beforePage: (id: string, restoreGeneration?: string, deadline?: number) => Promise<void>,
   emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
 ): AuthReceivingClosureProducer {
@@ -167,6 +172,11 @@ export function createAuthReceivingClosureProducer(
         ]);
         await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-erasure:${barrier.accountId}`]);
         if (!(await nativeRoleCoverageComplete(tx))) return null;
+        if (
+          pending.restore_generation === null &&
+          !(await allowNativeErasurePublication(tx, nativeObligationId, binding))
+        )
+          return null;
         const work = (
           await tx.query<Work & { closure_receipt_id: string | null; continuation_id: string; receipt_id: string }>(
             `SELECT w.control_revision::text,w.binding,w.restore_generation,w.closure_receipt_id,
@@ -179,9 +189,10 @@ export function createAuthReceivingClosureProducer(
            AND e.native_role_version=1 AND e.native_phase_version=$7
            AND e.consent_due_at<=statement_timestamp()
            AND ((w.restore_generation IS NULL AND e.phase=$8 AND e.consent_completed_at IS NOT NULL
-             AND NOT EXISTS(SELECT 1 FROM auth_restore_generation LIMIT 1))
+             AND e.original_native_id IS NULL AND e.source_route IS NULL)
            OR EXISTS(SELECT 1 FROM auth_restore_replay r JOIN auth_restore_generation g USING(generation)
              WHERE r.generation=w.restore_generation AND r.obligation_id=e.id AND g.inventory IS NOT NULL
+             AND g.generation=(SELECT generation FROM auth_restore_generation ORDER BY declaration_id DESC LIMIT 1)
              AND g.inventory->>'databaseIdentity'=w.binding->>'databaseIdentity'
              AND r.phase=$8 AND r.native_completed_at IS NOT NULL AND r.consent_completed_at IS NOT NULL))
            AND NOT EXISTS(SELECT 1 FROM auth_copy_role c WHERE c.account_id=e.account_id LIMIT 1)

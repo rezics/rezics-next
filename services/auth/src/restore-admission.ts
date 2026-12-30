@@ -12,7 +12,9 @@ import { nativeErasurePage } from './erasure-native.ts';
 import { erasureHistoryPage } from './erasure-history.ts';
 import { installNativeRoleCoverage, reconcileNativeRoleCoveragePage } from './erasure-coverage.ts';
 import type { NativeConsumerRuntime } from './erasure-consumers.ts';
-import { stageRestoredAuthLive } from './restore-live.ts';
+import { bridgeRestoredAuthTail, stageRestoredAuthLive } from './restore-live.ts';
+import { beginAuthReceivingClosure } from './receiving-closure.ts';
+import { requireAuthRestoreRelease } from './restore-release.ts';
 import {
   bindInventory,
   exactObligation,
@@ -108,6 +110,34 @@ export async function replayRestoredAuthPage(
   )
     return { pending: 'receiving-closure-pending' };
   if (await reconcileRestoredAuthCoverage(database, restored)) return { pending: 'native-replay-pending' };
+  if (!(await beginAuthReceivingClosure(database, receiving, id, deadline)))
+    return { pending: 'receiving-closure-pending' };
+  // Re-publish only a real source transfer. A missing continuation or an
+  // acceptance without discharge never authorizes native work.
+  if (restored.proofs) {
+    const source = (
+      await database.query<{ continuationId: string; receiptId: string; published: boolean }>(
+        `SELECT source_continuation_id AS "continuationId", source_receipt_id AS "receiptId",
+       source_published_at IS NOT NULL AS published FROM auth_erasure
+       WHERE id=$1 AND source_discharged_at IS NOT NULL AND source_accepted_at IS NOT NULL`,
+        [id],
+      )
+    ).rows[0];
+    if (!source) return { pending: 'source-consumer-pending' };
+    if (!source.published) {
+      await sourceCall(deadline, () =>
+        restored.proofs!.recordAuthNativeConsumption({
+          ...expected,
+          continuationId: source.continuationId,
+          receiptId: source.receiptId,
+        }),
+      );
+      await database.query(
+        'UPDATE auth_erasure SET source_published_at=clock_timestamp() WHERE id=$1 AND source_published_at IS NULL',
+        [id],
+      );
+    }
+  }
   if (row.phase !== NATIVE_PHASE_END || !row.native_completed_at || !row.consent_completed_at) {
     const page = await nativeErasurePage(
       database,
@@ -248,7 +278,21 @@ export async function stageRestoredAuthObligations(
         deadline,
       }),
     );
-    const current = validVerification(verification, cutId, selected) && cut.sealedPartitions === 4096;
+    const last = (
+      await database.query<{ last_ordinal: string }>(
+        `SELECT coalesce(page->'obligations'->(-1)->>'ordinal',page->'cursor'->>'afterOrdinal') AS last_ordinal
+       FROM auth_restore_source_partition WHERE generation=$1 AND partition=$2 AND page->>'state'='partition-end'`,
+        [restored.generation, selected],
+      )
+    ).rows[0];
+    const current =
+      cut.sealedPartitions === 4096 &&
+      last?.last_ordinal === verification?.highWater &&
+      (validVerification(verification, cutId, selected) ||
+        (verification?.state === 'pending' &&
+          verification.cutId === cutId &&
+          verification.partition === selected &&
+          (await bridgeRestoredAuthTail(restored, inventory, verification, deadline))));
     await checkpointVerification(database, restored.generation, checkpoint, verification, current, deadline);
     return { pending: current && selected === 4095 ? 'source-live-handoff-pending' : 'source-consumer-pending' };
   }
@@ -272,8 +316,12 @@ function validatePage(page: AuthErasureObligationPage, cutId: string, cursor: Au
   let previous = BigInt(cursor.afterOrdinal);
   for (const item of page.obligations) {
     exactObligation(item);
-    // Route matching belongs to Source, not the 4096-way feed cursor.
-    if (BigInt(item.ordinal) <= previous) fail('source-consumer-pending');
+    if (
+      Math.floor(item.route / 16) !== cursor.partition ||
+      BigInt(item.ordinal) <= previous ||
+      (!page.pending.length && BigInt(item.ordinal) !== previous + 1n)
+    )
+      fail('source-consumer-pending');
     previous = BigInt(item.ordinal);
   }
   if (page.next !== null && !validCursor(page.next)) fail('source-consumer-pending');
@@ -281,7 +329,7 @@ function validatePage(page: AuthErasureObligationPage, cutId: string, cursor: Au
     page.state === 'page' &&
     (!page.next ||
       page.next.partition !== cursor.partition ||
-      BigInt(page.next.afterOrdinal) < previous ||
+      BigInt(page.next.afterOrdinal) !== previous ||
       BigInt(page.next.afterOrdinal) <= BigInt(cursor.afterOrdinal))
   )
     fail('source-consumer-pending');
@@ -385,7 +433,7 @@ async function checkpointVerification(
 }
 
 /** Isolated scheduling alternates Source and existing native replay durably.
- * No SDK/service/issuer is constructed. A restart resumes this generation's turn
+ * No service or issuer is constructed. A restart resumes this generation's turn
  * and indexed native key; a held native consumer cannot starve other accounts. */
 export async function reconcileRestoredAuthPage(
   database: Pool,
@@ -514,9 +562,7 @@ export async function requireRestoredAuthAdmission(
   emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
 ): Promise<void> {
   if (!restored) {
-    const marked = await database.query('SELECT generation FROM auth_restore_generation LIMIT 1');
-    if (marked.rowCount) fail('restore-lineage-unavailable');
-    return;
+    return requireAuthRestoreRelease(database);
   }
   const result = await reconcileRestoredAuthPage(database, restored, emailChangeDelivery);
   fail(result.pending);

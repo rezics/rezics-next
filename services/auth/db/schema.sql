@@ -3499,6 +3499,7 @@ CREATE FUNCTION public.auth_restore_identity_immutable() RETURNS trigger
     AS $$
 BEGIN
   IF TG_OP='DELETE' OR NEW.generation IS DISTINCT FROM OLD.generation
+    OR NEW.declaration_id IS DISTINCT FROM OLD.declaration_id
     OR (OLD.inventory IS NOT NULL AND NEW.inventory IS DISTINCT FROM OLD.inventory)
     OR (OLD.native_coverage_started AND NOT NEW.native_coverage_started) THEN
     RAISE EXCEPTION 'Auth restore identity is immutable' USING ERRCODE='23514';
@@ -3530,6 +3531,8 @@ BEGIN
       RAISE EXCEPTION 'Auth live Source checkpoint is immutable' USING ERRCODE='23514';
     END IF;
   ELSIF NEW.obligation_id IS DISTINCT FROM OLD.obligation_id
+    OR (OLD.closure_digest IS NOT NULL AND NEW.closure_digest IS DISTINCT FROM OLD.closure_digest)
+    OR NEW.owner_turn<OLD.owner_turn
     OR (OLD.state='external' AND NEW.state<>'external') THEN
     RAISE EXCEPTION 'Auth live native work identity is immutable' USING ERRCODE='23514';
   END IF;
@@ -5099,6 +5102,7 @@ CREATE TABLE public.auth_restore_generation (
     source_cursor jsonb DEFAULT '{"partition": 0, "afterOrdinal": "0"}'::jsonb,
     source_verify_partition integer DEFAULT 0 NOT NULL,
     source_revision bigint DEFAULT 0 NOT NULL,
+    declaration_id bigint NOT NULL,
     CONSTRAINT auth_restore_generation_check CHECK (((NOT native_coverage_started) OR (inventory IS NOT NULL))),
     CONSTRAINT auth_restore_generation_generation_check CHECK (((octet_length(generation) >= 1) AND (octet_length(generation) <= 1024))),
     CONSTRAINT auth_restore_generation_inventory_check CHECK ((octet_length((inventory)::text) <= 16384)),
@@ -5106,6 +5110,20 @@ CREATE TABLE public.auth_restore_generation (
     CONSTRAINT auth_restore_generation_source_cut_check CHECK ((octet_length((source_cut)::text) <= 1024)),
     CONSTRAINT auth_restore_generation_source_revision_check CHECK ((source_revision >= 0)),
     CONSTRAINT auth_restore_generation_source_verify_partition_check CHECK (((source_verify_partition >= 0) AND (source_verify_partition <= 4096)))
+);
+
+
+--
+-- Name: auth_restore_generation_declaration_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.auth_restore_generation ALTER COLUMN declaration_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.auth_restore_generation_declaration_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -5123,10 +5141,12 @@ CREATE TABLE public.auth_restore_live_generation (
     replay_after bigint DEFAULT 0 NOT NULL,
     replay_inventory_after bigint DEFAULT 0 NOT NULL,
     replay_inventory_complete boolean DEFAULT false NOT NULL,
+    owner_after bigint DEFAULT 0 NOT NULL,
     CONSTRAINT auth_restore_live_generation_generation_check CHECK (((octet_length(generation) >= 1) AND (octet_length(generation) <= 1024))),
     CONSTRAINT auth_restore_live_generation_inventory_check CHECK ((octet_length((inventory)::text) <= 16384)),
     CONSTRAINT auth_restore_live_generation_live_partition_check CHECK (((live_partition >= 0) AND (live_partition <= 4095))),
     CONSTRAINT auth_restore_live_generation_live_verified_partitions_check CHECK (((live_verified_partitions >= 0) AND (live_verified_partitions <= 4096))),
+    CONSTRAINT auth_restore_live_generation_owner_after_check CHECK ((owner_after >= 0)),
     CONSTRAINT auth_restore_live_generation_reconcile_turn_check CHECK ((reconcile_turn = ANY (ARRAY[0, 1]))),
     CONSTRAINT auth_restore_live_generation_replay_after_check CHECK ((replay_after >= 0)),
     CONSTRAINT auth_restore_live_generation_replay_inventory_after_check CHECK ((replay_inventory_after >= 0))
@@ -5163,7 +5183,11 @@ CREATE TABLE public.auth_restore_live_work (
     generation text NOT NULL,
     obligation_id bigint NOT NULL,
     state text DEFAULT 'native'::text NOT NULL,
+    owner_turn bigint DEFAULT 0 NOT NULL,
+    closure_digest text,
+    CONSTRAINT auth_restore_live_work_closure CHECK (((closure_digest IS NULL) OR ((state = 'external'::text) AND (closure_digest ~ '^[0-9a-f]{64}$'::text)))),
     CONSTRAINT auth_restore_live_work_obligation_id_check CHECK ((obligation_id > 0)),
+    CONSTRAINT auth_restore_live_work_owner_turn_check CHECK ((owner_turn >= 0)),
     CONSTRAINT auth_restore_live_work_state_check CHECK ((state = ANY (ARRAY['native'::text, 'receiving'::text, 'external'::text])))
 );
 
@@ -6325,6 +6349,14 @@ ALTER TABLE ONLY public.auth_registration_stage
 
 
 --
+-- Name: auth_restore_generation auth_restore_generation_declaration_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_restore_generation
+    ADD CONSTRAINT auth_restore_generation_declaration_id_key UNIQUE (declaration_id);
+
+
+--
 -- Name: auth_restore_generation auth_restore_generation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6883,14 +6915,14 @@ CREATE INDEX auth_email_change_maintenance ON public.auth_email_change USING btr
 -- Name: auth_erasure_copy_pending; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX auth_erasure_copy_pending ON public.auth_erasure USING btree (revision, id) WHERE (copies_published_at IS NULL);
+CREATE INDEX auth_erasure_copy_pending ON public.auth_erasure USING btree (revision, id) WHERE ((original_native_id IS NULL) AND (source_route IS NULL) AND (copies_published_at IS NULL));
 
 
 --
 -- Name: auth_erasure_pending; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX auth_erasure_pending ON public.auth_erasure USING btree (revision, id) WHERE ((native_completed_at IS NULL) OR (native_role_version = 0) OR (phase < 102));
+CREATE INDEX auth_erasure_pending ON public.auth_erasure USING btree (revision, id) WHERE ((original_native_id IS NULL) AND (source_route IS NULL) AND ((native_completed_at IS NULL) OR (native_role_version = 0) OR (phase < 102)));
 
 
 --
@@ -7003,6 +7035,13 @@ CREATE INDEX auth_recovery_mail_expiry ON public.auth_recovery_mail USING btree 
 --
 
 CREATE INDEX auth_registration_stage_due ON public.auth_registration_stage USING btree (expires_at, registration_id) WHERE ((completed_at IS NULL) AND (expired_at IS NULL));
+
+
+--
+-- Name: auth_restore_live_work_custody; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_restore_live_work_custody ON public.auth_restore_live_work USING btree (generation, obligation_id) WHERE ((state = 'external'::text) AND (closure_digest IS NULL));
 
 
 --

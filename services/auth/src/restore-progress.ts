@@ -1,5 +1,6 @@
 import type {
   AuthErasureBarrier,
+  AuthErasureProofPorts,
   AuthErasureLivePorts,
   AuthErasureLiveReceiver,
   AuthErasureObligation,
@@ -46,6 +47,8 @@ export interface AuthRestoreInventory {
   sourceLineage: string;
   capturePoint: string;
   committedNativeTail: string;
+  /** Pins the independently signed inventory, including the other databases. */
+  planDigest?: string;
 }
 
 /** Auth's recovered native row, not a Source feed declaration. The route/T are
@@ -75,8 +78,8 @@ export interface AuthRestoreNativeProgress {
       };
 }
 
-/** Trusted database/deployment composition. No implementation is installed in
- * this repository. Implementations use genuine PostgreSQL recovery/inventory,
+/** Trusted database/deployment composition. The isolated operator uses
+ * createPostgresAuthRestoreDatabaseOwner with genuine PostgreSQL inventory,
  * including the committed tail beyond the old snapshot; a caller flag, an old
  * row's absence or a current timestamp cannot implement either method.
  * Neither method runs inside an Auth transaction or receives a kernel pool.
@@ -97,6 +100,7 @@ export interface AuthRestoreDatabaseOwner {
 export interface AuthRestoredGeneration {
   /** Fixed native control operations; neither inventory nor live enrollment installs custody. */
   receiving?: Partial<import('@rezics/auth-contract').AuthReceivingClosurePorts>;
+  proofs?: Required<AuthErasureProofPorts>;
   kind: 'RESTORED';
   generation: string;
   databaseOwner?: AuthRestoreDatabaseOwner;
@@ -193,6 +197,7 @@ export async function inventoryFor(
     sourceLineage: result.sourceLineage,
     capturePoint: result.capturePoint,
     committedNativeTail: result.committedNativeTail,
+    ...(result.planDigest ? { planDigest: result.planDigest } : {}),
   };
 }
 
@@ -237,13 +242,16 @@ export async function importProgress(
   if (!progress || typeof progress !== 'object') fail('original-progress-unavailable');
   if ('pending' in progress) fail(progress.pending);
   progress = normalizeProgress(progress, accountId);
+  if (restored.proofs && (progress.consumer.state !== 'accepted' || !progress.consumer.dischargedAt))
+    fail('source-consumer-pending');
   if (deadline !== undefined && Date.now() >= deadline) fail('source-consumer-pending');
   if (
     obligation &&
     (progress.source.route !== obligation.route ||
       progress.source.version !== obligation.version ||
       progress.source.at !== obligation.at ||
-      String(progress.floor) !== obligation.minimumAuthnEpoch)
+      String(progress.floor) !== obligation.minimumAuthnEpoch ||
+      (progress.consumer.state === 'accepted' && progress.consumer.receiptId !== obligation.receiptId))
   )
     fail('original-progress-mismatch');
   const receiving = restored.receiving;
@@ -342,6 +350,7 @@ export async function importProgress(
     if (
       previous &&
       (previous.barrier !== progress.floor ||
+        (previous.applicable && !progress.applicable) ||
         (previous.kernel_at !== null &&
           (previous.kernel_at !== source.at || previous.kernel_version !== source.version)) ||
         (previous.source_route !== null && previous.source_route !== source.route) ||
@@ -555,10 +564,15 @@ export async function sourcePoint(ports: AuthErasureObligationPorts, accountId: 
   return obligation;
 }
 
+const boundedPools = new WeakMap<Pool, number>();
+
 /** Apply the same absolute deadline to the EXISTING native engines without
  * mutating a shared pool or introducing another erasure implementation. Every
  * standalone query commits/releases before the caller can cross an owner port. */
 export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
+  // Receiving and live work can re-enter through the same bounded adapter.
+  // Keep the more restrictive deadline and avoid nesting transaction setup.
+  if ((boundedPools.get(database) ?? Infinity) <= deadline && boundedPools.has(database)) return database;
   const remaining = () => {
     if (Date.now() >= deadline) fail('native-replay-pending');
     return String(Math.max(1, deadline - Date.now()));
@@ -618,7 +632,7 @@ export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
       },
     });
   };
-  return new Proxy(database, {
+  const bounded = new Proxy(database, {
     get(target, property) {
       if (property === 'connect') return connect;
       if (property === 'query')
@@ -641,4 +655,6 @@ export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+  boundedPools.set(bounded, deadline);
+  return bounded;
 }
