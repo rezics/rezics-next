@@ -644,7 +644,7 @@ function subjectHeader(
           lang={label.lang}
           className={cn(
             'font-sans font-semibold leading-tight tracking-tight text-balance wrap-anywhere',
-            detail.video
+            detail.video || detail.family === 'chapter'
               ? 'text-xl sm:text-2xl'
               : detail.asset
                 ? 'text-2xl'
@@ -844,7 +844,8 @@ function subjectHeader(
         {detail.tags}
         {detail.workPublication}
         {detail.destinations}
-        {(detail.family === 'subject' || detail.family === 'platform') && additionalNames}
+        {(detail.family === 'subject' || detail.family === 'chapter' || detail.family === 'platform') &&
+          additionalNames}
         {detail.audience}
       </SubjectDetailLead>
     );

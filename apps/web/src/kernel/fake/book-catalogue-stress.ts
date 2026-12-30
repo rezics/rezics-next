@@ -1,4 +1,6 @@
 import { documentVersion, fromMarkdown, serializeDocument } from '@rezics/document';
+import { isLocale } from '../../paraglide/runtime.js';
+import { bodySearch, hostedBookHref } from '../../books/reader/address';
 import { parseHostedBookDocument } from '../../books/reader/native-mapper';
 import { createIllustrativeBookBody, registerChapters } from '../../books/reader/illustrative-source';
 import { courtyardChapter, registerChapter } from '../fixtures/book-reading-samples';
@@ -25,7 +27,13 @@ import {
   tideSeries,
 } from '../fixtures/book-showcase';
 import { isRecord, languageList } from './languages';
-import { classicBook, classicSummary, isClassicBookSubject, redChamberChapterId } from '../fixtures/classic-books';
+import {
+  classicBook,
+  classicSummary,
+  isClassicBookSubject,
+  redChamberChapterId,
+  redChamberHostedPosition,
+} from '../fixtures/classic-books';
 import redChamberContents from '../../../../../fixtures/literature/red-chamber-contents.json';
 import accounts from '../recorded/accounts.json';
 import { storyAccountId } from './identities';
@@ -752,6 +760,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
       status: 200,
       ...identity,
       items,
+      ...(previous && !cursor && placement.kind === 'chapter' ? { originChapter: placement.sequence + 1 } : {}),
       nextCursor: chapters.length > limit ? nextCursor(catalogue, key, start + limit) : null,
     };
   }
@@ -784,6 +793,29 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
 };
 
 export const chamberEdition = catalogueBySubject.get(chamberId)!.revision;
+
+/** Hydrate only an explicitly linked Chapter Subject, after any search filters and pagination. */
+export async function chamberChapterHref(id: string, locale: string) {
+  const position = redChamberHostedPosition(id);
+  if (position === undefined) return;
+  const language = isLocale(locale) ? locale : 'en';
+  const reading = await savedStoryChapter(
+    chamberId,
+    position,
+    new Request('https://rezics.invalid/', {
+      headers: { 'accept-language': language },
+    }),
+  );
+  if (!reading) return;
+  const { publication, metadata } = reading;
+  return hostedBookHref(publication.catalogueId, language, {
+    view: 'chapter',
+    release: publication.revisionId,
+    occurrence: metadata.occurrenceId,
+    ...bodySearch(metadata.target),
+    ...(metadata.bodyLanguage ? { bodyLanguage: metadata.bodyLanguage } : {}),
+  });
+}
 
 /** Resolve the actual paragraph in the generated edition, including illustrated Markdown chapters. */
 export async function chamberParagraph(number: number, index: number) {

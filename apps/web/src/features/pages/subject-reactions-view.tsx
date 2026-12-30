@@ -30,6 +30,7 @@ export function SubjectMoreActions({
   getCoverReport,
   placement = 'row',
   showFollow = true,
+  favoriteMode,
   bookActions,
   extraEntries = [],
   triggerRef,
@@ -42,6 +43,7 @@ export function SubjectMoreActions({
   getCoverReport?: CoverReport | undefined;
   placement?: 'row' | 'detail-lead';
   showFollow?: boolean;
+  favoriteMode?: 'none' | undefined;
   bookActions?:
     | {
         title?: string | undefined;
@@ -57,6 +59,7 @@ export function SubjectMoreActions({
   const reportEntry = verification?.sitekey ? getCoverReport?.() : undefined;
   const resource = {
     target: { kind: 'subject' as const, id },
+    ...(favoriteMode ? { favoriteMode } : {}),
     canonicalHref,
     verification,
     ...(reportEntry ? { reportEntry } : {}),

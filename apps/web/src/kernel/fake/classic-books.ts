@@ -14,12 +14,13 @@ import { fromPlainText, serializeDocument } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CommunityKind } from '../../features/pages/subject-community';
+import type { StartThreadInput } from '../../threads/post-writes';
 import type { FakeRoute } from '../fake-modules';
 import { searchExampleDiscussions } from './discussion-selection';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bodySearch, hostedBookHref } from '../../books/reader/address';
 import { afterwordManuscript, releaseStoryChapter } from './hosted-book-release-story';
-import { savedStoryChapter } from './book-catalogue-stress';
+import { chamberChapterHref } from './book-catalogue-stress';
 import { bookFollowRoutes } from './book-follows';
 import {
   classicBookDefinitions,
@@ -135,21 +136,8 @@ export async function pageSubjectRead(id: string, locale: string, context?: stri
       rezics: { release: digest, revision: 1 },
     });
   }
-  // Only the first catalogue chapter has an editorial match, despite similar titles in the hosted book.
-  if (id === redChamberChapterId(1)) {
-    const reading = await savedStoryChapter(chamber.id, 1, new Request('https://rezics.invalid/'));
-    if (reading)
-      link(
-        hostedBookHref(reading.publication.catalogueId, 'en', {
-          view: 'chapter',
-          release: reading.publication.revisionId,
-          occurrence: reading.metadata.occurrenceId,
-          ...bodySearch(reading.metadata.target),
-          ...(reading.metadata.bodyLanguage ? { bodyLanguage: reading.metadata.bodyLanguage } : {}),
-        }),
-        classicFixtureId(chamber.id, 740),
-      );
-  }
+  const href = await chamberChapterHref(id, locale);
+  if (href) link(href, classicFixtureId(id, 1));
   // One Post, two cited revisions and an unbound opening excerpt. Only one of
   // the identically titled afterwords links to a manuscript.
   for (const [chapter, placement, edition] of [
@@ -437,7 +425,97 @@ const featuredReplies = [
   viewerReaction: null,
 }));
 
-function reviewConversation(id?: string) {
+type ChapterDiscussion = {
+  thread: ReturnType<typeof communityThread>;
+  replies: typeof featuredReplies;
+  intent?: string;
+};
+
+// Discussion stays with the Chapter Subject across reading visits.
+const chapterTopics = [
+  {
+    chapter: 1,
+    title: '桃花偏偏落在「歸」字上',
+    text: '初讀只覺得這個畫面好看。再讀一遍，我才發現自己很想知道被花瓣遮住的那句話。大家覺得她讀到哪裡了？',
+    reply: '我讀到這裡也停了一下。書裡別的字都沒有寫出來，只有被遮住的那個字讓我們看見了。',
+  },
+  {
+    chapter: 1,
+    title: '第一句裡的風',
+    text: '風「替」她翻了一頁書，讀起來好像窗外也坐著一個人。你們有沒有試過把這一句讀出聲來？',
+    reply: '讀到「她伸手去按」的時候，我不自覺把手擱在了書上。這一句的節奏真好。',
+  },
+  {
+    chapter: 2,
+    title: '花瓣上的白紋，是線索嗎？',
+    text: '園裡明明有七八株桃樹，她卻找不到一朵有白紋的。回頭翻了第一回，才注意到風把書頁翻過去的時候，她並沒有看清花是從哪裡來的。',
+    reply: '還有那一點墨香。滿地花瓣都濕了，夾在書裡的卻是乾的，我也想知道它在書裡待了多久。',
+  },
+  {
+    chapter: 2,
+    title: '母親的花譜，還是一本日記？',
+    text: '「少記了一天，來年就再也尋不著了。」我原來以為她母親記的是花期。讀到這裡，忽然很想看看這本書裡沒開花的日子是怎麼寫的。',
+    reply: '我外婆的舊曆上也有這樣的筆記，某天燕子回來，某天誰來吃過飯。如今翻起來，最喜歡的正是這些小事。',
+  },
+  {
+    chapter: 2,
+    title: '隔著一池新水的那聲招呼',
+    text: '竹篙只往岸邊點了一下，船頭就轉過來了。這一段先聽見聲音，才看見蘆葦後面那張曬紅的臉，像坐在岸邊看船靠過來。',
+    reply: '我喜歡他只看見封皮就認出書的細節。母親當年一定常到水邊來。',
+  },
+].map(({ chapter, title, text, reply }, index) => {
+  const subject = redChamberChapterId(chapter);
+  const id = (offset: number) => classicFixtureId(subject, 100 + index * 10 + offset);
+  const opening = withBookReviewAuthor(
+    communityThread('discussion', false, { id: subject, label: classicSummary(subject).label.value }),
+    index + 1,
+  );
+  const createdAt = new Date(Date.UTC(2026, 10, 14 - index, 8)).toISOString();
+  const thread: ReturnType<typeof communityThread> = {
+    ...opening,
+    id: id(0),
+    title,
+    createdAt,
+    licence: 'CC0-1.0',
+    viewerReaction: null,
+    ...(opening.card?.state === 'current'
+      ? {
+          card: { ...opening.card, presentation: { state: 'current' as const, language: 'zh-Hant', spoiler: false } },
+        }
+      : {}),
+    firstPost: {
+      ...opening.firstPost,
+      id: id(1),
+      threadId: id(0),
+      revisionId: id(2),
+      createdAt,
+      licence: 'CC0-1.0',
+      body: fromPlainText(text, 'blocks'),
+    },
+  };
+  const author = opening.authorId === atlasShowcaseReviewer.id ? harbourShowcaseReviewer : atlasShowcaseReviewer;
+  return {
+    thread,
+    reply: {
+      ...thread.firstPost,
+      id: id(3),
+      revisionId: id(4),
+      route: 2,
+      authorId: author.id,
+      createdAt: new Date(Date.UTC(2026, 10, 14 - index, 10)).toISOString(),
+      parentId: null,
+      subjectIds: [],
+      voteCitation: null,
+      body: fromPlainText(reply, 'blocks'),
+      reactions: { upvote: index + 1 },
+      viewerReaction: null,
+    },
+  };
+});
+
+function conversationFor(id?: string) {
+  const topic = selectedVisit.chapterDiscussions.find(({ thread }) => thread.id === id);
+  if (topic) return topic;
   if (id === featuredReview.id) return { thread: featuredReview, replies: selectedVisit.replies };
   const thread = selectedVisit.review?.thread;
   if (thread && id === thread.id) return { thread, replies: selectedVisit.publishedReplies };
@@ -452,14 +530,18 @@ function reviewActivity(replies: typeof featuredReplies) {
 }
 
 function withReplyCount<T extends ReturnType<typeof communityThread>>(thread: T) {
-  const conversation = reviewConversation(thread.id);
+  const conversation = conversationFor(thread.id);
   if (!conversation || thread.card?.state !== 'current') return thread;
   return { ...thread, card: { ...thread.card, comments: reviewActivity(conversation.replies) } };
 }
 
 function currentOpenings(): ReturnType<typeof communityThread>[] {
   const published = selectedVisit.review?.thread;
-  return published ? [published, ...openingThreads] : openingThreads;
+  return [
+    ...(published ? [published] : []),
+    ...openingThreads,
+    ...selectedVisit.chapterDiscussions.map(({ thread }) => thread),
+  ];
 }
 
 function communityThreads() {
@@ -547,6 +629,7 @@ function classicCommunityThreads(subject: { id: string; label: string }, filter:
     const kind = 'question' in thread && thread.question ? 'question' : thread.kind;
     if (filter !== 'all' && filter !== kind) return [];
     const context = communityThreadPage(thread.kind, subject, [], null, PAGE_GLOBAL_CONTEXT).context;
+    const latest = conversationFor(thread.id)?.replies.at(-1);
     return [
       {
         kind,
@@ -562,7 +645,9 @@ function classicCommunityThreads(subject: { id: string; label: string }, filter:
                       replyStatus: 'answered',
                       latestReply: { postId: poetryReply.id, at: poetryActivity.lastActivityAt },
                     }
-                  : { replyStatus: 'no-replies' },
+                  : latest
+                    ? { replyStatus: 'unaccepted', latestReply: { postId: latest.id, at: latest.createdAt } }
+                    : { replyStatus: 'no-replies' },
             }
           : {}),
       },
@@ -594,8 +679,13 @@ function classicCommunityVisit(id: string, request: Request) {
   };
 }
 
-function reviewFavoriteKey(threadId: string) {
-  return `${storyAccountId()}:${threadId}`;
+function favoriteKey(family: string | null, id: string | null) {
+  if (!id) return;
+  if (
+    (family === 'thread' && currentOpenings().some((row) => row.id === id)) ||
+    (family === 'subject' && isClassicBookSubject(id) && classicSummary(id).type === 'schema:Chapter')
+  )
+    return `${storyAccountId()}:${family}:${id}`;
 }
 
 function threadPage(
@@ -609,7 +699,7 @@ function threadPage(
   sort?: SubjectThreadSort,
   locale = 'en',
 ) {
-  const summary = classicSummary(id);
+  const summary = classicSummary(id, locale);
   const subject = { id, label: summary.label.value };
   const rows =
     place === PAGE_GLOBAL_CONTEXT
@@ -633,8 +723,7 @@ function threadPage(
       rows.slice(offset, offset + limit).map((row) => withShowcaseReviewReport(withReplyCount(row), member)),
       offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
       place,
-      kind === 'review' &&
-        (summary.type === 'schema:Book' || summary.type === 'schema:Chapter') &&
+      (summary.type === 'schema:Chapter' || (kind === 'review' && summary.type === 'schema:Book')) &&
         (place === PAGE_GLOBAL_CONTEXT || (id === chamber.id && place === chamberRealm.id))
         ? communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in')
         : undefined,
@@ -767,6 +856,7 @@ function classicBookVisit(writing = false) {
   return {
     libraryEntries: freshLibraryEntries(),
     replies: [...featuredReplies],
+    chapterDiscussions: chapterTopics.map(({ thread, reply }): ChapterDiscussion => ({ thread, replies: [reply] })),
     publishedReplies: [] as typeof featuredReplies,
     sent: new Map<string, (typeof featuredReplies)[number]>(),
     follows: new Set<string>(),
@@ -892,6 +982,57 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
 
+const startChapterDiscussion: NonNullable<FakeRoute['story']> = async ({ request }) => {
+  const visit = selectedVisit;
+  if (!visit.review || !request.headers.has('authorization')) return;
+  const input = (await request.json()) as StartThreadInput;
+  if (
+    input.kind ||
+    input.placeId !== PAGE_GLOBAL_CONTEXT ||
+    input.visibility === 'draft' ||
+    input.question ||
+    input.poll
+  )
+    return;
+  const subject = input.subjectId ?? input.subjectIds?.[0];
+  if (!isClassicBookSubject(subject) || input.subjectIds?.some((id) => id !== subject)) return;
+  const summary = classicSummary(subject, language(request));
+  if (summary.type !== 'schema:Chapter') return;
+  const key = request.headers.get('idempotency-key');
+  if (!key) return { status: 400, code: 'invalid_request' };
+  const authorId = storyAccountId();
+  const intent = `${authorId}:${subject}:${key}`;
+  const prior = visit.chapterDiscussions.find((row) => row.intent === intent);
+  if (prior) return { status: 200, thread: prior.thread };
+  const base = communityThread('discussion', false, { id: subject, label: summary.label.value });
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  const licence = input.licence ?? 'LicenseRef-rezics-terms';
+  const thread = {
+    ...base,
+    id,
+    authorId,
+    createdAt,
+    licence,
+    title: input.title,
+    reactions: {},
+    viewerReaction: null,
+    firstPost: {
+      ...base.firstPost,
+      id: crypto.randomUUID(),
+      revisionId: crypto.randomUUID(),
+      threadId: id,
+      authorId,
+      createdAt,
+      licence,
+      body: input.body,
+      mediaIds: input.mediaIds ?? [],
+    },
+  };
+  visit.chapterDiscussions.unshift({ thread, intent, replies: [] });
+  return { status: 201, thread };
+};
+
 export const routes: FakeRoute[] = [
   {
     method: 'POST',
@@ -904,12 +1045,13 @@ export const routes: FakeRoute[] = [
         request,
         (params, kind) => communityWindow(params, id, kind, 20, classicCommunityThreads(subject, kind)),
         (thread) =>
-          reviewConversation(thread.id)?.replies ?? (thread.id === poetryQuestion.id ? [revisedPoetryReply] : []),
+          conversationFor(thread.id)?.replies ?? (thread.id === poetryQuestion.id ? [revisedPoetryReply] : []),
       );
     },
   },
   ownReviewRoute((id) => (isClassicBookSubject(id) ? currentOpenings() : undefined)),
   { method: 'GET', path: '/v1/subjects:suggest', story: ({ request }) => selectedVisit.review?.suggest(request) },
+  { method: 'POST', path: '/v1/threads', story: startChapterDiscussion },
   { method: 'POST', path: '/v1/threads', story: ({ request }) => selectedVisit.review?.create(request) },
   {
     method: 'POST',
@@ -1109,10 +1251,10 @@ export const routes: FakeRoute[] = [
     path: '/v1/contentFavorites/states',
     story: ({ request }) => {
       const query = new URL(request.url).searchParams;
-      const threadId = query.get('family') === 'thread' ? query.get('id') : null;
-      if (!threadId || !currentOpenings().some((row) => row.id === threadId)) return;
+      const key = favoriteKey(query.get('family'), query.get('id'));
+      if (!key) return;
       if (!request.headers.has('authorization')) return { status: 401 };
-      const selected = selectedVisit.favorites.get(reviewFavoriteKey(threadId)) ?? null;
+      const selected = selectedVisit.favorites.get(key) ?? null;
       return {
         status: 200,
         available: true,
@@ -1126,11 +1268,10 @@ export const routes: FakeRoute[] = [
     path: '/v1/contentFavorites/target',
     story: async ({ request }) => {
       const { target } = (await request.json()) as { target: { family: string; id: string } };
-      const threadId = target.family === 'thread' ? target.id : null;
-      const audience = 'private' as const;
-      if (!threadId || !currentOpenings().some((row) => row.id === threadId)) return;
+      const key = favoriteKey(target.family, target.id);
+      if (!key) return;
       if (!request.headers.has('authorization')) return { status: 401 };
-      const key = reviewFavoriteKey(threadId);
+      const audience = 'private' as const;
       const copy = selectedVisit.favorites.get(key) ?? { id: crypto.randomUUID(), audience };
       selectedVisit.favorites.set(key, copy);
       return { status: 200, id: copy.id };
@@ -1164,8 +1305,11 @@ export const routes: FakeRoute[] = [
   })),
   {
     method: 'GET',
-    path: `/v1/threads/${poetryQuestion.id}/reply-lock`,
-    story: () => ({ status: 200, __responseBody: { version: null, reason: null, canManage: false } }),
+    path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
+    story: ({ match }) => {
+      if (match?.[1] !== poetryQuestion.id && conversationFor(match?.[1])?.thread.kind !== 'discussion') return;
+      return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
+    },
   },
   {
     method: 'GET',
@@ -1177,7 +1321,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
     story: ({ match }) => {
       if (match?.[1] === poetryQuestion.id && match[2] === poetryReply.id) return { status: 200, cursor: null };
-      const conversation = reviewConversation(match?.[1]);
+      const conversation = conversationFor(match?.[1]);
       if (!conversation) return;
       if (match?.[2] === conversation.thread.firstPost.id) return { status: 200, cursor: null };
       const index = conversation.replies.findIndex((post) => post.id === match?.[2]);
@@ -1190,7 +1334,7 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: /^\/v1\/threads\/([^/]+)\/posts$/,
     story: async ({ request, match }) => {
-      const conversation = reviewConversation(match?.[1]);
+      const conversation = conversationFor(match?.[1]);
       if (!conversation) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'authentication_required' };
       const { replies, thread } = conversation;
@@ -1229,12 +1373,15 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const thread = communityThreads().find((row) => row.id === match?.[1]);
       if (!thread) return;
-      const conversation = reviewConversation(thread.id);
+      const conversation = conversationFor(thread.id);
       const poetry = thread.id === poetryQuestion.id;
       const replies = conversation?.replies ?? (poetry ? [revisedPoetryReply] : []);
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost, ...replies], next: null };
-      if (!match?.[2]) return { status: 200, thread };
-      const page = workThreadReadingPage(thread, classicSummary(thread.subjectIds[0]!, language(request)));
+      if (!match?.[2]) return { status: 200, thread: withReplyCount(thread) };
+      const page = workThreadReadingPage(
+        withReplyCount(thread),
+        classicSummary(thread.subjectIds[0]!, language(request)),
+      );
       page.conversationActivity = conversation
         ? reviewActivity(conversation.replies)
         : poetry
@@ -1257,6 +1404,15 @@ export const routes: FakeRoute[] = [
         page.query = { cursor, limit: replyPageSize };
         const end = start + replyPageSize;
         page.replies = { items: replies.slice(start, end), next: end < replies.length ? String(end) : null };
+        if (thread.kind === 'discussion') {
+          for (const reply of page.replies.items) {
+            if (
+              reply.availability === 'available' &&
+              !page.authors.items.some((author) => author.id === reply.authorId)
+            )
+              page.authors.items.push(...bookReviewReaderAuthor(reply.authorId));
+          }
+        }
         if (thread.id === featuredReview.id) {
           page.authors.items.push(
             ...bookReviewReaderAuthor(atlasShowcaseReviewer.id),
@@ -1270,6 +1426,8 @@ export const routes: FakeRoute[] = [
           references: [],
           reply: { state: request.headers.has('authorization') ? 'available' : 'sign_in_required' },
         };
+        if (thread.kind === 'discussion')
+          prepareDiscussionControls(page, request.headers.has('authorization') ? storyAccountId() : undefined);
       }
       if (request.headers.has('authorization')) {
         const review = selectedVisit.review;

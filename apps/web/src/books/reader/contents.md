@@ -171,6 +171,11 @@ when switching between entries in the same edition. **Read online** on the recor
 Include its title when it differs from the record and its language when known. An entry without a linked
 text can still have reviews and quotes. Previous and next entries open other records.
 
+The live Chapter overview shows [favorite and collection actions](../../features/pages/chapter-subject-actions.tsx)
+alongside the reading and navigation links. Save the Chapter Subject, independent of its edition,
+text language and the reader’s passage bookmarks. Show the Chapter’s own discussion on the overview
+and link its heading to the full discussion.
+
 **Back to chapter record** returns to `#chapter-record` on the same Subject overview. Retain the selected
 placement even on a direct visit with no incoming address. Preserve a search origin for that placement.
 Focus the chapter region before Collections and ratings. Returning to Contents focuses the exact row or

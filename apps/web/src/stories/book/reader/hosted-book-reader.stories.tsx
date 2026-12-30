@@ -721,7 +721,9 @@ export const ChapterReadingTools: Story = {
     await expect(tools.parentElement).not.toHaveAttribute('open');
     await expect(canvasElement.querySelectorAll('[data-open-outline]')).toHaveLength(1);
     await expect(canvasElement.querySelector('[data-slot="chapter-title"]')).toHaveTextContent('Dawn / 黎明');
-    await expect(canvasElement.querySelector('[data-slot="chapter-title"] :is(a,button,summary)')).toBeNull();
+    await expect(
+      canvasElement.querySelector('[data-slot="chapter-title"] :is([data-open-outline],summary)'),
+    ).toBeNull();
     await openReaderPanel(canvasElement, 'chapter-tools');
     const find = canvas.getByRole('button', { name: m.reader_find_open() });
     await expect(find).toBeVisible();

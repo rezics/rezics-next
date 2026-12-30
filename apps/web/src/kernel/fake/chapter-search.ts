@@ -1,10 +1,15 @@
 import type { ChapterQuery, ChapterFacetQuery, ChapterSearchPage } from '@rezics/client/chapter-discovery';
-import { bodySearch, hostedBookHref } from '../../books/reader/address';
 import { printedChapterPosition } from '../../books/reader/chapter-number';
 import { spoilerLevel } from '../../features/pages/shared';
 import type { FakeRoute } from '../fake-modules';
-import { classicBook, classicChapterRows, classicSummary, longSerial } from '../fixtures/classic-books';
-import { savedStoryChapter } from './book-catalogue-stress';
+import {
+  classicBook,
+  classicChapterRows,
+  classicSummary,
+  longSerial,
+  redChamberHostedPosition,
+} from '../fixtures/classic-books';
+import { chamberChapterHref, chamberEdition } from './book-catalogue-stress';
 
 const chamber = classicBook('dream-of-the-red-chamber');
 type Match = ChapterSearchPage['items'][number];
@@ -17,30 +22,17 @@ function slice<T>(items: T[], cursor?: string, limit = 8) {
   };
 }
 
-async function records(id: string, query: ChapterQuery, request: Request) {
+function records(id: string, query: ChapterQuery) {
   const { scope, characters, filter, spoilerThreshold, placementKinds } = query;
   const locale = query.languages[0]!;
-  let hostedHref: string | undefined;
-  if (scope.kind === 'hosted') {
-    // Only the first chapter has a confirmed binding in this fixture.
-    if (id !== chamber.id) return [];
-    const reading = await savedStoryChapter(id, 1, request);
-    if (
-      !reading ||
-      reading.publication.catalogueId !== scope.catalogueId ||
-      reading.publication.revisionId !== scope.revisionId ||
-      reading.publication.sourceRevisionId !== scope.sourceRevisionId
-    )
-      return [];
-    const { metadata } = reading;
-    hostedHref = hostedBookHref(scope.catalogueId, 'en', {
-      view: 'chapter',
-      release: scope.revisionId,
-      occurrence: metadata.occurrenceId,
-      ...bodySearch(metadata.target),
-      ...(metadata.bodyLanguage ? { bodyLanguage: metadata.bodyLanguage } : {}),
-    });
-  }
+  if (
+    scope.kind === 'hosted' &&
+    (id !== chamber.id ||
+      scope.catalogueId !== chamberEdition.catalogueId ||
+      scope.revisionId !== chamberEdition.revisionId ||
+      scope.sourceRevisionId !== chamberEdition.sourceRevisionId)
+  )
+    return [];
   let rows = classicChapterRows(id, scope.kind === 'volumes');
   const through = 'through' in query ? query.through : undefined;
   if (through) {
@@ -57,7 +49,7 @@ async function records(id: string, query: ChapterQuery, request: Request) {
   }
   const matches: Match[] = [];
   for (const { holder, row, position, volume, chapter } of rows) {
-    if (hostedHref && position !== 1) continue;
+    if (scope.kind === 'hosted' && redChamberHostedPosition(chapter.id) !== position) continue;
     if (spoilerLevel(row) > spoilerThreshold) continue;
     const kind = row.qualifiers.find((part) => part.property.id === 'rezics:chapterKind')?.value;
     const placementKind = kind?.type === 'value' && typeof kind.content === 'string' ? kind.content : undefined;
@@ -99,7 +91,6 @@ async function records(id: string, query: ChapterQuery, request: Request) {
     matches.push({
       chapter: { id: chapter.id, label },
       placement: { holder, ...(printed && { position: printed }), statement: row.id },
-      ...(hostedHref ? { hostedHref } : {}),
       ...(volume
         ? {
             volume: {
@@ -154,7 +145,7 @@ export const routes: FakeRoute[] = [
         const step = cursors.indexOf(query.cursor);
         if (step >= 0 && step < cursors.length - 1) return { status: 202, preparing: true, next: cursors[step + 1]! };
       }
-      const rows = await records(id, query, request);
+      const rows = records(id, query);
       if (!rows) return { status: 404, code: 'not_found' };
       const value = (id: string) => ({ id, label: classicSummary(id, query.languages[0]).label });
       if ('facets' in query)
@@ -188,7 +179,15 @@ export const routes: FakeRoute[] = [
       ]);
       return {
         status: 200,
-        items,
+        items:
+          query.scope.kind === 'hosted'
+            ? await Promise.all(
+                items.map(async (item) => ({
+                  ...item,
+                  hostedHref: await chamberChapterHref(item.chapter.id, query.languages[0]!),
+                })),
+              )
+            : items,
         next,
         labels: query.through ? [] : [...new Set(keys)].map(value),
         basis: 'recordedFacts',
