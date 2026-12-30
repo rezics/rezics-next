@@ -349,7 +349,9 @@ export async function startAuthStack(
     REZICS_TEST_RUNTIME: '1',
     REZICS_AUTH_PREPARED_MESSAGES: options.preparedMessages ? '1' : undefined,
     REZICS_TEST_PERSISTENCE_DIAGNOSTICS: '1',
-    AUTH_ORIGIN: stack.authIssuer,
+    // Plain HTTP serves the issuer itself. Only the HTTPS fixture translates the proxy's
+    // loopback requests to the registered origin before the host checks /session.
+    AUTH_ORIGIN: nativeIssuer.protocol === 'http:' ? nativeIssuer.origin : stack.authIssuer,
     // The shared outcome Auth host has no siteActions catalogue. Its page must
     // use the same session response bound when resuming account operations.
     AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',

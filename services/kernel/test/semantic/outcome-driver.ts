@@ -545,6 +545,8 @@ async function startDriver(
         if (context.pool !== bindingPool) throw new Error('Account operation context belongs to another Kernel');
         return { pool: bindingPool, deadline: context.deadline };
       };
+      const readDeletionHandle = bindings.accountOperations.readDeletionHandle;
+      if (!readDeletionHandle) throw new Error('Native account deletion requires the current handle reader');
       release = auth.bind({
         trustedAccess: bindings.trustedAccess,
         access: bindings.workflowPorts,
@@ -553,6 +555,8 @@ async function startDriver(
           approve: (token, input, context) => approvals.approve(token, input, kernelContext(context)),
           resolveForCaller: (token, reference, operation, context) =>
             approvals.resolveForCaller(token, reference, operation, kernelContext(context)),
+          readDeletionHandle: (token, accountId, context) =>
+            readDeletionHandle(token, accountId, kernelContext(context)),
           async admitGroup(token, group, context) {
             const bounded = kernelContext(context);
             const actor = await access.authenticate(token, bounded);

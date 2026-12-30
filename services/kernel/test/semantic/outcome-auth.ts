@@ -226,7 +226,8 @@ async function build(
     const operations = delegating<NonNullable<KernelPorts['accountOperations']>>('account operations');
     // Only the native account fixture opts into this supervisor transport. Its
     // key controls page mounting, never Kernel authority or a browser session.
-    const fixtureKey = process.env.NATIVE_WEB_STACK_HOST === '1' ? process.env.NATIVE_AUTH_FIXTURE_KEY : undefined;
+    const nativeWebHost = process.env.NATIVE_WEB_STACK_HOST === '1';
+    const fixtureKey = nativeWebHost ? process.env.NATIVE_AUTH_FIXTURE_KEY : undefined;
     let nativePageOrigin: string | undefined;
     const authHost = await createAuthHost({
       database: authDatabase,
@@ -239,7 +240,9 @@ async function build(
       trustedAccess: trusted.port,
       access: access.port,
       accountOperations: operations.port,
-      ...(fixtureKey
+      // Install the browser fixture's Siteverify provider on the original executor. Replacing
+      // it when pages mount would strand the operations already bound by the host.
+      ...(nativeWebHost
         ? {
             turnstile: {
               secret: '1x0000000000000000000000000000000AA',
@@ -265,9 +268,7 @@ async function build(
     // host.handler. Internal capabilities and verifier configuration stay exact.
     service = { ...authHost.service };
     if (fixtureKey) {
-      // Keep the original host/workflow executor. The general native stack's
-      // legacy page bridge replaces it with registration-only ports; this
-      // opt-in bridge mounts Vite on the existing host instead.
+      // Only the account fixture exposes its private supervisor and page mounting commands.
       const transport = authHost.handler;
       const pages = new Set([
         '/login',

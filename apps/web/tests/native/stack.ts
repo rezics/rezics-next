@@ -901,7 +901,6 @@ async function startStack(): Promise<
   let analysisCache: { dispose(): void } | undefined;
   let consentServer: { env: Record<string, string>; close(): Promise<void> } | undefined;
   let closeAuth: (() => Promise<void>) | undefined;
-  let closePageWorkflows: (() => Promise<void>) | undefined;
   let commerceWorkClient: Promise<WorkClient> | undefined;
   let catalogueWorkClient: Promise<WorkClient> | undefined;
   let search: OpenSearch | undefined;
@@ -1050,7 +1049,6 @@ async function startStack(): Promise<
       // Auth holds the harness's kernel Access and registration ports. Drain it
       // while those ports and their pool still exist, then release the kernel.
       console.info('Native web stack cleanup: closing Auth fixture');
-      await attempt(() => closePageWorkflows?.());
       await attempt(() => closeAuth?.());
       console.info('Native web stack cleanup: closing kernel fixture');
       await attempt(() => driver?.close());
@@ -1196,7 +1194,6 @@ async function startStack(): Promise<
     const originalServiceHandler = auth.service.handler.bind(auth.service);
     const nativeIssuancePaths = new Set(['/signin', '/signin/key', '/token', '/.well-known/jwks.json']);
     let pageOrigin: string | undefined;
-    let signupHandler: ((request: Request) => Promise<Response>) | undefined;
     const pagePaths = new Set([
       '/login',
       '/signup',
@@ -1235,11 +1232,6 @@ async function startStack(): Promise<
           forwarded.headers.set('x-native-auth-url', serviceRequest.url);
           return fetch(forwarded, { redirect: 'manual' });
         }
-        if (
-          pageOrigin &&
-          ((serviceRequest.method === 'POST' && (url.pathname === '/signup' || url.pathname.startsWith('/signup/passkey/'))) || url.pathname === '/registration-page')
-        )
-          return signupHandler!(serviceRequest);
         if (
           serviceRequest.method === 'POST' &&
           ['/account-operations/approve', '/account-operations/execute'].includes(url.pathname)
@@ -2080,60 +2072,7 @@ async function startStack(): Promise<
         await this.syncKernelRequests();
       },
       async routeAuthPages(origin) {
-        if (origin && !signupHandler) {
-          // Replace the fixture's workflow executor once, on the same database and
-          // native registration ports, adding only public signup's Siteverify port.
-          // Two Auth workflow executors cannot coexist in one process.
-          const { createAccountWorkflows } = await import('../../../../services/auth/src/index.ts');
-          const { registerAuthMaintenance } = await import('../../../../services/auth/src/maintenance.ts');
-          const { createRegistrationPorts } =
-            await import('../../../../services/kernel/test/support/registration-ports.ts');
-          const runtime = driver!.fixtures.runtime;
-          const keys = new Map(
-            runtime.sessionKeys.split(',').map((entry) => {
-              const [id, key] = entry.split(':');
-              return [Number(id), Buffer.from(key!, 'base64url')] as const;
-            }),
-          );
-          const { ports } = createRegistrationPorts({
-            pool: driver!.fixtures.pool,
-            authPool: auth.database,
-            routeKey: Buffer.from(runtime.routeKey, 'base64url'),
-            referenceKeys: { current: Math.max(...keys.keys()), keys },
-          });
-          await auth.host.workflows.close();
-          let maintenance: ReturnType<typeof registerAuthMaintenance> | undefined;
-          const workflows = createAccountWorkflows({
-            database: auth.database,
-            systemDatabaseUrl: auth.database.options.connectionString!,
-            systemDatabasePool: auth.database,
-            stagingKey: randomBytes(32),
-            auth: auth.service,
-            access: ports,
-            executorId: auth.host.config.executorId,
-            handleSignals: false,
-            registerWorkflows: () => {
-              maintenance = registerAuthMaintenance(auth.service);
-            },
-            turnstile: {
-              secret: '1x0000000000000000000000000000000AA',
-              // An explicit test provider boundary, as in Auth's own signup tests.
-              fetch: (async (_url, init) => {
-                const form = new URLSearchParams(String(init?.body));
-                return Response.json({
-                  success: form.get('response') === 'native-test-token',
-                  action: 'signup',
-                  hostname: new URL(auth.issuer).hostname,
-                });
-              }) as typeof fetch,
-            },
-          });
-          closePageWorkflows = () => workflows.close();
-          await workflows.start();
-          await maintenance!.start(auth.host.config.maintenanceSchedule);
-          auth.host.workflows = workflows;
-          signupHandler = workflows.handler;
-        }
+        // The mounted host owns one executor for both registration and later account operations.
         pageOrigin = origin;
         return auth.issuer;
       },
