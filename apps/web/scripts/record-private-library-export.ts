@@ -107,9 +107,14 @@ async function recordExport(): Promise<number> {
       );
     }
     await sql(
-      `INSERT INTO library.hosted_reading(route,account_id,subject_id,catalogue_id,publication_revision_id,
+      `WITH fence AS (
+        INSERT INTO library.hosted_reading_fence(route,account_id,subject_id,revision)
+        VALUES ($1,$2,$3,1) RETURNING route,account_id,subject_id,revision
+      )
+      INSERT INTO library.hosted_reading(route,account_id,subject_id,catalogue_id,publication_revision_id,
       occurrence_id,target_post_id,target_revision_id,target_sha256,document_block_id,document_offset,revision,changed_at,body_language)
-      VALUES($1,$2,$3,$4,$5,$6,'0192f3a0-6c1e-7b2a-9d4e-220000000001',$7,$8,'chapter-text',12,1,$9,'zh-Hans')`,
+      SELECT route,account_id,subject_id,$4,$5,$6,'0192f3a0-6c1e-7b2a-9d4e-220000000001',$7,$8,'chapter-text',12,revision,$9,'zh-Hans'
+      FROM fence`,
       [
         route,
         owner,
