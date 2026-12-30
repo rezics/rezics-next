@@ -143,6 +143,11 @@ export const decisions: Decision[] = [
     terms: [
       'disclosure',
       'inline expansion',
+      'show more',
+      'read more',
+      'excerpt',
+      '折叠',
+      '摺疊',
       'local row',
       'accordion',
       'details',
@@ -159,12 +164,6 @@ export const decisions: Decision[] = [
     example: 'book-works-ratings-and-reviews--advanced-ratings',
     choices: [
       {
-        name: 'NativeDisclosure',
-        use: 'Open each section independently when its closed control owns the full local row.',
-        example: 'layout-inline-disclosure--nested-panel',
-        caller: 'apps/web/src/features/pages/overview.tsx',
-      },
-      {
         name: 'Menu',
         use: 'Open options beside other actions without moving them.',
         example: 'overlays-menu--custom-list',
@@ -175,6 +174,30 @@ export const decisions: Decision[] = [
         use: 'Keep search and navigation available during a longer task. Let the results scroll inside the panel.',
         example: 'overlays-responsive-dialog--draft',
         caller: 'apps/web/src/features/pages/advanced-ratings.tsx',
+      },
+      {
+        name: 'ActionDisclosure',
+        use: 'Open an inline form with a button and keep the draft on close. The action needs its own row.',
+        example: 'layout-inline-disclosure--edit-credit',
+        caller: 'apps/web/src/economy/asset-shop-submissions.tsx',
+      },
+      {
+        name: 'DisclosureSection',
+        use: 'Reveal related content under its own title. Keep a count or current value visible as the hint.',
+        example: 'layout-inline-disclosure--sections',
+        caller: 'apps/web/src/studio/video/workspace.tsx',
+      },
+      {
+        name: 'NativeDisclosure',
+        use: 'Offer a compact supporting detail on its own row. Leave short facts in the reading flow.',
+        example: 'layout-inline-disclosure--sections',
+        caller: 'apps/web/src/features/pages/overview.tsx',
+      },
+      {
+        name: 'NativeTextDisclosure',
+        use: 'Let people select the excerpt and expand the full text with a separate control.',
+        example: 'layout-inline-disclosure--reading-preview',
+        caller: 'apps/web/src/threads/thread-link-editor.tsx',
       },
     ],
   },

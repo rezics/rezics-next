@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AccountSync, syncChanged, useSyncEnabled, type SyncAdapter } from '../../account-sync';
@@ -157,14 +158,13 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
         />
         {enabled && <p className="max-w-prose text-muted-foreground">{copy.scope}</p>}
         {!enabled && snapshot?.available && accountFields.length > 0 && (
-          <details>
-            <summary className="ui-control cursor-pointer py-2">{copy.paused}</summary>
+          <NativeDisclosure label={copy.paused}>
             <ul className="space-y-1">
               {accountFields.map((key) => (
                 <li key={key}>{setting(key, stored).join(' · ')}</li>
               ))}
             </ul>
-          </details>
+          </NativeDisclosure>
         )}
         {canCopy &&
           (review && review.account === snapshot && review.browser === device.display ? (

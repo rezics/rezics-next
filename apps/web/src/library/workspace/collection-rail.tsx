@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { LibraryRailGroup, LibraryRailItem } from '@rezics/ui/library-rail';
@@ -305,9 +306,9 @@ function RailView({
         {rows(entries.slice(0, 8))}
         {rest.length ? (
           <details open={rest.some((entry) => entry.current || entry.id === group?.id) || undefined}>
-            <summary className="ui-control-sm cursor-pointer rounded-md px-2 py-2 text-sm font-medium hover:bg-accent">
+            <NativeDisclosureSummary className="ui-control-sm rounded-md px-2 py-2 text-sm font-medium hover:bg-accent">
               {moreLabel}
-            </summary>
+            </NativeDisclosureSummary>
             {rows(rest)}
           </details>
         ) : null}

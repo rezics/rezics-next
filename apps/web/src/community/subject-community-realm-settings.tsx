@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -137,12 +138,17 @@ function RealmSettingsForm({
   const officialId = editor.officialRealmId ?? '';
   const outsideCount = editor.sourceRealmIds.filter((id) => !realms.some((realm) => realm.id === id)).length;
   return (
-    <details className="mt-4">
-      <summary className="w-fit cursor-pointer text-sm font-medium">{m.subject_realm_settings()}</summary>
+    <DisclosureSection label={m.subject_realm_settings()} className="mt-4">
       {editor.withheld ? (
         <div className="mt-3 space-y-2">
           <p className="text-sm">{m.subject_realm_settings_withheld()}</p>
-          <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => onChange({ ...editor, withheld: false })}>
+          <Button
+            className="ui-control-sm"
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onChange({ ...editor, withheld: false })}
+          >
             {m.subject_realm_settings_use_visible()}
           </Button>
         </div>
@@ -226,6 +232,6 @@ function RealmSettingsForm({
           )}
         </form>
       )}
-    </details>
+    </DisclosureSection>
   );
 }

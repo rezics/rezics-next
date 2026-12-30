@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { DocumentSnapshot } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -306,7 +307,9 @@ export function FirstPageMemos({
                 <>
                   {!!chosen.length && (
                     <details className="border-b border-border" open={!!error}>
-                      <summary className={knowledgeSummary}>{m.notes_export_selection()}</summary>
+                      <NativeDisclosureSummary className={knowledgeSummary}>
+                        {m.notes_export_selection()}
+                      </NativeDisclosureSummary>
                       <ChosenMemos
                         chosen={chosen}
                         locale={locale}

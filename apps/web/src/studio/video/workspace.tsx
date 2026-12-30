@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
 import type { VideoCapabilities, VideoQueue, VideoSubmission } from '@rezics/definitions/video';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -79,10 +80,9 @@ function Workspace({ address }: { address: VideoAddress }) {
         )}
       </header>
       {canModerate && (
-        <details>
-          <summary>{copy.workRestrictions}</summary>
+        <DisclosureSection label={copy.workRestrictions}>
           <WorkPicker choose={({ id }) => go({ subjectId: id, ...(queue ? { queue } : {}) })} />
-        </details>
+        </DisclosureSection>
       )}
       {grants.queues.length > 1 && (
         <nav aria-label={copy.title} className="video-queues">
@@ -341,18 +341,16 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
               {copy.restart}
             </Button>
           )}
-          <details open={record.state === 'ready' && record.actions.includes('review')}>
-            <summary>{copy.rights}</summary>
-            <Rights draft={record} />
-          </details>
-          {record.plan && (
-            <details>
-              <summary>
-                {copy.package} · {elapsed(record.plan.durationMs)}
-              </summary>
-              <Tracks plan={record.plan} />
-            </details>
-          )}
+          <div className="divide-y border-y">
+            <DisclosureSection label={copy.rights} open={record.state === 'ready' && record.actions.includes('review')}>
+              <Rights draft={record} />
+            </DisclosureSection>
+            {record.plan && (
+              <DisclosureSection label={copy.package} hint={<time>{elapsed(record.plan.durationMs)}</time>}>
+                <Tracks plan={record.plan} showDuration={false} />
+              </DisclosureSection>
+            )}
+          </div>
           {record.state === 'ready' && <SaveMaster key={record.revision} record={record} />}
           {!transfer.active && (
             <Management

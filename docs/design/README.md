@@ -183,7 +183,8 @@ in a contextual sidebar, a phone menu and a way back to the source. Recheck acce
 
 Reserve a tab strip for frequent switches between peer views of the same object, audience and task. Expect a large
 majority (roughly 70%) to need the switch. Both percentages are heuristics. Omit a lone tab or a view that simply
-repeats a complete preview. Use filters for one changing list and disclosure for supporting detail.
+repeats a complete preview. Use filters for one changing list. Keep short facts visible and reserve
+[inline expansion](components.md#expanding-in-place) for supporting content that belongs in the reading flow.
 Use real links with `aria-current` for page destinations, even in a strip. Use the
 [tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) with its keyboard behavior only for in-place panels.
 

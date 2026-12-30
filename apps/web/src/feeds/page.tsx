@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { ChapterStatus, useChapterStatus } from './chapter-status';
 import type { ChapterMark } from '../library/continue/chapter-marks';
@@ -483,12 +484,16 @@ function Entry({
       </h2>
       {paths.slice(0, 2)}
       {paths.length > 2 && (
-        <details className="space-y-1">
-          <summary className="cursor-pointer text-sm text-muted-foreground">
-            {m.feeds_sources()} (+{paths.length - 2})
-          </summary>
+        <NativeDisclosure
+          label={
+            <>
+              {m.feeds_sources()} (+{paths.length - 2})
+            </>
+          }
+          className="text-muted-foreground"
+        >
           {paths.slice(2)}
-        </details>
+        </NativeDisclosure>
       )}
       {item.detail &&
         (item.event === 'posts' || item.event === 'replies' || item.event === 'discussions' ? (

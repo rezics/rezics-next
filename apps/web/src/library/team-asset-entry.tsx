@@ -1,3 +1,4 @@
+import { DisclosureSection, NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { AccountPicker } from '../accounts/account-picker';
 import { CatalogueField, CatalogueName, PublicAccountName } from './library-identity-fields';
 import { TeamMemberList, TeamPurchasePicker } from './team-asset-choices';
@@ -5,6 +6,7 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useState, useId, useEffect, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ActionDisclosure } from '@rezics/ui/action-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -32,7 +34,6 @@ const fields = (form: FormData) => ({
 });
 const formStyle = 'grid min-w-0 gap-3 sm:grid-cols-2';
 const full = 'min-w-0 sm:col-span-2';
-const summary = 'cursor-pointer text-sm font-medium';
 const fileLimit = 32 * 1024 ** 2;
 function Field({ name, label, children }: { name: string; label: string; children: ReactNode }) {
   return (
@@ -134,60 +135,52 @@ function PrivateDrafts({ user, ownerId, row }: { user: Props; ownerId: string; r
     (record) => [record.title, record.type],
   );
   return (
-    <details open={expanded} onToggle={(e) => open(e.currentTarget.open)} className="space-y-2">
-      <summary className={summary}>
-        {m.realm_view_catalogue()} · {row.draftCount}
-      </summary>
-      {expanded && data.isSuccess ? (
-        <>
-          <Input
-            type="search"
-            aria-label={m.search_submit()}
-            placeholder={m.nav_search()}
-            value={word}
-            onChange={(e) => filter(e.currentTarget.value)}
-          />
-          <ul className="max-h-96 space-y-1 overflow-y-auto">
-            {data.data
-              .filter((r) =>
-                [r.id, r.title, r.type, r.facts].some((text) => text.toLowerCase().includes(word.trim().toLowerCase())),
-              )
-              .map((r) => (
-                <li key={r.id}>
-                  <details>
-                    <summary className="cursor-pointer">
-                      {r.title} · {r.type}
-                      {(peers.has(r.id) || r.title === m.subject_value_unlabelled()) && (
-                        <bdi className="ms-1 font-mono text-xs text-muted-foreground">
-                          {shortenIdentifier(r.id, peers.get(r.id))}
-                        </bdi>
-                      )}
-                    </summary>
-                    <ResourceIdentifier value={r.id} full />
-                    <pre className="whitespace-pre-wrap text-xs">{r.facts}</pre>
-                  </details>
-                </li>
-              ))}
-          </ul>
-        </>
-      ) : expanded ? (
-        <p>{data.isPending ? m.library_collections_preparing() : m.library_team_error()}</p>
-      ) : null}
-    </details>
-  );
-}
-
-function WorkspaceDisclosure({ label, children }: { label: ReactNode; children: ReactNode }) {
-  const [opened, open] = useState(false);
-  return (
-    <details
-      onToggle={(event) => {
-        if (event.currentTarget.open) open(true);
-      }}
+    <DisclosureSection
+      label={m.realm_view_catalogue()}
+      hint={row.draftCount}
+      open={expanded}
+      onToggle={(e) => open(e.currentTarget.open)}
     >
-      <summary className={summary}>{label}</summary>
-      {opened && children}
-    </details>
+      <div className="space-y-2">
+        {expanded && data.isSuccess ? (
+          <>
+            <Input
+              type="search"
+              aria-label={m.search_submit()}
+              placeholder={m.nav_search()}
+              value={word}
+              onChange={(e) => filter(e.currentTarget.value)}
+            />
+            <ul className="max-h-96 space-y-1 overflow-y-auto">
+              {data.data
+                .filter((r) =>
+                  [r.id, r.title, r.type, r.facts].some((text) =>
+                    text.toLowerCase().includes(word.trim().toLowerCase()),
+                  ),
+                )
+                .map((r) => (
+                  <li key={r.id}>
+                    <details>
+                      <NativeDisclosureSummary>
+                        {r.title} · {r.type}
+                        {(peers.has(r.id) || r.title === m.subject_value_unlabelled()) && (
+                          <bdi className="ms-1 font-mono text-xs text-muted-foreground">
+                            {shortenIdentifier(r.id, peers.get(r.id))}
+                          </bdi>
+                        )}
+                      </NativeDisclosureSummary>
+                      <ResourceIdentifier value={r.id} full />
+                      <pre className="whitespace-pre-wrap text-xs">{r.facts}</pre>
+                    </details>
+                  </li>
+                ))}
+            </ul>
+          </>
+        ) : expanded ? (
+          <p>{data.isPending ? m.library_collections_preparing() : m.library_team_error()}</p>
+        ) : null}
+      </div>
+    </DisclosureSection>
   );
 }
 
@@ -202,9 +195,9 @@ function LinkPurchase({
 }) {
   const [chosen, choose] = useState<string | null>(null);
   return (
-    <WorkspaceDisclosure label={m.library_team_link()}>
+    <ActionDisclosure label={m.library_team_link()}>
       <form
-        className={formStyle + ' mt-3'}
+        className={formStyle}
         onSubmit={(event) => {
           event.preventDefault();
           if (!chosen) return;
@@ -234,7 +227,7 @@ function LinkPurchase({
           {m.library_team_link()}
         </Button>
       </form>
-    </WorkspaceDisclosure>
+    </ActionDisclosure>
   );
 }
 
@@ -421,10 +414,9 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                   : m.managed_member()}
             </div>
             {manager && (
-              <details>
-                <summary className={summary}>{m.library_team_create()}</summary>
+              <ActionDisclosure label={m.library_team_create()}>
                 <form
-                  className={formStyle + ' mt-3'}
+                  className={formStyle}
                   onSubmit={(e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
@@ -462,11 +454,11 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                     {m.library_subject_save()}
                   </Button>
                 </form>
-              </details>
+              </ActionDisclosure>
             )}
             {manager && <LinkPurchase user={props} ownerId={ownerId} send={send} />}
             {manager && page.organization && (
-              <WorkspaceDisclosure label={m.library_team_curator()}>
+              <ActionDisclosure label={m.library_team_curator()}>
                 <form
                   className="mt-3 flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
@@ -495,7 +487,7 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                     </Button>
                   )}
                 </TeamMemberList>
-              </WorkspaceDisclosure>
+              </ActionDisclosure>
             )}
             {!page.items.length && <p>{m.library_team_empty()}</p>}
             {page.items.map((row) => {
@@ -524,8 +516,7 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                   {item.source === 'purchase' && (
                     <p>{row.status === 'settled' ? m.economy_settled() : m.library_team_recheck()}</p>
                   )}
-                  <details>
-                    <summary className={summary}>{m.economy_shop_terms()}</summary>
+                  <NativeDisclosure label={m.economy_shop_terms()}>
                     <ResourceIdentifier value={entryId} full />
                     {item.subjectId && <CatalogueName id={item.subjectId} />}
                     {item.files.map((pin) => {
@@ -595,10 +586,9 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                         </div>
                       );
                     })}
-                  </details>
+                  </NativeDisclosure>
                   {changeable && (
-                    <details>
-                      <summary className={summary}>{m.library_collection_edit()}</summary>
+                    <ActionDisclosure label={m.library_collection_edit()}>
                       <form
                         className={formStyle}
                         onSubmit={(e) => {
@@ -611,10 +601,10 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                           {m.library_subject_save()}
                         </Button>
                       </form>
-                    </details>
+                    </ActionDisclosure>
                   )}
                   {manager && page.organization && (
-                    <WorkspaceDisclosure
+                    <ActionDisclosure
                       label={
                         <>
                           {m.library_team_seats()} · {row.assigned.length}/{row.seatLimit}
@@ -672,11 +662,10 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                       ) : (
                         <p>{m.library_team_project_first()}</p>
                       )}
-                    </WorkspaceDisclosure>
+                    </ActionDisclosure>
                   )}
                   {manager && (
-                    <details>
-                      <summary className={summary}>{m.library_remove()}</summary>
+                    <ActionDisclosure label={m.library_remove()}>
                       <form
                         className="space-x-2"
                         onSubmit={(e) => {
@@ -691,7 +680,7 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                           {m.library_remove()}
                         </Button>
                       </form>
-                    </details>
+                    </ActionDisclosure>
                   )}
                 </article>
               );

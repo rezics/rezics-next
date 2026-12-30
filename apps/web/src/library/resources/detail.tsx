@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -284,11 +285,10 @@ export function Detail({
           {m.library_resource_copy_to_team()}
         </Button>
       )}
-      <details className={muted}>
-        <summary className="cursor-pointer py-2">{m.collection_reading_inspect()}</summary>
+      <NativeDisclosure label={m.collection_reading_inspect()} className={muted}>
         <ResourceIdentifier full value={row.id} label={row.name} />
         {target && <ResourceIdentifier full value={target.id} label={target.name} />}
-      </details>
+      </NativeDisclosure>
     </section>
   );
 }

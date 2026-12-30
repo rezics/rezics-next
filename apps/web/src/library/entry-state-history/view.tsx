@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -277,8 +278,7 @@ export function EntryStateHistory({
       {visibleReceipt ? (
         <div className="space-y-2" role="status">
           <p>{m.library_entry_history_recorded_success()}</p>
-          <details className="text-sm">
-            <summary className="cursor-pointer">{m.library_entry_management_details()}</summary>
+          <NativeDisclosure label={m.library_entry_management_details()}>
             <p>{m.library_entry_history_receipt_revision({ revision: visibleReceipt.entry.revision })}</p>
             <StateEvidence state={visibleReceipt.entry.state} options={stateOptions} />
             {visibleReadback?.kind === 'ready' ? (
@@ -287,7 +287,7 @@ export function EntryStateHistory({
                 <StateEvidence state={visibleReadback.entry.state} options={stateOptions} />
               </div>
             ) : null}
-          </details>
+          </NativeDisclosure>
           {visibleReadback?.kind === 'pending' ? <p>{m.library_entry_history_readback_loading()}</p> : null}
           {visibleReadback?.kind === 'unavailable' ? <p>{m.library_entry_history_readback_unavailable()}</p> : null}
           {visibleReadback?.kind === 'different' ? <p>{m.library_entry_history_readback_different()}</p> : null}
@@ -606,16 +606,20 @@ function HistoryPage({
                       </div>
                     </article>
                   )}
-                  <details className="space-y-2 text-xs text-muted-foreground">
-                    <summary className="w-fit cursor-pointer">{m.library_entry_management_details()}</summary>
-                    <p>
-                      {selected
-                        ? m.library_entry_history_reviewed_revision({ revision: change.revision })
-                        : m.library_entry_history_change_revision({ revision: change.revision })}
-                    </p>
-                    <p>{m.library_entry_history_profile_note()}</p>
-                    <ChangeEvidence change={change} options={stateOptions} />
-                  </details>
+                  <NativeDisclosure
+                    label={m.library_entry_management_details()}
+                    className="text-xs text-muted-foreground"
+                  >
+                    <div className="space-y-2">
+                      <p>
+                        {selected
+                          ? m.library_entry_history_reviewed_revision({ revision: change.revision })
+                          : m.library_entry_history_change_revision({ revision: change.revision })}
+                      </p>
+                      <p>{m.library_entry_history_profile_note()}</p>
+                      <ChangeEvidence change={change} options={stateOptions} />
+                    </div>
+                  </NativeDisclosure>
                 </li>
               );
             })}
@@ -666,22 +670,23 @@ function HistoryPage({
             </div>
           )}
           {expanded && (
-            <details className="space-y-1 text-xs text-muted-foreground">
-              <summary className="w-fit cursor-pointer">{m.library_entry_history_title()}</summary>
-              <p>{m.library_entry_history_intro()}</p>
-              {page.incarnationId && (
-                <p>
-                  {m.library_entry_history_incarnation_id()}{' '}
-                  <ResourceIdentifier
-                    full
-                    value={page.incarnationId}
-                    label={m.library_entry_history_incarnation_id()}
-                  />
-                </p>
-              )}
-              <p>{m.library_entry_history_current_revision({ revision: page.currentRevision })}</p>
-              {coverage === 'complete' && <p>{coverageMessage(coverage)}</p>}
-            </details>
+            <NativeDisclosure label={m.library_entry_history_title()} className="text-xs text-muted-foreground">
+              <div className="space-y-1">
+                <p>{m.library_entry_history_intro()}</p>
+                {page.incarnationId && (
+                  <p>
+                    {m.library_entry_history_incarnation_id()}{' '}
+                    <ResourceIdentifier
+                      full
+                      value={page.incarnationId}
+                      label={m.library_entry_history_incarnation_id()}
+                    />
+                  </p>
+                )}
+                <p>{m.library_entry_history_current_revision({ revision: page.currentRevision })}</p>
+                {coverage === 'complete' && <p>{coverageMessage(coverage)}</p>}
+              </div>
+            </NativeDisclosure>
           )}
         </>
       ) : null}

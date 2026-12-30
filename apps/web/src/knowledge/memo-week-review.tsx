@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -399,7 +400,9 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
               <div hidden={reviewing}>
                 {chosen.length > 0 && (
                   <details ref={selection} className="border-b border-border">
-                    <summary className={knowledgeSummary}>{m.notes_export_selection()}</summary>
+                    <NativeDisclosureSummary className={knowledgeSummary}>
+                      {m.notes_export_selection()}
+                    </NativeDisclosureSummary>
                     <ChosenMemos
                       chosen={chosen}
                       locale={locale}
@@ -430,7 +433,9 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
               </div>
               {reviewing && !inPlan && (
                 <details className="border-b border-border" ref={passages}>
-                  <summary className={knowledgeSummary}>{m.knowledge_clip_choose()}</summary>
+                  <NativeDisclosureSummary className={knowledgeSummary}>
+                    {m.knowledge_clip_choose()}
+                  </NativeDisclosureSummary>
                   {result.sources.map((source, index) => (
                     <WeekSourceButton
                       key={source.id}

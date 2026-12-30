@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import {
   useContext,
@@ -392,14 +393,15 @@ function PublicationDecision({
   const primaryChoice = (action: Action) => (adopted ? action !== 'publish' : action === 'publish');
   const choices = admitted.filter(primaryChoice);
   const other = admitted.filter((action) => !primaryChoice(action));
-  const button = (action: Action) => (
+  const button = (action: Action, closeMenu?: () => void) => (
     <Button
       key={action}
-      className="ui-control"
+      className={closeMenu ? 'ui-menu-row' : 'ui-control'}
       disabled={control.locked}
-      variant={action === 'publish' ? 'default' : action === 'withdraw' ? 'outline' : 'destructive'}
+      variant={action === 'reject' ? 'destructive' : closeMenu ? 'ghost' : action === 'publish' ? 'default' : 'outline'}
       onClick={(event) => {
         onCommand?.(event);
+        closeMenu?.();
         void control.change(action);
       }}
     >
@@ -468,21 +470,25 @@ function PublicationDecision({
               : m.realm_publication_publish_help()}
           </p>
           <ListRowControl data-content-item-slot="actions" className="flex flex-wrap gap-2">
-            {choices.map(button)}
+            {choices.map((action) => button(action))}
+            {other.length > 0 && (
+              <Menu
+                title={m.realm_publication_other()}
+                trigger={
+                  <Button type="button" variant="outline" className="ui-control">
+                    {m.realm_publication_other()}
+                    <ChevronDown aria-hidden className="size-4 shrink-0" />
+                  </Button>
+                }
+                content={(close) => <div className="ui-menu-list">{other.map((action) => button(action, close))}</div>}
+              />
+            )}
             {!fixedWork && (
               <Button className="ui-control" variant="ghost" onClick={back}>
                 {m.realm_publication_back()}
               </Button>
             )}
           </ListRowControl>
-          {other.length > 0 && (
-            <details>
-              <summary className="ui-touch-target w-fit cursor-pointer text-sm text-muted-foreground underline-offset-4 hover:underline">
-                {m.realm_publication_other()}
-              </summary>
-              <div className="flex flex-wrap gap-2">{other.map(button)}</div>
-            </details>
-          )}
         </>
       )}
     </div>

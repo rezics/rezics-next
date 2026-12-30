@@ -71,6 +71,12 @@
     }
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot='native-disclosure-summary']::after {
+      transition: transform 150ms ease;
+    }
+  }
+
   details[open] > [data-slot='native-disclosure-summary']::after {
     transform: translateY(0.2rem) rotate(225deg);
   }

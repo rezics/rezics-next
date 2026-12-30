@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -225,10 +225,9 @@ export function ShopReceipt({
         />
       </div>
       {seller && (
-        <details>
-          <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
+        <NativeDisclosure label={m.economy_shop_terms()}>
           <Terms offer={offer} locale={locale} />
-        </details>
+        </NativeDisclosure>
       )}
       {canDownload && (
         <div className="flex flex-wrap gap-2">

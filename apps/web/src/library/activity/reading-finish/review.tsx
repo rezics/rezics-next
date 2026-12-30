@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { formatJournalDate, formatJournalAssessment } from '@rezics/progress';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -181,8 +182,7 @@ export function ReadingReview({
           </div>
         )}
         {!success && (
-          <details>
-            <summary className="ui-control cursor-pointer">{m.library_journal_review()}</summary>
+          <NativeDisclosure label={m.library_journal_review()}>
             <p>
               {m.library_occurrence_finish_date()} · {formatJournalDate(finishDate)}
             </p>
@@ -192,7 +192,7 @@ export function ReadingReview({
               </p>
             )}
             {reflection && <p className="whitespace-pre-wrap">{reflection}</p>}
-          </details>
+          </NativeDisclosure>
         )}
         {retry && proposal.shelf?.audience && (
           <p>

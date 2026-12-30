@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
@@ -99,7 +100,7 @@ export const CustomList: Story = {
         <div className="ui-menu-list">
           <LibraryItem />
           <details>
-            <summary className="ui-menu-row">Preferences</summary>
+            <NativeDisclosureSummary className="ui-menu-row">Preferences</NativeDisclosureSummary>
             <button type="button" className="ui-menu-row" disabled>
               Synchronize preferences
             </button>

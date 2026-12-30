@@ -1,3 +1,4 @@
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { useEffect, useState } from 'react';
 import { builtins, readTemplate, type ClipTemplate } from '@rezics/web-clipper';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -172,8 +173,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
             {editable ? 'Update' : 'Save template'}
           </Button>
         </div>
-        <details>
-          <summary>Import, export and manage</summary>
+        <DisclosureSection label="Import, export and manage">
           <div className="stack">
             <label className="field">
               Import template JSON
@@ -227,7 +227,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
               )}
             </div>
           </div>
-        </details>
+        </DisclosureSection>
       </fieldset>
       {status && <p role="status">{status}</p>}
     </div>

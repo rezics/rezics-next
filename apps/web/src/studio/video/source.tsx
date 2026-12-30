@@ -11,7 +11,7 @@ import { useStudio, type Command } from './session';
 export type Prepared = { file: File; choices: VideoChoices; plan: VideoPlan };
 type Caption = NonNullable<VideoChoices['captions']>[number] & { file: File };
 
-export function Tracks({ plan }: { plan: VideoPlan }) {
+export function Tracks({ plan, showDuration = true }: { plan: VideoPlan; showDuration?: boolean }) {
   const { copy } = useStudio();
   const names = {
     video: copy.video,
@@ -24,10 +24,12 @@ export function Tracks({ plan }: { plan: VideoPlan }) {
   };
   return (
     <div className="video-group">
-      <p className="video-row">
-        <strong>{copy.duration}</strong>
-        <time>{elapsed(plan.durationMs)}</time>
-      </p>
+      {showDuration && (
+        <p className="video-row">
+          <strong>{copy.duration}</strong>
+          <time>{elapsed(plan.durationMs)}</time>
+        </p>
+      )}
       <ul className="divide-y border-y">
         {plan.tracks.map((track) => (
           <li key={track.id} className="video-row py-2">
@@ -44,11 +46,11 @@ export function Tracks({ plan }: { plan: VideoPlan }) {
         ))}
       </ul>
       {plan.chapters?.length ? (
-        <details>
-          <summary>
-            {copy.chapters} · {plan.chapters.length}
-          </summary>
-          <ol>
+        <section className="video-group">
+          <h3>
+            {copy.chapters} <span className="video-muted font-normal">{plan.chapters.length}</span>
+          </h3>
+          <ol className="max-h-64 space-y-1 overflow-y-auto" aria-label={copy.chapters}>
             {plan.chapters.map((chapter) => (
               <li key={chapter.startMs} className="video-row">
                 <time>{elapsed(chapter.startMs)}</time>
@@ -56,7 +58,7 @@ export function Tracks({ plan }: { plan: VideoPlan }) {
               </li>
             ))}
           </ol>
-        </details>
+        </section>
       ) : null}
     </div>
   );

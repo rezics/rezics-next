@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -814,9 +815,11 @@ function OwnedWatches({
                                   {target.scope.names.length > 2 ? (
                                     <li>
                                       <details>
-                                        <summary className="cursor-pointer py-2 text-muted-foreground">
-                                          {m.disclosure_show_more()}
-                                        </summary>
+                                        <NativeDisclosureSummary
+                                          className="py-2 text-muted-foreground"
+                                          moreLabel={m.disclosure_show_more()}
+                                          lessLabel={m.disclosure_show_less()}
+                                        />
                                         {target.scope.names.slice(2).map((name) => (
                                           <bdi className="block" key={name}>
                                             {name}

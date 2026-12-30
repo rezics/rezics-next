@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -15,7 +16,7 @@ test('the row link gets its name from the heading and leaves every supplied cont
       metadata={<a href="/people/author">A. Author</a>}
       preview={
         <details>
-          <summary>Notes</summary>
+          <NativeDisclosureSummary>Notes</NativeDisclosureSummary>
           <input aria-label="Personal note" />
         </details>
       }
