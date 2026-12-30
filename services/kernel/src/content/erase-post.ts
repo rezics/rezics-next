@@ -88,6 +88,7 @@ type Scope = {
   id: string;
   container_id: string | null;
   collection_pending: boolean;
+  former_uploader: string | null;
   board_id: string | null;
 };
 
@@ -136,6 +137,10 @@ async function prepareAuthorizedPoint(
     return rows[0]?.realm_id ?? null;
   };
   let scope: Scope | undefined;
+  // A retained role grant from reservation cannot erase somebody else's
+  // post or a shared resource adopted since the upload.
+  const blocked = (scope: Scope) =>
+    point.action === 'media:erase' && (scope.collection_pending || scope.former_uploader === actor.accountId);
   const ordinaryAdmission = (
     verified: Extract<Actor, { kind: 'account' }>,
     resource: Readonly<{ route: number; id: string }> = target,
@@ -232,7 +237,7 @@ async function prepareAuthorizedPoint(
         if (
           !scope ||
           (await readRealm(tx, scope)) !== prepared.realm.resource.id ||
-          (point.action === 'media:erase' && scope.collection_pending)
+          blocked(scope)
         )
           throw new GrantDeniedError();
         if ((await prepared.realm.authorize(tx, attempt, prepared.realmProof)) !== 'execute')
@@ -241,7 +246,7 @@ async function prepareAuthorizedPoint(
       }
       const rows = await tx.query<Scope>(readScope.sql, args(readScope));
       scope = rows.rows.length === 1 ? rows.rows[0] : undefined;
-      if (!scope || (point.action === 'media:erase' && scope.collection_pending)) throw new GrantDeniedError();
+      if (!scope || blocked(scope)) throw new GrantDeniedError();
       return 'execute';
     },
   };

@@ -2,8 +2,7 @@ import { t } from 'elysia';
 import type { Static } from 'typebox';
 
 export const chunkBytes = 524_288;
-export const quotaBytes = 8 * 1024 ** 3;
-export const snapshotLimit = 128;
+export const pageSize = 128;
 export const closed = { additionalProperties: false } as const;
 export const id = t.String({ pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' });
 const digest = t.String({ pattern: '^[0-9a-f]{64}$' });
@@ -32,9 +31,11 @@ export const snapshot = t.Object(
 );
 export const inventory = t.Object(
   {
-    snapshots: t.Array(snapshot, { maxItems: snapshotLimit }),
-    usedBytes: t.Integer({ minimum: 0, maximum: quotaBytes }),
-    quotaBytes: t.Literal(quotaBytes),
+    snapshots: t.Array(snapshot, { maxItems: pageSize }),
+    next: t.Union([t.Integer({ minimum: 1, maximum: 2147483647 }), t.Null()]),
+    usedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    reservedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    quotaBytes: t.Union([t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }), t.Null()]),
   },
   closed,
 );

@@ -285,9 +285,12 @@ test('recovering a cleared profile verifies the local game family and surviving 
   const pc = await device(
     storage,
     'local',
-    Object.assign(async () => Response.json({ snapshots: [backup], quotaBytes: 8 * 1024 ** 3, usedBytes: 5 }), {
-      preconnect: fetch.preconnect,
-    }),
+    Object.assign(
+      async () => Response.json({ snapshots: [backup], next: null, quotaBytes: null, reservedBytes: 0, usedBytes: 5 }),
+      {
+        preconnect: fetch.preconnect,
+      },
+    ),
   );
   const game = pc.instances[0]!;
   game.kind = 'local';

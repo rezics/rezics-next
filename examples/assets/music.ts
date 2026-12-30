@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { createHash } from 'node:crypto';
-import { client, UsageError } from './music-client.ts';
+import { client, UsageError } from './media-client.ts';
 import { AboutSearchError, searchSubjectAbout } from '@rezics/client/about-search';
 import { exchange, MusicError } from '@rezics/client/music';
 import { downloadRecording, musicDigest, sendRecording, type MusicCall } from '@rezics/client/music-library';

@@ -42,6 +42,9 @@ function mediaRow(state = 'reserved', erased = false, pending = false, takenDown
     erased,
     collection_pending: pending,
     taken_down: takenDown,
+    storage_purged: false,
+    wiki_adopted: false,
+    wiki_credit_erased: false,
   };
 }
 async function insert<T extends Record<string, unknown>>(row: T, db = admin) {
@@ -191,6 +194,12 @@ test('first and partial storage failures throw, retain durable authority and ret
       http.failAfter(deleted);
       await expect(purgeObject(pool, http.storage, row.media_id)).rejects.toBeInstanceOf(MediaStorageError);
       expect(http.objects.size).toBe(13 - deleted);
+      const retained = async () =>
+        (await admin.query(
+          "SELECT files,physical_bytes FROM content.file_binding WHERE route=$1 AND source='image' AND id=$2",
+          [route, row.media_id],
+        )).rows;
+      expect(await retained()).toEqual([{ files: 0, physical_bytes: String(bytes.length) }]);
       expect(
         (
           await admin.query(
@@ -202,6 +211,7 @@ test('first and partial storage failures throw, retain durable authority and ret
       // A new job instance has no process-local receipt or actor dependency.
       expect(await createErasureJob(pool, http.storage).purgeObject(row.media_id)).toMatchObject({ outcome: 'purged' });
       expect(http.objects.size).toBe(0);
+      expect(await retained()).toEqual([]);
     }
   }
 });
@@ -314,12 +324,15 @@ test('native image publication lock precedes irreversible rejection; committed c
     expect(http.requests.some((request) => request.method === 'PUT')).toBe(false);
     expect(
       (
-        await admin.query('SELECT count(*) FROM core.outbox WHERE partition_no=$1 AND subject=$2', [
+        await admin.query('SELECT type FROM core.outbox WHERE partition_no=$1 AND subject=$2 ORDER BY position', [
           partitionOf(route),
           row.media_id,
         ])
       ).rows,
-    ).toEqual([{ count: '1' }]);
+    ).toEqual([
+      { type: 'com.rezics.content.media.rejected.v1' },
+      { type: 'com.rezics.content.media.purged.v1' },
+    ]);
   } finally {
     resume.resolve();
     await processing.catch(() => {});
@@ -364,6 +377,7 @@ test('native point reads and growth stay bounded with no content sequential scan
     });
     expect(report.samples.map((sample) => sample.scale)).toEqual([256, 1024, 4096]);
     for (const sample of report.samples) {
+      // Warmup confirmed the physical purge. Replay only needs the two native reads.
       expect(sample.cost.rows).toBe(2);
       expect(sample.cost.statements).toBe(2);
       expect(Object.keys(sample.cost.relations!)).toEqual(['core.partition', 'content.media']);

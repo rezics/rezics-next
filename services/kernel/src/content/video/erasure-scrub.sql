@@ -16,10 +16,11 @@ WITH cleared AS (
     ) AS review
 ), revised AS (
   UPDATE content.video_submission s SET reviewed_by=nullif(s.reviewed_by,:account),
+    contributor_principal=nullif(s.contributor_principal,:account),
     reason=CASE WHEN s.reviewed_by=:account OR m.review THEN NULL ELSE s.reason END,
     appeal=CASE WHEN m.appeal THEN NULL ELSE s.appeal END
   FROM mirrors m
-  WHERE s.route=:route::integer AND s.id=:id AND (s.reviewed_by=:account OR m.review OR m.appeal)
+  WHERE s.route=:route::integer AND s.id=:id AND (s.reviewed_by=:account OR s.contributor_principal=:account OR m.review OR m.appeal)
   RETURNING s.id
 )
 SELECT EXISTS (SELECT 1 FROM cleared) OR EXISTS (SELECT 1 FROM revised) AS changed;

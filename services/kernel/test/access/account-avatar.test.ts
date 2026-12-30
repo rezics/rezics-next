@@ -95,7 +95,19 @@ test('Content media admission stays separate from current public actor observati
 test('profile patch sets owned avatar media, handle returns the cover summary, and null clears it', async () => {
   const { id, handle } = await account();
   const avatar = await media(id);
+  const usage = async () =>
+    (
+      await pool.query(
+        `SELECT r.owner_kind,r.owner_id,b.used_bytes,b.physical_bytes,b.files
+         FROM content.file_binding b JOIN content.file_resource r USING(route,category,resource_id)
+         WHERE b.route=$1 AND b.source='image' AND b.id=$2 AND b.category='avatar'`,
+        [routeOf(id), avatar],
+      )
+    ).rows[0];
+  expect(await usage()).toMatchObject({ owner_kind: 'staging', used_bytes: '0', physical_bytes: '356', files: 0 });
   await commands.updateAccount(await context(id), { accountId: id, key: key(), patch: { avatar } });
+  const selected = { owner_kind: 'account', owner_id: id, used_bytes: '256', physical_bytes: '356', files: 1 };
+  expect(await usage()).toEqual(selected);
   const response = await kernel.handle(new Request(`https://kernel.test/v1/accounts?handle=${handle}`));
   expect(response.status).toBe(200);
   expect((await response.json()).accounts[0].avatar).toEqual({
@@ -111,6 +123,7 @@ test('profile patch sets owned avatar media, handle returns the cover summary, a
   expect((await idsResponse.json()).accounts[0]).not.toHaveProperty('avatar');
   await commands.updateAccount(await context(id), { accountId: id, key: key(), patch: { avatar: null } });
   expect((await readPublicAccountByHandle(pool, handle))[0]).toHaveProperty('avatar', null);
+  expect(await usage()).toEqual(selected);
 });
 
 test('invalid, missing, foreign, unavailable and non-avatar media refuse the whole patch', async () => {

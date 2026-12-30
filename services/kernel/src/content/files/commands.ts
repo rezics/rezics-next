@@ -1,0 +1,251 @@
+import { createHash } from 'node:crypto';
+import {
+  DRIVE_CHUNK_BYTES,
+  type DriveAction,
+  type DriveOperation,
+  type DriveRequest,
+  type DriveUpload,
+} from '@rezics/operations/drive';
+import {
+  AppliedCommandResponseError,
+  authoritativeTimeValue,
+  principalCommandIdentity,
+  runCommand,
+  type CommandTransaction,
+} from '../../command/command.ts';
+import { requestDigest } from '../../command/request.ts';
+import { jsonObjectParameter } from '../../database/json.ts';
+import { ProblemError } from '../../http/problem-error.ts';
+import type { AccountActor } from '../../request/access.ts';
+import { newId, partitionOf } from '../../route/route.ts';
+import { shareAccount } from '../access-port.ts';
+import { lockErasureFence } from '../erasure-fence.ts';
+import { hostedMediaAuthorization, requireHostedMedia } from '../video/authority.ts';
+import { query, requireVideoHomes, videoCoverage } from '../video/database.ts';
+import {
+  conflict,
+  denied,
+  invalid,
+  missing,
+  route,
+  type RequestContext,
+  type VideoDependencies,
+} from '../video/model.ts';
+import { ArchiveHash } from './hash.ts';
+import { claimChunk, stageChunk, type HeldChunk } from './objects.ts';
+import { chunkAt, current, type DriveInput, type Read } from './reads.ts';
+import append from './append.sql';
+import begin from './begin.sql';
+import decide from './decide.sql';
+import edit from './edit.sql';
+import finish from './finish.sql';
+import offer from './offer.sql';
+import progress from './progress.sql';
+import policy from './set-policy.sql';
+
+export type Write = Exclude<DriveOperation, Read>;
+type Command = DriveInput<Write>;
+type Prepared = { held: HeldChunk; bytes: Buffer };
+const endUserCategories = new Set(['drive', 'game', 'model', 'package', 'video', 'music', 'save']);
+
+function target(owner: string, { op, input }: Command) {
+  if (
+    'name' in input &&
+    (input.name.trim() !== input.name ||
+      input.name.normalize('NFC') !== input.name ||
+      input.name === '.' ||
+      input.name === '..' ||
+      /[\/\\\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(input.name))
+  )
+    invalid('Invalid file name');
+  if (
+    op === 'share' &&
+    input.expiresAt &&
+    (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(input.expiresAt) ||
+      !Number.isFinite(Date.parse(input.expiresAt)))
+  )
+    invalid();
+  if (op === 'publish' && [input.credit, input.license, input.label].some((s) => !s.trim() || /\p{Cc}/u.test(s)))
+    invalid();
+  if (op === 'policy') {
+    if (input.mode === 'enforce' && !endUserCategories.has(input.category)) invalid('This category is measured only');
+    if (input.mode !== 'observe' && input.limitBytes === null && input.limitFiles === null) invalid();
+    if (input.limitFiles !== null && input.limitFiles > 2147483647) invalid();
+    return input.accountId ?? owner;
+  }
+  if (op === 'begin') return input.replace?.id ?? input.parentId ?? owner;
+  if (op === 'folder') return input.parentId ?? owner;
+  return 'versionId' in input ? input.versionId : input.id;
+}
+
+async function addPart(
+  db: CommandTransaction,
+  owner: string,
+  input: DriveRequest['append'],
+  at: string,
+  prepared: Prepared | undefined,
+) {
+  const { id, index, sha256 } = input;
+  const row =
+    (
+      await query<{ size_bytes: string; next_index: number; sha256: string; hash_state: Buffer | null }>(db)(progress, {
+        owner,
+        id,
+        at,
+      })
+    ).rows[0] ?? missing();
+  if (index < row.next_index) {
+    if ((await chunkAt(db, id, index)).sha256 !== sha256) conflict();
+    return;
+  }
+  const remaining = Number(row.size_bytes) - index * DRIVE_CHUNK_BYTES;
+  if (!prepared || index !== row.next_index || Math.min(remaining, DRIVE_CHUNK_BYTES) !== prepared.bytes.length)
+    conflict();
+  const hash = new ArchiveHash(index, row.hash_state, DRIVE_CHUNK_BYTES);
+  hash.update(prepared.bytes);
+  const last = remaining <= DRIVE_CHUNK_BYTES;
+  if (last && Buffer.from(hash.digest()).toString('hex') !== row.sha256) conflict('File checksum mismatch');
+  await claimChunk(db, owner, prepared.held, 'drive');
+  await query(db)(append, { id, index, object: prepared.held.id, checkpoint: last ? null : hash.checkpoint() });
+}
+
+async function apply(
+  db: CommandTransaction,
+  actor: AccountActor,
+  home: string,
+  { op, input }: Command,
+  at: string,
+  prepared?: Prepared,
+) {
+  const owner = actor.accountId;
+  const principal = actor.requestedBy ?? owner;
+  const accounts = new Set([owner, principal]);
+  if ('recipientId' in input) accounts.add(input.recipientId);
+  if (op === 'policy' && input.accountId) accounts.add(input.accountId);
+  await videoCoverage(db);
+  for (const account of [...accounts].sort()) {
+    await requireVideoHomes(db, account, home);
+    await shareAccount(db, account);
+    if (await lockErasureFence(db, account)) denied();
+  }
+  const data = jsonObjectParameter(op === 'append' ? {} : input);
+  const run = query<{ id: string }>(db);
+  const fresh = newId(route(home));
+  switch (op) {
+    case 'folder':
+    case 'edit':
+    case 'trash':
+    case 'restore':
+      return (await run(edit, { owner, op, data, fresh, at })).rows[0]!.id;
+    case 'begin':
+      return (await run(begin, { owner, principal, data, fresh, file: newId(route(home)), at })).rows[0]!.id;
+    case 'append':
+      await addPart(db, owner, input, at, prepared);
+      return input.id;
+    case 'cancel':
+    case 'removeVersion':
+    case 'complete':
+      return (await run(finish, { owner, op, id: home, at })).rows[0]!.id;
+    case 'share':
+    case 'publish':
+    case 'transfer':
+      return (await run(offer, { owner, principal, op, data, fresh, at })).rows[0]!.id;
+    case 'revoke':
+    case 'decide':
+    case 'review':
+      return (await run(decide, { owner, principal, op, data, at })).rows[0]!.id;
+    case 'policy':
+      await query(db)(policy, {
+        account: input.accountId,
+        category: input.category,
+        mode: input.mode,
+        bytes: input.limitBytes?.toString() ?? null,
+        files: input.limitFiles,
+      });
+      return fresh;
+  }
+}
+
+export async function changeDrive(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  action: `drive:${DriveAction}`,
+  command: Command,
+  context: RequestContext,
+) {
+  const { op, input } = command;
+  const { deadline } = context;
+  const owner = actor.accountId;
+  const home = target(owner, command);
+  const partition = partitionOf(route(home));
+  const kind = 'content.drive.' + (op === 'removeVersion' ? 'remove_version' : op);
+  const publish = (op === 'folder' && input.project) || (op === 'publish' && input.anonymous);
+  if (op === 'publish' && input.anonymous !== (action === 'drive:anonymous')) invalid();
+  let prepared: Prepared | undefined;
+  const authorization = hostedMediaAuthorization(deps, actor, action, partition, deadline, async (time) => {
+    if (publish) await requireHostedMedia(deps, actor, 'drive:publish', deadline, time);
+    if (op === 'append') {
+      const { id, index, sha256, base64 } = input;
+      if (index >= 131072) invalid();
+      const bytes = Buffer.from(base64, 'base64');
+      if (
+        !bytes.length ||
+        bytes.length > DRIVE_CHUNK_BYTES ||
+        bytes.toString('base64') !== base64 ||
+        createHash('sha256').update(bytes).digest('hex') !== sha256
+      )
+        invalid('Invalid chunk');
+      await requireHostedMedia(deps, actor, action, deadline, time);
+      const upload = (await current(deps, actor, deadline, 'owner', 'status', id)) as DriveUpload;
+      if (
+        index > upload.nextIndex ||
+        bytes.length !== Math.min(DRIVE_CHUNK_BYTES, upload.bytes - index * DRIVE_CHUNK_BYTES)
+      )
+        conflict();
+      if (index === upload.nextIndex && !prepared)
+        prepared = { bytes, held: await stageChunk(deps.pool, deps.fileStore, owner, bytes, deadline) };
+    }
+    return true;
+  });
+  const result = await runCommand<{ id: string }>(
+    deps.pool,
+    {
+      ...principalCommandIdentity(actor),
+      partition,
+      deadline,
+      clock: deps.clock,
+      authorization,
+      receipt: { kind, key: context.idempotencyKey ?? invalid(), digest: requestDigest(kind, actor, input) },
+    },
+    async (db, { time }) => {
+      if (op === 'begin' && !deps.fileStore) throw new ProblemError('dependency_unavailable');
+      const id = await apply(db, actor, home, command, authoritativeTimeValue(time), prepared);
+      return { value: { id }, events: [{ type: 'com.rezics.content.drive.changed.v1', subject: id, data: {} }] };
+    },
+  );
+  try {
+    const { id } = result.value;
+    await requireHostedMedia(deps, actor, action, deadline);
+    if (publish) await requireHostedMedia(deps, actor, 'drive:publish', deadline);
+    switch (op) {
+      case 'append':
+        return { nextIndex: input.index + 1 };
+      case 'folder':
+      case 'edit':
+      case 'restore':
+        return await current(deps, actor, deadline, 'owner', 'get', id);
+      case 'share':
+      case 'transfer':
+      case 'publish':
+        return await current(deps, actor, deadline, 'owner', 'link', id);
+      case 'complete':
+        return await current(deps, actor, deadline, 'owner', 'version', id);
+      case 'begin':
+        return await current(deps, actor, deadline, 'owner', 'status', id);
+      default:
+        return { done: true };
+    }
+  } catch (error) {
+    throw new AppliedCommandResponseError(error);
+  }
+}

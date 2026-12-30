@@ -1785,7 +1785,7 @@ export function createLifecycleCommands(config: Boundary & { access: Access }) {
             throw new ProblemError('invalid_request');
           if (
             typeof patch.avatar === 'string' &&
-            !(await tryAccessApplication()?.qualifyAvatar({
+            !(await tryAccessApplication()?.claimAvatar({
               client: tx,
               mediaId: patch.avatar,
               accountId: input.accountId,

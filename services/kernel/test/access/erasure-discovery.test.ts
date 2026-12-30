@@ -196,6 +196,7 @@ async function residue(table: string, role: string, id: string, routing: string)
     if (table !== 'private_file_identity')
       await insert('private_file', {
         ...key,
+        generation: 1,
         profile_id: 'profile',
         kind: 'vn-save',
         size_bytes: 1,
@@ -204,8 +205,14 @@ async function residue(table: string, role: string, id: string, routing: string)
         state: 'complete',
         next_chunk: 1,
       });
-    if (table === 'private_file_chunk')
-      await insert(table, { ...key, chunk_index: 0, sha256: digest, payload: Buffer.from('a') });
+    if (table === 'private_file_chunk') {
+      await db.admin.query(
+        `INSERT INTO content.file_object(id,route,owner_id,sha256,size_bytes,state)
+         VALUES ($1,$2,$3,$4,1,'held')`,
+        [nativeId, route, id, digest],
+      );
+      await insert(table, { ...key, chunk_index: 0, sha256: digest, object_id: nativeId });
+    }
     return;
   }
   const base = { route, transaction_id: newId(route) };
@@ -542,16 +549,18 @@ for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
       ]);
       if (store !== 'private_file_identity')
         await db.admin.query(
-          `INSERT INTO access.private_file(route,account_id,snapshot_id,profile_id,kind,size_bytes,sha256,created_at,state)
-           SELECT $1,n,n,'vn','vn-save',1,$3,now(),'uploading' FROM unnest($2::uuid[]) n`,
+          `INSERT INTO access.private_file(route,account_id,snapshot_id,profile_id,kind,size_bytes,sha256,created_at,state,generation)
+           SELECT $1,n,n,'vn','vn-save',1,$3,now(),'uploading',1 FROM unnest($2::uuid[]) n`,
           [routeOf(id), neighbors, digest],
         );
       if (store === 'private_file_chunk')
-        await db.admin.query("INSERT INTO access.private_file_chunk SELECT $1,n,n,0,$3,'a' FROM unnest($2::uuid[]) n", [
-          routeOf(id),
-          neighbors,
-          digest,
-        ]);
+        await db.admin.query(
+          `WITH objects AS (
+          INSERT INTO content.file_object(id,route,owner_id,sha256,size_bytes,state)
+          SELECT n,$1,n,$3,1,'held' FROM unnest($2::uuid[]) n RETURNING route,id,sha256
+        ) INSERT INTO access.private_file_chunk SELECT route,id,id,0,sha256,id FROM objects`,
+          [routeOf(id), neighbors, digest],
+        );
     }
     if (store === 'resource_initialization') {
       // Populate the same route so a point lookup can be distinguished from a table scan.

@@ -28,7 +28,7 @@ export function createAccessApplication(
   const collectionPolicy = createCollectionPolicyApplication(ports);
   return Object.freeze({
     ports,
-    qualifyAvatar: avatar.qualifyAvatar,
+    claimAvatar: avatar.claimAvatar,
     readAvatarSummaries: avatar.readAvatarSummaries,
     approveRealmClaim: realm.approveRealmClaim,
     recoverIdentitySource: identity.recoverIdentitySource,

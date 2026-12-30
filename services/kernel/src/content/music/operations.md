@@ -22,8 +22,8 @@ protected read. Music responses use `private, no-store`.
 | `create` | `music:upload` | Reserve an immutable submission including its rights declaration, digest and exact catalogue IDs. |
 | `upload` | `music:upload` | Append the next part for that owner and delegating principal. |
 | `submit` | `music:upload` | Check the file against the declared digest, measured audio properties and selected version. Queue it for review. |
-| `review` | `music:review` | Publish or reject one pending file by ID and full SHA-256 digest. Rejecting removes its chunks. |
-| `withdraw` | `music:upload` | Stop delivery and delete all chunks owned by this submission, even if the version was hidden. |
+| `review` | `music:review` | Publish or reject one pending file by ID and full SHA-256 digest. Rejecting queues chunk removal. |
+| `withdraw` | `music:upload` | Stop delivery and queue deletion of all chunks owned by this submission, even if the version was hidden. |
 | `list` | Depends on queue | Use `mine` with upload, `review` with review, or `published` with view. |
 | `resolve` | `music:view` | Look up the latest published submission per recording or exact version. Duplicate file IDs collapse. |
 | `read` | `music:view` or `music:review` | Get one published part. Set `preview: true` for a pending file under independent review. |
@@ -60,9 +60,18 @@ protected read. Music responses use `private, no-store`.
   RIFF chunks or every MPEG frame and hashes the entire stream. Independent review covers decoded
   playback and the accuracy of the supplied credits.
 - Split into consecutive 384 KiB chunks starting at zero, ending with the exact remainder. Send
-  canonical base64. A chunk acknowledgment gives the next index. To resume, list `mine`, match ID
+  canonical base64. Creation spends one `music_upload` unit and each part spends one `music_part` unit.
+  A chunk acknowledgment gives the next index. To resume, list `mine`, match ID
   and digest, and restart at that boundary using the original file. Withdraw a mismatched upload.
-  A single account can retain up to 128 uploading, pending or published files.
+  An upload expires after seven days. The default `music` policy enforces 128 files on the
+  hosting account. Reserve one slot and the declared length on creation, settle it to owned bytes
+  when verification admits the file for review and release it on rejection or withdrawal. Observing
+  or warning preserves the same measurements. A delegated principal receives contribution credit.
+  Referencing an existing file never charges the player or the catalogue editor.
+- The [private object store](../../../docs/content.md#private-file-objects) holds immutable chunks.
+  Verification reads eight at a time, outside metadata transactions, and checks each digest before
+  inspecting the audio. Protected reads recheck visibility after retrieval. Each successful preview
+  or playback part contributes its encoded audio length to admitted download traffic.
 - Page through up to 20 entries. Echo `next` in `cursor` while it exists, even on an empty page.
   The cursor is bound to the caller, queue and partition generation for 15 minutes. Restart the
   queue on an invalid or stale cursor. Resolve at most 20 IDs in total. Match entries by identity.

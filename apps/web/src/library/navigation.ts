@@ -1,4 +1,4 @@
-import { BookOpenText, Download, Flag, FolderPlus, Image, Import, ListChecks, Star } from 'lucide-react';
+import { BookOpenText, Download, HardDrive, Flag, FolderPlus, Image, Import, ListChecks, Star } from 'lucide-react';
 import { productName } from '../shell/product-navigation';
 import { productIcons } from '../shell/product-icons';
 import type { NavigationContribution } from '../shell/navigation';
@@ -60,6 +60,20 @@ export const libraryNavigation: readonly NavigationContribution[] = [
     operation: 'rating.own_votes_page',
     label: ({ locale }) => m.library_my_ratings_nav({}, { locale }),
     icon: Star,
+  },
+  {
+    id: 'library.drive',
+    kind: 'navigation',
+    group: 'personal',
+    order: 14.2,
+    href: '/drive',
+    match: 'exact',
+    signedIn: true,
+    operation: {
+      anyOf: ['drive.read', 'drive.download', 'drive.transfer', 'drive.upload', 'drive.review', 'drive.admin'],
+    },
+    label: ({ locale }) => m.drive_title({}, { locale }),
+    icon: HardDrive,
   },
   {
     id: 'library.own-media',

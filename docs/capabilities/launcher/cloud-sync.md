@@ -55,6 +55,8 @@ people who must keep their local data separate should use separate OS profiles.
 Open **Cloud saves** and choose **Show all backups**. The list also covers interrupted uploads,
 unfinished deletions and games no longer installed. A player with private file access can finish
 deleting a backup without first recreating its profile. Removing a cloud copy leaves local saves intact.
+Account storage separates completed saves from space reserved for transfers. A byte limit appears only
+when enforced. Resume an interrupted upload within seven days of starting it.
 
 Select the correct installation and open **Game profiles** → **Recover a profile from a cloud backup**.
 Choose **Show eligible backups**. A surviving link limits the list to that profile. Otherwise, the list

@@ -2,7 +2,7 @@
 import { rename, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { SubjectRead } from '@rezics/client';
-import { client, UsageError } from './music-client.ts';
+import { client, UsageError } from './media-client.ts';
 import { sceneGroups, sceneVocabulary } from '../../packages/operations/src/scene-vocabulary.ts';
 
 const source = 'https://github.com/rezics/rezics-next/blob/dev/packages/operations/src/scene-vocabulary.ts';

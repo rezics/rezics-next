@@ -15,7 +15,7 @@ WITH input AS NOT MATERIALIZED (
   FOR UPDATE OF m
 ), valid AS MATERIALIZED (
   SELECT m.route, m.media_id, m.claimed_at, m.claimed_item_id FROM locked m CROSS JOIN input i
-  WHERE m.container_id = i.container_id AND m.uploader_id = i.uploader_id
+  WHERE m.container_id = i.container_id
     AND m.purpose = 'post-image' AND m.state = 'available'
     AND (m.claimed_item_id IS NULL OR m.claimed_item_id = i.item_id)
     AND NOT m.erased AND NOT m.collection_pending AND NOT m.taken_down
@@ -25,6 +25,7 @@ WITH input AS NOT MATERIALIZED (
         AND r.post_id = p.post_id AND r.thread_id = p.thread_id
       JOIN content.thread t ON t.route = i.route AND t.thread_id = p.thread_id
       WHERE p.route = i.route AND p.post_id = i.item_id
+        AND (m.uploader_id = i.uploader_id OR (m.claimed_item_id = p.post_id AND p.author_account_id = i.uploader_id))
         AND (
           (i.new_thread AND i.container_id = p.thread_id
             AND i.authorization_resource_id = t.publication_place_id

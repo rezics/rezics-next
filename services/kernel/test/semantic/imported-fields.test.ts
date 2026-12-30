@@ -9,6 +9,7 @@ import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import { fromPlainText } from '@rezics/document';
 import { createAccess } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { eraseAccountUploadItem } from '../../src/content/account-erasure-uploads.ts';
 import { processImage } from '../../src/content/image-job.ts';
 import { processImportedMedia } from '../../src/content/media-import-job.ts';
 import type { MediaStorage } from '../../src/content/media-storage.ts';
@@ -41,6 +42,7 @@ const importerActions = [
   'source_fence:read',
   'media:import_from_url',
   'media:read_reservation',
+  'media:erase',
 ];
 const otherActions = ['subject:batch_write', 'statement:propose', 'subject:read'];
 const bareActions = ['subject:batch_write'];
@@ -470,6 +472,27 @@ test('a cover proposal claims an available cover media object in its own transac
   expect(claim.rows[0]!.content).toBe(mediaId);
   expect(claim.rows[0]!.claimed_at).not.toBeNull();
 
+  const usage = async () =>
+    (
+      await pool.query(
+        `SELECT r.owner_kind,b.resource_id,b.files,b.used_bytes,b.physical_bytes,b.contributor_id
+         FROM content.file_binding b JOIN content.file_resource r USING(route,category,resource_id)
+         WHERE b.route=$1 AND b.source='image' AND b.id=$2 AND b.category='wiki'`,
+        [routeOf(mediaId), mediaId],
+      )
+    ).rows[0];
+  const physical = [...storage.objects.entries()]
+    .filter(([key]) => key.startsWith(`m/${mediaId}/`))
+    .reduce((sum, [, file]) => sum + file.bytes.byteLength, 0);
+  expect(physical).toBeGreaterThan(coverBytes.byteLength);
+  expect(await usage()).toEqual({
+    owner_kind: 'staging',
+    resource_id: mediaId,
+    files: 0,
+    used_bytes: '0',
+    physical_bytes: String(physical),
+    contributor_id: null,
+  });
   const again = await batch([cover('cover-again', 'https://openlibrary.org/works/OL1W.json')]);
   expect(commandAt('cover refresh', again, 0, 200).value.candidate).toBe(candidate);
   const claims = await pool.query<{ count: number }>(
@@ -478,6 +501,25 @@ test('a cover proposal claims an available cover media object in its own transac
   );
   expect(claims.rows[0]!.count).toBe(1);
   await acceptAndAdopt(book.id, 'schema:image', candidate);
+  const adopted = {
+    owner_kind: 'platform',
+    resource_id: book.id,
+    files: 1,
+    used_bytes: String(coverBytes.byteLength),
+    physical_bytes: String(physical),
+    contributor_id: importerId,
+  };
+  expect(await usage()).toEqual(adopted);
+  const removed = await kernel.handle(
+    new Request(`http://kernel.test/v1/media/${mediaId}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${importer}`, 'idempotency-key': JSON.stringify(randomUUID()) },
+    }),
+  );
+  expect(removed.status).toBe(403);
+  expect(await eraseAccountUploadItem({ pool, storage }, importerId, 'media', mediaId)).toBe('retained');
+  expect(await usage()).toEqual({ ...adopted, contributor_id: null });
+  expect(storage.objects.has(`m/${mediaId}/original`)).toBe(true);
   const shown = requireStatus('read', await call('GET', `/v1/subjects/${book.id}`, { token: importer }), 200);
   expect(shown.subject.statements['schema:image'][0].value.content).toBe(mediaId);
 });
