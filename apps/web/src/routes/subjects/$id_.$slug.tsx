@@ -1,3 +1,4 @@
+import { continuingSequence } from '../../media/sequence-navigation';
 import {
   subjectGraphVisitReturn,
   subjectRouteSearchLimit,
@@ -121,7 +122,11 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug')({
-  staticData: { publicCache: false, readingWindowSearch: /^(screenCursor|screenSelection)$/ },
+  staticData: {
+    publicCache: false,
+    continuingReading: continuingSequence,
+    readingWindowSearch: /^(screenCursor|screenSelection)$/,
+  },
   pendingMinMs: 0,
   staleTime: 0,
   gcTime: 0,

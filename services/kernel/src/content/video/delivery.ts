@@ -1,5 +1,6 @@
 import {
   videoPartMediaType,
+  videoPreviewName,
   videoTerritoryMatches,
   videoPartName,
   type VideoOperationRequest,
@@ -16,6 +17,7 @@ import { epoch, getSubmission, query, read } from './database.ts';
 import { destination } from './locator.ts';
 import {
   address,
+  chapterSheet,
   targetPoint,
   rightsCurrent,
   rightsUnexpired,
@@ -210,7 +212,7 @@ export async function authorizeVideoResource(
 ): Promise<VideoOperationResponse['playback-admission']> {
   const previous = destination<Handle>(deps, actor, 'playback', input.handle);
   const intent: PlaybackIntent =
-    previous.kind === 'watch' || previous.kind === 'poster'
+    'selection' in previous
       ? { kind: 'watch', selection: previous.selection }
       : { kind: previous.kind, id: previous.packageId, digest: previous.digest };
   const resource = await admitted(
@@ -223,6 +225,10 @@ export async function authorizeVideoResource(
       if (previous.kind === 'poster') {
         const track = s.plan!.tracks.find((t) => t.kind === 'poster');
         if (!track || name !== videoPartName({ trackId: track.id, kind: 'poster', index: 1 })) missing();
+      }
+      if (previous.kind === 'chapters') {
+        const sheet = chapterSheet(s.plan!);
+        if (!sheet || !s.plan!.chapters?.some(({ startMs }) => videoPreviewName(sheet, startMs) === name)) missing();
       }
       const key = videoKey(s.id, name),
         territories = s.draft.rights.territories;

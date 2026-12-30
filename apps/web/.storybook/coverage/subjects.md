@@ -14,16 +14,22 @@ The segments require network access. The [local poster](../media/video/play/stor
 of the [observatory fixture](../../../../packages/ui/src/stories/gallery-observatory.webp).
 Chapters and the [English](../media/video/play/storybook/t5-1.vtt) and
 [Traditional Chinese](../media/video/play/storybook/t7-1.vtt) caption tracks are illustrative.
-On Video Work, expand the description and choose Show transcript before playing. Check a timestamp
-with playback paused. Play, scroll past the picture and follow a reviews link. Return with the miniplayer.
+On Video Work, expand the description. Check the chapter row without preview images and open
+See all before playing. Switch to Transcript and select a timestamp with playback paused.
+Change theater mode, then fold the description. Play, scroll past the picture and follow a reviews link.
+Return with the miniplayer.
 Check the same route with automatic minimization disabled. For automatic system picture in picture use
 a standalone HTTPS canvas with browser permission. Use Stream Failure to exercise recovery without a provider. The game story checks that expansion keeps the selected frame.
 
 | Decision | Viewer | Story |
 | --- | --- | --- |
 | Give the work two cited viewing destinations. Mark only the studio link official. | contributor | apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx#CitedWatchLinks (interaction) |
+| Open episode 10 directly, browse nearby episodes and expand the list alongside the discussion. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#DirectEpisode |
+| Inspect the last two episodes and return to the season. | member | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Episode |
+| Select episode 22 by keyboard, close the list and return to the matching season row. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#ChooseNearbyEpisode (interaction) |
+| Seek to a chapter, switch to Transcript and select the next episode in the same panel. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#EpisodeWithVideo |
 | Start the trailer. Toggle settings twice, widen the picture and return from browser and device fullscreen. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
-| Expand the description and find Show transcript without starting playback or mounting the reader. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript (interaction) |
+| Expand three lines, browse chapters before Play and return focus after folding the description. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript (interaction) |
 | Read The keeper’s first shift without a playable source. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWithoutDelivery |
 | Move from the first screenshot to the trailer with the keyboard. Select YouTube and expand the same frame. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#GalleryNavigation (interaction) |
 | Open the selected trailer on its own page and go back. Keep the trailer selected and restore focus to its title. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#ReturnToTrailer (interaction) |
@@ -49,6 +55,7 @@ before updating [the metadata](../../src/stories/support/audio-samples.ts).
 | --- | --- | --- |
 | Play the first recording, loop a selection and skip to the second recording. | member | apps/web/src/music/open-music.stories.tsx#Listening |
 | Play an online sample or select a local file for Low Water. | anonymous | apps/web/src/stories/subjects/music/music-showcase.stories.tsx#Recording |
+| Pick the third track and check that only that occurrence of Low Water is current. | anonymous | apps/web/src/stories/subjects/music/music-showcase.stories.tsx#Playlist |
 
 ## Creative assets and software
 

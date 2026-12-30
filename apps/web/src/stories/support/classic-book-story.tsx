@@ -52,7 +52,7 @@ export function ClassicBookStory({
   return (
     <PageStory
       previewNewTabs
-      prepareFixture={read || query === 'open=read' ? prepareClassicReader : prepareClassicBookFixture}
+      prepareFixture={read || chapter || query === 'open=read' ? prepareClassicReader : prepareClassicBookFixture}
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accountId : undefined}
       credentialMode={member ? 'session' : 'anonymous'}

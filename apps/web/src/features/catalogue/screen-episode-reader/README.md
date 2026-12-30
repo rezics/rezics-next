@@ -15,13 +15,21 @@ entries and gaps retain native order and literal positions. Those lists initiall
 expand in place. Native continuation stays available independently. An empty continuation describes this
 page only. An admitted Contents view supplies the full-list link with the same Realm and return address.
 
-[Parent navigation](nearby.tsx) shows up to five nearby episodes from one page in the original parent
-order. [The parent](parent.ts) must be a disclosed, active membership of the current subject, with the
-same statement and target as any admitted route hint. The source cursor stays with that parent and
-Context. The server emits only identifiers, titles, language, published position and spoiler threshold
-for this preview. Qualifiers, covers and evidence remain in the full list. A direct visit can preview a
-parent’s first window when one placement is disclosed and no supplied count contradicts it. This never
-implies an exhaustive list of parents. The preview requires the exact current occurrence in that window.
+[Parent navigation](nearby.tsx) projects one native window into the shared
+[media sequence](../../../media/sequence.tsx). The same entries back the carousel and the list.
+[The parent](parent.ts) must be a disclosed, active membership of the current subject, with the
+same statement and target as any admitted route hint. Each choice carries the parent cursor and
+Context. Use the exact summary cover and disclosure threshold. Evidence remains on the parent.
+A direct visit can preview a parent’s first window when one placement is disclosed and no supplied
+count contradicts it. Only preview neighbours when that exact occurrence is present. The panel
+can still open the first page and follow an issued cursor.
+
+[Sequence navigation](../../../media/sequence-navigation.ts) retains the shell for a primary click
+to one exact destination. Modified clicks use the same native link. On arrival, check the new
+Subject's membership before reusing summaries during the supplemental read. The episode owns
+its discussion and media. The sequence belongs to the parent, reader, locale and release.
+The [watch reader](../../../video/watch-reader.tsx) hosts the list next to the picture or the discussion.
+Chapters use the cut clock. The [playlist picker](../../../music/playlist.tsx) selects a queue occurrence.
 [Screen reading](../../../../../../docs/capabilities/catalogue/screen.md#watch-an-episode-and-choose-another)
 covers the visible choices and the recovery path.
 

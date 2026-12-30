@@ -32,6 +32,10 @@ between continuous scrolling and page turns. The reader keeps your place as the 
 - Open **Contents** in the bottom bar. Expand a volume or search for a chapter title.
   **Locate current chapter** takes the list back to the highlighted chapter without moving your reading position.
 - Drag the slider to move within the chapter. You can hide progress in **Aa**.
+- Select the book title for book details. Select a linked chapter title to save the chapter as a
+  favorite or read its discussion. Saving a chapter leaves your reading position unchanged.
+- Open **Tools** (⋯) and choose **View chapter comments** to go straight to that discussion.
+  When the titles need more space, **Tools** also offers the corresponding details.
 
 ## Switch layouts between books
 

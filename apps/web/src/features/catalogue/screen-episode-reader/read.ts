@@ -39,12 +39,13 @@ export type ScreenEpisodeRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'stale' | 'unavailable' | 'unsupported' }
   | { ok: true; state: 'empty' | 'ready' | 'withheld'; entries: ScreenEpisodeEntry[]; next: string | null };
 
-export type NearbyEpisode = Pick<ScreenEpisodeEntry, 'id' | 'membershipId' | 'language' | 'position'> & {
+export type NearbyEpisode = Pick<ScreenEpisodeEntry, 'id' | 'membershipId' | 'language' | 'position' | 'cover'> & {
   title: string;
   spoilerLevel: number;
 };
 
-export type ScreenProfileReaderLoad = { profile: ScreenRead; episodes?: ScreenEpisodeRead; nearby?: NearbyEpisode[] };
+export type EpisodeWindow = { parentId: string; entries: NearbyEpisode[]; next: string | null; cursor?: string };
+export type ScreenProfileReaderLoad = { profile: ScreenRead; episodes?: ScreenEpisodeRead; nearby?: EpisodeWindow };
 
 type PageCount = LinkPage['count'];
 
@@ -193,7 +194,7 @@ export async function readScreenProfileForReader(
   });
   if (input.expectedType === 'schema:Episode' && profile.ok && profile.public?.subject.type === input.expectedType) {
     const parent = screenParent(profile.public, profile.release, input.locale, input.parentWindow);
-    if (!parent) return { profile };
+    if (!parent || profile.public.subject.id !== input.id) return { profile };
     const context = profile.public.subject.context;
     // One window from the actual parent. Never seek by episode number or follow a chain of cursors.
     const window = await readScreenEpisodePage(
@@ -205,7 +206,7 @@ export async function readScreenProfileForReader(
       input.parentWindow?.cursor,
     );
     if (!window.ok) return { profile };
-    // Keep the parent reader's covers, citations and navigation state out of the playback page.
+    // Both presentations share one summary window. Evidence stays with the parent reader.
     const nearby = window.entries.flatMap((entry): NearbyEpisode[] => {
       if (
         entry.type !== 'schema:Episode' ||
@@ -219,13 +220,18 @@ export async function readScreenProfileForReader(
           id: entry.id,
           membershipId: entry.membershipId,
           title: entry.label ?? '',
+          ...(entry.cover ? { cover: entry.cover } : {}),
           spoilerLevel: spoilerLevel(entry.statement),
           ...(entry.language ? { language: entry.language } : {}),
           ...(entry.position ? { position: entry.position } : {}),
         },
       ];
     });
-    return { profile, nearby };
+    const cursor = input.parentWindow?.cursor;
+    return {
+      profile,
+      nearby: { parentId: parent.id, entries: nearby, next: window.next, ...(cursor ? { cursor } : {}) },
+    };
   }
   if (input.expectedType !== 'schema:TVSeries' && input.expectedType !== 'schema:TVSeason') return { profile };
   if (!profile.ok)

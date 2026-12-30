@@ -203,3 +203,46 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
     </>
   );
 }
+
+/** Save the Subject itself, independent of the placement or text used to reach its overview. */
+export function SubjectSaveButtons({
+  id,
+  source,
+  saveLabel,
+  savedLabel,
+  className,
+  current,
+}: {
+  id: string;
+  source: string;
+  saveLabel: string;
+  savedLabel: string;
+  className: string;
+  current: () => boolean;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const target = { family: 'subject', id } as const;
+  const bookmark = useBookmark(target, current, { source, triggerRef });
+  const collect = useOperationAdmission('collection_member.create', undefined, true) === 'available';
+  return (
+    <>
+      {bookmark.available && (
+        <Button
+          ref={triggerRef}
+          type="button"
+          size="sm"
+          variant="ghost"
+          className={className}
+          aria-pressed={bookmark.saved}
+          aria-disabled={bookmark.disabled}
+          onClick={bookmark.disabled ? undefined : bookmark.toggle}
+        >
+          <BookmarkIcon saved={bookmark.saved} />
+          {bookmark.saved === undefined ? bookmark.label : bookmark.saved ? savedLabel : saveLabel}
+        </Button>
+      )}
+      {bookmark.confirmation}
+      {collect && <AddToCollection target={target} source={source} current={current} />}
+    </>
+  );
+}

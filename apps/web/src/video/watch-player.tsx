@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PictureInPicture2 } from 'lucide-react';
+import { replacingSequencePlayback } from '../media/sequence-navigation';
 import { m } from '../paraglide/messages.js';
 import { moveSurface, type WatchSession } from './watch-surface';
 import { usePictureInPicture, usePicturePreferences } from './pip';
@@ -78,7 +79,7 @@ export default function WatchPlayer({ work, ready, close }: Props) {
   useLayoutEffect(() => {
     if (!slot) {
       if (!work.bound) return;
-      if (!video) {
+      if (!video || replacingSequencePlayback(router, work.href)) {
         close(host);
         return;
       }

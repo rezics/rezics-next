@@ -52,6 +52,12 @@ cannot read a playlist, seek image, subtitle, master or stream. A null summary w
 this window had no authorized choice. Continue with `video.resolve` on the same target if needed.
 A failed read provides no evidence about availability.
 
+A full `watch` resolution can include the selected cut’s chapters before playback. Summaries,
+embeds and bounded clips omit the index. With passive images enabled, `chapterPreview` grants
+up to fifteen minutes of access to images at chapter starts only. Resolve the part name with
+[`videoPreviewName`](../../../../../packages/definitions/src/video.ts). Opening a chapter or a
+transcript still needs a current playback grant.
+
 The transport requires `account:read` for every media admission, including posters, reviewer previews
 and master recovery. Keep the matching video action, any current publication, Subject and Context
 authority in effect throughout the visit. Preview and master locations bind the current submission

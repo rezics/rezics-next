@@ -26,7 +26,8 @@ import {
   VideoReaderContext,
   type ViewProps,
 } from './sources';
-import { usePlayback, useTranscriptSource, WatchSlot } from './session';
+import { usePlayback, WatchSlot } from './session';
+import { WatchNavigation, useWatchNavigation } from './watch-navigation';
 import { SourcePicker } from './source-picker';
 import { videoPoster, type PlaybackFault } from './engine';
 
@@ -108,6 +109,7 @@ function Status({ view, children }: { view: ViewProps; children: ReactNode }) {
     <div className="grid min-w-0 gap-3 [&>button]:justify-self-start">
       {children}
       <VideoCaption caption={view.caption} captionAction={view.captionAction} />
+      {view.description}
     </div>
   );
 }
@@ -288,20 +290,41 @@ function Viewer(props: ViewProps) {
   const pinned = !!(reference.timelineId || sourceId);
   const eligible = choices?.options.filter(choices.meetsRequirements) ?? [];
   const selected = active?.option ?? choices?.selected ?? eligible[0];
-  const subtitles =
-    selected?.mode === 'stream' &&
-    (work ? work.playback.subtitles.length > 0 : selected.source.tracks.some((track) => track.kind === 'subtitle'));
-  useTranscriptSource(
-    watch && revealed && page && !choices?.restricted && !file && subtitles && selected
+  // A second chapter choice can arrive during admission or while the media is still loading.
+  const pendingSeek = useRef<{ key: string; seconds: number } | undefined>(undefined);
+  const video = work?.video;
+  useLayoutEffect(() => {
+    const pending = pendingSeek.current;
+    if (!pending) return;
+    if (pending.key !== selected?.key || fault) pendingSeek.current = undefined;
+    else if (video) {
+      video.currentTime = pending.seconds;
+      pendingSeek.current = undefined;
+    }
+  }, [video, selected?.key, fault]);
+  const stage =
+    watch &&
+    revealed &&
+    page &&
+    !choices?.restricted &&
+    (file ? 'local' : selected?.mode === 'stream' || active?.option.mode === 'youtube' ? selected?.key : undefined);
+  const navigation = useWatchNavigation(
+    stage && props.description
       ? {
-          key: owner + selected.key,
+          key: owner + stage,
+          source: !file && selected?.mode === 'stream' ? selected.source : undefined,
+          images: props.showPoster !== false,
           video: work?.video,
           playback: work?.playback,
           failed: !!fault,
-          prepare() {
-            if (work || starting) return;
+          prepare(seconds) {
+            if (file || selected?.mode !== 'stream') return;
+            if (work || starting) {
+              if (seconds !== undefined) pendingSeek.current = { key: selected.key, seconds };
+              return;
+            }
             attempted.current.clear();
-            void start(selected, undefined, false);
+            void start(selected, undefined, seconds !== undefined, preferences, seconds);
           },
         }
       : undefined,
@@ -394,7 +417,13 @@ function Viewer(props: ViewProps) {
     failure(option, 'access');
   }
 
-  async function start(option: VideoOption, restore?: SelectedTracks, autoplay = true, filters = preferences) {
+  async function start(
+    option: VideoOption,
+    restore?: SelectedTracks,
+    autoplay = true,
+    filters = preferences,
+    seek?: number,
+  ) {
     if (attempted.current.has(option.key) || option.mode === 'link') return;
     attempted.current.add(option.key);
     stop();
@@ -403,7 +432,7 @@ function Viewer(props: ViewProps) {
     const controller = new AbortController();
     request.current = controller;
     const signal = controller.signal;
-    const start = resumePoint(reference, option, cue.current);
+    const start = seek ?? resumePoint(reference, option, cue.current);
     try {
       if (option.mode === 'stream') {
         const { publicationId, revision, timelineId, packageRevisionId, durationMs } = option.source;
@@ -540,6 +569,7 @@ function Viewer(props: ViewProps) {
       <div
         ref={focus}
         data-slot="video-activation"
+        data-watch-stage={stage ? '' : undefined}
         tabIndex={-1}
         className={props.caption && empty && !file ? 'grid min-w-0 gap-4 pt-3 sm:pt-0' : 'grid min-w-0 gap-4'}
       >
@@ -599,6 +629,7 @@ function Viewer(props: ViewProps) {
           <>
             <WatchSlot
               work={work}
+              navigation={navigation?.panel}
               onPosition={(time) => mark(work.option, time)}
               onFault={(reason, tracks) => failure(work.option, reason, tracks)}
             />
@@ -672,6 +703,7 @@ function Viewer(props: ViewProps) {
           )}
         </Suspense>
         {(!active || !('playback' in active)) && renderCaption()}
+        <WatchNavigation value={navigation} description={props.description} locale={locale} />
       </div>
       {canChoose && (
         <ResponsiveDialog

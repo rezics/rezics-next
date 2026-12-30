@@ -24,6 +24,7 @@ type Props = {
   reader: Reader;
   realm?: string | undefined;
   caption?: ReactNode;
+  description?: ReactNode;
   menu?: ReactNode;
 };
 
@@ -125,6 +126,7 @@ function Work(props: Props & { hash: string }) {
           requirements={link.sourceId ? { sourceId: link.sourceId } : undefined}
           title={title}
           caption={caption}
+          description={props.description}
           captionAction={actions}
           locale={locale}
           realm={realm}
@@ -157,6 +159,7 @@ function Work(props: Props & { hash: string }) {
             {m.video_player_follow({}, o)}
           </a>
           <VideoCaption caption={caption} captionAction={actions} />
+          {props.description}
         </div>
       )}
     </div>

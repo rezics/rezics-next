@@ -16,7 +16,7 @@ import { canReadVideoTarget, canVideo, readVideoTarget, requireHostedMedia, show
 import { epoch, query, read, readDirectory, requireServingHomes } from './database.ts';
 import { continuation, destination } from './locator.ts';
 import { missing, type Policy, type Release, type Submission, type VideoDependencies } from './model.ts';
-import { address, targetPoint, rightsCurrent, visibleTracks } from './playback-selection.ts';
+import { address, chapterSheet, targetPoint, rightsCurrent, visibleTracks } from './playback-selection.ts';
 import { canReadVideoPost, readVideoPostAppearances } from './posts.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import { releaseState } from './publication.ts';
@@ -101,8 +101,21 @@ export async function videoAppearances(
   return { items: page.items, nextCursor: page.next };
 }
 
-export function resolveVideo(deps: VideoDependencies, actor: Actor, input: VideoRequest['resolve'], deadline: number) {
-  return resolvePage(deps, actor, input, deadline, 'full');
+export async function resolveVideo(
+  deps: VideoDependencies,
+  actor: Actor,
+  input: VideoRequest['resolve'],
+  deadline: number,
+) {
+  const page = await resolvePage(deps, actor, input, deadline, 'full');
+  if (
+    actor.kind === 'account' &&
+    page.sources.some((s) => s.chapterPreview) &&
+    !(await showVideoPosters(deps, actor, deadline))
+  ) {
+    for (const source of page.sources) delete source.chapterPreview;
+  }
+  return page;
 }
 
 async function resolvePage(
@@ -138,6 +151,7 @@ async function resolvePage(
   // A closed hosted gate must leave independently admitted catalogue sources available.
   if (actor.kind !== 'account' || (mode === 'full' && !(await canVideo(deps, actor, 'video:view', deadline))))
     return { ...empty(false), watch };
+  const index = mode === 'full' && input.use === 'watch' && input.reference.endMs === undefined;
   const scope = targetScope(input, deps.territoryHint);
   const boundary = input.cursor ? destination<Page>(deps, actor, scope, input.cursor) : undefined;
   const location = { subject, context: input.context, realm: input.realmId ?? zero };
@@ -200,17 +214,22 @@ async function resolvePage(
       const poster = mode !== 'duration' && s.plan!.tracks.find((t) => t.kind === 'poster');
       const { cursor: _cursor, spoilerLevel: _spoilerLevel, ...target } = input;
       const selection = { ...target, publicationId: p.id, revision: p.revision };
+      const imageBase = (kind: 'poster' | 'chapters') =>
+        address(deps, actor, {
+          kind,
+          selection,
+          packageId: s.id,
+          workRevision: current.work_revision,
+          workEpoch: generation,
+          epoch: s.epoch,
+        }).baseUrl;
+      const sheet = index && chapterSheet(s.plan!);
       const posterUrl = poster
-        ? address(deps, actor, {
-            kind: 'poster',
-            selection,
-            packageId: s.id,
-            workRevision: current.work_revision,
-            workEpoch: generation,
-            epoch: s.epoch,
-          }).baseUrl + videoPartName({ trackId: poster.id, kind: 'poster', index: 1 })
+        ? imageBase('poster') + videoPartName({ trackId: poster.id, kind: 'poster', index: 1 })
         : undefined;
       sources.push({
+        ...(index && s.plan!.chapters ? { chapters: s.plan!.chapters } : {}),
+        ...(sheet ? { chapterPreview: { ...sheet, baseUrl: imageBase('chapters') } } : {}),
         ...(posterUrl ? { posterUrl } : {}),
         publicationId: p.id,
         revision: p.revision,
@@ -250,7 +269,14 @@ export async function videoSummaries(
     const { sources, nextCursor } = await resolvePage(deps, actor, target, deadline, mode);
     const first = sources[0];
     if (!first) return { summary: null, nextCursor };
-    const { tracks: _tracks, label: _label, featured: _featured, ...summary } = first;
+    const {
+      tracks: _tracks,
+      label: _label,
+      featured: _featured,
+      chapters: _chapters,
+      chapterPreview: _sheet,
+      ...summary
+    } = first;
     return { summary, nextCursor: null };
   };
   // Do not let a rail of eight items occupy eight sets of Access connections.

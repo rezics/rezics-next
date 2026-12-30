@@ -683,6 +683,7 @@ export function ChapterOverview({
   workReturn,
   preferencesPending,
   editor,
+  actions,
 }: {
   subject: Subject;
   title: string;
@@ -690,6 +691,7 @@ export function ChapterOverview({
   origin?: string | undefined;
   workReturn: string | undefined;
   preferencesPending: boolean;
+  actions: ReactNode;
   editor: (
     parent: (ParentChoice & { recordHref: string | undefined }) | undefined,
     allowUnqualified: boolean,
@@ -719,7 +721,7 @@ export function ChapterOverview({
       tabIndex={-1}
       aria-labelledby="subject-heading"
       data-slot="chapter-overview"
-      className="grid w-full min-w-0 scroll-mt-36 gap-3 py-1"
+      className="grid w-full min-w-0 scroll-mt-36 gap-2 [&>nav]:text-sm [&>nav]:text-muted-foreground"
     >
       <ParentContents
         key={JSON.stringify([scope.id, scope.context, scope.realm, scope.locale, origin])}
@@ -742,12 +744,13 @@ export function ChapterOverview({
             back = bookWorkReturn(url.pathname + url.search + chapterRecordFragment, locale) ?? back;
           }
           return (
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               {ready && !readings.size && <p className="text-sm">{m.book_catalogue_unlinked({}, { locale })}</p>}
               {[...readings].map((href) => (
                 <LinkedChapter key={href} href={href} locale={locale} workReturn={back} recordTitle={title} />
               ))}
               {editor(ready && parent ? { ...parent, recordHref: back } : undefined, ready && (!parent || unique))}
+              {actions}
             </div>
           );
         }}

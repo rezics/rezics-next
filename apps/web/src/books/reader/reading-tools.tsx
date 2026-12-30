@@ -37,6 +37,7 @@ type ReadingToolsProps = {
   groupName: string;
   locale: string;
   endingRef: Ref<HTMLDivElement> | undefined;
+  destinations: ReactNode;
   find: ReactNode;
   language: ReactNode;
   progress: ReactNode;
@@ -51,6 +52,7 @@ export function ReadingTools({
   groupName,
   locale,
   endingRef,
+  destinations,
   find,
   language,
   progress,
@@ -103,6 +105,7 @@ export function ReadingTools({
             : Math.max(0, view.offsetTop + view.offsetHeight - panel.clientHeight + 6);
         }}
       >
+        {destinations}
         {find}
         {language}
         {endingRef && <div data-reader-mark="" className="empty:hidden" />}

@@ -28,15 +28,16 @@ a manual popover in the document’s top layer and keeps the page’s place when
 F asks Video.js for platform fullscreen. On return, keep the previous view. Exercise W → F → F → Escape
 in a standalone canvas, since the browser view ends at an iframe boundary.
 
-The chapter name opens the [side panel](watch-panel.tsx). On phones the panel sits below the picture
-in portrait and alongside it in landscape. Open saved screenshots from the capture preview or settings.
-Use settings for capture on touch and for the fullscreen transcript. Keep all three views reachable
-inside the fullscreen container. Compare [YouTube chapters](https://support.google.com/youtube/answer/12825599)
-and [Frametica](https://github.com/rezics/frametica) when reviewing these placements.
+The chapter name and **See all** open the same [watch panel](../watch-navigation.tsx).
+The [layout](../watch-layout.module.css) puts it next to the picture, next to the title in theater
+or below the picture on narrow screens. Keep both views mounted after opening **Show transcript**.
+Changing modes or folding the [description](../description.tsx) preserves the selected tab, query and
+scroll position. Changing sources releases them. See [Watch a cut](../../../../../docs/capabilities/creation/video.md#watch-a-cut).
 
-On a Video work, the [description](../description.tsx) follows the [watch page interaction](../../../../../docs/capabilities/creation/video.md#watch-a-cut).
-An available transcript keeps even a short preview expandable. **Show transcript** can prepare the
-selected stream paused. Collapsing the description keeps the reader open. Switching sources releases it.
+The [player panel](watch-panel.tsx) owns saved screenshots, gallery chapters and fullscreen reading.
+Keep all controls inside fullscreen. Open captures from the preview or settings. Compare
+[YouTube chapters](https://support.google.com/youtube/answer/12825599) and
+[transcript navigation](https://support.google.com/youtube/answer/15930243).
 
 - Only a full cut with an admitted track offers a [transcript](transcript.tsx).
   [Cue reading](transcript-cues.ts) reuses loaded cues or loads a disabled track separately, preserving

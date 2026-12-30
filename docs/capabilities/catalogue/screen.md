@@ -31,9 +31,16 @@ rating link identify whose reviews will open. Choose **Season ratings** for the 
 reviews. **Series ratings** opens the programme, including for a special directly attached to the series.
 
 Open [episode 21](https://storybook.rezics.com/?path=/story/pages-library-anime--episode) in the sample
-season. Choose episode 22 beside it. The highlighted title changes with the page, independently of personal
-progress. **Back to seasons and episodes** returns to the exact list, window and membership. The parent
-list owns further pages, including those beyond a page with no visible entries.
+season. Choose episode 22 in the carousel or choose **See all** to open the list beside discussion.
+On a phone the list comes first. The title, selected episode and discussion change together. The list
+stays open and progress remains independent. Use **First page** if the previous window is unknown.
+**Back to seasons and episodes** returns to the exact list, window and membership.
+
+On [an episode with video](https://storybook.rezics.com/?path=/story/pages-library-anime--episode-with-video),
+**See all** opens the watch panel. Switch between episodes, chapters and the transcript when available.
+Choosing a chapter seeks within the current cut. Opening the list alone starts no playback.
+Close the panel with its close button or Escape. Episodes without a player use the usual site navigation.
+When a wide player needs the space, open site navigation from the header.
 
 A [shared episode link](https://storybook.rezics.com/?path=/story/pages-library-anime--direct-episode)
 can open without a list visit. Show the current position and a route to the parent when the episode has
@@ -76,10 +83,11 @@ does not enumerate unrelated subjects, hydrate members or read historical member
 
 An Episode reads one inverse page on the linked parent, using the admitted source cursor or the first
 window on direct entry. A membership has to match the current episode, parent and selected statement.
-A wrong or withdrawn target cannot select the rating destination. The preview receives only episode IDs,
-membership IDs, titles, language, positions and spoiler thresholds. It shows up to five eligible titles
-and never walks the list to find a missing episode. If the preview is unavailable, the normal parent
-list still offers continuation and recovery.
+A wrong or withdrawn target cannot select the rating destination. The carousel and panel share one
+projection of episode IDs, membership IDs, titles, language, positions, summary covers and spoiler
+thresholds. A page turn replaces that window and retains only recent cursor addresses. A page without
+visible entries can still supply a next cursor. Never walk the list to find a missing occurrence.
+The parent list remains available for evidence and recovery.
 
 TVSeries and TVSeason readers use one active-release work-parts stream, preferring inverse
 `schema:isPartOf` and otherwise the released default; they show only disclosed TVSeason/Episode identities, retain

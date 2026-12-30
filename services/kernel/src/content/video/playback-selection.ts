@@ -5,7 +5,7 @@ import type { Submission, VideoDependencies } from './model.ts';
 
 export type Handle = { packageId: string; workRevision: number; workEpoch: number; epoch: number } & (
   | { kind: 'watch'; selection: VideoRequest['begin'] }
-  | { kind: 'poster'; selection: VideoRequest['begin'] }
+  | { kind: 'poster' | 'chapters'; selection: VideoRequest['begin'] }
   | { kind: 'preview' | 'master'; digest: string; submissionRevision: number }
 );
 
@@ -21,6 +21,12 @@ export function rightsCurrent(s: Pick<Submission, 'draft'>, now: number) {
 export function visibleTracks(s: Pick<Submission, 'plan'>) {
   return s.plan!.tracks.filter((track) => track.kind !== 'master');
 }
+/** Verified preview series have exactly one image per interval, including the trailing fraction. */
+export function chapterSheet(plan: NonNullable<Submission['plan']>) {
+  const track = plan.tracks.find((item) => item.kind === 'preview');
+  if (!track?.intervalMs || !plan.chapters?.length) return;
+  return { trackId: track.id, intervalMs: track.intervalMs, count: Math.ceil(plan.durationMs / track.intervalMs) };
+}
 export function targetPoint(target: VideoTarget) {
   return {
     subjectId: target.reference.subjectId,
@@ -30,7 +36,8 @@ export function targetPoint(target: VideoTarget) {
   };
 }
 export function address(deps: VideoDependencies, actor: AccountActor, handle: Handle) {
-  const until = deps.clock().getTime() + (handle.kind === 'poster' ? 15 : 8 * 60) * 60_000;
+  const until =
+    deps.clock().getTime() + (handle.kind === 'poster' || handle.kind === 'chapters' ? 15 : 8 * 60) * 60_000;
   const baseUrl = '/media/video/play/' + locate(deps, actor, 'playback', handle, until) + '/';
   return { baseUrl, expiresAt: new Date(until).toISOString() };
 }

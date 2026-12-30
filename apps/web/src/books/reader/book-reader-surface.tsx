@@ -35,6 +35,7 @@ import { useReadingLayout } from './reading-layout';
 import { ReadingBookmarks } from './reading-bookmarks';
 import { ReadingContents } from './reading-contents';
 import { ReadingTools } from './reading-tools';
+import { useReadingTitles, type ReadingDestinations } from './reading-titles';
 import { sameBookLanguagePreference } from './languages';
 import { BookLanguageControls } from './language-controls';
 import { pageGeometry, pageStrip } from './page-position';
@@ -87,6 +88,8 @@ export type HostedBookReaderProps = {
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
   /** Returning to an opening can retain the current chapter position just like the Tools action. */
   exit?: ReactNode | ((leave: (href: string) => void) => ReactNode);
+  /** Chapter actions resolve the currently displayed text only when activated. */
+  destinations?: ReadingDestinations;
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationLinks?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
@@ -282,6 +285,7 @@ type ViewProps = Pick<
   | 'contentsReturn'
   | 'exit'
   | 'publicationActions'
+  | 'destinations'
   | 'publicationLinks'
   | 'contentsNote'
   | 'otherPublications'
@@ -321,6 +325,7 @@ function BookReaderView({
   exit: exitAction,
   publicationActions,
   publicationLinks,
+  destinations,
   contentsNote,
   otherPublications,
   interactiveReading,
@@ -474,6 +479,13 @@ function BookReaderView({
     isPageCurrent,
   );
 
+  const titles = useReadingTitles(
+    page?.kind === 'chapter' ? page : null,
+    locale,
+    active && !offline ? destinations : undefined,
+    isPageCurrent,
+    chapterReturn.leave,
+  );
   const labels = {
     contents: m.book_reader_contents({}, options),
     unavailable: m.book_reader_unavailable({}, options),
@@ -815,7 +827,7 @@ function BookReaderView({
         }
         headingId={headingId}
         headingRef={heading}
-        title={<bdi>{title}</bdi>}
+        title={titles?.heading ?? <bdi>{title}</bdi>}
         titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : note}
         titleNoteAction={
           earlierRelease && page?.kind === 'chapter' && renderCurrentChapter ? (
@@ -882,14 +894,7 @@ function BookReaderView({
         readingPosition={
           page?.kind === 'chapter' ? (
             <>
-              <div data-slot="chapter-title" className="min-w-0 flex-1 truncate px-2 text-sm font-medium">
-                {page.publicationTitle !== title && (
-                  <span className="hidden text-muted-foreground sm:inline">
-                    <bdi>{page.publicationTitle}</bdi> ·{' '}
-                  </span>
-                )}
-                <bdi>{title}</bdi>
-              </div>
+              {titles?.bar}
               <ReadingBookmarks
                 key={'bookmarks-' + JSON.stringify(page.address)}
                 groupName={headingId}
@@ -913,6 +918,7 @@ function BookReaderView({
               />
               <BookDisplaySettings {...display} {...layoutOwner} locale={locale} groupName={headingId} />
               <ReadingTools
+                destinations={titles?.menu}
                 key={'tools-' + JSON.stringify(page.address)}
                 groupName={headingId}
                 locale={locale}

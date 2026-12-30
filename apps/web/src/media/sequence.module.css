@@ -1,0 +1,180 @@
+.strip,
+.list {
+  --selected: color-mix(in oklab, var(--destination) 10%, var(--background));
+  --rollover: var(--muted);
+  --active: var(--destination);
+  --dim: var(--muted-foreground);
+  --label: var(--muted);
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.list[data-overlay] {
+  --selected: #ffffff1d;
+  --rollover: #ffffff12;
+  --active: #ff919a;
+  --dim: #ddd;
+  --label: #ffffff17;
+}
+.strip {
+  --item-width: min(50%, clamp(9.75rem, 18%, 12.25rem));
+  --arrow-top: clamp(2.8rem, 5.1vw, 3.6rem);
+}
+.strip:not(:has(.thumbnail)) {
+  --arrow-top: 50%;
+}
+.list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 20%, transparent) transparent;
+}
+.entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  border-radius: 10px;
+  gap: 12px;
+}
+.thumbnail {
+  width: 34%;
+  flex: none;
+  border-radius: 8px;
+}
+.thumbnail:has(> img[hidden]) {
+  display: none;
+}
+.thumbnail > img {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  object-fit: contain;
+  background: black;
+  border-radius: inherit;
+}
+.thumbnail:has(button, a) {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  & :is(button, a) {
+    pointer-events: auto;
+  }
+}
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  min-width: 0;
+  gap: 5px;
+  text-align: start;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.action::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  z-index: 2;
+  cursor: pointer;
+}
+.action:focus-visible {
+  outline: none;
+}
+.action:focus-visible::after {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.marker {
+  max-width: 100%;
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  background: var(--label);
+}
+.title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.list .entry {
+  min-height: 44px;
+  padding: 9px;
+}
+.list .entry:hover {
+  background: var(--rollover);
+}
+.list .entry[data-current] {
+  background: var(--selected);
+}
+.list .marker {
+  order: 1;
+}
+.entry[data-current] .marker,
+.strip .entry[data-current] {
+  color: var(--active);
+}
+.strip .entry {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 7px;
+  height: 100%;
+}
+.strip .thumbnail {
+  width: 100%;
+}
+.strip .entry:hover .thumbnail {
+  opacity: 0.9;
+}
+.strip .thumbnail {
+  position: relative;
+}
+.strip .entry[data-current] .thumbnail::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--active);
+  z-index: 1;
+}
+.strip .entry:has(.thumbnail) .marker {
+  align-self: start;
+  background: none;
+  padding: 0 2px;
+  font-size: 13px;
+}
+.strip .title {
+  padding-inline: 2px;
+}
+.strip .entry:not(:has(.thumbnail)),
+.strip .entry:has(.thumbnail > img[hidden]) {
+  box-shadow: inset 0 0 0 1px var(--border);
+  padding: 10px 12px;
+  &:hover {
+    background: var(--rollover);
+  }
+  &[data-current] {
+    background: var(--selected);
+  }
+}
+
+.list .entry:not(:has(.thumbnail)) .action {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  & .marker {
+    order: 0;
+    min-width: 2rem;
+    text-align: center;
+  }
+}

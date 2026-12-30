@@ -1,13 +1,21 @@
 import { walkthroughVideo } from '../../kernel/fake/software-showcase';
-import { animeSubjectMap } from '../../kernel/fixtures/anime-showcase';
+import { animeEpisodes, animeSubjectMap } from '../../kernel/fixtures/anime-showcase';
 import { gameId, gameSubjectMap } from '../../kernel/fixtures/game-showcase';
 import type { VideoReader } from '../../video/sources';
 import { sampleStream } from './video-stream';
 
 export const trailerStream = sampleStream(gameId(930));
 
+const streams = new Map(
+  [trailerStream, ...animeEpisodes.slice(11, 13).map(({ id }) => sampleStream(id))].map((stream) => [
+    stream.source.subjectId,
+    stream,
+  ]),
+);
+
 export const storyVideoReader: VideoReader = {
   async resolve({ reference: { subjectId } }) {
+    const stream = streams.get(subjectId);
     const work = gameSubjectMap.get(subjectId) ?? animeSubjectMap.get(subjectId) ?? walkthroughVideo(subjectId);
     const watch = (work?.statements['rezics:watchUrl'] ?? []).flatMap(({ id, value }) =>
       value.type === 'value' && typeof value.content === 'string' ? [{ statementId: id, url: value.content }] : [],
@@ -15,11 +23,15 @@ export const storyVideoReader: VideoReader = {
     return {
       blocked: false,
       watch,
-      sources: subjectId === trailerStream.source.subjectId ? [trailerStream.source] : [],
+      sources: stream ? [stream.source] : [],
       nextCursor: null,
     };
   },
-  begin: trailerStream.begin,
+  async begin(request) {
+    const stream = streams.get(request.reference.subjectId);
+    if (!stream) throw new Error('Unknown story video');
+    return stream.begin(request);
+  },
   async appearances() {
     return { items: [], nextCursor: null };
   },

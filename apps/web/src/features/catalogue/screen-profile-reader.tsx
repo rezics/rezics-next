@@ -47,7 +47,7 @@ import {
 import { CataloguePartEditor } from './catalogue-part-editor';
 import { ScreenPartEntry } from './work-parts-entry';
 import { ScreenEpisodeList } from './screen-episode-reader/view';
-import { ScreenParentNavigation } from './screen-episode-reader/nearby';
+import { ScreenParentNavigation, useEpisodePages } from './screen-episode-reader/nearby';
 import { screenParent } from './screen-episode-reader/parent';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
@@ -475,6 +475,8 @@ export function ScreenProfileReader({
   link = PlainLink,
   episodeRead,
   nearby,
+  sequenceScope,
+  paging,
   episodeLoading = false,
   onEpisodeRetry,
   episodeOrigin,
@@ -502,6 +504,8 @@ export function ScreenProfileReader({
   link?: PageLink;
   episodeRead?: ScreenEpisodeRead;
   nearby?: ScreenProfileReaderLoad['nearby'];
+  sequenceScope?: string;
+  paging?: ReturnType<typeof useEpisodePages>;
   episodeLoading?: boolean;
   onEpisodeRetry?: () => void;
   episodeOrigin?: ScreenEpisodeOrigin;
@@ -819,13 +823,18 @@ export function ScreenProfileReader({
       ) : null}
       {parent && publicRead && episodeOrigin ? (
         <ScreenParentNavigation
-          id={publicRead.subject.id}
-          type={visit.type}
+          key={JSON.stringify([sequenceScope, parent.id])}
+          subject={publicRead.subject}
+          discussion={visit.type === 'schema:Episode' && afterEpisodes}
+          suitability={suitability}
           parent={parent}
           origin={episodeOrigin}
           returnHref={from?.href}
           back={back}
           nearby={nearby}
+          paging={paging}
+          pending={episodeLoading}
+          retry={onEpisodeRetry}
           locale={locale}
           readerSpoilerLevel={readerSpoilerLevel}
           link={link}
@@ -836,7 +845,7 @@ export function ScreenProfileReader({
       {!parent && partIdentity && (visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') && (
         <CataloguePartEditor {...partIdentity} />
       )}
-      {visit.state !== 'ready' && visit.state !== 'empty' ? (
+      {visit.state !== 'ready' && visit.state !== 'empty' && !(nearby && visit.state === 'loading') ? (
         <p role={visit.state === 'loading' ? 'status' : 'alert'}>{screenStateCopy(visit.state, locale)}</p>
       ) : null}
       {!compact && visit.state === 'empty' ? <p role="status">{screenStateCopy('empty', locale)}</p> : null}
@@ -866,7 +875,7 @@ export function ScreenProfileReader({
           link={link}
         />
       ) : null}
-      {compact && visit.type === 'schema:Episode' && afterEpisodes}
+      {compact && !parent && visit.type === 'schema:Episode' && afterEpisodes}
       {compact && characterPreview}
       {publicRead && release && visit.state === 'ready' ? (
         <>
@@ -1129,9 +1138,30 @@ export function ScreenProfileOverview({
   ]);
   const pageKey = JSON.stringify([profileSourceKey, fullAddress, routeGeneration]);
   const observationCurrent = () => observationStore.getSnapshot() === observation;
+  const sequenceScope = JSON.stringify([
+    publicRead.subject.context,
+    publicRead.subject.release,
+    context,
+    selectedRealm,
+    address.searchParams.get('board'),
+    viewerKey,
+    locale,
+    observation.state,
+    observation.state === 'signed-in' && [observation.observation.subject, observation.observation.id],
+  ]);
+  const paging = useEpisodePages(sequenceScope, fullAddress, parentWindow);
+  const requestedParent = paging.target;
   const query = useQuery({
-    queryKey: ['screen-profile-reader', instance, profileSourceKey, pageKey, cursorIntent.kind, episodeCursor ?? ''],
-    queryFn: async (): Promise<ScreenProfileReaderLoad> => {
+    queryKey: [
+      'screen-profile-reader',
+      instance,
+      profileSourceKey,
+      pageKey,
+      cursorIntent.kind,
+      episodeCursor ?? '',
+      requestedParent?.cursor ?? '',
+    ],
+    queryFn: async ({ signal }): Promise<ScreenProfileReaderLoad> => {
       if (cursorIntent.kind === 'invalid') {
         const profile = await loadScreenProfileFactsForReader({
           data: { id: publicRead.subject.id, ...(context ? { context } : {}) },
@@ -1139,13 +1169,14 @@ export function ScreenProfileOverview({
         return { profile, episodes: { ok: false, reason: 'stale' } };
       }
       return loadScreenProfileForReader({
+        signal,
         data: {
           id: publicRead.subject.id,
           expectedType: publicRead.subject.type,
           locale,
           ...(context ? { context } : {}),
           ...(episodeCursor !== undefined ? { cursor: episodeCursor } : {}),
-          ...(parentWindow ? { parentWindow } : {}),
+          ...(requestedParent ? { parentWindow: requestedParent } : {}),
         },
       });
     },
@@ -1170,6 +1201,48 @@ export function ScreenProfileOverview({
   const profile = loadedProfile ?? (pending && retained?.source === profileSourceKey ? retained.profile : undefined);
   const release = profile?.ok ? profile.release : undefined;
   const currentPublic = profile?.ok && profile.public ? profile.public : undefined;
+  // Only the window can cross an episode change. Recheck the incoming Subject's own
+  // membership before using the previously read summaries during its supplemental read.
+  const issuedWindow = useRef<
+    | {
+        scope: string;
+        release: Release;
+        window: NonNullable<ScreenProfileReaderLoad['nearby']>;
+      }
+    | undefined
+  >(undefined);
+  const windowRead = issuedWindow.current;
+  const nearby = !query.isError && !pending ? query.data?.nearby : undefined;
+  const matches = windowRead?.scope === sequenceScope && publicRead.subject.type === 'schema:Episode';
+  const incoming =
+    pending && !paging.browsing && matches && windowRead.window.cursor === parentWindow?.cursor
+      ? screenParent(publicRead, windowRead.release, locale, parentWindow)
+      : undefined;
+  const continuing =
+    incoming &&
+    matches &&
+    incoming.id === windowRead.window.parentId &&
+    windowRead.window.entries.some(
+      (entry) =>
+        entry.id === publicRead.subject.id &&
+        entry.membershipId === incoming.membershipId &&
+        entry.spoilerLevel <= disclosure,
+    )
+      ? windowRead
+      : undefined;
+  useLayoutEffect(() => {
+    if (
+      nearby &&
+      currentPublic &&
+      release &&
+      currentPublic.subject.id === publicRead.subject.id &&
+      currentPublic.subject.context === publicRead.subject.context &&
+      currentPublic.subject.release === publicRead.subject.release &&
+      releaseDigest(release) === publicRead.subject.release
+    ) {
+      issuedWindow.current = { scope: sequenceScope, release, window: nearby };
+    } else if (!continuing) issuedWindow.current = undefined;
+  }, [nearby, currentPublic, release, publicRead.subject, sequenceScope, continuing]);
   const currentDefinition = currentPublic?.subject.release;
   const sourceAddress = screenCurrentSourceAddress(
     location.pathname,
@@ -1339,14 +1412,16 @@ export function ScreenProfileOverview({
       sourcesHref={sourcesHref}
       afterEpisodes={afterEpisodes}
       locale={locale}
-      public={currentPublic ?? (profile?.ok ? publicRead : null)}
-      {...(release ? { release } : {})}
+      public={currentPublic ?? (profile?.ok || continuing ? publicRead : null)}
+      {...(release ? { release } : continuing ? { release: continuing.release } : {})}
       {...(bounds ? { bounds } : {})}
       {...(reason ? { reason } : {})}
       {...(pending && !profile ? { loading: true } : {})}
       onRetry={() => void query.refetch()}
       {...(episodeRead ? { episodeRead } : {})}
-      {...(!pending && !query.isError && query.data?.nearby ? { nearby: query.data.nearby } : {})}
+      sequenceScope={sequenceScope}
+      paging={paging}
+      nearby={nearby ?? continuing?.window}
       {...(query.isPending || query.isFetching ? { episodeLoading: true } : {})}
       onEpisodeRetry={() => void query.refetch()}
       episodeOrigin={origin}
