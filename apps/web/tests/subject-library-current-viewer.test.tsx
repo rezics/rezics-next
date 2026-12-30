@@ -499,6 +499,7 @@ test('Quick status, prefix, collection and label results from A cannot replace B
     expectedCredential: 'csrf-A',
     action: 'save',
     state: 'completed',
+    audience: 'private',
     revision: 7,
     incarnationId: id(10),
     idempotencyKey: expect.any(String),
