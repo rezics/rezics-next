@@ -839,7 +839,7 @@ export const VideoTranscript: Story = {
     const description = within(canvasElement.querySelector<HTMLElement>('[data-slot="video-description"]')!);
     const show = { name: m.video_transcript_show() };
     await expect(canvas.queryByRole('button', show)).toBeNull();
-    await userEvent.click(description.getByRole('button', { name: m.disclosure_more() }));
+    await userEvent.click(description.getByRole('button', { name: (name) => name.endsWith(m.home_card_expand()) }));
     const prompt = await description.findByRole('button', show);
     await expect(prompt).toBeVisible();
     // Expanding the description alone must not open a reader or start a player.

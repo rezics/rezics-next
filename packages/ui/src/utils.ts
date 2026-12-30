@@ -23,3 +23,10 @@ export function cn(...values: ClassValue[]): string {
 export function scrollBehavior(): ScrollBehavior {
   return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
+
+/** Keep a short word together when the local line break would cut through it. */
+export function readingBoundary(text: string, limit: number) {
+  if (!/[\p{Script=Latin}\p{Number}]/u.test(text[limit] ?? '')) return limit;
+  const start = /[\p{Script=Latin}\p{Number}\p{Mark}]+$/u.exec(text.slice(0, limit))?.index;
+  return start && limit - start <= 12 ? start : limit;
+}

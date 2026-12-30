@@ -56,8 +56,10 @@ Select the active tool again to close it. T widens the picture under the header 
 W fills the browser window. F toggles device fullscreen. Returning from fullscreen keeps the same cut
 and playback position.
 
-On a Video work, expand the description with **More**. When the selected cut has subtitles,
-**Show transcript** opens a reader below the description. You can start reading before playback.
+On a Video work, select anywhere in the description preview to expand it. You can select text
+or use the controls without collapsing it. Only **Show less** at the bottom collapses the description.
+When the selected cut has subtitles, **Show transcript** opens a separate reader below the description.
+You can start reading before playback.
 Search, select a line to seek or switch languages without changing captions. Scroll to read ahead,
 then jump back to the current line. Copy the transcript or download TXT, SRT or VTT.
 In fullscreen, open the transcript from settings.

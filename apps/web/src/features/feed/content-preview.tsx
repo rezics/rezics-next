@@ -1,52 +1,15 @@
+import { overflowMark, useTextPreview } from '@rezics/ui/hooks/use-text-preview';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronUp } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ExactRevisionIdentity } from '../../threads/exact-revision';
-import { graphemes, readingBoundary } from '../../threads/prose-prefix';
 import { PostProseText } from '../../threads/post-prose-text';
 
 const ExactPostProse = lazy(() =>
   import('../../threads/exact-post-prose').then(({ ExactPostProse }) => ({ default: ExactPostProse })),
 );
-
-function overflowMark(prefix: string) {
-  return prefix.endsWith('…') || prefix.endsWith('...') ? '' : '…';
-}
-
-/** Measure with the actual typeface, writing direction, column and localized control. */
-function fitOpening(host: HTMLElement, text: string, more: string, continued: boolean, language?: string) {
-  const sample = host.ownerDocument.createElement('div');
-  sample.className = 'pointer-events-none invisible absolute inset-x-0 top-0';
-  sample.setAttribute('aria-hidden', 'true');
-  const copy = sample.appendChild(host.ownerDocument.createElement('bdi'));
-  if (language) copy.lang = language;
-  copy.textContent = text;
-  host.append(sample);
-  try {
-    const limit = 5 * parseFloat(getComputedStyle(host).lineHeight) + 1;
-    const fits = () => sample.offsetHeight <= limit;
-    if (!continued && fits()) return text.length;
-    const suffix = sample.appendChild(host.ownerDocument.createElement('span'));
-    suffix.className = 'feed-expand-label';
-    suffix.textContent = more;
-    const ends = [0];
-    for (const { index, segment } of graphemes.segment(text)) ends.push(index + segment.length);
-    let start = 0;
-    let end = ends.length;
-    while (end - start > 1) {
-      const mid = (start + end) >> 1;
-      const prefix = text.slice(0, ends[mid]).trimEnd();
-      copy.textContent = prefix + overflowMark(prefix);
-      if (fits()) start = mid;
-      else end = mid;
-    }
-    return readingBoundary(text, ends[start]!);
-  } finally {
-    sample.remove();
-  }
-}
 
 type TextContentPreviewProps = {
   text: string;
@@ -74,37 +37,14 @@ export function TextContentPreview({
   const host = useRef<HTMLDivElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
   const returnTop = useRef<number | null>(null);
-  const [end, setEnd] = useState<number>();
   const [open, setOpen] = useState(false);
   const continued = Boolean(revision) || rich?.complete === false;
 
+  const end = useTextPreview(host, { text, language, more, labelClass: 'feed-expand-label', lines: 5, continued });
+
   useLayoutEffect(() => {
-    const element = host.current!;
     if (details.current?.open) setOpen(true);
-    let width = 0;
-    let frame = 0;
-    const measure = () => {
-      width = element.clientWidth;
-      if (width) setEnd(fitOpening(element, text, more, continued, language));
-    };
-    measure();
-    const fonts = element.ownerDocument.fonts;
-    // Expanding, loading and collapsing also change height. None changes the available line width.
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(() => {
-            cancelAnimationFrame(frame);
-            if (width !== element.clientWidth) frame = requestAnimationFrame(measure);
-          });
-    observer?.observe(element);
-    fonts?.addEventListener('loadingdone', measure);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-      fonts?.removeEventListener('loadingdone', measure);
-    };
-  }, [text, more, continued, language]);
+  }, []);
 
   useLayoutEffect(() => {
     const panel = details.current;

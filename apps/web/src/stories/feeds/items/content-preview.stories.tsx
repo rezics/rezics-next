@@ -9,7 +9,7 @@ import { PageStory, pagePaths } from '../../page';
 const { thread } = recording;
 const body =
   'Watch the baobabs. There is a difference between seeing a seed and recognizing what it will become. ' +
-  'Each planet has its own version of that question. When we reach the garden we know something the traveller has yet to learn. ' +
+  'Each planet has its own version of that question. When we reach the garden we know something the traveller has yet to learn.\n\n' +
   'The fox waits for him in a particular place at a particular hour. Listen to the words they use as they part. ' +
   'We can return to this passage after reading the final chapter and decide whether our first impressions have changed.';
 const end = 'whether our first impressions have changed.';

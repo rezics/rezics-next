@@ -96,6 +96,12 @@ from `@rezics/ui/native-disclosure`. Each trigger keeps native keyboard activati
   behavior. Supply the cue when a direct SVG child replaces the shared chevron. Only the shared primitive
   renders `summary`. `bun run lint:ui` flags bare triggers and unnamed disclosures in products and stories.
 
+Use [ExpandableContent](https://storybook.rezics.com/ui/?path=/story/layout-inline-disclosure--expandable-excerpt)
+from `@rezics/ui/expandable-content` when the entire plain text preview opens the passage. The inline
+label shares the last line. Only the trailing **Show less** control collapses the full passage.
+Supply localized labels and put extra actions in `children`. They appear above **Show less** and keep
+even a short preview expandable. Without them, text that fits needs no control.
+
 When a script-driven form has its own row, use [ActionDisclosure](../src/components/action-disclosure.tsx)
 from `@rezics/ui/action-disclosure`. Its button mounts the form on first open and keeps the draft on close.
 Use a new key after submission to clear the form. Keep related commands together in a menu.

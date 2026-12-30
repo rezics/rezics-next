@@ -34,9 +34,9 @@ Use settings for capture on touch and for the fullscreen transcript. Keep all th
 inside the fullscreen container. Compare [YouTube chapters](https://support.google.com/youtube/answer/12825599)
 and [Frametica](https://github.com/rezics/frametica) when reviewing these placements.
 
-On a Video work, **More** expands the [description](../description.tsx). The transcript prompt
-belongs inside that expanded description. **Show transcript** opens the reader below it and can
-prepare the selected stream paused. Switching sources releases the previous reader.
+On a Video work, the [description](../description.tsx) follows the [watch page interaction](../../../../../docs/capabilities/creation/video.md#watch-a-cut).
+An available transcript keeps even a short preview expandable. **Show transcript** can prepare the
+selected stream paused. Collapsing the description keeps the reader open. Switching sources releases it.
 
 - Only a full cut with an admitted track offers a [transcript](transcript.tsx).
   [Cue reading](transcript-cues.ts) reuses loaded cues or loads a disabled track separately, preserving

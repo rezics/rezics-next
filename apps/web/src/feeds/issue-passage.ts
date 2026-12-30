@@ -1,5 +1,6 @@
+import { readingBoundary } from '@rezics/ui/utils';
 import { checkDocument, documentTextOutsideSpoilers, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
-import { graphemePrefix, graphemes, readingBoundary } from '../threads/prose-prefix';
+import { graphemePrefix, graphemes } from '../threads/prose-prefix';
 
 export function searchable(text: string) {
   return text.normalize('NFC').replace(/\s+/gu, ' ');

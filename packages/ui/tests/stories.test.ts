@@ -25,6 +25,7 @@ const compositions = [
   'menu',
   'meta-line',
   'native-checkbox',
+  'native-disclosure',
   'account-avatar',
   'progress-row',
   'rating',
