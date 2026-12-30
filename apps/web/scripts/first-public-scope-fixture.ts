@@ -431,7 +431,7 @@ export async function seedFirstPublicWeb(
     const member = expectStatus(
       await call('POST', `${path}/members`, {
         bearer,
-        body: { subjectId },
+        body: { target: { family: 'subject', id: subjectId } },
       }),
       201,
       'owner adds exact Collection member',

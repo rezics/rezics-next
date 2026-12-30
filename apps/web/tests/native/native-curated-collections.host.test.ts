@@ -229,6 +229,21 @@ function readingRows(page: Page) {
   return page.locator('[data-collection-members] [data-collection-member-id][id]');
 }
 
+async function expectReadingRows(page: Page, members: readonly NativeMember[]) {
+  const rows = readingRows(page);
+  await browserExpect(rows).toHaveCount(members.length);
+  for (const [index, member] of members.entries()) {
+    const row = rows.nth(index);
+    await browserExpect(row).toHaveAttribute('data-collection-member-id', member.id);
+    const note = row.locator('[data-collection-note-available]');
+    if (member.note) {
+      await browserExpect(note).toBeVisible();
+      await browserExpect(note).toContainText(member.note);
+    } else await browserExpect(note).toHaveCount(0);
+  }
+  return rows;
+}
+
 async function expectNonindexable(page: Page) {
   await browserExpect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   await browserExpect(page.locator(structuredData)).toHaveCount(0);
@@ -266,25 +281,18 @@ async function expectPublicCollection(
   await expectCollectionHeader(page, collection.title, members.length);
   await browserExpect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   await browserExpect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical);
-  const rows = readingRows(page);
-  await browserExpect(rows).toHaveCount(members.length);
+  const rows = await expectReadingRows(page, members);
   const items = [];
   for (const [index, member] of members.entries()) {
     const subject = subjects.find(({ id }) => id === member.subjectId);
     if (!subject) throw new Error(`Unexpected public subject ${member.subjectId}`);
     const row = rows.nth(index);
-    await browserExpect(row).toHaveAttribute('data-collection-member-id', member.id);
     const link = row.getByRole('link', { name: subject.label, exact: true });
     await browserExpect(link).toBeVisible();
     const href = new URL((await link.getAttribute('href')) ?? '', page.url());
     expect(href.origin).toBe(new URL(page.url()).origin);
     expect(href.pathname).toBe(subject.href);
     expect(href.searchParams.get('via')).toBe(`/en/collections/${collection.id}#collection-member-${member.id}`);
-    const note = row.locator('[data-collection-note-available]');
-    if (member.note) {
-      await browserExpect(note).toBeVisible();
-      await browserExpect(note).toContainText(member.note);
-    } else await browserExpect(note).toHaveCount(0);
     items.push({
       '@type': 'ListItem',
       position: index + 1,
@@ -602,13 +610,7 @@ async function editAndPublishCollections(signal: AbortSignal) {
   await alicePage.reload({ waitUntil: 'domcontentloaded' });
   await pageReady(alicePage);
   await expectNonindexable(alicePage);
-  const initialOrder = initialMembers.map(({ id }) => id);
-  await browserExpect(readingRows(alicePage)).toHaveCount(initialOrder.length);
-  expect(
-    await readingRows(alicePage).evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute('data-collection-member-id')),
-    ),
-  ).toEqual(initialOrder);
+  await expectReadingRows(alicePage, initialMembers);
   const [firstOccurrence, duplicateOccurrence, secondOccurrence, hiddenOccurrence] = initialMembers;
   if (!firstOccurrence || !duplicateOccurrence || !secondOccurrence || !hiddenOccurrence)
     throw new Error('Expected four authored occurrences');
@@ -734,13 +736,14 @@ async function editAndPublishCollections(signal: AbortSignal) {
   await setVisibility(alicePage, collectionId, 'unlisted');
   const unlisted = await nativeCollection(collectionId, 'anonymous');
   expect(unlisted.visibility).toBe('unlisted');
-  expect(await nativeMembers(collectionId, 'anonymous', 20)).toEqual([]);
+  // Direct links disclose readable occurrences and their notes before the later Subject withdrawal.
+  expect(await nativeMembers(collectionId, 'anonymous', 20)).toEqual(ordered);
   await anonymousPage.goto(new URL(`/en/collections/${collectionId}`, fixture.stack.web).href, {
     waitUntil: 'domcontentloaded',
   });
   await pageReady(anonymousPage);
-  await expectCollectionHeader(anonymousPage, replayed.title, 0);
-  await browserExpect(readingRows(anonymousPage)).toHaveCount(0);
+  await expectCollectionHeader(anonymousPage, replayed.title, ordered.length);
+  await expectReadingRows(anonymousPage, ordered);
   await expectNonindexable(anonymousPage);
   const anonymousCatalogue = await json<{
     collections: NativeCollection[];
@@ -803,7 +806,7 @@ async function editAndPublishCollections(signal: AbortSignal) {
     {
       path: `/v1/collections/${collectionId}/members`,
       method: 'POST',
-      body: { subjectId: firstSubject.id },
+      body: { target: { family: 'subject', id: firstSubject.id } },
     },
     {
       path: duplicatePath,
@@ -986,7 +989,7 @@ async function padCollectionForMountedPagination(collectionId: string, subjectId
           'idempotency-key': JSON.stringify(crypto.randomUUID()),
           'if-match': JSON.stringify(String(revision)),
         },
-        body: JSON.stringify({ subjectId }),
+        body: JSON.stringify({ target: { family: 'subject', id: subjectId } }),
       },
       'alice',
     );

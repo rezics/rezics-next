@@ -110,7 +110,7 @@ test('default Collection reader pages exact native facets for curated and saved 
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': requestKey() },
-        body: JSON.stringify({ subjectId: book.id }),
+        body: JSON.stringify({ target: { family: 'subject', id: book.id } }),
       },
       'alice',
     );
