@@ -266,20 +266,22 @@ export const PreviewSourceFilters: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    const open = await canvas.findByRole('button', { name: 'Choose a cut or source' });
-    await expect(canvas.queryByRole('button', { name: 'Load YouTube player' })).toBeNull();
+    const open = await canvas.findByRole('button', { name: /Choose a cut or source$/ });
+    await expect(canvas.queryByRole('button', { name: /^Load YouTube player/ })).toBeNull();
     await userEvent.click(open);
     const sources = within(await body.findByRole('dialog', { name: 'Choose a cut or source' }));
     await userEvent.click(await sources.findByRole('button', { name: 'Filter by language or captions' }));
     await userEvent.click(await body.findByRole('checkbox', { name: 'Closed captions' }));
     await expect(body.getByRole('checkbox', { name: 'Closed captions' })).toBeChecked();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(sources.getByRole('button', { name: 'Play on REZICS' })).toBeVisible());
-    await expect(sources.queryByRole('button', { name: 'Load YouTube player' })).toBeNull();
+    await waitFor(() =>
+      expect(sources.getByRole('button', { name: /^REZICS/, description: 'Play on REZICS' })).toBeVisible(),
+    );
+    await expect(sources.queryByRole('button', { name: /^Load YouTube player/ })).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(open).toHaveFocus());
     await userEvent.click(open);
-    await waitFor(() => expect(body.getByRole('button', { name: 'Load YouTube player' })).toBeVisible());
+    await waitFor(() => expect(body.getByRole('button', { name: /^Load YouTube player/ })).toBeVisible());
     await expect(canvasElement.querySelector('video,iframe')).toBeNull();
   },
 };
