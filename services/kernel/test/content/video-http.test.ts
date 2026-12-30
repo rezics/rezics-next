@@ -161,9 +161,19 @@ test('erasure acknowledges the exact change without returning private submission
 test('a withheld target discloses no continuation and playback cannot expose retained media', () => {
   const { videoResponses } = videoSchemas();
   const cut = { subjectId, timelineId, packageRevisionId: id, durationMs: 50_000, tracks: [{ id: 1, kind: 'video' }] };
-  const source = { ...cut, publicationId: id, revision: 1, featured: true, label: 'Trailer' };
+  const source = {
+    ...cut,
+    publicationId: id,
+    revision: 1,
+    featured: true,
+    label: 'Trailer',
+    chapters: [{ startMs: 0, title: 'Opening' }],
+    chapterPreview: { baseUrl: '/media/video/play/chapter-images/', trackId: 2, intervalMs: 5000, count: 10 },
+  };
   const page = { sources: [source], watch: [], nextCursor: null, blocked: false };
   expect(Value.Check(videoResponses.resolve, page)).toBe(true);
+  const outside = { ...source, chapterPreview: { ...source.chapterPreview, baseUrl: 'https://outside.test/' } };
+  expect(Value.Check(videoResponses.resolve, { ...page, sources: [outside] })).toBe(false);
   expect(Value.Check(videoResponses.resolve, { ...page, blocked: true })).toBe(false);
   expect(Value.Check(videoResponses.resolve, { sources: [], watch: [], blocked: false, nextCursor: 'continue' })).toBe(
     true,

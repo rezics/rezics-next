@@ -11,6 +11,7 @@ import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
+import { useVideoExcerpt } from '../../video/description-excerpt';
 import { relatedWorkProperties } from '@rezics/composition';
 import { OverviewContext, viewHref, type OverviewValue, type Item, type Section } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -1181,6 +1182,15 @@ function SummaryContent({
     ? (statementDocument(read.subject.id, selectedChoice.statement, read.documents) ?? freshBody)
     : freshBody;
   const spoilered = !!selectedChoice && spoilerLevel(selectedChoice.statement) > value.reader.spoilerLevel;
+  useVideoExcerpt(
+    useMemo(
+      () =>
+        value.summaryInDescription && choiceSet.kind === 'ready' && !spoilered && selectedDocument
+          ? summaryExcerpt(selectedDocument, true).text
+          : '',
+      [value.summaryInDescription, choiceSet.kind, spoilered, selectedDocument],
+    ),
+  );
   useEffect(() => {
     if (!returnedFocus) return;
     if (returnedFocus === 'evidence' && choiceSet.kind === 'ready' && selectedDocument && !spoilered) return;

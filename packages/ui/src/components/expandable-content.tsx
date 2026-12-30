@@ -7,6 +7,8 @@ const previewLines = (width: number) => (width <= 512 ? 3 : 2);
 
 type Props = {
   text: string;
+  /** A plain opening that can include text from the formatted children. */
+  preview?: string | undefined;
   language?: string | undefined;
   /** Short, non-interactive facts to show when the passage is empty. */
   fallback?: ReactNode;
@@ -14,7 +16,7 @@ type Props = {
   lessLabel: string;
   lines?: number;
   className?: string;
-  toggleRef?: Ref<HTMLButtonElement>;
+  toggleRef?: Ref<HTMLButtonElement> | undefined;
   /** Keep details and actions mounted outside the button so they retain their state on collapse. */
   children?: ReactNode;
 };
@@ -22,6 +24,7 @@ type Props = {
 /** The whole excerpt opens the passage. Only the trailing control closes it. */
 export function ExpandableContent({
   text,
+  preview,
   language,
   fallback,
   moreLabel,
@@ -36,7 +39,7 @@ export function ExpandableContent({
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   const full = text.trim().replace(/\r\n?/g, '\n');
-  const compact = full.replace(/\n\s*\n/g, '\n');
+  const compact = (preview?.trim() || full).replace(/\n\s*\n/g, '\n');
   const continued = Children.toArray(children).length > 0;
   const end = useTextPreview(host, {
     text: compact,
@@ -107,14 +110,16 @@ export function ExpandableContent({
             setExpanded(!expanded);
           }}
         >
-          {!expanded && (full || fallback) && (
-            <bdi lang={language}>
-              {full ? prefix : fallback}
-              {clipped && compact[prefix.length] !== '\n' && overflowMark(prefix)}
-            </bdi>
-          )}
-          <span className={!expanded && (full || fallback) ? moreClass : undefined}>
-            {expanded ? lessLabel : moreLabel}
+          <span className="block max-w-(--excerpt-width)">
+            {!expanded && (compact || fallback) && (
+              <bdi lang={language}>
+                {compact ? prefix : fallback}
+                {clipped && compact[prefix.length] !== '\n' && overflowMark(prefix)}
+              </bdi>
+            )}
+            <span className={!expanded && (compact || fallback) ? moreClass : undefined}>
+              {expanded ? lessLabel : moreLabel}
+            </span>
           </span>
         </button>
       )}

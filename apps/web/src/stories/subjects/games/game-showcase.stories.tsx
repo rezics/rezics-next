@@ -884,7 +884,7 @@ export const StandaloneVideo: Story = {
   },
 };
 export const VideoTranscript: Story = {
-  name: 'Video transcript in the expanded description',
+  name: 'Video chapters and transcript share the watch panel',
   args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
     await canvas.findByRole('button', playTrailer);
@@ -893,15 +893,33 @@ export const VideoTranscript: Story = {
     await expect(canvas.queryByRole('button', show)).toBeNull();
     const preview = description.getByRole('button', { name: (name) => name.endsWith(m.home_card_expand()) });
     const label = description.getByText(m.home_card_expand(), { exact: true });
-    const lines = preview.querySelector('bdi')!.getClientRects();
-    await expect(label.getBoundingClientRect().top).toBeLessThan(lines[lines.length - 1]!.bottom);
+    await waitFor(() => {
+      const lines = Array.from(preview.querySelector('bdi')!.getClientRects()).filter((rect) => rect.width > 0);
+      expect(new Set(lines.map((line) => Math.round(line.top))).size).toBe(3);
+      const action = label.getBoundingClientRect();
+      expect(action.top).toBeLessThan(lines.at(-1)!.bottom);
+      expect(action.bottom).toBeGreaterThan(lines.at(-1)!.top);
+    });
     await userEvent.click(preview);
     const prompt = await description.findByRole('button', show);
     await expect(prompt).toBeVisible();
-    // Expanding the description alone must not open a reader or start a player.
-    await expect(
-      canvasElement.querySelector('[data-slot="video-transcript-reader"], [data-slot="watch-slot"]'),
-    ).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="watch-reader"]')).toBeNull();
+    const chapters = description.getByRole('button', { name: m.home_see_all() });
+    await userEvent.click(chapters);
+    const reader = await canvas.findByRole('complementary', { name: m.video_player_chapters() });
+    await expect(within(reader).getByRole('tab', { name: m.video_player_chapters() })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(within(reader).getByRole('tab', { name: m.video_player_transcript() })).toBeVisible();
+    await expect(within(reader).getByText('Halfway')).toBeVisible();
+    // The chapter index is available before the user asks for any stream.
+    await expect(canvasElement.querySelector('[data-slot="watch-slot"], video')).toBeNull();
+    await userEvent.click(preview);
+    await expect(reader).toBeVisible();
+    await userEvent.click(within(reader).getByRole('button', { name: m.video_player_close() }));
+    await waitFor(() => expect(preview).toHaveFocus());
+    await userEvent.click(preview);
     prompt.scrollIntoView({ block: 'center' });
   },
 };

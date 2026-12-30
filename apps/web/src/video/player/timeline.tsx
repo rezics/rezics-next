@@ -1,4 +1,4 @@
-import type { VideoPlayback } from '@rezics/definitions/video';
+import { videoPreviewName, type VideoPlayback } from '@rezics/definitions/video';
 import { chaptersTrack, Slider, Time, TimeSlider, useCreateTextTrack } from '@videojs/react';
 import { usePlayer } from '@videojs/react/video';
 import { useMemo, useState, type PointerEvent } from 'react';
@@ -11,8 +11,7 @@ export type Clip = { startMs: number; endMs: number };
 export function previewUrl(playback: VideoPlayback, ms: number) {
   const sheet = playback.previews[0];
   if (!sheet) return;
-  const index = Math.min(sheet.count, 1 + Math.floor(Math.max(0, ms) / sheet.intervalMs));
-  return sheet.baseUrl + 't' + sheet.trackId + '-' + index + '.jpg';
+  return sheet.baseUrl + videoPreviewName(sheet, ms);
 }
 
 type Props = { playback?: VideoPlayback | undefined; range?: Clip | undefined; locale: string };

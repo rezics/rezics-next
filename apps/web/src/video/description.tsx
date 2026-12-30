@@ -1,143 +1,121 @@
+import type { VideoSource } from '@rezics/definitions/video';
 import { ExpandableContent } from '@rezics/ui/expandable-content';
 import { Button } from '@rezics/ui/shadcn/button';
-import { X } from 'lucide-react';
-import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
-import { useWatchMedia } from './session';
+import { languageName } from '../subject/language';
+import { Chapters } from './chapters';
+import { ExcerptContext } from './description-excerpt';
+import { videoTime } from './links';
+import { NavigationContext } from './watch-navigation';
 import styles from './description.module.css';
-
-const Transcript = lazy(() => import('./player/transcript').then(({ Transcript }) => ({ default: Transcript })));
 
 type Props = {
   text: string;
   language: string | undefined;
   locale: string;
   metadata: ReactNode;
+  summary?: ReactNode;
   details?: ReactNode;
 };
 
-function reducedMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function videoFacts(source: VideoSource | undefined, locale: string) {
+  if (!source) return [];
+  const o = { locale: locale as never };
+  const languages = (kind: 'audio' | 'subtitle') => {
+    const names = new Set<string>();
+    for (const track of source.tracks) {
+      if (track.kind !== kind && !(kind === 'audio' && track.kind === 'muxed')) continue;
+      const name = track.language
+        ? (languageName(track.language, locale) ?? track.label ?? track.language)
+        : track.label;
+      if (name) names.add(name);
+    }
+    return new Intl.ListFormat(locale).format(names);
+  };
+  return [
+    [m.video_player_duration({}, o), videoTime(Math.floor(source.durationMs / 1000) * 1000)],
+    [m.video_player_audio({}, o), languages('audio')],
+    [m.video_player_subtitles({}, o), languages('subtitle')],
+  ].filter(([, value]) => value);
 }
 
-/** Keep the compact excerpt, full description and reading controls in the watch page's document flow. */
-export function VideoDescription({ text, language, locale, metadata, details }: Props) {
+export function VideoDescription({ text, language, locale, metadata, summary, details }: Props) {
   const o = { locale: locale as never };
-  const media = useWatchMedia();
-  const [opened, open] = useState<string>();
-  const reading = media && media.key === opened ? media : undefined;
-  const toggle = useRef<HTMLButtonElement>(null);
-  const show = useRef<HTMLButtonElement>(null);
-  const reader = useRef<HTMLElement>(null);
-  const heading = useId();
-  const prompt = media && !reading ? media : undefined;
-  const detailsOnly = !!details && !text.trim() && !metadata;
-
-  useLayoutEffect(() => {
-    if (opened === undefined) return;
-    if (media?.key !== opened) {
-      open(undefined);
-      return;
-    }
-    reader.current?.focus({ preventScroll: true });
-    // When live playback floats over a phone page, leave the lower corner free for the picture.
-    const playingOnPhone = media.video?.paused === false && window.matchMedia('(width < 48rem)').matches;
-    reader.current?.scrollIntoView({
-      block: playingOnPhone ? 'start' : 'nearest',
-      behavior: reducedMotion() ? 'instant' : 'smooth',
-    });
-  }, [opened, media?.key]);
-
-  function close() {
-    open(undefined);
-    requestAnimationFrame(() => {
-      const control = toggle.current?.ariaExpanded === 'false' ? toggle.current : (show.current ?? toggle.current);
-      control?.focus({ preventScroll: true });
-      control?.scrollIntoView({ block: 'nearest' });
-    });
-  }
-
-  if (!text.trim() && !media && !details)
+  const navigation = useContext(NavigationContext);
+  const { chapters, panel, media } = navigation ?? {};
+  const [body, setBody] = useState('');
+  const facts = useMemo(() => videoFacts(media?.source, locale), [media?.source, locale]);
+  const short = text.trim();
+  const opening = body.trim();
+  const lead = opening.startsWith(short) ? '' : short;
+  const preview = [lead, lead.startsWith(opening) ? '' : opening, ...facts.map((row) => row.join(' '))]
+    .filter(Boolean)
+    .join('\n');
+  if (!preview && !summary && !details)
     return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
-  const loading = (
-    <div className={styles.status} role="status">
-      {m.video_transcript_load({}, o)}
-    </div>
-  );
   return (
-    <>
-      <div data-slot="video-description">
-        <ExpandableContent
-          text={text}
-          language={language}
-          fallback={metadata || (!detailsOnly && m.subject_about({}, o))}
-          moreLabel={detailsOnly ? m.subject_details({}, o) : m.home_card_expand({}, o)}
-          lessLabel={m.disclosure_show_less({}, o)}
-          toggleRef={toggle}
-        >
-          {details}
-          {prompt && (
-            <section className={styles.prompt}>
-              <h2>{m.video_player_transcript({}, o)}</h2>
-              <p>{m.video_transcript_hint({}, o)}</p>
-              <Button
-                ref={show}
+    <div data-slot="video-description" className={styles.description}>
+      <ExpandableContent
+        text={lead}
+        preview={preview}
+        lines={3}
+        language={language}
+        fallback={!preview && metadata}
+        moreLabel={preview ? m.home_card_expand({}, o) : m.subject_details({}, o)}
+        lessLabel={m.disclosure_show_less({}, o)}
+        toggleRef={navigation?.toggle}
+      >
+        {summary && <ExcerptContext value={setBody}>{summary}</ExcerptContext>}
+        {navigation && !!chapters?.length && (
+          <section className={styles.chapters}>
+            <div className={styles.heading}>
+              <h2>{m.video_player_chapters({}, o)}</h2>
+              <button
+                className="ui-control"
                 type="button"
-                variant="outline"
-                className="ui-control rounded-full bg-transparent px-4 text-destination shadow-none"
-                onClick={() => {
-                  open(prompt.key);
-                  prompt.prepare();
-                }}
+                aria-expanded={panel?.tab === 'chapters'}
+                aria-controls={panel?.tab && panel.id}
+                onClick={(event) => navigation.panel.show('chapters', event.currentTarget)}
               >
-                {m.video_transcript_show({}, o)}
-              </Button>
-            </section>
-          )}
-        </ExpandableContent>
-      </div>
-      {reading && (
-        <section
-          className={styles.reader}
-          data-slot="video-transcript-reader"
-          tabIndex={-1}
-          ref={reader}
-          aria-labelledby={heading}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
-            event.stopPropagation();
-            close();
-          }}
-        >
-          <div className={styles.title}>
-            <h2 id={heading}>{m.video_player_transcript({}, o)}</h2>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              className="ui-control"
-              aria-label={m.video_player_close({}, o)}
-              onClick={close}
-            >
-              <X aria-hidden />
-            </Button>
-          </div>
-          {reading.failed ? (
-            <div className={styles.status} role="status">
-              {m.video_transcript_error({}, o)}
-              <Button type="button" variant="outline" onClick={reading.prepare}>
-                {m.video_transcript_retry({}, o)}
-              </Button>
+                {m.home_see_all({}, o)}
+                <ChevronRight aria-hidden className="rtl:rotate-180" />
+              </button>
             </div>
-          ) : reading.video && reading.playback ? (
-            <Suspense fallback={loading}>
-              <Transcript page key={reading.key} video={reading.video} playback={reading.playback} locale={locale} />
-            </Suspense>
-          ) : (
-            loading
-          )}
-        </section>
-      )}
-    </>
+            <Chapters
+              strip
+              chapters={chapters}
+              video={navigation.media.video}
+              sheet={navigation.sheet}
+              seek={navigation.seek}
+            />
+          </section>
+        )}
+        {navigation?.transcript && (
+          <Button
+            type="button"
+            variant="outline"
+            className={styles.transcript}
+            aria-expanded={panel?.tab === 'transcript'}
+            aria-controls={panel?.tab && panel.id}
+            onClick={(event) => navigation.panel.show('transcript', event.currentTarget)}
+          >
+            {m.video_transcript_show({}, o)}
+          </Button>
+        )}
+        {(facts.length > 0 || (metadata && preview)) && (
+          <div className={styles.facts}>
+            {metadata}
+            {facts.map(([label, value]) => (
+              <span key={label}>
+                {label} <bdi>{value}</bdi>
+              </span>
+            ))}
+          </div>
+        )}
+        {details}
+      </ExpandableContent>
+    </div>
   );
 }

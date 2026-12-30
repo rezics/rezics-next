@@ -129,7 +129,7 @@ type Options = {
     | {
         family: string;
         compactWatch: boolean;
-        video?: ((caption: ReactNode, menu: ReactNode) => ReactNode) | undefined;
+        video?: ((caption: ReactNode, menu: ReactNode, description: ReactNode) => ReactNode) | undefined;
         eventPlaces?: ReactNode;
         inspection?: ReactNode;
         asset?: { media: ReactNode; inspector: ReactNode; preview: ReactNode } | undefined;
@@ -686,7 +686,7 @@ function subjectHeader(
               {heading}
               {designation}
               {credit}
-              {description.text?.trim() && facts.length > 0 && (
+              {!detail.compactWatch && description.text?.trim() && facts.length > 0 && (
                 <div className="text-sm text-muted-foreground">
                   <MetaLine items={facts} />
                 </div>
@@ -700,24 +700,28 @@ function subjectHeader(
             ) : (
               detail.menu
             ),
+            <VideoDescription
+              key={subject.id}
+              text={description.text}
+              language={description.lang ?? undefined}
+              locale={options.locale}
+              metadata={
+                (detail.compactWatch || !description.text?.trim()) && facts.length > 0 ? (
+                  <MetaLine items={facts} />
+                ) : undefined
+              }
+              summary={detail.compactWatch && detail.summary}
+              details={
+                detail.compactWatch && (
+                  <div className="min-w-0 space-y-3 pt-2 empty:hidden">
+                    {detail.tags}
+                    {additionalNames}
+                    {detail.destinations}
+                  </div>
+                )
+              }
+            />,
           )}
-          <VideoDescription
-            key={subject.id}
-            text={description.text}
-            language={description.lang ?? undefined}
-            locale={options.locale}
-            metadata={facts.length > 0 ? <MetaLine items={facts} /> : undefined}
-            details={
-              detail.compactWatch && (
-                <div className="min-w-0 space-y-3 pt-2 empty:hidden">
-                  {detail.summary}
-                  {detail.tags}
-                  {additionalNames}
-                  {detail.destinations}
-                </div>
-              )
-            }
-          />
           {!detail.compactWatch && (
             <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
               <div data-slot="subject-description" className="min-w-0 space-y-3">

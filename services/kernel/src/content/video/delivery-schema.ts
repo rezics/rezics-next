@@ -117,8 +117,17 @@ export function buildDeliverySchemas(media: VideoMediaSchemas) {
     closed,
   );
   const cut = { ...cutIdentity, tracks: playbackTracks };
+  const baseUrl = playerPath('');
+  const preview = t.Object({ baseUrl, trackId, intervalMs: durationMs, count }, closed);
   const source = t.Object(
-    { ...summary, tracks: playbackTracks, featured: t.Boolean(), label: t.String({ minLength: 1, maxLength: 240 }) },
+    {
+      ...summary,
+      tracks: playbackTracks,
+      featured: t.Boolean(),
+      label: t.String({ minLength: 1, maxLength: 240 }),
+      chapters: t.Optional(chapters),
+      chapterPreview: t.Optional(preview),
+    },
     closed,
   );
   const watchLanguage = t.Optional(t.Array(language, { maxItems: 64, uniqueItems: true }));
@@ -154,7 +163,6 @@ export function buildDeliverySchemas(media: VideoMediaSchemas) {
     },
   );
 
-  const baseUrl = playerPath('');
   const sidecars = { maxItems: VIDEO_MAX_TRACKS };
   const playback = t.Object(
     {
@@ -168,7 +176,7 @@ export function buildDeliverySchemas(media: VideoMediaSchemas) {
         t.Object({ url: playerPath(trackName + '-1\\.vtt'), language, label, captions: t.Boolean() }, closed),
         sidecars,
       ),
-      previews: t.Array(t.Object({ baseUrl, trackId, intervalMs: durationMs, count }, closed), sidecars),
+      previews: t.Array(preview, sidecars),
     },
     closed,
   );

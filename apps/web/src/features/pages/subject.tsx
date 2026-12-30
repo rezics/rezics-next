@@ -2285,7 +2285,9 @@ export function SubjectPage({
           family: chapter ? 'chapter' : family,
           compactWatch,
           video: watch
-            ? (caption: ReactNode, menu: ReactNode) => <VideoOverview {...watch} caption={caption} menu={menu} />
+            ? (caption: ReactNode, menu: ReactNode, description: ReactNode) => (
+                <VideoOverview {...watch} caption={caption} menu={menu} description={description} />
+              )
             : undefined,
           asset: zoneAsset,
           inspection:

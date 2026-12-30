@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import type { VideoPlayback } from '@rezics/definitions/video';
 import type { PlaybackFault } from './engine';
 import type { VideoOption, SelectedTracks, VideoRequirements } from './resolve';
@@ -14,7 +15,17 @@ export type WatchWork = {
   autoplay: boolean;
 };
 
+export type WatchPanel = {
+  id: string;
+  tab: 'chapters' | 'transcript' | undefined;
+  show: (tab: 'chapters' | 'transcript', trigger: HTMLButtonElement) => void;
+  close: (restore?: boolean) => void;
+};
+
+export const PlayerNavigationContext = createContext<WatchPanel | undefined>(undefined);
+
 export type WatchBinding = {
+  navigation: WatchPanel | undefined;
   slot: HTMLDivElement;
   onPosition: (seconds: number) => void;
   onFault: (reason: PlaybackFault, tracks?: SelectedTracks | null) => void;

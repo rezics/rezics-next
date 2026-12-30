@@ -4,6 +4,7 @@ import { Check, ChevronDown, Copy, Download, LocateFixed, LocateOff, Search, X }
 import { type CSSProperties, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { videoTime } from '../links';
+import { chapterAt } from '../chapters';
 import {
   downloadTranscript,
   lineAt,
@@ -14,7 +15,7 @@ import {
 } from './transcript-cues';
 import styles from './transcript.module.css';
 
-type Props = { video: HTMLVideoElement; playback: VideoPlayback; locale: string; page?: boolean };
+type Props = { video: HTMLVideoElement; playback: VideoPlayback; locale: string; page?: boolean; visible?: boolean };
 
 function initialTrack({ video, playback, locale }: Props) {
   const current = Array.from(video.querySelectorAll('track')).find((node) => node.track.mode === 'showing');
@@ -60,8 +61,17 @@ export function Transcript(props: Props) {
   const matches = useMemo(() => {
     if (!term || !lines) return lines;
     const text = term.toLowerCase();
-    return lines.filter((line) => line.text.toLowerCase().includes(text));
-  }, [lines, term]);
+    // Cues and chapters are ordered. Visit each title once, even for a full-length transcript.
+    const chapters = playback.chapters ?? [];
+    let next = 0;
+    let section = false;
+    return lines.filter((line) => {
+      while (next < chapters.length && chapters[next]!.startMs <= line.start) {
+        section = chapters[next++]!.title.toLowerCase().includes(text);
+      }
+      return section || line.text.toLowerCase().includes(text);
+    });
+  }, [lines, term, playback.chapters]);
 
   const copy = m.video_transcript_copy({}, o);
   const download = m.video_transcript_export({}, o);
@@ -228,10 +238,11 @@ export function Transcript(props: Props) {
         <TranscriptLines
           key={index + '-' + term}
           lines={matches}
+          chapters={playback.chapters}
           video={video}
           term={term}
           language={track.language}
-          follow={auto && !term}
+          follow={auto && !term && props.visible !== false}
           detach={() => follow(false)}
           failed={() => setNotice(m.video_transcript_seek_failed({}, o))}
         />
@@ -269,6 +280,7 @@ export function Transcript(props: Props) {
 
 type LinesProps = Pick<Props, 'video'> & {
   lines: Line[];
+  chapters: VideoPlayback['chapters'];
   term: string;
   language: string;
   follow: boolean;
@@ -282,7 +294,7 @@ const windowSize = 128;
 const estimate = 52;
 type ViewTarget = { index: number; offset?: number; focus?: boolean };
 
-function TranscriptLines({ video, lines, term, language, follow, detach, failed }: LinesProps) {
+function TranscriptLines({ video, lines, chapters, term, language, follow, detach, failed }: LinesProps) {
   const list = useRef<HTMLOListElement>(null);
   const pending = useRef<ViewTarget | null>(null);
   const scrollTop = useRef(0);
@@ -375,9 +387,16 @@ function TranscriptLines({ video, lines, term, language, follow, detach, failed 
     >
       {lines.slice(start, end).map((line, offset) => {
         const index = start + offset;
+        const chapter = chapterAt(chapters, line.start);
+        const heading = chapter && (!index || chapter !== chapterAt(chapters, lines[index - 1]!.start));
         const match = query ? line.text.toLowerCase().indexOf(query) : -1;
         return (
           <li key={index} data-index={index} aria-setsize={lines.length} aria-posinset={index + 1}>
+            {heading && (
+              <h3 className={styles.chapter}>
+                <bdi>{chapter.title}</bdi>
+              </h3>
+            )}
             <button
               type="button"
               className={styles.line}

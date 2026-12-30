@@ -13,6 +13,11 @@ export function sampleStream(subjectId: string) {
     publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
     timelineId: '0192f3a0-6c1e-7b2a-9d4e-000000000022',
     packageRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000023',
+    chapters: [
+      { startMs: 0, title: 'Start' },
+      { startMs: 30000, title: 'Thirty seconds' },
+      { startMs: 300000, title: 'Halfway' },
+    ],
     tracks: [
       { id: 1, kind: 'video', height: 360, width: 640 },
       { id: 2, kind: 'video', height: 540, width: 960 },
@@ -29,11 +34,6 @@ export function sampleStream(subjectId: string) {
       ...source,
       manifestUrl: base + 'master.m3u8',
       expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      chapters: [
-        { startMs: 0, title: 'Start' },
-        { startMs: 30000, title: 'Thirty seconds' },
-        { startMs: 300000, title: 'Halfway' },
-      ],
       subtitles: [
         { url: base + 't5-1.vtt', language: 'en', label: 'English', captions: true },
         { url: base + 't7-1.vtt', language: 'zh-Hant', label: '繁體中文', captions: false },
