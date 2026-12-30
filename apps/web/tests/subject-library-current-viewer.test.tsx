@@ -515,6 +515,7 @@ test('Quick status, prefix, collection and label results from A cannot replace B
   noPrivate('A');
   await paint(editable('B'));
   await openCollections();
+  expect(pickers.map((request) => request.csrf)).toEqual(['csrf-A', 'csrf-B']);
   await chooseSelect(selectTrigger(document), 'Finished reading');
   expect(entries).toHaveLength(2);
   expect(entries[1]!.csrf).toBe('csrf-B');
@@ -706,6 +707,7 @@ test('Subject labels, picker and collection actions retire old continuations whe
   });
   expect(host.textContent).toContain('New current label');
   await openCollections();
+  expect(pickers[0]!.csrf).toBe('rotated');
   await act(async () => {
     pickers[0]!.resolve({
       state: 'loaded',

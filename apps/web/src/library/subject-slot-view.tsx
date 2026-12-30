@@ -1421,11 +1421,12 @@ function SubjectLibrarySlotView({
   }
 
   async function readChooserPage(cursor?: string, title?: string) {
-    if (!hydrated || !collectionLifetime.current('collection.list'))
+    if (!hydrated || !data.csrfToken || !collectionLifetime.current('collection.list'))
       return { state: 'unavailable' as const, collections: null, next: null };
     const visit = ++pickerVisit.current;
     try {
       const response = await readSubjectLibraryCollections({
+        headers: { 'X-CSRF-Token': data.csrfToken },
         data: {
           subjectId: subject.id,
           subjectType: subject.type,
