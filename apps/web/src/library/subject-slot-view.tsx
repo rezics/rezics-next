@@ -122,6 +122,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Folders,
+  HeartIcon,
   History,
   LockKeyhole,
   ListTodo,
@@ -164,7 +165,7 @@ type SubjectSlotProps = {
   editionFacts?: string[] | undefined;
   onRecheck?: () => Promise<void>;
   allowLike?: boolean;
-  presentation?: 'book' | 'detail' | 'save' | 'manage';
+  presentation?: 'book' | 'detail' | 'watch' | 'save' | 'manage';
 };
 
 // The reading or state action takes the primary treatment.
@@ -405,6 +406,7 @@ function SubjectLibrarySlotView({
   collectionLifetime: SlotLifetime;
 }) {
   const reading = useContext(BookReadActionContext);
+  const watch = presentation === 'watch';
   const saveOnly = presentation === 'save';
   const editionReview = saveOnly && subject.type === 'bf:Instance';
   const managing = presentation === 'manage';
@@ -2142,15 +2144,16 @@ function SubjectLibrarySlotView({
       data-subject-label-access={labelsInPanel ? '' : undefined}
       data-book-action={bookLayout ? 'collection' : undefined}
       type="button"
-      variant="outline"
+      variant={watch ? 'ghost' : 'outline'}
       className={cn(
-        bookLayout && 'w-full',
-        'border-border bg-background',
-        'h-auto min-h-11 min-w-0 justify-center gap-2 px-3 py-2 text-center whitespace-normal',
+        'h-auto min-w-0 justify-center px-3 py-2 text-center whitespace-normal',
+        watch
+          ? 'ui-control min-h-10 gap-1.5 rounded-full bg-muted'
+          : ['min-h-11 gap-2 border-border bg-background', bookLayout && 'w-full'],
       )}
     >
       <Folders aria-hidden className="size-4" />
-      <span className="min-w-0 wrap-anywhere">{collectionsTitle}</span>
+      <span className="min-w-0 wrap-anywhere">{watch ? m.video_watch_save() : collectionsTitle}</span>
     </Button>
   );
   function leaveLabels() {
@@ -2379,7 +2382,14 @@ function SubjectLibrarySlotView({
               className="mt-2 grid min-w-0 border-t pt-2 empty:hidden sm:mt-0 sm:pt-0"
             >
               {publicCollections}
-              {canChooseState && copiesLink}
+              {watch ? (
+                <>
+                  {manageLink}
+                  {shelfLinks}
+                </>
+              ) : (
+                canChooseState && copiesLink
+              )}
             </div>
           </div>
         </div>
@@ -2713,9 +2723,11 @@ function SubjectLibrarySlotView({
       className={
         managing
           ? 'grid min-w-0 grid-cols-1 gap-7'
-          : bookLayout
-            ? 'grid min-w-0 w-full gap-3'
-            : 'flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full'
+          : watch
+            ? 'flex min-w-0 max-w-full flex-wrap items-center gap-2'
+            : bookLayout
+              ? 'grid min-w-0 w-full gap-3'
+              : 'flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full'
       }
     >
       {undoReceipt && data.entryAvailable ? (
@@ -2806,29 +2818,51 @@ function SubjectLibrarySlotView({
       ) : (
         <div
           data-slot="library-primary-actions"
-          className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
+          className={bookLayout && !watch ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
         >
-          <div
-            className={
-              reading && (guestEntry || canChooseState) ? 'grid min-w-0 grid-cols-1 rounded-3xl bg-muted' : 'contents'
-            }
-          >
-            {readAction}
-            {guestEntry ? (
-              <SubjectEntryTrigger
-                bookLayout={bookLayout}
-                withReader={!!reading}
-                guest={{
-                  returnTo: editionFacts ? `${action}?slot=save` : returnTo,
-                  target: subject.label,
-                  editionFacts,
-                }}
+          {watch ? (
+            allowLike ? (
+              <LikeAction target={{ kind: 'subject', id: subject.id }} inline />
+            ) : guest ? (
+              <AccountActionDialog
+                returnTo={returnTo}
+                action={{ label: m.reaction_like(), target: subject.label }}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="ui-control h-auto min-h-10 min-w-0 max-w-full gap-1.5 rounded-full bg-muted px-3 whitespace-normal"
+                  >
+                    <HeartIcon aria-hidden className="size-4" />
+                    {m.reaction_like()}
+                  </Button>
+                }
               />
-            ) : (
-              stateControl(false)
-            )}
-          </div>
-          {!canChooseState && saved && (
+            ) : null
+          ) : (
+            <div
+              className={
+                reading && (guestEntry || canChooseState) ? 'grid min-w-0 grid-cols-1 rounded-3xl bg-muted' : 'contents'
+              }
+            >
+              {readAction}
+              {guestEntry ? (
+                <SubjectEntryTrigger
+                  bookLayout={bookLayout}
+                  withReader={!!reading}
+                  guest={{
+                    returnTo: editionFacts ? `${action}?slot=save` : returnTo,
+                    target: subject.label,
+                    type: subject.type,
+                    editionFacts,
+                  }}
+                />
+              ) : (
+                stateControl(false)
+              )}
+            </div>
+          )}
+          {!watch && !canChooseState && saved && (
             <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
               {scopeNote}
               <span data-library-entry-state className="min-w-0 wrap-anywhere">
@@ -2851,10 +2885,16 @@ function SubjectLibrarySlotView({
               }
             />
           )}
-          {quick && !canChooseState && shelfLinks}
-          {quick && canChooseState && !showPanel && copiesLink}
+          {quick && !watch && !canChooseState && shelfLinks}
+          {watch && !showPanel && (
+            <>
+              {manageLink}
+              {shelfLinks}
+            </>
+          )}
+          {quick && !watch && canChooseState && !showPanel && copiesLink}
           {showPanel ? (
-            allowLike ? (
+            allowLike && !watch ? (
               <LikeAction target={{ kind: 'subject', id: subject.id }} collectionPanel={collectionPanel} />
             ) : (
               collectionPanel(null)

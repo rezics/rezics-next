@@ -24,13 +24,17 @@ export function entryTargetScope(
   return [kind, ...(facts.length ? new Set(facts) : [shortenIdentifier(subject.id)])].join(' · ');
 }
 
+export function viewingSubject(type: string) {
+  return isScreenType(type) || type === 'rezics:AnimeRelease' || type === 'rezics:VideoWork';
+}
+
 /** The subject type chooses the wording. Its released Library profile owns the available states. */
 export function libraryEntryTitle(type: string, locale: string): string {
   const options = { locale: locale as Locale };
   if (BOOK_CATALOGUE_TYPES.some((id) => id === type) || isMangaReaderType(type))
     return m.library_entry_management_reading({}, options);
   if (gameTypes.some((id) => id === type)) return m.library_entry_management_playing({}, options);
-  if (isScreenType(type) || type === 'rezics:AnimeRelease') return m.library_entry_management_watching({}, options);
+  if (viewingSubject(type)) return m.library_entry_management_watching({}, options);
   if (type === albumType || type === recordingType || type === musicReleaseType)
     return m.library_entry_management_listening({}, options);
   if (type === softwareApplicationType || type === softwareReleaseType)

@@ -13,6 +13,7 @@ import { catalogueFileSourceId } from '../../features/catalogue/catalogue-file-r
 import { subjectHead } from '../../features/pages/subject-head';
 import { subjectTabs } from '../../features/pages/views';
 import { subjectPageRealm } from '../../features/pages/subject-page-summary';
+import { subjectPresentation } from '../../features/pages/subject-presentation';
 import { subjectBody } from '../../features/pages/subject-read';
 import { postSubjectRatingForm, type SubjectRatingFormHint } from '../../features/pages/rating-actions';
 import {
@@ -93,7 +94,6 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
     const signal = getRequest().signal;
     signal.throwIfAborted();
     let paths;
-    let publicBook = false;
     if (!data.realm) {
       const { client } = await subjectKernelClient(data.locale, undefined, undefined, signal);
       signal.throwIfAborted();
@@ -111,14 +111,12 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
       if (canonical.value.id !== data.id || canonical.value.slug !== data.slug || canonical.value.href.includes('/@'))
         throw redirect(canonicalRedirect(subjectUrlForView(canonical.value, requestedView), data.search));
       paths = canonical.value.paths;
-      publicBook = 'subject' in canonical.value && canonical.value.subject.type === 'schema:Book';
     }
 
     const verification = await subjectVerification();
     return {
       verification,
       paths,
-      publicBook,
     };
   });
 
@@ -339,9 +337,6 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       search.length <= subjectRouteSearchLimit(search) &&
       params.slug.length <= 128 &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(params.id);
-    const readQuestion = () => context.queryClient.prefetchQuery(subjectRatingQuery(params.id, locale, 'question'));
-    // The script-free form's public question is shared by locale and has no Subject operand.
-    let publicQuestion = renderRatingForm && combined ? readQuestion() : undefined;
     const cachedPage = combined ? context.queryClient.getQueryState(pageQuery.queryKey) : undefined;
     const attempt = combined
       ? await awaitSubjectRoute(signal, () => readPublicSubjectOverview(params.id, params.slug, locale, signal)).then(
@@ -361,11 +356,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     }
     const data =
       observed?.kind === 'page' && current && observed.verification
-        ? { verification: observed.verification, paths: current.paths, publicBook: false }
+        ? { verification: observed.verification, paths: current.paths }
         : await canonical();
     if (attempt && 'error' in attempt) throw attempt.error;
     if (observed?.kind === 'address') throw new PageReadError('dependency_unavailable', 503);
-    if (!publicQuestion && renderRatingForm && data.publicBook && !deps.board) publicQuestion = readQuestion();
     // Retain only a full reading under the shared page key. The address probe is specific to this route visit.
     const page = observed ?? (await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(pageQuery)));
     signal.throwIfAborted();
@@ -404,18 +398,21 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         ),
       );
     const subjectId = page.page.subject!;
+    const reading = subjectBody(page.page);
     const [documentLabels] = await awaitSubjectRoute(signal, () =>
       Promise.all([
         deps.slot === 'save'
           ? undefined
           : readSubjectDocumentLabels(subjectId, locale, deps.labelResult, deps.labelUndo, deps.undoKey),
         // The script-free form needs the public question in the HTML. The browser still owns private answers.
-        renderRatingForm && !page.page.account && !subjectPageRealm(page.page)
-          ? (publicQuestion ?? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question')))
+        renderRatingForm &&
+        !page.page.account &&
+        !subjectPageRealm(page.page) &&
+        subjectPresentation(reading?.subject).rating === 'primary'
+          ? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question'))
           : undefined,
       ]),
     );
-    const reading = subjectBody(page.page);
     if (
       deps.slot === 'save' &&
       (!reading ||

@@ -21,6 +21,7 @@ import { readLikes, writeLike, type LikePage, type LikeTarget } from './likes';
 
 type Props = {
   target: LikeTarget;
+  inline?: boolean;
   record?: { audience: RecordAudience; title: string; visual?: ReactNode };
   savePanel?: {
     open: boolean;
@@ -70,6 +71,7 @@ function LikeControl({
   current,
   onChange,
   record,
+  inline,
   savePanel,
   collectionPanel,
 }: Props & { subject: string; csrfToken: string; current: () => boolean }) {
@@ -109,7 +111,7 @@ function LikeControl({
     setEditing(true);
   }
   const secondary = useSecondaryAction(() => edit(), disabled);
-  const shouldRead = savePanel ? savePanel.open : managedAudience ? editing : visible;
+  const shouldRead = inline || (savePanel ? savePanel.open : managedAudience ? editing : visible);
   useEffect(() => {
     if (savePanel && !savePanel.open) {
       setEditing(false);
@@ -225,7 +227,7 @@ function LikeControl({
       {audienceLabel(display)}
     </span>
   );
-  const label = saved || !display ? m.library_dynamic_liked() : m.like_add_to_liked();
+  const label = inline ? m.reaction_like() : saved || !display ? m.library_dynamic_liked() : m.like_add_to_liked();
   const control = (
     <Button
       type="button"
@@ -234,11 +236,14 @@ function LikeControl({
       {...secondary}
       aria-keyshortcuts={disabled ? undefined : 'Shift+F10'}
       className={
-        !managedAudience
-          ? 'h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal'
-          : 'ui-control-sm h-auto min-h-11 max-w-full flex-wrap gap-1.5 whitespace-normal'
+        inline
+          ? 'ui-control h-auto min-h-10 min-w-0 max-w-full gap-1.5 rounded-full bg-muted px-3 whitespace-normal'
+          : !managedAudience
+            ? 'h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal'
+            : 'ui-control-sm h-auto min-h-11 max-w-full flex-wrap gap-1.5 whitespace-normal'
       }
-      aria-pressed={!collectionPanel || saved === undefined ? undefined : !!saved}
+      aria-haspopup={inline ? 'dialog' : undefined}
+      aria-pressed={(!inline && !collectionPanel) || saved === undefined ? undefined : !!saved}
       aria-expanded={savePanel ? editing : undefined}
       aria-busy={busy || (!display && !failure) || undefined}
       aria-disabled={disabled}
@@ -246,7 +251,7 @@ function LikeControl({
       title={hint}
       onClick={() => {
         if (editing) return;
-        if (managedAudience || savePanel) edit();
+        if (managedAudience || savePanel || inline) edit();
         else if (ready) void change(saved ? null : audience);
       }}
     >
@@ -270,7 +275,7 @@ function LikeControl({
           </span>
         </>
       )}
-      {!collectionPanel && !savePanel && visibility}
+      {!collectionPanel && !savePanel && !inline && visibility}
       {savePanel && !editing && ready && <ChevronRight aria-hidden className="rtl:rotate-180" />}
     </Button>
   );
@@ -357,6 +362,7 @@ function LikeControl({
     <>
       {control}
       {dialog}
+      {inline && !editing && recovery}
     </>
   );
 }

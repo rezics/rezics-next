@@ -24,6 +24,7 @@ import {
   SubjectCommunityVerificationContext,
   type CommunityWindow,
 } from './subject-community-window';
+import { OverviewContext } from './overview-context';
 import { GLOBAL } from './subject-ratings';
 import { focusReviewOrder, rememberBookReviewReturn } from './subject-review-history';
 import { SubjectReviewRow } from './subject-review-row';
@@ -359,6 +360,14 @@ export function CommunityFeed({
     region.editionQuestion.id === region.request?.reviewQuery?.ratingQuestionId &&
     !region.request?.reviewQuery?.q &&
     !region.request?.reviewQuery?.reviewTagId;
+  const overview = useContext(OverviewContext);
+  const watchingHere =
+    !review &&
+    !paged &&
+    currentContext?.place.kind === 'global' &&
+    overview?.readingView === 'overview' &&
+    overview.subject === currentContext.subjectId &&
+    (overview.subjectType === 'rezics:VideoWork' || overview.subjectType === 'schema:Episode');
   const realmDiscussion = !review && currentContext?.place.kind === 'realm';
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
   const currentPlace = currentContext
@@ -378,7 +387,7 @@ export function CommunityFeed({
           data-context-place-id={currentContext.place.id}
           className={cn(
             'break-words text-sm text-muted-foreground [overflow-wrap:anywhere]',
-            subjectReviews && 'sr-only',
+            (subjectReviews || watchingHere) && 'sr-only',
           )}
         >
           {m.subject_community_context_current({ subject: currentSubject, place: currentPlace }, options)}

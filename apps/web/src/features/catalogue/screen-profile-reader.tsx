@@ -866,6 +866,7 @@ export function ScreenProfileReader({
           link={link}
         />
       ) : null}
+      {compact && visit.type === 'schema:Episode' && afterEpisodes}
       {compact && characterPreview}
       {publicRead && release && visit.state === 'ready' ? (
         <>
@@ -967,7 +968,7 @@ export function ScreenProfileReader({
           )}
         </>
       ) : null}
-      {compact ? afterEpisodes : null}
+      {compact && visit.type !== 'schema:Episode' && afterEpisodes}
       <footer data-slot="screen-reading-details" className="min-w-0 space-y-3 empty:hidden">
         {parent && partIdentity && <CataloguePartEditor {...partIdentity} />}
         {compact ? (

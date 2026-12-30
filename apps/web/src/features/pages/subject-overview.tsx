@@ -4,14 +4,14 @@ import { CollectionDesignationControl } from '../catalogue/collection-designatio
 import { footprintTargetHref } from '../../footprint/target-href';
 import { shareCardPath } from '../../media/share-card-projection';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { ratingTargetGrain } from '@rezics/definitions/rating-target';
+import { subjectPresentation } from './subject-presentation';
 import { SubjectConnections } from './subject-connections-view';
 import { contextHref } from './context-navigation';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from './context-reader';
 import { useLocation, useRouter, type RouteApi } from '@tanstack/react-router';
 import { useQuery, type InferDataFromTag } from '@tanstack/react-query';
-import { useContext, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useState, type ComponentProps, type ReactNode } from 'react';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { SubjectPage, type SubjectActionsInput } from './subject';
 import { subjectBody } from './subject-read';
@@ -70,6 +70,28 @@ export function SubjectOverviewReader({
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
   const id = page.subject!;
   const coverRead = subjectBody(page);
+  const presentation = subjectPresentation(coverRead?.subject);
+  const ratingScope = JSON.stringify([
+    id,
+    locale,
+    readerKey,
+    session,
+    browserSession.subject,
+    page.context?.id,
+    presentation.layout,
+  ]);
+  const [requested, requestRating] = useState<string>();
+  if (requested && requested !== ratingScope) requestRating(undefined);
+  const primary = presentation.rating === 'primary' && !page.account;
+  const canRateVideo =
+    presentation.rating === 'menu' &&
+    !page.account &&
+    !realm &&
+    !page.requestedBoard &&
+    !page.board &&
+    page.context?.population.kind !== 'realm' &&
+    coverRead?.subject.context === PAGE_GLOBAL_CONTEXT;
+  const readRating = primary || (canRateVideo && requested === ratingScope);
   const definitions = coverRead && subjectCatalogueTagDefinitions(coverRead.subject, page.catalogue);
   const profile =
     coverRead &&
@@ -87,10 +109,10 @@ export function SubjectOverviewReader({
   const relationsQuery = useQuery(subjectRelationsQuery(pageRelationProperties(page), locale));
   const relations = relationsQuery.data ?? {};
   const [questionQuery, figureQuery, globalQuery, statisticsQuery] = [
-    useQuery(subjectRatingQuery(id, locale, 'question')),
-    useQuery(subjectRatingQuery(id, locale, 'figure')),
-    useQuery(subjectRatingQuery(id, locale, 'global')),
-    useQuery(subjectRatingQuery(id, locale, 'statistics')),
+    useQuery({ ...subjectRatingQuery(id, locale, 'question'), enabled: currentReader && readRating }),
+    useQuery({ ...subjectRatingQuery(id, locale, 'figure'), enabled: currentReader && primary }),
+    useQuery({ ...subjectRatingQuery(id, locale, 'global'), enabled: currentReader && primary }),
+    useQuery({ ...subjectRatingQuery(id, locale, 'statistics'), enabled: currentReader && primary }),
   ];
   const publicRatings: RatingSources = {
     question: questionQuery.data?.question ?? (questionQuery.isError ? { kind: 'failed' } : { kind: 'idle' }),
@@ -118,7 +140,7 @@ export function SubjectOverviewReader({
     view: 'overview',
     session: browserSession,
     enabled: currentReader,
-    includeOwnRating: ratingAdmission === 'available' && ratingTargetGrain(coverRead?.subject.type) === 'work',
+    includeOwnRating: readRating && ratingAdmission === 'available',
   });
   const reader = personal.reader;
   const ownRating =
@@ -170,7 +192,7 @@ export function SubjectOverviewReader({
         <RatingsRecoveryContext.Provider value={retryRatingSource}>
           <RatingPopulationsContext.Provider
             value={
-              ratings.question.kind === 'ready' ? (
+              primary && ratings.question.kind === 'ready' ? (
                 <SubjectRatingPopulations
                   subjectId={id}
                   question={ratings.question.value}
@@ -181,8 +203,9 @@ export function SubjectOverviewReader({
               ) : null
             }
           >
-            <RatingsContext.Provider value={ratings}>
+            <RatingsContext.Provider value={readRating ? ratings : undefined}>
               <SubjectPage
+                {...(canRateVideo ? { requestVideoRating: () => requestRating(ratingScope) } : {})}
                 readerPreferencesPending={personal.preferencesLoading}
                 communityQueryKey={data.communityQueryKey}
                 page={page}

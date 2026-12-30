@@ -42,7 +42,7 @@ import {
 } from '../fixtures/game-showcase';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
-import { communityAuthor, communityThread, withShowcaseReviewReport } from './subject-community';
+import { communityAuthor, communityCurrentEntry, communityThread, withShowcaseReviewReport } from './subject-community';
 import { authoredHistory } from './thread-history';
 import { prepareLinkedDiscussion } from './thread-reading-page';
 import {
@@ -207,6 +207,7 @@ export function newGameReviewId() {
 
 function threadCount(kind: GameThreadKind, subjectId: string) {
   const type = gameSubjectMap.get(subjectId)?.type;
+  if (subjectId === gameId(930) && kind === 'discussion') return 1;
   if (!type || !['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].includes(type) || subjectId === gameSparse.id)
     return 0;
   if (scenario === 'small-community' && subjectId === game.id && kind === 'review') return 4;
@@ -221,15 +222,18 @@ function threadAt(
 ): ReturnType<typeof communityThread> {
   const item = gameSubjectMap.get(subjectId)!;
   const primary = subjectId === game.id;
-  const title = primary
-    ? kind === 'review'
-      ? (gameReviewTitles[index] ?? `${gameReviewTitles[reviewIndex(index)]} · Player ${index + 1}`)
-      : discussionTitles[index]!
-    : kind === 'review'
-      ? subjectId === gameAddon.id
-        ? 'The night shift suits Tariq'
-        : `Playing ${item.labels.en}`
-      : `Questions about ${item.labels.en}`;
+  const trailer = subjectId === gameId(930) && kind === 'discussion';
+  const title = trailer
+    ? 'Did anyone spot the second light?'
+    : primary
+      ? kind === 'review'
+        ? (gameReviewTitles[index] ?? `${gameReviewTitles[reviewIndex(index)]} · Player ${index + 1}`)
+        : discussionTitles[index]!
+      : kind === 'review'
+        ? subjectId === gameAddon.id
+          ? 'The night shift suits Tariq'
+          : `Playing ${item.labels.en}`
+        : `Questions about ${item.labels.en}`;
   const identity = gameThreadBase(subjectId, kind);
   const base = communityThread(kind, false, { id: subjectId, label: item.labels.en! });
   const id = gameId(identity + index);
@@ -260,7 +264,9 @@ function threadAt(
             : subjectId === gameAddon.id
               ? 'I kept the ferry at the last stop a little longer each night to hear Tariq talk to the deckhand. I wish the winter route had one more crossing.'
               : `I played ${item.labels.en} with headphones. I could tell which pier I was approaching by the sound of the rigging before I saw a light through the fog.`
-          : `${title} Please name your exact release and language when comparing versions. Keep story spoilers marked so new players can join the conversation.`,
+          : trailer
+            ? 'At 0:37 a light flashes across the bay. Is it the ferry or the signal tower?'
+            : `${title} Please name your exact release and language when comparing versions. Keep story spoilers marked so new players can join the conversation.`,
         'blocks',
       ),
       sha256: 'a'.repeat(64),
@@ -360,8 +366,10 @@ function threadWindow(
   sort?: SubjectThreadSort,
 ) {
   const added = kind === 'review' && id === game.id ? gameVisit?.thread : undefined;
-  return showcaseThreadPage({
-    subject: { id, label: gameSubjectMap.get(id)!.labels.en! },
+  const item = gameSubjectMap.get(id)!;
+  const subject = { id, label: item.labels.en! };
+  const page = showcaseThreadPage({
+    subject,
     kind,
     place,
     member,
@@ -379,6 +387,9 @@ function threadWindow(
     sort,
     includeTotal,
   });
+  if (kind === 'discussion' && item.type === 'rezics:VideoWork' && place === GLOBAL)
+    return { ...page, entry: communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in') };
+  return page;
 }
 
 export function gameRelationPage(

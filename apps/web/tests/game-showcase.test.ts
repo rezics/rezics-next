@@ -35,6 +35,7 @@ import {
   type GameReaderReady,
 } from '../src/features/catalogue/game-reader/model';
 import { gameDateLabel, gameDatePresentation } from '../src/features/catalogue/game-reader/date';
+import { subjectPresentation } from '../src/features/pages/subject-presentation';
 import { subjectPageJsonLd } from '../src/features/pages/subject-page-summary';
 import { subjectTabs } from '../src/features/pages/views';
 import { GLOBAL, QUESTION } from '../src/kernel/fake/ratings';
@@ -90,6 +91,26 @@ async function ready(): Promise<GameReaderReady> {
   if (!result.ok) throw new Error(`Expected a native Game reading, received ${result.reason}`);
   return result;
 }
+
+test('A playable trailer stays watch-first unless the current form selects a single standalone work', () => {
+  const trailer = gameSubjectRead(gameId(930)).subject;
+  const property = 'rezics:videoForm';
+  const standalone = gameStatement(property, 'standalone');
+  const video = gameStatement(property, 'video');
+  const selected = {
+    ...trailer,
+    statements: { ...trailer.statements, [property]: [video, { ...standalone, rank: 'preferred' as const }] },
+  };
+  const regular = subjectPresentation(trailer);
+  expect(regular).toEqual({ layout: 'watch', rating: 'menu', library: 'inline' });
+  expect(subjectPresentation(selected)).toEqual({ layout: 'work', rating: 'primary', library: 'primary' });
+  expect(subjectPresentation({ ...selected, resolution: { [property]: 'unresolved' } })).toEqual(regular);
+  expect(subjectPresentation({ ...selected, release: 'withdrawn' })).toEqual(regular);
+  expect(subjectPresentation({ ...trailer, statements: { [property]: [video, standalone] } })).toEqual(regular);
+  expect(
+    subjectPresentation({ ...trailer, statements: { [property]: [{ ...standalone, rank: 'deprecated' }] } }),
+  ).toEqual(regular);
+});
 
 test('every installed Game tab is served by its released composition and has its planned responses', async () => {
   const client = kernel();

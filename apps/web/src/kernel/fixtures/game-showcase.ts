@@ -983,6 +983,11 @@ export const gameSubjects = [
     gameStatement('schema:author', gameStudio.id),
     gameStatement('schema:url', 'https://north-quay.example/harbour-lights'),
   ]),
+  subject(935, 'rezics:VideoWork', 'Lighting the bay · A video essay', [
+    gameStatement('rezics:videoForm', 'standalone'),
+    gameStatement('schema:author', gameStudio.id),
+    gameStatement('rezics:watchUrl', 'https://north-quay.example/essays/lighting-the-bay'),
+  ]),
   ...gamePackages,
   ...gameQuests,
   ...novelParts,

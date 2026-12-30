@@ -178,6 +178,8 @@ type SubjectRatingControlProps = {
   initialFailure?: boolean;
   hideQuestionLabel?: boolean;
   inDialog?: boolean;
+  /** An enclosing menu dialog owns the trigger and restores focus on completion. */
+  onDialogComplete?: (() => void) | undefined;
   write?: RatingWrite;
   /** Embedded in the review writer. Only revision-checked saves are offered here. */
   reviewComposer?: { isEditable: () => boolean; onPendingChange: (pending: boolean) => void };
@@ -215,6 +217,7 @@ function MountedSubjectRatingControl({
   initialFailure = false,
   hideQuestionLabel = false,
   inDialog = false,
+  onDialogComplete,
   write,
   reviewComposer,
   render,
@@ -239,6 +242,10 @@ function MountedSubjectRatingControl({
     return () => onPendingChange?.(false);
   }, [pending, onPendingChange]);
   const [savedCount, setSavedCount] = useState(0);
+  const complete = () => {
+    setSavedCount((count) => count + 1);
+    onDialogComplete?.();
+  };
   const [failure, setFailure] = useState<string | null>(formResultFailure(locale, initialResult, initialFailure));
   useEffect(() => {
     setFailure(formResultFailure(locale, initialResult, initialFailure));
@@ -371,7 +378,7 @@ function MountedSubjectRatingControl({
         },
       });
       if (saved && isCurrent()) {
-        setSavedCount((count) => count + 1);
+        complete();
         pendingCommand.current = null;
         setRetryable(false);
       }
@@ -501,7 +508,7 @@ function MountedSubjectRatingControl({
             onRead={() => void reloadConflict()}
             onKeep={() => {
               setConflict(undefined);
-              if (checked) setSavedCount((count) => count + 1);
+              if (checked) complete();
             }}
             onSave={() => change(conflict.draft.units, conflict.draft.audience)}
           />
@@ -510,8 +517,8 @@ function MountedSubjectRatingControl({
             key={draftKey}
             question={question}
             hideQuestionLabel={hideQuestionLabel}
-            inDialog={inDialog}
-            nativeFallback={!reviewComposer}
+            inDialog={inDialog || !!onDialogComplete}
+            nativeFallback={!reviewComposer && !onDialogComplete}
             allowClear={!reviewComposer}
             failure={original ? null : failure}
             locale={locale}

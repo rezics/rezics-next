@@ -8,6 +8,7 @@ import { SubjectStreamDirectory, selectedStreamDocument } from './subject-stream
 import './subject-page-render-binding';
 import { videoSource } from '../../video/passage';
 import { WatchLayout } from '../../video/watch-layout';
+import { subjectPresentation } from './subject-presentation';
 import { VideoDiscussion, VideoOverview, videoTools, videoType } from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -118,7 +119,7 @@ import { BookRatingProvider } from './book-ratings-authoring';
 import { BookPrivacyRatingContext } from '../../library/subject-entry-state-review/rating';
 import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
-import { SubjectMoreActions } from './subject-reactions-view';
+import { SubjectMoreActions, VideoMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from './subject-cover-report';
 import {
   createContext,
@@ -265,7 +266,13 @@ import { pageContext } from './page-model';
 export { pageContext } from './page-model';
 export type { SubjectPageLoad } from './subject-page-load';
 
-export type SubjectActionsInput = { id: string; type: string; locale: string; allowLike: boolean };
+export type SubjectActionsInput = {
+  id: string;
+  type: string;
+  locale: string;
+  allowLike: boolean;
+  presentation: 'book' | 'detail' | 'watch';
+};
 
 import { subjectPageJsonLd, subjectPageRealm, subjectPageTitle } from './subject-page-summary';
 export {
@@ -519,6 +526,7 @@ export function SubjectPage({
   link,
   actions,
   bookActions,
+  requestVideoRating,
   designation,
   supplementaryActions,
   accountActions,
@@ -585,6 +593,7 @@ export function SubjectPage({
   locale: string;
   messages: PageMessages;
   link?: ComponentProps<typeof PageData>['link'];
+  requestVideoRating?: () => void;
   actions?: (subject: SubjectActionsInput) => ReactNode;
   designation?: ReactNode;
   supplementaryActions?: ReactNode;
@@ -642,6 +651,13 @@ export function SubjectPage({
   }, [page.catalogue, page.document, suppliedRelations, locale]);
   const pageStreamHeading = useContext(PageStreamHeadingContext);
   const read = subjectBody(page);
+  const presentation = subjectPresentation(read?.subject);
+  const compactWatch =
+    overview &&
+    !framed &&
+    !page.account &&
+    !read?.account &&
+    (presentation.layout === 'watch' || presentation.layout === 'episode');
   const semanticProfiles = read
     ? selectSubjectPageProfiles({
         type: read.subject.type,
@@ -712,7 +728,17 @@ export function SubjectPage({
   const returnSource = catalogueFileSourceId(fileSource);
   const existingActions =
     read && actions
-      ? actions({ id: read.subject.id, type: read.subject.type, locale, allowLike: !page.account && !read.account })
+      ? actions({
+          id: read.subject.id,
+          type: read.subject.type,
+          locale,
+          allowLike: !page.account && !read.account,
+          presentation: compactWatch
+            ? 'watch'
+            : read.subject.type === 'schema:Book' || read.subject.type === 'schema:BookSeries'
+              ? 'book'
+              : 'detail',
+        })
       : null;
   const readingContext =
     !framed && !page.account && read && (realm || shelf)
@@ -1457,6 +1483,13 @@ export function SubjectPage({
       (view === 'editions' && gameReaderEntry(detailIdentity?.subject.type ?? '', detailIdentity?.summary?.types)));
   const hasGameContents = view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation;
   const renderedDocument = useMemo(() => {
+    if (overview && !page.account && !framed && presentation.rating !== 'primary') {
+      const projected = projectReadingDocument(
+        selectedDocument,
+        (node) => node.type === 'RatingSummary' || (compactWatch && node.type === 'ReviewList'),
+      );
+      return readingOverview ? readingOverviewDocument(projected, readingDomain) : projected;
+    }
     if (readingOverview) return readingOverviewDocument(selectedDocument, readingDomain);
     // The inline subject tab shows every populated group, preserving sparse, continued and failed reads.
     if (
@@ -1488,6 +1521,10 @@ export function SubjectPage({
   }, [
     readingOverview,
     readingDomain,
+    overview,
+    framed,
+    presentation.rating,
+    compactWatch,
     detailIdentity,
     hasGameContents,
     selectedDocument,
@@ -1674,13 +1711,18 @@ export function SubjectPage({
   const overviewNavigation = overview && !framed && !page.account && read && !read.account ? viewNavigation : undefined;
   // A single overview has no panel to switch to. Put the other destinations beside its facts.
   const inlineViews =
-    !!overviewNavigation && !bookNavigation && hasOnlyOverviewPanel(overviewNavigation.tabs, hasClassification);
+    !!overviewNavigation &&
+    !bookNavigation &&
+    (compactWatch || hasOnlyOverviewPanel(overviewNavigation.tabs, hasClassification));
   const reviewNode = Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
     (node) => node.type === 'ReviewList',
   )?.props.id;
   const detailCommunity = detailTop && !readingOverview;
-  const communityLinks =
-    (inlineViews || profileLead) && detailCommunity ? readingCommunityDestinations(typeof reviewNode === 'string') : [];
+  const communityLinks = compactWatch
+    ? [{ view: 'discussion' }]
+    : (inlineViews || profileLead) && detailCommunity
+      ? readingCommunityDestinations(typeof reviewNode === 'string')
+      : [];
   // The profile's Details disclosure owns the full record. Keep the directory available on other views.
   const profileDetails =
     profileLead &&
@@ -1757,7 +1799,9 @@ export function SubjectPage({
     />
   );
   const workVisit =
-    (readingOverview || (overview && !framed && !page.account && typeof reviewNode === 'string')) && read
+    presentation.rating === 'primary' &&
+    (readingOverview || (overview && !framed && !page.account && typeof reviewNode === 'string')) &&
+    read
       ? {
           subjectId: read.subject.id,
           subjectType: read.subject.type,
@@ -1774,7 +1818,38 @@ export function SubjectPage({
       ? Array.from(walkStructuralContent(platformRegistry, selectedDocument.content)).find(isWorkCharacterPreview)
       : undefined;
   const characterPreview = characterNode ? <dataComponents.Appearances {...characterNode.props} /> : null;
-  const readingCommunity = (
+  // Use the admitted thread window, including its continuation and retry. A site can offer a
+  // discussion destination without embedding that window in the overview.
+  const watchThreads =
+    compactWatch &&
+    (readingOverview || (detailTop && viewNavigation)) &&
+    placesType(selectedDocument.content, 'ThreadList') ? (
+      <CompositionRender
+        document={projectReadingDocument(
+          selectedDocument,
+          (node) =>
+            node.type !== 'ThreadList' &&
+            !platformRegistry.components.find((item) => item.type === node.type)?.slots?.length,
+        )}
+        definitions={pageDefinitions}
+        components={pageComponents(framed)}
+        root={PageRoot}
+      />
+    ) : null;
+  const watchDiscussion =
+    compactWatch &&
+    (watchThreads ??
+      (viewNavigation && (
+        <ReadingCommunity
+          {...viewNavigation}
+          tabs={viewNavigation.tabs.filter((tab) => tab.view === 'discussion')}
+          community={page.community}
+          queryKey={communityQueryKey}
+        />
+      )));
+  const readingCommunity = compactWatch ? (
+    watchDiscussion
+  ) : (
     <>
       {readingDomain === 'game' && characterPreview}
       {subjectQuotes}
@@ -1935,7 +2010,12 @@ export function SubjectPage({
       <SubjectWorkPublication typeLabel={workTypeLabel} />
     ) : null;
   const audienceProfile =
-    detailTop && read && releasedDefinitions && !peopleFamily && page.context?.population.kind !== 'realm'
+    detailTop &&
+    read &&
+    releasedDefinitions &&
+    !compactWatch &&
+    !peopleFamily &&
+    page.context?.population.kind !== 'realm'
       ? libraryProfile(releasedDefinitions, read.subject.type)
       : undefined;
   const audience = read && audienceProfile?.entryStateSet && (
@@ -2185,12 +2265,14 @@ export function SubjectPage({
     read.subject.context === factsContext
       ? { subject: read.subject, locale, reader: publicationReader, realm: realm ?? factsRealm }
       : undefined;
-  const watch = detailTop && !bookTop && video?.subject.type === videoType && video;
+  const watch = detailTop && !bookTop && (video?.subject.type === videoType || compactWatch) && video;
+  const MoreActions = watch && requestVideoRating ? VideoMoreActions : SubjectMoreActions;
   const PageLayout = watch ? WatchLayout : 'div';
   const detailLead =
     detailTop && read && !bookTop
       ? {
           family,
+          compactWatch,
           video: watch
             ? (caption: ReactNode, menu: ReactNode) => <VideoOverview {...watch} caption={caption} menu={menu} />
             : undefined,
@@ -2208,9 +2290,12 @@ export function SubjectPage({
           workPublication: softwareFacts?.kind === 'release' ? softwareOverviewFacts : workPublication,
           audience,
           follow: !!peopleFamily && !!actions,
-          showScore: !chapterOverview && (!!workVisit || placesType(composition.remaining.content, 'RatingSummary')),
+          showScore:
+            presentation.rating === 'primary' &&
+            !chapterOverview &&
+            (!!workVisit || placesType(composition.remaining.content, 'RatingSummary')),
           showLibrary:
-            creativeWork ||
+            presentation.library !== 'secondary' ||
             readingOverview ||
             !!software ||
             !!softwareFacts ||
@@ -2222,13 +2307,15 @@ export function SubjectPage({
           reviewCount,
           showRatings: () => select('overview'),
           menu: actions && (
-            <SubjectMoreActions
+            <MoreActions
+              key={requestVideoRating ? detailScope : undefined}
+              {...(requestVideoRating ? { requestVideoRating } : {})}
               placement="detail-lead"
               bookActions={bookActions}
               showFollow={!peopleFamily}
               extraEntries={
-                watch
-                  ? videoTools(watch)
+                video
+                  ? videoTools(video)
                   : claimable
                     ? [
                         {
@@ -2563,6 +2650,43 @@ export function SubjectPage({
         )}
       </div>
     );
+  const arcOverview =
+    overview && !readingOverview && read && !page.account ? (
+      <StoryArcOverview
+        address={currentAddress}
+        subject={read.subject}
+        definitions={vocabulary}
+        source={page}
+        reader={page.requestedReader ?? null}
+        settings={reader}
+        id={read.subject.id}
+        context={page.context?.id ?? read.subject.context}
+        locale={locale}
+        {...(realm !== undefined ? { realm } : {})}
+      />
+    ) : null;
+  const afterViewing = compactWatch || presentation.layout === 'program';
+  const comparison = overview &&
+    !framed &&
+    !readerPreferencesPending &&
+    read &&
+    !page.account &&
+    !read.account &&
+    !page.requestedBoard &&
+    read.subject.id === page.subject &&
+    read.subject.context === factsContext &&
+    (factsRealm || (!realm && factsContext === candidateContext)) && (
+      <SubjectComparison
+        source={page}
+        queryKey={communityQueryKey}
+        id={read.subject.id}
+        title={subjectPageTitle(page, locale)}
+        context={read.subject.context}
+        realm={factsRealm}
+        reader={page.requestedReader ?? null}
+        locale={locale}
+      />
+    );
   function renderDetailPanels(gameBody?: ReactNode, gameTools?: ReactNode): ReactNode {
     // The first preference read can retire spoiler-sensitive content while a contributor
     // already has a menu open. Keep the tools mounted for the same reader and Subject.
@@ -2578,6 +2702,20 @@ export function SubjectPage({
           )}
         >
           <Fragment key={panelScope}>
+            {compactWatch && (
+              <>
+                {classification && (
+                  <NativeDisclosure label={m.subject_classification({}, { locale: locale as never })}>
+                    {classification}
+                  </NativeDisclosure>
+                )}
+                {arcOverview}
+                {subjectQuotes}
+                {workTitles}
+                {comparison}
+                {workConnections}
+              </>
+            )}
             {detailTop && citationExport}
             {!software && !peopleFamily && !readingOverview && (
               <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
@@ -2598,7 +2736,7 @@ export function SubjectPage({
             {detailTop && read && (
               <SubjectPurchaseSlot
                 context={{ subjectId: read.subject.id, subjectType: read.subject.type, locale }}
-                region={detailLead && !detailLead.showLibrary ? 'both' : 'private'}
+                region={detailLead && (!detailLead.showLibrary || compactWatch) ? 'both' : 'private'}
               />
             )}
             {literarySubject && (
@@ -2897,20 +3035,7 @@ export function SubjectPage({
         {!overview && bar}
         {view === 'details' && softwareReading && overviewTags}
         {overview && !header && !gameOverview && afterHeader}
-        {overview && !readingOverview && read && !page.account ? (
-          <StoryArcOverview
-            address={currentAddress}
-            subject={read.subject}
-            definitions={vocabulary}
-            source={page}
-            reader={page.requestedReader ?? null}
-            settings={reader}
-            id={read.subject.id}
-            context={page.context?.id ?? read.subject.context}
-            locale={locale}
-            {...(realm !== undefined ? { realm } : {})}
-          />
-        ) : null}
+        {!compactWatch && arcOverview}
         {overview && gameReturnStatus ? (
           <div className="space-y-2" data-game-return-status="">
             <p role="status">{gameReturnMessage(gameReturnStatus, locale)}</p>
@@ -2949,7 +3074,7 @@ export function SubjectPage({
           />
         ) : null}
         {video && !watch && <VideoOverview {...video} />}
-        {video && video.subject.type === videoType && <VideoDiscussion {...video} />}
+        {video && !compactWatch && video.subject.type === videoType && <VideoDiscussion {...video} />}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>
             <AlbumTrackOverview
@@ -3040,33 +3165,14 @@ export function SubjectPage({
           />
         ) : null}
 
-        {overview &&
-          !framed &&
-          !readerPreferencesPending &&
-          read &&
-          !page.account &&
-          !read.account &&
-          !page.requestedBoard &&
-          read.subject.id === page.subject &&
-          read.subject.context === factsContext &&
-          (factsRealm || (!realm && factsContext === candidateContext)) && (
-            <SubjectComparison
-              source={page}
-              queryKey={communityQueryKey}
-              id={read.subject.id}
-              title={subjectPageTitle(page, locale)}
-              context={read.subject.context}
-              realm={factsRealm}
-              reader={page.requestedReader ?? null}
-              locale={locale}
-            />
-          )}
-        {!bookWorkOverview && !directory && workConnections}
+        {!afterViewing && comparison}
+        {!afterViewing && !bookWorkOverview && !directory && workConnections}
         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
           <SubjectCommunityContext.Provider
             value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
           >
             <SubjectCommunityVerificationContext.Provider value={verification}>
+              {compactWatch && !readingOverview && watchDiscussion}
               {software && read && (
                 <SoftwareOverview
                   reading={software}
@@ -3242,8 +3348,15 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
-        {!readingOverview && subjectQuotes}
-        {detailCommunity && viewNavigation && (
+        {compactWatch && video?.subject.type === videoType && <VideoDiscussion {...video} />}
+        {presentation.layout === 'program' && (
+          <>
+            {comparison}
+            {!directory && workConnections}
+          </>
+        )}
+        {!readingOverview && !compactWatch && subjectQuotes}
+        {!compactWatch && detailCommunity && viewNavigation && (
           <ReadingCommunity
             {...viewNavigation}
             community={page.community}
@@ -3251,7 +3364,7 @@ export function SubjectPage({
             hasReviewSection={typeof reviewNode === 'string'}
           />
         )}
-        {readingLayout && workTitles}
+        {readingLayout && !compactWatch && workTitles}
         {!readingLayout && (
           <>
             {discoveryLinks(true)}
@@ -3374,6 +3487,7 @@ export function SubjectPage({
                     })}
                   >
                     <PageLayout
+                      data-subject-layout={overview && !page.account ? presentation.layout : undefined}
                       data-shell-layout={software || gameOverview || watch ? 'wide' : undefined}
                       data-shell-navigation={software || watch ? 'drawer' : undefined}
                       data-software-layout={software ? '' : undefined}
