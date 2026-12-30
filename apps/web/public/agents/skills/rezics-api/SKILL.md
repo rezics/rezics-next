@@ -14,6 +14,14 @@ evidence, `conversations` for transcripts, `knowledge` for memos or documents, `
 Continue or private exports and `publishing` for a host-selected author.
 If working from a website, follow the same topics in [the skill index](/agents/index.json).
 
+## Storage and releases
+
+Discover `drive.capabilities` under the selected account. Inspect `drive.usage` for owned work and
+separate contributor credit. Follow each page's next token until it is null. Use `drive.status` before
+resuming an upload and check the final digest. A transfer changes the storage owner and invalidates
+existing shares. Confirm the intended recipient and amount before accepting. Publication requires an
+independent review. Use `drive.public_resolve` and `drive.public_read` for guest-enabled releases.
+
 ## Navigate or choose a local host
 
 Call `rezics_destinations({})` offline. Resolve a `web` path against the configured main Website.

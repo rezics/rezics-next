@@ -103,11 +103,32 @@ test('only the reviewed digest of a disclosed music version plays, with an owner
       sha256,
     };
     await music('create', { ...request, license: 'CC0-1.0' }, 404, true);
+    await native.pool.query(
+      "INSERT INTO content.file_policy_rule(account_id,category,mode,limit_files) VALUES ($1,'music','enforce',1)",
+      [owner],
+    );
+    const usage = async () =>
+      (
+        await native.pool.query(
+          `SELECT used_bytes::integer,reserved_bytes::integer,physical_bytes::integer,files::integer,reserved_files::integer
+       FROM content.file_usage WHERE owner_kind='account' AND owner_id=$1 AND category='music'`,
+          [owner],
+        )
+      ).rows[0];
     const { id } = await music('create', request, 200, true);
+    await music('create', request, 413, true);
+    expect(await usage()).toEqual({
+      used_bytes: 0,
+      reserved_bytes: wave.length,
+      physical_bytes: 0,
+      files: 0,
+      reserved_files: 1,
+    });
     const part = { id, index: 0, base64: wave.subarray(0, MUSIC_CHUNK_BYTES).toString('base64') };
     const key = crypto.randomUUID();
     await music('upload', part, 200, true, key);
     expect(await music('upload', part, 200, true, key)).toMatchObject({ nextIndex: 1 });
+    expect((await usage()).physical_bytes).toBe(MUSIC_CHUNK_BYTES);
     await music('submit', { id }, 409, true);
     const last = { id, index: 1, base64: wave.subarray(MUSIC_CHUNK_BYTES).toString('base64') };
     await music('upload', last, 200, true);
@@ -117,6 +138,13 @@ test('only the reviewed digest of a disclosed music version plays, with an owner
       channels: 1,
       loopMode: 'loop',
       loopEndFrame: 48000,
+    });
+    expect(await usage()).toEqual({
+      used_bytes: wave.length,
+      reserved_bytes: 0,
+      physical_bytes: wave.length,
+      files: 1,
+      reserved_files: 0,
     });
     const point = { id, index: 1 };
     await music('read', point, 404);
@@ -141,6 +169,16 @@ test('only the reviewed digest of a disclosed music version plays, with an owner
     expect(await music('withdraw', { id }, 200, true)).toMatchObject({ state: 'withdrawn' });
     const remnants = await native.pool.query('SELECT 1 FROM content.music_chunk WHERE submission_id=$1 LIMIT 1', [id]);
     expect(remnants.rowCount).toBe(0);
+    expect(
+      (await native.pool.query("SELECT 1 FROM content.file_object WHERE owner_id=$1 AND state='retired'", [owner]))
+        .rowCount,
+    ).toBe(2);
+    const traffic = (
+      await native.pool.query(
+        "SELECT sum(bytes)::integer AS n FROM content.file_traffic WHERE category='music' AND operation='download'",
+      )
+    ).rows[0]!;
+    expect(traffic.n).toBe(2 * (wave.length - MUSIC_CHUNK_BYTES));
   } finally {
     await native.close();
   }

@@ -129,6 +129,17 @@ test('a verified Telegram sender can take exactly the enrolled public revision a
     for (const denied of [other, anonymous, changed, { ...first, revisionId: reply.revisionId }]) {
       expect((await claim(denied)).status).toBe(404);
     }
+    const posts = async (ownerId: string) =>
+      Number(
+        (
+          await f.pool.query(
+            `SELECT resources FROM content.file_inventory
+             WHERE owner_kind='account' AND owner_id=$1 AND category='post' AND stripe=0`,
+            [ownerId],
+          )
+        ).rows[0]?.resources ?? 0,
+      );
+    const before = [await posts(publisher), await posts(account)] as const;
     for (const post of [first, reply]) {
       const key = crypto.randomUUID();
       expect((await claim(post, key)).status).toBe(200);
@@ -136,6 +147,8 @@ test('a verified Telegram sender can take exactly the enrolled public revision a
       expect((await claim(post)).status).toBe(404);
     }
     await deliverAuthorItems(thread.id, f.pool);
+    expect(await posts(publisher)).toBe(before[0] - 2);
+    expect(await posts(account)).toBe(before[1] + 2);
     // Redelivery of the bot's real creation envelopes must never recreate its
     // private locators, even if the prior command is now routed to the human.
     const projection = createAuthorItemEffect(f.pool);

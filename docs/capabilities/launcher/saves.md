@@ -199,8 +199,8 @@ keep independent histories. Signing in and closing a game never transfer a save.
    Each root includes all its files, so use a manually selected folder only for saves.
 2. Review the game, portable profile, scope, file counts and transfer size. If another copy exists, identify
    the generation you continued playing or keep the new copy as a separate variant. A completed identical
-   backup already satisfies the upload. Each new generation stays available until explicitly deleted.
-   A partial upload reserves space too.
+   backup already satisfies the upload. Completed generations stay available until explicitly deleted.
+   An upload reserves its full size. To resume, review the same backup within seven days of starting the upload.
 3. On the receiving device, link the intended installation to the same profile. Choose the generation by
    world, date, size and checksum. When the world is missing from both local saves and history, its short
    identifier appears until the verified download supplies the folder name. Download each diverging

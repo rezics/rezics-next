@@ -1,6 +1,6 @@
 import type { MusicRelease, MusicRequest, MusicSubmission } from '@rezics/operations/music';
 import type { CommandTransaction } from '../../command/command.ts';
-import type { AccountActor } from '../../request/access.ts';
+import type { HeldChunk } from '../files/objects.ts';
 import { epoch, query } from '../video/database.ts';
 import { missing, route } from '../video/model.ts';
 import type { Details } from './authority.ts';
@@ -20,12 +20,6 @@ export type Submission = {
   details: Details | null;
 };
 
-export function independent(actor: AccountActor, item: Submission) {
-  return ![item.owner_id, item.contributor_principal].some(
-    (id) => id && (actor.accountId === id || actor.requestedBy === id),
-  );
-}
-
 export async function getSubmission(db: CommandTransaction, id: string, forUpdate = false) {
   if (!forUpdate) await epoch(db, id);
   return (await query<Submission>(db)(forUpdate ? lock : entry, { id, route: route(id) })).rows[0] ?? missing();
@@ -43,5 +37,5 @@ export function present(item: Submission): MusicSubmission {
 }
 
 export async function readChunks(db: CommandTransaction, id: string, index: number, count: number) {
-  return (await query<{ part_index: number; bytes: Buffer }>(db)(chunks, { id, index, count })).rows;
+  return (await query<HeldChunk & { part_index: number }>(db)(chunks, { id, index, count })).rows;
 }

@@ -6,6 +6,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { fetchSourceImage, SourceImageRejection } from './fetch-source-image.ts';
 import { tupleRoute } from './imported-contract.ts';
 import { mediaCropFragment, type MediaImportDependencies } from './media-import.ts';
+import { purgeObject } from './erasure-job.ts';
 import type { MediaStorage } from './media-storage.ts';
 import { readFences } from './source-fences.ts';
 import readWork from './read-import-media-work.sql';
@@ -234,7 +235,7 @@ export async function processImportedMedia(
   }
   // Rejection + pending fence + ID-only governance event commit before I/O.
   // Failed deletion is retried by this step and independently by the purge relay.
-  if (purge) await deps.storage.deletePrefix(`m/${mediaId}/`);
+  if (purge) await purgeObject(deps.pool, deps.storage, mediaId);
   // A source fence committed after preparation is deliberately not cleared here.
   // Every final disclosure/download must independently enforce its current value.
   return outcome;

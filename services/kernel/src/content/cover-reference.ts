@@ -2,6 +2,7 @@ import { authoritativeTimeValue, currentCommand, type CommandTransaction } from 
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import type { ClaimMediaInput } from './media.ts';
+import adoptWikiMedia from './adopt-wiki-media.sql';
 import claimCoverMediaStatement from './claim-cover-media.sql';
 import { coverReferenceSource } from './cover-reference-read.ts';
 
@@ -67,4 +68,19 @@ export async function claimCoverMedia(
   });
   if (rows.length !== input.mediaIds.length || rows.some((row) => coverReferenceSource(row) === null))
     throw new TypeError('Cover media is unavailable for this reference');
+}
+
+/** The Global adoption command supplies its selected native facts after acceptance.
+ * Only matching, already claimed assets can move from staging to the public catalogue.
+ */
+export async function adoptWikiImages(
+  tx: CommandTransaction,
+  subjectId: string,
+  mediaIds: readonly string[],
+): Promise<void> {
+  const route = routeOf(subjectId);
+  if (route === null || currentCommand(tx).partition !== partitionOf(route))
+    throw new TypeError('Invalid Wiki image adoption context');
+  const ids = [...new Set(mediaIds.filter((id) => routeOf(id) === route))];
+  if (ids.length) await adoptWikiMedia.run(tx, { route, subject_id: subjectId, media_ids: ids });
 }

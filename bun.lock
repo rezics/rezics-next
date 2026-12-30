@@ -478,6 +478,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@elysia/eden": "2.0.0-rc.2",
+        "@noble/hashes": "2.5.1",
         "@rezics/access": "workspace:*",
         "@rezics/auth-contract": "workspace:*",
         "@rezics/composition": "workspace:*",

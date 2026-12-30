@@ -7,6 +7,7 @@ with the [asset types](../../packages/definitions/catalogue/asset.yaml) active a
 
 | Task | Guide |
 | --- | --- |
+| Upload and transfer a game, archive or model, inspect storage or download a release | [Drive](../../services/kernel/src/content/files/README.md#agent-workflow) |
 | Choose playable music by scene or submit a recording | [Open music](#find-music-for-a-scene) |
 | Prepare drafts from local models, textures, audio and effects | [Intake](../../packages/distribution/INTAKE.md) · [Blender](blender/README.md) |
 | Find external listings or sellers | [Fab](../../packages/distribution/FAB.md) |

@@ -1,0 +1,247 @@
+import { DriveError, type DriveCall } from '@rezics/client/drive';
+import type { DriveAction, DriveCategory, DriveOperation, DriveRequest, DriveResponse } from '@rezics/operations/drive';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ShortIdentifier } from '@rezics/ui/short-identifier';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageMove } from '../search/visited-pages';
+
+type Drive = {
+  call: DriveCall;
+  can: (permission: DriveAction) => boolean;
+  generation: number;
+  refresh: (message?: string) => void;
+};
+
+export const DriveContext = createContext<Drive | null>(null);
+
+export function useDrive() {
+  const value = useContext(DriveContext);
+  if (!value) throw new Error('Drive session required');
+  return value;
+}
+
+export function bytes(count: number) {
+  const magnitude = Math.min(4, Math.floor(Math.log(Math.max(1, count)) / Math.log(1024)));
+  const amount = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }).format(count / 1024 ** magnitude);
+  return amount + ' ' + ['B', 'KiB', 'MiB', 'GiB', 'TiB'][magnitude];
+}
+
+export function date(value: string, time = false) {
+  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', ...(time ? { timeStyle: 'short' } : {}) }).format(
+    new Date(value),
+  );
+}
+
+export function category(value: DriveCategory) {
+  return {
+    post: m.favorites_filter_posts,
+    book: m.feeds_books,
+    knowledge: m.drive_knowledge,
+    avatar: m.settings_profile_avatar,
+    realm: m.library_following_kind_realm,
+    zone: m.drive_zone,
+    wiki: m.drive_wiki,
+    music: m.studio_music_title,
+    video: m.discover_videos,
+    save: m.game_bridge_title,
+    drive: m.drive_title,
+    game: m.discover_games,
+    model: m.drive_models,
+    package: m.drive_packages,
+  }[value]();
+}
+
+export function Reference({ value, label, full = false }: { value: string; label?: string; full?: boolean }) {
+  return (
+    <ShortIdentifier
+      value={value}
+      full={full}
+      label={label}
+      labels={{
+        copy: m.following_reading_copy(),
+        copied: m.resource_id_copied(),
+        failed: m.following_reading_copy_failed(),
+      }}
+    />
+  );
+}
+
+export function failure(error: unknown, command = false) {
+  const status = error instanceof DriveError ? error.status : 0;
+  if (status === 404 || status === 410) return m.drive_offline();
+  if (status === 401 || status === 403) return m.drive_unavailable();
+  if (status === 409 || status === 412) return m.drive_conflict();
+  if (status === 400 || status === 422) return m.drive_invalid();
+  if ([413, 429, 507].includes(status)) return m.drive_limit();
+  if (command && (!status || status >= 500)) return m.drive_uncertain();
+  return m.drive_failed();
+}
+
+type Result<T> = { value?: T; issue?: string; retry: () => void };
+
+// A changed reader remounts the whole workspace. A changed selector must drop the previous page immediately.
+export function useRead<K extends DriveOperation>(op: K, input: DriveRequest[K] | null): Result<DriveResponse[K]> {
+  const { call, generation } = useDrive();
+  const [attempt, retry] = useState(0);
+  const key = JSON.stringify([op, input]);
+  const [result, set] = useState<{ key: string; value?: DriveResponse[K]; issue?: string }>();
+  useEffect(() => {
+    let live = true;
+    if (input === null) return;
+    set((previous) => (previous?.key === key && previous.value ? previous : undefined));
+    void call(op, input).then(
+      (value) => {
+        if (live) set({ key, value });
+      },
+      (error) => {
+        if (live) set({ key, issue: failure(error) });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [call, key, generation, attempt]);
+  return { ...(result?.key === key ? result : {}), retry: () => retry((n) => n + 1) };
+}
+
+export function Waiting({ result }: { result: Result<unknown> }) {
+  return result.issue ? (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <p role="alert">{result.issue}</p>
+      <Button type="button" variant="outline" onClick={result.retry}>
+        {m.changes_retry()}
+      </Button>
+    </div>
+  ) : (
+    <p role="status" className="text-muted-foreground text-sm">
+      {m.candidate_loading()}
+    </p>
+  );
+}
+
+type Paged = 'list' | 'links' | 'uploads' | 'versions' | 'resources';
+
+export function Pages<K extends Paged>(props: {
+  operation: K;
+  input: DriveRequest[K];
+  title: string;
+  empty?: string;
+  children: (page: DriveResponse[K]) => ReactNode;
+}) {
+  return <Window key={JSON.stringify([props.operation, props.input])} {...props} />;
+}
+
+function Window<K extends Paged>({
+  operation,
+  input,
+  title,
+  empty,
+  children,
+}: {
+  operation: K;
+  input: DriveRequest[K];
+  title: string;
+  empty?: string;
+  children: (page: DriveResponse[K]) => ReactNode;
+}) {
+  const [shown, setShown] = useState({ cursor: undefined as string | undefined, trail: startTrail(undefined) });
+  const [pending, select] = useState<{ cursor: string | undefined; move: PageMove }>();
+  const cursor = pending ? pending.cursor : shown.cursor;
+  const result = useRead(operation, { ...input, ...(cursor ? { cursor } : {}) });
+  const start = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!result.value || !pending) return;
+    setShown({ cursor, trail: advanceTrail(shown.trail, shown.cursor, cursor, pending.move) });
+    select(undefined);
+    start.current?.focus({ preventScroll: true });
+    start.current?.scrollIntoView({ block: 'start' });
+  }, [result.value, pending]);
+  return (
+    <div className="min-w-0 scroll-mt-20 focus:outline-none" tabIndex={-1} ref={start}>
+      {!result.value ? (
+        <>
+          <Waiting result={result} />
+          {result.issue && cursor && (
+            <Button variant="outline" onClick={() => select({ cursor: undefined, move: 'first' })}>
+              {m.library_collections_first_page()}
+            </Button>
+          )}
+          {result.issue && pending && (
+            <Button variant="ghost" onClick={() => select(undefined)}>
+              {m.atlas_reader_back()}
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          {result.value.items.length ? (
+            children(result.value)
+          ) : (
+            <p className="py-8 text-sm text-muted-foreground">{empty ?? m.drive_none()}</p>
+          )}
+          <VisitedPageNavigation
+            current={shown.cursor}
+            offered={result.value.next}
+            section={title}
+            trail={shown.trail}
+            onSelect={(cursor, move) => select({ cursor, move })}
+            footer
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+// Preserve a write's identity across uncertain responses, while a changed payload starts a fresh intent.
+export function useCommand() {
+  const { call, refresh } = useDrive();
+  const [issue, report] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const active = useRef(false);
+  const alive = useRef(false);
+  const attempt = useRef<{ payload: string; key: string } | null>(null);
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  async function run<K extends DriveOperation>(
+    operation: K,
+    input: DriveRequest[K],
+    done?: (value: DriveResponse[K]) => void,
+  ) {
+    if (active.current || !alive.current) return;
+    active.current = true;
+    report(undefined);
+    setBusy(true);
+    const payload = JSON.stringify([operation, input]);
+    if (attempt.current?.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() };
+    try {
+      const value = await call(operation, input, attempt.current.key);
+      attempt.current = null;
+      refresh(alive.current ? m.drive_updated() : '');
+      if (alive.current) done?.(value);
+    } catch (error) {
+      if (error instanceof DriveError && error.status > 0 && error.status < 500) attempt.current = null;
+      if (alive.current) report(failure(error, true));
+    } finally {
+      active.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
+  return {
+    run,
+    busy,
+    report,
+    feedback: issue ? (
+      <p className="text-destructive text-sm" role="alert">
+        {issue}
+      </p>
+    ) : null,
+  };
+}

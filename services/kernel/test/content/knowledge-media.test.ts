@@ -152,6 +152,16 @@ test('prepared Knowledge images disclose only exact admitted sources and close a
     },
     200,
   );
+  const usage = async () =>
+    (
+      await fixture.pool.query(
+        `SELECT owner_id,visible,files,physical_bytes-used_bytes AS derivatives
+         FROM content.file_resource WHERE route=$1 AND category='knowledge' AND resource_id=$2`,
+        [routeOf(image.id), document.documentId],
+      )
+    ).rows;
+  const resource = { owner_id: fixture.author.actor.accountId, visible: true, files: '1', derivatives: '32' };
+  expect(await usage()).toEqual([resource]);
   const privateSource = (await fixture.call('GET', document.privatePath)).value.document;
   const authoring: KnowledgeMediaSelection = {
     representation: 'authoring',
@@ -268,6 +278,7 @@ test('prepared Knowledge images disclose only exact admitted sources and close a
     },
     200,
   );
+  expect(await usage()).toEqual([{ ...resource, visible: false }]);
   expect((await download(image.id, selectedAgain, { anonymous: true })).status).toBe(404);
   expect((await presentations(image.id, selectedAgain, true)).value.images).toEqual([]);
 });

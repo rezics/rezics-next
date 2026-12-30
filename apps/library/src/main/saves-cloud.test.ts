@@ -39,7 +39,9 @@ function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
         if (request.method === 'GET')
           return Response.json({
             snapshots,
-            usedBytes: snapshots.reduce((sum, s) => sum + s.bytes, 0),
+            usedBytes: snapshots.reduce((sum, s) => sum + (s.state === 'complete' ? s.bytes : 0), 0),
+            reservedBytes: snapshots.reduce((sum, s) => sum + (s.state === 'complete' ? 0 : s.bytes), 0),
+            next: null,
             quotaBytes: 8 * 1024 ** 3,
           });
         const body = (await request.json()) as PrivateFileInput;

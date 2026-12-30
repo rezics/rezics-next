@@ -2,6 +2,28 @@
 
 Check private copies, loans, follows, import, progress and undo. [Coverage map](README.md)
 
+## Drive and storage
+
+These visits use the [website workspace](../../src/drive/README.md) with a simulated account and Drive transport.
+Use the [service contract](../../../../services/kernel/src/content/files/README.md) for authorization, persistence
+and byte-integrity evidence.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/drive.tsx | Browse a project, a save or a package, then continue to the second page | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Browse |
+| apps/web/src/routes/drive.tsx | Return from a long file name on page two without losing the selected row | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#ReturnToSecondPage |
+| apps/web/src/routes/drive.tsx | Separate owned storage from Wiki and Realm contributions and inspect a category warning | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Storage |
+| apps/web/src/routes/drive.tsx | Compare an account override with the default and inspect both ceilings before applying | administrator | apps/web/src/stories/library/private-data/drive.stories.tsx#AdminPolicy |
+| apps/web/src/routes/drive.tsx | Choose the exact version to share or submit for review | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Versions |
+| apps/web/src/routes/drive.tsx | Locate the project trash and start its first upload | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#EmptyProject |
+| apps/web/src/routes/drive.tsx | Inspect progress and expiry before reselecting a file | uploader | apps/web/src/stories/library/private-data/drive.stories.tsx#Resume |
+| apps/web/src/routes/drive.tsx | Check the sender and storage impact before confirming a transfer | recipient | apps/web/src/stories/library/private-data/drive.stories.tsx#Transfer |
+| apps/web/src/routes/drive.tsx | Check the digest and release terms before deciding | reviewer | apps/web/src/stories/library/private-data/drive.stories.tsx#ReleaseReview |
+| apps/web/src/routes/files.$linkId.tsx | Inspect an approved anonymous download without entering the private workspace | guest | apps/web/src/stories/library/private-data/drive.stories.tsx#PublicRelease |
+| apps/web/src/routes/drive.tsx | Browse without upload or organize actions | read-only member | apps/web/src/stories/library/private-data/drive.stories.tsx#ReadOnly |
+| apps/web/src/routes/drive.tsx | Visit directly before access is granted | signed-in member | apps/web/src/stories/library/private-data/drive.stories.tsx#Unavailable |
+| apps/web/src/routes/drive.tsx | Recover from an interrupted listing | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Retry |
+
 ## My ratings
 
 | Decision | Viewer | Story |

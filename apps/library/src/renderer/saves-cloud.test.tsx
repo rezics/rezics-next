@@ -28,7 +28,7 @@ test('an imported game shows its folder and file review, then downloads to histo
       sha256: 'b'.repeat(64),
       diverged: false,
     };
-    const quota = { usedBytes: 640, quotaBytes: 8 * 1024 ** 3 };
+    const quota = { usedBytes: 640, reservedBytes: 0, quotaBytes: null };
     const review = { revision: 'checked' };
     const applyCloudSave = mock(async (ticket: string, _parent: string | null, _confirmed?: boolean) =>
       ticket === 'upload' ? null : imported,
@@ -77,6 +77,7 @@ test('an imported game shows its folder and file review, then downloads to histo
       ),
     );
     await click('Show all backups');
+    expect(text()).toContain('1 backup · 640 B used');
     expect(text()).toContain('Local game');
     expect(text()).toContain('Generation 4');
     const verification = window.document.querySelector('details');

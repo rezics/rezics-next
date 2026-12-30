@@ -279,6 +279,32 @@ test('after the 24-hour collection the API answers each persona from the remaini
     [driver.containers.thread.route, [cutoff.id, young.id, claimed.id]],
   );
   expect(afterRows.rows).toEqual(beforeRows.rows.filter((row) => row.media_id !== cutoff.id));
+  const usage = async () =>
+    (
+      await system.database.pool.query(
+        `SELECT b.id,r.owner_kind,r.owner_id,r.visible,b.files,b.used_bytes,b.resource_id
+         FROM content.file_binding b JOIN content.file_resource r USING(route,category,resource_id)
+         WHERE b.route=$1 AND b.source='image' AND b.category='post' AND b.id=ANY($2::uuid[])`,
+        [driver.containers.thread.route, [cutoff.id, young.id, claimed.id]],
+      )
+    ).rows;
+  const owned = {
+    id: claimed.id,
+    owner_kind: 'account',
+    owner_id: system.actors.author.actor.accountId,
+    resource_id: post.id,
+    files: 1,
+    used_bytes: String(claimed.source.bytes.length),
+    visible: true,
+  };
+  const ledger = await usage();
+  expect(ledger).toHaveLength(2);
+  expect(ledger).toContainEqual(owned);
+  expect(ledger.find((row) => row.id === young.id)).toMatchObject({
+    owner_kind: 'staging',
+    files: 0,
+    used_bytes: '0',
+  });
   expect(await variants(cutoff.id)).toEqual([]);
   expect(await driver.derivatives(cutoff.id)).toEqual([]);
   const events = await system.database.pool.query<{ type: string; subject: string }>(
@@ -332,6 +358,10 @@ test('after the 24-hour collection the API answers each persona from the remaini
   expect(lost.status).toBe(409);
   expect((await lost.json()).code).toBe('media_unavailable');
   expect(await driver.inspect()).toEqual(stateBeforeRefusedClaim);
+  expect((await call(system.actors.author, 'DELETE', `/v1/posts/${post.id}`)).status).toBe(204);
+  expect(await usage()).toContainEqual({ ...owned, visible: false });
+  expect((await call(system.actors.author, 'POST', `/v1/posts/${post.id}:restore`)).status).toBe(204);
+  expect(await usage()).toContainEqual(owned);
   await claim(young.id);
   for (const actor of [null, system.actors.author, system.actors.moderator])
     expect((await call(actor, 'GET', `/v1/media/${young.id}:authorizeDownload?variant=webp-127`)).status).toBe(200);

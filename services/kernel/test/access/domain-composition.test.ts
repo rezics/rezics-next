@@ -37,7 +37,7 @@ function fakePorts(overrides: Partial<AccessApplicationPorts> = {}): AccessAppli
   const avatars = new Map<string, AvatarSummary | null>();
   return {
     avatar: {
-      async checkAvatarMedia(_client, mediaId, accountId) {
+      async claimAvatarMedia(_client, mediaId, accountId) {
         return mediaId === media && accountId === actor.accountId;
       },
       async readAvatarSummaries(_client, ids) {
@@ -189,8 +189,8 @@ test('Access application instantiates against fake ports and records allow and d
 test('Access application qualifies avatars, admits original work and plans Kind audience without native adapters', async () => {
   const application = createAccessApplication(fakePorts());
   const client = { query: async () => ({ rows: [], rowCount: 0 }) };
-  expect(await application.qualifyAvatar({ client, mediaId: media, accountId: actor.accountId })).toBe(true);
-  expect(await application.qualifyAvatar({ client, mediaId: media, accountId: ACCESS_ANONYMOUS_PRINCIPAL_ID })).toBe(
+  expect(await application.claimAvatar({ client, mediaId: media, accountId: actor.accountId })).toBe(true);
+  expect(await application.claimAvatar({ client, mediaId: media, accountId: ACCESS_ANONYMOUS_PRINCIPAL_ID })).toBe(
     false,
   );
   expect(await application.admitOriginalWork({ local: HISTORY_ORIGINAL_LOCAL_ALLOWANCE })).toEqual(

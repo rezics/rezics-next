@@ -17,7 +17,8 @@ export type StoredSave = PrivateFileSnapshot & { worldName?: string; diverged: b
 export type SaveInventory = {
   profileId: string;
   usedBytes: number;
-  quotaBytes: number;
+  reservedBytes: number;
+  quotaBytes: number | null;
   folder?: string;
   excluded?: number;
   local: Snapshot[];

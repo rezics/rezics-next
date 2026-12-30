@@ -775,6 +775,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         return contentDependencies.access;
       },
       storage: dependencies.content?.videoStorage,
+      fileStore: dependencies.content?.fileStore,
     },
     content: contentDependencies,
     notice: {
@@ -1099,6 +1100,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   templateRoutes(app, publicationReaders);
   privateFileRoutes(app, {
+    fileStore: dependencies.content?.fileStore,
     pool: dependencies.pool,
     clock,
     routeKey: dependencies.routeKey,

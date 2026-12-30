@@ -52,6 +52,15 @@ export async function withTime<T>(
   }
 }
 
+export function independentContributor(
+  actor: AccountActor,
+  item: { owner_id: string | null; contributor_principal: string | null },
+) {
+  return ![item.owner_id, item.contributor_principal].some(
+    (id) => id && (actor.accountId === id || actor.requestedBy === id),
+  );
+}
+
 function inScope(actor: Actor, action: HostedMediaAuthorityAction): actor is AccountActor {
   return (
     actor.kind === 'account' && Object.hasOwn(HOSTED_MEDIA_EXPOSURE_GROUPS, action) && actor.scopes.includes(action)

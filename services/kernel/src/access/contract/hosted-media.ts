@@ -1,5 +1,15 @@
 /** Each hosted operation borrows only its own client scope for admission on Global. */
 export const HOSTED_MEDIA_EXPOSURE_GROUPS = Object.freeze({
+  'drive:read': 'drive_read',
+  'drive:write': 'drive_write',
+  'drive:upload': 'drive_upload',
+  'drive:share': 'drive_share',
+  'drive:publish': 'drive_publish',
+  'drive:transfer': 'drive_transfer',
+  'drive:review': 'drive_review',
+  'drive:admin': 'drive_admin',
+  'drive:download': 'drive_download',
+  'drive:anonymous': 'drive_anonymous',
   'music:view': 'music_view',
   'music:upload': 'music_upload',
   'music:review': 'music_review',

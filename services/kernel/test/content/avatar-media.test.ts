@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import sharp from 'sharp';
-import { checkAvatarMedia, readAvatarSummaries } from '../../src/content/avatar.ts';
+import { claimAvatarMedia, readAvatarSummaries } from '../../src/content/avatar.ts';
 import { downloadMedia } from '../../src/content/media-download.ts';
 import { createImageJob } from '../../src/content/image-job.ts';
 import type { MediaStorage } from '../../src/content/media-storage.ts';
@@ -264,7 +264,7 @@ test('avatar processing publishes the image variants, placeholder and colour and
     focalPoint: null,
     credit: null,
   });
-  expect(await withClient((client) => checkAvatarMedia(client, id, accountId))).toBe(true);
+  expect(await withClient((client) => claimAvatarMedia(client, id, accountId))).toBe(true);
   for (const actor of [{ kind: 'anonymous' } as const, owner]) {
     expect(await downloadMedia(dependencies(), id, actor, 'webp-64', { deadline: Date.now() + 30000 })).toMatchObject({
       allowed: true,
@@ -283,7 +283,7 @@ test('avatar processing publishes the image variants, placeholder and colour and
   expect(
     await downloadMedia(dependencies(), id, { kind: 'anonymous' }, 'webp-64', { deadline: Date.now() + 30000 }),
   ).toEqual({ allowed: false });
-  expect(await withClient((client) => checkAvatarMedia(client, id, accountId))).toBe(false);
+  expect(await withClient((client) => claimAvatarMedia(client, id, accountId))).toBe(false);
 });
 
 test('avatar readers and downloads reject other purposes, owners, unknown ids and unavailable states', async () => {
@@ -299,18 +299,17 @@ test('avatar readers and downloads reject other purposes, owners, unknown ids an
   ]) {
     const id = newId(targetRoute);
     const container = await seedMedia(targetRoute, [id]);
-    expect(await withClient((client) => checkAvatarMedia(client, id, container))).toBe(true);
-    expect(await withClient((client) => checkAvatarMedia(client, id, newId(targetRoute)))).toBe(false);
-    expect(await withClient((client) => checkAvatarMedia(client, id, newId(targetRoute + 16)))).toBe(false);
+    expect(await withClient((client) => claimAvatarMedia(client, id, newId(targetRoute)))).toBe(false);
+    expect(await withClient((client) => claimAvatarMedia(client, id, newId(targetRoute + 16)))).toBe(false);
     await db.admin.query(`UPDATE content.media SET ${assignment} WHERE route=$1 AND media_id=$2`, [targetRoute, id]);
-    expect(await withClient((client) => checkAvatarMedia(client, id, container))).toBe(false);
+    expect(await withClient((client) => claimAvatarMedia(client, id, container))).toBe(false);
     expect((await withClient((client) => readAvatarSummaries(client, [id]))).get(id)).toBeNull();
     expect(
       await downloadMedia(dependencies(), id, { kind: 'anonymous' }, 'webp-64', { deadline: Date.now() + 30000 }),
     ).toEqual({ allowed: false });
   }
   for (const id of ['not-an-id', newId(targetRoute)]) {
-    expect(await withClient((client) => checkAvatarMedia(client, id, accountId))).toBe(false);
+    expect(await withClient((client) => claimAvatarMedia(client, id, accountId))).toBe(false);
     expect((await withClient((client) => readAvatarSummaries(client, [id]))).get(id)).toBeNull();
   }
 });
@@ -367,7 +366,7 @@ function checkAvatarGrowth(name: 'avatar summaries' | 'avatar check') {
       },
       async operation() {
         if (name === 'avatar check')
-          expect(await withClient((client) => checkAvatarMedia(client, existing[0]!, container))).toBe(true);
+          expect(await withClient((client) => claimAvatarMedia(client, existing[0]!, container))).toBe(true);
         else {
           const summaries = await withClient((client) => readAvatarSummaries(client, requested));
           expect(summaries.size).toBe(256);

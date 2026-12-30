@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { saveKindNames } from '../shared/saves-cloud';
 import { Failure, useAction } from './actions';
 import type { CloudProps } from './cloud-props';
+import { formatSaveUsage } from './saves';
 import { ConfirmAction } from './confirm-action';
 
 function summary(row: PrivateFileSnapshot) {
@@ -227,8 +228,8 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
       {inventory && (
         <>
           <p role="status">
-            {inventory.snapshots.length} backups · {inventory.usedBytes.toLocaleString()} of{' '}
-            {inventory.quotaBytes.toLocaleString()} bytes
+            {inventory.snapshots.length} {inventory.snapshots.length === 1 ? 'backup' : 'backups'} ·{' '}
+            {formatSaveUsage(inventory)}
           </p>
           {inventory.snapshots.map((row) => (
             <div key={row.snapshotId} className="grid gap-2 rounded-lg border p-3 wrap-anywhere">

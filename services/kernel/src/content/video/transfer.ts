@@ -27,7 +27,6 @@ import { assertOwner, checkCapacity, checkPart, requireTransfer } from './rules.
 import { canReadVideoScope, requireHostedMedia } from './authority.ts';
 import reserve from './reserve.sql';
 import charge from './charge.sql';
-import quota from './quota.sql';
 import slots from './slots.sql';
 import inventory from './inventory.sql';
 import confirm from './confirm.sql';
@@ -77,8 +76,6 @@ export async function reserveVideo(db: CommandTransaction, s: Submission, parts:
   if (!inserted.length) return false;
   const amount = inserted.reduce((total, row) => total + row.byte_count, 0);
   checkCapacity(s, inserted.length, amount);
-  if (!(await query(db)(quota, { owner: s.owner_id!, amount })).rowCount)
-    conflict('Account video storage quota exceeded');
   await query(db)(charge, { route: s.route, id: s.id, parts: inserted.length, amount });
   return true;
 }
