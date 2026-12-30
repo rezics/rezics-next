@@ -5,9 +5,28 @@ order, open the exact episode, and return to the same window. Edit a classificat
 
 [Catalogue guide](README.md) · [Edit work parts](relationships.md#work-parts) · [Cast](credits.md) · [Publications and releases](releases.md)
 
+## Watch a video
+
+[Choose the form](create.md#create-a-video-work) for the video itself. A trailer can appear in a
+film's gallery or in a post. The post keeps its reading and reply controls. The gallery opens the
+video's own page. Duration, host and playback availability do not choose the form.
+
+- A [regular video](https://storybook.rezics.com/?path=/story/pages-library-games--video-work)
+  opens with playback, title, Like, Save and discussion. Expand the description for details, reviews
+  and the transcript when available. Save leads to collections and viewing records. On Global, More
+  opens a personal rating. Read the question and private vote on demand. Keep playback mounted.
+- A single current, selected `rezics:videoForm` of `standalone` gives a
+  [video essay or one-off special](https://storybook.rezics.com/?path=/story/pages-library-games--standalone-video)
+  prominent ratings and viewing status. Missing or conflicting forms keep the regular layout.
+
+The released Library profile, exact rating question and reader permissions determine which actions
+are available. Page layout only determines where they appear.
+
 ## Watch an episode and choose another
 
-A TV or web series can have seasons, direct episodes or both. On a season or episode, the parent name and
+A TV or web series can have seasons, direct episodes or both. Series and seasons have separate scores,
+viewing status and episode lists. An episode opens with viewing, nearby episodes and discussion. Show
+the parent score on its own page. On a season or episode, the parent name and
 rating link identify whose reviews will open. Choose **Season ratings** for the season’s own score and
 reviews. **Series ratings** opens the programme, including for a special directly attached to the series.
 
