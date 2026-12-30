@@ -14,8 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from '../session/query';
-import type { PlaybackFault } from './engine';
-import type { VideoOption, SelectedTracks, VideoRequirements } from './resolve';
+import { moveSurface, type WatchBinding, type WatchSession, type WatchWork } from './watch-surface';
 
 type Media = {
   key: string;
@@ -54,36 +53,11 @@ export function useTranscriptSource(media: Media | undefined) {
   }, [key, publish, video, playback, failed]);
 }
 
-type Work = {
-  owner: string;
-  title: string;
-  locale: string;
-  option: Extract<VideoOption, { mode: 'stream' }>;
-  playback: VideoPlayback;
-  preferences: VideoRequirements;
-  restore?: SelectedTracks | undefined;
-  start: number;
-  autoplay: boolean;
-};
-
-type Binding = {
-  slot: HTMLDivElement;
-  onPosition: (seconds: number) => void;
-  onFault: (reason: PlaybackFault, tracks?: SelectedTracks | null) => void;
-};
-
-export type WatchSession = Work & {
-  href: string;
-  host: HTMLDivElement;
-  bound?: boolean;
-  binding?: Binding | undefined;
-  video?: HTMLVideoElement | undefined;
-};
 type Playback = {
   current: WatchSession | undefined;
-  open: (work: Work) => void;
+  open: (work: WatchWork) => void;
   close: (host: HTMLElement) => void;
-  attach: (host: HTMLElement, binding: Binding | undefined) => void;
+  attach: (host: HTMLElement, binding: WatchBinding | undefined) => void;
 };
 
 const PlaybackContext = createContext<Playback | null>(null);
@@ -96,7 +70,7 @@ export function VideoPlaybackProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [current, set] = useState<WatchSession>();
   const open = useCallback(
-    (work: Work) => {
+    (work: WatchWork) => {
       const host = document.createElement('div');
       host.dataset.slot = 'video-surface';
       set({ ...work, host, href: router.state.location.href });
@@ -106,7 +80,7 @@ export function VideoPlaybackProvider({ children }: { children: ReactNode }) {
   const close = useCallback((host: HTMLElement) => {
     set((item) => (item?.host === host ? undefined : item));
   }, []);
-  const attach = useCallback((host: HTMLElement, binding: Binding | undefined) => {
+  const attach = useCallback((host: HTMLElement, binding: WatchBinding | undefined) => {
     set((item) => (item?.host === host ? { ...item, binding, bound: true } : item));
   }, []);
   const ready = useCallback((host: HTMLElement, video: HTMLVideoElement) => {
@@ -150,7 +124,7 @@ function Lifetime({ work, close, children }: { work: WatchSession; close: Playba
   return children;
 }
 
-export function WatchSlot({ work, onPosition, onFault }: Omit<Binding, 'slot'> & { work: WatchSession }) {
+export function WatchSlot({ work, onPosition, onFault }: Omit<WatchBinding, 'slot'> & { work: WatchSession }) {
   const { attach } = usePlayback()!;
   const { host } = work;
   const callbacks = useRef({ onPosition, onFault });
@@ -172,10 +146,4 @@ export function WatchSlot({ work, onPosition, onFault }: Omit<Binding, 'slot'> &
     [attach, host],
   );
   return <div ref={ref} data-slot="watch-slot" className="w-full min-w-0 scroll-mt-(--video-top)" />;
-}
-
-export function moveSurface(host: HTMLElement, target: HTMLElement) {
-  if (host.parentElement === target) return;
-  if (host.isConnected && target.isConnected && typeof target.moveBefore === 'function') target.moveBefore(host, null);
-  else target.append(host);
 }

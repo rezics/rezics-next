@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PictureInPicture2 } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import { moveSurface, type WatchSession } from './session';
+import { moveSurface, type WatchSession } from './watch-surface';
 import { usePictureInPicture, usePicturePreferences } from './pip';
 import { MiniPlayer } from './player/mini';
 import { Stream } from './stream';
