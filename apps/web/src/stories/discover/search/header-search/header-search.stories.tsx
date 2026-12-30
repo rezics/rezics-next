@@ -298,21 +298,31 @@ export const FiltersOpen: Story = {
   render: () => <PageStory visitor="Signed Out" path={searchFacetStoryPaths.active} />,
   play: async (context) => {
     await searchTypedReady(context);
-    const { header } = await openStorySearch(context.canvasElement);
+    const { header, input } = await openStorySearch(context.canvasElement);
+    const form = input.closest('form')!;
+    const query = input.value;
+    const genreId = new FormData(form).get('f.schema:genre');
+    await expect(genreId).toBeTruthy();
+    await userEvent.click(await header.findByRole('button', { name: m.header_search_clear() }));
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue('');
+    await userEvent.keyboard('{Backspace}{Delete}');
+    await expect(new FormData(form).get('type')).toBe('schema:Book');
+    await expect(new FormData(form).get('f.schema:genre')).toBe(genreId);
+    await userEvent.type(input, query);
     await userEvent.click(await header.findByRole('button', { name: new RegExp(`^${m.search_filters()}`) }));
     const canvas = within(context.canvasElement);
     const editor = within(await canvas.findByRole('dialog', { name: m.search_label() }));
     const genre = typedSearch.subjects[0]!.facts['schema:genre'][0]!;
     const name = pickText(genre.labels, getLocale()).text;
-    const fable = await editor.findByRole('checkbox', { name });
-    await expect(fable).toBeChecked();
+    const fable = await editor.findByRole('button', { name, pressed: true });
     await userEvent.click(fable);
-    await expect(fable).not.toBeChecked();
+    await expect(fable).toHaveAttribute('aria-pressed', 'false');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(canvas.queryByRole('dialog', { name: m.search_label() })).toBeNull());
     await openStorySearch(context.canvasElement);
     const restored = within(await canvas.findByRole('dialog', { name: m.search_label() }));
-    await expect(await restored.findByRole('checkbox', { name })).not.toBeChecked();
+    await expect(await restored.findByRole('button', { name, pressed: false })).toBeVisible();
   },
 };
 export const Suggestions: Story = {
@@ -564,6 +574,8 @@ export const CatalogueHandoff: Story = {
     await expect(input).toHaveFocus();
     await expect(new FormData(form).get('type')).toBe('schema:Book');
     await userEvent.keyboard('{Backspace}');
+    await expect(new FormData(form).get('type')).toBe('schema:Book');
+    await userEvent.click(header.getByRole('button', { name: m.work_franchise_kind_book(), pressed: true }));
     await expect(new FormData(form).get('type')).toBeNull();
     await expect(new FormData(form).get('filter')).toBe(realm);
     await userEvent.keyboard('{Backspace}');

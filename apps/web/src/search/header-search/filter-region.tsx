@@ -4,7 +4,11 @@ import type { SearchLoaderDeps } from '../search-params';
 export type HeaderSearchFilterRegion = {
   activeCount: number;
   pendingLabel?: string | undefined;
-  conditions?: readonly { label: string; href: string }[];
+  /** A bounded, localized description of the applied filters. Form fields carry the entire request. */
+  summary?: string | undefined;
+  /** This public catalogue permits an explicit switch to site-wide Search. */
+  catalogue?: boolean | undefined;
+  catalogueLabel?: string | undefined;
   expanded?: boolean;
   controls?: string;
   open(): void;

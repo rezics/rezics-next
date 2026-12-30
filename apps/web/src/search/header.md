@@ -43,15 +43,31 @@ A label cannot authorize a global fallback.
 | Primary list | `list` with localized `label` and `scopeLabel`, `query`, `maxLength` and `onSubmit` | The list’s grammar and first matching row. An empty trimmed string clears the query |
 | In-place lookup | `list.results` and `onDraftChange` | The owner cancels stale reads and supplies scrollable results. [Reply search](../threads/navigation.md#search-replies-in-this-discussion) stays open when a result opens in another tab |
 | Exact workspace | Stable, localized `lookups` and authorized handlers. Use `primary` for a list without a page form | A blank field for each choice. Keep public fallback closed while private admission is pending |
-| Search catalogue | Display scope, Search action and ordinary URL fields | Search executes the submitted text, nested conditions, kinds, properties, ranges, languages and sort |
+| Public catalogue | `list.catalogue`, localized scope and prompt, the page's registered filter region and an `onSubmit` callback | Search starts with the title and all applied catalogue criteria. Keep exact lookups such as ISBN separate |
+| Search results | Display scope, Search action and ordinary URL fields | Search executes the submitted text, nested conditions, kinds, properties, ranges, languages and sort |
 | [Products](../products/README.md#find-a-tool) | Local task, product and file names | Enter filters links in the current directory. The import filter can narrow just the file sources |
 | Zone navigation | Admitted page menu and local action | [Find](header-search/page-find.ts) up to eight menu matches in memory. A page-only scope follows the chosen link |
 
 [Ctrl/Command+K](header-search/keyboard.ts) selects the active list text when the field is available.
 Respect other editors, modal focus, composition and held keys. Escape restores its committed query.
-For optional `conditions` register `id`, `label`, `active` and `onSelect(text)`. Offer inactive
-conditions on focus. Removing an active badge supplies the trimmed draft so the list can keep
-its other conditions and restart. With empty text, one Backspace or Delete removes the last
+
+Keep one line for the catalogue keyword. On focus, show the catalogue name and a short, localized
+description of applied filters below it. Include this description in the input's accessible description.
+The page groups long selections such as excluded tags. Its request retains every selection even if
+the summary is truncated. Clearing the text, Backspace and Delete preserve the type and criteria.
+Toggle a new quick type below the input. Choose **Search REZICS** to leave the catalogue explicitly.
+On public Search results that action keeps the keyword, language and syntax while dropping catalogue
+constraints. An embedded catalogue uses the separate global draft described below.
+
+Set `list.catalogue` to `true` for the current public type. A submission with an empty keyword opens
+Search with just the catalogue selection. If the unfiltered page lets readers choose
+a different type in the header, set it to `'draft'` while that choice differs from the page. Keep
+the text and the selected type label. Hide the original page's summary and filter controls until
+the reader returns to that type.
+
+For other primary lists, optional `conditions` register `id`, `label`, `active` and `onSelect(text)`.
+Offer inactive conditions on focus. Removing an active badge supplies the trimmed draft so the list
+can keep its other conditions and restart. With empty text, one Backspace or Delete removes the last
 condition before removing scope. Ignore repeat and composition.
 
 Removing list scope starts a blank global draft. While open, switching back resumes each field’s
@@ -104,8 +120,9 @@ Closing the general composer retains this reader’s page draft. Revert restores
 
 | Action | Request | What can change |
 | --- | --- | --- |
-| Open Filters away from Search | Load the editor and request options for the initial draft with at most one hit. Discard rows | Available fields. Text edits do not repeat the read |
-| Open Filters on Search | Reuse the page's form and its draft | Editor surface only |
+| Open Filters in an embedded catalogue | Reveal the page's own filter controls | Focus moves to the catalogue filters |
+| Open Filters on other pages | Load the editor and request options for the initial draft with at most one hit. Discard rows | Available fields. Text edits do not repeat the read |
+| Open Filters on Search | Reuse the page's form and its draft | A catalogue opens ordinary choices first. Exact ranges belong to the advanced panel |
 | Preview | One explicit [preview](search-preview.tsx) of up to three matches for valid criteria. Skip the definitions release and facet batch | Admit the native response before stripping continuation and viewer actions. Edits, dismissal and reader changes retire it |
 | Submit | Open localized Search in this tab, or follow a selected destination directly | New criteria start at the first window. Back returns to the originating entry |
 

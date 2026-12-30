@@ -253,7 +253,7 @@ function matchingHeaderSearchPages(pages: readonly HeaderSearchPage[], query: st
   return matches;
 }
 
-type SearchChoice = { id: string; label: string; select(): void };
+type SearchChoice = { id: string; label: string; pressed?: boolean; select(): void };
 
 type ViewProps = Pick<
   HeaderSearchProps,
@@ -408,8 +408,19 @@ export function HeaderSearchView({
     usesQueryTextOperators(query) && retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
   const suggestionsOpen = expanded && showSuggestions;
   const suggestionsPresented = detailsPresent && showSuggestions && !operatorExpression;
+  const catalogue = Boolean(list?.catalogue || region?.catalogue);
+  const canClear = catalogue ? Boolean(query) : Boolean(list && (query || list.query));
+  const showRecent =
+    !list && !catalogue && !query.trim() && !region?.activeCount && !choices.some((choice) => choice.pressed);
   const messageOptions = { locale: locale as never };
   const count = new Intl.NumberFormat(locale).format(region?.activeCount ?? 0);
+  const summary = !editorOpen && !hideFilters ? region?.summary : undefined;
+  const catalogueName = list?.catalogue ? listName : region?.catalogueLabel;
+  const catalogueHint =
+    !editorOpen && catalogueName && m.header_search_in_scope({ scope: catalogueName }, messageOptions);
+  const searchPrompt = region?.catalogue
+    ? m.search_placeholder({}, messageOptions)
+    : m.header_search_global({}, messageOptions);
   const subjects =
     suggestions === 'ready' ? (result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - pages.length) : [];
   const triggerScope = listName ?? scope?.name;
@@ -417,27 +428,30 @@ export function HeaderSearchView({
     ? query
       ? `${triggerScope} · ${query}`
       : m.header_search_in_scope({ scope: triggerScope }, messageOptions)
-    : query || m.header_search_global({}, messageOptions);
+    : query || searchPrompt;
   const shortcutLabel = 'Ctrl/⌘ K';
-  const namedSubmit = Boolean(directSearch && query.trim() && !list && action);
+  const namedSubmit = Boolean(!catalogue && directSearch && query.trim() && !list && action);
+  const catalogueSubmit = catalogue && !phoneSheet;
+  const inputSubmit = !namedSubmit && (catalogue || modal || inlineField);
   const submit = !editorOpen && expanded && (
     <Button
       type="submit"
-      size={namedSubmit ? 'default' : 'icon-sm'}
+      size={namedSubmit ? 'default' : catalogueSubmit ? 'sm' : 'icon-sm'}
       className={cn(
         'ui-touch-target shrink-0',
+        catalogue && 'max-w-1/3',
         namedSubmit
           ? cn(
               'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere text-start',
               scope ? 'w-full justify-start lg:w-auto' : 'ms-auto',
             )
-          : modal || inlineField
+          : inputSubmit
             ? 'me-1'
             : 'ms-auto',
       )}
       disabled={
         list
-          ? list.disabled || results?.readOnly || results?.invalid || (!query.trim() && !list.query)
+          ? list.disabled || results?.readOnly || results?.invalid || (!list.catalogue && !query.trim() && !list.query)
           : blockedOrder || !action || !hasSearchDraft(query, scope, retained)
       }
       aria-label={
@@ -455,6 +469,8 @@ export function HeaderSearchView({
               : m.search_submit({}, messageOptions)}
           </span>
         </>
+      ) : catalogueSubmit ? (
+        <span className="truncate">{m.search_submit({}, messageOptions)}</span>
       ) : (
         <ArrowUp aria-hidden="true" />
       )}
@@ -692,14 +708,14 @@ export function HeaderSearchView({
                       modal && (conditions.length > 0 || scope || list) && 'w-[calc(100%-3rem)] lg:w-auto',
                     )}
                   >
-                    {!modal && (!list || (listHint && !expanded)) && (
+                    {!modal && (!list || list.catalogue || (listHint && !expanded)) && (
                       <Search
                         aria-hidden="true"
                         className={cn('size-4 shrink-0', list?.compactPlaceholder && query && 'max-sm:hidden')}
                       />
                     )}
                     {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
-                    {listName && (
+                    {listName && !list?.catalogue && (
                       <SearchChip
                         label={listName}
                         disabled={list?.disabled}
@@ -750,6 +766,8 @@ export function HeaderSearchView({
                     [
                       keyboardShortcut && !list && !inlineField && `${id}-keyboard-help`,
                       results?.describedBy,
+                      expanded && catalogueHint && `${id}-catalogue-hint`,
+                      expanded && summary && `${id}-filter-summary`,
                       expanded && !editorOpen && blockedOrder && `${id}-collection-order`,
                       suggestionsOpen && !operatorExpression && status && `${id}-status`,
                       showQueryLimitError && `${id}-query-limit-error`,
@@ -771,7 +789,7 @@ export function HeaderSearchView({
                           : (list.placeholder ?? m.search_submit({}, messageOptions))
                       : scope
                         ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
-                        : m.header_search_global({}, messageOptions)
+                        : searchPrompt
                   }
                   value={query}
                   autoComplete="off"
@@ -782,12 +800,12 @@ export function HeaderSearchView({
                     list && 'px-1.5 [&::-webkit-search-cancel-button]:hidden',
                   )}
                 />
-                {list && (query || list.query) && (
+                {canClear && (
                   <Button
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    disabled={list.disabled}
+                    disabled={list?.disabled}
                     aria-label={clearLabel}
                     title={clearLabel}
                     onClick={onClear}
@@ -795,8 +813,8 @@ export function HeaderSearchView({
                     <X aria-hidden="true" />
                   </Button>
                 )}
-                {!namedSubmit && (modal || inlineField) && submit}
-                {keyboardShortcut && !inlineField && !modal && (
+                {inputSubmit && submit}
+                {keyboardShortcut && !inlineField && !modal && !(expanded && inputSubmit) && (
                   <InputGroupAddon align="inline-end" aria-hidden="true" className="hidden shrink-0 py-0 lg:flex">
                     <Kbd className="text-foreground">{shortcutLabel}</Kbd>
                   </InputGroupAddon>
@@ -819,9 +837,23 @@ export function HeaderSearchView({
                       data-search-details
                       className={cn('flex min-h-0 flex-col', modal ? 'flex-1' : 'max-h-[min(70dvh,38rem)]')}
                     >
+                      {(catalogueHint || summary) && (
+                        <div className="min-w-0 shrink-0 space-y-1 px-4 pt-2 text-sm">
+                          {catalogueHint && (
+                            <p id={`${id}-catalogue-hint`} className="truncate font-medium">
+                              {catalogueHint}
+                            </p>
+                          )}
+                          {summary && (
+                            <p id={`${id}-filter-summary`} className="line-clamp-2 wrap-anywhere text-muted-foreground">
+                              {summary}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2">
                         {list?.matchControl ??
-                          (listHint && listHint !== listName && (
+                          (!catalogueHint && listHint && listHint !== listName && (
                             <span
                               className={cn(
                                 'min-w-0 flex-1 px-2 text-sm text-muted-foreground wrap-anywhere',
@@ -858,16 +890,17 @@ export function HeaderSearchView({
                           </Button>
                         )}
                         {!editorOpen &&
-                          choices.map(({ id, label, select }) => (
+                          choices.map(({ id, label, select, pressed }) => (
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant={pressed ? 'secondary' : 'ghost'}
+                              aria-pressed={pressed}
                               size="sm"
                               key={id}
                               className="ui-touch-target h-auto min-h-9 max-w-full gap-1 px-2 whitespace-normal wrap-anywhere"
                               onClick={select}
                             >
-                              <Plus aria-hidden="true" />
+                              {pressed ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}
                               {label}
                             </Button>
                           ))}
@@ -883,7 +916,11 @@ export function HeaderSearchView({
                             disabled={list?.disabled}
                             onClick={switchScope.select}
                           >
-                            {list || scope ? <Globe aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
+                            {list || scope || region?.catalogue ? (
+                              <Globe aria-hidden="true" />
+                            ) : (
+                              <ArrowLeft aria-hidden="true" />
+                            )}
                             {switchScope.scope && <ScopeAvatar scope={switchScope.scope} />}
                             <span className="line-clamp-2 min-w-0 text-start">
                               {switchScope.scope
@@ -900,8 +937,7 @@ export function HeaderSearchView({
                             </span>
                           </Button>
                         )}
-                        {!namedSubmit && !modal && !inlineField && submit}
-                        {namedSubmit && submit}
+                        {!inputSubmit && submit}
                         {!editorOpen && recentScopes.length > 0 && (
                           <div
                             role="group"
@@ -952,7 +988,7 @@ export function HeaderSearchView({
                       )}
                       {suggestionsPresented && (
                         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                          {!list && !query.trim() && !conditions.length && (
+                          {showRecent && (
                             <Suspense
                               fallback={
                                 expanded ? (
@@ -1871,7 +1907,11 @@ function HeaderSearchController({
     requestState.query === initialQuery &&
     advanced === routeSyntax &&
     requestScopeKey === suppliedScopeKey;
-  const filterRegion = !standalone && (draftKey === undefined ? !requestScope : matchesCommittedDraft) ? region : null;
+  // An embedded list owns its own submission. Its summary must disappear on a detour to global Search.
+  const hasPageFilters = list
+    ? local?.catalogue === true
+    : !standalone && (draftKey === undefined ? !requestScope : matchesCommittedDraft);
+  const filterRegion = hasPageFilters ? region : null;
   const editingRoute = standalone && !selectedType && requestScopeKey === suppliedScopeKey;
   useShowCommittedQuery(
     editingRoute && presentation !== 'icon' && requestState.query === initialQuery ? initialQuery : undefined,
@@ -1886,6 +1926,9 @@ function HeaderSearchController({
     (generalAction && onNavigate && (!standalone || region)
       ? {
           pendingLabel: editingRoute ? region?.pendingLabel : undefined,
+          summary: editingRoute ? region?.summary : undefined,
+          catalogue: editingRoute && region?.catalogue,
+          catalogueLabel: editingRoute ? region?.catalogueLabel : undefined,
           activeCount: editingRoute
             ? (region?.activeCount ?? 0)
             : suggestionFields.filter(([key]) => key !== 'syntax' && key !== 'sort' && key !== 'filter').length,
@@ -1987,6 +2030,15 @@ function HeaderSearchController({
       resume: Boolean(alternate && (alternate.type || alternate.query !== (alternate.global ? '' : list?.query))),
       select: local?.subjects && requestState.query.trim() ? submitList : () => switchList(local ? null : undefined),
     };
+  } else if (editingRoute && !requestScope && region?.catalogue && generalAction && localSearch) {
+    switchScope = {
+      label: m.header_search_global({}, options),
+      select() {
+        if (!presetIsCurrent() || composing || !validateDraft(requestState.query)) return;
+        const global = formFields.filter(([key]) => key === 'language' || key === 'syntax');
+        visit(headerDraftHref(generalAction, requestState.query, global));
+      },
+    };
   } else if (standalone && requestScope && resourceScope(requestScope) && requestScopeKey === suppliedScopeKey) {
     switchScope = {
       label: m.header_search_global({}, options),
@@ -2009,10 +2061,11 @@ function HeaderSearchController({
   }
   if (local) {
     for (const condition of local.conditions ?? []) {
-      const target = condition.active ? conditions : choices;
+      const target = condition.active && !local.catalogue ? conditions : choices;
       target.push({
         id: condition.id,
         label: condition.label,
+        ...(local.catalogue && condition.active ? { pressed: true } : {}),
         select() {
           if (!presetIsCurrent() || composing) return;
           open();
@@ -2021,21 +2074,6 @@ function HeaderSearchController({
       });
     }
   } else if (generalAction) {
-    if (editingRoute) {
-      for (const { label, href } of region?.conditions ?? []) {
-        conditions.push({
-          id: href,
-          label,
-          select() {
-            if (!presetIsCurrent() || composing || !validateDraft(requestState.query)) return;
-            const next = new URL(href, 'https://rezics.invalid');
-            if (requestState.query.trim()) next.searchParams.set('q', requestState.query);
-            else next.searchParams.delete('q');
-            visit(next.pathname + next.search);
-          },
-        });
-      }
-    }
     if (
       state.expanded &&
       sessionMatches &&
@@ -2082,12 +2120,13 @@ function HeaderSearchController({
     const simple = startingFields.every(
       ([key]) => key === 'syntax' || key === 'language' || (key === 'filter' && !!requestScope),
     );
-    if (simple && !choices.length && (!editingRoute || (!conditions.length && !region?.pendingLabel)))
+    if (simple && !choices.length && (!editingRoute || (!region?.activeCount && !region?.pendingLabel)))
       for (const { type, label } of types) {
         if (selectedType && selectedType !== type) continue;
-        (selectedType ? conditions : choices).push({
+        choices.push({
           id: type,
           label,
+          pressed: selectedType === type,
           select() {
             if (!presetIsCurrent() || composing) return;
             request.current?.();
@@ -2101,10 +2140,12 @@ function HeaderSearchController({
     <HeaderSearchView
       list={local}
       onClear={() => {
-        if (!local || !presetIsCurrent() || composing) return;
+        if (!presetIsCurrent() || composing) return;
+        setQueryLimitError(false);
+        setSyntaxRejection(undefined);
         dispatch({ type: 'sync-query', query: '' });
         input.current?.focus();
-        if (local.query) local.onSubmit('');
+        if (local?.query && !local.catalogue) local.onSubmit('');
       }}
       conditions={conditions}
       choices={choices}
@@ -2112,7 +2153,10 @@ function HeaderSearchController({
       directSearch={selectedType === 'account' || (standalone && (!prefixHasFullContext || operatorExpression))}
       switchScope={switchScope}
       editingRealmDraft={embeddedRealm}
-      hideFilters={Boolean(local || (embeddedRealm && !editorOpen && !requestState.query && !selectedType))}
+      hideFilters={Boolean(
+        (local && !(local.catalogue === true && region)) ||
+        (embeddedRealm && !editorOpen && !requestState.query && !selectedType),
+      )}
       id={id}
       iconTrigger={presentation === 'icon'}
       inlineField={presentation === 'field'}
@@ -2221,6 +2265,8 @@ function HeaderSearchController({
           if (editorOpen) return;
           if (
             !event.repeat &&
+            !local?.catalogue &&
+            !selectedType &&
             removesSearchChip(event.key, requestState.query, Boolean(local || conditions.length || requestState.scope))
           ) {
             event.preventDefault();
