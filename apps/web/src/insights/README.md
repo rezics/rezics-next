@@ -26,11 +26,16 @@ most recent 7 or 28 complete UTC days, the preceding equal period or undated pos
 from creation or last activity. Count the reply statuses after the title and publication filters. The public
 reply counts are current observations, so these dates cannot count replies made during the chosen period.
 
-**Next page** and **Previous page** carry those choices through the current visit, even across an empty page.
-From a keyboard they focus the first matching title or the empty result unless the reader moved on.
-The private search and choices stay in memory for up to eight recent history entries, bound to the same reader,
-locale, kind, order and exact entry. A direct visit to a cursor starts without them. A change of UTC day retires
-a relative publication window.
+Choose a [page number](../../../../docs/design/lists.md#moving-through-a-list) to reread a known
+position or follow the offered continuation. An ellipsis opens a field for a reachable page. The
+highest number marks the furthest available page in this visit. A direct cursor link starts without
+a known position or private choices. It offers a return to the start and any available continuation.
+Following a continuation adds a way back to the prior position. Restarting at page one restores numbering.
+
+A page change carries the title search and filters, even across an empty page. Keyboard navigation
+focuses the first matching title or the empty result unless the reader moved on. Keep these choices
+in memory for up to eight recent history entries, bound to the reader, locale, kind, order and exact
+entry. A change of UTC day retires a relative publication window.
 
 The title opens the conversation. A positive public count, including a positive lower bound, opens its replies
 heading. Back checks access again and returns to that count or, if it disappeared, the same title.
@@ -118,11 +123,15 @@ the analytics result.
   request costs one owner read, one exact metadata read and one outline page of at most 20 entries.
   All bounds include the additional native authorization and source checks in their respective owner contracts.
   Web keeps one applied result and at most one in-flight replacement. The Book picker and exact outline
-  retain up to eight prior request addresses in the visit. A return reads that address again, including
-  the inventory viewer and coverage binding or the exact Book revision. A fresh visit without a known
-  page position offers unnumbered navigation until restart. No new indexes or maintenance jobs exist.
+  each retain up to eight prior request addresses in the visit. Their numbered buttons repeat a private
+  read with the original inventory viewer and coverage binding or the exact Book revision. A direct
+  entry with an unknown position uses unnumbered controls until restart.
 
 ## Acceptance
+
+In Studio → Replies to my writing, `ResumedArchive` starts on a sparse page with an opaque cursor.
+Check that the continuation and return use the original addresses and that restarting reveals page
+numbers. `ArchiveReturn` checks the title filter, an empty page and Back from a thread.
 
 Run `bun run --cwd apps/web test src/insights/activity.test.ts src/insights/native.test.ts src/insights/visit.test.ts src/insights/view.test.tsx`
 after integrating the workspace navigation host, entry points and generated routes and messages. In Storybook,
