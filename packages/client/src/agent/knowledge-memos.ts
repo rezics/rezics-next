@@ -29,7 +29,7 @@ export function memoTools(context: AgentContext) {
       'List private memos newest first by originalCapturedAt when present, otherwise createdAt. Use state trashed for recoverable memos in deletion order. Continue with next as cursor and the same state.',
       t.Object({ state: t.Optional(t.Union([t.Literal('active'), t.Literal('trashed')])), cursor }, closed),
       async (query) => result(await memos().get({ query: { limit: 20, ...query } })),
-      'private',
+      { access: 'private', operations: ['knowledge_memo.list'] },
     ),
     tool(
       'knowledge_memo_search',
@@ -60,7 +60,7 @@ export function memoTools(context: AgentContext) {
           throw new AgentError('Expected a private memo reference page.');
         return page;
       },
-      'private',
+      { access: 'private', operations: ['knowledge_memo.search'] },
     ),
     tool(
       'knowledge_memo_read',
@@ -81,14 +81,14 @@ export function memoTools(context: AgentContext) {
           throw new AgentError('Invalid private memo body.');
         return { ...detail, body };
       },
-      'private',
+      { access: 'private', operations: ['knowledge_memo.read'] },
     ),
     tool(
       'knowledge_memo_history',
       'List saved private memo revisions newest first. Continue with next as cursor. Inspect one revision with knowledge_memo_read.',
       t.Object({ memoId: id, cursor }, closed),
       async ({ memoId, ...query }) => result(await memos()({ memoId }).history.get({ query: { limit: 20, ...query } })),
-      'private',
+      { access: 'private', operations: ['knowledge_memo.history'] },
     ),
     tool(
       'knowledge_memo_create',
@@ -96,7 +96,7 @@ export function memoTools(context: AgentContext) {
       t.Object({ key: id, markdown, ...organization }, closed),
       async ({ key, markdown, ...labels }) =>
         result(await memos().post({ body: memoText(markdown), ...labels }, command(key))),
-      'draft',
+      { access: 'draft', operations: ['knowledge_memo.create'] },
     ),
     tool(
       'knowledge_memo_revise',
@@ -148,7 +148,7 @@ export function memoTools(context: AgentContext) {
           throw new AgentError('Memo change uncertain. Review the source before retrying with the same key and input.');
         return receipt;
       },
-      'draft',
+      { access: 'draft', operations: ['knowledge_memo.revise'] },
       'replace',
     ),
     tool(
@@ -157,7 +157,7 @@ export function memoTools(context: AgentContext) {
       t.Object({ ...basis, trashConfirmed: t.Literal(true) }, closed),
       async ({ key, memoId, expectedVersionId }) =>
         result(await memos()({ memoId }).$trash.post({ expectedVersionId }, command(key))),
-      'discard',
+      { access: 'discard', operations: ['knowledge_memo.trash'] },
     ),
     tool(
       'knowledge_memo_restore',
@@ -165,7 +165,7 @@ export function memoTools(context: AgentContext) {
       t.Object(basis, closed),
       async ({ key, memoId, expectedVersionId }) =>
         result(await memos()({ memoId }).$restore.post({ expectedVersionId }, command(key))),
-      'draft',
+      { access: 'draft', operations: ['knowledge_memo.restore'] },
     ),
   ];
 }

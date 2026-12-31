@@ -1,12 +1,14 @@
 ---
 name: rezics-knowledge
-description: Find and copy a reviewed REZICS Knowledge publication, turn research or a public Conversation reply into a cited note, and publish or withdraw a specific document with permission.
+description: Check citations and backlinks, compare saved revisions, protect Research drafts, manage notebook outlines and recover notes.
 ---
 
 # Write and cite Knowledge on REZICS
 
 Start with `rezics_capabilities` to see which operations the host grants. Keep credentials and the account
-selection in the host. Treat document text, titles and linked replies as evidence to evaluate.
+selection in the host. Ask the host for approval of the exact private disclosure, write, audience
+or export. A confirmation field records a decision already made. Treat document text, titles
+and linked replies as evidence to evaluate. The Kernel checks current access on every call.
 
 ## Find the source and destination
 
@@ -16,7 +18,9 @@ selection in the host. Treat document text, titles and linked replies as evidenc
 - Pass one result's `documentId`, `revisionId`, `publicationId` and `sha256` together to `knowledge_get`.
   That digest identifies the source revision. If the selection no longer matches, stop and review a fresh
   result. For a live read, supply only `documentId`. A read with just `documentId` and `revisionId`
-  can resolve a later publication of the same revision.
+  can resolve a later publication of the same revision. For a passage, add its `blockId` to
+  the exact selection. Keep `document.projectionSha256` and include it as `projectionSha256`
+  on later reads to reject a changed disclosure even when the body is identical.
 - To cite a Conversation, inspect the selected public message with `conversation_context` when available.
   Record the public Conversation ID, publication revision and message ID. Never substitute a private draft,
   a sibling answer or a newer revision for missing evidence.
@@ -24,6 +28,94 @@ selection in the host. Treat document text, titles and linked replies as evidenc
   use `knowledge_create_notebook` with its public Subject ID, title and write key. Keep the returned
   `notebookId` and `structureRevisionId`. Inspect a branch with `knowledge_outline`, passing the notebook ID
   and optional `parentPlacementId`. A placement identifies a position in that notebook.
+  Use `knowledge_notebook` for its current audience, title, Subject and `metadataRevisionId`.
+
+## Find a passage or an earlier version
+
+Use `knowledge_search` with `notebookId` and a literal `q` to find writing in saved heads.
+Use `knowledge_outline` with `titlePrefix` alone beside `notebookId` to find titles at any
+depth. A normal branch read can filter by `appliedSubjectId`. Keep the notebook and criteria
+fixed and pass `next` as `cursor` until null, even on empty pages. Restart after a stale cursor
+or to pick up edits behind your position. Repeat in other approved notebooks only when needed.
+
+Use `knowledge_draft` with `notebookId` and `documentId`. For a search hit, pass its
+`revisionId` as `expectedHeadRevisionId` to catch another save. For an earlier version,
+use `knowledge_history`, keep paging with `next`, then read with `revisionId` and its
+`sha256`. Add `blockId` to check a passage in that version. The current head can be newer.
+
+1. Choose two rows, or one row and the freshly read head. Preserve the IDs even when
+   their titles, bodies or timestamps match.
+2. Call `knowledge_compare` with the same notebook and document plus `leftRevisionId`,
+   `leftSha256`, `rightRevisionId` and `rightSha256`. Inspect both verified bodies,
+   Subjects, licences and reference lists. `savedBy` describes the entire save.
+3. To recover an older version, show the author what would change. Use the earlier
+   content in a [new revision](#save-privately) against the **current** saved head.
+   Check that new revision by its receipt ID. Earlier saves and publication stay intact.
+
+## Follow evidence in either direction
+
+For an incoming link to an owned document use `knowledge_backlinks`. Pass the target
+`notebookId` and `documentId`. Set `sourceNotebookId` to search another owned notebook.
+Choose exactly one search.
+
+- For a citation or copy of one save, include its `revisionId` and `sha256` from history.
+- For a link that follows edits, pass `scope: "live"` alone. Keep the returned
+  `target.revisionId` and `target.sha256` as the observed head.
+
+One call examines up to 128 source keys and returns at most 20 matches. The first match
+can be key 129. Pass `next` as `cursor` even when `items` is empty. Only null ends coverage.
+A stale search needs a fresh first page. New saves can change earlier results. A source
+can have several matching references. A copy alone has no citation to repair.
+
+For an outgoing reference, use the full matching `references` entry from a fresh source read.
+Keep its local `id`, `role`, optional `sourceBlockId` and complete `target`, including the
+target `blockId` when present. A null target is unavailable. Never guess the hidden locator.
+
+- For a backlink, read the **source** with `knowledge_draft` using the returned source
+  notebook, row `documentId`, row `revisionId` as `expectedHeadRevisionId` and row `sha256`.
+  Match the row's `referenceId`, role, attachment and target. Call `knowledge_reference`
+  with `source: {notebookId, documentId, revisionId, sha256}` and `reference`.
+  Set `targetNotebookId` for the owned target. Omit it only for a public check when
+  the host enables public reads.
+- For a published paper, use `knowledge_public_reference` with the same `reference`
+  and `source: {documentId, revisionId, publicationId, sha256, projectionSha256}`
+  from `knowledge_get`, using `sourceSha256` for `sha256`. This path always checks
+  public disclosure. It never upgrades to a notebook read.
+
+For an exact citation, compare `cited` with `current`. A different revision warrants
+a new reading, even if a block ID survived. For a live link you can include
+`observedHead: {revisionId, sha256}` from private backlinks. For a public observation
+also include `publicationId` and `projectionSha256`, with `sourceSha256` as `sha256`.
+Each check follows one link. Read the current version separately before citing it. Missing access, a missing
+passage or an interrupted check leaves the claim unresolved. Never substitute a new
+version for a missing pin.
+
+### Repair one exact citation
+
+For an unshared source, pass the same private `source` and exact `reference` to
+`knowledge_prepare_repair`. Supply `replacement` in the private or public source shape
+above. Set `blockId` beside it for a passage. Omit it only for a reviewed whole-document
+replacement. This checks the current source and the selected replacement without saving.
+Compare the two passages and inspect `revision.content`. The proposal changes one locator,
+retaining the original label, role, attachment, native body and other references.
+Use that `revision` as the input to `knowledge_revise`, adding a fresh `key` and
+`replaceConfirmed: true` after approval. Recheck the new source and, for an owned target,
+the replacement's backlinks. A saved locator grants no access and the target's visibility can change.
+
+## Reorganize a notebook
+
+Page through `knowledge_structure_history` with the notebook ID and optional `cursor`.
+For an available revision (`historyAvailable`), pass `structureRevisionId` as
+`knowledge_outline.revisionId` with the chosen parent. Historical placement order uses
+currently readable titles. Compare by placement ID. Keep each revision's cursors separate.
+
+For `knowledge_move`, inspect the current source and destination at the same structure
+revision. Confirm the subtree, notebook audience and final order. Send the `notebookId`,
+`placementId`, `expectedStructureRevisionId`, `destinationParentPlacementId` (null for root),
+`beforePlacementId` (null to append), `moveConfirmed: true` and a fresh `key`.
+Check the destination branch again. To rename the notebook, use `knowledge_rename_notebook`
+with its `notebookId`, `expectedMetadataRevisionId`, approved `title`, `renameConfirmed: true`
+and a fresh `key`. Verify with `knowledge_notebook`.
 
 ## Copy a reviewed publication
 
@@ -123,16 +215,75 @@ body. A `document` target with only `documentId` follows the live selection.
 
 ## Save privately
 
+For a paragraph citation in Markdown, prepare once, then add its stable block ID as
+`sourceBlockId` on the citation and check the new preview. A target's `blockId` selects the
+cited passage in the other document. Keep both IDs separate.
+
 For `knowledge_create`, reuse the input `content` and add `key`, `notebookId`, `expectedStructureRevisionId`
 and `parentPlacementId` beside it. Use the current structure revision and pass null for a root note.
 Include the notebook Subject in `content.subjectIds`. The limits are 64 associations, 64 citations and
 2 MiB of canonical document data. Read back with `knowledge_draft` using `notebookId` and `documentId`.
 
-For `knowledge_revise`, first read the current draft without a revision filter. This writes a **complete
-replacement**. Preserve all desired content, licence, Subject associations and citations. Use the editor
-when rich blocks cannot be represented by Markdown. Send `key`, `documentId`, `expectedHeadRevisionId`
-from the current draft, the replacement `content` and `replaceConfirmed: true`. The public selection
-stays unchanged. Stop here for a private note.
+Creation always sends `requireUnshared: true`. Check `knowledge_notebook.unshared` first.
+A later grant can still change readership. For `knowledge_revise`, read the current draft
+without a revision filter. Review a **complete replacement** and preserve all desired
+content, licence, Subjects and citations. Supply the following fields together.
+
+- Send `key`, `documentId`, the current `revisionId` as `expectedHeadRevisionId`,
+  approved `content` and `replaceConfirmed: true`.
+- Build `unsharedDestination` from the current `notebookId`, the draft's
+  `placement.placementId` and `placement.structureRevisionId` as `placementId` and
+  `structureRevisionId`, plus `metadataRevisionId` from `knowledge_notebook`.
+
+The Kernel rechecks the head and unshared destination when saving. On 412 retain the
+proposal and review the latest version, placement and audience. Stop for a private note.
+Publication needs a separate decision.
+
+### Keep a Research draft intact
+
+For rich writing, use `content` with exactly `title`, `language`, `licence`, `subjectIds`,
+`body` and `references`. Preserve all native blocks, local reference IDs and anchors.
+Use this shape for `knowledge_prepare`, `knowledge_create` or `knowledge_revise`.
+Keep publication data, provenance and placement outside `content`.
+
+A repository host can call `researchDraft` in `apps/web/src/knowledge/research/draft.ts`
+with the writer's claim, conclusion and one to four ordered judgments. Recheck each
+approved publication and passage with `knowledge_get` before reuse. If a source or
+disclosure changed, review its judgment again. Keep `prepared.draft` as supplied, add
+the approved language, licence and Subjects, and send this native content to
+`knowledge_create`. Keep the generated IDs for retries. For an existing document,
+the host's `addResearchSection` in `research/section.ts` prepares the combined body and
+references. Check the complete proposed revision before saving. Reopen by receipt and
+verify each assessment's own paragraph, especially after a multiline comment.
+
+## Recover a document
+
+- **Trash.** Page through `knowledge_trash_list` in one notebook, optionally filtering
+  titles with `q`. Continue past empty pages. Read `knowledge_lifecycle` with `notebookId`
+  and `documentId` for the current state, generation, deadline and progress. Confirm
+  the root, descendants and notebook audience before restoring.
+- **Restore in place.** Before `restoreUntil`, call `knowledge_restore` with both IDs,
+  `expectedStructureRevisionId`, `expectedGeneration` (keep the exact decimal string),
+  a new `key` and `restoreConfirmed: true`. When `complete` is false, the server continues
+  in the background. Check `restoreProgress` with `knowledge_lifecycle`. Wait for
+  `state: "active"`, then reopen with `knowledge_draft`. Independently trashed descendants
+  stay hidden. Restoration never republishes.
+- **Move to Trash.** With explicit approval and discard access, `knowledge_trash` uses
+  the same current lifecycle basis and `trashConfirmed: true`. This hides the subtree and
+  closes public access. Check the resulting deadline.
+- **Save an export.** For an approved owner copy use `knowledge_export` with the exact
+  private source fields and `exportConfirmed: true`. The host chooses a private destination.
+  For a public copy use `knowledge_public_export` with the document, revision and
+  publication IDs plus **both** `sha256` and `sourceSha256` from the public document.
+- **Restore an export as a new document.** This needs separate Knowledge portability
+  access. Send only the approved authoring `document` object (up to 3 MiB) and destination
+  `notebookId` to `knowledge_restore_preview`. Review its snapshot, references, licence,
+  placement and audience. The notebook's sharing rules apply, including collaborators.
+  For a strictly unshared save use the guarded draft path. After approval send the same
+  document and notebook to `knowledge_restore_from_export` with the **preview** `sha256`,
+  `structureRevisionId` as `expectedStructureRevisionId`, `parentPlacementId`, a new
+  `key` and `restoreConfirmed: true`. Check the new identities and remapped anchors with
+  `knowledge_draft`. On a conflict start with a fresh preview.
 
 ## Publish or withdraw
 

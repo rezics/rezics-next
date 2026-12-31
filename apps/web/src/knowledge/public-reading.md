@@ -611,7 +611,7 @@ const prepared = researchDraft(
 
 Bind each `request` to the reviewed `documentId`, `revisionId` and `citation` with `publicationId`,
 `sha256` and optional `blockId`. Supply the corresponding freshly admitted public `document` from
-[`knowledge_get`](../../../../packages/client/src/agent/knowledge.ts) or the public reader.
+[`knowledge_get`](../../../../packages/client/src/agent/knowledge-read.ts) or the public reader.
 The host verifies disclosure and the body digest. Use `document.sourceSha256` as the citation’s
 `sha256`. Reconfirm the assessment if the disclosure changed. Pass an empty comment or up to
 1,200 characters of reasoning. The host supplies the five display labels.
@@ -625,7 +625,12 @@ paragraph, including when earlier comments span several lines.
 Only after confirming the destination and obtaining `account:update`, use the existing
 [typed first save](private-document.ts) on the authorized client. Keep the writer’s language,
 licence, notebook and observed structure revision. Use `null` for a root placement.
-The Markdown-only `knowledge_create` tool cannot carry these paragraph anchors or the audience guard.
+For the [agent save](../../public/agents/skills/rezics-knowledge/SKILL.md#keep-a-research-draft-intact),
+pass `content: { ...prepared.draft, subjectIds: [prepared.subjectId], language, licence }` to
+`knowledge_create` with the destination fields and `key`. This preserves the native paragraph
+anchors and always sends `requireUnshared: true`. The
+[host regression](../../tests/knowledge-research-agent.test.ts) follows two assessments
+of one publication through this path.
 
 ```ts
 if (prepared && confirmed) {
