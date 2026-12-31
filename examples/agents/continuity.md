@@ -28,7 +28,7 @@ memo tools it calls. Review the checkpoint itself for local decisions and outsta
 | --- | --- | --- |
 | Planned | `agent_library:read` | The account's Planned entries, ordered by original Subject ID |
 | Curated Collection changes | `agent_collections:read` | One `REZICS_AGENT_COLLECTION_ID` with access to curator history |
-| Optional private memo link | Also `agent_memos:read` and `agent_memos:revise` on the owner connection | Set `REZICS_AGENT_MEMO_ID` when starting a shelf. The assistant needs no memo grant. |
+| Optional private memo link | Also `agent_memos:read`, `agent_memos:revise` and `agent_subjects:read` on the owner connection | Set `REZICS_AGENT_MEMO_ID` when starting a shelf. The assistant needs no memo grant. |
 
 Run the following in the owner terminal. The local draft grant lets the host save decisions.
 Review the exact source and who may see the data, then type `start`.
@@ -144,6 +144,9 @@ result. It cannot reconstruct missing changes. A failed or denied read leaves th
 - If the memo is unavailable, use `review-local` to proceed with Library access alone.
   It cannot read, link or retry a memo. Acknowledging an outstanding action here gives
   up retries and preserves its recorded effect, including uncertainty.
+- If the owner can read the memo but lacks permission to edit it or read the catalogue,
+  save the selection locally or reopen the task with both permissions. A hidden link
+  leaves the current state uncertain. Check the original memo before ending any retry.
 - Before sending, the host saves the selected positions, exact target, expected version and
   retry key. If a reply is lost, open `review` again. Compare the current memo and wait until
   `retryAt` before retrying the original unchanged request. A changed memo or shelf blocks

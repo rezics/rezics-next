@@ -156,7 +156,9 @@ async function main() {
             console.log('No memo read. This gives up retries and preserves the reported effect, even if unknown.');
             return (await ask('Type reconcile to acknowledge or Enter to stop.')) === 'reconcile' ? 'reconcile' : 'cancel';
           }
-          show({ subjectId: target.subjectId, linkedNow: memo.linkedPositions.includes(pending.position) });
+          const visible = memo.linkedPositions.includes(pending.position);
+          show({ subjectId: target.subjectId, linkedNow: !visible && memo.hiddenLinks ? null : visible });
+          if (!visible && memo.hiddenLinks) console.log('Some links are hidden. Check this memo with catalogue access.');
           console.log('The current link alone cannot prove an earlier write. A refusal can follow a lost success.');
           if (view.stale) {
             console.log('The shelf changed. Reconcile the original decision and review the current shelf again.');
@@ -177,7 +179,9 @@ async function main() {
         if (!input) return 'cancel';
         const selected = positions(input);
         let link: number | undefined;
-        if (selected.length && memo) {
+        if (selected.length && memo && !memo.canAddSubject)
+          console.log('Local selection only. Adding links needs memo edits and catalogue reads.');
+        if (selected.length && memo?.canAddSubject) {
           const position = await ask('Optionally add one kept Subject to this private memo. Enter its position or skip.');
           if (position !== 'skip') {
             if (!position) return 'cancel';

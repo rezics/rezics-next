@@ -281,7 +281,14 @@ function summary(task: Task, revision: number, titles: (string | null)[] = [], i
 }
 
 type Review = ReturnType<typeof summary> & {
-  memo: { memoId: string; versionId: string; linkedPositions: number[]; freeSlots: number } | null;
+  memo: {
+    memoId: string;
+    versionId: string;
+    linkedPositions: number[];
+    hiddenLinks: boolean;
+    canAddSubject: boolean;
+    freeSlots: number;
+  } | null;
   expectedVersionId: string | null;
   stale: boolean;
 };
@@ -566,9 +573,12 @@ function host(options: Options, owner: boolean) {
     }
     const before = await reread();
     const memo = memoId && mode === 'review' ? await session.memo(memoId) : null;
+    const canAddSubject = () => session.context.canUseAction('knowledge_memo.revise', 'subject:read');
     const destination = memo && {
       memoId: memo.memoId,
       versionId: memo.versionId,
+      hiddenLinks: memo.subjectIds.includes(null),
+      canAddSubject: canAddSubject(),
       freeSlots: 16 - memo.subjectIds.length,
       linkedPositions: preview.items.flatMap((item, index) =>
         item.kind === 'shelf' && memo.subjectIds.includes(item.subjectId) ? [index + 1] : [],
@@ -606,6 +616,14 @@ function host(options: Options, owner: boolean) {
     if (before.change || after.change || !Value.Equal(before.titles, after.titles)) sourceChanged();
     if (position === undefined) return finish(selected);
 
+    // Kernel can replay a committed key before checking current Subject visibility.
+    // Never turn a known missing grant into a new pending write.
+    if (!prior && !canAddSubject())
+      throw new AgentError('To add a link, grant memo edits and catalogue reads or save the shortlist locally.', {
+        code: 'access_required',
+        next: 'check_access',
+        effect_status: 'not_applied',
+      });
     const target = preview.items[position - 1];
     if (
       !memo ||

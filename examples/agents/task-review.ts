@@ -181,7 +181,16 @@ async function resolveLink(
     ...pendingLines(status),
     'Subject  ' + target.subjectId,
     ...memoLines(view),
-    ...(memo ? [linked ? 'Currently linked.' : 'Currently absent.', 'Current links cannot prove who wrote them.'] : []),
+    ...(memo
+      ? [
+          linked
+            ? 'Currently linked.'
+            : memo.hiddenLinks
+              ? warning('Some links are hidden. Check this memo with catalogue access.')
+              : 'Currently absent.',
+          'Current links cannot prove who wrote them.',
+        ]
+      : []),
     ...(view.stale
       ? [warning('The shelf changed. Reconcile the earlier decision, then review the current shelf.')]
       : []),
@@ -239,7 +248,8 @@ export function reviewPage(
       const current = preview.items[focus];
       const selected = [...picks].sort((a, b) => a - b);
       const canSelect = current && !unavailable(current);
-      const canLink = memo && canSelect && memo.freeSlots > 0 && !memo.linkedPositions.includes(current.position);
+      const canLink =
+        memo?.canAddSubject && canSelect && memo.freeSlots > 0 && !memo.linkedPositions.includes(current.position);
       const key = await read({
         title: 'Edit page ' + (status.pages + 1) + '  ·  ' + selected.length + ' to keep',
         lines: [
@@ -251,6 +261,7 @@ export function reviewPage(
           ...(memo
             ? [
                 'Memo link  ' + (link ? 'item ' + link : 'none'),
+                ...(!memo.canAddSubject ? [warning('Adding links needs memo edits and catalogue reads.')] : []),
                 ...(memo.linkedPositions.includes(focus + 1) ? ['Already linked.'] : []),
                 ...(memo.freeSlots === 0 ? [warning('This memo is full.')] : []),
               ]
