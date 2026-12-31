@@ -1,6 +1,7 @@
 import { AgentError, createContinuityHost, revokeContinuity } from '@rezics/client/agent';
 import { continuityConnection } from './continuity.ts';
 import { openContinuityStore } from './reader-store.ts';
+import { PrivateReference, webReview } from './task-web.ts';
 import {
   instant,
   move,
@@ -29,6 +30,7 @@ Open an existing Planned shelf or Collection review in your private terminal.
 Use the owner's REZICS_AGENT_CHECKPOINT, REZICS_AGENT_TASK_ID and connection.
 Choose REZICS_AGENT_TOPICS=continuity and REZICS_AGENT_ACCESS=read or draft.
 Use the keys shown on screen. Esc goes back. Ctrl+C closes the desk.
+Press W to open the preview or one saved page in Library → Organize on REZICS Web.
 See examples/agents/task-desk.md for setup and recovery.`;
 
 type Settings = Parameters<typeof createContinuityHost>[0];
@@ -103,6 +105,7 @@ function home(view: Status, draft: boolean, focus: number): Screen {
     if (preview && !pending && state !== 'cancelled') keys.d = 'Discard preview';
   }
   if (view.pages) keys.o = 'Results';
+  keys.w = 'Open in Web';
   keys.t = draft ? 'Task controls' : 'Task details';
   keys.r = 'Reload';
   keys.q = 'Quit';
@@ -110,7 +113,13 @@ function home(view: Status, draft: boolean, focus: number): Screen {
   return { title: 'REZICS   ' + title + '   ' + state.toUpperCase(), lines, keys };
 }
 
-async function results(owner: Owner, status: Status, read: ReadScreen, page: number) {
+async function results(
+  owner: Owner,
+  status: Status,
+  read: ReadScreen,
+  page: number,
+  share: (page: number) => Promise<unknown>,
+) {
   for (;;) {
     const saved = await owner.outcomes(page);
     if (saved.page !== page || saved.version !== status.version) throw new Error();
@@ -132,10 +141,15 @@ async function results(owner: Owner, status: Status, read: ReadScreen, page: num
           ...(page > 1 && { p: 'Previous' }),
           ...(saved.next && { n: 'Next' }),
           ...(status.pages > 1 && { g: 'Go to page' }),
+          w: 'Open in Web',
           escape: 'Task',
         },
       });
       if (key === 'escape') return;
+      if (key === 'w') {
+        await share(page);
+        break;
+      }
       if (key === 'up' || key === 'down') focus = move(focus, key, saved.outcomes.length);
       if (key === 'p' && page > 1) {
         page--;
@@ -232,6 +246,8 @@ async function confirmControl(read: ReadScreen, view: Status, details: string[],
 }
 
 function recovery(error: unknown) {
+  if (error instanceof PrivateReference)
+    return 'A private reference appears in this page. No file was created. Reload to finish the review in this terminal.';
   if (error instanceof TaskInterrupted)
     return 'The task or its access changed. Reload to see who is assigned and which decisions were saved.';
   const issue = error instanceof AgentError ? error.toJSON() : undefined;
@@ -261,6 +277,7 @@ export async function runTaskDesk(settings: Settings, terminal: Terminal) {
         settings.store.load().version === view.version;
       const read: ReadScreen = (screen) => terminal.read(screen, current);
       const details = identity(settings, view);
+      const share = (page?: number) => webReview(settings, owner, view, details, read, page);
       if (assigned) {
         if (assigned !== view.assigned) throw new Error();
         await read({
@@ -276,7 +293,7 @@ export async function runTaskDesk(settings: Settings, terminal: Terminal) {
         assigned = undefined;
       }
       if (showPage) {
-        await results(owner, view, read, showPage);
+        await results(owner, view, read, showPage, share);
         showPage = undefined;
         continue;
       }
@@ -290,7 +307,11 @@ export async function runTaskDesk(settings: Settings, terminal: Terminal) {
         if (key === 'q') return;
         if (key === 'r') break;
         if (key === 'o' && view.pages) {
-          await results(owner, view, read, view.pages);
+          await results(owner, view, read, view.pages, share);
+          break;
+        }
+        if (key === 'w') {
+          showPage = await share();
           break;
         }
         if (key === 'up' || key === 'down') {
