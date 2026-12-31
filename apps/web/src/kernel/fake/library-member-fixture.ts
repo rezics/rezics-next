@@ -1,3 +1,4 @@
+import { shelfStatusFixture } from './shelf-status';
 import { watchlist } from './film-watchlist';
 import activeDefinitions from '../recorded/definitions-active.json';
 import { recordedProgressPresentation } from './library-progress-labels';
@@ -433,7 +434,9 @@ export function createMemberShelfFixture() {
       },
     };
   }
+  const status = shelfStatusFixture((subjectId) => population.find((row) => row.subjectId === subjectId));
   const routes: FakeRoute[] = [
+    ...status.routes,
     {
       method: 'PUT',
       path: /^\/v1\/libraryEntries\/([^/:]+)$/,
@@ -570,6 +573,13 @@ export function createMemberShelfFixture() {
     entries,
     summary,
     labelAssignments,
+    loseStatusConfirmationReply: status.loseConfirmationReply,
+    statusTarget(title: string) {
+      const row = population.find((entry) => entry.subject.label.value === title);
+      if (!row) throw new Error('Missing shelf status fixture');
+      const { subjectId, incarnationId, revision } = row;
+      return { subjectId, incarnationId, revision };
+    },
     acceptFirstSave(subjectId: string, entry?: MemberEntry) {
       if (state !== 'first-use') return;
       population = population.filter((item) => item.subjectId !== subjectId);
@@ -582,6 +592,7 @@ export function createMemberShelfFixture() {
         });
     },
     select(next: MemberShelfState | null, collections = 0) {
+      status.reset();
       state = next;
       collectionCount = collections;
       titlePrepared = false;

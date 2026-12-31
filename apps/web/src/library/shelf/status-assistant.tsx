@@ -8,6 +8,7 @@ import { StatusAudience, type SelectionReviewItem } from '../selection-review-vi
 import { selectionIdentity, type SelectionIdentityItem } from '../selection-identity';
 import {
   matchStatusFile,
+  readStatusInput,
   statusContext,
   statusTarget,
   type StatusSelection,
@@ -22,15 +23,17 @@ export function ShelfStatusAssistant({
   peers,
   back,
   preview,
+  initial,
 }: {
   source: StatusSource;
   items: readonly SelectionReviewItem[];
   peers: readonly SelectionIdentityItem[];
-  back: () => void;
+  back?: () => void;
+  initial?: StatusSuggestion;
   preview: (selection: StatusSelection) => void;
 }) {
-  const [draft, setDraft] = useState<StatusSuggestion>();
-  const [included, include] = useState<number[]>([]);
+  const [draft, setDraft] = useState<StatusSuggestion | undefined>(initial);
+  const [included, include] = useState<number[]>(initial?.numbers ?? []);
   const [failed, fail] = useState(false);
   const list = useId();
   const file = useRef<HTMLInputElement>(null);
@@ -57,7 +60,7 @@ export function ShelfStatusAssistant({
     fail(false);
     let proposal: StatusSuggestion | null = null;
     try {
-      if (input.size <= 8192) proposal = matchStatusFile(source, JSON.parse(await input.text()));
+      proposal = matchStatusFile(source, await readStatusInput(input));
     } catch {
       // A malformed or unreadable file cannot change the selection or start a request.
     }
@@ -92,7 +95,12 @@ export function ShelfStatusAssistant({
                       include((before) => (yes ? [...before, number] : before.filter((n) => n !== number)))
                     }
                   />
-                  <span className="mt-0.5 text-xs text-muted-foreground tabular-nums">{number}</span>
+                  <span
+                    aria-hidden
+                    className="mt-0.5 w-[2ch] shrink-0 text-end text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+                  >
+                    {number}
+                  </span>
                   <div className="min-w-0 grow" id={`${list}-${number}`}>
                     {identity(item)}
                     <bdi className="block text-muted-foreground">{item.stateLabel}</bdi>
@@ -155,9 +163,11 @@ export function ShelfStatusAssistant({
           />
         </>
       )}
-      <Button variant="ghost" className="ui-control h-auto justify-self-start whitespace-normal" onClick={back}>
-        {m.ai_handoff_status_back()}
-      </Button>
+      {back && (
+        <Button variant="ghost" className="ui-control h-auto justify-self-start whitespace-normal" onClick={back}>
+          {m.ai_handoff_status_back()}
+        </Button>
+      )}
     </div>
   );
 }

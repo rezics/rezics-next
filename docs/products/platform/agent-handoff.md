@@ -65,13 +65,17 @@ Cancelling the rest leaves confirmed edits in place.
 
 ## Suggest a shelf status
 
-On one Library page, select up to 20 entries and choose **Review selection** →
-**Suggest a status**. The numbered prompt shares titles, editions, status choices
-and current statuses. You can also open a [private status proposal](../../../examples/agents/library-entries.md#propose-a-status-for-a-selection-in-web)
-for up to 16 entries selected on that page in the same account.
+If your assistant sent a [private status proposal](../../../examples/agents/library-entries.md#propose-a-status-for-a-selection-in-web),
+choose **My Library → Organize → Open status proposal** in the same account. Choose the
+JSON file. Library checks up to 16 entries across pages and leaves your shelf selection
+alone. If an entry has changed or was replaced, ask for a new proposal.
 
-Check the entries to change and edit the suggested status. **Preview checked entries**
-shows the result before a separate confirmation. Each status keeps its audience.
+To start from Web, select up to 20 entries on one Library page and choose
+**Review selection → Suggest a status**. The numbered prompt shares titles, editions,
+status choices and current statuses.
+
+Uncheck entries you want to leave alone and edit the status. Choose **Preview checked entries**.
+Check which statuses are public before you confirm. Each keeps its audience.
 Moving to In progress may also start a private follow. If a reply is lost, check
 the operation or retry the same confirmation in this visit.
 

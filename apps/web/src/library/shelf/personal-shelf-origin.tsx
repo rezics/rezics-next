@@ -12,6 +12,7 @@ const operations = [
   'library_entry.list',
   'progress_session.list',
   'library_continue.list',
+  'library_entry.get',
   'library_entry.put',
   'library_entry.delete',
   'library_entry.restore',

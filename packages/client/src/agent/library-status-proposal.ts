@@ -8,7 +8,7 @@ export function libraryStatusProposalTools(context: AgentContext): AgentTool[] {
   return [
     tool(
       'library_status_proposal',
-      'Suggest one exact status for up to 16 existing entries on one Library page. Reads each entry and retains its identity and version. Return the private file unchanged for the owner to review in Web. Never put it in a link. No preview, confirmation or write is performed.',
+      'Suggest one exact status for up to 16 existing entries across Library pages. Reads each entry and retains its identity and version. Return the private file unchanged for the owner to review in Web. Never put it in a link. No preview, confirmation or write is performed.',
       t.Object(
         {
           subjectIds: t.Array(id, { minItems: 1, maxItems: shelfStatusFileLimit, uniqueItems: true }),
@@ -29,7 +29,7 @@ export function libraryStatusProposalTools(context: AgentContext): AgentTool[] {
         return {
           file,
           review:
-            'Save the contents of "file" as private JSON. In Library, select the entries on this page and choose Review selection, then Suggest a status. Open the file, check the proposed entries and audience, preview and confirm separately.',
+            'Save the contents of "file" as private JSON. In the same account, choose My Library → Organize → Open status proposal. Check the entries, status and audience. Edit the selection or status, preview and confirm separately.',
         };
       },
       { access: 'private', operations: ['library_entry.get'] },

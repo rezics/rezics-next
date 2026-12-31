@@ -7,16 +7,22 @@ import type { BulkStatusReadResult } from '../bulk-status';
 import type { PersonalLibraryEntry } from './entries-read';
 import { inventoryRow } from './inventory/csv';
 import type { readSelectionPage } from './selection-page';
+import { commonShelfStates } from './shelf-selection';
 import { matchesShelfLabelEntry } from './shelf-label-request';
 
 type Context = Extract<AgentHandoffContext, { kind: 'shelfStatus' }>;
 export type StatusSuggestion = Extract<AgentHandoffProposal, { kind: 'shelfStatus' }>;
 export type StatusChoice = { id: string; label: { text: string; lang: string } };
+type PageEntry = NonNullable<Awaited<ReturnType<typeof readSelectionPage>>>[number];
 type Target = Pick<PersonalLibraryEntry, 'subjectId' | 'revision' | 'incarnationId' | 'state' | 'audience'>;
-export type StatusSelection = { state: string; targets: readonly Target[] };
+export type StatusEntry = Target &
+  Pick<PersonalLibraryEntry, 'subject' | 'createdAt' | 'stateLabel' | 'stateOptions' | 'workContext'>;
+export type StatusSelection = { state: string; targets: readonly Target[]; file?: StatusFileSource };
+export type StatusFileRead = (subjectIds: string[], signal: AbortSignal) => Promise<readonly StatusEntry[] | null>;
+export type StatusFileSource = StatusSource & { read: StatusFileRead };
 export type StatusSource = {
   viewer: string;
-  entries: readonly PersonalLibraryEntry[];
+  entries: readonly StatusEntry[];
   choices: readonly StatusChoice[];
   current: () => boolean;
 };
@@ -44,6 +50,11 @@ export function statusContext(source: StatusSource, untitled: string): Context {
   };
 }
 
+export async function readStatusInput(file: File): Promise<unknown> {
+  if (!file.size || file.size > 8192) return null;
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
+}
+
 /** Match every file target to one selected entry. A mismatched or missing row rejects the whole file. */
 export function matchStatusFile(source: StatusSource, input: unknown): StatusSuggestion | null {
   if (!isShelfStatusFile(input) || input.accountId !== source.viewer) return null;
@@ -57,7 +68,43 @@ export function matchStatusFile(source: StatusSource, input: unknown): StatusSug
   return { kind: 'shelfStatus', state: input.state, numbers };
 }
 
-export function statusTarget(entry: PersonalLibraryEntry): Target {
+/** Read only the validated identities, in file order. A partial or redirected read has no usable subset. */
+export async function openStatusFile(
+  input: unknown,
+  visit: Pick<StatusFileSource, 'viewer' | 'current' | 'read'>,
+  signal: AbortSignal,
+) {
+  if (!isShelfStatusFile(input) || input.accountId !== visit.viewer || !visit.current() || signal.aborted) return null;
+  const entries = await visit.read(
+    input.targets.map(({ subjectId }) => subjectId),
+    signal,
+  );
+  if (
+    !entries ||
+    !visit.current() ||
+    signal.aborted ||
+    input.targets.length !== entries.length ||
+    !input.targets.every((target, index) => {
+      const entry = entries[index]!;
+      return (
+        matchesShelfLabelEntry(target, entry) &&
+        entry.subject?.id === target.subjectId &&
+        (entry.audience === 'public' || entry.audience === 'private')
+      );
+    })
+  )
+    return null;
+  const choices = commonShelfStates(entries);
+  if (!choices.some(({ id }) => id === input.state)) return null;
+  const suggestion: StatusSuggestion = {
+    kind: 'shelfStatus',
+    state: input.state,
+    numbers: entries.map((_, index) => index + 1),
+  };
+  return { source: { ...visit, entries, choices }, suggestion };
+}
+
+export function statusTarget(entry: StatusEntry): Target {
   const { subjectId, revision, state, incarnationId, audience } = entry;
   return { subjectId, revision, state, ...(incarnationId && { incarnationId }), ...(audience && { audience }) };
 }
@@ -80,12 +127,12 @@ export function matchesStatusTargets(targets: readonly Target[], entries: readon
 }
 
 // The operation response omits both audience and expected revisions. After preview, compare its entire
-// frozen target page and re-read the owner shelf once. Later changes conflict at the native entry CAS.
+// frozen target page and re-read the exact entries or the selected window. Later changes conflict at native CAS.
 export function matchesStatusPreview(
   selection: StatusSelection,
   id: string,
   result: BulkStatusReadResult,
-  entries: Awaited<ReturnType<typeof readSelectionPage>>,
+  entries: readonly (PageEntry | StatusEntry)[] | null,
 ) {
   const { operation, outcomes } = result;
   const { state, targets } = selection;
@@ -104,22 +151,40 @@ export function matchesStatusPreview(
     outcomes.length !== targets.length
   )
     return false;
-  return targets.every((target, i) => {
-    const row = outcomes[i]!;
-    const fresh = entries.filter((entry) => entry.subjectId === target.subjectId);
+  const pending = outcomes.every((row, i) => {
+    const target = targets[i]!;
     return (
       row.ordinal === String(i) &&
       row.state === 'pending' &&
       row.memberId === null &&
       row.target.family === 'subject' &&
       row.target.id === target.subjectId &&
-      row.subjectId === target.subjectId &&
+      row.subjectId === target.subjectId
+    );
+  });
+  if (!pending) return false;
+  if (selection.file) {
+    const exact = entries.filter((entry): entry is StatusEntry => 'state' in entry);
+    return (
+      selection.file.current() &&
+      entries.length === targets.length &&
+      matchesStatusTargets(targets, exact) &&
+      exact.every((entry) => entry.subject?.id === entry.subjectId) &&
+      commonShelfStates(exact).some(({ id }) => id === state)
+    );
+  }
+  return targets.every((target) => {
+    const fresh = entries.filter((entry) => entry.subjectId === target.subjectId);
+    const entry = fresh[0];
+    return (
       fresh.length === 1 &&
+      !!entry &&
+      'inventory' in entry &&
       !!target.incarnationId &&
       !!target.audience &&
-      matchesShelfLabelEntry(target, fresh[0]!) &&
-      target.audience === fresh[0]!.audience &&
-      target.state === fresh[0]!.inventory?.status
+      matchesShelfLabelEntry(target, entry) &&
+      target.audience === entry.audience &&
+      target.state === entry.inventory?.status
     );
   });
 }
