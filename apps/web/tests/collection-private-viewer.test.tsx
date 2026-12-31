@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { savedCollectionFrom } from '../src/kernel/fixtures/collection-subject';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
@@ -1073,14 +1074,14 @@ test('the real Collection editor keeps and retries one exact duplicate-preservin
     await settle();
     expect(ui.host.querySelector('[data-move-destination="original"]')).toBeNull();
     expect(ui.host.querySelectorAll('[data-move-destination]')).toHaveLength(0);
-    await clickNamed(ui, m.library_collection_move_more_destinations());
+    await settle(() => numberedPageButton(ui.host.querySelector('[data-collection-move-chooser]')!, 2).click());
     expect(ui.host.querySelectorAll('[data-move-destination]')).toHaveLength(0);
-    await clickNamed(ui, m.library_collection_move_more_destinations());
+    await settle(() => numberedPageButton(ui.host.querySelector('[data-collection-move-chooser]')!, 3).click());
     expect(ui.host.querySelectorAll('[data-move-destination]')).toHaveLength(1);
     await settle(() => ui.host.querySelector<HTMLButtonElement>('[data-move-destination="deep-destination"]')!.click());
-    await clickNamed(ui, m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(ui.host.querySelector('[data-placement-browse]')!, 2).click());
     expect(ui.host.querySelectorAll('[data-move-anchor]')).toHaveLength(0);
-    await clickNamed(ui, m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(ui.host.querySelector('[data-placement-browse]')!, 3).click());
     expect(ui.host.querySelectorAll('[data-move-anchor]')).toHaveLength(2);
     await settle(() => ui.host.querySelector<HTMLButtonElement>('[data-move-anchor="anchor-duplicate-b"]')!.click());
     await clickNamed(ui, m.library_collection_move_review_button());

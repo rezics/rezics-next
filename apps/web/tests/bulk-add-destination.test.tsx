@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import collection from '../src/kernel/recorded/library-collection.json';
@@ -73,11 +74,7 @@ test('requires an explicit private destination, preserves it across choice refre
   await settle(() => host.querySelector<HTMLButtonElement>(`[data-move-destination="${original.id}"]`)!.click());
   expect(submit().disabled).toBe(false);
   expect(placementReads).toBe(0);
-  await settle(() =>
-    [...host.querySelectorAll('button')]
-      .find((button) => button.textContent === m.library_collection_move_more_destinations())!
-      .click(),
-  );
+  await settle(() => numberedPageButton(host, 2).click());
   expect(host.querySelectorAll('[data-move-destination]')).toHaveLength(1);
   await settle(() => submit().click());
   expect(captures).toEqual([
