@@ -5,7 +5,7 @@ import type { EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import readSource from './effect-source.sql';
-import { IDENTITY_RATING_REPAIR_CONTINUATION, SEMANTIC_LOCATOR_SCHEDULED } from './events.ts';
+import { IDENTITY_RATING_REPAIR_CONTINUATION, IDENTITY_RATING_REPAIR_WAKE, SEMANTIC_LOCATOR_SCHEDULED } from './events.ts';
 
 export type SemanticWake = Pick<CloudEvent, 'source' | 'sequence' | 'type' | 'subject' | 'data'>;
 
@@ -41,10 +41,14 @@ export function coordinateSemanticEffect(
           if (!row.locatorPosition) throw new TypeError('Missing original Semantic locator delivery');
           return effect.run({ ...event, data: { position: row.locatorPosition } });
         }
+        if (event.type === IDENTITY_RATING_REPAIR_CONTINUATION || event.type === IDENTITY_RATING_REPAIR_WAKE) {
+          if (!row.repair || row.subject !== null) throw new TypeError('Missing original Rating repair event');
+          return effect.run({ ...event, data: row.repair });
+        }
         await effect.run({
           ...event,
           ...(row.subject === null ? {} : { subject: row.subject }),
-          data: event.type === IDENTITY_RATING_REPAIR_CONTINUATION ? row.repair : {
+          data: {
             ...(row.target === null ? {} : { id: row.target }),
             ...(row.kind === null ? {} : { kind: row.kind }),
             ...(row.accountId === null ? {} : { accountId: row.accountId }),

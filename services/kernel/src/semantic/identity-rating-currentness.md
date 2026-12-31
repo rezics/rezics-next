@@ -55,6 +55,23 @@ original voter command. Account identity-source consumer custody in
 [identity-source-consumer-custody-contract.md](identity-source-consumer-custody-contract.md) is a different
 receipt and does not implement this page obligation.
 
+## Repair effect delivery
+
+The original voter commit declares the selected originals on its continuation. Both that effect
+and the native maintenance wake use the exact relay slot. A maintenance wake carries the real
+obligation ID, voter home, requested home and action. The executor first reads the live voter
+owner and selected page. It recovers every original for the requested home and rejects a missing
+or different selection. A completed handoff absorbs duplicate delivery. Changed prepare evidence
+cannot replace the earlier owner or clear a later-change flag. A foreign control without a
+source selection remains pending.
+
+A drain names an actual unfinished obligation. It never queues the current transaction as an
+obligation. Checkpoints for native writes without a successor have no subject or payload. An idle
+command produces no event. Separate partial indexes cover each first outstanding drain and
+preparation. A drain reads at most eight preparing rows and at most 65 home keys per obligation,
+including the overflow check, without loading prior mapping bodies. Prepare selection reads one
+voter obligation and one receiving handoff before releasing the connection.
+
 ## Retained progress boundary
 
 Decision: native acknowledgement retains the exact page checkpoint; the consumer resumes after an acknowledged nonterminal page and verifies a native tombstone before replaying a reclaimed terminal page.

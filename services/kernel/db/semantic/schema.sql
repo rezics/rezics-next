@@ -19704,7 +19704,7 @@ CREATE INDEX identity_public_output_original_order ON semantic.identity_public_o
 -- Name: identity_rating_repair_obligation_drain; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX identity_rating_repair_obligation_drain ON semantic.identity_rating_repair_obligation USING btree (partition_no, obligation_id) WHERE (later_change OR later_vote OR (state = 'preparing'::text));
+CREATE INDEX identity_rating_repair_obligation_drain ON semantic.identity_rating_repair_obligation USING btree (partition_no, obligation_id) WHERE ((drain_receipt_id IS NULL) AND (later_change OR later_vote));
 
 
 --
@@ -19712,6 +19712,12 @@ CREATE INDEX identity_rating_repair_obligation_drain ON semantic.identity_rating
 --
 
 CREATE INDEX identity_rating_repair_obligation_originals ON semantic.identity_rating_repair_obligation USING gin (originals);
+
+--
+-- Name: identity_rating_repair_obligation_preparing; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX identity_rating_repair_obligation_preparing ON semantic.identity_rating_repair_obligation USING btree (partition_no, obligation_id) WHERE ((state = 'preparing'::text) AND (NOT later_change) AND (NOT later_vote));
 
 
 --

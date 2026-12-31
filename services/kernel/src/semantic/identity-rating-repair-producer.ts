@@ -4,6 +4,7 @@ import { deadlineClient, requireAccessDeadline } from '../access/authenticate.ts
 import {
   currentCommand,
   currentCommandResources,
+  noEffect,
   registerCommandCallback,
   runCommand,
   type CommandEvent,
@@ -17,7 +18,12 @@ import {
   type IdentityRepairEvidence,
 } from './identity-adapters/read.ts';
 import lockOwner from './identity-rating-commit-participant-lock-owner.sql';
-import { IDENTITY_RATING_REPAIR_CONTINUATION } from './events.ts';
+import {
+  IDENTITY_RATING_REPAIR_CHECKPOINT,
+  IDENTITY_RATING_REPAIR_CONTINUATION,
+  IDENTITY_RATING_REPAIR_WAKE,
+} from './events.ts';
+import { withReadStatement } from './read.ts';
 
 export const IDENTITY_RATING_REPAIR_MAX_CONTINUATION = 8;
 export { IDENTITY_RATING_REPAIR_CONTINUATION };
@@ -212,23 +218,20 @@ function uniqueHomes(homes: readonly number[]): number[] {
   );
 }
 
-function continuation(
-  partition: number,
-  voterPartition: number,
-  obligationId: string,
-  kind: 'prepare' | 'drain',
-  originals: readonly string[] = [],
-): CommandEvent {
-  return {
-    type: IDENTITY_RATING_REPAIR_CONTINUATION,
-    data: {
-      partition,
-      voterPartition,
-      obligationId,
-      kind,
-      originals: originals.slice(0, IDENTITY_RATING_REPAIR_MAX_ORIGINALS),
-    },
-  };
+export type IdentityRatingRepairWake = Readonly<{
+  partition: number;
+  voterPartition: number;
+  obligationId: string;
+  kind: 'prepare' | 'drain';
+  originals?: readonly string[];
+}>;
+
+function wake(partition: number, voterPartition: number, obligationId: string, kind: 'prepare' | 'drain'): CommandEvent {
+  return { type: IDENTITY_RATING_REPAIR_WAKE, data: { partition, voterPartition, obligationId, kind } };
+}
+
+function checkpoint(): CommandEvent {
+  return { type: IDENTITY_RATING_REPAIR_CHECKPOINT, data: {} };
 }
 
 function mappingsFrom(
@@ -351,11 +354,17 @@ function prepareEvents(
   voterPartition: number,
   obligationId: string,
   homes: readonly number[],
-  originalsByHome: ReadonlyMap<number, readonly string[]>,
+  originalsByHome?: ReadonlyMap<number, readonly string[]>,
 ): CommandEvent[] {
-  return homes
-    .slice(0, IDENTITY_RATING_REPAIR_MAX_CONTINUATION)
-    .map((home) => continuation(home, voterPartition, obligationId, 'prepare', originalsByHome.get(home) ?? []));
+  return homes.slice(0, IDENTITY_RATING_REPAIR_MAX_CONTINUATION).map((partition) => {
+    if (!originalsByHome) return wake(partition, voterPartition, obligationId, 'prepare');
+    const originals = originalsByHome.get(partition) ?? [];
+    if (originals.length > IDENTITY_RATING_REPAIR_MAX_ORIGINALS) throw new Error('Excessive Rating originals');
+    return {
+      type: IDENTITY_RATING_REPAIR_CONTINUATION,
+      data: { partition, voterPartition, obligationId, kind: 'prepare', originals },
+    };
+  });
 }
 
 function originalsByHomeOf(originals: readonly string[]): Map<number, string[]> {
@@ -398,7 +407,7 @@ async function holdExisting(
       mutate(tx);
       return pending('semantic-cross-home-repair-preparing', {
         obligationId: row.obligation_id,
-        events: prepareEvents(commandPartition, row.obligation_id, missing, grouped),
+        events: prepareEvents(commandPartition, row.obligation_id, missing, currentCommand(tx).basis ? grouped : undefined),
       });
     }
     const mappings = received.flatMap((entry) => jsonArray<IdentityRatingRepairMapping>(entry.mappings));
@@ -485,7 +494,7 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
           );
         return pending('semantic-cross-home-repair-preparing', {
           obligationId,
-          events: prepareEvents(command.partition, obligationId, homes, grouped),
+          events: prepareEvents(command.partition, obligationId, homes, command.basis ? grouped : undefined),
         });
       }
       const mappings: IdentityRatingRepairMapping[] = [];
@@ -590,13 +599,18 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
       }
       const prepareId = newId(routeOf(originals[0]!)!);
       mutate(tx);
-      await tx.query(
+      const prepared = await tx.query(
         `INSERT INTO semantic.identity_rating_repair_prepare
            (partition_no,prepare_id,voter_partition,obligation_id,originals,mappings,extra_homes,owner_node,owner_epoch,receipt_transaction_id)
          VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9,$10)
          ON CONFLICT (partition_no, obligation_id) DO UPDATE
-           SET mappings=EXCLUDED.mappings, extra_homes=EXCLUDED.extra_homes, later_change=false,
-               receipt_transaction_id=EXCLUDED.receipt_transaction_id`,
+           SET receipt_transaction_id=EXCLUDED.receipt_transaction_id
+           WHERE NOT identity_rating_repair_prepare.later_change AND
+             (identity_rating_repair_prepare.voter_partition,identity_rating_repair_prepare.originals,
+              identity_rating_repair_prepare.mappings,identity_rating_repair_prepare.extra_homes,
+              identity_rating_repair_prepare.owner_node,identity_rating_repair_prepare.owner_epoch)=
+             (EXCLUDED.voter_partition,EXCLUDED.originals,EXCLUDED.mappings,EXCLUDED.extra_homes,
+              EXCLUDED.owner_node,EXCLUDED.owner_epoch)`,
         [
           command.partition,
           prepareId,
@@ -610,6 +624,7 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
           command.transactionId,
         ],
       );
+      if (prepared.rowCount !== 1) throw new Error('Rating prepare changed before retry');
       return currentOf(input.obligationId, mappings, extraHomes);
     },
     async handoff(tx, input) {
@@ -619,15 +634,27 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
       if (!owner || owner.writeState !== 'active')
         return pending(owner?.writeState === 'moved' ? 'moved-owner' : 'missing-owner');
       const row = await obligationById(tx, command.partition, input.obligationId);
-      if (!row || row.state === 'bound') return pending('stale-repair-page', { obligationId: input.obligationId });
+      if (!row || row.state !== 'preparing' || row.later_change || row.later_vote)
+        return pending('stale-repair-page', { obligationId: input.obligationId });
+      const requested = jsonArray<number>(row.prepare_homes);
+      const expected = originalsByHomeOf(jsonArray<string>(row.originals)).get(input.home);
+      if (!requested.includes(input.home) || !expected?.length || !sameOriginals(expected, input.originals))
+        throw new Error('Mismatched Rating handoff source');
+      const duplicate = await tx.query<{ matches: boolean }>(
+        `SELECT originals=$4::jsonb AND mappings=$5::jsonb AND NOT later_change AS matches
+           FROM semantic.identity_rating_repair_handoff
+          WHERE (partition_no,obligation_id,home)=($1,$2,$3) FOR SHARE`,
+        [command.partition, input.obligationId, input.home, JSON.stringify(input.originals), JSON.stringify(input.mappings)],
+      );
+      if (duplicate.rowCount) {
+        if (!duplicate.rows[0]!.matches) throw new Error('Conflicting Rating handoff');
+        return pending('stale-repair-page', { obligationId: input.obligationId });
+      }
       mutate(tx);
       await tx.query(
         `INSERT INTO semantic.identity_rating_repair_handoff
            (partition_no,obligation_id,home,originals,mappings,receipt_transaction_id)
-         VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6)
-         ON CONFLICT (partition_no, obligation_id, home) DO UPDATE
-           SET originals=EXCLUDED.originals, mappings=EXCLUDED.mappings, later_change=false,
-               receipt_transaction_id=EXCLUDED.receipt_transaction_id`,
+         VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6)`,
         [
           command.partition,
           input.obligationId,
@@ -648,10 +675,9 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
       const received = await handoffsOf(tx, command.partition, input.obligationId);
       const have = new Set(received.map((entry) => entry.home));
       const missing = homes.filter((home) => !have.has(home));
-      const grouped = originalsByHomeOf(jsonArray<string>(row.originals));
       return pending('semantic-cross-home-repair-preparing', {
         obligationId: input.obligationId,
-        events: missing.length ? prepareEvents(command.partition, input.obligationId, missing, grouped) : [],
+        events: prepareEvents(command.partition, input.obligationId, missing),
       });
     },
     async drain(tx) {
@@ -659,7 +685,6 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
       const { deadline } = currentCommandResources(tx);
       const owner = await lockPartition(tx, command.partition, deadline);
       if (!owner || owner.writeState !== 'active') return { drained: 0, continuing: false, events: [] };
-      mutate(tx);
       const overflow = (
         await tx.query<{ overflow: boolean; overflow_original: string | null }>(
           `SELECT overflow, overflow_original FROM semantic.identity_rating_repair_drain_head
@@ -669,6 +694,7 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
       ).rows[0];
       let drained = 0;
       if (overflow?.overflow && overflow.overflow_original) {
+        mutate(tx);
         const marked = await tx.query(
           `WITH picked AS (
              SELECT obligation_id FROM semantic.identity_rating_repair_obligation
@@ -724,34 +750,44 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
         [command.partition, command.transactionId],
       );
       drained += receipts.rowCount ?? 0;
+      if (drained) mutate(tx);
       const remaining = (
-        await tx.query<{ n: number }>(
-          `SELECT count(*)::int AS n FROM (
-             SELECT 1 FROM semantic.identity_rating_repair_obligation
-              WHERE partition_no=$1 AND drain_receipt_id IS NULL AND (later_change OR later_vote)
-              LIMIT 1
-           ) leftover`,
+        await tx.query<{ obligation_id: string }>(
+          `SELECT obligation_id FROM semantic.identity_rating_repair_obligation
+            WHERE partition_no=$1 AND drain_receipt_id IS NULL AND (later_change OR later_vote)
+            ORDER BY obligation_id LIMIT 1`,
           [command.partition],
         )
-      ).rows[0]?.n;
+      ).rows[0]?.obligation_id;
       const preparing = (
-        await tx.query<{ obligation_id: string; prepare_homes: number[] | string; originals: string[] | string }>(
-          `SELECT obligation_id, prepare_homes, originals
+        await tx.query<{ obligation_id: string; prepare_homes: number[] | string }>(
+          `SELECT obligation_id, prepare_homes
              FROM semantic.identity_rating_repair_obligation
-            WHERE partition_no=$1 AND state='preparing'
+            WHERE partition_no=$1 AND state='preparing' AND NOT later_change AND NOT later_vote
             ORDER BY obligation_id LIMIT $2`,
           [command.partition, IDENTITY_RATING_REPAIR_MAX_CONTINUATION],
         )
       ).rows;
       const events: CommandEvent[] = [];
+      if (remaining) events.push(wake(command.partition, command.partition, remaining, 'drain'));
       for (const row of preparing) {
-        const grouped = originalsByHomeOf(jsonArray<string>(row.originals));
-        const received = await handoffsOf(tx, command.partition, row.obligation_id);
-        const have = new Set(received.map((entry) => entry.home));
+        if (events.length === IDENTITY_RATING_REPAIR_MAX_CONTINUATION) break;
+        const received = await tx.query<{ home: number }>(
+          `SELECT home FROM semantic.identity_rating_repair_handoff
+            WHERE partition_no=$1 AND obligation_id=$2 ORDER BY home LIMIT 65`,
+          [command.partition, row.obligation_id],
+        );
+        if (received.rows.length > 64) throw new Error('Excessive Rating handoffs');
+        const have = new Set(received.rows.map((entry) => entry.home));
         const missing = uniqueHomes(jsonArray<number>(row.prepare_homes)).filter((home) => !have.has(home));
-        events.push(...prepareEvents(command.partition, row.obligation_id, missing, grouped));
+        events.push(
+          ...prepareEvents(
+            command.partition,
+            row.obligation_id,
+            missing.slice(0, IDENTITY_RATING_REPAIR_MAX_CONTINUATION - events.length),
+          ),
+        );
       }
-      if (remaining) events.push(continuation(command.partition, command.partition, command.transactionId, 'drain'));
       return {
         drained,
         continuing: Boolean(remaining) || events.length > 0,
@@ -761,55 +797,118 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
   });
 }
 
+function sameOriginals(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+/** A wake is a locator, never the selection. A foreign prepare cannot borrow
+ * another obligation or a subset of its source-home originals. */
+async function prepareSelection(pool: Pool, data: IdentityRatingRepairWake) {
+  const row = await withReadStatement(pool, async (client) =>
+    (
+      await client.query<{
+        state: string;
+        originals: string[];
+        prepare_homes: number[];
+        later_change: boolean;
+        later_vote: boolean;
+        delivered: string[] | null;
+      }>(
+        `SELECT o.state,o.originals,o.prepare_homes,o.later_change,o.later_vote,h.originals AS delivered
+         FROM semantic.identity_rating_repair_obligation o
+         JOIN core.partition p ON (p.partition_no,p.epoch,p.node::text)=(o.partition_no,o.owner_epoch,o.owner_node)
+           AND p.write_state='active' AND p.moved_to IS NULL
+         LEFT JOIN semantic.identity_rating_repair_handoff h
+           ON (h.partition_no,h.obligation_id,h.home)=(o.partition_no,o.obligation_id,$3)
+         WHERE (o.partition_no,o.obligation_id)=($1,$2)`,
+        [data.voterPartition, data.obligationId, data.partition],
+      )
+    ).rows[0],
+  );
+  if (!row) throw new Error('Missing native Rating repair obligation');
+  if (
+    !Array.isArray(row.originals) ||
+    row.originals.length > IDENTITY_RATING_REPAIR_MAX_ORIGINALS ||
+    !row.originals.every(routed) ||
+    new Set(row.originals).size !== row.originals.length ||
+    !row.prepare_homes.includes(data.partition)
+  )
+    throw new Error('Invalid native Rating selection');
+  const originals = originalsByHomeOf(row.originals).get(data.partition);
+  if (!originals?.length || (data.originals && !sameOriginals(data.originals, originals)))
+    throw new Error('Rating wake does not identify the exact source selection');
+  if (row.delivered && !sameOriginals(row.delivered, originals)) throw new Error('Changed Rating handoff');
+  if (row.delivered || row.later_change || row.later_vote) return null;
+  if (row.state !== 'preparing') throw new Error('Missing native Rating handoff');
+  return originals;
+}
+
+export async function drainIdentityRatingRepair(
+  pool: Pool,
+  partition: number,
+  producer: IdentityRatingRepairProducer,
+  obligationId?: string,
+): Promise<IdentityRatingRepairDrain> {
+  return (
+    await runCommand<IdentityRatingRepairDrain>(pool, { maintenance: true, partition }, async (tx) => {
+      if (obligationId) {
+        const pending = await tx.query<{ drained: boolean }>(
+          `SELECT o.drain_receipt_id IS NOT NULL AS drained
+           FROM semantic.identity_rating_repair_obligation o
+           JOIN core.partition p ON (p.partition_no,p.epoch,p.node::text)=(o.partition_no,o.owner_epoch,o.owner_node)
+             AND p.write_state='active' AND p.moved_to IS NULL
+           WHERE (o.partition_no,o.obligation_id)=($1,$2) AND (o.later_change OR o.later_vote)
+           FOR UPDATE OF p,o`,
+          [partition, obligationId],
+        );
+        if (!pending.rows[0]) throw new Error('Missing native Rating drain obligation');
+        if (pending.rows[0].drained) return noEffect({ drained: 0, continuing: false, events: [] });
+      }
+      const result = await producer.drain(tx);
+      if (result.events.length) return { value: result, events: [...result.events] };
+      return mutated.has(tx) ? { value: result, events: [checkpoint()] } : noEffect(result);
+    })
+  ).value;
+}
+
 export async function continueIdentityRatingRepair(
   pool: Pool,
-  data: Readonly<{
-    partition: number;
-    voterPartition: number;
-    obligationId: string;
-    kind: 'prepare' | 'drain';
-    originals: readonly string[];
-  }>,
+  data: IdentityRatingRepairWake,
+  producer = createIdentityRatingRepairProducer(),
 ): Promise<void> {
-  const producer = createIdentityRatingRepairProducer();
+  const route = routeOf(data.obligationId);
+  if (route === null || partitionOf(route) !== data.voterPartition) throw new Error('Invalid Rating obligation home');
   if (data.kind === 'drain') {
-    await runCommand(pool, { maintenance: true, partition: data.partition }, async (tx) => {
-      const drained = await producer.drain(tx);
-      return { value: drained, events: drained.events };
-    });
+    if (data.partition !== data.voterPartition || data.originals) throw new Error('Invalid Rating drain scope');
+    await drainIdentityRatingRepair(pool, data.partition, producer, data.obligationId);
     return;
   }
+  const originals = await prepareSelection(pool, data);
+  if (!originals) return;
+  // A rejected prepare keeps the original workflow pending. It must not
+  // become a fresh drain of an unrelated partition.
   const prepared = await runCommand(pool, { maintenance: true, partition: data.partition }, async (tx) => {
     const authority = await producer.prepare(tx, {
       obligationId: data.obligationId,
       voterPartition: data.voterPartition,
-      originals: data.originals,
+      originals,
     });
-    return {
-      value: authority,
-      events: [
-        continuation(data.partition, data.voterPartition, data.obligationId, 'drain'),
-        ...(authority.status === 'pending' ? (authority.events ?? []) : []),
-      ],
-    };
+    if (authority.status !== 'current') throw new Error('Rating repair prepare is still pending');
+    return { value: authority, events: [checkpoint()] };
   });
   const current = prepared.value;
-  if (current.status !== 'current') return;
   await runCommand(pool, { maintenance: true, partition: data.voterPartition }, async (tx) => {
     const handed = await producer.handoff(tx, {
       obligationId: data.obligationId,
       home: data.partition,
-      originals: data.originals,
+      originals,
       mappings: current.mappings,
       ...(current.extraHomes ? { extraHomes: current.extraHomes } : {}),
     });
-    return {
-      value: handed,
-      events: [
-        continuation(data.voterPartition, data.voterPartition, data.obligationId, 'drain'),
-        ...(handed.status === 'pending' ? (handed.events ?? []) : []),
-      ],
-    };
+    if (handed.status === 'pending' && handed.events?.length) return { value: null, events: [...handed.events] };
+    if (mutated.has(tx)) return { value: null, events: [checkpoint()] };
+    if (handed.status === 'pending' && handed.reason === 'stale-repair-page') return noEffect(null);
+    throw new Error('Missing Rating repair handoff');
   });
 }
 

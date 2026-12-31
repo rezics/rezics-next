@@ -2,7 +2,8 @@
 -- same-type siblings at a single position can point to different subjects.
 SELECT c.state,c.coordinate_only AS "coordinateOnly",o.payload_state AS "payloadState",o.subject,
        o.data->>'id' AS target,o.data->>'kind' AS kind,o.data->>'accountId' AS "accountId",
-       CASE WHEN o.type='com.rezics.semantic.identity-rating-repair.continuation.v1'
+       CASE WHEN o.type IN ('com.rezics.semantic.identity-rating-repair.continuation.v1',
+                            'com.rezics.semantic.identity-rating-repair.wake.v1')
             THEN o.data END AS repair,
        CASE WHEN o.type='com.rezics.semantic.erasure.locator-scheduled.v1'
               AND o.event_count=1 AND o.event_seq=0 AND o.subject IS NULL
