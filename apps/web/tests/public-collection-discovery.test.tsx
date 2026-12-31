@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { publicCollectionDiscoveryQueryOptions } from '../src/library/public-collection-discovery/query';
@@ -156,8 +157,14 @@ async function mount(initialEntry: string) {
   };
 }
 
-async function activate(host: HTMLElement, slot: string, keyboard = false) {
-  const target = host.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!;
+const selectors = {
+  continuation: 'nav a[rel="next"]',
+  previous: 'nav a[rel="prev"]',
+  first: `nav a[title="${m.library_window_number({ page: 1 })}"], nav a[title="${m.library_collections_first_page()}"]`,
+  retry: '[data-slot="retry"]',
+};
+async function activate(host: HTMLElement, slot: keyof typeof selectors, keyboard = false) {
+  const target = host.querySelector<HTMLElement>(selectors[slot])!;
   if (keyboard) target.focus();
   await act(async () => {
     target.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
@@ -284,7 +291,7 @@ test('an empty native continuation stays open and offers its exact next cursor',
   expect(markup).toContain('name="curator"');
   expect(markup).toContain('name="subject"');
   expect(markup).toContain('name="order"');
-  expect(markup).toContain('data-slot="continuation"');
+  expect(markup).toContain('rel="next"');
   expect(markup).not.toContain('No public Collections are available yet');
 });
 
@@ -351,7 +358,7 @@ test('the localized route pages backward, retries its exact cursor, and retires 
   const view = await mount('/en/collections?keep=%2f&duplicate=a&duplicate=b#directory');
   try {
     expect(view.host.querySelector('a[href="/en/collections/first%20collection"]')).not.toBeNull();
-    expect(view.host.querySelector('[data-slot="continuation"]')?.getAttribute('href')).toBe(
+    expect(view.host.querySelector(selectors.continuation)?.getAttribute('href')).toBe(
       `/en/collections?keep=%2f&duplicate=a&duplicate=b&cursor=${encodeURIComponent(opaque)}#directory`,
     );
     await activate(view.host, 'continuation', true);
@@ -368,12 +375,12 @@ test('the localized route pages backward, retries its exact cursor, and retires 
     expect(document.activeElement).toBe(view.host.querySelector('h1'));
     await activate(view.host, 'continuation');
     expect(view.host.textContent).toContain('There are no Collections on this page');
-    expect(view.host.querySelector('[data-slot="continuation"]')).not.toBeNull();
+    expect(view.host.querySelector(selectors.continuation)).not.toBeNull();
     await activate(view.host, 'continuation');
-    expect(view.host.querySelector('[data-slot="previous"]')?.getAttribute('href')).toContain(
+    expect(view.host.querySelector(selectors.previous)?.getAttribute('href')).toContain(
       `cursor=${encodeURIComponent(sparse)}`,
     );
-    expect(view.host.querySelector('[data-slot="first"]')).not.toBeNull();
+    expect(view.host.querySelector(selectors.first)).not.toBeNull();
     expect(view.host.textContent).toContain('There are no Collections on this page');
 
     await activate(view.host, 'previous');
@@ -385,16 +392,14 @@ test('the localized route pages backward, retries its exact cursor, and retires 
     view.router.history.push('/en/collections?cursor=direct-later&keep=%2f#direct');
     await act(async () => settle());
     expect(view.host.textContent).toContain('Direct later');
-    expect(view.host.querySelector('[data-slot="previous"]')).toBeNull();
-    expect(view.host.querySelector('[data-slot="first"]')?.getAttribute('href')).toBe(
-      '/en/collections?keep=%2f#direct',
-    );
+    expect(view.host.querySelector(selectors.previous)).toBeNull();
+    expect(view.host.querySelector(selectors.first)?.getAttribute('href')).toBe('/en/collections?keep=%2f#direct');
     await activate(view.host, 'continuation');
     expect(view.host.textContent).toContain('Source B');
-    expect(view.host.querySelector('[data-slot="previous"]')).toBeNull();
+    expect(view.host.querySelector(selectors.previous)).toBeNull();
     await activate(view.host, 'first');
     expect(view.router.history.location.href).toBe('/en/collections?keep=%2f#direct');
-    expect(view.host.querySelector('[data-slot="previous"]')).toBeNull();
+    expect(view.host.querySelector(selectors.previous)).toBeNull();
 
     view.router.history.push('/en/collections?cursor=depart-source');
     await act(async () => settle());
@@ -410,7 +415,7 @@ test('the localized route pages backward, retries its exact cursor, and retires 
     view.router.history.push('/en/collections?cursor=direct-later');
     await act(async () => settle());
     expect(view.host.textContent).toContain('Direct later');
-    expect(view.host.querySelector('[data-slot="previous"]')).toBeNull();
+    expect(view.host.querySelector(selectors.previous)).toBeNull();
   } finally {
     await view.close();
   }
@@ -475,7 +480,7 @@ test('committing directory filters replaces the cursor and sends the complete se
     expect(readRequests.at(-1)?.collectionDirectory).toEqual(readRequests[1]?.collectionDirectory);
     expect(view.router.history.location.href).toContain('order=popular&cursor=new-window');
     expect(view.host.textContent).toContain('There are no Collections on this page');
-    expect(view.host.querySelector('[data-slot="continuation"]')?.getAttribute('href')).toContain('cursor=last-window');
+    expect(view.host.querySelector(selectors.continuation)?.getAttribute('href')).toContain('cursor=last-window');
   } finally {
     await view.close();
   }

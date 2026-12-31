@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { PageTrail } from '../../search/visited-pages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useState } from 'react';
 import { useHydrated, useRouter } from '@tanstack/react-router';
@@ -78,11 +80,10 @@ export type PublicCollectionDiscoveryProps<Row extends { id: string }> = {
   start?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
   navigation?: {
-    previous?: Coordinate;
-    hasPrevious: boolean;
+    trail: PageTrail;
     pending: boolean;
     href: (coordinate: Coordinate) => string;
-    move: (event: MouseEvent<HTMLAnchorElement>, movement: Movement, coordinate: Coordinate) => void;
+    move: (trigger: HTMLElement, movement: Movement, coordinate: Coordinate) => void;
   };
 };
 
@@ -161,7 +162,23 @@ export function PublicCollectionDiscoveryView<Row extends { id: string }>({
       data-slot={slot}
       href={hrefFor(coordinate)}
       aria-disabled={navigation?.pending || retrying || undefined}
-      onClick={navigation ? (event) => navigation.move(event, movement, coordinate) : undefined}
+      onClick={
+        navigation
+          ? (event) => {
+              if (
+                event.defaultPrevented ||
+                event.button ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              navigation.move(event.currentTarget, movement, coordinate);
+            }
+          : undefined
+      }
       className={buttonVariants({ variant: 'outline', className: controlClass })}
     >
       {label}
@@ -235,15 +252,18 @@ export function PublicCollectionDiscoveryView<Row extends { id: string }>({
                 }
         }
         navigation={
-          <nav aria-label={m.collection_discovery_heading({}, options)} className="flex flex-wrap gap-2">
-            {navigation?.hasPrevious
-              ? control(m.collection_discovery_previous({}, options), 'previous', navigation.previous!, 'previous')
-              : null}
-            {cursor !== undefined && navigation?.previous !== null
-              ? control(m.collection_discovery_first({}, options), 'first', null, 'first')
-              : null}
-            {state.next ? control(m.collection_discovery_next({}, options), 'next', state.next, 'continuation') : null}
-          </nav>
+          <VisitedPageNavigation
+            section={m.collection_discovery_heading({}, options)}
+            locale={locale}
+            current={cursor}
+            offered={state.next}
+            trail={navigation?.trail}
+            busy={!!navigation?.pending || retrying}
+            href={(target) => hrefFor(target ?? null)}
+            onMove={
+              navigation ? ({ trigger }, target, move) => navigation.move(trigger, move, target ?? null) : undefined
+            }
+          />
         }
       />
     ) : (
