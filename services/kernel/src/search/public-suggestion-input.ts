@@ -2,7 +2,9 @@ import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import type { DiscoveryFilterDocument, FilterDocument } from '@rezics/filter';
 import type { PublicSuggestionCaptureInput } from './public-filter-consumer-contract.ts';
 
-const prefixTypes = new Set<string>([...BOOK_CATALOGUE_TYPES, 'schema:Person']);
+function prefixType(type: string): boolean {
+  return type === 'schema:Person' || BOOK_CATALOGUE_TYPES.some((value) => value === type);
+}
 
 /** Push only a necessary condition of the admitted filter. Scope, NOT and OR still
  * require the complete original predicate at disclosure, including on a resumed read.
@@ -10,7 +12,7 @@ const prefixTypes = new Set<string>([...BOOK_CATALOGUE_TYPES, 'schema:Person']);
 export function mandatorySuggestionTypes(
   filter: DiscoveryFilterDocument | FilterDocument,
 ): readonly string[] | undefined {
-  if ('type' in filter) return filter.type.in.every((type) => prefixTypes.has(type)) ? filter.type.in : undefined;
+  if ('type' in filter) return filter.type.in.every(prefixType) ? filter.type.in : undefined;
   if (!('and' in filter)) return;
   let required: readonly string[] | undefined;
   for (const child of filter.and) {
@@ -37,8 +39,8 @@ export function validatePublicSuggestionInput(input: PublicSuggestionCaptureInpu
     input.purpose !== 'suggest' ||
     (input.catalogueTypes !== undefined &&
       (!Array.isArray(input.catalogueTypes) ||
-        input.catalogueTypes.length > prefixTypes.size ||
-        input.catalogueTypes.some((type) => !prefixTypes.has(type)) ||
+        input.catalogueTypes.length > BOOK_CATALOGUE_TYPES.length + 1 ||
+        !input.catalogueTypes.every(prefixType) ||
         new Set(input.catalogueTypes).size !== input.catalogueTypes.length)) ||
     (input.pageSize !== undefined &&
       (!Number.isInteger(input.pageSize) ||

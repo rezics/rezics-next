@@ -9,7 +9,7 @@ import type { Locale } from '../paraglide/runtime';
 import { parseSearch } from '../router-search';
 import { narrataPlayHref } from './book';
 import type { ReaderScope } from './contract';
-import type { parsePlaySearch } from './play-route';
+import { renewPlayWindow, type parsePlaySearch } from './play-route';
 
 type Context = Pick<ReaderScope, 'catalogueId' | 'release' | 'locale' | 'readerOrigin'>;
 
@@ -25,18 +25,6 @@ function originOf({ catalogueId, release, readerOrigin }: Context): HostedBookSe
   )
     return {};
   return parseHostedBookSearch(readerOrigin);
-}
-
-/** Native continuations bind the exact language query and viewer. Keep the
- * release and placement as a seek when either can change during play. */
-export function renewPlayWindow<T extends HostedBookSearch>(origin: T) {
-  if (!origin.cursor && !origin.returnCursor) return origin;
-  return {
-    ...origin,
-    cursor: undefined,
-    returnCursor: undefined,
-    ...(pinnedBookSelection(origin) && { seek: 'chapter' as const }),
-  };
 }
 
 export function trialReturnHref(scope: Context, language: string | null) {
