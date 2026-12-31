@@ -1,3 +1,7 @@
+import { privateReaderSessionSource } from '../moderation/private-reader-lifetime';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { startTrail } from '../search/visited-pages';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +39,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { FootprintSubjectPicker, type ProgressPickerSubject } from './subject-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -45,6 +49,7 @@ import {
   afterFootprintWrite,
   footprintAddress,
   footprintDays,
+  footprintScope,
   subjectRoles,
   updatedFilters,
   type FootprintAddress,
@@ -585,6 +590,26 @@ export function FootprintPage({
 }) {
   const imported = useImportRefresh(loaded, address, reload);
   const data = imported.data;
+  const router = useRouter();
+  const client = useQueryClient();
+  const reader = router.isServer ? undefined : privateReaderSessionSource(client);
+  const owner = [reader?.id, reader?.snapshot(), data.viewer, getLocale()];
+  const timelineTrail = useAdmittedPageTrail(
+    JSON.stringify([...owner, footprintScope(address), address.progressSessionId, address.fromDay, address.beforeDay]),
+    address.cursor,
+    data.page.next,
+    'ready',
+    'footprint-timeline',
+  );
+  // Provider totals belong to the target alone, independently of timeline filters.
+  const providerTrail = useAdmittedPageTrail(
+    JSON.stringify([...owner, address.targetId]),
+    address.providerCursor,
+    data.providers?.next ?? null,
+    data.providers ? 'ready' : 'reset',
+    'footprint-providers',
+  );
+  const moving = useRouterState({ select: (state) => state.status === 'pending' });
   const { titles, entries } = data.page;
   const firstDay = entries[0]?.startedAt ?? entries[0]?.day;
   const overLimit =
@@ -607,8 +632,6 @@ export function FootprintPage({
       (!entry.startedAt || !entry.targetId) && entry.recordedAt.slice(0, 19),
     ],
   );
-  const router = useRouter();
-  const client = useQueryClient();
   const session = sessionStateSnapshot(client);
   const [correction, setCorrection] = useState<Correction | undefined>(() => {
     const restart = session && restarts.get(session);
@@ -786,11 +809,18 @@ export function FootprintPage({
       if (!request.signal.aborted) setPending(false);
     }
   }
-  async function turnPage(cursor?: string) {
-    await navigate({ ...address, cursor, add: undefined });
+  async function turnPage(field: 'cursor' | 'providerCursor', cursor?: string) {
+    if (moving || browsingDisabled || sessionStateSnapshot(client) !== session) return;
+    const next = { ...address, [field]: cursor, add: undefined };
+    await navigate(next);
+    if (
+      sessionStateSnapshot(client) !== session ||
+      JSON.stringify(footprintAddress(router.state.location.search)) !== JSON.stringify(footprintAddress(next))
+    )
+      return;
     // The new route replaces the pager. Resume at its results, after the applied filters.
     if (document.activeElement === document.body || document.activeElement?.id === 'main-content') {
-      const heading = document.getElementById('footprint-timeline');
+      const heading = document.getElementById(field === 'cursor' ? 'footprint-timeline' : 'footprint-providers');
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: 'start' });
     }
@@ -1187,30 +1217,14 @@ export function FootprintPage({
             </ul>
           </div>
         ))}
-        <div className="flex flex-wrap gap-2 empty:hidden">
-          {address.cursor && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() => void turnPage()}
-            >
-              {m.footprint_first()}
-            </Button>
-          )}
-          {data.page.next && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() => void turnPage(data.page.next ?? undefined)}
-            >
-              {m.footprint_next()}
-            </Button>
-          )}
-        </div>
+        <VisitedPageNavigation
+          current={address.cursor}
+          trail={timelineTrail}
+          offered={data.page.next}
+          section={m.footprint_timeline()}
+          busy={browsingDisabled || moving}
+          onSelect={(cursor) => void turnPage('cursor', cursor)}
+        />
       </section>
       {address.targetId && (
         <section className="space-y-3" aria-labelledby="footprint-providers">
@@ -1250,30 +1264,14 @@ export function FootprintPage({
               ))}
             </ul>
           )}
-          {address.providerCursor && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() => void navigate({ ...address, providerCursor: undefined, add: undefined })}
-            >
-              {m.footprint_first()}
-            </Button>
-          )}
-          {data.providers?.next && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() =>
-                void navigate({ ...address, providerCursor: data.providers?.next ?? undefined, add: undefined })
-              }
-            >
-              {m.footprint_next()}
-            </Button>
-          )}
+          <VisitedPageNavigation
+            current={address.providerCursor}
+            trail={data.providers ? providerTrail : startTrail(address.providerCursor)}
+            offered={data.providers?.next}
+            section={m.footprint_provider_totals()}
+            busy={browsingDisabled || moving}
+            onSelect={(cursor) => void turnPage('providerCursor', cursor)}
+          />
           {csrfToken && data.providers?.steamLookup && (
             <SteamLookup
               viewer={data.viewer}

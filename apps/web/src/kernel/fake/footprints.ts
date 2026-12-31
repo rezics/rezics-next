@@ -10,11 +10,21 @@ type ReadyPage = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = ReadyPage['page']['entries'][number];
 type Totals = NonNullable<ReadyPage['totals']>;
 type ProviderPage = NonNullable<ReadyPage['providers']>;
-type Scenario = 'launcher' | 'play' | 'usage' | 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
+type Scenario =
+  | 'launcher'
+  | 'play'
+  | 'usage'
+  | 'partial'
+  | 'timeline'
+  | 'paged-target'
+  | 'empty'
+  | 'read-retry'
+  | 'correction-retry';
 
 const book = storySubjects[2];
 const game = storySubjects[7];
 export const footprintStoryBookId = book.id;
+export const footprintStoryGameId = game.id;
 const bookEntryId = '019b37c0-182e-7000-8000-000000000401';
 const novel = '019b37c0-182e-7000-8000-000000000410';
 const laptop = '019b37c0-182e-7000-8000-000000000420';
@@ -111,6 +121,24 @@ const initialEntries: Entry[] = [
   },
 ];
 const providers: ProviderPage = { steamLookup: false, observations: [], next: null };
+function providerWindow(earlier: boolean): ProviderPage {
+  return {
+    steamLookup: false,
+    observations: [
+      {
+        id: earlier ? '019b37c0-182e-7000-8000-000000000701' : '019b37c0-182e-7000-8000-000000000702',
+        targetId: game.id,
+        provider: earlier ? 'xbox' : 'steam',
+        sourceAccount: earlier ? 'Old console' : 'Desktop player',
+        externalTitle: game.labels.en,
+        durationSeconds: earlier ? 7200 : 3600,
+        window: 'lifetime',
+        observedAt: earlier ? '2026-10-21T16:00:00Z' : '2026-11-24T16:00:00Z',
+      },
+    ],
+    next: earlier ? null : 'previous-total',
+  };
+}
 
 type Fixture = {
   scenario: Scenario;
@@ -140,7 +168,9 @@ export function prepareFootprints(scenario: Scenario, review?: 'inspect' | 'comp
             ? []
             : scenario === 'usage'
               ? [...usageEntries]
-              : [...initialEntries],
+              : scenario === 'paged-target'
+                ? initialEntries.map((entry) => ({ ...entry, targetId: game.id }))
+                : [...initialEntries],
       failedRead: false,
       imports: new Map(),
     };
@@ -314,7 +344,14 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/footprintProviderTotals',
     story: ({ request }) => {
-      if (storyFixture(request)) return { status: 200, ...providers, headers };
+      const fixture = storyFixture(request);
+      if (!fixture) return;
+      const query = new URL(request.url).searchParams;
+      const page =
+        fixture.scenario === 'paged-target' && query.get('targetId') === game.id
+          ? providerWindow(query.get('cursor') === 'previous-total')
+          : providers;
+      return { status: 200, ...page, headers };
     },
   },
   {
