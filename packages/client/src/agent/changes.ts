@@ -11,6 +11,7 @@ import {
 } from './changes-history.ts';
 import { knowledgeChanges, manuscriptChanges, memoChanges } from './changes-documents.ts';
 import { publicationChanges, publicationScope, type PublicationHead } from './changes-publication.ts';
+import { relatedBookChanges } from './subject-related-changes.ts';
 
 export type { ChangeScope };
 
@@ -19,6 +20,7 @@ const reads = {
   library: ['library_entry_state_history.list'],
   progress: ['progress_session.read', 'progress_session.changes'],
   subject: ['subject.list_revisions'],
+  related_books: ['subject.get', 'subject.links', 'subject.relations'],
   publication: ['hosted_catalogue.get', 'hosted_catalogue.resolve_metadata'],
   manuscript: ['manuscript.list_revisions'],
   knowledge: ['knowledge_document.history', 'knowledge_document.compare'],
@@ -41,6 +43,8 @@ function observe(context: AgentContext, scope: ChangeScope, saved: unknown) {
       return progressChanges(client, scope.sessionId, saved);
     case 'subject':
       return subjectChanges(client, scope.subjectId, saved);
+    case 'related_books':
+      return relatedBookChanges(client, scope, saved);
     case 'publication':
       return publicationChanges(client, scope, saved);
     case 'manuscript':
@@ -108,10 +112,11 @@ export function changesTools(context: AgentContext) {
   return [
     tool(
       'changes_check',
-      'Check one Library entry, session, list, Subject, published Book, Studio draft or Knowledge source. ' +
-        'Use subjectHead.afterRevision for the earlier Subject boundary. Compare a Book’s current published head and optionally one chapter. A release change alone cannot establish a new chapter. ' +
-        'Omit checkpoint once for a baseline. After processing each page, reuse its checkpoint and scope until end. ' +
-        'Review a changed head or gap before accepting the checkpoint. Head comparisons can miss intermediate edits.',
+      'Check a Library entry, session, list, Subject, related Books, published Book, Studio draft or Knowledge source. ' +
+        'Use subjectHead.afterRevision for the earlier Subject boundary. Related links cannot establish release dates. ' +
+        'A published Book head change alone cannot establish a new chapter. ' +
+        'Omit checkpoint for a baseline. Process each page, even empty ones, then reuse its checkpoint and scope until end. ' +
+        'Review changed heads or gaps before accepting. Heads can miss edits.',
       changesInput,
       (input) => readChanges(context, input),
       {

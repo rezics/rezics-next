@@ -115,7 +115,13 @@ async function owner(command: string, name: string, file: string | undefined) {
         return;
       }
       if (page.next === 'acknowledge') {
-        console.log('Enter outstanding positions such as 1,3 or type acknowledge after reviewing the entire page.');
+        if (page.coverage === 'arrivals')
+          console.log('Check the Wiki link and any credits separately from the publication date and reading access.');
+        console.log(
+          page.items.length
+            ? 'Enter outstanding positions such as 1,3 or type acknowledge after reviewing the entire page.'
+            : 'This page has no confirmed items. Type acknowledge to accept the page.',
+        );
         if (acceptDisplayed)
           console.log('For a busy source, type displayed to accept just this page even if newer items arrive.');
         if (!page.end) console.log('This visit continues after the page. Empty pages count too.');
