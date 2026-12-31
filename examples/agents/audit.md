@@ -29,9 +29,11 @@ bun examples/agents/audit.ts --json |
 - `topics` joins registered topics, indexed guides and skill directories. A matched skill
   has one canonical manifest entry and a file with the corresponding front matter name.
   A guide can describe work in another host. A matching file says nothing about execution.
-- `guest` and `account` list named tools for each topic in isolation. `shared` lists tools
-  available with an empty topic selection. `combinedOnly` lists additional tools observed
-  when all topics are selected together. Totals count unique names across those hosts.
+- `guest` and `account` list named tools for each sampled topic in isolation. A `skipped`
+  reason replaces those lists when a registered topic needs an active assignment.
+  `shared` lists tools available with an empty topic selection. `combinedOnly` lists
+  additional tools observed when all sampled topics are selected together.
+  Totals count unique names across those hosts.
 - `tools` records each name's access level and operation links per profile, combining links
   across topic selections. A link describes a possible call. For example, a public reading
   plan uses no account history. A signed-in reader can explicitly choose a private source.
@@ -51,8 +53,10 @@ bun examples/agents/audit.ts --json |
 The audit asks only `rezics_capabilities` for descriptions. Both profiles use an invalid
 network destination and reject any attempt to fetch. The account profile supplies a
 placeholder account with a token provider that always refuses, publish-level host policy,
-discard enabled and Library export enabled for the Library topic. Continuity gets an empty
-disposable checkpoint. The audit never opens the operator's profile or reads CLI settings.
+discard enabled and Library export enabled for the Library topic. The audit never opens
+the operator's profile or reads CLI settings. Continuity chooses its operation from a
+current owner-assigned task. The report counts its registration and guide separately
+and skips tool discovery for that topic. Starting a task would read the selected source.
 
 No author delegation, opening decision, rule or community approval is supplied. Tools
 requiring those choices can be absent even with an installed guide. In particular, a host
