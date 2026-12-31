@@ -79,6 +79,64 @@ function checkIdentities(rows: readonly { id: string }[], ids: readonly string[]
   if (rows.length !== ids.length || !ids.every((id) => returned.has(id))) uncertain();
 }
 
+const memberPage = t.Object(
+  {
+    collectionId: id,
+    ...page,
+    filter: t.Optional(filter),
+    sort: t.Optional(t.Union([t.Literal('id'), t.Literal('distance')])),
+    readingFrom: t.Optional(t.String({ pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' })),
+    view: t.Optional(t.Union([t.Literal('BASIC'), t.Literal('FULL')])),
+    language: t.Optional(language),
+  },
+  closed,
+);
+const sharedOccurrence = t.Object({ ...member, ownerManagement: t.Optional(t.Boolean()) }, closed);
+
+export async function readMemberPage(
+  context: AgentContext,
+  { collectionId, filter, language, ...query }: Static<typeof memberPage>,
+) {
+  if (query.readingFrom && (filter || query.sort)) invalid('Reading dates exclude filter and sort.');
+  const response = await context
+    .kernel()
+    .collections({ collectionId })
+    .members.get({
+      query: { ...query, ...(filter && { filter: JSON.stringify(condition(filter)) }) },
+      ...(language && { headers: { 'accept-language': language } }),
+    });
+  const data = result<NonNullable<typeof response.data>>(response);
+  if (response.status === 202 && 'preparing' in data && data.preparing === true)
+    return { collectionId, ...preparing(response.response.headers) };
+  if (response.status !== 200 || !('members' in data)) reviewAgain('Invalid Members response.');
+  checkPage(data.members, data.next, query);
+  const ids = new Set<string>();
+  for (const row of data.members) {
+    if ('kind' in row && row.kind === 'dynamic') {
+      if (!Value.Check(id, row.subjectId)) reviewAgain('Missing dynamic Subject.');
+    } else {
+      if (
+        !('id' in row) ||
+        !Value.Check(id, row.id) ||
+        ids.has(row.id) ||
+        (row.target !== null && !isCollectionTarget(row.target))
+      )
+        reviewAgain('Invalid Collection occurrence.');
+      ids.add(row.id);
+    }
+  }
+  return { collectionId, ...data };
+}
+
+export async function readOccurrence(
+  context: AgentContext,
+  { collectionId, memberId, ...query }: Static<typeof sharedOccurrence>,
+) {
+  const data = result(await context.kernel().collections({ collectionId }).members({ memberId }).get({ query }));
+  if (data.collection.id !== collectionId || data.member.id !== memberId) reviewAgain('Unexpected occurrence.');
+  return data;
+}
+
 export function memberTools(context: AgentContext) {
   const members = (collectionId: string) => context.kernel().collections({ collectionId }).members;
   const occurrence = (collectionId: string, memberId: string) => members(collectionId)({ memberId });
@@ -99,57 +157,15 @@ export function memberTools(context: AgentContext) {
     tool(
       'collection_member_list',
       'Read one ordered page. Omit sort and filter for manual order and repeated occurrences. A filter is a native predicate. FULL includes personal facts. Retry preparation unchanged and follow next even after empty pages.',
-      t.Object(
-        {
-          collectionId: id,
-          ...page,
-          filter: t.Optional(filter),
-          sort: t.Optional(t.Union([t.Literal('id'), t.Literal('distance')])),
-          readingFrom: t.Optional(t.String({ pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' })),
-          view: t.Optional(t.Union([t.Literal('BASIC'), t.Literal('FULL')])),
-          language: t.Optional(language),
-        },
-        closed,
-      ),
-      async ({ collectionId, filter, language, ...query }) => {
-        if (query.readingFrom && (filter || query.sort)) invalid('Reading dates exclude filter and sort.');
-        const response = await members(collectionId).get({
-          query: { ...query, ...(filter && { filter: JSON.stringify(condition(filter)) }) },
-          ...(language && { headers: { 'accept-language': language } }),
-        });
-        const data = result<NonNullable<typeof response.data>>(response);
-        if (response.status === 202 && 'preparing' in data && data.preparing === true)
-          return { collectionId, ...preparing(response.response.headers) };
-        if (response.status !== 200 || !('members' in data)) reviewAgain('Invalid Members response.');
-        checkPage(data.members, data.next, query);
-        const ids = new Set<string>();
-        for (const row of data.members) {
-          if ('kind' in row && row.kind === 'dynamic') {
-            if (!Value.Check(id, row.subjectId)) reviewAgain('Missing dynamic Subject.');
-          } else {
-            if (
-              !('id' in row) ||
-              !Value.Check(id, row.id) ||
-              ids.has(row.id) ||
-              (row.target !== null && !isCollectionTarget(row.target))
-            )
-              reviewAgain('Invalid Collection occurrence.');
-            ids.add(row.id);
-          }
-        }
-        return { collectionId, ...data };
-      },
+      memberPage,
+      (input) => readMemberPage(context, input),
       { access: 'private', operations: ['collection_member.list'] },
     ),
     tool(
       'collection_member_get',
       'Read one exact occurrence by the parent and member IDs. Use ownerManagement for the owner’s private step or omit it to inspect a shared entry.',
-      t.Object({ ...member, ownerManagement: t.Optional(t.Boolean()) }, closed),
-      async ({ collectionId, memberId, ...query }) => {
-        const data = result(await occurrence(collectionId, memberId).get({ query }));
-        if (data.collection.id !== collectionId || data.member.id !== memberId) reviewAgain('Unexpected occurrence.');
-        return data;
-      },
+      sharedOccurrence,
+      (input) => readOccurrence(context, input),
       { access: 'private', operations: ['collection_member.shared_get'] },
     ),
     tool(
