@@ -220,8 +220,16 @@ compares both paths with a disclosed count and checks a security revision change
 The reader selects the Global About slot and the released name and language properties needed for language
 fallback. It retains at most one exact Post revision per Subject. Content checks publication, the Subject link
 and reader access before using a candidate. It repeats those checks for the selected page and publishes the
-body only if the Semantic observation still confirms the same selection. A separate `recommendation: 'authors'`
-read requests optional author credits for selected creative works. Credit availability never decides admission.
+body only if the Semantic observation still confirms the same selection.
+
+The existing `recommendation: 'authors'` read requests optional credits for up to 20 selected creative
+works. For Books the same relation packet includes the released `schema:keywords` prefix. At most
+four raw locators per property enter the packet. The four **selected slots per work** go first to
+authors, including their lookahead. Up to three remaining slots can supply tags under the same
+[direct link, label and spoiler rules](#current-list-presentation-facts) as Search. No refill or
+per-Book lookup runs. Author and qualifier identities take precedence in the existing 100-key pages.
+Skip optional tags that would require another mapping page or push closing reads past one page.
+Credit and tag availability never decide admission.
 
 The complete Search plan uses the following selection rules. It reads the current terminal Type's admitted credit properties,
 forward order/derivation/world/membership/association properties and time properties. The Type owns each category;

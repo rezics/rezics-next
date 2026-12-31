@@ -194,7 +194,13 @@ export function createListWorkPlanner(
     if (recommendation === 'authors') {
       if (!work) return { properties: [] };
       const creators = work.creators.filter((id) => id === 'schema:author');
-      return { properties: creators, work: { kind: work.kind, creators, relations: [], dates: [] } };
+      const bookFacts =
+        type === 'schema:Book' && bookConcept(release, type, 'schema:keywords') ? ['schema:keywords'] : [];
+      return {
+        properties: [...creators, ...bookFacts],
+        work: { kind: work.kind, creators, relations: [], dates: [] },
+        bookFacts,
+      };
     }
     if (
       type === 'bf:Instance' &&
@@ -222,7 +228,11 @@ export function createListWorkPlanner(
     if (!plans.has(type)) plans.set(type, plan(type));
     return plans.get(type)!;
   }
-  return Object.assign(lookup, { bookCardDetails: options.bookCardDetails, bookChoices: Boolean(options.bookChoices) });
+  return Object.assign(lookup, {
+    bookCardDetails: options.bookCardDetails,
+    bookChoices: Boolean(options.bookChoices),
+    feedWorks: recommendation === 'authors',
+  });
 }
 
 /** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */

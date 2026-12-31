@@ -37,7 +37,7 @@ export type CopyWorkListPresentationOptions = Readonly<{
   bookCardDetails?: Readonly<
     { digest: string; head: number } & ({ kind: 'preview' } | { kind: 'results'; preferred: readonly string[] })
   >;
-  /** Read Subject placements independently from optional creative work credits. */
+  /** Read Subject placements independently from optional creative work credits and Book tags. */
   recommendation?: 'introductions' | 'authors';
 }>;
 export type SubjectIntroduction = Readonly<{ postId: string; revisionId: string; language: string }>;
