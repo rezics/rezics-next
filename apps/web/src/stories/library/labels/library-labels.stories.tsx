@@ -199,7 +199,7 @@ export const NextPage: Story = {
     await target(remove);
     await target(confirmation.getByRole('button', { name: m.action_cancel() }));
     await userEvent.click(remove);
-    const status = await view.findByRole('status');
+    const status = (await view.findByRole('button', { name: m.library_label_undo() })).closest('form')!;
     await expect(status).toHaveTextContent(m.library_label_deleted({ name: longName }));
     const key = new FormData(status as HTMLFormElement).get('idempotencyKey');
     let more = view.getByRole('button', { name: (name) => name.startsWith(m.search_window_next()) });
@@ -535,7 +535,7 @@ export const PickerPages: Story = {
     await pageReady(context);
     const { menu: view } = await openPrivateLabels(context);
     await userEvent.click(await view.findByRole('button', { name: m.library_subject_label_add() }));
-    await userEvent.click(await view.findByRole('button', { name: m.library_label_more() }));
+    await userEvent.click(await view.findByRole('button', { name: (name) => name.startsWith(m.search_window_next()) }));
     await expect(await view.findByRole('button', { name: 'Empty label' })).toBeVisible();
     await userEvent.type(view.getByRole('textbox', { name: m.library_subject_label_name() }), 'Reading');
     await expect(await view.findByRole('button', { name: 'Reading list' })).toBeVisible();

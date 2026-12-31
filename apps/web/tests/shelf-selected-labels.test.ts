@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -287,7 +288,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     expect(document.querySelectorAll('[role="dialog"] li')).toHaveLength(20);
     await click(document.querySelector<HTMLElement>('[role="dialog"] input[type="radio"]')!);
     expect(button(m.library_selected_labels_apply()).disabled).toBe(false);
-    await click(button(m.library_label_more()));
+    await click(numberedPageButton(document.querySelector<HTMLElement>('[role="dialog"]')!, 2));
     expect(document.querySelectorAll('[role="dialog"] li')).toHaveLength(1);
     expect(button(m.library_selected_labels_apply()).disabled).toBe(false);
     expect(reads.at(-1)!.searchParams.get('cursor')).toBe('signed-label-next');
@@ -358,7 +359,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     await click(button(m.library_selection_page()));
     mode = 'held';
     await open();
-    await click(button(m.library_label_more()));
+    await click(numberedPageButton(document.querySelector<HTMLElement>('[role="dialog"]')!, 2));
     await choose();
     await click(button(m.library_selected_labels_apply()));
     expect(calls).toHaveLength(4);
@@ -378,7 +379,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     await click(button(m.library_selection_page()));
     mode = 'unknown';
     await open();
-    await click(button(m.library_label_more()));
+    await click(numberedPageButton(document.querySelector<HTMLElement>('[role="dialog"]')!, 2));
     await choose();
     await click(button(m.library_selected_labels_apply()));
     expect(outcome('unknown')).toHaveLength(1);

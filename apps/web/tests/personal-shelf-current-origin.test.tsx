@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -675,19 +676,19 @@ test('Signed label first/debounced/next/retry pages require actual viewer and ex
     const apply = handler(ui.dialogButton(ui.m.library_selected_labels_apply()), 'onClick');
     await ui.run(() => ui.dialogButton(ui.m.library_subject_label_review_edit()).click());
     const more = ui.more;
-    await ui.run(() => ui.button(ui.m.library_label_more()).click());
+    await ui.run(() => numberedPageButton(document.querySelector<HTMLElement>('[role="dialog"]')!, 2).click());
     await ui.settle(ui.searches.at(-1)!.work, { state: 'loaded', labels: [], provenance: signed('', 'wrong') });
     expect(document.body.textContent).not.toContain('Native private name');
     await ui.run(() => {
       apply();
-      more.onPage({ state: 'loaded', labels });
+      more.onPage({ state: 'loaded', labels }, [{}]);
     });
     expect(ui.assign).not.toHaveBeenCalled();
     await ui.run(() => ui.button(ui.m.library_collection_cancel()).click());
     await open();
     await ui.debounce();
     await ui.settle(ui.searches.at(-1)!.work, { state: 'loaded', labels, next: 'signed-next', provenance: signed() });
-    await ui.run(() => ui.button(ui.m.library_label_more()).click());
+    await ui.run(() => numberedPageButton(document.querySelector<HTMLElement>('[role="dialog"]')!, 2).click());
     expect(ui.searches.at(-1)!.input.data).toEqual({ query: '', cursor: 'signed-next' });
     await ui.settle(ui.searches.at(-1)!.work, {
       state: 'unavailable',
@@ -702,7 +703,7 @@ test('Signed label first/debounced/next/retry pages require actual viewer and ex
     expect(document.body.textContent).toContain('Native private name');
     await ui.run(() => {
       apply();
-      more.onPage({ state: 'loaded', labels });
+      more.onPage({ state: 'loaded', labels }, [{}]);
     });
     expect(ui.assign).not.toHaveBeenCalled(); // Replacement page retired the old choice and callback.
     const searchFor = (value: string) =>

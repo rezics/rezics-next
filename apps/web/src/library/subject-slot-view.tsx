@@ -1,3 +1,4 @@
+import { firstCursorPage } from '../search/visited-pages';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useReadingAction } from './activity/reading-finish/action';
 import { bookReading } from './activity/reading-finish/target';
@@ -510,7 +511,7 @@ function SubjectLibrarySlotView({
   const [labelQuery, setLabelQuery] = useState('');
   const [labelNameSubmitted, setLabelNameSubmitted] = useState(false);
   const labelInputIssue = subjectLabelInputIssue(labelQuery, !labelNameSubmitted);
-  const [laterLabelPage, setLaterLabelPage] = useState(false);
+  const [labelPages, setLabelPages] = useState(() => firstCursorPage());
   const [labelNext, setLabelNext] = useState<string | null>(null);
   const [labelReadReason, setLabelReadReason] = useState<string>();
   const [labelChoices, setLabelChoices] = useState<LibraryLabelSummary[]>([]);
@@ -861,7 +862,7 @@ function SubjectLibrarySlotView({
       labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
       searchOrigin.current.sequence === searchSequence;
     setLabelNext(null);
-    setLaterLabelPage(false);
+    setLabelPages(firstCursorPage());
     invalidateLabelReview();
     labelOptionRevision.current++;
     setLabelChoices([]);
@@ -1861,7 +1862,7 @@ function SubjectLibrarySlotView({
     setLabelSearchState('idle');
     setLabelChoices([]);
     setLabelNext(null);
-    setLaterLabelPage(false);
+    setLabelPages(firstCursorPage());
     setLabelReadReason(undefined);
     labelNameInput.current?.focus();
   }
@@ -3286,47 +3287,40 @@ function SubjectLibrarySlotView({
                         </p>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        {laterLabelPage && labelSearchState === 'loaded' && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className={labelButtonClass}
-                            onClick={restartLabelSearch}
-                          >
-                            {m.library_label_first_page()}
-                          </Button>
+                        {labelSearchState === 'loaded' && (
+                          <SubjectLabelMore
+                            key={searchSequence}
+                            pages={labelPages}
+                            query={labelQuery}
+                            next={labelNext}
+                            isCurrent={() =>
+                              labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
+                              searchOrigin.current.sequence === searchSequence &&
+                              searchOrigin.current.open
+                            }
+                            acceptPage={(page, request) =>
+                              !!page.provenance &&
+                              page.provenance.viewer === data.provenance?.viewer &&
+                              page.provenance.query === request.query &&
+                              page.provenance.cursor === request.cursor
+                            }
+                            onPage={(page, pages) => {
+                              if (!labelLifetime.current() || searchOrigin.current.sequence !== searchSequence) return;
+                              invalidateLabelReview();
+                              labelOptionRevision.current++;
+                              setLabelNext(page.next ?? null);
+                              const later = !!page.provenance?.cursor;
+                              setLabelPages(pages);
+                              const choices = later
+                                ? subjectLabelContinuation(labelQuery, labelChoices, page.labels)
+                                : page.labels;
+                              const first = page.labels[0];
+                              labelReviewFocus.current = first ? { kind: 'existing', id: first.id } : { kind: 'input' };
+                              setLabelChoices(choices);
+                              setLabelSearchState(page.state);
+                            }}
+                          />
                         )}
-                        <SubjectLabelMore
-                          key={searchSequence}
-                          query={labelQuery}
-                          next={labelNext}
-                          isCurrent={() =>
-                            labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
-                            searchOrigin.current.sequence === searchSequence &&
-                            searchOrigin.current.open
-                          }
-                          acceptPage={(page, request) =>
-                            !!page.provenance &&
-                            page.provenance.viewer === data.provenance?.viewer &&
-                            page.provenance.query === request.query &&
-                            page.provenance.cursor === request.cursor
-                          }
-                          onPage={(page) => {
-                            if (!labelLifetime.current() || searchOrigin.current.sequence !== searchSequence) return;
-                            invalidateLabelReview();
-                            labelOptionRevision.current++;
-                            setLabelNext(page.next ?? null);
-                            const later = !!page.provenance?.cursor;
-                            setLaterLabelPage(later);
-                            const choices = later
-                              ? subjectLabelContinuation(labelQuery, labelChoices, page.labels)
-                              : page.labels;
-                            const first = page.labels[0];
-                            labelReviewFocus.current = first ? { kind: 'existing', id: first.id } : { kind: 'input' };
-                            setLabelChoices(choices);
-                            setLabelSearchState(page.state);
-                          }}
-                        />
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {(!hydrated || !normalizeLibraryLabelName(labelQuery)) && (

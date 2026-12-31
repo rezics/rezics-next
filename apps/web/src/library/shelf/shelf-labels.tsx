@@ -1,3 +1,4 @@
+import { firstCursorPage } from '../../search/visited-pages';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -67,6 +68,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
   const focus = useRef<'first' | 'edit' | 'review' | null>(null);
   const group = useId();
   const [page, setPage] = useState<LabelPage | null>(null);
+  const [pages, setPages] = useState(() => firstCursorPage());
   const requestId = useRef(0);
   const livePage = useRef<LabelPage | null>(null);
   const liveChoice = useRef('');
@@ -107,6 +109,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
     setReview(next);
   };
   const invalidate = () => {
+    setPages(firstCursorPage());
     focus.current = null;
     scope.active = false;
     requestId.current++;
@@ -120,6 +123,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
   if (previous.current.scope !== scope) {
     previous.current.scope.active = false;
     const changedSearch = previous.current.searchScope !== searchScope;
+    if (changedSearch) setPages(firstCursorPage());
     previous.current = { scope, searchScope };
     requestId.current++;
     cancelTimer();
@@ -393,21 +397,19 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
                         </p>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        {page.provenance?.cursor && (
-                          <Button type="button" className="ui-control" variant="outline" onClick={restart}>
-                            {m.library_label_first_page()}
-                          </Button>
-                        )}
                         <SubjectLabelMore
                           key={`${activeQuery}:${requestId.current}`}
                           query={activeQuery}
+                          pages={pages}
                           next={page.next && page.next.length <= 4096 ? page.next : null}
                           isCurrent={retainedCurrent}
                           acceptPage={(result, request) => {
                             if (!retainedCurrent()) return false;
                             if (
                               request.query !== activeQuery ||
-                              (request.cursor !== undefined && request.cursor !== page.next) ||
+                              (request.cursor !== undefined &&
+                                request.cursor !== page.next &&
+                                !pages.slice(0, -1).some(({ cursor }) => cursor === request.cursor)) ||
                               !accept(result, request)
                             ) {
                               const unavailable: LabelPage = { state: 'unavailable', labels: [] };
@@ -422,9 +424,10 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
                             acceptedMore.current = result;
                             return true;
                           }}
-                          onPage={(result) => {
+                          onPage={(result, target) => {
                             if (!retainedCurrent() || acceptedMore.current !== result) return;
                             acceptedMore.current = null;
+                            setPages(target);
                             requestId.current++;
                             if (!result.provenance?.cursor) {
                               liveChoice.current = '';
