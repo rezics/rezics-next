@@ -4,6 +4,7 @@ import {
   PERSONAL_AGENT_CLIENT_ID,
   PERSONAL_AGENT_LIFETIMES,
   PERSONAL_AGENT_NAME,
+  type PersonalAgentScope,
   isPersonalAgentLifetime,
 } from '@rezics/auth-contract';
 import { deviceLoginQuery, type DeviceReview } from '../../../device-verification';
@@ -14,7 +15,27 @@ export const launcherName = 'REZICS Library';
 export const accountLabel = 'launcher-reader@example.test';
 const accountId = '01940000-0000-7000-8000-000000000417';
 
-export type DeviceScenario = 'signed-out' | 'granted' | 'forbidden' | 'stale' | 'agent';
+const readingScopes = [
+  'agent_library:read',
+  'agent_library:write',
+  'agent_progress:read',
+  'agent_progress:write',
+  'agent_tables:create',
+  'agent_tables:read',
+  'agent_tables:revise',
+] satisfies PersonalAgentScope[];
+
+export const comparisonScopes = [
+  'agent_community:read',
+  'agent_labels:write',
+  'agent_library:read',
+  'agent_progress:read',
+  'agent_ratings:read',
+  'agent_ratings:write',
+  'agent_subjects:read',
+] satisfies PersonalAgentScope[];
+
+export type DeviceScenario = 'signed-out' | 'granted' | 'forbidden' | 'stale' | 'agent' | 'comparison' | 'voting';
 export type DeviceRequest = 'viewer' | 'inspect' | 'approve' | 'deny' | 'invalid';
 
 const viewerPath = '/signin/page';
@@ -32,6 +53,7 @@ function viewerAdvice(signedOut: boolean): SignInPage {
 
 export function installDeviceResponses(scenario: DeviceScenario, requests: DeviceRequest[]) {
   const previous = globalThis.fetch;
+  const agent = scenario === 'agent' || scenario === 'comparison';
   let pendingReview: string | null = null;
   let stale = scenario === 'stale';
   let decided = false;
@@ -68,22 +90,14 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
       if (decided) return Response.json({ error: 'invalid_grant' }, { status: 404 });
       const signature = scenario === 'stale' && !stale ? 'B' : 'A';
       pendingReview = `${'R'.repeat(43)}.${signature.repeat(43)}`;
-      if (scenario === 'agent')
+      if (agent)
         return Response.json({
           review: pendingReview,
           clientId: PERSONAL_AGENT_CLIENT_ID,
           clientName: PERSONAL_AGENT_NAME,
           accountLabel,
           deviceName: 'Reading desk',
-          scopes: [
-            'agent_library:read',
-            'agent_library:write',
-            'agent_progress:read',
-            'agent_progress:write',
-            'agent_tables:read',
-            'agent_tables:create',
-            'agent_tables:revise',
-          ],
+          scopes: scenario === 'comparison' ? comparisonScopes : readingScopes,
           lifetimes: PERSONAL_AGENT_LIFETIMES,
         });
       const advice: DeviceReview = {
@@ -91,13 +105,13 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
         clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
         clientName: launcherName,
         accountLabel,
-        deviceName: null,
-        scopes: [...DEVICE_AUTHORIZATION_SCOPES],
+        deviceName: scenario === 'voting' ? 'Study tablet' : null,
+        scopes: scenario === 'voting' ? ['rating:vote', 'subject:read'] : [...DEVICE_AUTHORIZATION_SCOPES],
       };
       return Response.json(advice);
     }
 
-    const chooseLifetime = scenario === 'agent' && body.decision === 'approve';
+    const chooseLifetime = agent && body.decision === 'approve';
     if (
       (chooseLifetime
         ? keys !== 'decision,lifetime,review' || !isPersonalAgentLifetime(body.lifetime)

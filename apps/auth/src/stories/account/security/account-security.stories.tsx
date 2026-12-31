@@ -4,6 +4,7 @@ import { SecurityPage } from '../../../routes/security';
 import { PasskeyEnrollmentView } from '../../../passkey-enrollment-view';
 import { m } from '../../../paraglide/messages.js';
 import { initial, otherSessionsInitial } from './fixtures';
+import { comparisonScopes } from './device-authorization.fixture';
 import type { AccountIdentitySource } from '../../../account-identity';
 import type { SecuritySource } from '../../../security-reconciliation';
 import type { SocialTransport } from '../../../security-social';
@@ -69,7 +70,7 @@ function PersonalConnectionsExample() {
       expires_at: '2026-11-29T09:30:00Z',
       device: {
         name: 'Reading desk',
-        scopes: ['agent_memos:create', 'agent_memos:read'],
+        scopes: [...comparisonScopes],
         lifetime: 'extended',
       },
       user_agent: null,

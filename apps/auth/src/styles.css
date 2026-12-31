@@ -317,7 +317,7 @@ body {
 }
 
 @media (width < 60rem) {
-  .auth-security-tasks :is(section[id], :focus) {
+  .auth-security-tasks :is(section[id], [role="dialog"], :focus) {
     scroll-margin-block-start: 3.5rem;
   }
 }
