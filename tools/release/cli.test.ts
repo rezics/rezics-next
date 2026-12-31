@@ -239,3 +239,49 @@ esac`,
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('persisted Main plans cannot start a migration or deploy across a private protocol change', async () => {
+  const temp = resolve(import.meta.dir, '../../.temp');
+  mkdirSync(temp, { recursive: true });
+  const root = mkdtempSync(join(temp, 'release-main-'));
+  const previous = process.env.PATH;
+  try {
+    const json = (file: string, value: unknown) => writeFileSync(join(root, file), JSON.stringify(value));
+    const revision = productRun.head_sha;
+    const artifact = (name: 'platform' | 'account-api' | 'main-worker') =>
+      candidate(name, revision, '12', 1, 'sha256:' + 'b'.repeat(64));
+    json('config.json', { context: 'fixture', domain: 'staging.example.test', configRevision: '1' });
+    json('job.json', { ...productRun, head_branch: 'main' });
+    writeFileSync(
+      join(root, 'gh'),
+      `#!/bin/sh
+set -eu
+if [ "$1" = api ]; then exec /bin/cat "$PATH/job.json"; fi
+while [ "$1" != --dir ]; do shift; done
+/bin/cp "$PATH/candidate.json" "$2"`,
+      { mode: 0o700 },
+    );
+    writeFileSync(join(root, 'docker'), '#!/bin/sh\necho unexpected > "$PATH/calls"\nexit 1\n', { mode: 0o700 });
+    process.env.PATH = root;
+    const p = profile('staging', root);
+    const worker = artifact('main-worker');
+    const current = {
+      'account-api': { ...artifact('account-api'), configRevision: '1' },
+      platform: { ...artifact('platform'), provides: ['vault-access:1', 'main-authority:1'], configRevision: '1' },
+    };
+    const old = { ...worker, requires: ['oidc:1', 'main-authority:1'] };
+    for (const selected of [worker, old]) {
+      const id = recordPlan(p, selected);
+      json('candidate.json', selected);
+      json('installed.json', { current, previous: {}, pending: {} });
+      const reason = selected === old ? 'Main authority' : 'main-authority:2';
+      await expect(execute(p, 'migrate', 'main-worker', id)).rejects.toThrow(reason);
+      await expect(execute(p, 'deploy', 'main-worker', id)).rejects.toThrow(reason);
+    }
+    expect(existsSync(join(root, 'calls'))).toBe(false);
+  } finally {
+    if (previous === undefined) delete process.env.PATH;
+    else process.env.PATH = previous;
+    rmSync(root, { recursive: true, force: true });
+  }
+});

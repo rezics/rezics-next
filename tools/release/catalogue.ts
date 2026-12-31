@@ -1,5 +1,6 @@
 // Change a capability only when a shipped wire format changes. A candidate can supply both during rollout.
-const mainAuthority = 'main-authority:1';
+// Main needs both the recovery probe and the lifecycle row's mandatory attribution field.
+const mainAuthority = 'main-authority:2';
 export const targets = {
   'account-api': {
     product: 'account',
@@ -73,7 +74,7 @@ export type Installed = Partial<Record<Target, Candidate & { configRevision: str
 // A rollback uses today's storage and credentials. The pre-split issuer would run
 // Knowledge migrations against Platform. Old Vault clients ignore revoked sessions,
 // and old Main processes bypass the authority decision and recovery barrier.
-export function supportsPlatform(c: Candidate) {
+function supportsPlatform(c: Candidate) {
   switch (c.component) {
     case 'main-api':
     case 'main-worker':
@@ -112,10 +113,12 @@ function incompatibility(current: Installed, next: Candidate, pending: Installed
   const after = { ...current, [next.component]: next };
   // The native API and worker share one store. Neither may run beside a process that
   // can ignore a pending decision. Account and Vault remain independently deployable.
-  if (targets[next.component].product === 'main') {
+  if (targets[next.component].product === 'main' || next.component === 'platform') {
     for (const name of ['main-api', 'main-worker'] as const) {
       const active = after[name];
       const interrupted = name === next.component ? undefined : pending[name];
+      if (interrupted && next.component === 'platform')
+        return 'Resolve the interrupted deployment of ' + name + ' first';
       if ((active && !supportsPlatform(active)) || (interrupted && !supportsPlatform(interrupted)))
         return name + ' requires ' + mainAuthority;
     }
@@ -135,6 +138,10 @@ function incompatibility(current: Installed, next: Candidate, pending: Installed
 export function mainRecoveryIssue(current: Installed, next?: Candidate) {
   const api = next?.component === 'main-api' ? next : current['main-api'];
   const worker = next?.component === 'main-worker' ? next : current['main-worker'];
+  const platform = next?.component === 'platform' ? next : current.platform;
+  if ((api || worker) && !platform?.provides.includes(mainAuthority)) return 'Platform must provide ' + mainAuthority;
+  if ((api && !supportsPlatform(api)) || (worker && !supportsPlatform(worker)))
+    return 'Main requires ' + mainAuthority;
   if (!api) return;
   if (!worker) return 'No Main recovery worker installed for API revision ' + api.revision;
   if (api.revision !== worker.revision)

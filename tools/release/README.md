@@ -241,7 +241,12 @@ authorization revocation and admission before reopening.
 ## Adding Main
 
 Main remains closed. Follow the [Main admission prerequisites](../../services/platform/README.md#future-main-admission)
-before deployment. Qualify Platform first with both `vault-access:1` and `main-authority:1`.
+before deployment. Qualify Platform first with both `vault-access:1` and `main-authority:2`.
+Both Main images require the private recovery probe and the lifecycle attribution field. A v1
+listener cannot serve them. A v1 reader rejects the new rows. Use a fresh isolated qualification
+environment if a v1 Main installation still exists. Preserve its data and outstanding decisions.
+The release tool rechecks installed peers before new migrations and activation, including saved
+plans and rollback targets. Resuming an interrupted schema job grants no activation permission.
 Verify Account sign-in and directly granted Vault entry with Main offline and again during
 Main schema maintenance. Keep the existing Vault protocol available through rollback.
 

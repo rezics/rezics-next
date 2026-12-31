@@ -6,7 +6,6 @@ import {
   migrationStores,
   names,
   plan,
-  supportsPlatform,
   targets,
   type Candidate,
   type Installed,
@@ -177,7 +176,9 @@ async function operate(
       verifySelection(p, next, id!);
     }
     if (migrating) {
-      if (!supportsPlatform(next)) throw Error('Use a Platform-compatible migration job');
+      // A provider may have changed since planning. An admitted migration can still
+      // reconcile its original stores without activating code.
+      if (!completed && !migrations[name]) plan(state.current, next, state.pending);
       if (completed) {
         const runtime = containers(p, next, dir);
         runtime.pull();

@@ -49,7 +49,7 @@ test('Vault Web requires a Sync writer that stores and erases encrypted attachme
 
 test('Platform upgrades ahead of both Main processes and keeps existing Vault readers usable', () => {
   const platform = installed('platform');
-  const previous = { ...platform, provides: ['vault-access:1'] };
+  const previous = { ...platform, provides: ['vault-access:1', 'main-authority:1'] };
   const base = { 'account-api': installed('account-api'), 'vault-sync': installed('vault-sync') };
   expect(plan({ ...base, platform: previous }, platform)).toMatchObject({
     unchanged: ['account-api', 'vault-sync'],
@@ -57,14 +57,16 @@ test('Platform upgrades ahead of both Main processes and keeps existing Vault re
   });
   for (const name of ['main-api', 'main-worker'] as const) {
     const consumer = installed(name);
-    const old = { ...consumer, requires: ['oidc:1'] };
-    const missing = name + ' requires main-authority:1';
+    const old = { ...consumer, requires: ['oidc:1', 'main-authority:1'] };
+    const missing = name + ' requires main-authority:2';
     expect(() => plan({ ...base, platform: previous }, consumer)).toThrow(missing);
-    const selfApproval = { ...consumer, provides: ['main-authority:1'] };
+    const selfApproval = { ...consumer, provides: ['main-authority:2'] };
     expect(() => plan({ ...base, platform: previous }, selfApproval)).toThrow(missing);
     expect(plan({ ...base, platform }, consumer).unchanged).toEqual(['account-api', 'platform', 'vault-sync']);
     expect(() => plan({ ...base, platform, [name]: consumer }, previous)).toThrow(missing);
     expect(() => plan({ ...base, platform }, previous, { [name]: consumer })).toThrow('interrupted deployment');
+    expect(() => plan({ ...base, platform: previous, [name]: old }, platform)).toThrow(missing);
+    expect(() => plan({ ...base }, platform, { [name]: old })).toThrow('interrupted deployment');
     expect(plan({ ...base, platform: previous, [name]: consumer }, platform).canFallback).toBe(false);
     expect(() => plan({ ...base, platform, [name]: consumer }, old)).toThrow('Main authority');
     expect(plan({ ...base, platform, [name]: old }, consumer).canFallback).toBe(false);
