@@ -14,6 +14,7 @@ import { admitEntryAttempt } from './entry-lifecycle.ts';
 import { readLibraryProfileSource } from './profile-source.ts';
 import { restoreBulkSubjectReader } from './collection-bulk-subject.ts';
 import { guardBulkEntryHistory } from './collection-bulk-history-producer.ts';
+import { matchesBulkReceiptHome } from './collection-bulk-local.ts';
 import { hasEntryState } from './profile.ts';
 import { updateEntryState } from './entry-store.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
@@ -39,6 +40,9 @@ export async function reconcileCollectionBulkStatus(
     const operation = await readCollectionBulk(tx, key);
     if (
       !operation ||
+      operation.request.action !== 'set_status' ||
+      command.target.kind !== 'subject' ||
+      command.target.collectionId !== undefined ||
       operation.sourceDigest !== command.sourceDigest ||
       bulkHash(operation.initiator.operation) !== bulkHash(command.source)
     )
@@ -56,10 +60,15 @@ export async function reconcileCollectionBulkStatus(
     )
       return { kind: 'stop', reason: 'evidence_missing' };
     if (row.state === 'pending' || row.state === 'reconciling') return null;
-    if (!row.evidence) return { kind: 'stop', reason: 'evidence_missing' };
+    if (
+      !row.evidence ||
+      row.state !== row.evidence.outcome ||
+      !matchesBulkReceiptHome(command, 'set_status', row.evidence)
+    )
+      return { kind: 'stop', reason: 'evidence_missing' };
     const receipt = (
       await tx.query<{ transactionId: string; digest: string; evidence: TargetEvidence }>(
-        `SELECT r.transaction_id AS "transactionId",encode(r.request_digest,'hex') AS digest,r.response->'evidence' AS evidence
+        `SELECT r.transaction_id AS "transactionId",encode(r.request_digest,'hex') AS digest,r.response AS evidence
        FROM core.receipt r JOIN editorial.write_basis b ON b.partition_no=r.partition_no AND b.transaction_id=r.transaction_id
        WHERE r.partition_no=$1 AND r.principal_kind='account' AND r.principal_id=$2 AND r.command_kind=$3
         AND r.idempotency_key=ANY($4::text[]) AND r.payload_state='present' AND r.xmin=b.xmin
@@ -106,7 +115,7 @@ export async function executeCollectionBulkStatus(
       }
     | undefined;
   try {
-    const result = await runCommand<AttemptResult>(
+    const result = await runCommand<TargetEvidence>(
       deps.pool,
       {
         ...principalCommandIdentity(operation.initiator.actor),
@@ -181,13 +190,7 @@ export async function executeCollectionBulkStatus(
         const outcome = await applyCollectionBulkTarget(
           tx,
           { ...key, ordinal: Number(target.ordinal), now: authoritativeTimeValue(native.time) },
-          async (client, current, row) => {
-            if (
-              current.sourceDigest !== command.sourceDigest ||
-              bulkHash(row.receipt) !== bulkHash(command.receipt) ||
-              bulkHash(row.target) !== bulkHash(target)
-            )
-              throw new TypeError('Bulk target binding changed');
+          async (client, current) => {
             if (current.phase !== 'applying') return { state: 'cancelled', reason: 'cancel_requested' };
             const before = await placement.run(client, {
               route: key.route,
@@ -252,28 +255,15 @@ export async function executeCollectionBulkStatus(
             }
             return { state: 'applied', reason: null };
           },
+          { command, transactionId: native.transactionId, action: 'set_status' },
         );
-        if (!outcome) throw new StatusTargetUnavailable();
-        const evidence: TargetEvidence = {
-          operationId: key.operationId,
-          ordinal: target.ordinal,
-          sourceDigest: command.sourceDigest,
-          receipt: command.receipt,
-          transactionId: native.transactionId,
-          outcome: outcome.state,
-          reason: outcome.reason,
-          resultingMemberId: outcome.resultingMemberId ?? null,
-        };
-        await tx.query(
-          `UPDATE library.bulk_target SET evidence=$5 WHERE route=$1 AND operation_id=$2 AND account_id=$3 AND ordinal=$4`,
-          [key.route, key.operationId, key.accountId, target.ordinal, JSON.stringify(evidence)],
-        );
+        if (!outcome?.evidence) throw new StatusTargetUnavailable();
         events.push({ type: BULK_CHANGED_EVENT, subject: key.accountId, data: { operationId: key.operationId } });
         await declareHistory(events);
-        return { value: { kind: 'terminal', evidence }, events };
+        return { value: outcome.evidence, events };
       },
     );
-    return result.value;
+    return { kind: 'terminal', evidence: result.value };
   } catch (error) {
     // A lost response or a revoked identity may follow a committed effect. Only its
     // original private receipt can establish it; this path never authorizes a retry.

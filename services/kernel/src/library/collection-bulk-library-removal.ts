@@ -32,6 +32,8 @@ import {
 import { deleteLibraryEntryInTransaction } from './entries.ts';
 import { admitEntryAttempt } from './entry-lifecycle.ts';
 import { guardBulkEntryHistory } from './collection-bulk-history-producer.ts';
+import { localBulkEvidence, matchesBulkReceiptHome } from './collection-bulk-local.ts';
+import { settleLocalBulkRemoval } from './collection-bulk-store.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
 import { createShelfHeads } from './shelf-heads.ts';
 
@@ -54,6 +56,7 @@ function validate(command: TargetCommand): void {
   const { source, target, receipt } = command;
   if (
     target.kind !== 'subject' ||
+    target.collectionId !== undefined ||
     target.operationId !== source.id ||
     routeOf(source.id) !== source.route ||
     routeOf(source.sourceId) !== source.route ||
@@ -199,6 +202,7 @@ async function recover(deps: BulkDependencies, command: TargetCommand) {
             Buffer.from(result.digest).toString('hex') !== receipt.digest ||
             result.transactionId !== evidence.transactionId ||
             !same(result.response, evidence) ||
+            !matchesBulkReceiptHome(command, 'remove_from_library', evidence) ||
             evidence.operationId !== command.source.id ||
             evidence.ordinal !== command.target.ordinal ||
             evidence.sourceDigest !== command.sourceDigest ||
@@ -371,7 +375,7 @@ export async function executeLibraryRemovalTarget(
         const declareHistory = await guardBulkEntryHistory(tx, actor.accountId);
         const effect = await remove(tx, context, actor, command.target as SubjectTarget);
         await declareHistory(effect.events);
-        const evidence: TargetEvidence = {
+        const evidence = localBulkEvidence(command, 'remove_from_library', {
           operationId: source.id,
           ordinal: command.target.ordinal,
           sourceDigest: command.sourceDigest,
@@ -381,26 +385,8 @@ export async function executeLibraryRemovalTarget(
           reason: effect.reason,
           resultingMemberId: null,
           ...('deletion' in effect ? { deletion: effect.deletion } : {}),
-        };
-        await tx.query(
-          `UPDATE library.bulk_target SET state=$5,reason=$6,evidence=$7
-        WHERE route=$1 AND operation_id=$2 AND account_id=$3 AND ordinal=$4 AND state='pending'`,
-          [
-            source.route,
-            source.id,
-            resource.id,
-            command.target.ordinal,
-            evidence.outcome,
-            evidence.reason,
-            JSON.stringify(evidence),
-          ],
-        );
-        await tx.query(
-          `UPDATE library.bulk_operation SET phase='completed' WHERE route=$1 AND operation_id=$2
-        AND account_id=$3 AND NOT EXISTS (SELECT 1 FROM library.bulk_target
-          WHERE route=$1 AND operation_id=$2 AND state IN ('pending','reconciling') ORDER BY ordinal LIMIT 1)`,
-          [source.route, source.id, resource.id],
-        );
+        });
+        await settleLocalBulkRemoval(tx, evidence);
         return effect.events.length ? { value: evidence, events: effect.events } : noEffect(evidence);
       },
     );

@@ -33,6 +33,7 @@ import {
   readCollectionBulk,
 } from './collection-bulk-store.ts';
 import { resolveBulkSubject } from './collection-bulk-subject.ts';
+import { matchesBulkReceiptHome } from './collection-bulk-local.ts';
 import type { ResolvedSubject } from './subject-anchor.ts';
 import type {
   AttemptResult,
@@ -182,7 +183,7 @@ export async function reconcileCollectionAddTarget(
   const target = command.target;
   if (target.kind !== 'subject' || !target.collectionId) return { kind: 'stop', reason: 'evidence_missing' };
   const collectionRoute = routeOf(target.collectionId);
-  if (collectionRoute === null || collectionRoute === command.source.route) return null;
+  if (collectionRoute === null) return { kind: 'stop', reason: 'evidence_missing' };
   return withConnection(dependencies.pool, async (client) => {
     const key = {
       route: command.source.route,
@@ -193,6 +194,7 @@ export async function reconcileCollectionAddTarget(
     if (
       !operation ||
       operation.phase === 'preview' ||
+      !isDeepStrictEqual(operation.initiator.operation, command.source) ||
       operation.sourceDigest !== command.sourceDigest ||
       operation.request.action !== 'add_to_collection' ||
       operation.request.collectionId !== target.collectionId
@@ -240,6 +242,9 @@ export async function reconcileCollectionAddTarget(
       result.ordinal !== command.target.ordinal ||
       result.sourceDigest !== command.sourceDigest ||
       !isDeepStrictEqual(result.receipt, command.receipt) ||
+      !matchesBulkReceiptHome(command, 'add_to_collection', result) ||
+      (collectionRoute === command.source.route &&
+        (manifest.state !== result.outcome || !isDeepStrictEqual(manifest.evidence, result))) ||
       !['applied', 'no_effect', 'conflict', 'denied', 'failed', 'cancelled'].includes(result.outcome)
     )
       return { kind: 'stop', reason: 'evidence_missing' };
@@ -490,16 +495,17 @@ export async function executeCollectionAddTarget(
               resultingMemberId: effect.resultingMemberId,
             };
           },
+          { command, transactionId: context.transactionId, action: 'add_to_collection' },
         );
-        if (!applied || (!invoked && applied.reason !== 'execution_expired')) throw new EvidenceMissingError();
-        const value = evidence(command, context.transactionId, {
-          state: applied.state,
-          reason: applied.reason,
-          resultingMemberId: applied.resultingMemberId ?? null,
-        });
+        if (!applied?.evidence || (!invoked && applied.reason !== 'execution_expired')) throw new EvidenceMissingError();
+        const value = applied.evidence;
         return events.length > 0 ? { value, events } : noEffect(value);
       },
     );
+    if (result.replayed && collectionRoute === sourceRoute) {
+      const committed = await reconcileCollectionAddTarget(dependencies, command);
+      return committed ?? { kind: 'stop', reason: 'evidence_missing' };
+    }
     if (!result.value || result.value.operationId !== target.operationId || result.value.ordinal !== target.ordinal)
       return { kind: 'stop', reason: 'evidence_missing' };
     return { kind: 'terminal', evidence: result.value };

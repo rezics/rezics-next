@@ -150,6 +150,8 @@ test('exactly 1,000 targets preview; larger selections refuse before writing; un
       return { targets: targets.slice(start, end), next: end === targets.length ? null : String(end) };
     });
     expect((await previewCollectionBulk(tx, { ...input, targets: captured })).targetCount).toBe(1000);
+    const page = await pageCollectionBulkManifest(tx, { ...input, after: 8, limit: 3 });
+    expect(page.map((row) => row.ordinal)).toEqual(['9', '10', '11']);
     expect(
       await applyCollectionBulkTarget(tx, { ...input, ordinal: 0 }, async () => {
         throw new Error('Unconfirmed effect');
