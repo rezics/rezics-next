@@ -48,6 +48,7 @@ export const KNOWLEDGE_COLLABORATION_GATE = 'knowledge_collaboration';
 export const KNOWLEDGE_PORTABILITY_GATE = 'knowledge_portability';
 export const PAYMENT_METHODS_GATE = 'payment_methods';
 export const LAUNCHER_RELEASE_HANDOFF_GATE = 'launcher_release_handoff';
+export const PLATFORM_AGENT_GATE = 'platform_agent';
 export const GEO_READ_GATE = 'geo_read';
 export const GEO_IMPORT_GATE = 'geo_import';
 export const GEO_MANAGE_GATE = 'geo_manage';
@@ -76,7 +77,11 @@ export function hostedMediaExposureScope(group: string): string | undefined {
 /** Every represented account needs its own direct Global grant, including a delegating principal. */
 export function requiresIndividualExposureGrants(group: string): boolean {
   return (
-    group === GEO_READ_GATE || group === GEO_IMPORT_GATE || group === GEO_MANAGE_GATE || hostedMediaScopes().has(group)
+    group === PLATFORM_AGENT_GATE ||
+    group === GEO_READ_GATE ||
+    group === GEO_IMPORT_GATE ||
+    group === GEO_MANAGE_GATE ||
+    hostedMediaScopes().has(group)
   );
 }
 
@@ -88,7 +93,6 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === PAYMENT_METHODS_GATE ||
     group === 'application_data' ||
     group === 'openings' ||
-    group === 'economy' ||
     group === 'achievements' ||
     group === 'messaging' ||
     group === 'contribution_progress' ||

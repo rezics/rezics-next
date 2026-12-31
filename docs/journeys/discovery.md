@@ -33,13 +33,15 @@ unread status must stay uncertain.
 
 <!-- terms: usage | AI | Wallet | 计费 | 額度 | 确认托管模型的报价与请求 -->
 
-**Hosted AI with a separate grant** · Check the price and prompt. Inspect the difference between an old
+**Platform Agent by individual grant** · Check the price and prompt. Inspect the difference between an old
 quote, a pending hold and a replay.
 
 1. [Inspect a proposed book introduction](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--book-preview)
 2. [Refuse a stale prompt](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--changed-prompt)
 3. [Read the previous receipt](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--lost-response)
 4. [Look up a pending hold](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--unconfirmed)
+5. [Stop waiting after submission](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--stop-waiting)
+6. [Turn a request into filters, compare matches and review a queue change](https://storybook.rezics.com/?path=/story/books-choice--platform-comparison)
 
 Return to the receipt after a lost response. A pending hold needs reconciliation before another
 approval. The example spends no money.

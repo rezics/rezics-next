@@ -98,6 +98,14 @@ claim about GitHub’s signed-in settings, native hosts or live account operatio
      chosen by Realms it can read. Only a Realm manager can add or withdraw a label for that Realm.
    - These grants are independent. Neither changes membership or management rights. Removing one
      leaves the other and the Realm’s existing decisions in place.
+   - **Platform Agent** allows an individual to request [hosted assistance](../../services/kernel/src/ai/README.md)
+     when installed. Check the exact account ID and whether **Economy** is already granted. Economy
+     also covers Wallet and other installed economic features. If access to both is intended, allow
+     Economy first and confirm the refreshed status before allowing Platform Agent. The reader must
+     approve each paid request. Neither grant gives staff authority.
+   - To withdraw hosted assistance, remove **Platform Agent** and verify **No direct grant**. This
+     works even after the provider is removed. Leave Economy in place for Wallet receipts unless
+     you also intend to withdraw that access. A request already sent may still incur a charge.
    - Vault and Device authorization also support both actions. **Allow** for **Authenticator app**
      enables setup at `/security#authenticator`. Enrollment stays with the account holder.
      This page cannot withdraw that grant and strand an enrolled account.

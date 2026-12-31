@@ -1,4 +1,4 @@
-export type InferencePurpose = 'book_plan' | 'book_preview' | 'feed_tuning';
+export type InferencePurpose = 'book_plan' | 'book_shortlist' | 'book_preview' | 'feed_tuning';
 
 export type InferenceLimits = Readonly<{ model: string; maxInputTokens: number; maxOutputTokens: number }>;
 export type InferencePrice = Readonly<{
@@ -44,7 +44,7 @@ export type InferenceOutcome =
 export type InferencePage = { entries: InferenceReceipt[]; next: string | null };
 export type InferencePageRequest = Readonly<{ after?: string; limit: number }>;
 type Owner = Readonly<{ accountId: string; deadline: number }>;
-type Task = Readonly<{ requestHash: string }>;
+type Task = Readonly<{ requestHash: string; authnEpoch: number }>;
 
 export interface InferenceMeter extends InferenceLimits {
   quote(input: Owner & Task & InferenceLimits & { purpose: InferencePurpose }): Promise<InferenceQuote>;

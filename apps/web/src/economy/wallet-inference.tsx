@@ -10,6 +10,7 @@ export const walletInferenceId = 'wallet-inference';
 
 const purpose = {
   book_plan: m.economy_inference_plan,
+  book_shortlist: m.economy_inference_shortlist,
   book_preview: m.economy_inference_preview,
   feed_tuning: m.economy_inference_feed,
 };

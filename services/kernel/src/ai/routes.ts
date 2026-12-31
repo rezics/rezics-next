@@ -5,6 +5,9 @@ import {
 } from '@rezics/operations/inference';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
+import { admitGroup } from '../access/gates/admission.ts';
+import type { KernelClock } from '../clock.ts';
+import type { Access } from '../request/access.ts';
 import type { InferenceMeter } from '../economy/inference.ts';
 import { inferenceQuoteSchema, inferenceReceiptSchema } from '../economy/inference-routes.ts';
 import { requireEconomyAccount, type EconomyScope } from '../economy/routes.ts';
@@ -29,7 +32,8 @@ function detail(verb: 'quote' | 'run') {
   return {
     operationId: 'inference.' + verb,
     'x-requires-mount': 'hosted-inference',
-    'x-exposure': 'gate:economy',
+    'x-exposure': 'gate:platform_agent',
+    'x-required-exposures': ['gate:platform_agent', 'gate:economy'],
     'x-action': 'inference:' + verb,
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': ['access.account'],
@@ -40,15 +44,25 @@ function detail(verb: 'quote' | 'run') {
 
 export function inferenceRoutes(
   app: ReturnType<typeof createApp>,
-  pool: Pool,
+  { pool, access, clock }: { pool: Pool; access(): Access; clock: KernelClock },
   meter?: InferenceMeter,
   provider?: InferenceProvider,
 ) {
   const service = meter && provider ? hostedInference(meter, provider) : null;
-  async function caller(ctx: EconomyScope) {
+  async function caller(ctx: EconomyScope, verb: 'quote' | 'run') {
+    if (ctx.actor.kind !== 'account') throw new ProblemError('platform_closed');
+    await admitGroup({
+      pool,
+      access,
+      clock,
+      actor: ctx.actor,
+      group: 'economy',
+      clientAction: 'inference:' + verb,
+      deadline: ctx.job.deadline,
+    });
     const accountId = await requireEconomyAccount(pool, ctx);
     if (!service) throw new ProblemError('dependency_unavailable');
-    return { service, viewer: { accountId, job: ctx.job, admission: ctx.admission } };
+    return { service, viewer: { accountId, authnEpoch: ctx.actor.authnEpoch, job: ctx.job, admission: ctx.admission } };
   }
   return app
     .post(
@@ -66,7 +80,7 @@ export function inferenceRoutes(
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const { service, viewer } = await caller(ctx);
+        const { service, viewer } = await caller(ctx, 'quote');
         return service.quote(viewer, ctx.body);
       },
     )
@@ -97,7 +111,7 @@ export function inferenceRoutes(
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
-        const { service, viewer } = await caller(ctx);
+        const { service, viewer } = await caller(ctx, 'run');
         return service.run(viewer, {
           ...ctx.body,
           quoteId: ctx.body.quoteId.toLowerCase(),

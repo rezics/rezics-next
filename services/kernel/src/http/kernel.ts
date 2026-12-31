@@ -476,7 +476,12 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   if (dependencies.economyInventory?.itemHomeId || dependencies.describeEconomyInventory)
     inventoryItemRoutes(app, inventory);
   if ((dependencies.inferenceMeter && dependencies.inferenceProvider) || dependencies.describeHostedInference)
-    inferenceRoutes(app, dependencies.pool, dependencies.inferenceMeter, dependencies.inferenceProvider);
+    inferenceRoutes(
+      app,
+      { pool: dependencies.pool, clock, access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }) },
+      dependencies.inferenceMeter,
+      dependencies.inferenceProvider,
+    );
   economySpotRoutes(app, {
     pool: dependencies.pool,
     cursorKeys: tokens,

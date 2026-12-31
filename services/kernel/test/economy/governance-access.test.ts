@@ -296,9 +296,11 @@ test('Global governance grants Economy access individually and cannot open its r
   const other = await person('economy_other', grantScopes);
   const noWallet = await issue(member.email, ['exposure:read', gate]);
   await bootstrapGovernance(pool, operator.accountId);
-  const opening = await call('/v1/platform/exposure/economy:open', operator.bearer, {});
-  expect(opening.status).toBe(403);
-  expect(await opening.json()).toMatchObject({ code: 'forbidden' });
+  for (const group of ['economy', 'platform_agent']) {
+    const opening = await call('/v1/platform/exposure/' + group + ':open', operator.bearer, {});
+    expect(opening.status).toBe(403);
+    expect(await opening.json()).toMatchObject({ code: 'forbidden' });
+  }
   const ledger = createNativeEconomyLedger(pool, bookId);
   expect(await ledger.provisionAsset({ id: assetId, scale: 0, transferable: true })).toMatchObject({ kind: 'ok' });
   const amount = '9007199254740993';

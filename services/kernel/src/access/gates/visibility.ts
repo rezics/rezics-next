@@ -5,7 +5,6 @@ import { remaining } from '../deadline.ts';
 import {
   compileExposureCatalogue,
   exposureGroups,
-  parseExposureDeclaration,
   decideExposure,
   type ExposureCatalogue,
   type ExposureOperation,
@@ -17,7 +16,7 @@ import { prepareReadDecisions, type Access, type Actor } from '../check.ts';
 import { readNativeAccessTime } from '../native-time.ts';
 import { GLOBAL_CONTEXT, requiresExplicitExposureGrant } from './catalogue.ts';
 import { authorizeExposureGroup, exposureClientScope } from './admission.ts';
-import { fixedGlobalResourceId, parseExposure } from './declaration.ts';
+import { fixedGlobalResourceId, parseExposure, parseRequiredGroups } from './declaration.ts';
 import openGroups from './open-groups.sql';
 
 export type VisibleOperation = {
@@ -49,13 +48,7 @@ export function classifyExposureRoutes(routes: readonly MountedRoute[]): readonl
     if (typeof operationId !== 'string') throw new Error(`${route.method} ${route.path}: routes declare operationId`);
     const requirements = detail?.['x-required-exposures'];
     const requiredActions = detail?.['x-required-actions'];
-    const requiredGroups = Array.isArray(requirements)
-      ? requirements.map((token) => {
-          const required = parseExposureDeclaration(token);
-          if (required.kind !== 'gate') throw new Error(`${operationId}: expected gate requirement`);
-          return required.group;
-        })
-      : undefined;
+    const requiredGroups = parseRequiredGroups(requirements, operationId, exposure);
     operations.push(
       Object.freeze({
         method: route.method.toUpperCase(),
@@ -63,7 +56,7 @@ export function classifyExposureRoutes(routes: readonly MountedRoute[]): readonl
         operationId,
         action: actionLabelOfMountedRoute(route),
         exposure,
-        ...(requiredGroups && { requiredGroups: Object.freeze(requiredGroups) }),
+        ...(requiredGroups && { requiredGroups }),
         ...(Array.isArray(requiredActions) && { requiredActions: Object.freeze([...requiredActions]) }),
         ...(fixedResourceId === undefined ? {} : { fixedGlobalResourceId: fixedResourceId }),
       }),

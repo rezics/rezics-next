@@ -23,7 +23,7 @@ async function approved(provider: InferenceProvider) {
   const reservations: Parameters<InferenceMeter['reserve']>[0][] = [];
   const settlements: Parameters<InferenceMeter['settle']>[0][] = [];
   const calls: Parameters<InferenceProvider>[0][] = [];
-  const viewer = { accountId, job: { deadline: Date.now() + 10_000 }, admission: new Admission() };
+  const viewer = { accountId, authnEpoch: 1, job: { deadline: Date.now() + 10_000 }, admission: new Admission() };
   let current: InferenceReceipt;
   let dispatch = true;
   const meter: InferenceMeter = {
@@ -167,6 +167,7 @@ test('the approval binds equal-length changes in item text and preserves its ori
   expect(f.calls[0]!.maxOutputTokens).toBe(256);
   expect(f.reservations[1]).toEqual({
     accountId,
+    authnEpoch: f.viewer.authnEpoch,
     deadline: f.viewer.job.deadline,
     quoteId,
     requestHash: f.quotes[0]!.requestHash,

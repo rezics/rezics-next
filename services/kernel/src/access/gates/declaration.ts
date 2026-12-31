@@ -18,6 +18,20 @@ export function parseExposure(detail: unknown): Exposure {
   }
 }
 
+/** Discovery and action advice must agree on every unconditional gate. */
+export function parseRequiredGroups(requirements: unknown, operationId: string, exposure: Exposure) {
+  if (requirements === undefined) return;
+  if (!Array.isArray(requirements) || exposure.kind !== 'gate' || !requirements.includes('gate:' + exposure.group))
+    throw new Error(`${operationId}: missing primary gate requirement`);
+  return Object.freeze(
+    requirements.map((token) => {
+      const required = parseExposureDeclaration(token);
+      if (required.kind !== 'gate') throw new Error(`${operationId}: expected gate requirement`);
+      return required.group;
+    }),
+  );
+}
+
 /** The only fixed authority anchor is the native Global Context. */
 export function fixedGlobalResourceId(
   detail: Readonly<Record<string, unknown>>,

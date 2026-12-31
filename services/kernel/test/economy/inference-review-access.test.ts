@@ -63,6 +63,7 @@ test('staff can reconcile lost responses once, and losing either grant also deni
       permission,
     ]);
   await grant(accountId, gate);
+  await grant(accountId, 'gate:platform_agent');
   const reviewer = await accountToken({ accountId: operatorId, clientId: 'web', scopes: [action] });
   const reader = await accountToken({ accountId, clientId: 'web', scopes: [action] });
   const call = (token: string, path: string, body?: object, key = crypto.randomUUID()) =>
@@ -84,7 +85,7 @@ test('staff can reconcile lost responses once, and losing either grant also deni
   });
   const deadline = Date.now() + 30_000;
   async function reserve(requestHash: string) {
-    const task = { accountId, deadline, requestHash };
+    const task = { accountId, authnEpoch: 1, deadline, requestHash };
     const { quoteId, maximum } = await meter.quote({ ...task, ...limits, purpose: 'book_preview' });
     await meter.reserve({ ...task, quoteId, authorizedMaximum: maximum, idempotencyKey: crypto.randomUUID() });
     return quoteId;

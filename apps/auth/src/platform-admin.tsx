@@ -296,10 +296,19 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
     device_authorization: m.auth_admin_device(),
     realm_discussion_classification: m.auth_admin_realm_discussion_classification(),
     realm_book_labels: m.auth_admin_realm_book_labels(),
+    economy: m.auth_admin_economy(),
+    platform_agent: m.auth_admin_platform_agent(),
   };
   const productScope: Partial<Record<AdminProduct, string>> = {
     realm_discussion_classification: m.auth_admin_realm_discussion_scope(),
     realm_book_labels: m.auth_admin_realm_book_labels_scope(),
+    economy: review?.operation === 'revoke' ? m.auth_admin_economy_remove() : m.auth_admin_economy_grant(),
+    platform_agent:
+      review?.operation === 'revoke'
+        ? m.auth_admin_platform_agent_remove()
+        : account?.grants.economy
+          ? m.auth_admin_platform_agent_grant()
+          : m.auth_admin_platform_agent_pending(),
   };
   const productAction = ({ product, operation }: ProductChange) =>
     (operation === 'grant' ? m.auth_admin_grant : m.auth_admin_revoke)({ product: productNames[product] });

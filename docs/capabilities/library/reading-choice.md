@@ -75,6 +75,14 @@ When the same visible volume appears again, a fresh start or a changed edition l
 the old suggestion without adding a new match. An unavailable row discloses no identity. An
 earlier result is a snapshot, so recheck the edition before acting on it.
 
+For readers with [Platform Agent access](../../../services/kernel/src/access/gates/README.md#platform-agent),
+**Compare with Platform Agent** opens an optional Wallet request. Select two to five confirmed matches
+and edit the question. Review the numbered facts and price. A comparison omits account IDs,
+progress, ownership and warning records. Review each reason beside its cited fact, move
+individual books and choose **Use this order**. Unselected books keep their positions.
+**Restore original order** or continue the search to return to native ranking. A new search
+window retires any pending comparison. The proposal never edits the queue.
+
 A book's **Personal introduction** uses a separately reviewed request and a short list
 of public facts. Skip this control for a fully manual choice. Review a specific edition and
 the current private queue before adding it. A lost response can be retried with the same

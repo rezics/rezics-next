@@ -1,3 +1,5 @@
+import { nativeSourceQuery } from '../../database/native-source-query.ts';
+import platformAgentShare from './platform-agent-share.sql';
 import type { AccessClient } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import { GLOBAL_CONTEXT } from './catalogue.ts';
@@ -7,7 +9,7 @@ import { GLOBAL_CONTEXT } from './catalogue.ts';
  */
 export async function lockNativeEconomyAdmission(
   client: AccessClient,
-  input: { node: string; accountId: string; recipientId?: string },
+  input: { node: string; accountId: string; recipientId?: string; platformAgent?: { authnEpoch: number } },
 ): Promise<'allowed' | 'source_denied' | 'recipient_denied' | 'unavailable'> {
   const sourceId = input.accountId.toLowerCase();
   const recipientId = input.recipientId?.toLowerCase();
@@ -43,6 +45,18 @@ export async function lockNativeEconomyAdmission(
     if (row?.state === 'active' && !row.fenced) active.push(id);
   }
   if (!active.includes(sourceId)) return 'source_denied';
+
+  if (input.platformAgent) {
+    const { authnEpoch } = input.platformAgent;
+    if (recipientId !== undefined || !Number.isSafeInteger(authnEpoch) || authnEpoch < 1) return 'source_denied';
+    const proof = await nativeSourceQuery(client, platformAgentShare, {
+      route: sourceRoute,
+      resource_id: GLOBAL_CONTEXT.id,
+      account_id: sourceId,
+      authn_epoch: BigInt(authnEpoch),
+    });
+    return proof?.allowed === true ? 'allowed' : 'source_denied';
+  }
 
   // Recheck time after obtaining locks. A revocation that won the row lock
   // may have narrowed an interval that covered the statement's start time.

@@ -191,6 +191,13 @@ cannot increase its consent. Sign in again after granting new scopes. Every char
 requires a [separate approval](../../docs/capabilities/economy/inference.md#authorize-one-request).
 An unsupported setting or a release missing the requested mount fails startup.
 
+The hosted profile admits no reader automatically. Only a direct Website session can
+use the [Platform Agent](../kernel/src/access/gates/README.md#platform-agent).
+Review the two independent grants for one account in
+[Platform administration](../../apps/auth/home.md#platform-administration). Withdraw
+Platform Agent alone to retain Wallet history. No change to personal agent registrations
+or device scopes is required.
+
 Both enabled profiles register the separate first-party native client
 `rezics-inference-reviewer` with only `inference:reconcile`. The operator must sign in
 through that client and hold the direct Economy grant and the Global authority.

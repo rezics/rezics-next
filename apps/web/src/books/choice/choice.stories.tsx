@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { HostedTransport } from '../../ai/hosted';
+import { useHostedFixture } from '../../ai/hosted-fixture';
 import { bookId } from '../../kernel/fixtures/book-showcase';
 import { discoveryArtwork } from '../../kernel/fixtures/manga-anime-discovery-artwork';
 import { m } from '../../paraglide/messages.js';
@@ -163,6 +165,17 @@ function Example({ guest = false, interrupt = false }: { guest?: boolean; interr
     </PatternStory>
   );
 }
+
+function Comparison() {
+  const request = useHostedFixture('answer');
+  return (
+    <HostedTransport value={request}>
+      <Example />
+    </HostedTransport>
+  );
+}
+
+export const PlatformComparison: Story = { render: () => <Comparison /> };
 
 export const MyShelf: Story = { render: () => <Example /> };
 export const Guest: Story = { render: () => <Example guest /> };

@@ -7,6 +7,7 @@ to read a Library, publish a rating, change a feed, edit a queue or spend from a
 | Task | What a model can receive | What the product does with a reply |
 | --- | --- | --- |
 | [Pick a book](../library/reading-choice.md) | A reader's request and the supported filters | Validate a proposed plan. The reader selects the source. The SDK compares real records. |
+| Compare matches | A request and public facts for two to five numbered matches | Validate one reason per book and the full order. Review and rearrange only the selected positions. The queue needs separate confirmation. |
 | Personal introduction | A reviewed request, title, languages, character count and selected public descriptive traits | Show short plain text beside the evidence. No automatic review, link, warning override or book mutation. |
 | [Find music for a scene](../catalogue/open-music.md) | Scene and vocabulary, or the request and numbered titles and excerpts | Review an editable plan or accept a complete permutation of one disclosed page. Use a personal model only. |
 | [Tune a feed](../../../apps/web/src/feeds/model-assist.md) | A request and up to 20 optionally selected, numbered summaries | Validate the order and draft rules. The feed still decides eligibility, and the reader decides whether to save. |
@@ -43,12 +44,15 @@ book plans and feeds, and direct agent operations stay available.
    A custom app can call `inferencePrompt` and validate book
    responses with `readBookAnswer` from `@rezics/operations/inference` without a REZICS model
    key or paid account. The pasted reply carries the original ticket.
-3. **Hosted AI** is optional and closed by default. The user sees the provider, prompt,
+3. **Platform Agent** is optional and closed by default. Only an individually
+   [admitted reader](../../../services/kernel/src/access/gates/README.md#platform-agent)
+   sees its Wallet option. It has no operator role. The reader sees the provider, prompt,
    account, model, rates, maximum and expiry before deciding to send. A quote goes to
    REZICS only. Each paid call needs its own reviewed approval. Reject a stale prompt,
    including after a staged client update. A failed or unavailable personal model cannot
-   switch to paid inference automatically. Choosing a book and requesting an introduction
-   are separate decisions.
+   switch to paid inference automatically. Planning, comparing matches and requesting an
+   introduction are separate decisions. Discard a quote before payment to start over.
+   Stopping a submitted request ends the wait. Check Wallet for the original quote ID.
 
 ## Operating boundaries
 

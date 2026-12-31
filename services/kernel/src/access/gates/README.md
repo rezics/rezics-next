@@ -181,7 +181,7 @@ The ordinary grant routes manage `gate:<group>` and `gate:any` as direct actions
 receive `gate:any`, `access:grant`, `exposure:open`, and `exposure:close` through the additive
 `platform.governance` action list.
 
-For individual Realm classification and book label access, follow the operator page to
+For Realm classification, book labels, Economy and Platform Agent, follow the operator page to
 [Account administration](../management-contract.md#platform-administration). A governor verifies
 with a passkey on the Account origin, looks up one person and grants or revokes each product.
 The dedicated profile contains the exact gate actions. The default Website client does not.
@@ -237,6 +237,24 @@ direct Global identity grant. Device drafts require the installed `post:revise` 
 `thread:create` and `post:revise`. These groups appear in Global grant management and stay closed to broad grants
 and platform opening. The normal discovery read has no Studio feature probes. The receiving Studio operation still
 checks the selected Post or Book with the existing native owner.
+
+## Platform Agent
+
+The [reader adapter](../../ai/README.md) is optional. Quote and run require the installed
+Website action, its client scope and current own-account authority. The caller must be a
+direct human session, active and unfenced at the current authentication epoch, with both
+`gate:platform_agent` and `gate:economy` on Global. Each is a direct identity grant.
+An opening, role, delegation, wildcard or operator session cannot substitute. The service
+checks both groups for discovery, viewer advice and execution. A grant permits the reader
+to request a price. It approves no disclosure or payment.
+
+Use [Platform administration](../../../../../apps/auth/home.md#platform-administration) for
+one account. Review Economy separately because it also admits other installed financial
+products. Withdraw Platform Agent to stop new requests and keep Wallet history available.
+The [reservation check](platform-agent-share.sql) shares locks on the one account and two
+exact temporal grant keys, then checks their common validity after any wait. Quote, first
+dispatch decision and replay all use this check. A later revocation cannot reverse a
+committed dispatch. Settlement and staff reconciliation retain their own authority.
 
 ## Hosted Vault
 

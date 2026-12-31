@@ -656,7 +656,7 @@ CREATE TABLE economy.inference (
     CONSTRAINT inference_max_input_tokens_check CHECK ((max_input_tokens > 0)),
     CONSTRAINT inference_max_output_tokens_check CHECK ((max_output_tokens > 0)),
     CONSTRAINT inference_maximum_check CHECK ((maximum > 0)),
-    CONSTRAINT inference_purpose_check CHECK ((purpose = ANY (ARRAY['book_plan'::text, 'book_preview'::text, 'feed_tuning'::text]))),
+    CONSTRAINT inference_purpose_check CHECK ((purpose = ANY (ARRAY['book_plan'::text, 'book_shortlist'::text, 'book_preview'::text, 'feed_tuning'::text]))),
     CONSTRAINT inference_reservation CHECK ((((status = 'quoted'::text) = (command_hash IS NULL)) AND ((status = ANY (ARRAY['quoted'::text, 'declined_balance'::text, 'declined_limit'::text])) = (reserved_at IS NULL)) AND ((reserved_at IS NULL) = (review_at IS NULL)))),
     CONSTRAINT inference_review CHECK ((((operator_id IS NULL) = (evidence_id IS NULL)) AND ((operator_id IS NULL) OR (resolved_at IS NOT NULL)))),
     CONSTRAINT inference_settlement CHECK ((((status = ANY (ARRAY['quoted'::text, 'reserved'::text, 'uncertain'::text])) AND (input_tokens IS NULL) AND (output_tokens IS NULL) AND (cost IS NULL) AND (resolved_at IS NULL)) OR ((status = ANY (ARRAY['released'::text, 'declined_balance'::text, 'declined_limit'::text])) AND (input_tokens IS NULL) AND (output_tokens IS NULL) AND (cost IS NOT NULL) AND (cost = 0) AND (resolved_at IS NOT NULL)) OR ((status = 'captured'::text) AND (input_tokens IS NOT NULL) AND (input_tokens >= 0) AND (output_tokens IS NOT NULL) AND (output_tokens >= 0) AND (cost IS NOT NULL) AND ((cost >= 0) AND (cost <= maximum)) AND (resolved_at IS NOT NULL))))

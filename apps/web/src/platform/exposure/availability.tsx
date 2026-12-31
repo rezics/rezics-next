@@ -41,12 +41,12 @@ function ResourceGrants() {
   );
 }
 
-function GrantDirections({ realm, adminHref }: { realm: boolean; adminHref: string | undefined }) {
+function GrantDirections({ admin, adminHref }: { admin: boolean; adminHref: string | undefined }) {
   return (
     <div className="space-y-2 text-sm text-muted-foreground">
       <p>{m.exposure_grant_only_help()}</p>
-      <div className={realm ? 'grid gap-x-6 gap-y-1 @xl:grid-cols-2' : undefined}>
-        {realm && (
+      <div className={admin ? 'grid gap-x-6 gap-y-1 @xl:grid-cols-2' : undefined}>
+        {admin && (
           <div>
             {adminHref ? (
               <a
@@ -112,7 +112,9 @@ export function Availability({
   // A translated label and an unfamiliar ID can produce the same visible name.
   const byName = matchingExposureNames(peers);
   const direct = rows.filter((row) => row.grantOnly === true);
-  const realm = direct.some(({ group }) => group === 'realm_book_labels' || group === 'realm_discussion_classification');
+  const admin = direct.some(({ group }) =>
+    ['realm_book_labels', 'realm_discussion_classification', 'platform_agent', 'economy'].includes(group),
+  );
   const sections = [
     {
       heading: 'exposure-closed',
@@ -129,7 +131,7 @@ export function Availability({
     {
       heading: 'exposure-grants',
       title: m.exposure_state_grant_only(),
-      help: <GrantDirections realm={realm} adminHref={adminHref} />,
+      help: <GrantDirections admin={admin} adminHref={adminHref} />,
       Icon: KeyRound,
       members: direct,
     },

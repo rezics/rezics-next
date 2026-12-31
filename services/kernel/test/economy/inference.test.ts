@@ -1,3 +1,6 @@
+import { WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import { inferencePrompt, inferencePromptFingerprint, type ShortlistTask } from '@rezics/operations/inference';
+import { openAIProvider } from '../../src/ai/provider.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createNativeEconomyLedger } from '../../src/composition/economy.ts';
@@ -44,7 +47,7 @@ async function fixture() {
       "INSERT INTO access.account (route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
       [routeOf(id), id],
     );
-    await installIdentityGrants(pool, GLOBAL_CONTEXT.id, id, ['gate:economy']);
+    await installIdentityGrants(pool, GLOBAL_CONTEXT.id, id, ['gate:economy', 'gate:platform_agent']);
   }
   const ledger = createNativeEconomyLedger(pool, bookId);
   const wallet = { accountId, assetId: binding.assetId };
@@ -55,6 +58,7 @@ async function fixture() {
   const meter = createNativeInferenceMeter(pool, binding);
   const task = {
     accountId,
+    authnEpoch: 1,
     deadline: Date.now() + 60_000,
     purpose: 'book_preview' as const,
     model: meter.model,
@@ -67,6 +71,7 @@ async function fixture() {
     expect(maximum).toBe('40');
     return {
       accountId: owner,
+      authnEpoch: task.authnEpoch,
       deadline: task.deadline,
       quoteId,
       authorizedMaximum: maximum,
@@ -207,3 +212,152 @@ test('spending requires an installed, exact policy and an unrouted recipient', (
     ).toThrow('KERNEL_ECONOMY_INFERENCE');
   }
 });
+
+test('paid comparisons require a current individual grant at discovery, quote and reservation, including retry', async () => {
+  const { binding, accountId, wallet, ledger, task: quoteTask, meter: direct, request: freshQuote } = await fixture();
+  const model = 'fixture-2026-10-01';
+  const meter = createNativeInferenceMeter(pool, {
+    ...binding,
+    model,
+    priceVersion: 'compare-v1',
+    inputPerMillion: '1000',
+    outputPerMillion: '2000',
+    maxInputTokens: 8192,
+    maxOutputTokens: 512,
+  });
+  const book = {
+    title: 'River',
+    languages: ['en'],
+    characterCount: null,
+    moods: [],
+    pace: null,
+    difficulty: null,
+    focus: [],
+  };
+  const task = {
+    purpose: 'book_shortlist',
+    request: 'A quick read',
+    ticket: '1234abcd',
+    books: [book, { ...book, characterCount: 12000 }],
+  } satisfies ShortlistTask;
+  const text = JSON.stringify({
+    ticket: task.ticket,
+    ranking: [
+      { number: 2, fact: 'characterCount', reason: 'Shorter than a typical novel.' },
+      { number: 1, fact: 'unknown', reason: 'Length unknown.' },
+    ],
+  });
+  const prompts: string[] = [];
+  const transport = (async (_url, init) => {
+    prompts.push(JSON.parse(String(init?.body)).input);
+    return Response.json({
+      model,
+      object: 'response',
+      status: 'completed',
+      output: [{ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text }] }],
+      usage: { input_tokens: 300, output_tokens: 50, total_tokens: 350 },
+    });
+  }) as typeof fetch;
+  const app = createKernel({
+    pool,
+    routeKey: new Uint8Array(32),
+    receiptKeys: receiptRing(2),
+    access: admittedAccess,
+    inferenceMeter: meter,
+    inferenceProvider: openAIProvider('fixture-only', transport),
+    writeRate: {
+      async spend() {
+        return { allowed: true as const };
+      },
+    },
+  });
+  const scopes = [
+    'inference:quote',
+    'inference:run',
+    'viewer_actions:read',
+    'account:read_public_identity',
+    'openapi:read',
+  ];
+  const user = await accountToken({ accountId, clientId: WEBSITE_CLIENT_ID, scopes });
+  const otherClient = await accountToken({ accountId, clientId: 'agent', scopes });
+  const key = crypto.randomUUID();
+  const call = (path: string, body?: object, token = user) =>
+    app.handle(
+      new Request('http://kernel.test/v1/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          authorization: 'Bearer ' + token,
+          ...(body && { 'content-type': 'application/json' }),
+          ...(path === 'inference/run' && { 'idempotency-key': JSON.stringify(key) }),
+        },
+        ...(body && { body: JSON.stringify(body) }),
+      }),
+    );
+  const discovered = async () => {
+    const response = await call('openapi.json?view=index&operationId=inference.run');
+    expect(response.status).toBe(200);
+    return (await response.json()).paths['/v1/inference/run']?.post;
+  };
+  const advice = async () => {
+    const response = await call('viewerActions', { resources: [{ type: 'access.account', id: accountId }] });
+    expect(response.status).toBe(200);
+    const { resources } = await response.json();
+    return resources[0].viewerActions
+      .flatMap((a: { operations: string[] }) => a.operations)
+      .filter((op: string) => op.startsWith('inference.'))
+      .sort();
+  };
+  const revoke = (gate: string) =>
+    pool.query('DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action=$3', [
+      GLOBAL_CONTEXT.id,
+      accountId,
+      gate,
+    ]);
+  const body = { task, promptFingerprint: await inferencePromptFingerprint(inferencePrompt(task)) };
+  const reservation = await freshQuote();
+  await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:any']);
+  await revoke('gate:platform_agent');
+  expect(await advice()).toEqual([]);
+  expect(await discovered()).toBeUndefined();
+  expect((await call('inference/quote', body)).status).toBe(403);
+  await expect(direct.quote(quoteTask)).rejects.toMatchObject({ code: 'platform_closed' });
+  await expect(direct.reserve(reservation)).rejects.toMatchObject({ code: 'platform_closed' });
+  await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:platform_agent']);
+  await revoke('gate:economy');
+  expect(await advice()).toEqual([]);
+  expect(await discovered()).toBeUndefined();
+  expect((await call('inference/quote', body)).status).toBe(403);
+  await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:economy']);
+  expect((await call('inference/quote', body, otherClient)).status).toBe(403);
+  await expect(direct.quote({ ...quoteTask, authnEpoch: 2 })).rejects.toMatchObject({ code: 'platform_closed' });
+  expect(await advice()).toEqual(['inference.quote', 'inference.run']);
+  expect(await discovered()).toMatchObject({
+    operationId: 'inference.run',
+    'x-required-exposures': ['gate:platform_agent', 'gate:economy'],
+  });
+  const quote = await (await call('inference/quote', body)).json();
+  expect(quote).toMatchObject({ purpose: task.purpose, model, promptFingerprint: body.promptFingerprint });
+  const approval = { ...body, quoteId: quote.quoteId, authorizedMaximum: quote.maximum };
+  await revoke('gate:platform_agent');
+  expect((await call('inference/run', approval)).status).toBe(403);
+  expect(prompts).toEqual([]);
+  expect(await ledger.readBalance(wallet)).toMatchObject({ value: { posted: '100', held: '0' } });
+
+  await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:platform_agent']);
+  const result = await call('inference/run', approval);
+  expect(result.headers.get('cache-control')).toBe('private, no-store');
+  const answer = await result.json();
+  expect(answer).toMatchObject({ replayed: false, text, receipt: { status: 'captured', cost: '1' } });
+  expect(await (await call('inference/run', approval)).json()).toEqual({
+    replayed: true,
+    text: null,
+    receipt: answer.receipt,
+  });
+  await revoke('gate:platform_agent');
+  expect((await call('inference/run', approval)).status).toBe(403);
+  expect(prompts).toEqual([inferencePrompt(task)]);
+  expect(await meter.history({ accountId, deadline: Date.now() + 5000, limit: 1 })).toEqual({
+    entries: [answer.receipt],
+    next: null,
+  });
+}, 90_000);

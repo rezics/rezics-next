@@ -16,7 +16,7 @@ CREATE TABLE economy.inference (
     book_id text NOT NULL,
     quote_id uuid NOT NULL,
     account_id uuid NOT NULL,
-    purpose text NOT NULL CHECK (purpose IN ('book_plan', 'book_preview', 'feed_tuning')),
+    purpose text NOT NULL CHECK (purpose IN ('book_plan', 'book_shortlist', 'book_preview', 'feed_tuning')),
     request_hash text NOT NULL,
     price_version text NOT NULL,
     max_input_tokens integer NOT NULL CHECK (max_input_tokens > 0),

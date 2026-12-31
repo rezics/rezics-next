@@ -201,7 +201,7 @@ supplies the bearer only inside its live proof callback. Account Home may ask wh
 human holds the role. This private navigation hint opens no privileged operation. The
 [bootstrap command](../../scripts/bootstrap-governance.ts) remains deployment-only.
 
-Lookup checks authority before and after one optional exact handle claim, one account and five direct
+Lookup checks authority before and after one optional exact handle claim, one account and seven direct
 temporal grant predecessors. Every home must be active. Review revisions bind the account and current
 grant transactions. Native commands independently revalidate the role and their action on the Global
 anchor before receipt lookup, including retries. Suspension rejects a governor target. Suspension and
@@ -209,11 +209,20 @@ reinstatement recheck the reviewed account transaction on the subject transactio
 current grant transaction and removes only its exact interval. Each command keeps its ordinary receipt,
 private reason semantics, event, authentication floor and any operator continuation.
 
-Grant or revoke direct Global access to Vault, device authorization, Realm discussion classification
-or Realm book labels. The two Realm grants are independent. Neither grants a Realm role, changes
-who can view discussions or opens the public directory. Authenticator access can only be granted
-here. New grants require active, unfenced individuals and use `(,)`. There is no arbitrary scope
-selector, role administration or platform opening here.
+Grant or revoke direct Global access to Vault, device authorization, Realm discussion classification,
+Realm book labels, Economy or Platform Agent. The two Realm grants are independent. Neither grants a
+Realm role, changes who can view discussions or opens the public directory. Authenticator access can
+only be granted here. New grants require active, unfenced individuals and use `(,)`. There is no
+arbitrary scope selector, role administration or platform opening here.
+
+The [operator procedure](../../../../apps/auth/home.md#platform-administration) reviews Economy and
+Platform Agent separately. The existing governor profile uses `access:grant` and the Global
+`gate:any` delegation rule for these commands. Each recipient still needs both exact grants for
+[hosted tasks](../ai/README.md). Ordinary grant commands also reject automated recipients, group
+subjects and non-Global targets for `gate:platform_agent`. Keep both controls available without the
+provider so a governor can revoke access before a later reinstall. Revocation removes the reviewed
+interval alone. The command does not alter previously authorized charges.
+
 The activity view narrows [staff activity](#staff-activity) to the operator, target, command, disposition,
 time and bounded permission summary. It requires complete `core.partition_coverage` and the native staff
 receipt indexes. Missing dependencies fail closed. [Native passkey journey](../../test/access/platform-admin.test.ts)
