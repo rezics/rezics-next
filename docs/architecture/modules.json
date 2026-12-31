@@ -220,6 +220,7 @@
         "**/stories/**"
       ]
     },
+    { "path": "apps/developer-hub/src", "extensions": [".ts", ".css", ".html"] },
     {
       "path": "apps/handbook/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg", ".astro"],
@@ -551,6 +552,7 @@
       "extensions": [".ts"],
       "exclude": []
     },
+    { "path": "scripts/development-sites.ts", "extensions": [".ts"] },
     {
       "path": "scripts/docs-research.ts",
       "extensions": [".ts"]
@@ -3645,6 +3647,7 @@
         "apps/web/src/settings/settings-page.tsx"
       ],
       "allowedDependencies": [
+        "development-sites",
         "web-presence",
         "auth-contract",
         "client",
@@ -5029,6 +5032,7 @@
         "apps/web/src/studio/video/visit.tsx"
       ],
       "allowedDependencies": [
+        "development-sites",
         "interactive-web",
         "web-presence",
         "account-sync",
@@ -5141,6 +5145,24 @@
       "capabilities": ["game-save-connection"]
     },
     {
+      "id": "development-sites",
+      "kind": "contract",
+      "owner": "platform",
+      "paths": ["scripts/development-sites.ts"],
+      "publicEntries": ["scripts/development-sites.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "developer-hub",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["apps/developer-hub/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["development-sites"],
+      "capabilities": []
+    },
+    {
       "id": "handbook",
       "kind": "adapter",
       "owner": "platform",
@@ -5152,7 +5174,7 @@
         "scripts/journeys/index.ts"
       ],
       "publicEntries": [],
-      "allowedDependencies": ["ui"],
+      "allowedDependencies": ["development-sites", "ui"],
       "capabilities": ["handbook-publishing"]
     },
     {

@@ -4,7 +4,7 @@ import { BookOpen } from 'lucide-react';
 import { ActionList, Button, PopoverProvider } from 'storybook/internal/components';
 import { addons, types, useStorybookState } from 'storybook/manager-api';
 import { styled } from 'storybook/theming/emotion';
-import { managerId } from '../../../scripts/journeys';
+import { managerId } from '../../../scripts/development-sites';
 import type { relatedGuides } from '../../../scripts/journeys/read';
 
 const guides: ReturnType<typeof relatedGuides> = JSON.parse(

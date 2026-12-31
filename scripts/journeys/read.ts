@@ -1,8 +1,9 @@
+import { managerId } from '../development-sites.ts';
 import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { childCatalogues } from '../../apps/web/.storybook/catalogues.ts';
 import { handbookRoute, slugHeading } from '../handbook.ts';
-import { handbookOrigin, journeysByStory, managerId, storybookOrigin, type JourneyDirectory } from './index.ts';
+import { handbookOrigin, journeysByStory, storybookOrigin, type JourneyDirectory } from './index.ts';
 
 const base = 'docs/journeys';
 export const journeyHome = base + '/README.md';

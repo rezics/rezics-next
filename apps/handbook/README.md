@@ -1,6 +1,6 @@
 # Publishing the REZICS Handbook
 
-[How REZICS works](../../docs/README.md) opens at [handbook.rezics.com](https://handbook.rezics.com/).
+[How REZICS works](../../docs/README.md) opens at [handbook.rezics.dev](https://handbook.rezics.dev/).
 The site serves [repository development](../../docs/development/documentation.md#write-for-a-change).
 The [engineering reference](../../docs/engineering/README.md) links product decisions to code and verification.
 The [product map](../../docs/products/README.md) describes the interfaces used in those journeys.
@@ -26,7 +26,7 @@ a concrete publication failure. Keep the existing checks in a requested publicat
 - **Show a task.** [Reader journeys](../../docs/journeys/README.md) is the directory for walkthroughs.
   [Write the steps](#write-a-journey) beside the product guides. Link to each working Storybook example.
 - **Explain the evidence.** Put a comparison under [research](../../docs/research/README.md).
-  Its first link leads to the current owner in Git and the [topic directory](https://handbook.rezics.com/research/#reports).
+  Its first link leads to the current owner in Git and the [topic directory](https://handbook.rezics.dev/research/#reports).
   Use [performance guides](../../docs/development/performance/README.md) to explain how to measure a workload.
   Keep raw work files outside Git.
 
@@ -105,8 +105,7 @@ directory. The [site setting](astro.config.ts) supplies canonical links and the 
 
 [Deploy handbook](../../.github/workflows/handbook-deploy.yml) uploads only `apps/handbook/dist/`.
 A push to `dev` that changes documentation, Handbook or its build inputs publishes automatically.
-The [static Worker](cloudflare.config.ts) serves `handbook.rezics.com` on its custom domain
-and matching fetch route. Missing articles return HTTP 404.
+The [static Worker](cloudflare.config.ts) serves `handbook.rezics.dev` on its custom domain. Missing articles return HTTP 404.
 
 Open **Actions → Deploy handbook → Run workflow** and select `dev`. Check **Build and check the handbook
 without uploading to Cloudflare** for a credential-free preview. Leave it unchecked to deploy. The workflow
@@ -122,15 +121,7 @@ and follow a code link to the published revision.
 
 ## Keep older links working
 
-The [redirect Worker](redirect/cloudflare.config.ts) owns `docs.rezics.com`. It sends a
-[permanent redirect](redirect/public/_redirects) to the same path and query on the Handbook.
-The Handbook then applies the [article redirects](public/_redirects). Keep the fetch route
-for `rezics-docs` on `handbook.rezics.com/*`. A matching route on the old host would bypass
-the redirect Worker.
-
-CI publishes only the Handbook version. To change the old host, run `cf deploy public --dry-run`
-and then `cf deploy public` from `apps/handbook/redirect/` with the operator profile.
-Check that `https://docs.rezics.com/guides/books/?from=library` reaches the
-[books guide](../../docs/products/guides/books.md) with the query intact.
-When public documentation takes over the old domain, transfer its binding and retire the
-redirect Worker. Keep the article redirects on the Handbook.
+The [compatibility routes](../../docs/operations/README.md#developer-domains) preserve the path and query
+before the Handbook applies its [article redirects](public/_redirects). Keep the article redirects here.
+The [Developer Hub search feed](src/pages/developer-index.json.ts) uses the same titles and reader tasks.
+Keep each search alias with its journey.

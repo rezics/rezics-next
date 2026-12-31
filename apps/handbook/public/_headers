@@ -1,0 +1,3 @@
+/developer-index.json
+  Access-Control-Allow-Origin: https://rezics.dev
+  Cache-Control: public, max-age=60, must-revalidate

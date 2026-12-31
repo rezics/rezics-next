@@ -2,7 +2,7 @@
 
 This is the internal handbook for people and agents building REZICS. The
 [website](https://handbook.rezics.dev/) reads this directory at the revision shown on each page.
-Start with a task and follow it to the product decision, caller and evidence.
+Use the [Developer Hub](https://rezics.dev/) to find a guide, a reader journey or a live example.
 
 - **[Products](products/README.md)** What can someone do, where do they return and which steps are still missing?
 - **[Reader journeys](journeys/README.md)** Try a decision with sample data and follow it to the guide and acceptance case.

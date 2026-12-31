@@ -1,4 +1,4 @@
-import { developmentSites } from '../development-sites.ts';
+import { developmentSites, managerId, storyId } from '../development-sites.ts';
 import { matches } from '../guide-search.ts';
 
 export const handbookOrigin = developmentSites.handbook;
@@ -45,24 +45,6 @@ export type JourneyDirectory = {
 export function inJourneyTopic(journey: Journey, topic?: string) {
   if (topic === 'capacity') return Boolean(journey.capacity);
   return !topic || journey.topic === topic;
-}
-
-export function managerId(catalogue: string, story: string) {
-  return catalogue === 'web' ? story : catalogue + '_' + story;
-}
-
-function storyId(word: string) {
-  if (!word.includes('/')) return word;
-  try {
-    const url = new URL(word, storybookOrigin);
-    const path = url.searchParams.get('path') ?? url.pathname;
-    const id = path.startsWith('/story/') ? path.slice('/story/'.length) : url.searchParams.get('id');
-    if (!id) return word;
-    const child = url.pathname.match(/^\/([\w-]+)\/(?:iframe|iframe\.html|index\.html)?$/)?.[1];
-    return child ? managerId(child, id) : id;
-  } catch {
-    return word;
-  }
 }
 
 // Keep the authored order, including all uses of one story in different tasks.

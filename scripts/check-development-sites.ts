@@ -6,7 +6,7 @@ const scan = Bun.spawnSync(
     '--no-color',
     '-IilE',
     '-e',
-    '(^|[^a-z0-9.-])(handbook|storybook(-media)?)[.]rezics[.]com([^a-z0-9-]|$)',
+    '(^|[^a-z0-9.-])(docs|handbook|storybook(-media)?)[.]rezics[.]com([^a-z0-9-]|$)',
     '--',
     '.',
     ':(exclude)apps/handbook/cloudflare.config.ts',

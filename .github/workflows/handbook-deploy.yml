@@ -9,6 +9,8 @@ on:
       - 'apps/handbook/**'
       - 'packages/brand-tools/**'
       - 'packages/ui/brand/**'
+      - 'scripts/check-development-sites.ts'
+      - 'scripts/development-sites.ts'
       - 'scripts/docs-research.ts'
       - 'scripts/handbook.ts'
       - 'scripts/journeys/**'
@@ -39,7 +41,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: handbook
-      url: https://handbook.rezics.com
+      url: https://handbook.rezics.dev
       deployment: ${{ inputs.dry_run != true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,6 +52,8 @@ jobs:
           node-version: '26.15.1'
           package-manager-cache: false
       - uses: ./.github/actions/setup-rezics-bun
+      - name: Keep public development links canonical
+        run: bun scripts/check-development-sites.ts
       - name: Install locked handbook and deployment dependencies
         run: bun install --frozen-lockfile --filter rezics --filter @rezics/handbook
       - name: Build the handbook and search index
@@ -69,6 +73,7 @@ jobs:
           test -s dist/sitemap-index.xml
           test -s dist/404.html
           test -s dist/_redirects
+          test -s dist/developer-index.json
       - name: Validate the static Worker without credentials
         if: inputs.dry_run == true
         run: bun scripts/publish-static-worker.ts handbook --dry-run
@@ -85,11 +90,11 @@ jobs:
         if: inputs.dry_run != true
         working-directory: apps/handbook/dist
         run: |
-          origin=https://handbook.rezics.com
+          origin=https://handbook.rezics.dev
           fetched="$RUNNER_TEMP/handbook-live"
           verify() {
             local file
-            for file in index.html products/index.html journeys/index.html engineering/index.html pagefind/pagefind-entry.json sitemap-index.xml; do
+            for file in index.html products/index.html journeys/index.html engineering/index.html developer-index.json pagefind/pagefind-entry.json sitemap-index.xml; do
               if ! curl -fsS --max-time 15 "$origin/${file%index.html}" -o "$fetched" || ! cmp "$file" "$fetched"; then
                 echo "Waiting for $file to match $GITHUB_SHA"
                 return 1

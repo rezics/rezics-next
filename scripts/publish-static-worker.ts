@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
+import hub from '../apps/developer-hub/cloudflare.config.ts';
 import handbook from '../apps/handbook/cloudflare.config.ts';
 import storybook from '../apps/web/.storybook/cloudflare.config.ts';
 
@@ -7,6 +8,7 @@ const cli = resolve(import.meta.dir, '../node_modules/.bin/cf');
 
 // Keep Storybook in its own project so cf never loads the Web server config.
 const sites = {
+  hub: { project: 'apps/developer-hub', directory: 'dist', name: hub.worker.name },
   handbook: { project: 'apps/handbook', directory: 'dist', name: handbook.worker.name },
   storybook: { project: 'apps/web/.storybook', directory: '../storybook-static', name: storybook.worker.name },
 };
@@ -91,7 +93,7 @@ export async function publishStaticWorker(
 
 if (import.meta.main) {
   const [site, mode, ...rest] = Bun.argv.slice(2);
-  if (site !== 'handbook' || !['--publish', '--dry-run'].includes(mode ?? '') || rest.length)
-    throw new Error('Expected handbook --dry-run or handbook --publish.');
+  if ((site !== 'handbook' && site !== 'hub') || !['--publish', '--dry-run'].includes(mode ?? '') || rest.length)
+    throw new Error('Expected hub or handbook followed by --dry-run or --publish.');
   await publishStaticWorker(site, mode === '--dry-run', process.env.GITHUB_SHA);
 }

@@ -1,0 +1,86 @@
+name: REZICS Developer Hub
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/developer-hub/**'
+      - 'packages/brand-tools/**'
+      - 'packages/ui/src/styles.css'
+      - 'packages/ui/brand/rezics.svg'
+      - 'scripts/check-development-sites.ts'
+      - 'scripts/development-sites.ts'
+      - 'scripts/publish-static-worker.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/developer-hub.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the Developer Hub with its dedicated Worker token
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: developer-hub
+  cancel-in-progress: false
+
+jobs:
+  site:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment:
+      name: developer-hub
+      url: https://rezics.dev
+      deployment: ${{ inputs.publish || (github.event_name == 'push' && vars.DEVELOPER_HUB_AUTO_PUBLISH == 'true') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-rezics-bun
+      - name: Keep public development links canonical
+        run: bun scripts/check-development-sites.ts
+      - name: Build the standalone site
+        run: |
+          bun install --frozen-lockfile --filter rezics --filter @rezics/brand-tools
+          bun apps/developer-hub/build.ts
+          bun scripts/publish-static-worker.ts hub --dry-run
+      - id: publish
+        name: Publish a version of the Developer Hub Worker
+        if: inputs.publish || (github.event_name == 'push' && vars.DEVELOPER_HUB_AUTO_PUBLISH == 'true')
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Developer Hub account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing Developer Hub Worker token}"
+          bun scripts/publish-static-worker.ts hub --publish
+      - name: Compare live assets with the build
+        if: steps.publish.outcome == 'success'
+        working-directory: apps/developer-hub/dist
+        run: |
+          origin=https://rezics.dev
+          fetched="$RUNNER_TEMP/hub-live"
+          verify() {
+            local file
+            for file in index.html hub.css hub.js rezics.svg manrope.woff2; do
+              if ! curl -fsS --max-time 15 "$origin/${file%index.html}" -o "$fetched" || ! cmp "$file" "$fetched"; then
+                echo "Waiting for $file to match $GITHUB_SHA"
+                return 1
+              fi
+            done
+          }
+          for attempt in {1..30}; do
+            if verify; then exit 0; fi
+            sleep 3
+          done
+          echo "::error::The live Developer Hub does not match the built files."
+          exit 1
