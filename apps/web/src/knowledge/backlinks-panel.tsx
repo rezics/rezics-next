@@ -25,6 +25,7 @@ import { notebookChoices } from './notebook-identity';
 import type { KnowledgeNavigationPage, KnowledgeNavigationResult, KnowledgeNotebookRow } from './navigation-read';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import type { KnowledgePrivateOperations } from './private-page';
+import { ReferenceReviewPanel } from './reference-review-panel';
 import { ReferenceRepairVisit } from './reference-repair';
 import type { Locale } from '../paraglide/runtime.js';
 import { referenceCopy } from './reference-copy';
@@ -40,8 +41,9 @@ export type KnowledgeHistoryBacklinks = Readonly<{
   admission: OperationAdmission;
   ownedAdmission: OperationAdmission;
   repairAdmission?: OperationAdmission;
+  metadataAdmission?: OperationAdmission;
   returnToDocument: () => void;
-  source: Pick<KnowledgePrivateOperations, 'read' | 'inspectReference' | 'revise'>;
+  source: Pick<KnowledgePrivateOperations, 'read' | 'inspectReference' | 'revise' | 'readNotebook'>;
   read(
     address: KnowledgePrivateAddress,
     request: KnowledgeBacklinksRequest,
@@ -713,6 +715,45 @@ export function KnowledgeBacklinksPanel({
                               })}
                             </ul>
                           )}
+                          {target &&
+                            workingRevisionId &&
+                            target.revisionId !== workingRevisionId &&
+                            item.documentId !== address.documentId &&
+                            item.references.length > 0 &&
+                            operations.source.inspectReference && (
+                              <ReferenceReviewPanel
+                                key={JSON.stringify([
+                                  workingRevisionId,
+                                  operations.metadataAdmission,
+                                  operations.repairAdmission,
+                                ])}
+                                address={address}
+                                workingRevisionId={workingRevisionId}
+                                operations={operations}
+                                binding={expected}
+                                locale={locale}
+                                isCurrent={current}
+                                onRetire={onRetire}
+                                row={{
+                                  description: id,
+                                  request: {
+                                    source: {
+                                      notebookId: sourceNotebookId,
+                                      documentId: item.documentId,
+                                      revisionId: item.revisionId,
+                                      sha256: item.sha256,
+                                    },
+                                    target: { ...address, revisionId: workingRevisionId },
+                                    previous: { revisionId: target.revisionId, sha256: target.sha256 },
+                                  },
+                                  refresh() {
+                                    if (!current()) return;
+                                    results.current?.focus();
+                                    void read(navigation, undefined, { relationship, query });
+                                  },
+                                }}
+                              />
+                            )}
                           <KnowledgeDetails label={m.knowledge_backlinks_source_revision({}, options)}>
                             <dl className="min-w-0 space-y-2 text-sm">
                               <KnowledgeIdentity

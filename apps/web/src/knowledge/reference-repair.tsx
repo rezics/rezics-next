@@ -20,7 +20,12 @@ import { useSession } from '../session/query';
 import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading } from '../shell/page-heading';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
-import { isKnowledgeId, type KnowledgePrivateAddress, type KnowledgeRevisionCommand } from './private-knowledge';
+import {
+  isKnowledgeId,
+  type KnowledgePrivateAddress,
+  type KnowledgeRevisionCommand,
+  type UnsharedDestination,
+} from './private-knowledge';
 import {
   inspectKnowledgePrivateReferenceRequest,
   readKnowledgePrivateVisit,
@@ -74,7 +79,7 @@ type InputName = keyof typeof blank;
 type Issue = { field: InputName; invalidField: boolean; message: string };
 type View =
   | { state: 'loading' | 'missing' | 'stale' | 'denied' | 'retired' | 'not-found' | 'invalid' }
-  | { state: 'saved'; passage: boolean; number: number }
+  | { state: 'saved'; number: number; revisionId: string; target: Target }
   | { state: 'context'; source: Source; failed?: boolean }
   | {
       state: 'choosing';
@@ -109,7 +114,8 @@ type BacklinkVisit = {
   onRetire: (state: 'signed-out' | 'retired') => void;
   notebookId: string;
   canRepair: boolean;
-  close: (refresh: boolean) => void;
+  close: (refresh: boolean, saved?: { revisionId: string; target: Target }) => void;
+  checklist?: { pinned: Target; current: Target; destination: UnsharedDestination };
   separate: React.ReactNode;
 };
 
@@ -306,6 +312,8 @@ export function ReferenceRepairVisit({
     void readSource().then((result) => {
       if (!live || !current() || retired(result.state)) return;
       const reference = sourceReference(result, selection, expected);
+      if (backlink?.checklist && reference && !sameExactReferenceTarget(reference.target, backlink.checklist.pinned))
+        return setView({ state: 'stale' });
       setView(
         reference && result.state === 'ready'
           ? {
@@ -390,6 +398,8 @@ export function ReferenceRepairVisit({
       sha256: result.sha256,
     });
     if (target?.kind !== 'revision') return setView({ state: 'context', source, failed: true });
+    if (backlink.checklist && !citedPassage(result, backlink.checklist.current, 'authoring'))
+      return setView({ state: 'stale' });
     setView({
       state: 'choosing',
       source,
@@ -479,11 +489,17 @@ export function ReferenceRepairVisit({
     if (
       result.state === 'acknowledged' &&
       result.receipt.documentId === intent.documentId &&
+      isKnowledgeId(result.receipt.revisionId) &&
       result.receipt.revisionId !== intent.expectedHeadRevisionId
     ) {
       setInput(blank);
       setLink('');
-      setView({ state: 'saved', passage: review.target.blockId !== undefined, number: review.source.number });
+      setView({
+        state: 'saved',
+        target: review.target,
+        number: review.source.number,
+        revisionId: result.receipt.revisionId,
+      });
     } else if (result.state === 'conflict') setView({ state: 'stale' });
     else if (retired(result.state)) return;
     else if (result.state === 'denied') setView({ state: 'denied' });
@@ -493,9 +509,15 @@ export function ReferenceRepairVisit({
   }
 
   async function save(review: Review) {
-    const target = await inspect(review.target, review.notebookId);
+    // A checklist compares a specific pair of saves. A pin can remain readable after a third save.
+    const guard = backlink?.checklist;
+    const target = await inspect(
+      guard ? { kind: 'document', documentId: guard.current.documentId } : review.target,
+      review.notebookId,
+    );
     if (!current()) return;
     if (retired(target.state)) return;
+    if (guard && !citedPassage(target, guard.current, 'authoring')) return setView({ state: 'stale' });
     if (
       target.state !== 'ready' ||
       target.documentId !== review.target.documentId ||
@@ -521,12 +543,19 @@ export function ReferenceRepairVisit({
     if (previous?.kind !== 'revision' || !sameExactReferenceTarget(reference.target, previous))
       return setView({ state: 'stale' });
     const { head } = result;
+    if (
+      guard &&
+      (head.placement?.placementId !== guard.destination.placementId ||
+        head.placement.structureRevisionId !== guard.destination.structureRevisionId)
+    )
+      return setView({ state: 'stale' });
     const intent: Intent = {
       ...expected,
       credential: result.credential,
       idempotencyKey: crypto.randomUUID(),
       documentId: head.documentId,
       expectedHeadRevisionId: selection.sourceRevisionId,
+      ...(guard && { unsharedDestination: guard.destination }),
       title: head.title,
       language: head.language,
       licence: head.licence,
@@ -759,7 +788,10 @@ export function ReferenceRepairVisit({
       )}
       {view.state === 'saved' && (
         <dl id={`${fields}-saved`}>
-          <KnowledgeValue label={m.rwkbfix_destination({}, options)} value={view.passage ? copy.passage : copy.whole} />
+          <KnowledgeValue
+            label={m.rwkbfix_destination({}, options)}
+            value={view.target.blockId ? copy.passage : copy.whole}
+          />
         </dl>
       )}
       {view.state === 'review' && (
@@ -861,28 +893,42 @@ export function ReferenceRepairVisit({
               {m.knowledge_reference_repair_target_unavailable({}, options)}
             </p>
           )}
-          <KnowledgeDetails label={m.knowledge_reference_repair_action({}, options)} locked={busy}>
-            <div className="flex flex-wrap gap-2">
+          {backlink.checklist ? (
+            <>
+              <p className="text-sm text-muted-foreground">{m.knowledge_review_private({}, options)}</p>
               <Button
                 type="button"
                 className={knowledgeControl}
                 disabled={checking || busy}
-                variant="outline"
                 onClick={() => void during(() => chooseSaved(view.source))}
               >
                 {busy ? m.knowledge_private_readback({}, options) : m.knowledge_backlinks_choose({}, options)}
               </Button>
-              <Button
-                type="button"
-                className={knowledgeControl}
-                variant="outline"
-                disabled={checking || busy}
-                onClick={() => setView({ state: 'editing', source: view.source })}
-              >
-                {m.knowledge_backlinks_other({}, options)}
-              </Button>
-            </div>
-          </KnowledgeDetails>
+            </>
+          ) : (
+            <KnowledgeDetails label={m.knowledge_reference_repair_action({}, options)} locked={busy}>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  disabled={checking || busy}
+                  variant="outline"
+                  onClick={() => void during(() => chooseSaved(view.source))}
+                >
+                  {busy ? m.knowledge_private_readback({}, options) : m.knowledge_backlinks_choose({}, options)}
+                </Button>
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  variant="outline"
+                  disabled={checking || busy}
+                  onClick={() => setView({ state: 'editing', source: view.source })}
+                >
+                  {m.knowledge_backlinks_other({}, options)}
+                </Button>
+              </div>
+            </KnowledgeDetails>
+          )}
         </>
       )}
       {view.state === 'choosing' && backlink && before?.kind === 'revision' && (
@@ -1125,9 +1171,9 @@ export function ReferenceRepairVisit({
       {backlink && view.state !== 'loading' && view.state !== 'choosing' && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button type="button" variant="ghost" className={knowledgeControl} onClick={dismiss} disabled={busy}>
-            {m.knowledge_backlinks_return({}, options)}
+            {backlink.checklist ? m.knowledge_review_back({}, options) : m.knowledge_backlinks_return({}, options)}
           </Button>
-          {view.state === 'context' && (
+          {!backlink.checklist && view.state === 'context' && (
             <Button
               type="button"
               className={knowledgeControl}
@@ -1149,18 +1195,22 @@ export function ReferenceRepairVisit({
     <ResponsiveDialog
       open={open}
       title={
-        selection.target.kind === 'document'
-          ? m.knowledge_backlinks_live({}, options)
-          : m.knowledge_backlinks_heading({}, options)
+        backlink.checklist
+          ? m.knowledge_reference_repair_action({}, options)
+          : selection.target.kind === 'document'
+            ? m.knowledge_backlinks_live({}, options)
+            : m.knowledge_backlinks_heading({}, options)
       }
       description={
-        selection.target.kind === 'document' ||
-        view.state === 'context' ||
-        view.state === 'loading' ||
-        view.state === 'missing' ||
-        view.state === 'stale'
-          ? m.knowledge_backlinks_source_revision({}, options)
-          : m.knowledge_reference_repair_heading({}, options)
+        backlink.checklist
+          ? null
+          : selection.target.kind === 'document' ||
+              view.state === 'context' ||
+              view.state === 'loading' ||
+              view.state === 'missing' ||
+              view.state === 'stale'
+            ? m.knowledge_backlinks_source_revision({}, options)
+            : m.knowledge_reference_repair_heading({}, options)
       }
       className="sm:max-w-2xl"
       closeLabel={m.editor_workbench_close({}, options)}
@@ -1170,7 +1220,10 @@ export function ReferenceRepairVisit({
       }}
       onOpenChangeComplete={(next) => {
         if (next) return;
-        backlink.close(['saved', 'stale', 'not-found', 'denied', 'uncertain'].includes(view.state));
+        backlink.close(
+          ['saved', 'stale', 'not-found', 'denied', 'uncertain'].includes(view.state),
+          view.state === 'saved' ? { revisionId: view.revisionId, target: view.target } : undefined,
+        );
         if (resume.current && current()) backlink.returnToDocument();
       }}
     >

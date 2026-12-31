@@ -633,13 +633,24 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     },
   };
   return {
-    operations: scenario === 'backlinks' ? backlinkExample(operations, heads, previous, base, scenes) : operations,
+    operations:
+      scenario === 'backlinks'
+        ? backlinkExample(operations, heads, previous, base, scenes, notebookTitle, structureRevisionId)
+        : operations,
     navigation,
     publicSelections,
   };
 }
 
-function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario; teamAccess?: boolean }) {
+function WorkspaceExample({
+  scenario,
+  teamAccess = false,
+  review = false,
+}: {
+  scenario: Scenario;
+  teamAccess?: boolean;
+  review?: boolean;
+}) {
   const locale = getLocale();
   const [client] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -702,7 +713,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
                 }
               : scenario === 'quickLink' ? { ...access, backlinks: 'available', publication: 'denied', publicationPreview: 'denied' }
               : scenario === 'backlinks' && params.documentId === knowledgeDocumentId
-                ? { ...access, backlinks: 'available' }
+                ? { ...access, backlinks: 'available', metadata: 'available' }
                 : scenario === 'closedHistory'
                   ? { ...access, history: 'unavailable' }
                   : scenario === 'deniedHistory'
@@ -776,18 +787,20 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
         />
       ),
     });
-    const initial = manuals
-      ? '/knowledge'
-      : scenario === 'notebook' || scenario === 'linked' || scenario === 'backlinks' || shared || sources.navigation.findBodies
-        ? `/knowledge/notebooks/${notebookId}`
-        : scenario === 'reading'
-          ? `/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`
-          : `/knowledge/notebooks/${notebookId}/documents/${scenario === 'long' ? longDocumentId : knowledgeDocumentId}`;
+    const initial = review
+      ? `/knowledge/notebooks/${notebookId}/documents/${knowledgeDocumentId}`
+      : manuals
+        ? '/knowledge'
+        : scenario === 'notebook' || scenario === 'linked' || scenario === 'backlinks' || shared || sources.navigation.findBodies
+          ? `/knowledge/notebooks/${notebookId}`
+          : scenario === 'reading'
+            ? `/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`
+            : `/knowledge/notebooks/${notebookId}/documents/${scenario === 'long' ? longDocumentId : knowledgeDocumentId}`;
     return createRouter({
       routeTree: root.addChildren([owned, notebook, editor, reader]),
       history: createMemoryHistory({ initialEntries: [initial] }),
     });
-  }, [client, scenario, locale, teamAccess]);
+  }, [client, scenario, locale, teamAccess, review]);
   useEffect(() => () => client.clear(), [client]);
   return (
     <QueryClientProvider client={client}>
@@ -801,7 +814,7 @@ const meta = {
   id: 'pages-knowledge-workspace',
   component: WorkspaceExample,
   args: { scenario: 'writing' },
-  argTypes: { scenario: { control: false }, teamAccess: { control: false } },
+  argTypes: { scenario: { control: false }, teamAccess: { control: false }, review: { control: false } },
   globals: { visitor: 'Signed In' },
   parameters: {
     layout: 'fullscreen',
@@ -832,6 +845,8 @@ export const FindPageAccessEnded: Story = { args: { scenario: 'revoked' } };
 // South pier loses passage access on confirmation. In North pier compare both gate entries.
 export const ChoosePassage: Story = { args: { scenario: 'choosePassage' } };
 export const BacklinkVisit: Story = { args: { scenario: 'backlinks' } };
+/** On page two of the earlier save's backlinks, compare the two pins and the live links in Crossing at dusk. */
+export const CitationChecklist: Story = { args: { scenario: 'backlinks', review: true } };
 export const QuickLink: Story = {
   args: { scenario: 'quickLink' },
   parameters: { docs: { description: {

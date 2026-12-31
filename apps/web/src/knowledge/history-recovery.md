@@ -259,6 +259,48 @@ A changed source or HTTP 412 requires selecting the reference again from Backlin
 retries the original key and payload. The receipt identifies the reference by its number in that saved version
 and shows the chosen scope. Open source document returns to the current private document.
 
+### Review the effect of a correction
+
+In the changed document's **Saved revisions** area, open revision history and find
+the earlier save's backlinks. Choose **Review all uses in this note** beside a citing
+note. The checklist checks every reference to the changed document in that one saved note,
+including live links outside the current backlink filter. Copies alone have no occurrences.
+Choose another result for a different note. Keep paging the original search to check
+other notes and repeat in each intended notebook.
+
+For a [personal assistant selection](../../public/agents/skills/rezics-knowledge/SKILL.md#review-a-correction-in-one-citing-note),
+choose **Review changed citations** in that same area. Paste only the JSON `selection`
+from `knowledge_review_references`. **Check saved versions** checks the open document
+and two selected revisions, then reads the citing note. A stale note, mismatched digest
+or lost access cannot carry a proposal into review. The selection has no authority.
+
+- The [shared reader](../../../../packages/client/src/knowledge-review.ts) pairs the claim
+  with the exact cited block and, if present, the same ID in the current save. Reused IDs
+  can have different meanings. Live links and whole-document pins show opening text.
+  A missing passage has no automatic replacement. An unverified pin can refer to a third
+  version. Hidden targets have no known relationship to this document.
+- **Keep** and **Dismiss** are reversible for this visit. Choose **Show kept** to narrow
+  the review. Positions always refer to the original reference list. Closing the checklist
+  clears decisions. The [mounted review](reference-review-panel.tsx) keeps a maximum
+  of 64 occurrences, four per page, and bounded visible excerpts. Private IDs and decisions
+  stay out of navigation, persistent storage and the query cache.
+- For an earlier pin, choose **Review repair** and choose a passage in the current save.
+  Review both versions before **Save source revision**. The [native repair](reference-repair.tsx)
+  rechecks the current target and citing head and binds the unshared notebook placement,
+  structure and metadata in the conditional revision. Another target save can follow that
+  check. The saved citation still names the exact reviewed revision. A lost response needs
+  the same action and key. **Back to checklist** reopens the acknowledged save and carries
+  decisions only for unchanged uses. Publication remains a separate decision.
+
+In [Citation checklist](../stories/content/knowledge/knowledge-workspace.stories.tsx#CitationChecklist),
+open the backlinks of **A promise at the lighthouse**. Continue past twenty notes and
+retry the interrupted second page. Open the first **Crossing at dusk** there. Compare
+the keeper's lamp with the revised two flashes. The other cited passage has disappeared.
+Dismiss it, review the first passage and retry the uncertain save. Check the new pin,
+the retained dismissal and the unverified fifth entry. **Winter lights** changes before
+it opens. The [host regression](../../tests/knowledge-reference-review.test.ts) starts
+with a body change that leaves the corrected document's own reference list untouched.
+
 ## Private document lifecycle
 
 The private document URL reads native lifecycle metadata before opening the existing editor. The signed-in viewer
