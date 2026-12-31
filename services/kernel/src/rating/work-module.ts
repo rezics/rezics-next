@@ -4,6 +4,7 @@ import type { Effect } from '../events/effects.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { createNativeRatingCapabilities } from './adapters/native.ts';
 import { createRatingAggregateEffect } from './aggregate-effect.ts';
+import { startRatingErasure } from './erasure-worker.ts';
 import { createClassificationBallotRelay } from './classification-ballot-projector.ts';
 import { createVoterEligibilityEffect } from './eligibility.ts';
 import { createPopulationTotalEffect } from './population-total.ts';
@@ -86,6 +87,10 @@ export function ratingWorkDeclarations() {
           await resumeRealmRankPublication(context.pool, capabilities);
           return { async stop() {} };
         },
+      },
+      {
+        name: 'rating.erasure',
+        start: ({ context, capabilities }) => startRatingErasure(context.pool, capabilities),
       },
       {
         name: 'rating.classification-ballot-relay',

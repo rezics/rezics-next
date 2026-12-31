@@ -250,7 +250,8 @@ limit or home cannot reuse them. A home epoch change retires a continuation as `
 appends stay outside its signed ceiling. Every request checks current question/Realm disclosure before source reads,
 retains the native question and raw page observations while current author identities hydrate, then rechecks both
 before output. Each author uses Access's public identity allowlist twice, so a name change is reflected after later
-identities hydrate, erased accounts retain only the allowed tombstone, and absent/pending identities stay omitted.
+identities hydrate. A deleted identity may show the allowed tombstone until [account erasure](membership.md#account-erasure)
+removes the author reference. That revision then returns a null author. Absent and pending identities stay omitted.
 Every anchored observation releases before another home is checked out. Ban, concealment, question loss and
 account/session fences remain current native decisions; old tokens and exact references grant no disclosure
 authority. Failures propagate as unavailable, never as empty history. Retention follows the native question:

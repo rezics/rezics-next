@@ -1,11 +1,35 @@
-import { routeOf } from '../route/route.ts';
+import type { PoolClient } from 'pg';
+import type { CloudEvent } from '../events/log.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import { startPageService, type WorkContext } from '../work/registry.ts';
 import claim from './erasure-claim.sql';
-import initialize from './erasure-progress.sql';
-import obligation from './erasure-obligation.sql';
+import admission from './erasure-admission.sql';
 import reschedule from './erasure-reschedule.sql';
 
 type Next = { more: boolean; retryEvidence: boolean };
+
+const tombstone = 'com.rezics.access.account-tombstoned.v1';
+
+async function admitCommerceErasure(tx: Pick<PoolClient, 'query'>, event: CloudEvent) {
+  const id = event.subject;
+  const route = id && routeOf(id);
+  if (
+    event.type !== tombstone ||
+    !id ||
+    typeof route !== 'number' ||
+    !event.data ||
+    typeof event.data !== 'object' ||
+    !('accountId' in event.data) ||
+    event.data.accountId !== id ||
+    !/^\d{19}$/.test(event.sequence)
+  )
+    throw new TypeError('Invalid Commerce erasure subject');
+  const epoch = Number(event.source.split('.').at(-1));
+  if (!Number.isSafeInteger(epoch) || epoch < 1 || event.source !== `urn:rezics:log:${partitionOf(route)}.${epoch}`)
+    throw new TypeError('Invalid Commerce erasure event origin');
+  const proof = await admission.run(tx, { route, account_id: id, event_id: event.id, position: event.sequence, epoch });
+  if (!proof?.valid) throw new Error('Commerce erasure requires the original native tombstone and receipt');
+}
 
 /** Admit in the relay transaction. Never serialize the account as an SDK argument or workflow ID. */
 export function registerCommerceErasureService(
@@ -18,17 +42,9 @@ export function registerCommerceErasureService(
     {
       name: 'commerce_erasure',
       delivery: 'native',
-      types: ['com.rezics.access.account-tombstoned.v1'],
-      async admit(tx, event) {
-        const accountId = (event.data as { accountId: string }).accountId;
-        const route = routeOf(accountId);
-        if (route === null) throw new TypeError('Invalid Commerce erasure subject');
-        const key = { route, account_id: accountId };
-        const barrier = await obligation.run(tx, key);
-        if (barrier?.version !== 1)
-          throw new Error('Commerce erasure requires the committed native version 1 tombstone');
-        await initialize.run(tx, { ...key, had_data: false });
-      },
+      types: [tombstone],
+      admit: admitCommerceErasure,
+      run: (event) => admitCommerceErasure(context.pool, event),
     },
   ]);
 

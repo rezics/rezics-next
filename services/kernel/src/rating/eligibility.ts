@@ -1,4 +1,4 @@
-import { runCommand } from '../command/command.ts';
+import { noEffect, runCommand } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -11,6 +11,7 @@ import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { RatingSegmentJob } from './segment-job.ts';
+import erased from './erasure-blocked.sql';
 import ensureVoterState from './voter-state-ensure.sql';
 import readVoterState from './voter-state-read.sql';
 import readVoterStateJob from './voter-state-job-read.sql';
@@ -85,6 +86,9 @@ export function createVoterEligibilityEffect(pool: Pool, capabilities?: RatingCa
           },
         },
         async (tx, command) => {
+          const barrier = await erased.run(tx, { route, voter_id: accountId });
+          if (!barrier) throw new Error('Missing rating voter fence');
+          if (barrier.erased && (type !== TOMBSTONED || barrier.recorded)) return noEffect(null);
           if (
             !(await advanceRatingSource(tx, route, 'eligibility', [accountId], ratingSourcePosition(event, accountId)))
           )

@@ -3,7 +3,9 @@
 The default Commerce module admits `commerce_erasure` in the effects relay transaction even without
 Stripe configuration. It requires a committed version 1 tombstone and a deleted, fenced account.
 The durable [queue](erasure-worker.ts) stores the subject only in its native progress row.
-A duplicate event cannot reset its cursor, and the relay creates no Commerce erasure workflow input.
+The native relay creates no Commerce erasure workflow input. A queued older generic delivery can
+repeat [admission](erasure-admission.sql) only with its exact consumer receipt, original envelope,
+account and version 1 barrier. A duplicate event cannot reset the cursor.
 Each service turn leases one due row for 30 seconds. PostgreSQL compares the dispatch turn before
 rescheduling, so a stale worker cannot postpone newer progress. A crash leaves the original page due
 again. Each mutation separately checks the barrier, and progress events carry no account or profile key.

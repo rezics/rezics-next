@@ -8,6 +8,8 @@ import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { IDENTITY_RATING_VOTE_EVENT as VOTE_CHANGED, RATING_EVENTS } from './events.ts';
+import superseded from './erasure-superseded.sql';
+import { ratingProjectionOpen } from './erasure-guard.ts';
 import { acknowledgeRatingErasurePage } from './erasure-status.ts';
 import applyComponent from './aggregate-component-apply.sql';
 import insertComponent from './aggregate-component-insert.sql';
@@ -222,8 +224,30 @@ async function applyPartition(
         });
         if (!returnedRows(rows)) throw new Error('Rating public figure could not be marked pending');
       };
-      for (const change of changes) {
+      const openByVoter = new Map<string, boolean>();
+      for (const input of changes) {
+        let change = input;
         const { route, at, appliedAt } = validateChange(change);
+        let open = openByVoter.get(change.voterId);
+        if (open === undefined) {
+          open = await ratingProjectionOpen(tx, change.voterId, 'voter');
+          openByVoter.set(change.voterId, open);
+        }
+        if (!open && !(change.remove && change.erasure)) continue;
+        if (change.remove && change.erasure) {
+          // A rekey can race the source purge. Subtract the counter actually
+          // retained at the target, never a newly resolved controller's key.
+          const existing = await readPopulationVoteForRekey.run(tx, {
+            route,
+            voter_id: change.voterId,
+            question_id: change.questionId,
+            population_id: change.populationId,
+            target_id: change.targetId,
+          });
+          if (!existing && !open) continue;
+          if (existing && Number(existing.revision) > change.revision) continue;
+          if (existing) change = { ...change, countingKey: existing.countingKey };
+        }
         const scale = scales.get(change.questionId);
         if (!scale) throw new Error('Rating question unavailable');
         const parameters = {
@@ -234,7 +258,7 @@ async function applyPartition(
           counting_key: change.countingKey,
         };
 
-        if (change.source) {
+        if (open && change.source) {
           if (
             !(await advanceRatingSource(
               tx,
@@ -392,6 +416,22 @@ export async function applyRatingChanges(
   }
 }
 
+/** The controller belongs to Access. A retired key is not evidence of
+ * obsolescence. A completed source purge makes the exact old work obsolete,
+ * including a retry after Access has already removed its controller rows. */
+async function deliveryCounter(pool: Pool, counter: RatingCounter, voterId: string, at: string) {
+  const route = routeOf(voterId);
+  if (route === null) throw new TypeError('Invalid rating delivery owner');
+  return withConnection(pool, async (client) => {
+    try {
+      return await counter(client, voterId, at);
+    } catch (error) {
+      if ((await superseded.run(client, { route, voter_id: voterId }))?.superseded) return null;
+      throw error;
+    }
+  });
+}
+
 /** Resolve the private counting key at the event T, then apply that vote to every listed population. */
 export async function applyRatingVoteEvent(
   pool: Pool,
@@ -414,7 +454,8 @@ export async function applyRatingVoteEvent(
     revision: number;
     populations: string[];
   };
-  const countingKey = await withConnection(pool, (client) => ratingCounter(client, data.voterId, event.time));
+  const countingKey = await deliveryCounter(pool, ratingCounter, data.voterId, event.time);
+  if (countingKey === null) return;
   const changes: RatingChange[] = data.populations.map((populationId) => ({
     voterId: data.voterId,
     countingKey,
@@ -503,7 +544,8 @@ export async function applyRatingSegmentPageEvent(
       };
   if (data.votes.length === 0) return;
   if (data.direction === 'rekey') {
-    const countingKey = await withConnection(pool, (client) => ratingCounter(client, data.voterId, data.at));
+    const countingKey = await deliveryCounter(pool, ratingCounter, data.voterId, data.at);
+    if (countingKey === null) return;
     const changes: RatingChange[] = data.votes.flatMap((vote) =>
       vote.countedTargetId === null
         ? []
@@ -525,7 +567,8 @@ export async function applyRatingSegmentPageEvent(
     await applyRatingChanges(pool, changes, capabilities);
     return;
   }
-  const countingKey = await withConnection(pool, (client) => ratingCounter(client, data.voterId, event.time));
+  const countingKey = await deliveryCounter(pool, ratingCounter, data.voterId, event.time);
+  if (countingKey === null) return;
   const change = (
     vote: {
       questionId: string;

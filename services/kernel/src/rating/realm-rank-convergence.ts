@@ -101,7 +101,7 @@ export async function rebuildRealmRankCanonicalOrder(
  */
 export async function convergeRatingErasureFigures(
   pool: Pool,
-  changes: readonly RatingChange[],
+  changes: readonly Pick<RatingChange, 'questionId' | 'populationId' | 'targetId'>[],
   capabilities?: RatingCapabilities,
 ): Promise<void> {
   const groups = new Map<string, { partition: number; populationId: string; subjectIds: Set<string> }>();

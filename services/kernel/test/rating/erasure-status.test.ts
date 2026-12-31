@@ -3,6 +3,11 @@ import { createHash } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { drainPublicFigures } from '../../src/rating/public-figure.ts';
+import { nativeStoreBlocker } from '../../src/access/erasure-native-stores.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { createClassificationBallotRelay } from '../../src/rating/classification-ballot-projector.ts';
+import { CLASSIFICATION_BALLOT_CHANGED } from '../../src/rating/events.ts';
+import { advanceRatingErasure } from '../../src/rating/erasure-worker.ts';
 import { readRatingErasureDone } from '../../src/rating/erasure-status.ts';
 import acknowledgePage from '../../src/rating/erasure-status-ack.sql';
 import deletePopulationVote from '../../src/rating/population-vote-delete.sql';
@@ -11,7 +16,7 @@ import { createVoterEligibilityEffect, readRatingEligibilityJob } from '../../sr
 import { processRatingSegmentPage, type SegmentCursor } from '../../src/rating/segment-job.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, PARTITIONS, partitionOf, routeOf } from '../../src/route/route.ts';
 import { nativeFixture } from '../access/native-account-bindings-fixture.ts';
 import { deletePersona } from '../support/account-deletion.ts';
 import { measure, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
@@ -38,6 +43,51 @@ afterAll(async () => {
   await auth?.close();
   await db?.close();
 });
+
+async function counterBlocker(accountId: string) {
+  const client = await db.admin.connect();
+  try {
+    await client.query('BEGIN');
+    return await nativeStoreBlocker(
+      client,
+      'rating_counter_controller',
+      [String(routeOf(accountId)), accountId, '-infinity'],
+      accountId,
+      'account_id',
+    );
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+}
+
+async function finishTargets(accountId: string) {
+  const route = routeOf(accountId)!;
+  const partition = partitionOf(route);
+  const relay = createClassificationBallotRelay(db.pool);
+  for (let turn = 0; turn < 32; turn++) {
+    const result = await relay.run(partition);
+    if (result.status !== 'read') throw new Error('Classification relay unavailable');
+    if (result.envelopes === 0) break;
+  }
+  expect((await readRatingErasureDone({ pool: db.pool }, accountId)).done).toBe(false);
+  expect(await counterBlocker(accountId)).toBe('rating-controller-projection-custody');
+  // A real source tombstone and active physical homes. No family coverage
+  // or Community acknowledgement is installed by this Rating fixture.
+  const seals = await db.admin.query(
+    `INSERT INTO core.history_seal(partition_no,account_route,account_id,barrier_id,phase)
+     SELECT h.partition_no,e.route,e.account_id,e.account_id,'sealed'
+     FROM core.partition h,access.erasure e
+     WHERE e.route=$1 AND e.account_id=$2 AND e.version=1 AND h.write_state='active' AND h.moved_to IS NULL
+     ON CONFLICT(partition_no,account_route,account_id) DO UPDATE SET phase='sealed',barrier_id=EXCLUDED.barrier_id`,
+    [route, accountId],
+  );
+  expect(seals.rowCount).toBe(PARTITIONS);
+  for (let turn = 0; turn < PARTITIONS + 100; turn++) {
+    if (!(await advanceRatingErasure(db.pool))) break;
+  }
+  expect(await counterBlocker(accountId)).toBeNull();
+}
 
 test('rating erasure status is done only after every vote, population vote and voter Realm row of a deleted voter is gone', async () => {
   const voter = people.alice;
@@ -124,6 +174,53 @@ test('rating erasure status is done only after every vote, population vote and v
       realms[0],
     ]);
   expect((await rank()).rows).toEqual([{ count: '5' }]);
+  const home = 0x6300;
+  const shared = newId(home);
+  const realm = newId(home);
+  const subject = newId(home);
+  const association = newId(home);
+  const hash = createHash('sha256').update(association).digest();
+  await db.admin.query(
+    `INSERT INTO rating.question (id,owner_id,realm_id,revision,label,meaning,grain,minimum_units,maximum_units,step_units)
+       VALUES ($1,$2,$3,1,'Continuity','A shared measurement','work',0,20,1)`,
+    [shared, voter.accountId, realm],
+  );
+  await db.admin.query(
+    `INSERT INTO rating.question_label_revision(question_id,revision,label,author_id,changed_at)
+       SELECT $1,n,'Caption '||n::text,$2,$3 FROM generate_series(2,102) n`,
+    [shared, voter.accountId, at],
+  );
+  await expect(
+    db.admin.query('UPDATE rating.question SET owner_id=NULL,owner_erased=true WHERE id=$1', [shared]),
+  ).rejects.toThrow('sealed erasure');
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
+    await tx.query(
+      `INSERT INTO rating.classification_ballot
+       (route,actor_id,subject_id,association_id,binding_hash,assessment,false_positive,revision,eligibility_generation,eligible)
+       VALUES ($1,$2,$3,$4,$5,'support',true,1,1,true)`,
+      [route, voter.accountId, subject, association, hash],
+    );
+    return {
+      value: null,
+      events: [
+        {
+          type: CLASSIFICATION_BALLOT_CHANGED,
+          subject,
+          data: {
+            actorId: voter.accountId,
+            subjectId: subject,
+            associationId: association,
+            bindingHash: hash.toString('hex'),
+            assessment: 'support',
+            falsePositive: true,
+            revision: '1',
+            eligibilityGeneration: '1',
+            eligible: true,
+          },
+        },
+      ],
+    };
+  });
   await deletePersona({ version: 1, pool: db.pool, auth }, voter);
   expect((await status()).done).toBe(false);
   const tombstone = await db.admin.query(
@@ -249,7 +346,59 @@ test('rating erasure status is done only after every vote, population vote and v
   expect(
     (await db.admin.query('SELECT 1 FROM rating.population_vote WHERE voter_id=$1', [voter.accountId])).rows,
   ).toHaveLength(0);
+  // The page sender is settled. A late first delivery on an unrelated
+  // target still has to be found and retracted, including its figure.
+  const stray = newId(home);
+  await applyRatingChanges(db.pool, [
+    {
+      voterId: voter.accountId,
+      questionId: STANDARD_QUESTION_ID,
+      populationId: GLOBAL_CONTEXT.id,
+      countingKey: countingKey('previous-controller'),
+      targetId: stray,
+      units: 12,
+      revision: 2,
+      at,
+    },
+  ]);
+  await finishTargets(voter.accountId);
   expect(await status()).toEqual({ done: true, hadVotes: true });
+  expect(
+    (
+      await db.admin.query(
+        `SELECT q.owner_id,q.label,
+       (SELECT count(*)::integer FROM rating.question_label_revision r
+        WHERE r.question_id=q.id AND r.author_id IS NULL AND r.author_erased) AS captions,
+       EXISTS(SELECT FROM rating.classification_ballot WHERE actor_id=$2) AS ballots,
+       EXISTS(SELECT FROM rating.classification_contribution WHERE actor_id=$2) AS contributions,
+       EXISTS(SELECT FROM rating.population_vote WHERE voter_id=$2) AS votes,
+       EXISTS(SELECT FROM rating.population_vote_removal WHERE voter_id=$2) AS removals,
+       EXISTS(SELECT FROM rating.realm_rank_delivery WHERE key[1]=$2) AS deliveries
+     FROM rating.question q WHERE q.id=$1`,
+        [shared, voter.accountId],
+      )
+    ).rows,
+  ).toEqual([
+    {
+      owner_id: null,
+      label: 'Continuity',
+      captions: 101,
+      ballots: false,
+      contributions: false,
+      votes: false,
+      removals: false,
+      deliveries: false,
+    },
+  ]);
+  expect(
+    (
+      await db.admin.query(
+        `SELECT support_count,false_positive_count FROM rating.classification_aggregate
+     WHERE route=$1 AND subject_id=$2 AND association_id=$3`,
+        [home, subject, association],
+      )
+    ).rows,
+  ).toEqual([{ support_count: 0, false_positive_count: 0 }]);
   expect((await rank()).rows).toEqual([]);
   const late = {
     voterId: voter.accountId,
@@ -275,6 +424,13 @@ test('rating erasure status is done only after every vote, population vote and v
 
   expect(pages.filter((page) => (page.data as { votes: unknown[] }).votes.length === 0)).toHaveLength(3);
   await applyRatingSegmentPageEvent(db.pool, async (_client, id) => countingKey(id), pages[0]!);
+  await applyRatingSegmentPageEvent(
+    db.pool,
+    async () => {
+      throw new Error('Controller retired');
+    },
+    pages[0]!,
+  );
   expect(await status()).toEqual({ done: true, hadVotes: true });
   expect(new Set(statements).size).toBe(1);
   expect(statements[0]).toBe(1);
@@ -313,6 +469,7 @@ test('a tombstoned account without votes still needs its persisted terminal purg
   const terminal = await processRatingSegmentPage(db.pool, { ...job!, after: null });
   expect(terminal.done).toBe(true);
   expect(terminal.eventData.votes).toEqual([]);
+  await finishTargets(voter.accountId);
   expect(await readRatingErasureDone({ pool: db.pool }, voter.accountId)).toEqual({ done: true, hadVotes: false });
   await effect.run(event);
   await processRatingSegmentPage(db.pool, { ...job!, after: null });
@@ -338,5 +495,6 @@ test('absence and an obsolete terminal witness cannot complete a different persi
     `INSERT INTO rating.erasure_page(route,voter_id,page_id,terminal,had_votes) VALUES($1,$2,$3,true,false)`,
     [route, voterId, transitionId],
   );
-  expect(await readRatingErasureDone({ pool: db.pool }, voterId)).toEqual({ done: true, hadVotes: false });
+  // Matching local markers alone cannot certify an account's physical copies.
+  expect(await readRatingErasureDone({ pool: db.pool }, voterId)).toEqual({ done: false, hadVotes: false });
 });

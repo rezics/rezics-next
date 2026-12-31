@@ -274,23 +274,124 @@ export async function nativeStoreBlocker(
     );
     if (row.rows[0] && !verificationErasureReady(row.rows[0].state)) return 'verification-decision-consumer';
   }
-  if (store === 'rating_counter_controller') {
-    // A surviving account's current controller must first finish its real
-    // operator transition. Even ended history remains input to delayed Rating
-    // vote events/recounts at event T; a current controller change alone is not
-    // a projection-consumption witness.
-    const row = await tx.query<{ current_controller: boolean | null }>(
-      `SELECT a.account_id<>$4 AND a.controller_id=$4 AS current_controller
-       FROM access.rating_counter_controller h LEFT JOIN access.account a
-         ON a.route=h.route AND a.account_id=h.account_id
-       WHERE h.route=$1 AND h.account_id=$2 AND h.effective_at=$3::timestamptz FOR SHARE OF h`,
-      [...key, accountId],
-    );
-    if (!row.rowCount) return null;
-    if (row.rows[0]!.current_controller) return 'controller-transition-consumer';
+  if (store === 'rating_counter_controller') return ratingCounterBlocker(tx, key, accountId, role);
+  return null;
+}
+
+/** Platform owns the account trigger even when it has never hosted a
+ * Rating worker. The installation and receiver locks prevent a transfer or
+ * first enrollment racing the negative observation. Auth uses auth_dbos.
+ * The separate Kernel client can initialize an empty dbos schema. Check
+ * its actual root coverage and any unresolved Rating deliveries. */
+async function platformRatingReleased(tx: PoolClient, route: string, accountId: string) {
+  const result = await tx.query<{ epoch: number; at: string }>(
+    `SELECT root.epoch, e.at::text AS at FROM platform_control.installation i
+     JOIN core.partition root ON root.partition_no=0 AND root.write_state='active' AND root.moved_to IS NULL
+     JOIN access.main_erasure_receiving r ON r.partition_no=0
+     JOIN access.erasure e ON e.route=$1 AND e.account_id=$2 AND e.version=1
+     JOIN access.account a ON (a.route,a.account_id)=(e.route,e.account_id)
+     WHERE i.singleton AND a.authn_fenced AND a.state='deleted' AND a.operator_account_id IS NULL
+       AND NOT EXISTS (SELECT FROM dbos.workflow_status WHERE status<>'SUCCESS' AND (
+         left(name,7) IN ('rating.','rating_','rating-') OR name='rating' OR
+         (name='effect' AND (
+           workflow_uuid !~ '^fx:[0-9]+:[0-9]+:[0-9]+:[0-9]+:[a-z][a-z0-9_]*$' OR
+           left(split_part(workflow_uuid,':',6),7)='rating_' OR split_part(workflow_uuid,':',6)='rating'
+         ))
+       ))
+       AND NOT EXISTS (SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('rating')
+         AND c.relkind IN ('r','p','m','f','v'))
+       AND NOT EXISTS (SELECT FROM core.history_event_consumer
+         WHERE state IN ('open','transferred') AND (consumer='rating' OR left(consumer,7)='rating_'))
+       AND NOT EXISTS (SELECT FROM core.history_work
+         WHERE state<>'retired' AND (owner IS NULL OR owner='rating' OR left(owner,7) IN ('rating.','rating_','rating-')))
+       AND CASE WHEN r.singleton THEN EXISTS (
+         SELECT FROM access.main_erasure_evidence d
+         JOIN access.auth_erasure_obligation o USING(route,account_id,version,at,receipt_id,minimum_authn_epoch)
+         WHERE (d.route,d.account_id,d.version,d.at)=(e.route,e.account_id,e.version,e.at)
+           AND NOT d.late_items AND d.outcomes ? 'community'
+         FOR SHARE OF d,o
+       ) ELSE i.transferred_at IS NULL AND NOT EXISTS (
+         SELECT FROM access.main_erasure_evidence d WHERE d.route=e.route AND d.account_id=e.account_id
+       ) END
+     FOR SHARE OF i,r,e,a,root`,
+    [route, accountId],
+  );
+  const root = result.rows[0];
+  if (!root) return false;
+  const { lockHistorySdkCoverage } = await import('../work/adapters/history-coverage.ts');
+  const evidence = await lockHistorySdkCoverage(
+    tx,
+    {
+      accountRoute: Number(route),
+      accountId,
+      version: 1,
+      at: root.at,
+    },
+    0,
+    root.epoch,
+  );
+  return evidence.state === 'covered' && Buffer.byteLength(evidence.cut) > 0 && Buffer.byteLength(evidence.cut) <= 256;
+}
+
+async function ratingCounterBlocker(
+  tx: PoolClient,
+  key: readonly string[],
+  accountId: string,
+  role?: string,
+): Promise<NativeStoreBlocker | null> {
+  const selected = await tx.query<{ subject: string; controller: string }>(
+    `SELECT account_id AS subject, controller_id AS controller
+       FROM access.rating_counter_controller
+      WHERE route=$1 AND account_id=$2 AND effective_at=$3::timestamptz FOR UPDATE`,
+    [...key],
+  );
+  const row = selected.rows[0];
+  if (!row || (role === 'controller_id' && row.controller !== accountId)) return null;
+  if (row.subject !== accountId && row.controller !== accountId) return 'rating-controller-projection-custody';
+  // The Rating controller is the operator at T. access.account.controller_id
+  // is separate private attribution and cannot prove an operator transition.
+  const account = await tx.query<{
+    deleted: boolean;
+    detached: boolean;
+    transferred: boolean;
+    platform: boolean;
+    installed: boolean;
+  }>(
+    `SELECT a.state='deleted' AND a.authn_fenced AS deleted,
+            a.operator_account_id IS NULL AS detached,
+            COALESCE(a.operator_account_id,a.account_id)<>$4 AND (
+              SELECT h.controller_id=COALESCE(a.operator_account_id,a.account_id)
+              FROM access.rating_counter_controller h
+              WHERE h.route=a.route AND h.account_id=a.account_id AND h.effective_at>$3::timestamptz
+              ORDER BY h.effective_at DESC LIMIT 1
+            ) IS TRUE AS transferred,
+            to_regclass('platform_control.installation') IS NOT NULL AS platform,
+            CASE WHEN to_regclass('platform_control.installation') IS NOT NULL THEN
+              to_regclass('dbos.workflow_status') IS NOT NULL
+              AND to_regclass('access.main_erasure_receiving') IS NOT NULL
+              AND to_regclass('access.main_erasure_evidence') IS NOT NULL
+            ELSE to_regclass('rating.erasure_page') IS NOT NULL END AS installed
+     FROM access.account a WHERE a.route=$1 AND a.account_id=$2 FOR SHARE OF a`,
+    [...key, accountId],
+  );
+  const subject = account.rows[0];
+  if (!subject) return 'rating-controller-projection-custody';
+  if (!subject.deleted) {
+    if (row.subject !== accountId && !subject.transferred) return 'controller-transition-consumer';
+    // A living subject still has delayed rekeys and votes at historical T.
+    // Transfer alone is not a consumption witness.
     return 'rating-controller-projection-custody';
   }
-  return null;
+  if (!subject.detached) return 'controller-transition-consumer';
+  if (!subject.installed) return 'rating-controller-projection-custody';
+  // Only this subject's irreversible withdrawal supersedes every old event.
+  // This verification does not wait for the Access or Community ACK.
+  if (subject.platform)
+    return (await platformRatingReleased(tx, key[0]!, row.subject)) ? null : 'rating-controller-projection-custody';
+  const { verifyRatingErasureDone } = await import('../rating/erasure-status.ts');
+  return (await verifyRatingErasureDone(tx, row.subject, 'native-access')).done
+    ? null
+    : 'rating-controller-projection-custody';
 }
 
 /** Refusal markers survive without creator/bootstrap attribution. Resource ids
