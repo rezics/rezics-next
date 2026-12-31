@@ -167,18 +167,20 @@ export function createRealmSubjectCensus(pool: Pool, readMappings = nativeMappin
         revision: string | null;
         board: string;
         kind: 'discussion' | 'review';
+        video_comment: boolean;
         subjects: string[];
         public_opening: boolean | null;
       }>(
         route,
         deadline,
         `WITH next AS MATERIALIZED (
-          SELECT thread_id,created_at,published_at,first_post_id,board_id,kind,visibility,availability FROM content.thread
+          SELECT thread_id,created_at,published_at,first_post_id,board_id,kind,visibility,availability,video_comment
+          FROM content.thread
           WHERE route=$1 AND thread_id>$2::uuid AND thread_id<=$3::uuid ORDER BY thread_id LIMIT 1
         ) SELECT n.thread_id AS thread,n.first_post_id AS opening,p.head_revision_id AS revision,
           to_char(n.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
           to_char(n.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt",
-          n.board_id AS board,n.kind,COALESCE(r.subject_ids,'{}'::uuid[]) AS subjects,
+          n.board_id AS board,n.kind,n.video_comment,COALESCE(r.subject_ids,'{}'::uuid[]) AS subjects,
           n.kind='discussion' AND n.visibility='published' AND n.availability='available'
             AND p.visibility='published' AND p.availability='available' AND p.deleted_at IS NULL
             AND r.availability='available' AS public_opening
@@ -189,6 +191,10 @@ export function createRealmSubjectCensus(pool: Pool, readMappings = nativeMappin
       );
       if (!next) {
         await advance(route, state, deadline, null, state.after_id, 0, true);
+        return 'progress';
+      }
+      if (next.video_comment) {
+        await advance(route, state, deadline, null, next.thread, 0);
         return 'progress';
       }
       if (!next.opening || !next.revision) {

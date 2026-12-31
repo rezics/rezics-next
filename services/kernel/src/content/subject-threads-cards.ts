@@ -98,7 +98,7 @@ export type SubjectThreadCardEntry = ThreadView &
 
 function reactionFields(item: SelectedReadingCardReaction): CardReactions {
   return {
-    reactions: (item.counts ?? {}) as FeedReactionCounts,
+    ...(item.state === 'current' ? { reactions: (item.counts ?? {}) as FeedReactionCounts } : {}),
     ...(item.viewerSelection !== undefined ? { viewerReaction: item.viewerSelection as ViewerReactionKind | null } : {}),
   };
 }
@@ -291,6 +291,7 @@ export async function projectSubjectThreadCards(
   const references = selected.map((thread) => cardReference(thread, scope.subjectId));
   const { observeThreads } = scope;
   const cards = await createContentReadingCardBatch(dependencies, references, context.actor, context.deadline, {
+    openingPostReactionsOnly: selected.every((thread) => thread.comment),
     observeThreads: async (ids, current) => {
       const rows = await observeThreads(ids, current);
       return new Map(ids.map((id, index) => [id, rows[index]!]));
@@ -343,7 +344,7 @@ export async function projectSubjectThreadCards(
   const answers = await readAnswers(
     dependencies,
     ready.flatMap(({ thread, selected }) =>
-      selected.state === 'current' && thread.kind === 'discussion' ? [thread] : [],
+      selected.state === 'current' && thread.kind === 'discussion' && !thread.comment ? [thread] : [],
     ),
     context,
   );
@@ -355,15 +356,14 @@ export async function projectSubjectThreadCards(
   let hasCurrentReaction = false;
   for (const item of ready) {
     const activitySelection = activityById.get(item.thread.id);
-    const reactions = cardResult.reactions.items.find(
-      (reaction) => reaction.type === 'content.thread' && reaction.id === item.thread.id,
+    const reactions = cardResult.reactions.items.find((reaction) =>
+      item.thread.comment
+        ? reaction.type === 'content.post' && reaction.id === item.post.id
+        : reaction.type === 'content.thread' && reaction.id === item.thread.id,
     );
-    const openingReactions = item.thread.comment
-      ? cardResult.reactions.items.find((reaction) => reaction.type === 'content.post' && reaction.id === item.post.id)
-      : undefined;
     const reactionCurrent =
       item.selected.state === 'current' &&
-      cardResult.currentness.reactions === 'current' &&
+      (item.thread.comment || cardResult.currentness.reactions === 'current') &&
       reactions?.state === 'current';
     if (reactionCurrent) hasCurrentReaction = true;
     const threadAuthorId = item.thread.authorId;
@@ -441,9 +441,9 @@ export async function projectSubjectThreadCards(
     };
     entries.push({
       ...item.thread,
-      ...(reactionCurrent ? reactionFields(reactions) : {}),
-      ...(reactionCurrent && openingReactions?.state === 'current' && item.post.availability === 'available'
-        ? { firstPost: { ...item.post, ...reactionFields(openingReactions) } }
+      ...(!item.thread.comment && reactionCurrent ? reactionFields(reactions) : {}),
+      ...(item.thread.comment && item.selected.state === 'current' && reactions && item.post.availability === 'available'
+        ? { firstPost: { ...item.post, ...reactionFields(reactions) } }
         : {}),
       ...(item.selected.state === 'current' && item.context.reviewContext
         ? { reviewContext: item.context.reviewContext }

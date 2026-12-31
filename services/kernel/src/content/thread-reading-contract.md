@@ -46,7 +46,7 @@ authoritative for admission. Author review citation retains the existing disclos
 For the direct author of a published discussion, `openingReferences` identifies the observed
 opening revision and its immutable `primarySubjectId`. A null primary leaves every original
 link optional. An absent observation gives no permission to edit links. A hosted catalogue,
-review, delegated reader or different account receives no such observation. The [opening
+review, video comment, delegated reader or different account receives no such observation. The [opening
 read](reading-opening.sql) shares the poll statement and Thread snapshot between the two
 disclosure rounds. It checks at most one Thread, opening and hosted catalogue for the author,
 in addition to the poll point. It reads no Subject metadata. Both rounds must agree on the
@@ -137,7 +137,10 @@ full reading page for each card. Conversation activity keeps contribution covera
 Missing or concealed initial/final sources return only the selected key with `state: "withheld"`; erased native
 placeholders return `state: "erased"` without body, author, reaction or post controls. A readable source or place
 that changes during hydration fails with `dependency_unavailable` so the caller can retry its same selection. Missing
-reaction-total coverage makes the reaction component unavailable and carries no counts or viewer selection. Missing
+reaction-total coverage makes the ordinary card reaction component unavailable and carries no counts or viewer selection.
+[Video comment cards](discussions-contract.md#video-comments) select only opening Post reactions.
+They retain the signed-in viewer's confirmed choice on each current Post and expose totals only for Posts
+with native coverage. An uncovered Post has no totals and marks its reaction component unavailable. Missing
 action, Accounts or watch dependencies keep their component unavailable; no role or ownership inference fills it in.
 The final thread, post, place and watch reads retain independent native observations and anchors, not a cross-home
 snapshot. Existing write commands reauthorize every action.

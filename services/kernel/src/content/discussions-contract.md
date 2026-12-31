@@ -3,6 +3,28 @@
 Start with [Subject threads](subject-threads.ts). A discussion can cite many Subjects, but it has one
 publication place. Verify both the Subject reference and the place when returning a card.
 
+## Video comments
+
+Read `GET /v1/subjects/{id}/threads?place={placeId}&kind=discussion&comments=1` for one
+`rezics:VideoWork` in Global or an accessible Realm. The first read can be empty. It creates
+no content. Use `entry.actions.createThread` for publication advice and the current place
+policy for classification. The command checks both the Subject and the destination again.
+
+Send `POST /v1/threads` with `comment: true`, `title: null`, `visibility: "published"`,
+`subjectId`, `placeId`, `body` and `licence`. An opening can include media and any required
+Realm classification. Each author creates one independent opening Post and owns only that
+Thread. Edits can revise the Post body while preserving the untitled opening, its single
+video reference and place. Read the [Thread page](thread-reading-contract.md) to expand
+replies. Send replies to `POST /v1/threads/{id}/posts` with the selected Post as parent.
+
+The [Subject index](subject-thread-index.ts) keeps these roots in a separate range from
+ordinary discussions and reviews. Topic lists and new-topic alerts exclude comments.
+Sort with `newest` (the default) or `oldest`. The position uses first publication and
+Thread ID, so replies and edits leave the order unchanged. Pass `next` back as `cursor`
+with the same viewer, scope and sort. A concealed root can shorten the page. Render
+erased Posts as placeholders and use the current reading page for surviving replies.
+See the [mounted publication cases](../../test/content/subject-community-feed.test.ts).
+
 ## Realm Subject discussion
 
 A discussion has one publication place and up to 128 Subjects. The place is Global or a Realm. The Subject identifies
