@@ -163,6 +163,13 @@ selection scan or upload/claim API.
 
 ## Editor endpoints and delivery inventory
 
+The [personal agent guide](../../../apps/web/public/agents/skills/rezics-collections/SKILL.md)
+covers the same commands through MCP and CLI. The [Collection tools](../../../packages/client/src/agent/collections.ts)
+use the installed client and keep owner discovery, saved rules and occurrence history on an explicitly selected
+account. An occurrence edit retains the reviewed parent revision and exact anchor through a retry. A list
+read before the edit checks the current audience without replacing that revision. Ordinary placements
+supply the native audience guard directly. Review the original deletion receipt before restoring a list or placement.
+
 Follow the [Collection routes](../../../services/kernel/src/library/collection-routes.ts) for closed
 request schemas and the [generated client](../../../packages/client/src/kernel/http/kernel.d.ts) for
 response types. The table uses paths relative to `/v1/collections`, with `{id}` for the parent
