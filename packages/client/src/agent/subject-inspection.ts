@@ -16,6 +16,8 @@ type Inspection = Static<TObject<typeof inspectionFields>> & {
   context?: string;
   propertyId?: string;
   relation?: string;
+  typeId?: string;
+  filter?: string;
 };
 type Selection = Pick<Inspection, 'subjectId' | 'language' | 'revision' | 'context'>;
 
@@ -53,6 +55,7 @@ export async function observeSubject(
   async function read() {
     const response = await endpoint.get({
       query: { language, ...(context && { context }), includeViewerActions: false, includeDocuments: false },
+      fetch: { cache: 'no-store', redirect: 'manual' },
     });
     const data = result(response);
     const { subject, summary } = data;
@@ -97,7 +100,9 @@ function preview(groups: SubjectRead['subject']['statements'], properties: reado
       skip -= group.length;
       continue;
     }
-    statements.push(...group.slice(skip, skip + relationLimit + 1 - statements.length));
+    const rows = group.slice(skip, skip + relationLimit + 1 - statements.length);
+    if (rows.some((row) => row.property.id !== property)) throw new AgentError('Unexpected Subject property.');
+    statements.push(...rows);
     if (statements.length > relationLimit) break;
     skip = 0;
   }
@@ -109,6 +114,7 @@ function preview(groups: SubjectRead['subject']['statements'], properties: reado
 
 export async function inspectSubject(client: KernelClient, input: Inspection, properties?: readonly string[]) {
   const { language = 'en', revision, context, cursor, offset, propertyId, relation } = input;
+  if ((input.typeId || input.filter) && !relation) throw new AgentError('Use typeId and filter with a relation.');
   if ((relation && (propertyId || offset !== undefined)) || (cursor && !relation))
     throw new AgentError('Use relation and cursor separately from the preview propertyId and offset.');
   if ((cursor || offset) && revision === undefined) throw staleSubject();
@@ -117,7 +123,7 @@ export async function inspectSubject(client: KernelClient, input: Inspection, pr
   if (!relation) {
     const groups = subject.statements;
     const fields = propertyId ? [propertyId] : (properties ?? Object.keys(groups).sort());
-    return { subject, ...preview(groups, fields, offset ?? 0) };
+    return { subject, related: first.related, relations: undefined, ...preview(groups, fields, offset ?? 0) };
   }
 
   const response = await endpoint.relations.get({
@@ -125,6 +131,8 @@ export async function inspectSubject(client: KernelClient, input: Inspection, pr
       property: relation,
       language,
       limit: relationLimit,
+      ...(input.typeId && { type: input.typeId }),
+      ...(input.filter && { filter: input.filter }),
       ...(context && { context }),
       ...(cursor && { cursor }),
     },
@@ -134,12 +142,30 @@ export async function inspectSubject(client: KernelClient, input: Inspection, pr
     response.status !== 200 ||
     !('relations' in page) ||
     !validRelationPage(page.relations, page, cursor) ||
-    page.relations.some(({ statement }) => statement.property.id !== relation)
+    page.relations.some(({ statement, summary, target, related }) => {
+      if (statement.property.id !== relation) return true;
+      if (
+        input.filter &&
+        !statement.qualifiers.some(({ value }) => value.type === 'value' && value.content === input.filter)
+      )
+        return true;
+      if (input.typeId && summary?.type !== input.typeId && !summary?.types.includes(input.typeId)) return true;
+      if (!target) return !!summary;
+      if (statement.value.type !== 'value' || typeof statement.value.content !== 'string') return true;
+      const original = statement.value.content;
+      const redirected = related?.[original]?.redirect;
+      return (
+        (summary && summary.id !== target && summary.id !== redirected) ||
+        (target !== original && target !== redirected)
+      );
+    })
   )
     throw new AgentError('Unexpected Subject relation page.');
   const current = await recheck();
   return {
     subject: current.subject,
+    related: undefined,
+    relations: page.relations,
     statements: page.relations.map(({ statement }) => statement),
     page: { scope: 'relations' as const, relation, freshness: page.freshness, nextCursor: page.next },
   };

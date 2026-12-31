@@ -1,8 +1,46 @@
 import { Type as t } from 'typebox';
 import type { SubjectRead } from '../index.ts';
+import { closed, id } from './runtime.ts';
 
 export const curie = t.String({ pattern: '^[a-z][a-z0-9_]*:[A-Za-z0-9_.-]+$', maxLength: 256 });
-type Statement = SubjectRead['subject']['statements'][string][number];
+export type Statement = SubjectRead['subject']['statements'][string][number];
+
+export const detail = t.Optional(
+  t.Object(
+    {
+      statementId: id,
+      reference: t.Optional(t.Integer({ minimum: 0, maximum: 15 })),
+    },
+    closed,
+  ),
+);
+
+// Re-read only an already disclosed statement on this page. Keep each reference group intact.
+export function statementDetail(
+  rows: Statement[],
+  { statementId, reference = 0 }: { statementId: string; reference?: number },
+) {
+  const matches = rows.filter((row) => row.id === statementId);
+  const row = matches[0];
+  if (
+    matches.length !== 1 ||
+    !row ||
+    row.qualifiers.length > 16 ||
+    row.references.length > 16 ||
+    (reference && !row.references[reference])
+  )
+    return { state: 'unavailable' };
+  const group = row.references[reference];
+  if (group && group.parts.length > 16) return { state: 'unavailable' };
+  return {
+    state: 'observed',
+    statementId,
+    rezics: row.rezics,
+    qualifiers: row.qualifiers,
+    reference: group ? { index: reference, parts: group.parts } : null,
+    next: reference + 1 < row.references.length ? { statementId, reference: reference + 1 } : null,
+  };
+}
 
 export function statementPreview({ id, property, rank, rezics, value, qualifiers, references }: Statement) {
   return {

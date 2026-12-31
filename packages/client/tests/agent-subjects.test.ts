@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { valueSchema } from '@rezics/definitions/contract';
 import { rezicsAgent } from '../src/agent/index.ts';
 
 const identity = { typeId: 'rezics:AIModelRelease', language: 'en', label: 'Drift 2 February' };
@@ -21,12 +22,13 @@ const descriptor = {
     [propertyId]: { datatype: 'wikibase-item', labels: { en: 'Release of' }, targets: ['rezics:AIModel'] },
   },
 };
-function tools(access: 'read' | 'draft' | 'publish', replies: Response[], anonymous = false) {
+function tools(access: 'read' | 'draft' | 'publish', replies: Response[], anonymous = false, allowDiscard = false) {
   const sent: Request[] = [];
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
     ...(anonymous ? {} : { accountId: crypto.randomUUID(), token: 'test-only' }),
     access,
+    allowDiscard,
     fetch: (async (input, init) => {
       sent.push(new Request(input, init));
       const next = replies.shift();
@@ -387,4 +389,344 @@ test('managed Subject reads require an opted-in Library account and preserve rep
   expect(requests[0]?.pathname).toBe(`/v1/subjects/${id}/members`);
   expect(requests[0]?.searchParams.get('subjectOwner')).toBe('library');
   expect(page).toMatchObject({ collection, members, nextCursor: 'continue' });
+});
+
+test('different Contexts separate unknown, absent and omitted evidence and scope each detail read to disclosed rows', async () => {
+  const club = Bun.randomUUIDv7();
+  const unknown = {
+    ...credit,
+    value: { type: 'somevalue' },
+    references: Array.from({ length: 5 }, (_, i) => reference('https://publisher.test/' + i)),
+  };
+  const concealed = {
+    ...otherCredit,
+    qualifiers: [
+      {
+        property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+        value: { type: 'value', content: { amount: '+1', unit: '1' } },
+      },
+    ],
+  };
+  const left = Response.json(current([unknown, { ...credit, id: Bun.randomUUIDv7(), value: { type: 'novalue' } }]));
+  const right = Response.json(current([concealed], { context: club, resolution: { [property]: 'suppressed' } }));
+  const { agent } = tools('read', [
+    left,
+    right,
+    Response.json(current([unknown])),
+    Response.json(current([concealed])),
+  ]);
+  const input = { subjectId: edition, propertyId: property, revision: 12 };
+  const result = await agent.call('subject_compare', {
+    left: { subjectId: edition },
+    right: { subjectId: edition, context: club },
+    propertyId: property,
+  });
+  expect(result).toMatchObject({
+    sameSubject: true,
+    sameContext: false,
+    sharedStatements: [],
+    left: {
+      statements: [
+        { meaning: 'unknown', referenceCount: 5, attribution: { citations: 'unverified' } },
+        { meaning: 'no_value' },
+      ],
+    },
+    right: { propertyResolution: 'suppressed', state: 'omitted', statements: [] },
+  });
+  expect(JSON.stringify(result)).not.toContain('publisher.test/other');
+  expect(
+    await agent.call('subject_inspect', { ...input, detail: { statementId: candidate, reference: 4 } }),
+  ).toMatchObject({
+    detail: { reference: { index: 4, ...reference('https://publisher.test/4') }, next: null },
+  });
+  const hidden = await agent.call('subject_inspect', { ...input, detail: { statementId: concealed.id } });
+  expect(hidden).toMatchObject({ statements: [], detail: { state: 'unavailable' } });
+  expect(JSON.stringify(hidden)).not.toContain('publisher.test/other');
+});
+
+test('a prepared hosted chapter query keeps both occurrences of one Chapter and both volume membership IDs', async () => {
+  const unique = () => Bun.randomUUIDv7();
+  const scope = { kind: 'hosted', catalogueId: unique(), revisionId: unique(), sourceRevisionId: unique() };
+  const label = { value: 'Night Train', language: 'en' };
+  const chapter = { id: unique(), label };
+  const items = [unique(), unique()].map((holder) => ({
+    placement: { holder, statement: unique() },
+    volume: { id: holder, statement: unique(), label },
+    chapter,
+    matched: { characters: [], tags: [] },
+  }));
+  const cursor = 'sealed/+?=';
+  const { agent, sent } = tools('read', [
+    Response.json({ preparing: true, next: cursor }, { status: 202 }),
+    Response.json({ items, labels: [], basis: 'recordedFacts', next: null }),
+  ]);
+  const query = { scope, context, languages: ['en'], spoilerThreshold: 0, text: 'Night Train' };
+  const started = (await agent.call('subject_chapters', { subjectId: edition, query })) as { next: object };
+  expect(await agent.call('subject_chapters', started.next)).toMatchObject({ items, next: null });
+  expect(await sent[1]!.json()).toEqual({ ...query, cursor });
+});
+
+const creditType = {
+  typeId: 'bf:Instance',
+  releaseDigest: 'latest',
+  definition: { properties: [property] },
+  properties: {
+    [property]: {
+      datatype: 'wikibase-item',
+      labels: { en: 'Translator' },
+      relation: { group: 'credit' },
+      targets: ['schema:Person'],
+      multivalued: true,
+      qualifiers: ['rezics:spoilerLevel'],
+      value: valueSchema('wikibase-item'),
+    },
+    'rezics:spoilerLevel': { datatype: 'quantity', qualifiers: [], value: valueSchema('quantity', { units: ['1'] }) },
+  },
+};
+type Action = { tool: string; input: Record<string, unknown> };
+const grant = (id: string, action: { action: string; operations: string[] }, subjectId?: string) =>
+  Response.json({
+    resources: [
+      ...(subjectId
+        ? [
+            {
+              id: subjectId,
+              type: 'semantic.subject',
+              viewerActions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+            },
+          ]
+        : []),
+      { id, type: 'semantic.context', viewerActions: [action] },
+    ],
+  });
+const authorize = (action: Action) => ({ ...action.input, permissionConfirmed: true, key: Bun.randomUUIDv7() });
+
+test('proposal review resolves targets in a batch and binds each qualified submission to the account and citations', async () => {
+  const available = Bun.randomUUIDv7();
+  const absent = Bun.randomUUIDv7();
+  const sourceUrl = 'https://publisher.test/42';
+  const extra = 'https://publisher.test/43';
+  const { agent, sent } = tools('publish', [
+    Response.json(current([])),
+    Response.json(creditType),
+    Response.json({
+      previews: [{ original: available, summary: { id: available, type: 'schema:Person', types: [], label: null } }],
+    }),
+    grant(context, { action: 'statement:propose', operations: ['subject.propose'] }, edition),
+    Response.json(current([])),
+    Response.json({ candidate, revision: 13 }, { status: 201 }),
+  ]);
+  const level = { amount: '+0', unit: '1' };
+  const row = {
+    propertyId: property,
+    value: available,
+    sourceUrl,
+    additionalSources: [extra],
+    qualifiers: [{ propertyId: 'rezics:spoilerLevel', value: level }],
+  };
+  const review = (await agent.call('subject_proposal_review', {
+    subjectId: edition,
+    suggestions: [row, { ...row, value: absent }, { ...row, propertyId: 'schema:developer' }],
+  })) as { items: { action: Action }[] };
+  expect(review.items).toMatchObject([
+    { state: 'review', competition: { input: { slot: { target: available } } } },
+    { state: 'check_targets', action: null },
+    { state: 'unsupported' },
+  ]);
+  expect(new URL(sent[2]!.url).searchParams.get('ids')).toBe(available + ',' + absent);
+  const input = authorize(review.items[0]!.action);
+  await expect(agent.call('subject_propose', { ...input, additionalSources: [sourceUrl + '/change'] })).rejects.toThrow(
+    'review',
+  );
+  const other = tools('publish', []);
+  await expect(other.agent.call('subject_propose', input)).rejects.toThrow('review');
+  expect(other.sent).toHaveLength(0);
+  expect(await agent.call('subject_propose', input)).toEqual({
+    subjectId: edition,
+    candidate,
+    revision: 13,
+    state: 'proposed',
+  });
+  expect(await sent[5]!.json()).toMatchObject({
+    statement: {
+      qualifiers: [{ property: { id: 'rezics:spoilerLevel' }, value: { type: 'value', content: level } }],
+      references: [sourceUrl, extra].map((content) => ({ parts: [{ value: { content } }] })),
+    },
+  });
+});
+
+test('a sparse candidate review separates decision authority, slot authority and their independent heads', async () => {
+  const club = Bun.randomUUIDv7();
+  const scope = { subjectId: edition, context: club, propertyId: property, slot: { target: translator } };
+  const cursor = 'more/+?=';
+  const row = {
+    id: candidate,
+    statement: credit,
+    revision: 7,
+    release: 'original',
+    decision: null,
+    head: null,
+    rank: null,
+    retracted: null,
+  };
+  const accepted = { ...row, decision: 'accepted', head: 1 };
+  const decide = { action: 'context:accept', operations: ['subject.accept_candidate', 'subject.adopt'] };
+  const select = { action: 'context:adopt', operations: ['subject.adopt', 'subject.reject_candidate'] };
+  const page = (candidates: unknown[], next: string | null, authority: typeof decide) => {
+    const holder = () => Response.json(current([], { context: club, revision: authority === select ? 13 : 12 }));
+    return [
+      holder(),
+      Response.json(creditType),
+      Response.json({ candidates, next, adoption: { mode: 'inherit', head: 4 } }),
+      Response.json({ context: { id: club, kind: 'community', labels: { en: 'Club' }, defaults: {} } }),
+      grant(club, authority, edition),
+      holder(),
+    ];
+  };
+  const selection = [{ candidate, rank: 'normal' }];
+  const { agent, sent } = tools('publish', [
+    ...page([{ id: otherCredit.id, deleted: true }], cursor, decide),
+    ...page([row], null, decide),
+    Response.json({ acceptance: { context: club, candidate, head: 1, decision: 'accept' }, revision: 13 }),
+    ...page([accepted], cursor, select),
+    ...page([], null, select),
+    Response.json({ adoption: { context: club, head: 5, property, mode: 'replace', selection }, revision: 14 }),
+  ]);
+  const first = (await agent.call('subject_candidates', scope)) as { next: object };
+  expect(first).toMatchObject({ items: [], omitted: 1, next: { cursor } });
+  expect(JSON.stringify(first)).not.toContain(otherCredit.id);
+  const review = (await agent.call('subject_candidates', first.next)) as { items: { actions: Action[] }[] };
+  expect(review).toMatchObject({ mayAdopt: false, policy: { adoptionHead: 4 }, items: [{ decisionHead: null }] });
+  const actions = review.items[0]!.actions;
+  expect(actions.map((entry) => entry.tool)).toEqual(['subject_accept']);
+  const permission = authorize(actions[0]!);
+  await expect(agent.call('subject_accept', { ...permission, context })).rejects.toThrow('review');
+  expect(await agent.call('subject_accept', permission)).toMatchObject({ decision: 'accept', head: 1, revision: 13 });
+  expect(await sent[12]!.json()).toEqual({ context: club, expected_head: null });
+  expect(Object.fromEntries(new URL(sent[8]!.url).searchParams)).toMatchObject({
+    target: translator,
+    property,
+    context: club,
+    cursor,
+  });
+  const after = (await agent.call('subject_candidates', scope)) as { items: { forSelection: object }[]; next: object };
+  expect(after).toMatchObject({ mayAdopt: true, items: [{ actions: [], decisionHead: 1, selected: false }] });
+  const chosen = { ...after.items[0]!.forSelection, rank: 'normal' };
+  const last = (await agent.call('subject_candidates', {
+    ...after.next,
+    reviewAdoption: { mode: 'replace', expectedHead: 4, selection: [chosen] },
+  })) as { adoption: Action };
+  const input = authorize(last.adoption);
+  await expect(agent.call('subject_adopt', { ...input, selection: [] })).rejects.toThrow('review');
+  await expect(agent.call('subject_adopt', { ...input, slot: { target: modelId } })).rejects.toThrow('review');
+  expect(await agent.call('subject_adopt', input)).toMatchObject({ revision: 14, head: 5 });
+  expect(await sent.at(-1)!.json()).toEqual({
+    context: club,
+    property,
+    target: translator,
+    selection,
+    mode: 'replace',
+    expected_head: 4,
+  });
+});
+
+test('withdrawal needs publish and discard plus the original author action, then only a read after lost readback', async () => {
+  const scope = { subjectId: edition, propertyId: property, candidate };
+  const state = {
+    subject: edition,
+    property,
+    candidate,
+    viewer: 'account',
+    state: 'available',
+    selected: true,
+    actions: { state: 'available', operations: ['delete'] },
+  };
+  for (const [level, allowDiscard] of [
+    ['draft', true],
+    ['publish', false],
+  ] as const) {
+    const restricted = tools(level, [Response.json(state)], false, allowDiscard);
+    expect(await restricted.agent.call('subject_proposal_lifecycle', scope)).toMatchObject({ action: null });
+    await expect(restricted.agent.call('subject_withdraw', {})).rejects.toThrow('disabled');
+  }
+  const { agent, sent } = tools(
+    'publish',
+    [
+      Response.json({ ...state, actions: { state: 'unavailable' } }),
+      Response.json(state),
+      Response.json({ subject: edition, candidate, deleted: true }),
+      Response.json({}, { status: 404 }),
+      Response.json({ proposals: [], next: 'more/+?=' }),
+      Response.json({
+        proposals: [
+          {
+            subject: edition,
+            candidate,
+            property,
+            subjectLabel: null,
+            deletedAt: '2026-01-01T00:00:00Z',
+            purgeAfter: '2026-02-01T00:00:00Z',
+          },
+        ],
+        next: null,
+      }),
+      Response.json({
+        ...state,
+        state: 'deleted',
+        selected: false,
+        actions: { state: 'available', operations: ['restore'] },
+      }),
+      Response.json({ subject: edition, candidate, deleted: false }),
+      Response.json({ ...state, selected: false }),
+    ],
+    false,
+    true,
+  );
+  expect(await agent.call('subject_proposal_lifecycle', scope)).toMatchObject({
+    authority: 'unavailable',
+    action: null,
+  });
+  const current = (await agent.call('subject_proposal_lifecycle', scope)) as { action: Action };
+  const input = authorize(current.action);
+  await expect(agent.call('subject_withdraw', { ...input, candidate: otherCredit.id })).rejects.toThrow('review');
+  const withdrawn = (await agent.call(current.action.tool, input)) as { retryRead: Action };
+  expect(withdrawn).toMatchObject({ effect: 'applied', deleted: true, current: null, retryRead: { input: scope } });
+  const empty = (await agent.call('subject_withdrawn', {})) as { next: object };
+  const recovered = (await agent.call('subject_withdrawn', empty.next)) as { items: { inspect: Action }[] };
+  expect(new URL(sent[5]!.url).searchParams.get('cursor')).toBe('more/+?=');
+  const location = recovered.items[0]!.inspect;
+  expect(location).toEqual(withdrawn.retryRead);
+  const readback = (await agent.call(location.tool, location.input)) as { action: Action };
+  expect(readback.action.tool).toBe('subject_restore');
+  expect(await agent.call(readback.action.tool, authorize(readback.action))).toMatchObject({
+    effect: 'applied',
+    deleted: false,
+    current: { globalSelected: false },
+  });
+  expect(sent.map(({ method }) => method)).toEqual(['GET', 'GET', 'DELETE', 'GET', 'GET', 'GET', 'GET', 'POST', 'GET']);
+  expect(sent[2]!.headers.get('idempotency-key')).toBe(JSON.stringify(input.key));
+});
+
+test('a direct translation preserves omitted languages and cannot use a candidate grant or a changed revision', async () => {
+  const edits = [{ language: 'ja', label: '夜行列車', aliases: null }];
+  const holder = () =>
+    Response.json(current([], { descriptions: {}, aliases: { ja: ['夜の列車'] } }), { headers: { etag: '"12"' } });
+  const { agent, sent } = tools('publish', [
+    holder(),
+    grant(context, { action: 'statement:propose', operations: ['subject.propose'] }),
+    holder(),
+    grant(context, { action: 'statement:propose', operations: ['subject.terms'] }),
+    Response.json({ subject: edition, revision: 13 }),
+  ]);
+  const read = () => agent.call('subject_terms_review', { subjectId: edition, edits });
+  expect(await read()).toMatchObject({
+    before: [{ language: 'ja', label: null, aliases: ['夜の列車'] }],
+    action: null,
+  });
+  const ready = (await read()) as { action: Action };
+  const input = authorize(ready.action);
+  await expect(agent.call('subject_terms', { ...input, expectedRevision: 11 })).rejects.toThrow('review');
+  expect(await agent.call('subject_terms', input)).toMatchObject({ changed: true, revision: 13 });
+  expect(sent[4]!.headers.get('if-match')).toBe('"12"');
+  expect(await sent[4]!.json()).toEqual({ labels: { ja: '夜行列車' }, aliases: { ja: null } });
 });

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { rezicsAgent } from '@rezics/client/agent';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { RELEASE_FORMAT, releaseDigest, type Release } from '@rezics/definitions/contract';
 
 const subjectId = Bun.randomUUIDv7();
 const release = 'sha256:' + 'a'.repeat(64);
@@ -228,4 +229,138 @@ test('About continues inside the selected code block, excludes spoilers and chec
   expect(await agent.call('subject_about', first.next)).toMatchObject({ state: 'unavailable', next: null });
   const exact = requests.filter((url) => url.pathname.startsWith('/v1/posts/'));
   expect(exact.map((url) => url.pathname)).toEqual(Array(4).fill('/v1' + source));
+});
+
+test('a sparse graph hands off only its truncated branch with the original language, holder and revision', async () => {
+  const anchor = { subject };
+  const property = 'schema:translator';
+  const cursor = 'in/+?=';
+  const { agent, requests } = host(
+    anchor,
+    {
+      nodes: [{ id: subjectId, type: subject.type, summary: { id: subjectId, type: subject.type, label: null } }],
+      edges: [],
+      truncated: [{ node: subjectId, direction: 'in', property, cursor }],
+    },
+    anchor,
+    anchor,
+    { links: [], next: null, freshness: { caught_up: false } },
+    anchor,
+  );
+  const graph = (await agent.call('subject_graph', {
+    subjectId,
+    properties: [property],
+    direction: 'both',
+    language: 'ja',
+  })) as { branches: { tool: string; input: object }[] };
+  expect(graph.branches).toEqual([
+    {
+      tool: 'subject_links',
+      input: { subjectId, language: 'ja', context: PAGE_GLOBAL_CONTEXT, revision, propertyId: property, cursor },
+    },
+  ]);
+  const branch = graph.branches[0]!;
+  expect(await agent.call(branch.tool, branch.input)).toMatchObject({
+    links: [],
+    next: null,
+    freshness: { caught_up: false },
+  });
+  expect(Object.fromEntries(requests[4]!.searchParams)).toMatchObject({
+    property,
+    cursor,
+    language: 'ja',
+    context: PAGE_GLOBAL_CONTEXT,
+  });
+});
+
+test('an inverse name is usable only at the exact release that defines it and only on the reading end', async () => {
+  const property = 'schema:exampleOfWork';
+  const inverse = 'schema:workExample';
+  const holder = { iri: '', labels: {}, mappings: [], bases: [], facets: [] };
+  const definitions: Release = {
+    format: RELEASE_FORMAT,
+    catalogue: { id: 'example', version: '1' },
+    generator: { name: 'example', version: '1' },
+    prefixes: {},
+    types: {
+      'bf:Instance': { ...holder, properties: [property] },
+      'schema:Book': { ...holder, properties: [] },
+    },
+    properties: {
+      [property]: {
+        iri: '',
+        labels: { en: 'Work' },
+        mappings: [],
+        targets: ['schema:Book'],
+        qualifiers: [],
+        datatype: 'wikibase-item',
+        value: {},
+        multivalued: false,
+        relation: { group: 'derivation', inverse, inverseLabels: { en: 'Editions' } },
+      },
+    },
+  };
+  const digest = releaseDigest(definitions);
+  const matching = { release: definitions, digest };
+  const { agent } = host(matching, matching, {
+    digest,
+    release: { ...definitions, prefixes: { changed: 'urn:example:' } },
+  });
+  const query = { release: digest, typeId: 'schema:Book', propertyId: inverse, direction: 'inverse' };
+  expect(await agent.call('subject_relation_meaning', query)).toMatchObject({
+    state: 'admitted',
+    property,
+    inverse,
+    sourceTypes: ['bf:Instance'],
+    reader: { tool: 'subject_links', propertyId: property },
+  });
+  expect(await agent.call('subject_relation_meaning', { ...query, typeId: 'bf:Instance' })).toMatchObject({
+    state: 'unsupported',
+  });
+  expect(await agent.call('subject_relation_meaning', query)).toMatchObject({
+    state: 'unavailable',
+    reason: 'stale-release',
+  });
+});
+
+test('an incomplete ISBN match or a second possible Work cannot identify an Edition family', async () => {
+  const work = Bun.randomUUIDv7();
+  const property = 'schema:exampleOfWork';
+  const entry = {
+    id: Bun.randomUUIDv7(),
+    property: { id: property, data_type: 'wikibase-item' },
+    rank: 'normal',
+    value: { type: 'value', content: work },
+    qualifiers: [],
+  };
+  const { agent, requests } = host(
+    { complete: false, editions: [{ id: subjectId, label: 'Winter' }] },
+    {
+      subject: {
+        ...subject,
+        type: 'bf:Instance',
+        labels: { en: 'Winter' },
+        resolution: {},
+        relationCounts: {},
+        statements: { [property]: [entry] },
+      },
+    },
+    {
+      freshness: { caught_up: true },
+      next: 'another-work',
+      relations: [{ target: work, statement: entry, summary: { id: work, type: 'schema:Book' } }],
+    },
+  );
+  const lookup = (await agent.call('subject_isbn', { isbn: '9780000000002' })) as {
+    items: { inspect: { tool: string; input: object } }[];
+  };
+  expect(lookup).toMatchObject({ state: 'incomplete' });
+  const { tool, input } = lookup.items[0]!.inspect;
+  expect(await agent.call(tool, input)).toMatchObject({
+    selected: { subjectId, workState: 'unresolved', workId: null },
+    items: [],
+    next: null,
+  });
+  expect(requests).toHaveLength(3);
+  expect(requests[2]!.searchParams.has('type')).toBeFalse();
 });

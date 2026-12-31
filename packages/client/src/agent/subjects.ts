@@ -4,14 +4,19 @@ import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezi
 import { relationHasTargetSlot } from '@rezics/definitions/contract';
 import { checkSubjectStructure } from '@rezics/definitions/validate';
 import { BOOK_CHARACTER_BANDS, bookCharacterFilter, searchFactKind } from '@rezics/filter';
-import { curie, reviewDigest, statementPreview } from './subject-preview.ts';
+import { curie, detail, reviewDigest, statementDetail, statementPreview } from './subject-preview.ts';
 import { subjectReaderTools } from './subject-readers.ts';
+import { descriptor, evidence, propertyMeaning, subjectMeaningTools, subjectRole } from './subject-meaning.ts';
+import { subjectNavigationTools } from './subject-navigation.ts';
 import { subjectDistributionTools } from './subject-distribution.ts';
 import { createSubjectSearch, facetInput, facets, searchInput, type CollectionSearchMode } from './subject-search.ts';
-import type { KernelClient } from '../index.ts';
+import { subjectTermsTools } from './subject-terms.ts';
 import { subjectAboutRequest } from '../about-search.ts';
 import { readSubjectProposalStatus } from '../proposal-status.ts';
-import { revisionNumber } from '../subject-revisions.ts';
+import { subjectCandidateTools } from './subject-candidates.ts';
+import { subjectLifecycleTools } from './subject-lifecycle.ts';
+import { proposalValue, proposalReceipt, subjectProposalTools } from './subject-proposals.ts';
+import { confirmed, reviewSha256 } from './subject-review.ts';
 import { inspectSubject, inspectionFields } from './subject-inspection.ts';
 import { AgentError, closed, command, id, language, result, tool, type AgentContext } from './runtime.ts';
 
@@ -30,17 +35,6 @@ const discoveryFilter = t.Optional(
   ),
 );
 const identity = t.Object({ typeId: curie, language, label: term, description: t.Optional(term) }, closed);
-const proposalReceipt = t.Object(
-  {
-    subjectId: id,
-    candidate: id,
-    revision: revisionNumber,
-    state: t.Literal('proposed'),
-  },
-  closed,
-);
-const confirmed = { key: id, permissionConfirmed: t.Literal(true) };
-
 function item({ typeId, language, label, description }: Static<typeof identity>) {
   const body = {
     type: typeId,
@@ -52,20 +46,25 @@ function item({ typeId, language, label, description }: Static<typeof identity>)
   return body;
 }
 
-async function descriptor(client: KernelClient, typeId: string) {
-  const data = result(await client.definitionTypes({ typeId }).get({ query: {} }));
-  if (data.typeId !== typeId || !Array.isArray(data.definition.properties))
-    throw new AgentError('Current Type unavailable. Repeat subject_types.');
-  return data;
-}
-
-async function proposalStatus(client: KernelClient, receipt: Static<typeof proposalReceipt>) {
+async function proposalStatus(host: AgentContext, receipt: Static<typeof proposalReceipt>) {
+  const client = host.kernel();
   const status = await readSubjectProposalStatus(client, receipt);
   if (status.kind !== 'proposal-status') return { kind: 'unavailable' };
-  if (!status.selected) return { ...status, evidence: { kind: 'not-selected' } };
+  const current = {
+    ...status,
+    context: PAGE_GLOBAL_CONTEXT,
+    lifecycle: host.toolsFor('statement.read_lifecycle').includes('subject_proposal_lifecycle')
+      ? {
+          tool: 'subject_proposal_lifecycle',
+          input: { subjectId: status.subjectId, propertyId: status.property, candidate: status.candidate },
+        }
+      : null,
+  };
+  if (!status.selected) return { ...current, evidence: { kind: 'not-selected' } };
 
   // A relation preview can omit a selected row. Only this viewer's exact current row can supply evidence.
-  const unavailable = { ...status, evidence: { kind: 'unavailable' } };
+  const unavailable = { ...current, evidence: { kind: 'unavailable' } };
+  if (!host.allows('subject.get')) return unavailable;
   try {
     const response = await client.subjects({ id: status.subjectId }).get({
       query: { context: PAGE_GLOBAL_CONTEXT, includeViewerActions: false, includeDocuments: false },
@@ -94,13 +93,10 @@ async function proposalStatus(client: KernelClient, receipt: Static<typeof propo
       row.rank !== status.rank ||
       row.rank !== displayRank ||
       !publicRelatedWorkStatement(row) ||
-      !['string', 'external-id', 'url', 'wikibase-item'].includes(row.property.data_type) ||
       row.value.type !== 'value' ||
-      typeof row.value.content !== 'string' ||
-      !row.value.content.trim()
+      !proposalValue(row.property.data_type, row.value.content)
     )
       return unavailable;
-    if (row.property.data_type === 'url') publicUrl(row.value.content);
     if (row.property.data_type === 'wikibase-item') {
       if (!Object.hasOwn(response.data.related, row.value.content)) return unavailable;
       const related = response.data.related[row.value.content];
@@ -108,28 +104,16 @@ async function proposalStatus(client: KernelClient, receipt: Static<typeof propo
         return unavailable;
     }
     return {
-      ...status,
-      evidence: { kind: 'current', subjectRevision: subject.revision, statement: statementPreview(row) },
+      ...current,
+      evidence: {
+        kind: 'current',
+        subjectRevision: subject.revision,
+        statement: evidence(row, subject.id, subject.context, subject.statementSelections?.[row.id]),
+      },
     };
   } catch {
     return unavailable;
   }
-}
-
-function snak(property: string, content: string) {
-  return { property: { id: property }, value: { type: 'value' as const, content } };
-}
-
-function publicUrl(source: string) {
-  let url;
-  try {
-    url = new URL(source);
-  } catch {
-    throw new AgentError('A public source URL is required.');
-  }
-  if (url.username || url.password || !['https:', 'http:'].includes(url.protocol))
-    throw new AgentError('Use a public HTTP(S) source without credentials.');
-  return source;
 }
 
 export function subjectTools(context: AgentContext, library: boolean, mode: CollectionSearchMode) {
@@ -169,7 +153,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
         const properties = selected.map((id) => {
           const field = current.properties[id];
           if (!field) throw new AgentError('Incomplete Type descriptor.');
-          const { datatype, multivalued, targets, qualifiers, labels, disclosure, value } = field;
+          const { datatype, multivalued, qualifiers, labels, disclosure, value } = field;
           const fact = searchFactKind(field);
           const filterable = facets.has(id);
           return {
@@ -181,7 +165,28 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
             ...(filterable && fact && { filterOperator: fact === 'item' || fact === 'code' ? 'in' : 'range' }),
             cardFact: !!fact,
             relation: relationHasTargetSlot(id, field.relation),
-            ...(propertyId ? { targets, qualifiers, disclosure, value, units: field.units } : {}),
+            ...(propertyId
+              ? {
+                  ...propertyMeaning(typeId, id, field),
+                  qualifiers,
+                  qualifierDefinitions: (qualifiers ?? []).map((key) => {
+                    const qualifier = current.properties[key];
+                    return qualifier
+                      ? {
+                          id: key,
+                          datatype: qualifier.datatype,
+                          label: pickText(qualifier.labels, 'en').text,
+                          targets: qualifier.targets,
+                          units: qualifier.units,
+                          value: qualifier.value,
+                        }
+                      : { id: key, state: 'unavailable' };
+                  }),
+                  disclosure,
+                  value,
+                  units: field.units,
+                }
+              : {}),
             ...(typeId === 'schema:Book' &&
             id === 'rezics:characterCount' &&
             filterable &&
@@ -199,6 +204,8 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
         });
         return {
           typeId,
+          role: subjectRole(typeId),
+          parents: current.parents,
           label: current.label,
           description: current.description,
           releaseDigest: current.releaseDigest,
@@ -254,6 +261,8 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
     ),
     ...subjectReaderTools(context),
     ...subjectDistributionTools(context),
+    ...subjectMeaningTools(context),
+    ...subjectNavigationTools(context),
     tool(
       'subject_members',
       'Read ordered occurrences of a Collection, album, Series or other Subject with a collection profile. ' +
@@ -305,23 +314,34 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
     tool(
       'subject_inspect',
       'Inspect a Subject preview, optionally filtered by propertyId. Use nextOffset as offset for more preview rows. ' +
-        'For all current relations pass the property ID as relation. Follow nextCursor as cursor even on empty pages. ' +
-        'Keep the revision and language when continuing either read.',
+        'For a full relationship use relation, optionally target typeId or qualifier filter UUID. ' +
+        'Pass next unchanged even on empty pages. Spoiler and deprecated rows are omitted.',
       t.Object(
         {
           ...inspectionFields,
+          detail,
           context: t.Optional(id),
           subjectOwner: t.Optional(t.Literal('library')),
           propertyId: t.Optional(curie),
           relation: t.Optional(curie),
+          typeId: t.Optional(curie),
+          filter: t.Optional(id),
         },
         closed,
       ),
-      async (input) => {
+      async ({ detail, ...input }) => {
         if (input.subjectOwner === 'library') {
           requireLibrary();
           if (input.context) throw new AgentError('Managed Subjects select their own context.');
-          if (input.propertyId || input.relation || input.offset !== undefined || input.cursor)
+          if (
+            input.propertyId ||
+            input.relation ||
+            input.typeId ||
+            input.filter ||
+            input.offset !== undefined ||
+            input.cursor ||
+            detail
+          )
             throw new AgentError('Use subject_members for managed Collection entries.');
           const { subject, collection } = result(
             await context
@@ -348,21 +368,74 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
             collection,
           };
         }
-        const { subject, statements, page } = await inspectSubject(context.kernel(), input);
+        if (input.relation && !context.allows('subject.relations'))
+          throw new AgentError('This session cannot read relationship pages.');
+        const { subject, statements, page, relations, related } = await inspectSubject(context.kernel(), input);
         const language = input.language ?? 'en';
+        const visible = statements.flatMap((row, index) => {
+          if (!publicRelatedWorkStatement(row)) return [];
+          const relation = relations?.[index];
+          const original =
+            row.property.data_type === 'wikibase-item' &&
+            row.value.type === 'value' &&
+            typeof row.value.content === 'string'
+              ? row.value.content
+              : undefined;
+          const details = original && related?.[original];
+          const target = relation?.summary?.id ?? (details && (details.redirect ?? original));
+          const label = details && pickText(details.labels, language);
+          return [
+            {
+              ...evidence(row, subject.id, subject.context, subject.statementSelections?.[row.id]),
+              ...(target && {
+                target: {
+                  id: target,
+                  type: relation?.summary?.type ?? (details && details.type),
+                  label:
+                    relation?.summary?.label ??
+                    (label && label.lang ? { value: label.text, language: label.lang } : null),
+                  ...(original !== target && { original }),
+                  inspect: {
+                    tool: 'subject_inspect',
+                    input: { subjectId: target, language, context: subject.context },
+                  },
+                },
+              }),
+              ...(relation?.external && { external: relation.external }),
+            },
+          ];
+        });
+        const more =
+          page.scope === 'relations'
+            ? page.nextCursor && { cursor: page.nextCursor }
+            : page.nextOffset && { offset: page.nextOffset };
+        const field = input.propertyId ?? input.relation;
+        const resolution: unknown = field && subject.resolution?.[field];
         return {
           id: subject.id,
           type: subject.type,
+          role: subjectRole(subject.type),
           label: pickText(subject.labels, language),
-          description: pickText(subject.descriptions, language),
+          description: pickText(subject.descriptions ?? {}, language),
+          terms: {
+            language,
+            label: subject.labels[language] ?? null,
+            description: subject.descriptions?.[language] ?? null,
+            aliases: subject.aliases?.[language] ?? [],
+          },
           context: subject.context,
           revision: subject.revision,
           release: subject.release,
-          statements: statements.map(statementPreview),
+          statements: visible,
+          state: visible.length ? 'observed' : statements.length ? 'omitted' : 'not_observed',
+          ...(detail && { detail: statementDetail(statements.filter(publicRelatedWorkStatement), detail) }),
+          omitted: statements.length - visible.length,
+          ...(resolution === 'suppressed' || resolution === 'unresolved' ? { propertyResolution: resolution } : {}),
+          next: more ? { ...input, revision: subject.revision, ...more } : null,
           ...page,
         };
       },
-      { access: 'read', operations: ['subject.get', 'subject.relations'] },
+      { access: 'read', operations: ['subject.get', 'subject.relations'], anyOf: ['subject.get'] },
     ),
     tool(
       'subject_create_review',
@@ -394,7 +467,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
         {
           ...confirmed,
           identity,
-          reviewSha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
+          reviewSha256,
           duplicatesReviewed: t.Literal(true),
         },
         closed,
@@ -409,44 +482,16 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
       },
       { access: 'publish', operations: ['subject.create'] },
     ),
-    tool(
-      'subject_propose',
-      'Propose a cited string, external ID, URL or related Subject UUID on one existing Subject. Requires permission. Keep the full receipt for subject_proposal_status.',
-      t.Object(
-        {
-          ...confirmed,
-          subjectId: id,
-          propertyId: curie,
-          value: t.String({ pattern: '\\S', maxLength: 1500 }),
-          sourceUrl: t.String({ maxLength: 1500, pattern: '^https?://[^\\s]+$' }),
-        },
-        closed,
-      ),
-      async ({ subjectId, propertyId, value, sourceUrl, key }) => {
-        if (/^https?:\/\//i.test(value)) publicUrl(value);
-        const statement = {
-          ...snak(propertyId, value),
-          rank: 'normal' as const,
-          references: [{ parts: [snak('schema:url', publicUrl(sourceUrl))] }],
-        };
-        const response = await context
-          .kernel()
-          .subjects({ id: subjectId })
-          .candidates.post({ statement }, command(key));
-        const { candidate, revision } = result(response);
-        const receipt = { subjectId, candidate, revision, state: 'proposed' };
-        if (response.status !== 201 || !Value.Check(proposalReceipt, receipt))
-          throw new AgentError('Proposal receipt unavailable. Retry only with the original key and payload.');
-        return receipt;
-      },
-      { access: 'publish', operations: ['subject.propose'] },
-    ),
+    ...subjectProposalTools(context),
+    ...subjectTermsTools(context),
+    ...subjectCandidateTools(context),
+    ...subjectLifecycleTools(context),
     tool(
       'subject_proposal_status',
       'Pass the saved subject_propose receipt unchanged. Check the current Global decision, selection and exact evidence visible to this reader. This does not check Search publication.',
       proposalReceipt,
-      (receipt) => proposalStatus(context.kernel(), receipt),
-      { access: 'read', operations: ['subject.read_revision', 'subject.get'] },
+      (receipt) => proposalStatus(context, receipt),
+      { access: 'read', operations: ['subject.read_revision', 'subject.get'], anyOf: ['subject.read_revision'] },
     ),
   ];
 }
