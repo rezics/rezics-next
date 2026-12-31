@@ -9,6 +9,13 @@ import {
   comparisonValid,
 } from './agent-handoff-comparison.ts';
 import {
+  GraphContextSchema,
+  GraphProposalSchema,
+  graphInstructions,
+  graphMatches,
+  graphValid,
+} from './agent-handoff-graph.ts';
+import {
   LibraryContextSchema,
   LibraryProposalSchema,
   libraryInstructions,
@@ -72,6 +79,7 @@ export const AgentHandoffSchema = T.Object(
       ListContextSchema,
       ReaderContextSchema,
       ComparisonContextSchema,
+      GraphContextSchema,
     ]),
   },
   closed,
@@ -84,6 +92,7 @@ export const AgentHandoffProposalSchema = T.Union([
   ListProposalSchema,
   ReaderProposalSchema,
   ComparisonProposalSchema,
+  GraphProposalSchema,
 ]);
 export type AgentHandoff = Static<typeof AgentHandoffSchema>;
 export type AgentHandoffContext = AgentHandoff['context'];
@@ -110,6 +119,8 @@ export function isAgentHandoff(value: unknown): value is AgentHandoff {
       return readerValid(context);
     case 'comparison':
       return comparisonValid(context);
+    case 'graph':
+      return graphValid(context);
   }
 }
 
@@ -130,6 +141,8 @@ export function handoffInstructions(context: AgentHandoffContext) {
       return readerInstructions(context);
     case 'comparison':
       return comparisonInstructions(context);
+    case 'graph':
+      return graphInstructions(context);
   }
 }
 
@@ -193,6 +206,8 @@ export function matchesHandoff(context: AgentHandoffContext, value: unknown): va
       return value.kind === context.kind && readerMatches(context, value);
     case 'comparison':
       return value.kind === context.kind && comparisonMatches(context, value);
+    case 'graph':
+      return value.kind === context.kind && graphMatches(context, value);
   }
 }
 

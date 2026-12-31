@@ -5,13 +5,26 @@ import { ChevronRight, Network, Table2 } from 'lucide-react';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ResourceDetails } from '../../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { pickText } from '@rezics/composition';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { readWithin } from '../../../kernel/read-deadline';
+import { searchReadTimeout } from '../../../search/search-read-timeout';
 import { m } from '../../../paraglide/messages.js';
+import { matchesInspection, type GraphReview, type Pin } from './evidence';
 import { getLocale, isLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/load-subject';
 import { catalogueEntries } from '../../catalogue/catalogue-entry';
@@ -31,6 +44,8 @@ import {
   type GraphSelection,
   type GraphTruncation,
 } from './index';
+
+const GraphChecklist = lazy(() => import('./checklist'));
 
 const actionClass =
   'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -479,7 +494,9 @@ type GraphRoute = GraphBrowserRouteState;
 type GraphRequestKind = 'initial' | 'filter' | 'selection' | 'expansion';
 type GraphRequestInput = Parameters<GraphBrowserTransport['read']>[0];
 type GraphSource = { id: string; locale: string; reader?: string | undefined; transport: GraphBrowserTransport };
-type GraphPresentationDestination = { kind: 'selection'; key: string } | { kind: 'relation' | 'preview' | 'continued' };
+type GraphPresentationDestination =
+  | { kind: 'selection'; key: string }
+  | { kind: 'relation' | 'preview' | 'continued' | 'evidence' };
 type GraphPresentationIntent = {
   source: GraphSource;
   requestId: number;
@@ -496,10 +513,12 @@ type GraphRequestRecord = {
   selection?: GraphSelection | undefined;
   baseKeys?: ReadonlySet<string> | undefined;
   preview?: { selection: GraphSelection; via: GraphEdge } | undefined;
+  pin?: Pin | undefined;
   restore?: GraphSelection;
 };
 
 function destinationFor(record: GraphRequestRecord): GraphPresentationDestination {
+  if (record.pin) return { kind: 'evidence' };
   if (record.preview) return { kind: 'preview' };
   if (record.restore) return { kind: 'selection', key: selectedKey(record.restore) };
   if (record.query.expansion) return { kind: 'continued' };
@@ -940,6 +959,7 @@ function responseMatchesRoute(read: GraphSuccess, route: GraphRoute, anchor: str
 }
 
 function matchesRequest(read: GraphSuccess, record: GraphRequestRecord) {
+  if (record.pin && !matchesInspection(read, record.pin)) return false;
   const { route, source, selection, preview } = record;
   if (
     record.query.expansion &&
@@ -1064,6 +1084,7 @@ export function GraphBrowserPage({
   visit,
   publicReturnHref,
   transport,
+  review,
   initial,
   reader,
   graphPath,
@@ -1082,6 +1103,7 @@ export function GraphBrowserPage({
   visit?: GraphPublicVisit | undefined;
   publicReturnHref?: string | undefined;
   transport: GraphBrowserTransport;
+  review?: GraphReview | undefined;
   initial?: GraphRead | undefined;
   reader?: string | undefined;
   graphPath?: string | undefined;
@@ -1198,7 +1220,13 @@ export function GraphBrowserPage({
     publish(pending);
     void (async () => {
       try {
-        const result = await record.source.transport.read(record.query, controller.signal);
+        const result = record.pin
+          ? await readWithin(
+              (signal) => record.source.transport.read(record.query, signal),
+              controller.signal,
+              searchReadTimeout,
+            )
+          : await record.source.transport.read(record.query, controller.signal);
         if (controller.signal.aborted || sequenceRef.current !== requestId || sourceRef.current !== record.source)
           return;
         if (!result.ok) return fail(result);
@@ -1310,6 +1338,7 @@ export function GraphBrowserPage({
         }
       : undefined;
   const error = active?.status === 'failure' ? active.failure : undefined;
+  const staleInspection = !!active?.record?.pin && (error?.reason === 'stale' || error?.reason === 'invalid');
   const failed =
     error?.reason === 'denied'
       ? m.graph_explore_denied({}, o)
@@ -1325,6 +1354,7 @@ export function GraphBrowserPage({
     extra: Partial<GraphRequestInput> = {},
     writeHistory = true,
     opener?: HTMLElement | null,
+    pin?: Pin,
   ) {
     const routeTarget = copyRoute(target);
     const targetKey = routeKey(routeTarget);
@@ -1348,6 +1378,7 @@ export function GraphBrowserPage({
     }
     setAddressLimit(false);
     const record = makeRecord(routeTarget, kind, extra);
+    record.pin = pin;
     const activeElement = pageRef.current?.ownerDocument.activeElement;
     runRecord(record, shouldNavigate, !onNavigate, {
       destination: destinationFor(record),
@@ -1356,9 +1387,10 @@ export function GraphBrowserPage({
     if (shouldNavigate) void onNavigate?.(routeTarget);
   }
 
-  function select(next: GraphSelection, opener?: HTMLElement | null) {
+  function select(next: GraphSelection, opener?: HTMLElement | null, pin?: Pin) {
     if (!read) return;
-    const via = previews.get(selectedKey(next));
+    // Inspecting any checklist source must preserve the branch that supplied the other checks.
+    const via = pin && next.kind === 'edge' ? next : previews.get(selectedKey(next));
     const expansion = active?.record?.query.expansion;
     if (via && expansion) {
       if (active?.status !== 'success') return;
@@ -1367,11 +1399,12 @@ export function GraphBrowserPage({
       // Keep the public route on the original selection. Only the exact private read targets the preview.
       record.query = { ...queryForRoute(routeForSelection(read.query, next), record.query.session), expansion };
       record.preview = { selection: next, via };
+      record.pin = pin;
       runRecord(record, false, !onNavigate, { destination: destinationFor(record), opener: previewOpener.current });
       return;
     }
     lastSelection.current = opener ?? null;
-    request(routeForSelection(read.query, next), 'selection', {}, true, opener);
+    request(routeForSelection(read.query, next), 'selection', {}, true, opener, pin);
   }
 
   function visibleSelection(key: string) {
@@ -1443,6 +1476,14 @@ export function GraphBrowserPage({
     }
     let target: HTMLElement | null = null;
     const { destination } = intent;
+    if (destination.kind === 'evidence') {
+      const evidence = pageRef.current?.ownerDocument.getElementById(evidenceId) ?? null;
+      if (isCurrentVisibleTarget(evidence)) {
+        evidence.focus({ preventScroll: true });
+        evidence.scrollIntoView?.({ block: 'start' });
+        return;
+      }
+    }
     if (destination.kind === 'preview') target = detailHeadingRef.current;
     else if (destination.kind === 'continued') {
       const first = previews.keys().next().value;
@@ -1457,7 +1498,7 @@ export function GraphBrowserPage({
     if (!target && isCurrentVisibleTarget(relationRef.current)) target = relationRef.current;
     if (active.kind === 'expansion') focusHere(target);
     else target?.focus();
-  }, [active?.requestId, active?.routeKey, active?.status, source]);
+  }, [active?.requestId, active?.routeKey, active?.status, source, evidenceId]);
 
   return (
     <article
@@ -1506,17 +1547,22 @@ export function GraphBrowserPage({
           <p ref={failureRef} role="alert" tabIndex={-1}>
             {failed}
           </p>
-          {(!active?.record?.query.expansion || (error.reason === 'unavailable' && !error.clearPrivate)) && (
+          {((!staleInspection && !active?.record?.query.expansion) ||
+            (error.reason === 'unavailable' && !error.clearPrivate)) && (
             <Button type="button" className={actionClass} onClick={(event) => retry(event.currentTarget)}>
               {m.graph_explore_retry({}, o)}
             </Button>
           )}
-          {active?.record?.query.expansion && (
+          {(active?.record?.query.expansion || staleInspection) && (
             <Button
               type="button"
               variant="outline"
               className={actionClass}
-              onClick={(event) => reloadSelection(event.currentTarget)}
+              onClick={(event) =>
+                staleInspection && read
+                  ? request(routeForSelection(read.query), 'filter', {}, true, event.currentTarget)
+                  : reloadSelection(event.currentTarget)
+              }
             >
               {m.graph_explore_reload_graph({}, o)}
             </Button>
@@ -1690,15 +1736,40 @@ export function GraphBrowserPage({
                   </div>
                 }
                 actions={
-                  <Button
-                    type="button"
-                    variant="link"
-                    className={`${actionClass} ms-auto`}
-                    aria-controls={inspectorId}
-                    onClick={() => detailHeadingRef.current?.focus()}
-                  >
-                    {preview ? m.graph_explore_preview({}, o) : m.graph_explore_inspect({}, o)}
-                  </Button>
+                  <>
+                    {review && !applying && status !== 'failure' && !!read.graph.edges.length && (
+                      <Suspense fallback={null}>
+                        <GraphChecklist
+                          key={JSON.stringify([
+                            id,
+                            locale,
+                            reader,
+                            graphPath,
+                            visit,
+                            read.public.subject.revision,
+                            read.public.subject.release,
+                            read.query,
+                            active?.record?.query.expansion,
+                          ])}
+                          read={read}
+                          owner={review}
+                          ready={status === 'success'}
+                          expansion={active?.record?.query.expansion}
+                          inspect={(edge, pin) => select({ kind: 'edge', ...edge }, undefined, pin)}
+                          reload={(opener) => request(routeForSelection(read.query), 'filter', {}, true, opener)}
+                        />
+                      </Suspense>
+                    )}
+                    <Button
+                      type="button"
+                      variant="link"
+                      className={`${actionClass} ms-auto`}
+                      aria-controls={inspectorId}
+                      onClick={() => detailHeadingRef.current?.focus()}
+                    >
+                      {preview ? m.graph_explore_preview({}, o) : m.graph_explore_inspect({}, o)}
+                    </Button>
+                  </>
                 }
               />
               <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">

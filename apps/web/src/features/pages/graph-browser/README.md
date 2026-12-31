@@ -57,6 +57,34 @@ A route carrying multiple admitted properties retains that set when changing dir
 Focused source regressions cover projection, exact selection, sparse retry and current-read retirement. Mounted
 native journeys and eight-locale phone/desktop review remain separate verifier acceptance.
 
+## Review selected relationships
+
+**Ask assistant** works from the table and diagram. The chooser numbers statements as the graph does and
+searches the disclosed page locally. Select one to eight statements. The question and the selected forward
+relationships can leave the page after an explicit share. The [graph contract](../../../../../../packages/operations/src/agent-handoff-graph.ts)
+includes endpoint IDs and names, relation ID and name, statement ID, revision, release, rank, qualifier count and
+citation count. A position in a reply refers to the selected array, even when the visible numbering has gaps.
+The host resolves each position back to the numbered statement. There is no URL or correction target in a reply.
+
+[Evidence verification](evidence.ts) checks the current reader and the applied query under a 15-second deadline.
+A confirmation needs at most two definition reads, three for the anchor, counts and graph, one continuation
+and eight anonymous source reads, grouped by source ID. It reuses the public anchor for a guest. No other branch
+is followed. A source over 262,144 bytes, a redirected endpoint, a spoiler or an ambiguous statement fails
+the entire selection. The graph cursor stays with its reader. Anonymous Global evidence must independently
+confirm the directed assertion and both endpoint labels. Raw qualifiers, references, tokens, unselected rows and
+the local evidence digest stay out of the prompt.
+
+Each suggestion begins unchecked. Edit the wording, choose what to keep and inspect the original statement
+before using **Propose a correction**. The inspector verifies the anchor and the full assertion again before
+offering native links. Even a base statement can be previewed while a continuation is open. A checklist belongs
+to one mounted graph visit. Reopening, returning to the tab, receiving a reply, keeping and inspecting all
+require fresh admission. Retry repeats the whole verification. Changed evidence expires the checklist. A new
+reader, query, branch or visit starts over. No check, question or reply is saved or placed in browser history.
+
+[Focused regressions](../../../../tests/subject-graph-checklist.test.ts) cover duplicate identities, substitutions,
+visibility, undisclosed reference changes and reply scope. See the graph stories `ReviewRelationships`,
+`ChangedStatement` and `RetrySelection` for the return path and recovery.
+
 ## Public address admission
 
 Graph origin and Global return addresses retain their existing encoding, selectors, fallback and 2,048-character

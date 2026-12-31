@@ -3,7 +3,8 @@ import { candidateSession, useCandidateReading } from '../candidate-reading-appl
 import { useSession } from '../../../session/query';
 import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
-import { readSubjectGraphBrowser } from './actions';
+import type { GraphReview } from './evidence';
+import { readGraphEvidence, readSubjectGraphBrowser } from './actions';
 import { GraphBrowserPage } from './view';
 import type { GraphBrowserRouteState, GraphSelection, GraphTruncation } from './index';
 import type { GraphPublicVisit } from './public-visit';
@@ -60,6 +61,18 @@ function GraphBrowserSessionLive({
     }),
     [id, locale, expectedReader],
   );
+  const review = useMemo<GraphReview>(
+    () => ({
+      current: work.active,
+      verify: (request, signal) =>
+        readGraphEvidence({
+          data: { id, locale, expectedReader, ...request },
+          headers: csrfHeaders(),
+          signal,
+        }),
+    }),
+    [id, locale, expectedReader, work],
+  );
   if (state === 'unknown') return <p>{m.graph_explore_loading({}, { locale: locale as never })}</p>;
   return (
     <GraphBrowserPage
@@ -78,6 +91,7 @@ function GraphBrowserSessionLive({
       graphPath={graphPath}
       onNavigate={onNavigate}
       transport={transport}
+      review={review}
       reader={work.reader || subject || undefined}
     />
   );

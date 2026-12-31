@@ -1,10 +1,19 @@
-import { expectedCandidateReader } from '../visit-host-port';
+import { candidateFailure, expectedCandidateReader } from '../visit-host-port';
 import { hasUuidShape } from '../reading-values';
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { fetchGuideRelease } from '../../catalogue/definition-guide';
 import {
+  coordinates,
+  validEdges,
+  validProperty,
+  verifySelection,
+  type EvidenceRead,
+  type EvidenceRequest,
+} from './evidence';
+import {
   GRAPH_LIMIT,
+  GRAPH_PROPERTY_CAP,
   graphQueryOf,
   readSubjectGraphPage,
   type GraphRead,
@@ -123,3 +132,77 @@ export const readSubjectGraphBrowser = createServerFn({ method: 'POST', strict: 
   });
 
 export const graphPageLimit = GRAPH_LIMIT;
+
+function evidenceAddress(input: EvidenceRequest & { id: string; locale: string; expectedReader: string | null }) {
+  if (
+    !Array.isArray(input?.property) ||
+    !input.property.length ||
+    input.property.length > GRAPH_PROPERTY_CAP ||
+    !input.property.every(validProperty) ||
+    new Set(input.property).size !== input.property.length ||
+    !['both', 'in', 'out'].includes(input.direction) ||
+    (input.depth !== 1 && input.depth !== 2) ||
+    !validEdges(input.edges) ||
+    input.edges.some((edge) => !input.property.includes(edge.property))
+  )
+    throw new Error('Invalid graph evidence');
+  const { id, locale, expectedReader, expansion } = address(input);
+  if (
+    input.expansion !== undefined &&
+    (!expansion ||
+      typeof expansion.node !== 'string' ||
+      !input.property.includes(expansion.property) ||
+      !expansion.cursor)
+  )
+    throw new Error('Invalid graph branch');
+  return {
+    id,
+    locale,
+    expectedReader,
+    request: {
+      property: input.property,
+      direction: input.direction,
+      depth: input.depth,
+      edges: input.edges.map(coordinates),
+      ...(expansion && {
+        expansion: {
+          node: expansion.node,
+          property: expansion.property,
+          direction: expansion.direction,
+          cursor: expansion.cursor,
+        },
+      }),
+    },
+  };
+}
+
+/** A continuation belongs to the original visitor. Public statement reads must never inherit that authority. */
+export const readGraphEvidence = createServerFn({ method: 'POST', strict: false })
+  .validator(evidenceAddress)
+  .handler(async ({ data: { id, locale, expectedReader, request } }): Promise<EvidenceRead> => {
+    const signal = getRequest().signal;
+    try {
+      const prepared = await exploreContext(locale, expectedReader, signal);
+      if (!prepared) return { ok: false, reason: 'denied' };
+      const { client, authorization } = prepared;
+      const release = await fetchGuideRelease(client, undefined, {}, signal);
+      const read = await readSubjectGraphPage(client, authorization, release, id, locale, { ...request, signal });
+      if (!read.ok) return read;
+      return await verifySelection(
+        read,
+        request,
+        async (source, active) => {
+          if (!authorization && source === id) return read.public;
+          const result = await client.subjects({ id: source }).get({ fetch: { signal: active } });
+          if (result.status === 200 && result.data) return result.data;
+          return result.status === 404 || result.status === 308
+            ? { ok: false, reason: 'stale' }
+            : candidateFailure(result.status);
+        },
+        signal,
+      );
+    } catch {
+      signal.throwIfAborted();
+      return { ok: false, reason: 'unavailable' };
+    }
+  });
