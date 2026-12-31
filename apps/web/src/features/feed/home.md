@@ -208,6 +208,11 @@ introduction for navigation, falling back to the localized open action for a pho
 catalogue label may supply a Subject slug. Keep actions below the reading area. Continue shows
 disclosed progress below the title. A personal book opens through the
 [reader destination](../../books/reader/reading.md#chapter-contents-and-publication-selection).
+For a recommended Book use the same portrait layout and [topic badges](book-card-tags.tsx) as
+[Search](../../search/results.md#distinguish-same-name-results). Use the current summary's
+localized topics only. The native page reserves space for authors first. Keep whole badges in
+the space left after other facts and omit the rest.
+Topic emphasis belongs to an explicit Search filter. Keep reactions and discussion actions in Home.
 Keep the public work address for sharing and item actions. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps
