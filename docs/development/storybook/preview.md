@@ -24,18 +24,19 @@ stories or the verifier.
 
 ## Visitor
 
-Web and Account Web start **Signed in**. Choose **Guest** in the toolbar to reopen the same story
-at its entry with fresh session and query state. The selected language, theme, viewport and story
-arguments stay in place. Use the canvas for in-progress work before switching visitors.
+Web and Account Web default to **Signed in**. Finish any work in the canvas before switching
+to **Guest** in the toolbar. Switching restarts the story at its entry with a fresh session and
+query state, keeping the locale, theme, viewport and args.
 
-Share `visitor:guest` in the URL globals, for example
+Share a guest view with `visitor:guest` in the URL globals, as in
 [Book results in Chinese at 1280 px](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list&globals=locale:zh-Hans;viewport.value:desktop1280;visitor:guest).
-To exercise both visitors, omit `visitor` on `PageStory`, `PatternStory` and `ZonePreview`.
-Use `useStoryVisitor()` when preparing a React fixture or `storyVisitor(globals)` in render and play functions.
 
-Pin a required guest with `globals: { visitor: 'guest' }` or a required reader with
-`globals: { visitor: 'member' }`. Keep permission gates, named actors, interrupted sessions and
-authentication steps with their scenario. A visitor change cannot grant operations the story excludes.
+- To support both visitors, omit `visitor` on `PageStory`, `PatternStory` and `ZonePreview`.
+  Read `useStoryVisitor()` in React fixtures or `storyVisitor(globals)` in render and play functions.
+- Pin a required visitor with `globals: { visitor: 'guest' }` or `globals: { visitor: 'member' }`.
+  The scenario owns permission gates, named actors, interrupted sessions and authentication steps.
+  Switching visitors cannot grant excluded operations.
+
 Device and standalone component catalogues keep their own state.
 
 ## Agent access
