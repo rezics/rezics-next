@@ -6,6 +6,7 @@ import { DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useRef, useState } from 'react';
+import { HostedReviewGroup, usePaymentPending } from '../../ai/hosted-review';
 import { getLocale } from '../../paraglide/runtime.js';
 import { Interpret, TasteSuggestion } from './assistance';
 import { choiceCopy } from './copy';
@@ -25,15 +26,22 @@ function initialSource({ viewer, capabilities }: ChoicePort, start: ChoiceStart)
   return null;
 }
 
-export function BookChoice({
-  port,
-  start = 'catalogue',
-  draft = '',
-}: {
+type ChoiceProps = {
   port: ChoicePort;
   start?: ChoiceStart;
   draft?: string;
-}) {
+};
+
+export function BookChoice(props: ChoiceProps) {
+  return (
+    <HostedReviewGroup>
+      <Choice {...props} />
+    </HostedReviewGroup>
+  );
+}
+
+function Choice({ port, start = 'catalogue', draft = '' }: ChoiceProps) {
+  const pending = usePaymentPending();
   const locale = getLocale();
   const copy = choiceCopy[locale];
   const [source, setSource] = useState<ReadingSource | null>(() => initialSource(port, start));
@@ -86,6 +94,7 @@ export function BookChoice({
               autoComplete="off"
               className="min-h-16 max-h-36 resize-y"
               value={intent}
+              readOnly={pending}
               maxLength={1000}
               placeholder={copy.example}
               onChange={(event) => {
@@ -169,7 +178,7 @@ export function BookChoice({
             type="button"
             ref={submit}
             className="ui-control h-auto min-h-11 justify-self-stretch whitespace-normal sm:justify-self-end"
-            disabled={!source || !valid || (!ready && !edit)}
+            disabled={pending || !source || !valid || (!ready && !edit)}
             onClick={() => {
               if (!source || (!ready && !edit) || !valid || !port.current()) return;
               if (edit) {

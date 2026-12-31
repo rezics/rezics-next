@@ -2,7 +2,7 @@ import type { InferenceQuote, InferenceReceipt } from '@rezics/client/inference'
 import { inferencePrompt, inferencePromptFingerprint, type InferenceTask } from '@rezics/operations/inference';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { economyHref } from '../economy/address';
 import { assetAmount, formatEconomyAmount } from '../economy/amount';
 import { m } from '../paraglide/messages.js';
@@ -12,6 +12,34 @@ import type { HostedCommand, HostedResult } from './hosted-actions';
 
 // Keep the submitted review reachable if another tab hides new offers.
 export const HostedReviewActive = createContext<((active: boolean) => void) | null>(null);
+
+// A changing result window must not replace a request whose settlement is unknown.
+type Payment = { id: string; reveal: () => void };
+const PaymentReview = createContext<{
+  payment: Payment | null;
+  track: (next: Payment | null) => void;
+} | null>(null);
+
+export function usePaymentPending() {
+  return !!useContext(PaymentReview)?.payment;
+}
+
+export function HostedReviewGroup({ children }: { children: ReactNode }) {
+  const [payment, track] = useState<Payment | null>(null);
+  return (
+    <PaymentReview value={{ payment, track }}>
+      {payment && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 border-b pb-1 text-sm" role="status">
+          <p>{m.ai_hosted_keep()}</p>
+          <Button type="button" variant="link" onClick={payment.reveal} className="min-h-11 px-0">
+            {m.ai_hosted_return()}
+          </Button>
+        </div>
+      )}
+      {children}
+    </PaymentReview>
+  );
+}
 
 type Review =
   | { kind: 'ready' | 'unavailable' | 'rejected' | 'stale' }
@@ -201,6 +229,31 @@ export function HostedReview({ accountId, task, request, current, accept, back }
   const price = review.kind === 'quoted' || review.kind === 'lost' ? review.quote : undefined;
   const result = useRef<HTMLDivElement>(null);
   const quoteButton = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const group = useContext(PaymentReview);
+  const track = group?.track;
+  const another = !!group?.payment && group.payment.id !== id;
+  const [noted, note] = useState(false);
+  const unsettled =
+    review.kind === 'unconfirmed' ||
+    (review.kind === 'receipt' && (review.receipt.status === 'reserved' || review.receipt.status === 'uncertain'));
+  const protect = busy === 'run' || review.kind === 'lost' || (unsettled && !noted);
+  useLayoutEffect(() => {
+    if (!protect || !track) return;
+    track({
+      id,
+      reveal() {
+        const element = result.current;
+        if (!element) return;
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          if (parent instanceof HTMLDetailsElement) parent.open = true;
+        }
+        element.focus({ preventScroll: true });
+        element.scrollIntoView({ block: 'center' });
+      },
+    });
+    return () => track(null);
+  }, [id, protect, track]);
   useLayoutEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (review.kind !== 'quoted') return;
@@ -212,7 +265,7 @@ export function HostedReview({ accountId, task, request, current, accept, back }
   }, [review]);
 
   async function submit(quote?: InferenceQuote) {
-    if (pending.current || !current()) return;
+    if (pending.current || another || !current()) return;
     if (review.kind === 'quoted' && quote && !(Date.parse(quote.expiresAt) > Date.now())) {
       setExpired(true);
       return;
@@ -282,7 +335,7 @@ export function HostedReview({ accountId, task, request, current, accept, back }
     pending.current?.abort();
     pending.current = null;
     setBusy(null);
-    if (busy === 'run' && price) {
+    if ((busy === 'run' || review.kind === 'lost') && price) {
       // The reservation may already have committed. Stopping the wait cannot undo it.
       setReview({ kind: 'unconfirmed', quoteId: price.quoteId });
       return;
@@ -341,7 +394,13 @@ export function HostedReview({ accountId, task, request, current, accept, back }
               <div className="flex min-w-0 flex-wrap items-stretch gap-2">
                 {retry && <WalletLink />}
                 {expired && !retry ? (
-                  <Button type="button" variant="outline" className={reviewButton} onClick={() => submit()}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={reviewButton}
+                    disabled={another}
+                    onClick={() => submit()}
+                  >
                     {m.ai_hosted_quote()}
                   </Button>
                 ) : (
@@ -349,16 +408,15 @@ export function HostedReview({ accountId, task, request, current, accept, back }
                     type="button"
                     className={reviewButton}
                     variant={retry ? 'outline' : 'default'}
+                    disabled={another}
                     onClick={() => submit(price)}
                   >
                     {retry ? m.ai_hosted_retry() : m.ai_hosted_send()}
                   </Button>
                 )}
-                {!retry && (
-                  <Button type="button" variant="outline" className={reviewButton} onClick={cancel}>
-                    {m.ai_hosted_cancel()}
-                  </Button>
-                )}
+                <Button type="button" variant="outline" className={reviewButton} onClick={cancel}>
+                  {retry ? m.ai_hosted_stop() : m.ai_hosted_cancel()}
+                </Button>
               </div>
             )}
           </>
@@ -376,7 +434,7 @@ export function HostedReview({ accountId, task, request, current, accept, back }
               type="button"
               variant="outline"
               className={reviewButton}
-              disabled={!!busy}
+              disabled={!!busy || another}
               onClick={() => submit()}
             >
               {busy ? m.ai_hosted_quoting() : m.ai_hosted_quote()}
@@ -392,6 +450,19 @@ export function HostedReview({ accountId, task, request, current, accept, back }
               </Button>
             )}
           </>
+        )}
+        {track && unsettled && !noted && (
+          <Button
+            type="button"
+            variant="outline"
+            className={reviewButton}
+            onClick={() => {
+              note(true);
+              result.current?.focus();
+            }}
+          >
+            {m.ai_hosted_noted()}
+          </Button>
         )}
       </div>
     </div>

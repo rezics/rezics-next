@@ -315,7 +315,7 @@
   "auth_device_promote_help": "Create a device-bound approval credential here, then scan the code with a different approver.",
   "auth_device_raise": "Set up Advanced protection",
   "auth_device_rating_vote": "Submit or change your ratings",
-  "auth_device_reduced": "Permission removed from this device.",
+  "auth_device_reduced": "Permission removed from the selected connection.",
   "auth_device_reduction_hint": "Remove this permission from this device only. Restoring it requires a new sign-in.",
   "auth_device_reduction_unknown": "The permission change could not be confirmed. Reload the list before trying again.",
   "auth_device_relax": "Return to Enhanced",

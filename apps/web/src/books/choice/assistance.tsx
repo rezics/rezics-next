@@ -12,6 +12,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { usePaymentPending } from '../../ai/hosted-review';
 import { ModelExchange } from '../../ai/model-exchange';
 import { signalCopy } from '../../library/reading-signals/copy';
 import { m } from '../../paraglide/messages.js';
@@ -58,6 +59,7 @@ function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request
   const [preview, setPreview] = useState('');
   const answerRef = useRef<HTMLParagraphElement>(null);
   const [revisit, setRevisit] = useState(false);
+  const pending = usePaymentPending();
   const book = previewFacts(row);
   const copy = choiceCopy[getLocale()];
   if (!book) return null;
@@ -78,7 +80,7 @@ function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request
   return (
     <div className="grid min-w-0 gap-3">
       <p className="text-muted-foreground">{copy.previewHint}</p>
-      {preview && (
+      {preview && !pending && (
         <Button
           type="button"
           size="sm"
@@ -90,7 +92,7 @@ function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request
           {copy.exchange}
         </Button>
       )}
-      <div hidden={!!preview && !revisit}>
+      <div hidden={!!preview && !revisit && !pending}>
         <ModelExchange
           task={task}
           constraint={BookPreviewReplySchema}
@@ -113,6 +115,7 @@ function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request
 export function BookPreview({ row, intent, current }: { row: ChoiceEvidence; intent: string; current: () => boolean }) {
   const copy = choiceCopy[getLocale()];
   const shown = useAIVisibility('introductions');
+  const pending = usePaymentPending();
   // Keep this book's mounted exchange, answer and receipt when the reader folds it or changes Display elsewhere.
   const [opened, setOpened] = useState(false);
   const [request, setRequest] = useState(intent);
@@ -131,6 +134,7 @@ export function BookPreview({ row, intent, current }: { row: ChoiceEvidence; int
         <div className="grid gap-2 pb-3">
           <Textarea
             value={request}
+            readOnly={pending}
             placeholder={copy.request}
             aria-label={copy.request}
             autoComplete="off"

@@ -13,7 +13,11 @@ import { HostedReview, HostedReviewActive, type HostedSession } from './hosted-r
 
 type HostedProps = { task: InferenceTask; accept: (text: string) => boolean };
 
+// Wait for the choice window to settle before offering payment for a specific row.
+export const HostedOffers = createContext(true);
+
 export function HostedAction({ task, accept }: HostedProps) {
+  if (!useContext(HostedOffers)) return null;
   return (
     <PlatformAgent>
       {(session) => <HostedReview key={task.ticket} {...session} task={task} accept={accept} />}

@@ -12,6 +12,8 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { HostedOffers } from '../../ai/hosted';
+import { usePaymentPending } from '../../ai/hosted-review';
 import { SubjectCover, rowRatio } from '../../library/subject-row';
 import { signalCopy } from '../../library/reading-signals/copy';
 import { m } from '../../paraglide/messages.js';
@@ -206,6 +208,7 @@ export function PickResults({
   refine: (plan: ReadingSelection['plan']) => void;
 }) {
   const { selection, port } = journey;
+  const pending = usePaymentPending();
   const locale = getLocale();
   const copy = choiceCopy[locale];
   const priorities = [selection.plan.owned, selection.plan.purchased, selection.plan.unread].filter(
@@ -295,7 +298,7 @@ export function PickResults({
         <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">
           {sourceLabel(selection.source.kind)}
         </h3>
-        <Button type="button" variant="ghost" size="sm" className={button} onClick={edit}>
+        <Button type="button" variant="ghost" size="sm" className={button} disabled={pending} onClick={edit}>
           {copy.edit}
         </Button>
       </div>
@@ -356,46 +359,60 @@ export function PickResults({
             </Button>
           ) : (
             <div className="flex min-w-0 flex-wrap gap-2">
-              <Button type="button" className={button} variant="outline" onClick={() => void more(scan)}>
+              <Button
+                type="button"
+                className={button}
+                variant="outline"
+                disabled={pending}
+                onClick={() => void more(scan)}
+              >
                 {status === 'failed' ? copy.retry : copy.continue}
               </Button>
               {status === 'idle' && selection.source.kind !== 'catalogue' && (
-                <Button type="button" className={button} variant="ghost" onClick={() => void more(scan, true)}>
+                <Button
+                  type="button"
+                  className={button}
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => void more(scan, true)}
+                >
                   {copy.remaining}
                 </Button>
               )}
             </div>
           ))}
       </div>
-      {status !== 'reading' && (
+      {status !== 'reading' && !pending && (
         <BookRefinement selection={selection} scan={scan} current={port.current} refine={refine} />
       )}
-      {scan.matches.length > 0 ? (
-        <section className="pt-1">
-          <h4 className="font-semibold">
-            {copy.matches} · {scan.matches.length}
-          </h4>
-          <CompareMatches
-            revision={revision}
-            rows={scan.matches}
-            port={port}
-            intent={journey.intent}
-            reading={status === 'reading'}
-          >
-            {(rows) => <Choices {...journey} rows={rows} />}
-          </CompareMatches>
-        </section>
-      ) : (
-        status !== 'reading' && <p className="py-2 font-medium">{copy.empty}</p>
-      )}
-      {scan.uncertain.length > 0 && (
-        <details className="border-t">
-          <NativeDisclosureSummary className="ui-touch-target py-2 font-semibold">
-            {copy.unchecked} · {scan.uncertain.length}
-          </NativeDisclosureSummary>
-          <Choices {...journey} rows={scan.uncertain} />
-        </details>
-      )}
+      <HostedOffers value={status !== 'reading'}>
+        {scan.matches.length > 0 ? (
+          <section className="pt-1">
+            <h4 className="font-semibold">
+              {copy.matches} · {scan.matches.length}
+            </h4>
+            <CompareMatches
+              revision={revision}
+              rows={scan.matches}
+              port={port}
+              intent={journey.intent}
+              reading={status === 'reading'}
+            >
+              {(rows) => <Choices {...journey} rows={rows} />}
+            </CompareMatches>
+          </section>
+        ) : (
+          status !== 'reading' && <p className="py-2 font-medium">{copy.empty}</p>
+        )}
+        {scan.uncertain.length > 0 && (
+          <details className="border-t">
+            <NativeDisclosureSummary className="ui-touch-target py-2 font-semibold">
+              {copy.unchecked} · {scan.uncertain.length}
+            </NativeDisclosureSummary>
+            <Choices {...journey} rows={scan.uncertain} />
+          </details>
+        )}
+      </HostedOffers>
     </div>
   );
 }

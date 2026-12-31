@@ -166,16 +166,25 @@ function Example({ guest = false, interrupt = false }: { guest?: boolean; interr
   );
 }
 
-function Comparison() {
+function Comparison({ scenario = 'answer' }: { scenario?: 'answer' | 'waiting' | 'lost' }) {
   const request = useHostedFixture('answer');
+  const compare = useHostedFixture(scenario);
   return (
-    <HostedTransport value={request}>
+    <HostedTransport
+      value={(command, signal) =>
+        command.kind !== 'access' && command.task.purpose === 'book_shortlist'
+          ? compare(command, signal)
+          : request(command, signal)
+      }
+    >
       <Example />
     </HostedTransport>
   );
 }
 
 export const PlatformComparison: Story = { render: () => <Comparison /> };
+export const PendingComparison: Story = { render: () => <Comparison scenario="waiting" /> };
+export const InterruptedComparison: Story = { render: () => <Comparison scenario="lost" /> };
 
 export const MyShelf: Story = { render: () => <Example /> };
 export const Guest: Story = { render: () => <Example guest /> };
