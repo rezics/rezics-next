@@ -8,6 +8,10 @@ It also works with a single account token. Only the host operator may set creden
 change host settings or run the review terminal. A process with general shell or file access as the same
 user can bypass a local policy. Keep these files and the parent process outside a model's workspace.
 
+For a personal pairing, [review each call in a separate terminal](live-review.md) to inspect live
+arguments and accept or decline one invocation at a time. The same MCP connection can stay open.
+A policy file is optional in that mode. If selected, it still limits every eligible call.
+
 ## Allow one source
 
 In an owner-only terminal, keep the private directory and approval file paths absolute. Start with a

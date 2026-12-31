@@ -4,12 +4,14 @@ import {
   PersonalSessionError,
   connectPersonalAgent,
   disconnectPersonalAgent,
+  observePersonalAgent,
   resumePersonalAgent,
 } from '@rezics/client/personal-agent';
 import { openPersonalSessionStore } from './reader-store.ts';
 
 const help = `rezics-agent connect --name "Reading desk" --scope agent_memos:read [--scope ...]
 rezics-agent status
+rezics-agent review
 rezics-agent approve PROPOSAL_FILE POLICY_FILE [MINUTES]
 rezics-agent activity
 rezics-agent disconnect
@@ -55,6 +57,7 @@ export async function openPersonalAgent(path: string, accountId?: string) {
 
 export async function personalConnection(
   env: Readonly<Record<string, string | undefined>> = process.env,
+  purpose: 'request' | 'review' = 'request',
 ): Promise<PersonalAgentSession | undefined> {
   if (env.REZICS_AGENT_SESSION === undefined) return;
   if (
@@ -73,7 +76,26 @@ export async function personalConnection(
     throw new AgentError(
       'Use one personal connection without endpoint overrides, other credentials, public approval or export.',
     );
-  return openPersonalAgent(env.REZICS_AGENT_SESSION, env.REZICS_ACCOUNT_ID);
+  if (purpose === 'request') return openPersonalAgent(env.REZICS_AGENT_SESSION, env.REZICS_ACCOUNT_ID);
+
+  const store = storeAt(env.REZICS_AGENT_SESSION);
+  try {
+    const view = observePersonalAgent(store, env.REZICS_ACCOUNT_ID);
+    process.once('exit', () => store.close());
+    // Supply the dispatcher with its normal catalogue but no usable transport.
+    return {
+      ...view,
+      get expiresAt() {
+        return view.expiresAt;
+      },
+      fetch: (async (_input): Promise<Response> => {
+        throw new AgentError('The review terminal cannot dispatch requests.');
+      }) as typeof fetch,
+    };
+  } catch (error) {
+    store.close();
+    failure(error);
+  }
 }
 
 function printStatus(result: Awaited<ReturnType<typeof connectPersonalAgent>>) {

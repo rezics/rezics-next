@@ -1,8 +1,9 @@
 import { AgentError, rezicsAgent, type Guide, type RezicsAgentOptions } from '@rezics/client/agent';
 import manifest from '../../apps/web/public/agents/index.json';
-import { errorData, run, session } from './stdio.ts';
+import { errorData, McpReviewStream, run, session } from './stdio.ts';
 import { recentActivity } from './access.ts';
 import { approve } from './approve.ts';
+import { reviewTerminal } from './review-terminal.ts';
 import { personalAgentCommand } from './personal.ts';
 import { optionsFromEnvironment } from './environment.ts';
 
@@ -31,7 +32,9 @@ export function mcpSession(options: RezicsAgentOptions = {}) {
 
 if (import.meta.main) {
   try {
-    if (process.argv[2] === 'approve') {
+    if (process.argv[2] === 'review') {
+      await reviewTerminal(process.argv.slice(3));
+    } else if (process.argv[2] === 'approve') {
       await approve(process.argv.slice(3));
     } else if (process.argv[2] === 'activity') {
       const path = process.env.REZICS_AGENT_ACTIVITY;
@@ -40,7 +43,10 @@ if (import.meta.main) {
       console.log(JSON.stringify(recentActivity(path), null, 2));
     } else if (!(await personalAgentCommand(process.argv.slice(2)))) {
       const dispatcherLifetime = process.argv[2] === 'mcp' ? 'session' : 'call';
-      await run(rezicsAgent({ ...(await optionsFromEnvironment()), guides, dispatcherLifetime }), host);
+      const supervised = dispatcherLifetime === 'session' && process.env.REZICS_AGENT_REVIEW_SOCKET !== undefined;
+      const stream = supervised ? new McpReviewStream() : undefined;
+      const options = await optionsFromEnvironment(process.env, dispatcherLifetime, stream?.signal);
+      await run(rezicsAgent({ ...options, guides, dispatcherLifetime }), host, stream);
     }
   } catch (error) {
     console.error(JSON.stringify(errorData(error)));

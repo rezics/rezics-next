@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import {
   connectPersonalAgent,
   disconnectPersonalAgent,
+  observePersonalAgent,
   resumePersonalAgent,
   type PersonalSessionStore,
 } from '../src/personal-agent.ts';
@@ -291,6 +292,29 @@ test('pin the selected account at exchange and renewal, and accept only the narr
   expect(session.isActive()).toBe(false);
   await expect(session.fetch(f.origin + '/v1/openapi.json')).rejects.toThrow();
   expect(f.calls).toEqual([]);
+});
+
+test('an owner can observe a pairing through renewal without rotating it or acquiring a signer', async () => {
+  const f = fixture();
+  const initial = await f.connect();
+  const { version } = f.store.load();
+  const requests = f.requests.length;
+  const observed = observePersonalAgent({ load: f.store.load }, f.accountId);
+  expect(observed.isActive()).toBe(true);
+  expect(observed.sessionId).toBe(initial.sessionId);
+  expect('fetch' in observed).toBe(false);
+  for (const secret of f.secrets) expect(JSON.stringify(observed)).not.toContain(secret);
+  expect(f.requests).toHaveLength(requests);
+  expect(f.store.load().version).toBe(version);
+  const renewed = await f.open();
+  expect(observed.isActive()).toBe(true);
+  expect(observed.expiresAt).toBe(renewed.expiresAt);
+  f.host.scope = 'agent_memos:read';
+  await f.open();
+  expect(observed.isActive()).toBe(false);
+  const narrow = observePersonalAgent(f.store);
+  await f.disconnect();
+  expect(narrow.isActive()).toBe(false);
 });
 
 test('never retry an ambiguous rotation, and retain the family for revocation until acknowledged', async () => {
