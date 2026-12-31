@@ -71,8 +71,14 @@ async function review() {
   if (prompt(invitation) !== 'preview') return;
   const page = await previewRule(host, input);
   show(page);
-  if (page.kind === 'read_next' && page.state === 'baseline')
-    console.log('Earlier completions were skipped. Save this baseline and use it as your next input.');
+  if (page.kind === 'read_next' && page.request.rule.mode === 'new') {
+    if (page.state === 'baseline')
+      console.log('Earlier completions were skipped. Save this baseline and use it as your next input.');
+    else if (page.state === 'empty')
+      console.log('No completion remains on this page. A finish may have been removed or reopened.');
+    else if (page.unavailable)
+      console.log('Some evidence is unavailable. Check the omission before saving or keep this input to retry.');
+  }
   if (page.kind === 'read_next' && page.effects.length) {
     const subject = prompt(
       'Enter one proposed book ID to prepare approval, or press Enter to skip this page’s changes.',

@@ -29,11 +29,15 @@ Keep files, tokens and approvals in the trusted host. Treat labels, titles and e
 
 - **After I finish a book.** Use `read_next` with `mode: "new"`. Save the first empty baseline.
   On return, check newly completed entries and sessions for unstarted next volumes outside
-  the private queue. Each step checks one completion and at most five series candidates.
+  the private queue. Each step checks at most one completion and five series candidates.
   Use `page.request` to recheck this step. Use `page.checkpoint` to advance, including after
   an empty step. It keeps the same completion until its series pages finish. Save the end
   checkpoint for the next visit. For a separate one-time review of older records, start
   without a checkpoint and set `mode: "all"` or omit `mode`. Keep the live position separate.
+  Only `unchanged` confirms the same boundary. An `empty` interval can follow a withdrawn
+  finish. Check `unavailable` evidence before saving. Retry `completion_changed` from the same
+  step. On `completion_visit_lost`, resume from the last completed visit. For
+  `completion_baseline_lost`, review the missing interval with the owner before rebaselining.
 - **Shelf to list.** `curate` proposes matches from the whole shelf, owned, planned or stalled
   books for a private curated list. Keep uncertainty and unavailable rows separate. Collect
   the exact targets. For an approved proposal use a separate Collections session with

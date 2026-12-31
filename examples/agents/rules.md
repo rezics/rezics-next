@@ -35,8 +35,16 @@ bun examples/agents/review-rule.ts "$PRIVATE/start.json" "$PRIVATE/decision.json
 The live recipe uses `mode: "new"`. It checks newly completed entries and sessions, one source
 record per step. An unchanged visit makes one completion read. A finish can have several series
 memberships or several books at the next number. Review every page, even an empty one. The
-first read fixes the end of the visit. Later finishes wait for the next visit. A reopened,
-retired or concealed record can lose its evidence. Report unavailable results separately.
+first read fixes the end of the visit. Later finishes wait for the next visit. The position
+follows when REZICS recorded the completion. An imported finish can have an earlier reading
+date. Editing a journal date alone does not add a new completion.
+
+| Result | What can you conclude? |
+| --- | --- |
+| `unchanged` | The saved completion boundary is still current. This check says nothing about edits to earlier records. |
+| `empty` | This interval has no retained completion to show. A finish can be withdrawn or reopened before you check. |
+| `unavailable` | A completion could not be disclosed. Check the omission before saving or keep this input to retry. |
+| `activity` | The step has a visible completion. It can lack a series or have no eligible sequel. Review any positive `unavailable` count separately. |
 
 - To keep suggestions without adding a book, press Enter at the book prompt. Type **save** to
   keep the next step. Feed that file back to the reviewer, changing the output path each time.
@@ -208,8 +216,14 @@ cannot establish that nothing changed.
 For `read_next` in `new` mode, use `page.request` to reopen the exact source step for review
 and approval. Use `{rule, checkpoint: page.checkpoint}` to move forward. While series pages
 remain, the checkpoint reopens the same completion and advances only the series cursor.
-If that evidence changes or the series cursor expires, restart from the last completed
-position. Reconcile prior decisions by exact book ID before considering another append.
+Reconcile any earlier append by exact book ID before considering another. On a failed read,
+keep the input. Use the returned recovery action for the same rule and account.
+
+| Error and next action | Recovery |
+| --- | --- |
+| `completion_changed` · `retry_same_request` | The source changed during a read. Retry with the same checkpoint. |
+| `completion_visit_lost` · `restart_selection` | A replay, intermediate page or series cursor is no longer valid. Reopen the last **completed** visit file and review again. |
+| `completion_baseline_lost` · `rebaseline` | The completed boundary is unusable. Review the missing interval independently, for example with a separate all-history scan. Only then start a fresh baseline with the agreed rule. |
 
 Keep the final monitor checkpoint for next time. If a Following cursor expires mid-visit,
 `state: "restart"` returns a checkpoint for replay from the last completed visit. Save that

@@ -82,7 +82,7 @@ const marker = t.Union([
 ]);
 const reading = t.Union([
   t.Object({ kind: t.Literal('read_next'), step }, closed),
-  t.Object({ kind: t.Literal('read_next'), arrivals: completionCheckpoint }, closed),
+  t.Object({ kind: t.Literal('read_next'), arrivals: completionCheckpoint, pending: t.Boolean() }, closed),
   t.Object(
     { kind: t.Literal('read_next'), replay: completionCheckpoint, source: digest, step: t.Optional(step) },
     closed,
