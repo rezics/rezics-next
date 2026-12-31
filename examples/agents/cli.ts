@@ -11,6 +11,7 @@ import { createPublishingTokenProvider } from '@rezics/client/automation';
 import manifest from '../../apps/web/public/agents/index.json';
 import { errorData, run, session } from './stdio.ts';
 import { localAgentHost, privateRecord, recentActivity } from './access.ts';
+import { privateParent } from './reader-store.ts';
 import { openPersonalAgent, personalAgentCommand } from './personal.ts';
 import { openContinuity } from './continuity.ts';
 
@@ -117,9 +118,16 @@ export async function optionsFromEnvironment(env: Environment = process.env): Pr
       throw new AgentError(
         'Use a separate community selection with the community topic, publish access and your own account.',
       );
+    privateParent(communityPath);
     const file = privateRecord(communityPath, 128 * 1024);
-    communitySelection = file.value as RezicsAgentOptions['communitySelection'];
-    approval = { ...approval, isCurrent: file.isCurrent };
+    communitySelection = file.value as NonNullable<RezicsAgentOptions['communitySelection']>;
+    const { change, expiresAt } = communitySelection;
+    const tool = change?.kind === 'publish' ? 'discussion_publish_own' : 'club_apply';
+    approval = {
+      ...approval,
+      isCurrent: () => file.isCurrent() && manualAgentToken(accountId, token) === token,
+      policy: { origin, accountId, expiresAt, rules: [{ tool, exact: { change } }] },
+    };
   }
   let ruleSelection: RezicsAgentOptions['ruleSelection'];
   if (rulePath !== undefined) {

@@ -75,8 +75,8 @@ bodies stay concealed. Reading leaves markers and notification state unchanged.
    - For a reply, use `kind: "reply"` with `threadId`, `parentId` and `parentRevisionId`
      from the exact chosen opening or reply. Read the parent before composing.
 3. Show the person the author, exact wording, destination, audience, licence, links and
-   classification or parent. Preparation sends no Post. Stop unless they approve this
-   exact `change` in the trusted host.
+   classification or parent. Preparation sends no Post. Give them the original prepare
+   arguments for their private terminal. Stop unless they approve the exact change there.
 4. Under publish access use `discussion_publish_own({change})` unchanged. A fresh review
    checks the Realm head, posting choices or parent and reply permission before sending.
    The Post command has no atomic precondition for the Realm head or parent revision.
@@ -137,14 +137,28 @@ and the complete `readingSchedule` of up to 12 meetings. Each uses `date` in YYY
 `editionId` and `reading`. Retain each existing `id` and any intended `guide`,
 `discussionThreadId` and `pollThreadId`. Omit `id` for a new meeting. Check links and
 assignments again after changing editions. Review every removal. An empty array clears
-the schedule. Compare the previous and proposed meetings with the manager. After the host
-selects this exact change under publish access, use `club_apply({change})` and read the
-schedule again. A conflict needs a fresh head and a new review.
+the schedule. Compare the previous and proposed meetings with the manager. Give them
+the original prepare arguments. The terminal issues the IDs for new meetings. After
+approval use `club_apply({change})` with that exact saved change. Read the schedule again
+in a separate read session. A conflict needs a fresh head and a new review.
+
+## Hand the proposal to the account owner
+
+The owner runs `examples/agents/review-community.ts` in a private terminal, choosing
+`discussion` or `club`, a private proposal path and a new approval path. See
+`examples/agents/community.md` in the installed checkout. The owner checks the complete
+change and current evidence before typing **approve**. The reviewer creates a local
+selection and sends no change. Never request credentials, choose the approval file,
+provide a command key or approve on the person's behalf.
+
+Only a separate publishing host can use the version 1 selection. It binds one exact
+change for ten minutes. Use a separate read session to check outcomes. A replaced or
+expired approval requires the owner's attention.
 
 ## Recover a change
 
 For tools accepting a `key`, use one fresh UUID per decision. For publication or schedule
 replacement the host binds the origin, account, key and prepared change outside the model.
 Keep credentials and host files out of tool inputs. After a lost response, keep the same
-selection, key and payload. Check current state before retrying. An applied result requires
+unexpired selection, key and payload. Check current state before retrying. An applied result requires
 readback only. A later denial cannot resolve an earlier unknown outcome.

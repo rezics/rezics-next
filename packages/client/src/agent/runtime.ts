@@ -46,7 +46,14 @@ export class AgentError extends Error {
 /** Catch a stale terminal credential before opening private tools. Kernel still verifies and authorizes the JWT. */
 export function manualAgentToken(accountId: string | undefined, token: string): string {
   try {
-    if (accountId && Value.Check(id, accountId) && decodeJwt(token).sub === accountId) return token;
+    const { sub, exp } = decodeJwt(token);
+    if (
+      accountId &&
+      Value.Check(id, accountId) &&
+      sub === accountId &&
+      (exp === undefined || (Number.isFinite(exp) && exp > Date.now() / 1000))
+    )
+      return token;
   } catch {
     // Never expose token contents or decoder diagnostics.
   }

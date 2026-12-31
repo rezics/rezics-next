@@ -3,6 +3,10 @@ import { AgentError, result, type AgentContext } from './runtime.ts';
 
 export const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096, pattern: '^[^\\x00-\\x1f\\x7f]+$' }));
 export const revision = t.Integer({ minimum: 0, maximum: 2_147_483_647 });
+// Content and Realm resource IDs are routed. Approval keys and local meeting IDs can also be UUIDv4.
+export const resourceId = t.String({
+  pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+});
 export const invalid = () => new AgentError('Invalid or incorrectly scoped community response.');
 
 export function nextCursor(next: string | null, previous?: string, limit = 4096) {

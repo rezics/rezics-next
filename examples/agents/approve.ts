@@ -9,16 +9,10 @@ import {
 } from '@rezics/client/agent';
 import { privateRecord } from './access.ts';
 import { optionsFromEnvironment } from './cli.ts';
-import { errorData } from './stdio.ts';
+import { errorData, terminalText } from './stdio.ts';
 
 function display(value: unknown) {
-  // Data from a proposal must not reposition the terminal or change text direction.
-  console.log(
-    JSON.stringify(value, null, 2).replace(
-      /[\p{Bidi_Control}\u0080-\u009f\u2028\u2029]/gu,
-      (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'),
-    ),
-  );
+  console.log(terminalText(value));
 }
 
 export function prepareApproval(options: RezicsAgentOptions, proposed: unknown, duration: string) {
