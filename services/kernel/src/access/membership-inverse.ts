@@ -200,6 +200,10 @@ export function createMembershipInverseCommands(config: {
         route: route(input.accountId),
         id: input.accountId,
         kind: 'membership-inverse-reserved',
+        history: {
+          subject: input.principal.kind === 'organization' ? input.principal.id : input.accountId,
+          member: input.accountId,
+        },
         key: input.key,
         input: {
           accountId: input.accountId,
@@ -306,6 +310,10 @@ export function createMembershipInverseCommands(config: {
           route: route(identity.accountId),
           id: identity.accountId,
           kind: config.releaseCommandKind ?? 'membership-inverse-released',
+          history: {
+            subject: identity.principal.kind === 'organization' ? identity.principal.id : identity.accountId,
+            member: identity.accountId,
+          },
           key: identity.key,
           additionalEvents: () => (followEvent ? [followEvent] : []),
           // An ordinary release retains its existing receipt digest.

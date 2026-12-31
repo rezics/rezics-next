@@ -79,7 +79,9 @@ identifies the hold's purpose and related account. An organization operating aut
 or delete each account and release its responsibility.
 
 The tombstone transaction stores a durable cleanup checkpoint. The accounts work module consumes the committed
-tombstone event and runs separate workflows of at most 100 membership rows, ordered by member ID and validity range.
+tombstone event and runs separate workflows of at most 63 membership rows, ordered by the native random row key.
+Each receipt and event names the organization and every member on the page, including former owners.
+The 64-account History limit includes the organization. Older receipts retain their original release list.
 Each page commits the removed rows, terminal reservation proofs and its cursor with an immutable receipt before
 releasing the corresponding inverse rows on their own actor anchors. Replay finishes the same receipt's releases;
 restart resumes the saved step. Final cleanup runs the existing deleted-handle retirement step under the same

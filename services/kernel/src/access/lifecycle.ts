@@ -10,6 +10,7 @@ import { workflowApprovalBinding } from './workflow-approvals.ts';
 import tombstoneOperator from './workflow-approvals-tombstone-operator.sql';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import { LifecycleDeniedError, lifecycleExecutor } from './lifecycle-20261025094010-command.ts';
+import { LIFECYCLE_ID_NAMESPACE as ID_NAMESPACE, fenceReceiptId } from './lifecycle-history.ts';
 export { LifecycleDeniedError } from './lifecycle-20261025094010-command.ts';
 import { handleRoute } from './handle-route.ts';
 import type { Pool, PoolClient } from 'pg';
@@ -38,6 +39,7 @@ import handleRead from './lifecycle-handle-read.sql';
 import handleReserve from './lifecycle-handle-reserve.sql';
 import handleChange from './lifecycle-handle-change.sql';
 import handleExpire from './lifecycle-handle-expire.sql';
+import expiryOwner from './lifecycle-handle-expiry-owner.sql';
 import accountCreate from './lifecycle-create.sql';
 import grantsInsert from './lifecycle-default-grants.sql';
 import activateStatement from './lifecycle-activate.sql';
@@ -114,11 +116,8 @@ export const LIFECYCLE_ACTIONS: ActionCatalogue = new Map([
 ]);
 const ACTOR_ACTIONS = ['account:update', 'account:delete'];
 const ORGANIZATION_ACTIONS = [...ACTOR_ACTIONS, 'organization:membership', 'account:manage', 'access:grant'];
-const ID_NAMESPACE = '9e068400-e1f4-8ba0-925e-098dec304890';
 const handleReservationId = (transactionId: string, route: number) =>
   derivedId(ID_NAMESPACE, `${transactionId}:handle`, route);
-const fenceReceiptId = (transactionId: string, route: number) =>
-  derivedId(ID_NAMESPACE, `${transactionId}:fence`, route);
 
 function requireAllowed(value: unknown): asserts value {
   if (!value) throw new LifecycleDeniedError();
@@ -544,7 +543,7 @@ export function createLifecycleInternals(
       const input = transitionInput(value);
       const route = handleRoute(input.handle);
       return execute(
-        { route, id: input.handle, kind: 'handle-held', key: input.key, input },
+        { route, id: input.handle, kind: 'handle-held', history: { subject: input.accountId }, key: input.key, input },
         async (tx, transactionId) => {
           requireAllowed(
             affected(
@@ -581,6 +580,7 @@ export function createLifecycleInternals(
           route: accountRoute(input.accountId),
           id: input.accountId,
           kind: 'organization-handle-published',
+          history: { subject: input.accountId, owner: ownerAccountId },
           key: input.key,
           input: { ...input, ownerAccountId, ownerReservationId },
         },
@@ -605,7 +605,14 @@ export function createLifecycleInternals(
       const operation = await readOperation(pool, input);
       const route = handleRoute(input.handle);
       return execute(
-        { route, id: input.handle, kind: 'transition-handle-claimed', key: input.key, input },
+        {
+          route,
+          id: input.handle,
+          kind: 'transition-handle-claimed',
+          history: { subject: input.accountId },
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           requireAllowed(matchesOperation(operation, input) && operation!.state !== 'cancelled');
           requireAllowed(
@@ -632,7 +639,14 @@ export function createLifecycleInternals(
       const operation = await readOperation(pool, input);
       const route = handleRoute(input.expectedHandle);
       return execute(
-        { route, id: input.expectedHandle, kind: 'transition-handle-redirected', key: input.key, input },
+        {
+          route,
+          id: input.expectedHandle,
+          kind: 'transition-handle-redirected',
+          history: { subject: input.accountId },
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           requireAllowed(
             matchesOperation(operation, input) && operation!.state !== 'cancelled' && operation!.oldReservationId,
@@ -689,6 +703,7 @@ export function createLifecycleInternals(
           route: accountRoute(input.accountId),
           id: input.accountId,
           kind: 'handle-transition-completed',
+          history: { subject: input.accountId },
           key: input.key,
           input,
         },
@@ -712,6 +727,7 @@ export function createLifecycleInternals(
           route: accountRoute(input.accountId),
           id: input.accountId,
           kind: 'handle-transition-cancelled',
+          history: { subject: input.accountId },
           key: input.key,
           input,
         },
@@ -729,7 +745,14 @@ export function createLifecycleInternals(
       const operation = await readOperation(pool, input);
       const route = handleRoute(input.handle);
       return execute(
-        { route, id: input.handle, kind: 'handle-transition-released', key: input.key, input },
+        {
+          route,
+          id: input.handle,
+          kind: 'handle-transition-released',
+          history: { subject: input.accountId },
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           requireAllowed(matchesOperation(operation, input) && operation!.state === 'cancelled');
           requireAllowed(
@@ -749,7 +772,17 @@ export function createLifecycleInternals(
       input = { ...input, handle: normalizeLookupHandle(input.handle) };
       const route = accountRoute(input.accountId);
       return execute(
-        { route, id: input.accountId, kind: 'registration-expired', key: input.key, input },
+        {
+          route,
+          id: input.accountId,
+          kind: 'registration-expired',
+          history: async (tx) => ({
+            subject: input.accountId,
+            operator: (await locked(tx, input.accountId)).operatorAccountId,
+          }),
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           const account = await locked(tx, input.accountId);
           requireAllowed(
@@ -787,7 +820,14 @@ export function createLifecycleInternals(
             )
           : null;
       return execute(
-        { route, id: input.handle, kind: 'registration-handle-released', key: input.key, input },
+        {
+          route,
+          id: input.handle,
+          kind: 'registration-handle-released',
+          history: { subject: input.accountId },
+          key: input.key,
+          input,
+        },
         async (tx) => {
           // Only the committed expiry of this signup can authorize retirement.
           // Receipt replay precedes this body. Every new key must spend the same
@@ -870,6 +910,7 @@ export function createLifecycleInternals(
           route,
           id: handle,
           kind: 'handle-reserved',
+          history: { subject: input.accountId },
           key: input.key,
           input: { handle, accountId: input.accountId },
           ...(authorization ? { actor: context!.actor, deadline: context!.deadline, authorization } : {}),
@@ -914,6 +955,7 @@ export function createLifecycleInternals(
           route,
           id: input.accountId,
           kind: 'actor-pending',
+          history: { subject: input.accountId },
           key: input.key,
           input: { handle, reservationId: input.reservationId },
         },
@@ -959,7 +1001,14 @@ export function createLifecycleInternals(
           epoch(proof.authnEpoch),
       );
       return execute(
-        { route, id: input.accountId, kind: 'actor-activated', key: input.key, input: proof },
+        {
+          route,
+          id: input.accountId,
+          kind: 'actor-activated',
+          history: { subject: input.accountId },
+          key: input.key,
+          input: proof,
+        },
         async (tx, transactionId) => {
           const changed = await activateStatement.run(tx, {
             route,
@@ -990,7 +1039,14 @@ export function createLifecycleInternals(
       input = { ...input };
       const route = accountRoute(input.accountId);
       return execute(
-        { route, id: input.accountId, kind: 'self-read-installed', key: input.key, input: {} },
+        {
+          route,
+          id: input.accountId,
+          kind: 'self-read-installed',
+          history: { subject: input.accountId },
+          key: input.key,
+          input: {},
+        },
         async (tx, transactionId) => {
           const account = await locked(tx, input.accountId);
           requireAllowed(account.kind === 'actor' && account.state === 'active' && !account.fenced);
@@ -1013,6 +1069,7 @@ export function createLifecycleInternals(
           route,
           id: handle,
           kind: 'handle-claimed',
+          history: { subject: input.accountId },
           key: input.key,
           input: { handle, accountId: input.accountId, reservationId: input.reservationId, proof },
         },
@@ -1061,7 +1118,14 @@ export function createLifecycleInternals(
       const handle = normalizeLookupHandle(input.handle);
       const route = handleRoute(handle);
       return execute(
-        { route, id: handle, kind: 'handle-redirected', key: input.key, input: { handle, accountId: input.accountId } },
+        {
+          route,
+          id: handle,
+          kind: 'handle-redirected',
+          history: { subject: input.accountId },
+          key: input.key,
+          input: { handle, accountId: input.accountId },
+        },
         async (tx, transactionId) => {
           const at = authoritativeTimeValue(currentCommand(tx).time);
           const reservedUntil = new Date(Date.parse(at) + HANDLE_REDIRECT_TTL_MS).toISOString();
@@ -1088,7 +1152,18 @@ export function createLifecycleInternals(
       const handle = normalizeLookupHandle(input.handle);
       const route = handleRoute(handle);
       return execute(
-        { route, id: handle, kind: 'handle-expired', key: input.key, input: { handle } },
+        {
+          route,
+          id: handle,
+          kind: 'handle-expired',
+          history: async (tx) => {
+            const claim = await expiryOwner.run(tx, { route, handle });
+            requireAllowed(claim?.accountId);
+            return { subject: claim.accountId };
+          },
+          key: input.key,
+          input: { handle },
+        },
         async (tx, transactionId) => {
           requireAllowed(
             affected(
@@ -1182,6 +1257,7 @@ export function createLifecycleInternals(
           route,
           id: input.accountId,
           kind: 'coordination-reserved',
+          history: { subject: input.relatedAccountId, operator: input.accountId },
           key: input.key,
           input: { relatedAccountId: input.relatedAccountId, purpose: input.purpose },
         },
@@ -1226,7 +1302,14 @@ export function createLifecycleInternals(
       const route = accountRoute(input.organizationId);
       requireAllowed(accountRoute(input.reservationId) === accountRoute(input.memberAccountId));
       return execute(
-        { route, id: input.organizationId, kind: 'membership-terminalized', key: input.key, input },
+        {
+          route,
+          id: input.organizationId,
+          kind: 'membership-terminalized',
+          history: { subject: input.organizationId, member: input.memberAccountId },
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           // An existing organization serializes with its own membership commands.
           // A failed organization creation may have no account row yet.
@@ -1265,7 +1348,14 @@ export function createLifecycleInternals(
         input.ownerReservationId,
       );
       return execute(
-        { route, id: input.organizationId, kind: 'organization-created', key: input.key, input },
+        {
+          route,
+          id: input.organizationId,
+          kind: 'organization-created',
+          history: { subject: input.organizationId, owner: input.ownerAccountId },
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           // The owner's coordination row is on the owner anchor. Observe it again
           // under that row lock so a committed suspension fails closed.
@@ -1338,6 +1428,7 @@ export function createLifecycleInternals(
           receipt_id: input.openingReceiptId!,
           previous_floor: String(input.expectedMinimumAuthnEpoch),
         });
+      let openingParties: { operator: string; human: string } | undefined;
       async function readOpening(attempt: CommandAttempt): Promise<PreparedOpening> {
         requireAllowed(management);
         const row = await openingRow(pool);
@@ -1362,6 +1453,7 @@ export function createLifecycleInternals(
           route,
           id: input.accountId,
           kind: 'authentication-floor-advanced',
+          history: async () => ({ subject: input.accountId, ...openingParties }),
           key: barrierKey(input.purpose, input.key),
           input,
           authorization: {
@@ -1392,6 +1484,7 @@ export function createLifecycleInternals(
                 email?: { proof: object } | { error: unknown };
               },
             ) {
+              openingParties = undefined;
               requireAllowed(prepared.verified === true);
               const { opening } = prepared;
               // Route then id order, the operator's account included, as every lock of the pair.
@@ -1446,6 +1539,7 @@ export function createLifecycleInternals(
                     JSON.stringify(current) === JSON.stringify(opening.row),
                 );
                 await management.authorize(tx, attempt, opening.proof);
+                openingParties = { operator: current.operatorId, human: current.humanId };
               }
               return 'execute';
             },
@@ -1497,6 +1591,7 @@ export function createLifecycleInternals(
           route,
           id: input.accountId,
           kind: 'authentication-established',
+          history: { subject: input.accountId },
           key: `email-completion:${input.receiptId}`,
           input,
           authorization: {
@@ -1552,7 +1647,14 @@ export function createLifecycleInternals(
       input = { ...input };
       const route = accountRoute(input.accountId);
       return execute(
-        { route, id: input.accountId, kind: 'authentication-fenced', key: input.key, input: {} },
+        {
+          route,
+          id: input.accountId,
+          kind: 'authentication-fenced',
+          history: { subject: input.accountId },
+          key: input.key,
+          input: {},
+        },
         async (tx, transactionId) => fence(tx, await locked(tx, input.accountId), false, transactionId),
       );
     },
@@ -1585,6 +1687,7 @@ export function createLifecycleInternals(
           route,
           id: input.accountId,
           kind: 'authentication-established',
+          history: { subject: input.accountId },
           key: `consent-completion:${input.receiptId}`,
           input: { accountId: input.accountId, receiptId: input.receiptId, minimumAuthnEpoch: minimum },
           authorization: {
@@ -1634,6 +1737,7 @@ export function createLifecycleInternals(
           route,
           id: input.accountId,
           kind: 'authentication-established',
+          history: { subject: input.accountId },
           key: input.key,
           input: proof,
           authorization: {
@@ -1725,6 +1829,7 @@ export function createLifecycleCommands(config: Boundary & { access: Access }) {
           route: accountRoute(input.accountId),
           id: input.accountId,
           kind: 'account-handle-published',
+          history: { subject: input.accountId },
           key: input.key,
           input,
           actor: context.actor,
@@ -1757,6 +1862,7 @@ export function createLifecycleCommands(config: Boundary & { access: Access }) {
           route,
           id: input.accountId,
           kind: 'account-updated',
+          history: { subject: input.accountId, operator: subject?.operatorAccountId ?? null },
           key: input.key,
           input: { patch },
           additionalEvents: () =>
@@ -1835,6 +1941,11 @@ export function createLifecycleCommands(config: Boundary & { access: Access }) {
           route,
           id: input.organizationId,
           kind: 'membership-changed',
+          history: {
+            subject: input.organizationId,
+            member: input.memberAccountId,
+            ...(input.role === 'owner' ? { owner: input.memberAccountId } : {}),
+          },
           key: input.key,
           input,
           actor: context.actor,
@@ -1954,6 +2065,11 @@ export function createLifecycleCommands(config: Boundary & { access: Access }) {
           route,
           id: input.accountId,
           kind: 'account-tombstoned',
+          history: {
+            subject: input.accountId,
+            operator: operatorId,
+            ...(organization ? { owner: context.actor.accountId } : {}),
+          },
           additionalEvents: () =>
             subject?.kind === 'organization'
               ? [

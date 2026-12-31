@@ -96,6 +96,7 @@ export function createRealmMembershipTransitions(config: {
           route: parameters.route,
           id: input.accountId,
           kind: 'realm-membership-transition-consumed',
+          history: { subject: input.accountId, member: input.accountId },
           key: input.key,
           deadline,
           input: {

@@ -12,6 +12,7 @@ import type { KernelClock } from '../clock.ts';
 import {
   runCommand,
   currentCommand,
+  commandTime,
   authoritativeTimeValue,
   type CommandAuthorization,
   type CommandAttempt,
@@ -25,7 +26,6 @@ import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import {
-  accessCheck,
   type Access,
   type AccessClient,
   type AccessContext,
@@ -37,7 +37,9 @@ import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { readAccount, type Account } from './account-data.ts';
 import { actingCommandAccount, commandAccessContext } from './command-admission.ts';
 import type { LifecycleRequest, OpeningManagement } from './lifecycle.ts';
-import { createAccess as createPermissionAccess } from './permission.ts';
+import { createAccess as createPermissionAccess, permissionHistoryAccounts } from './permission.ts';
+import { bindCommandHistoryEvidence } from '../history/application/index.ts';
+import { prepareLifecycleHistory, type LifecycleOperation, type LifecycleParties } from './lifecycle-history.ts';
 import { ACCESS_EVIDENCE_TTL_MS, accessEvidenceDeadline } from './evidence-deadline.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
 import accountRead from './operator-account.sql';
@@ -134,9 +136,11 @@ export type OperatorConfig = {
   /** Trusted shared token keys; required only for responsibility pages. */
   cursorKeys?: KeyRing;
 };
+type OperatorKind<T> = T extends `operator.${infer K}` ? K : never;
 type Mutation = {
   anchor: string;
-  kind: string;
+  kind: OperatorKind<LifecycleOperation>;
+  history: LifecycleParties;
   key: string;
   input: unknown;
   actor?: AccountActor;
@@ -176,6 +180,12 @@ function executor(pool: Pool, clock: () => Date) {
         },
       },
       async (tx, { transactionId }) => {
+        const declare = await prepareLifecycleHistory(
+          tx,
+          `access.operator.${options.kind}`,
+          options.history,
+          !!options.counterChanged,
+        );
         const value = await body(tx, transactionId);
         const events: CommandEvent[] = [
           { type: `com.rezics.access.operator.${options.kind}.v1`, subject: options.anchor, data: value },
@@ -186,6 +196,7 @@ function executor(pool: Pool, clock: () => Date) {
             subject: options.anchor,
             data: { accountId: options.anchor, at: authoritativeTimeValue(currentCommand(tx).time) },
           });
+        await declare?.(events.slice(1));
         return {
           value,
           events,
@@ -311,16 +322,15 @@ export function createOperatorCommands(config: OperatorConfig) {
         requireAllowed(operator.kind === 'actor' && operator.accountId === context.actor.accountId);
       }
       const permissionContext = Object.assign(preparation, { account: actualHuman });
-      const allowed = await accessCheck(
-        evaluation.access,
-        context.actor,
-        managementAction,
-        { route: route(input.operatorAccountId), id: input.operatorAccountId },
-        permissionContext,
-      );
+      const resource = { route: route(input.operatorAccountId), id: input.operatorAccountId };
+      const evidence = await evaluation.access.prepare?.(context.actor, managementAction, resource, permissionContext);
+      const historyAccounts = permissionHistoryAccounts(evidence, context.actor, managementAction, resource);
+      const allowed = (client: AccessClient) =>
+        evaluation.access.authorize(client, context.actor, managementAction, resource, evidence, commandTime(client));
       live(deadline);
       return {
         actualHuman,
+        historyAccounts,
         operator,
         subject,
         membershipValid,
@@ -405,6 +415,7 @@ export function createOperatorCommands(config: OperatorConfig) {
       if (typeof proof === 'object' && proof !== null) proofs.delete(proof);
       requireAllowed(prepared && prepared.attempt === attempt);
       await finalOpening(tx, prepared.context, prepared.input, prepared.facts);
+      if (prepared.facts.historyAccounts) bindCommandHistoryEvidence(tx, prepared.facts.historyAccounts);
     },
   };
   managements.set(access, management);
@@ -497,6 +508,7 @@ export function createOperatorCommands(config: OperatorConfig) {
           route: subjectRoute,
           id: input.subjectAccountId,
           kind: 'operator.subject-fenced',
+          history: { subject: input.subjectAccountId, operator: input.operatorAccountId },
           key: input.key,
           input,
         },
@@ -534,6 +546,7 @@ export function createOperatorCommands(config: OperatorConfig) {
         {
           anchor: input.operatorAccountId,
           kind: 'management-provisioned',
+          history: { subject: input.operatorAccountId, operator: input.operatorAccountId },
           key: input.key,
           input: { managementAction },
         },
@@ -560,7 +573,13 @@ export function createOperatorCommands(config: OperatorConfig) {
       requireAllowed(input.operatorAccountId !== input.subjectAccountId);
       route(input.subjectAccountId);
       return execute(
-        { anchor: input.operatorAccountId, kind: 'responsibility-reserved', key: input.key, input },
+        {
+          anchor: input.operatorAccountId,
+          kind: 'responsibility-reserved',
+          history: { subject: input.subjectAccountId, operator: input.operatorAccountId },
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           requireAllowed(eligible(await locked(tx, input.operatorAccountId)));
           const reservationId = derivedId(NAMESPACE, `${transactionId}:responsibility`, route(input.operatorAccountId));
@@ -602,7 +621,18 @@ export function createOperatorCommands(config: OperatorConfig) {
       const operator = await read(input.operatorAccountId);
       const bound = operator ? databaseDeadline(operator, deadline) : '';
       return execute(
-        { anchor: input.subjectAccountId, kind: 'relation-recorded', key: input.key, input, counterChanged: true },
+        {
+          anchor: input.subjectAccountId,
+          kind: 'relation-recorded',
+          history: {
+            subject: input.subjectAccountId,
+            operator: input.operatorAccountId,
+            previousOperator: input.expectedOperatorAccountId,
+          },
+          key: input.key,
+          input,
+          counterChanged: true,
+        },
         async (tx, transactionId) => {
           live(deadline);
           // The responsibility row is on the operator. Lock that account with the
@@ -683,7 +713,13 @@ export function createOperatorCommands(config: OperatorConfig) {
       input = { ...input };
       route(input.operatorAccountId);
       return execute(
-        { anchor: input.subjectAccountId, kind: 'responsibility-retired', key: input.key, input },
+        {
+          anchor: input.subjectAccountId,
+          kind: 'responsibility-retired',
+          history: { subject: input.subjectAccountId, operator: input.operatorAccountId },
+          key: input.key,
+          input,
+        },
         async (tx, transactionId) => {
           const subject = await account(tx, input.subjectAccountId);
           requireAllowed(
@@ -723,7 +759,13 @@ export function createOperatorCommands(config: OperatorConfig) {
         }),
       );
       return execute(
-        { anchor: input.operatorAccountId, kind: 'responsibility-released', key: input.key, input },
+        {
+          anchor: input.operatorAccountId,
+          kind: 'responsibility-released',
+          history: { subject: input.subjectAccountId, operator: input.operatorAccountId },
+          key: input.key,
+          input,
+        },
         async (tx) => {
           const operator = await locked(tx, input.operatorAccountId);
           requireAllowed(operator.state === 'active');
@@ -802,6 +844,11 @@ export function createOperatorCommands(config: OperatorConfig) {
         {
           anchor: input.operatorAccountId,
           kind: 'opening-authorized',
+          history: {
+            subject: input.subjectAccountId,
+            operator: input.operatorAccountId,
+            human: context.actor.accountId,
+          },
           key: input.key,
           input: { ...input, managementAction },
           actor: context.actor,
@@ -860,6 +907,11 @@ export function createOperatorCommands(config: OperatorConfig) {
         {
           anchor: input.operatorAccountId,
           kind: 'opening-consumed',
+          history: {
+            subject: input.subjectAccountId,
+            operator: input.operatorAccountId,
+            human: context.actor.accountId,
+          },
           key: input.key,
           input: { ...input, managementAction },
           actor: context.actor,
@@ -908,6 +960,7 @@ export function createOperatorCommands(config: OperatorConfig) {
         if (typeof proof === 'object' && proof !== null) proofs.delete(proof);
         requireAllowed(prepared && prepared.attempt === attempt);
         await finalOpening(tx, context, input, prepared.facts);
+        if (prepared.facts.historyAccounts) bindCommandHistoryEvidence(tx, prepared.facts.historyAccounts);
         current = prepared.facts;
         return 'execute';
       },

@@ -41,10 +41,10 @@ Each write changes at most one row. The temporal primary key still checks exclus
 
 ## Organization cleanup step
 
-- Touches: at most 100 membership rows after the saved key cursor and their exact reservation slots and inverse
+- Touches: at most 63 membership rows after the saved key cursor and their exact reservation slots and inverse
   rows. Inverse releases lock only each affected member's anchor and remove only this organization's reservation.
 - Bound: O(batch) rows and statements per step; O(members / batch) steps, with a final empty step when the count is
-  an exact multiple of 100. A step is independent of other organizations and completed history.
+  an exact multiple of 63. A step is independent of other organizations and completed history.
 - Growth check: `test/access/growth-organization-close.test.ts`, one fixed-batch step as membership grows at
   `[256, 1024, 4096]`, with a warm-up.
 

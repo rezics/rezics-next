@@ -271,6 +271,7 @@ export async function continueErasureDeletion(pool: Pool, continuationId: string
           route,
           id: continuationId,
           kind: 'cleanup-continuation.recorded',
+          history: { subject: snapshot.accountId, operator: snapshot.priorOperatorAccountId },
           key: `committed:${entry.key}`,
           input: { continuationId, step: entry.step, target: entry.target, key: entry.key, digest: entry.digest },
         },
@@ -364,13 +365,14 @@ export function createCommittedContinuations(config: {
     const commandKey = `committed:${presented.key}`;
     refused(commandKey.length <= 240);
     // Core receipt replay skips the body, so expiry also guards admission to replay.
-    await loadRoot(reference);
+    const snapshot = await loadRoot(reference);
     try {
       const outcome = await execute()(
         {
           route: sealedReference.route,
           id: sealedReference.continuationId,
           kind: 'cleanup-continuation.recorded',
+          history: { subject: snapshot.accountId, operator: snapshot.priorOperatorAccountId },
           key: commandKey,
           input: {
             continuationId: sealedReference.continuationId,
@@ -489,6 +491,11 @@ export function createCommittedContinuations(config: {
             route,
             id: continuationId,
             kind: 'cleanup-continuation.renewed',
+            history: async (tx) => {
+              const root = await oneRow(() => loadContinuation.run(tx, { route, continuation_id: continuationId }));
+              if (!root) throw new GrantDeniedError();
+              return { subject: root.accountId, operator: root.priorOperatorAccountId };
+            },
             key: `renew:${continuationId}:${iso}`,
             input: { continuationId, at: iso },
             actor,

@@ -5,18 +5,29 @@ import { SUBJECT_ADOPTED, SUBJECT_REVISED } from '../semantic/events.ts';
 import { accountDiscoverySemantic } from './adapters/bind.ts';
 import type { Pool } from 'pg';
 import type { CloudEvent } from '../events/log.ts';
-import { noEffect, runCommand } from '../command/command.ts';
+import { type CommandTransaction, noEffect, runCommand } from '../command/command.ts';
 import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
+import { bindCommandHistoryEvidence, declareEventHistory } from '../history/application/index.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { handleRoute } from './handle-route.ts';
+import { lifecycleRoles, LIFECYCLE_SERVICE_ID } from './lifecycle-history.ts';
 import { classifyUnavailability } from './unavailable.ts';
 
 const serviceIdentity = {
-  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  principal: { kind: 'account', id: LIFECYCLE_SERVICE_ID },
   basis: { clientId: 'internal-access', requestedBy: null },
 } as const;
 type Intent = { route: number; accountId: string; revision: string };
+
+/** The exact native account or intent is locked by this command. The internal
+ * service has no human principal, and these events have no receipt. */
+async function recordDiscoverySubject(tx: CommandTransaction, accountId: string) {
+  const accounts = lifecycleRoles({ subject: accountId });
+  bindCommandHistoryEvidence(tx, accounts);
+  await declareEventHistory(tx, [{ artifactType: 'outbox-event/v1', accounts }]);
+}
+
 function validate(input: Intent) {
   const route = routeOf(input.accountId);
   if (
@@ -64,6 +75,7 @@ export async function consumeAccountDiscoveryClaim(deps: { pool: Pool; clock?: (
         [route, input.accountId, claimPartition, input.revision],
       );
       if (!consumed.rowCount) return noEffect(true);
+      await recordDiscoverySubject(tx, input.accountId);
       // The native hook assigns the revision and queues the source notification.
       await tx.query(
         'UPDATE access.account SET discovery_revision=discovery_revision WHERE route=$1 AND account_id=$2',
@@ -103,6 +115,7 @@ export async function deliverAccountDiscoveryIntent(
         [input.route, input.accountId, input.revision],
       );
       if (!removed.rowCount) return noEffect(false);
+      await recordDiscoverySubject(tx, input.accountId);
       return {
         value: true,
         events: [

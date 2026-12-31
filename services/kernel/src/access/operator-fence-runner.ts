@@ -24,7 +24,8 @@ import fenceSubject from './operator-fence-subject.sql';
 import nativeFence from './lifecycle-fence.sql';
 import fenceOrigin from './operator-fence-origin.sql';
 
-const PAGE_SIZE = 100;
+// Keep one place in the 64-party history scope for the operator.
+const PAGE_SIZE = 63;
 export const keyOf = (cursor?: string) =>
   createHash('sha256')
     .update(cursor ?? 'first')
@@ -56,8 +57,9 @@ export function createOperatorFenceRunner(config: {
     receipt: LifecycleReceipt,
   ): Promise<void>;
 }) {
-  const pageSize = config.pageSize ?? PAGE_SIZE;
-  allow(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= PAGE_SIZE);
+  const requested = config.pageSize ?? PAGE_SIZE;
+  allow(Number.isInteger(requested) && requested >= 1 && requested <= 100);
+  const pageSize = Math.min(requested, PAGE_SIZE);
   const actions = new Map([['account:manage', { anonymous: false }]]);
   const access = createAccess({ actions, accountEvidence: () => null });
   installAccessClock(access, config.clock ?? systemClock);
@@ -126,6 +128,11 @@ export function createOperatorFenceRunner(config: {
         route: root.route,
         id: root.accountId,
         kind: lifting ? 'operator.unfence-page' : 'operator.fence-page',
+        history: {
+          subject: root.accountId,
+          operator: root.accountId,
+          children: batch?.operators.map((row) => row.subjectAccountId) ?? [],
+        },
         key: pageEntry.key,
         input: { continuationId: root.continuationId, cursor: cursor ?? null },
       },
@@ -177,6 +184,7 @@ export function createOperatorFenceRunner(config: {
             route,
             id: subjectAccountId,
             kind: 'operator.subject-unfenced',
+            history: { subject: subjectAccountId, operator: root.accountId },
             key: child.key,
             input: { continuationId: root.continuationId, subjectAccountId, reservationId },
           },
@@ -210,6 +218,7 @@ export function createOperatorFenceRunner(config: {
             route,
             id: subjectAccountId,
             kind: 'operator.subject-fenced',
+            history: { subject: subjectAccountId, operator: root.accountId },
             key: child.key,
             input: { operatorAccountId: root.accountId, subjectAccountId, reservationId, key: child.key },
           },

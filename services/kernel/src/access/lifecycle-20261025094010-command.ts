@@ -10,7 +10,12 @@ import {
 import type { AccountActor } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 
-const SERVICE_ID = '00000000-0000-8000-8000-000000000001';
+import {
+  LIFECYCLE_SERVICE_ID,
+  prepareLifecycleHistory,
+  type LifecycleHistory,
+  type LifecycleOperation,
+} from './lifecycle-history.ts';
 import { LifecycleDeniedError } from './contract/errors.ts';
 export { LifecycleDeniedError } from './contract/errors.ts';
 function requireAllowed(value: unknown): asserts value {
@@ -19,7 +24,8 @@ function requireAllowed(value: unknown): asserts value {
 type Mutation = {
   route: number;
   id: string;
-  kind: string;
+  kind: LifecycleOperation;
+  history: LifecycleHistory;
   key: string;
   input: unknown;
   additionalEvents?: () => Array<{ type: string; subject?: string; data: unknown }>;
@@ -42,7 +48,7 @@ export function lifecycleExecutor(pool: Pool, clock?: () => Date) {
     const actor = options.actor;
     requireAllowed(!actor || options.authorization);
     const basis = {
-      actorAccountId: actor?.accountId ?? SERVICE_ID,
+      actorAccountId: actor?.accountId ?? LIFECYCLE_SERVICE_ID,
       clientId: actor?.clientId ?? 'internal-access',
       requestedBy: actor?.requestedBy ?? null,
     };
@@ -65,16 +71,21 @@ export function lifecycleExecutor(pool: Pool, clock?: () => Date) {
         },
       },
       async (tx, { transactionId }) => {
+        const declare = await prepareLifecycleHistory(
+          tx,
+          `access.${options.kind}`,
+          options.history,
+          !!options.additionalEvents,
+        );
         const value = await body(tx, transactionId, {
           key: `${options.route}:${options.key}`,
           digest: digest.toString('hex'),
         });
+        const extra = options.additionalEvents?.() ?? [];
+        await declare?.(extra);
         return {
           value,
-          events: [
-            { type: `com.rezics.access.${options.kind}.v1`, subject: options.id, data: value },
-            ...(options.additionalEvents?.() ?? []),
-          ],
+          events: [{ type: `com.rezics.access.${options.kind}.v1`, subject: options.id, data: value }, ...extra],
         };
       },
     );
