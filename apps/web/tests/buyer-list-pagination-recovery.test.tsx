@@ -89,7 +89,7 @@ test('First and later empty buyer pages use bounded localized navigation in ever
 
       show(false, next); // Even a sparse first page cannot claim global absence when more is returned.
       expect(host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(pageEmpty);
-      expect(links().map((link) => link.textContent)).toEqual(['2']);
+      expect(links().map((link) => link.textContent)).toEqual([m.search_window_next()]);
     }
   }
 });

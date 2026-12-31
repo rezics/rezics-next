@@ -618,7 +618,7 @@ export const ReturnToSecondPage: Story = {
   render: () => <Entry />,
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement);
-    const label = m.library_window_number({ page: 2 }) + ' · ' + m.drive_files();
+    const label = [m.search_window_next(), m.library_window_number({ page: 2 }), m.drive_files()].join(' · ');
     await userEvent.click(await screen.findByRole('button', { name: label }));
     await userEvent.click(await screen.findByText(names[24]!));
     await userEvent.click(await screen.findByRole('button', { name: m.atlas_reader_back() }));
@@ -644,7 +644,7 @@ export const MultiSelect: Story = {
     await expect(screen.getByText(m.library_collection_selection_count({ count: 3 }))).toBeVisible();
     await userEvent.click(await checkbox(all));
     await expect(screen.getByText(m.library_collection_selection_count({ count: DRIVE_PAGE_SIZE }))).toBeVisible();
-    const second = m.library_window_number({ page: 2 }) + ' · ' + m.drive_files();
+    const second = [m.search_window_next(), m.library_window_number({ page: 2 }), m.drive_files()].join(' · ');
     await userEvent.click(screen.getByRole('button', { name: second }));
     await expect(await select(24)).toHaveAttribute('aria-checked', 'false');
     await expect(await checkbox(all)).toHaveAttribute('aria-checked', 'false');

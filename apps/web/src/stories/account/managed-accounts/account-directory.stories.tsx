@@ -189,7 +189,7 @@ export const ReturnToSecondPage: Story = {
     const main = within(within(context.canvasElement).getByRole('main'));
     const next = (name: string) =>
       within(main.getByRole('region', { name })).getByRole('link', {
-        name: `${m.library_window_number({ page: 2 })} · ${name}`,
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), name].join(' · '),
       });
     await userEvent.click(next(m.managed_organizations_title()));
     await main.findByRole('link', { name: directoryLinkName(readingGroup) });
@@ -211,7 +211,9 @@ export const ReturnToSecondPage: Story = {
       const section = within(main.getByRole('region', { name }));
       await expect(section.getByText(m.library_window_number({ page: 2 }))).toBeInTheDocument();
       await expect(
-        section.getByRole('link', { name: `${m.library_window_number({ page: 1 })} · ${name}` }),
+        section.getByRole('link', {
+          name: [m.search_window_previous(), m.library_window_number({ page: 1 }), name].join(' · '),
+        }),
       ).toBeVisible();
     }
     await userEvent.click(operated);
@@ -238,7 +240,11 @@ export const ReturnDuringTransfer: Story = {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
     const name = m.managed_operated_title();
-    await userEvent.click(main.getByRole('link', { name: `${m.library_window_number({ page: 2 })} · ${name}` }));
+    await userEvent.click(
+      main.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), name].join(' · '),
+      }),
+    );
     await userEvent.click(await main.findByRole('link', { name: directoryLinkName(archive) }));
     await main.findByRole('heading', { name: m.managed_operator_title() });
     selectManagementStory('transfer');
