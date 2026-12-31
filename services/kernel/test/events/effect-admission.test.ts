@@ -512,6 +512,36 @@ test.serial(
   },
 );
 
+test.serial('immediate native transfer leaves open historical slots with their original owner', async () => {
+  const partition = freshPartition();
+  const events = [0, 1].map(() => ({ ...eventFor(crypto.randomUUID(), new Date().toISOString()), type: PUBLISHED }));
+  const page = { ...envelopeAt(partition, 1, 1n), events };
+  const ids = events.map((_, index) => effectWorkflowId(page, index, nativeEffect.name));
+  await withConnection(relayPool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      await client.query(
+        'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id) VALUES($1,1,0,$2,$3)',
+        [partition, nativeEffect.name, ids[0]],
+      );
+      await effects.admit!(client, [page]);
+      await effects.admit!(client, [page]);
+      const receipts = await client.query(
+        'SELECT state FROM core.history_event_consumer WHERE workflow_id=ANY($1::text[]) ORDER BY event_seq',
+        [ids],
+      );
+      expect(receipts.rows).toEqual([{ state: 'open' }, { state: 'transferred' }]);
+      const items = await client.query(
+        'SELECT work_id FROM pg_temp.effect_admission_owner_item WHERE work_id IN ($1,$2)',
+        events.map((event) => event.id),
+      );
+      expect(items.rows).toEqual([{ work_id: events[1]!.id }]);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+});
+
 test.serial('native deferred work takes only a fresh slot and never completes the historical delivery', async () => {
   const partition = freshPartition();
   const envelope = envelopeAt(partition, 1, 1n);

@@ -321,22 +321,23 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
           }
           // The callback sees all preceding receipts and its own row before it can transfer native custody.
           if (pending.length) await flush();
-          if (effect.delivery === 'native' && effect.deferCompletion) {
+          if (effect.delivery === 'native') {
             const fresh = await insertConsumerReceipts(client, [receipt], true);
             // A pre-existing open receipt may still belong to an older SDK
             // delivery. A replay must never take it over or reopen a closed one.
-            if (fresh?.rowCount === 1)
-              await effect.admit(client, event, { envelope, eventSeq, workflowId: receipt[4] });
+            if (fresh?.rowCount !== 1) continue;
+            await effect.admit(client, event, { envelope, eventSeq, workflowId: receipt[4] });
+            if (!effect.deferCompletion)
+              await client.query(
+                `UPDATE core.history_event_consumer SET state='transferred'
+                 WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer=$4
+                   AND workflow_id=$5 AND state='open'`,
+                receipt,
+              );
             continue;
           }
           await insertConsumerReceipts(client, [receipt]);
           await effect.admit(client, event);
-          if (effect.delivery === 'native')
-            await client.query(
-              `UPDATE core.history_event_consumer SET state='transferred'
-                 WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer=$4 AND state='open'`,
-              [envelope.partition, position, eventSeq, effect.name],
-            );
         }
       }
     }
