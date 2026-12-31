@@ -25,6 +25,11 @@ Decision: a per-query-client in-memory queue chain retains at most nine validate
 directory return operands; explicit native movement, refresh and same-session case/History handoffs preserve it, while
 direct visits, reloads and unapproved navigation start without predecessors.
 
+Report queues and Board history number known positions. Pending appeals and catalogue queues use the same
+numbered controls with up to eight earlier addresses for the same reader, filters and directory return.
+A direct cursor has no known rank. Offer only reachable first, previous and next actions until a restart.
+Keep retry, refresh, receipt inspection and case commands separate from page movement.
+
 `directoryCursor` belongs to discovery; `cursor` belongs to one exact selected queue. `directory` records discovery
 return context and `directoryRealm` preserves its filter independently of a Board's disclosed parent. These operands
 survive queue filters, task changes, pagination, exact report inspection and case return. They never select a reader identity

@@ -2,6 +2,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
+import { visitedPageName } from '../../support/visited-page-name';
 import { PatternStory } from '../../page';
 import { restoredVersion } from '../../moderation/decisions/fixtures';
 import { queueViewports } from './fixtures';
@@ -173,6 +174,7 @@ export const ReviewAppeals: Story = {
     page: {
       ...emptyPage,
       search: workbenchSearch({ place: placeId, tab: 'appeals', publicationKind: 'review' }),
+      next: 'review-appeals-continuation',
       boards: [{ id: placeId, title: 'Readers across languages' }],
       cases: [
         {
@@ -199,6 +201,8 @@ export const ReviewAppeals: Story = {
     );
     await userEvent.click(view.getByRole('button', { name: m.moderation_queue_refresh() }));
     await expect(args.onRefresh).toHaveBeenCalledTimes(1);
+    await userEvent.click(view.getByRole('button', { name: visitedPageName(2) }));
+    await expect(args.onSearch).toHaveBeenCalledWith({ ...args.page.search, cursor: args.page.next });
     const tasks = await openModerationTasks(canvasElement);
     await expect(tasks.getByRole('link', { name: m.moderation_signals_title() })).toHaveAttribute(
       'href',

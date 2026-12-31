@@ -8,7 +8,9 @@ import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
+import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { realmHomePath } from '../../community/realm-destination';
 import { PageHeading } from '../../shell/page-heading';
 import type { ReportsBulkAction } from '../reports-bulk-action';
@@ -39,7 +41,12 @@ import { relatedReportAnchors } from './related-reports';
 import { RelatedReports } from './related-reports-view';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
-import type { WorkbenchWindowMove, WorkbenchWindowRetry, WorkbenchWindowView } from './window-history';
+import {
+  workbenchReaderFence,
+  type WorkbenchWindowMove,
+  type WorkbenchWindowRetry,
+  type WorkbenchWindowView,
+} from './window-history';
 import { WorkbenchWindowNavigation, type WindowClick } from './window-navigation';
 
 const control = moderationControl;
@@ -52,6 +59,7 @@ export type WorkbenchViewProps = {
       Pick<
         WorkbenchRead,
         | 'readerOrigin'
+        | 'readerBinding'
         | 'readKey'
         | 'generation'
         | 'reports'
@@ -218,7 +226,8 @@ export function WorkbenchView({
   const queueScope = workbenchQueueScope(search);
   const boardId = scope.kind === 'board' ? scope.boardId : undefined;
   const unsupported = scope.kind === 'catalogue' && search.queue === 'appeals';
-  const admitted = !unsupported && page.state === 'ready' && isCurrent?.() !== false;
+  const current = isCurrent?.() !== false;
+  const admitted = !unsupported && page.state === 'ready' && current;
   const title = useDirectoryTitle(admitted ? search : undefined);
   const place = boardId ?? (queueScope?.kind === 'container' ? queueScope.target.id : undefined);
   // The destination checks its own permissions, including for reports-only moderators.
@@ -273,7 +282,18 @@ export function WorkbenchView({
   const windowControls = isWindowQueue && !!onWindowMove;
   const queueFilters = !search.case && scope.kind !== 'catalogue';
   const usesCursorPaging = search.queue === 'appeals' || scope.kind === 'catalogue';
-  const showFirst = usesCursorPaging && Boolean(search.cursor);
+  const fence = workbenchReaderFence(page, getLocale());
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([fence, page.readerOrigin?.subject, workbenchReadKey(workbenchWithoutContinuation(search))]),
+    search.cursor,
+    next,
+    !current || search.case || search.history
+      ? 'pending'
+      : !fence || !admitted || !usesCursorPaging
+        ? 'reset'
+        : 'ready',
+    'workbench-queue',
+  );
   const related = isWindowQueue && page.state === 'ready' ? relatedReportAnchors(page.cases) : undefined;
   const leaveFor = (event: WindowClick, proceed: (source: HTMLButtonElement, keyboard: boolean) => void) => {
     const source = event.currentTarget;
@@ -283,7 +303,12 @@ export function WorkbenchView({
   const queueNavigation = (
     <WorkbenchWindowNavigation
       label={m.moderation_workbench_heading()}
-      windows={queueWindow}
+      windows={
+        queueWindow ??
+        (!search.cursor && page.state === 'ready'
+          ? { position: { from: 1, page: 1 }, first: false, previous: false, refresh: false }
+          : undefined)
+      }
       hasNext={page.state === 'ready' && Boolean(next)}
       bordered
       onMove={(move, event, targetPage) =>
@@ -669,29 +694,20 @@ export function WorkbenchView({
               </p>
             </>
           ) : null}
-          {!search.history && !search.case && !windowControls && (showFirst || next) ? (
-            <div className="flex flex-wrap gap-2 border-t pt-4">
-              {showFirst ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  disabled={refreshBlocked}
-                  onClick={() => changeSearch(workbenchWithoutContinuation(search))}
-                >
-                  {m.moderation_workbench_first()}
-                </Button>
-              ) : null}
-              {next ? (
-                <Button
-                  type="button"
-                  className={control}
-                  onClick={() => changeSearch(workbenchSearch({ ...search, cursor: next }))}
-                >
-                  {m.threads_next_page()}
-                </Button>
-              ) : null}
-            </div>
+          {!search.history && !search.case && !windowControls && (search.cursor || next) ? (
+            <VisitedPageNavigation
+              current={search.cursor}
+              trail={trail}
+              offered={next}
+              section={queueLabel(search.queue)}
+              footer
+              busy={!!refreshBlocked}
+              onSelect={(cursor) =>
+                changeSearch(
+                  cursor === undefined ? workbenchWithoutContinuation(search) : workbenchSearch({ ...search, cursor }),
+                )
+              }
+            />
           ) : null}
         </section>
       ) : null}

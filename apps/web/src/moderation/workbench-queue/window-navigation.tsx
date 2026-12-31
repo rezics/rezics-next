@@ -1,4 +1,4 @@
-import { PageButton, numberedPageClass } from '@rezics/ui/page-navigation';
+import { PageButton, PageNavigation, numberedPageClass } from '@rezics/ui/page-navigation';
 import { RetainedPageNumbers } from '../../search/visited-page-navigation';
 import type { MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -41,7 +41,7 @@ export function WorkbenchWindowNavigation({
     else if (number === position.page + 1 && hasNext) onMove('next', event);
   };
   return (
-    <nav aria-label={label} className={`flex min-w-0 flex-wrap gap-2${bordered ? ' border-t pt-4' : ''}`}>
+    <PageNavigation aria-label={label} className={bordered ? 'border-t pt-4' : undefined}>
       {position && (hasNext || position.page > 1) ? (
         <RetainedPageNumbers
           page={position.page}
@@ -62,24 +62,19 @@ export function WorkbenchWindowNavigation({
         </RetainedPageNumbers>
       ) : null}
       {!position && windows?.previous ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={moderationControl}
+        <PageButton
+          compact
+          direction="previous"
+          title={m.moderation_workbench_previous()}
           onClick={(event) => onMove('previous', event)}
         >
           {m.moderation_workbench_previous()}
-        </Button>
+        </PageButton>
       ) : null}
       {!position && hasNext ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={moderationControl}
-          onClick={(event) => onMove('next', event)}
-        >
+        <PageButton compact direction="next" title={m.threads_next_page()} onClick={(event) => onMove('next', event)}>
           {m.threads_next_page()}
-        </Button>
+        </PageButton>
       ) : null}
       {windows?.refresh ? (
         <Button
@@ -92,20 +87,15 @@ export function WorkbenchWindowNavigation({
         </Button>
       ) : null}
       {windows?.first && (!position || position.from > 2) ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={moderationControl}
-          onClick={(event) => onMove('first', event)}
-        >
+        <PageButton compact onClick={(event) => onMove('first', event)}>
           {m.moderation_workbench_first()}
-        </Button>
+        </PageButton>
       ) : null}
       {windows?.retry && onRetry ? (
         <Button type="button" variant="outline" className={moderationControl} data-workbench-retry onClick={onRetry}>
           {retryLabels[windows.retry]()}
         </Button>
       ) : null}
-    </nav>
+    </PageNavigation>
   );
 }

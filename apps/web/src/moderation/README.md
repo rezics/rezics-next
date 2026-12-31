@@ -188,7 +188,8 @@ owns account, credential/session, locale and route retirement and async generati
 - Bound: the mounted directory keeps up to five contributing pages of twenty records alongside the loader page.
   Each record has up to three queue choices, 128-character identifiers and two 1024-character labels. Each page has
   a 256-character source observation and 4096-character opaque cursors. The last twenty cursor addresses
-  guard against cycles. Queue reads retain one native page and cursor, without target or reported-revision hydration or a page accumulator. These
+  guard against cycles. Queue reads retain one native page, up to eight earlier cursor addresses and the
+  offered continuation. No target or reported-revision hydration or queue rows from prior pages are needed. These
   browser bounds do not establish native materialization or work bounds.
 - Growth check: `tests/moderation-directory-consumer.test.tsx` covers consumer admission and retained limits. Native
   candidate, grant, membership and repair populations, final disclosure observations and actual worker operations

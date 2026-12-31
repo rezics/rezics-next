@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { expect, mock, test } from 'bun:test';
 import type { WorkbenchNativeSource } from '../src/moderation/workbench-queue/read';
 
@@ -264,7 +265,7 @@ test('the workbench view covers preparation, empty, denied, unavailable recovery
   expect(link?.getAttribute('aria-label')).toContain(reportId);
   expect(loaded.textContent).toContain(report.evidence);
   await act(async () => {
-    [...loaded.querySelectorAll('button')].find((button) => button.textContent === m.threads_next_page())?.click();
+    loaded.querySelector<HTMLButtonElement>(`button[aria-label="${m.library_window_number({ page: 2 })}"]`)!.click();
   });
   expect(moves).toEqual(['next']);
 });
@@ -287,10 +288,9 @@ test('First returns empty cursor pages to the filtered queue and keeps the direc
         onSearch={(value) => searches.push(value)}
       />,
     );
-    const button = (label: string) => [...host.querySelectorAll('button')].find((item) => item.textContent === label);
-    expect(Boolean(button(m.threads_next_page()))).toBe(Boolean(next));
+    expect(Boolean(pageButton(host, 'next'))).toBe(Boolean(next));
     await act(async () => {
-      button(m.moderation_workbench_first())?.click();
+      pageButton(host, 'first')!.click();
     });
     expect(searches).toEqual([first]);
   }

@@ -3,6 +3,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId } from 'react';
 import type { WorkbenchWindowMove, WorkbenchWindowView } from '../workbench-queue/window-history';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { WorkbenchWindowNavigation, type WindowClick } from '../workbench-queue/window-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -173,7 +174,7 @@ export function WorkbenchHistory({
         <WorkbenchWindowNavigation
           label={m.moderation_workbench_history()}
           windows={windows}
-          hasNext={Boolean(windows.position && page.state === 'ready' && page.next && !search.historyDecision)}
+          hasNext={Boolean(page.state === 'ready' && page.next && !search.historyDecision)}
           onMove={move}
         />
       ) : null}
@@ -284,18 +285,17 @@ export function WorkbenchHistory({
               ))}
             </ol>
           )}
-          {page.next && !windows?.position ? (
-            <Button
-              type="button"
-              className={control}
-              onClick={(event) =>
+          {!windows && !search.historyDecision ? (
+            <VisitedPageNavigation
+              current={search.historyCursor}
+              offered={page.next}
+              section={m.moderation_workbench_history()}
+              onSelect={(cursor, movement, currentTarget, keyboard) =>
                 onMove
-                  ? move('next', event)
-                  : onSearch(workbenchSearch({ ...search, historyCursor: page.next, historyDecision: undefined }))
+                  ? move(movement, { currentTarget, detail: keyboard ? 0 : 1 })
+                  : onSearch(workbenchSearch({ ...search, historyCursor: cursor, historyDecision: undefined }))
               }
-            >
-              {m.threads_next_page()}
-            </Button>
+            />
           ) : null}
         </>
       ) : null}
