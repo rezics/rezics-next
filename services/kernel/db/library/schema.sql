@@ -3276,6 +3276,29 @@ $$;
 
 
 --
+-- Name: stamp_live_completion(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.stamp_live_completion() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.state <> 'completed' THEN
+    NEW.completion_seq := NULL;
+  ELSIF TG_OP = 'UPDATE' AND OLD.state = 'completed' THEN
+    NEW.completion_seq := OLD.completion_seq;
+  ELSE
+    INSERT INTO library.owner_write_counter AS owner (route, account_id, seq, completion_seq)
+      VALUES (NEW.route, NEW.account_id, 0, 1)
+      ON CONFLICT (route, account_id) DO UPDATE SET completion_seq = owner.completion_seq + 1
+      RETURNING completion_seq INTO STRICT NEW.completion_seq;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: track_output_members(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -3486,6 +3509,8 @@ CREATE TABLE library.bulk_operation (
     confirmed_at timestamp with time zone,
     expires_at timestamp with time zone NOT NULL,
     results_expire_at timestamp with time zone NOT NULL,
+    awaiting_history boolean DEFAULT false NOT NULL,
+    acknowledgement_revision bigint DEFAULT 0 NOT NULL,
     CONSTRAINT bulk_operation_check CHECK ((route = ((get_byte(uuid_send(operation_id), 10) * 256) + get_byte(uuid_send(operation_id), 11)))),
     CONSTRAINT bulk_operation_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT bulk_operation_check2 CHECK (((admitted_at < expires_at) AND (expires_at < results_expire_at))),
@@ -3496,6 +3521,19 @@ CREATE TABLE library.bulk_operation (
     CONSTRAINT bulk_operation_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT bulk_operation_source_digest_check CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT bulk_operation_target_count_check CHECK (((target_count >= 0) AND (target_count <= 1000)))
+);
+
+
+--
+-- Name: bulk_receipt_ack; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.bulk_receipt_ack (
+    route integer NOT NULL,
+    transaction_id uuid NOT NULL,
+    evidence_digest bytea NOT NULL,
+    CONSTRAINT bulk_receipt_ack_evidence_digest_check CHECK ((octet_length(evidence_digest) = 32)),
+    CONSTRAINT bulk_receipt_ack_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
 
@@ -4969,9 +5007,11 @@ CREATE TABLE library.entry (
     incarnation_id uuid,
     library_profile_pin jsonb NOT NULL,
     owner_write_seq bigint,
+    completion_seq bigint,
     audience text DEFAULT 'private'::text NOT NULL,
     CONSTRAINT entry_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT entry_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_completion_check CHECK ((((state = 'completed'::text) = (completion_seq IS NOT NULL)) AND (completion_seq > 0))),
     CONSTRAINT entry_library_profile_pin_check CHECK (library.library_profile_pin_valid(library_profile_pin)),
     CONSTRAINT entry_owner_write_seq_check CHECK ((owner_write_seq > 0)),
     CONSTRAINT entry_revision_check CHECK ((revision >= 1)),
@@ -7173,7 +7213,9 @@ CREATE TABLE library.owner_write_counter (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     seq bigint NOT NULL,
+    completion_seq bigint DEFAULT 0 NOT NULL,
     CONSTRAINT owner_write_counter_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT owner_write_counter_completion_check CHECK ((completion_seq >= 0)),
     CONSTRAINT owner_write_counter_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT owner_write_counter_seq_check CHECK ((seq >= 0))
 );
@@ -7355,6 +7397,7 @@ CREATE TABLE library.progress_session (
     journal_assessment_presence text DEFAULT 'absent'::text,
     reading_insights_assessment_initialized boolean DEFAULT false CONSTRAINT progress_session_reading_insights_assessment_initializ_not_null NOT NULL,
     hosted_source jsonb,
+    completion_seq bigint,
     CONSTRAINT progress_session_additional_measures_check CHECK (
 CASE
     WHEN (jsonb_typeof(additional_measures) = 'array'::text) THEN ((jsonb_array_length(additional_measures) <= 7) AND (octet_length((additional_measures)::text) <= 4096) AND ((mode = 'scalar_amount'::text) OR (additional_measures = '[]'::jsonb)))
@@ -7366,6 +7409,7 @@ END),
     CONSTRAINT progress_session_check3 CHECK (((state = 'completed'::text) = (completed_at IS NOT NULL))),
     CONSTRAINT progress_session_check4 CHECK ((((mode = 'scalar_amount'::text) AND (locator IS NULL) AND ("position" IS NULL) AND (completed_unit_count = 0)) OR ((mode = 'cursor_position'::text) AND (amount IS NULL) AND (total IS NULL) AND (completed_unit_count = 0) AND (((locator IS NULL) AND ("position" IS NULL)) OR ((locator IS NOT NULL) AND ("position" IS NOT NULL)))) OR ((mode = 'completed_units'::text) AND (amount IS NULL) AND (total IS NULL) AND (locator IS NULL) AND ("position" IS NULL)))),
     CONSTRAINT progress_session_completed_unit_count_check CHECK (((completed_unit_count >= 0) AND (completed_unit_count <= 20000))),
+    CONSTRAINT progress_session_completion_check CHECK ((((state = 'completed'::text) = (completion_seq IS NOT NULL)) AND (completion_seq > 0))),
     CONSTRAINT progress_session_episode_completed_count_check CHECK (((episode_completed_count >= 0) AND (episode_completed_count <= 20000))),
     CONSTRAINT progress_session_journal_assessment_meaning_revision_check CHECK ((journal_assessment_meaning_revision = 1)),
     CONSTRAINT progress_session_journal_assessment_units_check CHECK (((journal_assessment_units IS NULL) OR ((journal_assessment_units >= 0) AND (journal_assessment_units <= 20)))),
@@ -8897,6 +8941,14 @@ ALTER TABLE ONLY library.bulk_effect
 
 ALTER TABLE ONLY library.bulk_operation
     ADD CONSTRAINT bulk_operation_pkey PRIMARY KEY (route, operation_id);
+
+
+--
+-- Name: bulk_receipt_ack bulk_receipt_ack_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.bulk_receipt_ack
+    ADD CONSTRAINT bulk_receipt_ack_pkey PRIMARY KEY (route, transaction_id);
 
 
 --
@@ -11042,7 +11094,7 @@ CREATE INDEX bulk_operation_due ON library.bulk_operation USING btree (route, ph
 -- Name: bulk_operation_expiry; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX bulk_operation_expiry ON library.bulk_operation USING btree (route, results_expire_at, operation_id);
+CREATE INDEX bulk_operation_expiry ON library.bulk_operation USING btree (route, results_expire_at, operation_id) WHERE (NOT awaiting_history);
 
 
 --
@@ -11785,6 +11837,13 @@ CREATE INDEX entry_audience_page ON library.entry USING btree (route, account_id
 --
 
 CREATE INDEX entry_audience_state_page ON library.entry USING btree (route, account_id, audience, state, subject_id);
+
+
+--
+-- Name: entry_completion_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE UNIQUE INDEX entry_completion_page ON library.entry USING btree (route, account_id, completion_seq) INCLUDE (subject_id) WHERE (state = 'completed'::text);
 
 
 --
@@ -12831,6 +12890,13 @@ CREATE INDEX progress_session_active ON library.progress_session USING btree (ro
 
 
 --
+-- Name: progress_session_completion_page; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE UNIQUE INDEX progress_session_completion_page ON library.progress_session USING btree (route, account_id, completion_seq) INCLUDE (subject_id) WHERE (state = 'completed'::text);
+
+
+--
 -- Name: progress_session_diary_seek; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -13458,6 +13524,20 @@ CREATE TRIGGER collection_structure_history_curator_cleanup AFTER UPDATE OF cura
 --
 
 CREATE TRIGGER collection_structure_history_initialize AFTER INSERT ON library.collection FOR EACH ROW EXECUTE FUNCTION library.initialize_collection_structure_history();
+
+
+--
+-- Name: entry completion_entry; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER completion_entry BEFORE INSERT OR UPDATE OF state, completion_seq ON library.entry FOR EACH ROW EXECUTE FUNCTION library.stamp_live_completion();
+
+
+--
+-- Name: progress_session completion_session; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER completion_session BEFORE INSERT OR UPDATE OF state, completion_seq ON library.progress_session FOR EACH ROW EXECUTE FUNCTION library.stamp_live_completion();
 
 
 --
