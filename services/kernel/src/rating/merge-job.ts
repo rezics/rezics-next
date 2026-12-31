@@ -112,7 +112,8 @@ type Reconciliation = {
   survivorId: string;
   mode: MergeMode;
 };
-type LockedVote = NonNullable<Awaited<ReturnType<typeof voteCountedTargetLock.run>>>;
+// A vote locked by cast target may be returning after it stopped counting.
+type LockedVote = NonNullable<Awaited<ReturnType<typeof voteLock.run>>>;
 
 /** Segment membership can restore a vote by its original cast target. */
 export async function reconcileMergedSubjectVote(
@@ -134,8 +135,8 @@ async function reconcileLockedVote(
   source: LockedVote,
 ): Promise<CommandEvent[]> {
   const key = { route: input.route, voter_id: input.voterId, question_id: input.questionId };
-  const sourceTargetId = source.targetId as string;
-  const sourceCountedTarget = source.countedTarget as string | null;
+  const sourceTargetId = source.targetId;
+  const sourceCountedTarget = source.countedTarget;
   if (input.mode === 'merge' && sourceCountedTarget !== input.sourceTargetId) return [];
 
   const survivorVote = await voteLock.run(tx, { ...key, target_id: input.survivorId });

@@ -27,7 +27,12 @@ export function coordinateContentEffect(pool: Pool, effect: Effect): Effect {
             }),
           );
           if (row?.state === 'completed' && row.coordinateOnly) return;
-          if (row?.state !== 'open' || row.payloadState !== 'present' || !lookupEventType(event.type)?.Check(row.data))
+          if (
+            row?.state !== 'open' ||
+            row.payloadState !== 'present' ||
+            !row.time ||
+            !lookupEventType(event.type)?.Check(row.data)
+          )
             throw new TypeError('Missing original Content delivery slot');
           await effect.run({
             ...event,

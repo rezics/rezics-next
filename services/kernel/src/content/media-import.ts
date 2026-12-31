@@ -295,7 +295,7 @@ export async function importMediaFromUrl(
         at: authoritativeTimeValue(command.time),
         transaction_id: command.transactionId,
       });
-      if (row.media_id !== resource.id) throw new GrantDeniedError();
+      if (row?.media_id !== resource.id) throw new GrantDeniedError();
       inserted = { tx, transactionId: command.transactionId };
       await initializeResourceGrants(tx, { resource, type: 'content.media', creator: actor.accountId });
       await declareContentHistory(tx, kind, actor.accountId, 1, body.containerId);
