@@ -2688,7 +2688,6 @@
   "catalogue_file_title": "Catalogue file",
   "catalogue_file_unknown_codec": "This codec is shown as recorded. It is not linked to a player format.",
   "catalogue_file_unreleased": "Catalogue file and release-group types are not in the current definitions, so this profile cannot be shown.",
-  "catalogue_page_jump": "Go to page",
   "catalogue_part_add_chapter": "Add chapter",
   "catalogue_part_add_track": "Add track",
   "catalogue_part_cite_contents": "Cite the table of contents I checked",

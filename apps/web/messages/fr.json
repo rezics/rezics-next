@@ -2688,7 +2688,6 @@
   "catalogue_file_title": "Fichier de catalogue",
   "catalogue_file_unknown_codec": "Ce codec est affiché tel qu’il a été enregistré. Il n’est pas lié à un format de lecteur.",
   "catalogue_file_unreleased": "Les types de fichier de catalogue et de groupe de parution ne figurent pas dans les définitions actuelles. Ce profil ne peut donc pas être affiché.",
-  "catalogue_page_jump": "Aller à la page",
   "catalogue_part_add_chapter": "Ajouter un chapitre",
   "catalogue_part_add_track": "Ajouter une piste",
   "catalogue_part_cite_contents": "Citer le sommaire consulté",
