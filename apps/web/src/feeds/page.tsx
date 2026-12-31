@@ -1,5 +1,4 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ListToolbar } from '@rezics/ui/toolbar';
 import { ChapterStatus, useChapterStatus } from './chapter-status';
 import type { ChapterMark } from '../library/continue/chapter-marks';
 import { TextContentPreview } from '../features/feed/content-preview';
@@ -24,12 +23,12 @@ import {
   Pin,
   Plus,
   Radio,
-  RefreshCw,
   Rss,
   Search,
 } from 'lucide-react';
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { PageSort } from '../features/feed/page-sort';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { feedSort } from '../features/feed/page-sort';
+import { PullToRefresh } from '../features/feed/pull-to-refresh';
 import { useFeedBrowsing } from '../features/feed/browsing';
 import { m } from '../paraglide/messages.js';
 import { additionalTopicTerms } from './interest-label';
@@ -46,7 +45,7 @@ import { languageName } from '../subject/language';
 import { AuthorUpdates, ChannelUpdates } from './author-updates';
 import { FeedEditor, type Edit } from './editor';
 import { SourceSummary } from './source-summary';
-import { FeedNavigation } from './navigation';
+import { SavedFeedControls } from '../features/feed/home-feed-controls';
 import { ManageSearchFeed } from './search-dialog';
 import { SearchReader } from './search-reader';
 import { InterestEditor } from './topic-editor';
@@ -345,19 +344,6 @@ function SourceContext({ source, followingOnly = false }: { source: FeedSource; 
   );
 }
 
-function batchContext(order: ActivityOrder | 'default') {
-  switch (order) {
-    case 'new':
-      return { label: m.library_sort_newest(), note: m.feeds_batch_newer() };
-    case 'oldest':
-      return { label: m.library_sort_oldest(), note: m.feeds_batch_older() };
-    case 'title':
-      return { label: m.rw_collections_title() };
-    case 'default':
-      return { label: m.sort_default() };
-  }
-}
-
 function activityLabel(item: Activity) {
   if (item.chapter) return m.book_reader_chapter();
   switch (item.event) {
@@ -396,18 +382,14 @@ function activityLabel(item: Activity) {
 function Entry({
   item,
   mark,
-  boundary,
   followingOnly,
 }: {
   item: Activity;
   mark?: ChapterMark | undefined;
-  boundary: string | undefined;
   followingOnly: boolean;
 }) {
-  const boundaryId = useId();
   const releaseId = useId();
   const { chapter } = item;
-  const description = [boundary && boundaryId, item.bookRelease && releaseId].filter(Boolean).join(' ');
   const titles = chapter
     ? [...new Set([chapter.book, chapter.publication])].filter(
         (title) => title && title !== item.source.title && title !== item.title,
@@ -436,11 +418,6 @@ function Entry({
   ));
   return (
     <li data-entry={item.id} tabIndex={-1} className="grid min-w-0 gap-1.5 py-4 wrap-anywhere">
-      {boundary && (
-        <p id={boundaryId} className="-mt-4 mb-2 bg-muted px-3 py-2 text-sm font-medium">
-          {m.feeds_batch_next()} · {boundary}
-        </p>
-      )}
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <span id={item.bookRelease ? releaseId : undefined}>
           {activityLabel(item)}
@@ -472,7 +449,7 @@ function Entry({
         <a
           className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'}
           href={item.href}
-          aria-describedby={description || undefined}
+          aria-describedby={item.bookRelease ? releaseId : undefined}
         >
           {titles.length > 0 && (
             <span className="text-sm font-normal text-muted-foreground">
@@ -518,7 +495,7 @@ type FeedVisit = {
 };
 const feedReturns = new WeakMap<object, FeedVisit>();
 
-function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean }) {
+function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: boolean; actions: ReactNode }) {
   const browsing = useFeedBrowsing();
   const wantsContinuous = !sources && browsing === 'continuous';
   const [continuous, setContinuous] = useState(wantsContinuous);
@@ -586,14 +563,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     }),
   });
   const groups = tuning.groups;
-  const visibleGroups = groups.filter((group) => group.items.length);
-  const entries = visibleGroups.flatMap((group) => group.items);
+  const entries = groups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
   const bookUpdates = !sources && feed.sources.includes('books') && feed.events.includes('updates');
   const marks = useChapterStatus(bookUpdates ? viewer : undefined, entries);
   const showChapterLimit = bookUpdates && (!!last?.next?.books?.length || entries.some((entry) => entry.chapter));
-  const displayOrder = !tuning.active && order === 'default' ? 'new' : order;
-  const batch = continuous && (next || visibleGroups.length > 1) ? batchContext(displayOrder) : undefined;
   const directory = last?.sources ?? [];
   const partial = data?.pages.some((page) => page.partial);
   const stalled = stale || (!!last?.next && !next);
@@ -654,6 +628,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const reading = useFeedContinuity({
     scope: placeScope,
     root: list,
+    repeatableTab: true,
     position,
     order,
     onOrder: (order) => setSelection({ scope, order }),
@@ -815,227 +790,229 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     );
   const count = sources ? directory.length : entries.length;
   return (
-    <Tabs ref={list} onClick={open} value={tab} onValueChange={changeTab} className="mt-4 min-w-0">
-      <ListToolbar
-        label={feed.title}
-        className="border-b"
-        scope={
-          <TabsList variant="line" aria-label={feed.title}>
-            <TabsTrigger value="activity">{m.feeds_activity()}</TabsTrigger>
-            <TabsTrigger value="sources">{m.feeds_sources()}</TabsTrigger>
-          </TabsList>
-        }
+    <>
+      <SavedFeedControls
+        id={feed.id}
+        locale={locale}
         sort={
-          !sources &&
-          (entries.length > 1 || order !== 'default') && (
-            <PageSort<ActivityOrder | 'default'>
-              scope={continuous ? m.home_feed_batch_sort() : m.sort_page()}
-              order={displayOrder}
-              orders={tuning.active ? ['default', 'new', 'oldest', 'title'] : ['new', 'oldest', 'title']}
-              onChange={(order) => setSelection({ scope, order })}
-            />
-          )
-        }
-        actions={
-          <>
-            {tuning.button}
-            {sources ? (
-              <Button
-                disabled={!enabled || busy}
-                variant="ghost"
-                size="icon"
-                aria-label={m.library_progress_index_refresh()}
-                onClick={() => load()}
-              >
-                <RefreshCw aria-hidden className={busy ? 'motion-safe:animate-spin' : ''} />
-              </Button>
-            ) : (
-              reading.refresh
-            )}
-          </>
+          !sources && (entries.length > 1 || order !== 'default')
+            ? feedSort(order, (order) => setSelection({ scope, order }), !tuning.active)
+            : undefined
         }
       />
-      {entries.length > 0 && (batch?.note || showChapterLimit) && (
-        <p className="text-sm text-muted-foreground">
-          {batch?.note} {showChapterLimit && m.feeds_book_scope()}
-        </p>
-      )}
-      {showChapterLimit && viewer && (
-        <ChapterStatus
-          entries={entries}
-          marks={marks}
-          locate={(item) => {
-            const link = Array.from(list.current?.querySelectorAll<HTMLAnchorElement>('[data-entry] h2 a') ?? []).find(
-              (row) => row.getAttribute('href') === item.href,
-            );
-            link?.focus({ preventScroll: true });
-            link?.scrollIntoView({ block: 'center' });
-          }}
-        />
-      )}
-      {continuous && previous && !stalled ? (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {previousFailed && (
-            <span role="alert" className="text-sm">
-              {m.feeds_partial()}
-            </span>
-          )}
-          <Button
-            variant="outline"
-            className="ui-control"
-            ref={upperEdge}
-            aria-disabled={!enabled || busy}
-            onClick={(event) => navigate({ target: previous, append: false, prepend: true }, event.currentTarget)}
-          >
-            {previousFailed ? m.library_follow_retry() : m.feeds_reading_previous()}
-          </Button>
+      {actions}
+      <header>
+        <PageHeading>
+          <bdi>{feed.title}</bdi>
+        </PageHeading>
+        <div className="mt-2">
+          <Description feed={feed} linkCollection />
         </div>
-      ) : (
-        startOver && (
-          <Button
-            variant="ghost"
-            className="self-start ui-control"
-            disabled={!enabled || busy}
-            onClick={(event) => select(undefined, 'first', event.currentTarget)}
-          >
-            <ArrowLeft aria-hidden />
-            {m.library_collections_first_page()}
-          </Button>
-        )
-      )}
-      {(count > 10 || !!position.cursor) && navigation(false)}
-      {!enabled || unavailable || partial || stalled || replaceFailed ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
-          <span>{stalled ? m.home_feed_cursor() : partial ? m.feeds_partial() : m.feeds_unavailable()}</span>
-          {enabled && (
-            <Button
-              variant="outline"
-              size="sm"
-              ref={recovery}
-              aria-disabled={busy}
-              onClick={(event) => {
-                if (stalled) select(undefined, 'first', event.currentTarget);
-                else if (replaceFailed) load({ target: replaceFailed, append: false });
-                else if (unavailable) navigate({ target: position, append: false }, event.currentTarget);
-                else load();
+      </header>
+      <Tabs ref={list} onClick={open} value={tab} onValueChange={changeTab} className="mt-2 min-w-0">
+        <div className="border-b">
+          <TabsList variant="line" aria-label={feed.title}>
+            <TabsTrigger
+              value="activity"
+              aria-description={!sources && reading.canRefresh ? m.feeds_reading_refresh() : undefined}
+              onClick={() => {
+                if (!sources && reading.canRefresh) reading.latest();
               }}
             >
-              {stalled ? m.home_feed_restart() : m.library_follow_retry()}
-            </Button>
-          )}
+              {m.feeds_activity()}
+            </TabsTrigger>
+            <TabsTrigger
+              value="sources"
+              aria-description={sources && enabled && !busy ? m.feeds_reading_refresh() : undefined}
+              onClick={() => {
+                if (sources && enabled && !busy) load();
+              }}
+            >
+              {m.feeds_sources()}
+            </TabsTrigger>
+          </TabsList>
         </div>
-      ) : null}
-      {enabled && !data && query.isPending && <p role="status">{m.candidate_loading()}</p>}
-      {reading.notice}
-      {tuning.hiddenNotice}
-      <TabsContent value="activity" aria-busy={busy}>
-        {entries.length > 0 && (
-          <ol className="divide-y">
-            {visibleGroups.flatMap(({ items }, group) =>
-              items.map((item, index) => (
+        {tuning.dialog}
+        {entries.length > 0 && showChapterLimit && (
+          <p className="text-sm text-muted-foreground">{m.feeds_book_scope()}</p>
+        )}
+        {showChapterLimit && viewer && (
+          <ChapterStatus
+            entries={entries}
+            marks={marks}
+            locate={(item) => {
+              const link = Array.from(
+                list.current?.querySelectorAll<HTMLAnchorElement>('[data-entry] h2 a') ?? [],
+              ).find((row) => row.getAttribute('href') === item.href);
+              link?.focus({ preventScroll: true });
+              link?.scrollIntoView({ block: 'center' });
+            }}
+          />
+        )}
+        {continuous && previous && !stalled ? (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {previousFailed && (
+              <span role="alert" className="text-sm">
+                {m.feeds_partial()}
+              </span>
+            )}
+            <Button
+              variant="outline"
+              className="ui-control"
+              ref={upperEdge}
+              aria-disabled={!enabled || busy}
+              onClick={(event) => navigate({ target: previous, append: false, prepend: true }, event.currentTarget)}
+            >
+              {previousFailed ? m.library_follow_retry() : m.feeds_reading_previous()}
+            </Button>
+          </div>
+        ) : (
+          startOver && (
+            <Button
+              variant="ghost"
+              className="self-start ui-control"
+              disabled={!enabled || busy}
+              onClick={(event) => select(undefined, 'first', event.currentTarget)}
+            >
+              <ArrowLeft aria-hidden />
+              {m.library_collections_first_page()}
+            </Button>
+          )
+        )}
+        {(count > 10 || !!position.cursor) && navigation(false)}
+        {!enabled || unavailable || partial || stalled || replaceFailed ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+            <span>{stalled ? m.home_feed_cursor() : partial ? m.feeds_partial() : m.feeds_unavailable()}</span>
+            {enabled && (
+              <Button
+                variant="outline"
+                size="sm"
+                ref={recovery}
+                aria-disabled={busy}
+                onClick={(event) => {
+                  if (stalled) select(undefined, 'first', event.currentTarget);
+                  else if (replaceFailed) load({ target: replaceFailed, append: false });
+                  else if (unavailable) navigate({ target: position, append: false }, event.currentTarget);
+                  else load();
+                }}
+              >
+                {stalled ? m.home_feed_restart() : m.library_follow_retry()}
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {enabled && !data && query.isPending && <p role="status">{m.candidate_loading()}</p>}
+        <TabsContent value="activity" aria-busy={busy}>
+          {reading.notice}
+          {tuning.hiddenNotice}
+          {entries.length > 0 && (
+            <ol className="divide-y">
+              {entries.map((item) => (
                 <Entry
                   key={item.id}
                   item={item}
-                  boundary={group > 0 && index === 0 ? batch?.label : undefined}
                   mark={marks?.get(item.href)}
                   followingOnly={!feed.collectionSources?.length}
                 />
-              )),
-            )}
-          </ol>
-        )}
-        {!entries.length && data && empty && (
-          <div className="grid justify-items-start gap-3 py-6">
-            {!tuning.hiddenLabel && (
-              <p role="status" className="text-muted-foreground">
-                {empty}
-              </p>
-            )}
-            {directory.length > 0 ? (
-              <Button variant="outline" onClick={() => changeTab('sources')}>
-                {m.feeds_sources()}
-              </Button>
-            ) : (
-              <a
-                className="underline"
-                href={feed.collectionId ? `/${locale}/collections/${feed.collectionId}` : `/${locale}/search`}
-              >
-                {feed.collectionId ? m.feeds_selected_collection() : m.search_heading()}
-              </a>
-            )}
-          </div>
-        )}
-        {!!next && !failed && !partial && (
-          <p className="py-2 text-sm text-muted-foreground" role="status">
-            {last?.next?.books
-              ? m.feeds_book_window()
-              : !groups.at(-1)?.items.length && !tuning.hiddenLabel
-                ? m.feeds_more_activity()
-                : m.feeds_window()}
-          </p>
-        )}
-      </TabsContent>
-      <TabsContent value="sources" aria-busy={busy}>
-        <ul className="divide-y">
-          {directory.map((source) => (
-            <li
-              key={source.kind + source.id}
-              data-entry={source.kind + source.id}
-              className="flex flex-wrap items-center gap-x-2"
-            >
-              <a
-                href={source.href}
-                className="flex min-w-0 flex-1 basis-44 items-center justify-between gap-2 py-3 font-medium wrap-anywhere hover:underline"
-              >
-                <span className="grid min-w-0 gap-1">
-                  <bdi>{source.title}</bdi>
-                  <SourceContext source={source} />
-                </span>
-                <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              </a>
-              {source.accountId && source.roles?.includes('channels') && (
-                <ChannelUpdates accountId={source.accountId} title={source.title} />
+              ))}
+            </ol>
+          )}
+          {!entries.length && data && empty && (
+            <div className="grid justify-items-start gap-3 py-6">
+              {!tuning.hiddenLabel && (
+                <p role="status" className="text-muted-foreground">
+                  {empty}
+                </p>
               )}
-            </li>
-          ))}
-        </ul>
-        {!directory.length && data && !partial && !busy && !failed && !stalled && (
-          <p role="status" className="py-3 text-muted-foreground">
-            {next ? m.feeds_sparse() : empty}
+              {directory.length > 0 ? (
+                <Button variant="outline" onClick={() => changeTab('sources')}>
+                  {m.feeds_sources()}
+                </Button>
+              ) : (
+                <a
+                  className="underline"
+                  href={feed.collectionId ? `/${locale}/collections/${feed.collectionId}` : `/${locale}/search`}
+                >
+                  {feed.collectionId ? m.feeds_selected_collection() : m.search_heading()}
+                </a>
+              )}
+            </div>
+          )}
+          {!!next && !failed && !partial && (
+            <p className="py-2 text-sm text-muted-foreground" role="status">
+              {last?.next?.books
+                ? m.feeds_book_window()
+                : !groups.at(-1)?.items.length && !tuning.hiddenLabel
+                  ? m.feeds_more_activity()
+                  : m.feeds_window()}
+            </p>
+          )}
+        </TabsContent>
+        <TabsContent value="sources" aria-busy={busy}>
+          {sources && enabled && (
+            <PullToRefresh key={scope} root={list} busy={busy} onRefresh={() => load()} repeatableTab />
+          )}
+          <ul className="divide-y">
+            {directory.map((source) => (
+              <li
+                key={source.kind + source.id}
+                data-entry={source.kind + source.id}
+                className="flex flex-wrap items-center gap-x-2"
+              >
+                <a
+                  href={source.href}
+                  className="flex min-w-0 flex-1 basis-44 items-center justify-between gap-2 py-3 font-medium wrap-anywhere hover:underline"
+                >
+                  <span className="grid min-w-0 gap-1">
+                    <bdi>{source.title}</bdi>
+                    <SourceContext source={source} />
+                  </span>
+                  <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                </a>
+                {source.accountId && source.roles?.includes('channels') && (
+                  <ChannelUpdates accountId={source.accountId} title={source.title} />
+                )}
+              </li>
+            ))}
+          </ul>
+          {!directory.length && data && !partial && !busy && !failed && !stalled && (
+            <p role="status" className="py-3 text-muted-foreground">
+              {next ? m.feeds_sparse() : empty}
+            </p>
+          )}
+        </TabsContent>
+        {failed && (
+          <p role="alert" className="text-sm">
+            {m.feeds_partial()}
           </p>
         )}
-      </TabsContent>
-      {failed && (
-        <p role="alert" className="text-sm">
-          {m.feeds_partial()}
-        </p>
-      )}
-      {(failed || (continuous && next)) && (
-        <Button
-          ref={edge}
-          aria-disabled={busy}
-          aria-busy={busy}
-          variant="outline"
-          className="ui-control self-center"
-          onClick={(event) =>
-            failed
-              ? navigate(
-                  { target: failed, append: continuous && !!next && next === failed.cursor },
-                  event.currentTarget,
-                )
-              : select(next, 'next', event.currentTarget)
-          }
-        >
-          {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
-        </Button>
-      )}
-      {continuous && position.cursor && entries.length > 0 && !next && !partial && !stalled && !failed && (
-        <p role="status" className="text-center text-sm text-muted-foreground">
-          {m.home_empty_end_title()}
-        </p>
-      )}
-      {navigation(true)}
-    </Tabs>
+        {(failed || (continuous && next)) && (
+          <Button
+            ref={edge}
+            aria-disabled={busy}
+            aria-busy={busy}
+            variant="outline"
+            className="ui-control self-center"
+            onClick={(event) =>
+              failed
+                ? navigate(
+                    { target: failed, append: continuous && !!next && next === failed.cursor },
+                    event.currentTarget,
+                  )
+                : select(next, 'next', event.currentTarget)
+            }
+          >
+            {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
+          </Button>
+        )}
+        {continuous && position.cursor && entries.length > 0 && !next && !partial && !stalled && !failed && (
+          <p role="status" className="text-center text-sm text-muted-foreground">
+            {m.home_empty_end_title()}
+          </p>
+        )}
+        {navigation(true)}
+      </Tabs>
+    </>
   );
 }
 
@@ -1048,56 +1025,59 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
   const topic =
     settings.topicFeeds?.find((item) => item.id === id) ?? settings.zoneFeeds?.find((item) => item.id === id);
   const [edit, setEdit] = useState<Edit>();
+  const actions = (
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <ShellPathLink
+        path="/feeds"
+        href={'/' + locale + '/feeds'}
+        className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden />
+        {m.feeds_title()}
+      </ShellPathLink>
+      {search && save && (
+        <div className="flex items-center gap-1">
+          <PinFeed feed={search} />
+          <ManageSearchFeed feed={search} locale={locale} />
+        </div>
+      )}
+      {feed && save && (
+        <div className="flex flex-wrap items-center gap-1">
+          <PinFeed feed={feed} />
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={(event) =>
+              setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() }, opener: event.currentTarget })
+            }
+          >
+            <Copy aria-hidden />
+            {m.curation_puck_duplicate()}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={(event) => setEdit({ mode: 'edit', feed, opener: event.currentTarget })}
+          >
+            <Pencil aria-hidden />
+            {m.library_collection_edit()}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
   return (
     <>
       {!id ? (
         <Directory feeds={feeds} edit={setEdit} />
+      ) : feed ? (
+        <Timeline key={sources ? 'sources' : 'activity'} feed={feed} sources={sources} actions={actions} />
       ) : (
         <>
-          <div className="mb-1 border-b">
-            <FeedNavigation active={id} locale={locale} />
-          </div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <ShellPathLink
-              path="/feeds"
-              href={'/' + locale + '/feeds'}
-              className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline"
-            >
-              <ArrowLeft className="size-4" aria-hidden />
-              {m.feeds_title()}
-            </ShellPathLink>
-            {search && save && (
-              <div className="flex items-center gap-1">
-                <PinFeed feed={search} />
-                <ManageSearchFeed feed={search} locale={locale} />
-              </div>
-            )}
-            {feed && save && (
-              <div className="flex flex-wrap items-center gap-1">
-                <PinFeed feed={feed} />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={(event) =>
-                    setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() }, opener: event.currentTarget })
-                  }
-                >
-                  <Copy aria-hidden />
-                  {m.curation_puck_duplicate()}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={(event) => setEdit({ mode: 'edit', feed, opener: event.currentTarget })}
-                >
-                  <Pencil aria-hidden />
-                  {m.library_collection_edit()}
-                </Button>
-              </div>
-            )}
-          </div>
+          <SavedFeedControls id={id} locale={locale} />
+          {actions}
           {id === 'updates' ? (
             <AuthorUpdates />
           ) : search ? (
@@ -1114,20 +1094,8 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               </PageHeading>
               <TopicReader key={topicKey(topic)} feed={topic} />
             </>
-          ) : !feed ? (
-            <p role="status">{m.feeds_missing()}</p>
           ) : (
-            <>
-              <header>
-                <PageHeading>
-                  <bdi>{feed.title}</bdi>
-                </PageHeading>
-              </header>
-              <div className="mt-2">
-                <Description feed={feed} linkCollection />
-              </div>
-              <Timeline key={sources ? 'sources' : 'activity'} feed={feed} sources={sources} />
-            </>
+            <p role="status">{m.feeds_missing()}</p>
           )}
         </>
       )}

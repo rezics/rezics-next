@@ -12,6 +12,8 @@ test('localized labels find the owning settings panel, retaining its ordinary or
   expect(matchingSections(full, '  ' + avatar.toUpperCase() + '  ', personal).get('profile')).toBe(avatar);
   expect(matchingSections(full, m.settings_shelf_book_contents(), personal).has('shelf')).toBe(true);
   expect(matchingSections(full, m.settings_shelf_size(), personal).has('shelf')).toBe(true);
+  expect(matchingSections(full, m.settings_feed_recommendations(), personal).has('feeds')).toBe(true);
+  expect(matchingSections(full, m.feeds_tune_open(), personal).has('feeds')).toBe(true);
   expect(matchingSections(full, m.shell_contrast(), personal).has('display')).toBe(true);
   const hostedLabel = m.settings_display_ai_hosted({ option: m.ai_hosted_title() });
   expect(matchingSections(full, m.ai_hosted_title(), personal).has('display')).toBe(false);

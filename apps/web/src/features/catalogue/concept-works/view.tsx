@@ -349,7 +349,7 @@ function ConceptWorksVisit({
           <ListToolbar
             label={m.rw_works_search({}, options)}
             className="justify-between gap-3"
-            filters={
+            fields={
               <Field orientation="horizontal" className="w-auto">
                 <Checkbox
                   id="concept-work-descendants"

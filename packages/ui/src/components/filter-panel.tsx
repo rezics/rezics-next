@@ -12,8 +12,8 @@ import {
   type MouseEventHandler,
   type ReactNode,
 } from 'react';
+import { Button } from '../shadcn/button';
 import { cn } from '../utils';
-import { ToolbarButton } from './toolbar';
 
 /** The reader's preference survives a temporary switch to a phone or a sheet. */
 export function useFilterRail(preference?: readonly [boolean, (value: boolean) => void]) {
@@ -109,19 +109,42 @@ export function FilterRail({
   );
 }
 
-export function FilterTrigger({
-  control,
-  className,
-  ...props
-}: Omit<ComponentProps<typeof ToolbarButton>, 'ref'> & { control: RailControl }) {
+type FilterButtonProps = Omit<ComponentProps<typeof Button>, 'children' | 'className'> & {
+  label: string;
+  /** Formatted number of applied conditions, omitted when none are active. */
+  count?: string | undefined;
+  className?: string | undefined;
+};
+
+/** Keep the name stable as the applied count changes and the panel opens. */
+export function FilterButton({ label, count, className, ...props }: FilterButtonProps) {
   return (
-    <ToolbarButton
-      ref={control.triggerRef}
-      icon={<SlidersHorizontal className="size-4" />}
-      className={cn('ui-touch-target gap-1 px-1.5 text-[0.8125rem] sm:gap-1.5 sm:px-2 sm:text-sm', className)}
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      data-slot="filter-button"
+      aria-label={label}
+      aria-description={count}
+      title={count ? `${label} (${count})` : label}
+      className={cn('ui-touch-target relative', className)}
       {...props}
-    />
+    >
+      <SlidersHorizontal aria-hidden className="size-4.5" />
+      {/* The count describes the command without changing its visible or spoken label. */}
+      {count && (
+        <span
+          aria-hidden
+          data-count={count}
+          className="pointer-events-none absolute end-0 top-0 min-w-4 rounded-full bg-primary px-1 text-[0.6875rem] leading-4 font-semibold text-primary-foreground tabular-nums ring-1 ring-background after:content-[attr(data-count)]"
+        />
+      )}
+    </Button>
   );
+}
+
+export function FilterTrigger({ control, ...props }: Omit<FilterButtonProps, 'ref'> & { control: RailControl }) {
+  return <FilterButton ref={control.triggerRef} {...props} />;
 }
 
 export type FilterPlacement = 'side' | 'top' | 'stack';

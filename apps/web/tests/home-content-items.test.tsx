@@ -145,12 +145,8 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
 
     const select = selectTrigger(disclosure);
     const kind = homeKindChoice(homeKindStoryPage().values[0]!, 'en');
-    const loadChoices = [...disclosure.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === m.home_kinds_load(),
-    )!;
     expect(disclosure.querySelector(`label[for="${select.id}"]`)?.textContent).toBe(m.home_kind_label());
-    expect(select.disabled).toBe(true);
-    await act(async () => user.click(loadChoices));
+    expect(choices.snapshot().status).toBe('idle');
     expect(select.disabled).toBe(false);
     select.focus();
     await act(async () => user.keyboard('{ArrowDown}'));
@@ -166,9 +162,8 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     await act(async () => user.click(filterButton));
     expect(filterButton.getAttribute('aria-expanded')).toBe('false');
     expect(disclosure.hidden).toBe(true);
-    const active = host.querySelector('[data-home-filter-summary]');
-    expect(active?.textContent).toContain(kind.text);
-    expect(disclosure.contains(active)).toBe(false);
+    expect(host.querySelector('[data-home-filter-summary]')).toBeNull();
+    expect(filterButton.getAttribute('aria-description')).toBe('1');
     filterButton.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(filterButton.getAttribute('aria-expanded')).toBe('true');
@@ -292,8 +287,9 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         />,
       ),
     );
-    const browse = host.querySelector<HTMLAnchorElement>('[data-home-explore="compact"] a')!;
-    browse.focus();
+    const other = window.document.createElement('button');
+    window.document.body.append(other);
+    other.focus();
     await act(async () =>
       root.render(
         <HomeFeed result={empty} locale="en" busy input={{ stream: 'home', kind: 'schema:Book' }} onNext={onNext} />,
@@ -304,7 +300,8 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         <HomeFeed result={empty} locale="en" input={{ stream: 'home', kind: 'schema:Book' }} onNext={onNext} />,
       ),
     );
-    expect(window.document.activeElement).toBe(browse);
+    expect(window.document.activeElement).toBe(other);
+    other.remove();
 
     const denied = { state: 'denied', code: 'selection_denied' } as const;
     const catalogue = <div data-catalogue-fallback />;

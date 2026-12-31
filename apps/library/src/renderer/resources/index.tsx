@@ -59,6 +59,7 @@ export type ResourceShelf = {
   incomplete: boolean;
   loading: boolean;
   reset: () => void;
+  clearFilters: () => void;
 };
 
 type Props = ResourceContext & {
@@ -294,6 +295,11 @@ export function useResourceVisit({
     showTools: local && (!kind || kind === 'software'),
     create,
     reset,
+    clearFilters() {
+      setFilter(online ? 'all' : 'local');
+      if (!searching) setKind('');
+      select(null);
+    },
     open: select,
     openShortcut: openLink,
     findBy: (
@@ -321,8 +327,7 @@ export function useResourceVisit({
     controls: (
       <div className="resource-filters">
         <ChoiceField
-          className="resource-filter"
-          aria-label="Library source"
+          label="Library source"
           value={filter.startsWith('organization:') ? 'team' : filter}
           onValueChange={filterBy}
           items={[
@@ -334,8 +339,7 @@ export function useResourceVisit({
         />
         {!identify && (
           <ChoiceField<LibraryResourceKind | ''>
-            className="resource-filter"
-            aria-label="Resource type"
+            label="Resource type"
             value={kind}
             items={[{ value: '', label: 'All types' }, ...typeOptions(resourceNames)]}
             onValueChange={(value: LibraryResourceKind | '') => {

@@ -448,7 +448,7 @@ export function WorkbenchView({
                   </div>
                 ) : null
               }
-              filters={
+              fields={
                 <>
                   {search.queue === 'reports' && (
                     <div role="group" aria-label={m.staff_triage_team()} className="flex min-w-0 flex-wrap gap-2">

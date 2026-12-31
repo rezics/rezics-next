@@ -147,14 +147,16 @@ async function mountHomeFixture() {
   browser.document.body.append(host);
   const root = createRoot(host);
   const button = (label: string) => {
-    const target = [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === label);
+    const target = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => node.textContent === label || node.getAttribute('aria-label') === label,
+    );
     if (!target) throw new Error(`Missing Home control: ${label}`);
     return target;
   };
   const openFilters = async () => {
     const panel = host.querySelector<HTMLElement>('[data-home-filter-surface]');
     if (!panel?.hidden) return;
-    const opener = host.querySelector<HTMLButtonElement>(`button[aria-controls="${panel.id}"]`);
+    const opener = host.querySelector<HTMLButtonElement>('[data-slot=filter-button]');
     if (!opener) throw new Error('Missing Home filter opener');
     await act(async () => opener.click());
   };
@@ -632,7 +634,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await render();
     checkProbe('public-feed');
     const beforeChoices = calls.length;
-    await click(m.home_kinds_load());
+    await fixture.options(m.home_kind_label());
     expect(calls.length).toBe(beforeChoices + 1);
     expect(host.querySelector(`label[for="${kind().id}"]`)?.textContent).toBe(m.home_kind_label());
     await choose(nativeKind);
@@ -701,7 +703,6 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await click(m.feeds_tabs_for_you());
     await settle();
     checkProbe('home-feed');
-    await click(m.home_kinds_load());
     await choose(nativeKind);
     expect(query().get('kind')).toBe(nativeKind);
     expect(lastFeed().headers.get('authorization')).toBe('Bearer private-token');
@@ -745,7 +746,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await setSession({ state: 'signed-in', csrfToken: 'rotated', subject: 'viewer-a' });
     await render();
     await settle();
-    await click(m.home_kinds_load());
+    await fixture.options(m.home_kind_label());
     expect(host.textContent).toContain(m.home_kinds_unavailable());
     expect(host.textContent).toContain('Letters from B-612');
     choicesUnavailable = false;
@@ -834,12 +835,11 @@ test('The default home route renders a bounded mixed discovery Following and Con
       Promise.resolve().then(() => readHomeQuestions({ data: { locale: 'en', questionId: '' } })),
     ).rejects.toThrow();
     expect(calls).toHaveLength(beforeInvalidQuestion);
-    await click(m.home_kinds_load());
     await choose(nativeKind);
     await selectRealm();
     expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     let count = calls.length;
-    await click(m.home_questions_load());
+    await questionOptions();
     expect(calls).toHaveLength(count + 1);
     expect(questionCalls()).toHaveLength(1);
     expect(pointCalls()).toHaveLength(0); // No per-option point reads.
@@ -867,7 +867,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label, secondQuestion.label]);
     expect(selectValue(questionControl())).toBe(firstQuestion.id); // Absence from another page is not lost identity.
     expect(pointCalls()).toHaveLength(1);
-    expect(button(m.home_questions_next()).disabled).toBe(true); // Actual next=null.
+    expect(host.textContent).not.toContain(m.home_questions_next()); // Actual next=null.
     const existing = [...host.querySelectorAll('[data-feed-id]')];
     await click(m.home_feed_more());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
@@ -953,11 +953,9 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await setSession({ state: 'signed-in', csrfToken: 'question-view', subject: 'viewer-a' });
     await render();
     await settle();
-    await click(m.home_kinds_load());
     await choose(nativeKind);
     expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(host.textContent).toContain(homeStorySpace.title);
-    await click(m.home_questions_load());
     await chooseQuestion(firstQuestion.id);
     expect(lastFeed().headers.get('authorization')).toBe('Bearer private-token');
     expect(pointCalls().at(-1)!.headers.get('authorization')).toBe('Bearer private-token');
@@ -1062,7 +1060,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     await render();
     await settle();
-    await click(m.home_questions_load());
+    await questionOptions();
     let releaseDirectory!: () => void;
     directoryPause = new Promise<void>((resolve) => {
       releaseDirectory = resolve;
@@ -1116,7 +1114,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     await render();
     await settle();
-    await click(m.home_questions_load());
+    await questionOptions();
     directoryPause = new Promise<void>((resolve) => {
       releaseDirectory = resolve;
     });
@@ -1136,7 +1134,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label]);
     expect(selectValue(questionControl())).toBe(firstQuestion.id);
     expect(await questionOptions()).not.toContain(secondQuestion.label);
-    await click(m.home_questions_load());
+    await questionOptions();
 
     // Late private directory/point/feed results cannot reach another viewer or a public window.
     pointPause = new Promise<void>((resolve) => {
@@ -1162,7 +1160,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     ).toHaveLength(1);
     await click(m.home_question_clear());
     questionStatus = 403;
-    await click(m.home_questions_load());
+    await questionOptions();
     expect(host.textContent).toContain(m.home_questions_denied());
     questionStatus = 404;
     await click(m.home_questions_retry());
@@ -1174,7 +1172,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     oversizedQuestions = true;
     await click(m.home_questions_retry());
     expect(host.textContent).toContain(m.home_questions_unavailable());
-    expect(questionControl().disabled).toBe(true); // Oversized wire pages are refused, never truncated.
+    expect(await questionOptions()).toEqual([m.home_question_all()]); // Oversized wire pages are refused, never truncated.
     oversizedQuestions = false;
     await click(m.home_questions_retry());
     expect(await questionOptions()).toEqual([m.home_question_all(), firstQuestion.label]);
@@ -1188,12 +1186,12 @@ test('The default home route renders a bounded mixed discovery Following and Con
     repeatedQuestionCursor = true;
     await click(m.home_questions_next());
     expect(host.textContent).toContain(m.home_questions_unavailable());
-    expect(questionControl().disabled).toBe(true);
+    expect(await questionOptions()).toEqual([m.home_question_all()]);
     repeatedQuestionCursor = false;
     await click(m.home_questions_retry());
     expect(new URL(questionCalls().at(-1)!.url).searchParams.get('cursor')).toBe('illustrative-question-frontier');
     expect(await questionOptions()).toEqual([m.home_question_all(), secondQuestion.label]);
-    expect(button(m.home_questions_next()).disabled).toBe(true);
+    expect(host.textContent).not.toContain(m.home_questions_next());
     const beforeMismatchMetadata = calls.length;
     expect(await readHomeQuestions({ data: { locale: 'en', viewer: 'viewer-b' } })).toEqual({
       status: 'auth',
@@ -1587,7 +1585,7 @@ test('Home fills only the waiting head and offers new items without replacing pa
   }
 });
 
-test('after two refreshes and a reload Home rereads each prior place once, newest first', async () => {
+test('Home restores each prior place after a released pull, keyboard refresh and reload', async () => {
   setLocale('en', { reload: false });
   const fixture = await mountHomeFixture();
   const { host, root, browser } = fixture;
@@ -1622,13 +1620,41 @@ test('after two refreshes and a reload Home rereads each prior place once, newes
     });
   const row = () => host.querySelector<HTMLElement>('[data-feed-id]')!;
   const activate = (name: string) => act(async () => canvas.getByRole('button', { name }).click());
+  const pull = (distance: number, end = 'touchend') =>
+    act(async () => {
+      const target = browser.document.querySelector('[data-feed-id]')!;
+      function send(type: string, offset: number) {
+        const point = new browser.Touch({ identifier: 1, target, clientY: 160 + offset });
+        target.dispatchEvent(
+          new browser.TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            touches: type === end ? [] : [point],
+            changedTouches: [point],
+          }),
+        );
+      }
+      send('touchstart', 0);
+      send('touchmove', distance);
+      send(end, distance);
+    });
   try {
     await mount('original');
-    for (let index = 0; index < 2; index++) {
-      browser.scrollTo(0, 500);
-      row().getBoundingClientRect = () => new browser.DOMRect(0, 90, 360, 300) as DOMRect;
-      await activate(m.feeds_reading_refresh());
-    }
+    browser.scrollTo(0, 500);
+    await pull(100);
+    browser.scrollTo(0, 0);
+    await pull(20);
+    await pull(100, 'touchcancel');
+    expect(reads).toHaveLength(0);
+    row().getBoundingClientRect = () => new browser.DOMRect(0, 90, 360, 300) as DOMRect;
+    await pull(100);
+    expect(reads).toEqual([undefined]);
+    browser.scrollTo(0, 500);
+    row().getBoundingClientRect = () => new browser.DOMRect(0, 90, 360, 300) as DOMRect;
+    await act(async () => {
+      canvas.getByRole('button', { name: m.feeds_reading_refresh() }).focus();
+      await fixture.user.keyboard('{Enter}');
+    });
     await mount('latest');
     expect(row().dataset.feedId).toBe(base.feedItems[2]!.id);
     for (const index of [1, 0]) {
@@ -1682,10 +1708,7 @@ test('Default Home keeps question details optional and recovers partial, refused
       m.home_feed_source_unavailable({ source: m.home_feed_following() }),
     );
 
-    await click(m.search_filters());
-    await click(m.home_kinds_load());
     await fixture.choose(m.home_kind_label(), homeKindStoryPage().values[0]!.labels.en!);
-    await click(m.home_questions_load());
     await fixture.choose(m.home_question_label(), question.label);
     await settle();
 

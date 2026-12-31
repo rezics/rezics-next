@@ -3,7 +3,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Plus, SlidersHorizontal, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { useState } from 'react';
 import { readingStatuses } from '../model';
 import type { Labels } from './copy';
@@ -46,11 +48,9 @@ export function Filters({ t, filter, apply }: { t: Labels; filter: Filter; apply
         setOpen(next);
       }}
     >
-      <DialogTrigger render={<Button type="button" className="ui-control" variant="outline" />}>
-        <SlidersHorizontal aria-hidden />
-        {t.filters}
-        {size > 0 ? ' · ' + size : ''}
-      </DialogTrigger>
+      <DialogTrigger
+        render={<FilterButton label={t.filters} count={size ? size.toLocaleString(getLocale()) : undefined} />}
+      />
       <DialogContent
         showCloseButton={false}
         className="max-h-[92dvh] min-w-0 gap-2 overflow-y-auto p-4 wrap-anywhere sm:max-w-2xl sm:p-6"

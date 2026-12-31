@@ -99,6 +99,12 @@ Start with the audience and the decision each region supports. A reader scans a 
 A hero identifies the destination and offers the main next action. In Library, the same reader compares progress
 and organizes works. A fact worth a column in Library may distract from the title in a feed.
 
+Place controls by how often the reader needs them and how long the change lasts. Keep switching
+streams in sight. Put a choice that changes this visit next to the results. Put persistent
+recommendation rules in Settings, with a route from the affected item to inspect or correct a rule.
+Global destinations belong in navigation. Count the space between the shell and the first useful
+result when reviewing a [list toolbar](lists.md#reading-controls).
+
 Offer the common decision in the visitor's own words. Vary the choices with the selected type,
 the current reader and the host. Keep precise controls within reach. A [length choice](../journeys/discovery.md#try-choose-book-lengths)
 and its exact bounds edit the same selection. Show what is applied, let the reader remove just one

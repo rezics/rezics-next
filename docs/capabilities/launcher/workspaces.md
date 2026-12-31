@@ -7,9 +7,12 @@ tool shortcut and accessible saved item available even after you customize the p
 
 ## Find an item
 
-Use **Filter items** in the sidebar to choose a source, a type or the status on this device.
-For example, **Personal** and **Needs a link** show items that still need a local copy.
-**Clear filters** restores the workspace. A source can have another page even when nothing
+Open the filter button beside search in the sidebar. In **All**, use **Library filters → Items**
+to choose the library source, resource type or status on this device. In **Games**, use **Game filters → Items**.
+A workspace without games shows the item controls directly. **Personal** and **Needs a link** show items
+that still need a local copy. **Clear item filters** keeps your search and game choices.
+**Clear filters** above the results removes both sets of filters. **Clear search** removes the remaining
+query. A source can have another page even when nothing
 on its current page matches. Use that source’s page controls to continue.
 
 The grid and list order the current pages together with local games and tools. Use **Show more**

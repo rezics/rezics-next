@@ -18,7 +18,8 @@ import { collectionQuerySelection } from '../editor/rules/saved-query-editor/sel
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { SlidersHorizontalIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { Refinement, type RefinementData } from '../../../search/refinement/refinement';
 import { ResultEmptyState } from '../../../search/result-empty-state';
 import { MAX_CACHED_FACET_PROPERTIES } from '../../../search/refinement/facet-continuation';
@@ -404,7 +405,9 @@ export function CollectionFilters({
             );
           })}
         <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-popover py-3">
-          <Button className="ui-control" type="submit">{m.collection_filter_apply()}</Button>
+          <Button className="ui-control" type="submit">
+            {m.collection_filter_apply()}
+          </Button>
           <a
             className={buttonVariants({ variant: 'outline' })}
             href={clearAddress}
@@ -436,23 +439,15 @@ export function CollectionFilters({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {properties.length ? (
           <>
-            <Button
+            <FilterButton
               ref={trigger}
-              type="button"
-              aria-label={m.collection_filters()}
+              label={m.collection_filters()}
+              count={activeProperties.length ? activeProperties.length.toLocaleString(locale) : undefined}
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-controls={open ? surfaceId : undefined}
-              variant="outline"
-              className="ui-control flex-wrap"
               onClick={() => changeOpen(true)}
-            >
-              <SlidersHorizontalIcon aria-hidden="true" />
-              <span className="hidden sm:inline">{m.collection_filters()}</span>
-              {activeProperties.length ? (
-                <span className="font-semibold tabular-nums">{activeProperties.length}</span>
-              ) : null}
-            </Button>
+            />
             <ResponsiveDialog
               id={surfaceId}
               open={open}

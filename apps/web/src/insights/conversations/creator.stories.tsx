@@ -172,6 +172,8 @@ function readingPage(item: typeof review | typeof secondReview | typeof answered
 const today = authoredOpening('discussion');
 
 function publicationPage(): AuthorPage {
+  // Keep a missing publication date even when the shared discussion record supplies one.
+  const { publishedAt: _publication, ...undated } = older;
   // The story server observes this visit just before requesting the author page.
   const day = 86_400_000;
   const midnight = Math.floor(Date.now() / day) * day;
@@ -187,7 +189,7 @@ function publicationPage(): AuthorPage {
       { ...zero, publishedAt: start(7, -1), conversationActivity: current('exact', 0) },
       { ...missing, publishedAt: start(28) },
       { ...withheld, publishedAt: start(28, -1), conversationActivity: { state: 'withheld' } },
-      { ...older, conversationActivity: current('lower-bound', 0) },
+      { ...undated, conversationActivity: current('lower-bound', 0) },
     ],
     next: null,
   };
@@ -323,6 +325,29 @@ function choice(page: Page, label: string) {
   return page.queryByRole('button', { name }) ?? page.getByRole('link', { name });
 }
 
+async function openFilters(page: Page) {
+  const opener = await page.findByRole('button', { name: m.search_filters() });
+  await userEvent.click(opener);
+  const body = within(opener.ownerDocument.body);
+  const panel = within(await body.findByRole('dialog', { name: m.search_filters() }));
+  return {
+    ...panel,
+    async close() {
+      await userEvent.click(panel.getByRole('button', { name: m.feeds_view_results() }));
+      await waitFor(() => expect(opener).toHaveFocus());
+    },
+  };
+}
+
+async function pickReply(page: Page, label: string) {
+  const filters = await openFilters(page);
+  const button = choice(filters, label);
+  button.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(button).toHaveFocus();
+  await filters.close();
+}
+
 async function destination(page: Page, thread: { id: string; title: string | null }) {
   const link = await page.findByRole('link', { name: thread.title! });
   await expect(link).toBeVisible();
@@ -367,20 +392,17 @@ export const FilterThisPage: Story = {
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     await destination(page, first);
-    const positive = choice(page, m.rwreplies_with());
-    positive.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(positive).toHaveFocus();
+    await pickReply(page, m.rwreplies_with());
     await destination(page, first);
     await expect(page.queryByText(zero.title)).toBeNull();
     await expect(page.queryByText(missing.title)).toBeNull();
     await expect(page.queryByText(withheld.title)).toBeNull();
-    await userEvent.click(choice(page, m.rwreplies_zero()));
+    await pickReply(page, m.rwreplies_zero());
     await destination(page, zero);
     await expect(page.queryByText(first.title)).toBeNull();
     await expect(page.queryByText(missing.title)).toBeNull();
     await expect(page.queryByText(withheld.title)).toBeNull();
-    await userEvent.click(choice(page, m.rwreplies_unknown()));
+    await pickReply(page, m.rwreplies_unknown());
     await destination(page, missing);
     await destination(page, withheld);
     await expect(page.queryByText(first.title)).toBeNull();
@@ -395,7 +417,14 @@ export const PublicationWindows: Story = {
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     const source = loaded.source as Fixture;
-    const date = await page.findByRole('combobox', { name: m.rwcreatedate_filter() });
+    const date = { name: m.rwcreatedate_filter() };
+    const range = async (value: string) => {
+      const filters = await openFilters(page);
+      const field = filters.getByRole('combobox', date);
+      await chooseSelectValue(field, value);
+      await waitFor(() => expect(field).toHaveFocus());
+      await filters.close();
+    };
     const locale = getLocale();
     const openings = [today, first, zero, missing, withheld, older];
     async function visible(...expected: typeof openings) {
@@ -414,32 +443,35 @@ export const PublicationWindows: Story = {
       await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
     }
 
-    await expectSelectValue(date, 'all');
+    const initial = await openFilters(page);
+    await expectSelectValue(initial.getByRole('combobox', date), 'all');
+    await initial.close();
     await visible(...openings);
-    await chooseSelectValue(date, 'today');
+    await range('today');
     await visible(today);
-    await chooseSelectValue(date, 'current7');
-    await waitFor(() => expect(date).toHaveFocus());
+    await range('current7');
     await visible(first);
-    await chooseSelectValue(date, 'previous7');
+    await range('previous7');
     await visible(zero);
-    await chooseSelectValue(date, 'previous28');
+    await range('previous28');
     await visible(withheld);
-    await chooseSelectValue(date, 'undated');
+    await range('undated');
     await visible(older);
     await expect(page.getByText(m.rwreplies_unconfirmed())).toBeVisible();
-    await chooseSelectValue(date, 'current28');
+    await range('current28');
     await visible(first, zero, missing);
-    await userEvent.click(choice(page, m.rwreplies_with()));
+    await pickReply(page, m.rwreplies_with());
     await visible(first);
-    await userEvent.click(choice(page, m.rwreplies_zero()));
+    await pickReply(page, m.rwreplies_zero());
     await visible(zero);
-    await userEvent.click(choice(page, m.rwreplies_unknown()));
+    await pickReply(page, m.rwreplies_unknown());
     await visible(missing);
-    await expectSelectValue(date, 'current28');
-    await userEvent.click(choice(page, m.rwreplies_all()));
+    const selected = await openFilters(page);
+    await expectSelectValue(selected.getByRole('combobox', date), 'current28');
+    await selected.close();
+    await pickReply(page, m.rwreplies_all());
     await visible(first, zero, missing);
-    await chooseSelectValue(date, 'all');
+    await range('all');
     await visible(...openings);
   },
 };
@@ -451,8 +483,10 @@ export const ReadReplies: Story = {
     const page = await creator(canvasElement);
     const source = loaded.source as Fixture;
     const date = { name: m.rwcreatedate_filter() };
-    await chooseSelectValue(await page.findByRole('combobox', date), 'current28');
-    await userEvent.click(choice(page, m.rwreplies_with()));
+    const filters = await openFilters(page);
+    await chooseSelectValue(filters.getByRole('combobox', date), 'current28');
+    await userEvent.click(choice(filters, m.rwreplies_with()));
+    await filters.close();
     const title = await destination(page, first);
     const replies = await replyDestination(page, answered);
     title.focus();
@@ -469,8 +503,10 @@ export const ReadReplies: Story = {
     const returned = await creator(canvasElement);
     const shortcut = await replyDestination(returned, answered);
     await waitFor(() => expect(shortcut).toHaveFocus());
-    await expectSelectValue(returned.getByRole('combobox', date), 'current28');
-    await expect(choice(returned, m.rwreplies_with())).toHaveAttribute('aria-pressed', 'true');
+    const restored = await openFilters(returned);
+    await expectSelectValue(restored.getByRole('combobox', date), 'current28');
+    await expect(choice(restored, m.rwreplies_with())).toHaveAttribute('aria-pressed', 'true');
+    await restored.close();
     await destination(returned, first);
   },
 };
@@ -582,7 +618,7 @@ export const CountUnavailableOnReturn: Story = {
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     await destination(page, answered);
-    await userEvent.click(choice(page, m.rwreplies_with()));
+    await pickReply(page, m.rwreplies_with());
     const replies = await replyDestination(page, answered);
     replies.focus();
     await userEvent.keyboard('{Enter}');
@@ -594,7 +630,9 @@ export const CountUnavailableOnReturn: Story = {
     const returned = await creator(canvasElement);
     const link = await destination(returned, answered);
     await waitFor(() => expect(link).toHaveFocus());
-    await expect(choice(returned, m.rwreplies_all())).toHaveAttribute('aria-pressed', 'true');
+    const restored = await openFilters(returned);
+    await expect(choice(restored, m.rwreplies_all())).toHaveAttribute('aria-pressed', 'true');
+    await restored.close();
   },
 };
 
@@ -602,18 +640,27 @@ export const ArchiveReturn: Story = {
   ...StudioToReplies,
   play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
-    const main = within(await canvas.findByRole('main'));
+    await canvas.findByRole('heading', { level: 1, name: m.rw_studio_overview() });
     const source = loaded.source as Fixture;
-    const shortcut = await main.findByRole('link', { name: m.rwcreatorreply_title() });
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      const drawer = () => canvas.getByRole('button', { name: m.shell_open_navigation() });
+      await waitFor(() => expect(drawer()).toBeEnabled());
+      await userEvent.click(drawer());
+    }
+    const shortcut = await within(canvasElement.ownerDocument.body).findByRole('link', {
+      name: m.rwcreatorreply_title(),
+    });
     shortcut.focus();
     await userEvent.keyboard('{Enter}');
     const page = await creator(canvasElement);
     const date = { name: m.rwcreatedate_filter() };
-    await page.findByRole('combobox', date);
+    await page.findByRole('button', { name: m.search_filters() });
     const title = await canvas.findByLabelText(m.rwcreatorreply_find(), { selector: 'input' });
     await userEvent.type(title, 'translation{Enter}');
-    await chooseSelectValue(page.getByRole('combobox', date), 'current28');
-    await userEvent.click(choice(page, m.rwreplies_with()));
+    const filters = await openFilters(page);
+    await chooseSelectValue(filters.getByRole('combobox', date), 'current28');
+    await userEvent.click(choice(filters, m.rwreplies_with()));
+    await filters.close();
     async function next() {
       page.getByRole('link', { name: m.threads_next_page() }).focus();
       await userEvent.keyboard('{Enter}');
@@ -625,11 +672,13 @@ export const ArchiveReturn: Story = {
     const rows = archive();
     const earlier = await destination(page, rows[20]!);
     await waitFor(() => expect(earlier).toHaveFocus());
-    const activity = page.getByRole('button', { name: m.rwcreatorreply_activity() });
-    await expect(activity).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByText(m.rwcreatorreply_activity_help())).toBeVisible();
+    const ordering = await openFilters(page);
+    const activity = ordering.getByRole('checkbox', { name: m.rwcreatorreply_activity() });
+    await expect(activity).not.toBeChecked();
+    await expect(ordering.getByText(m.rwcreatorreply_activity_help())).toBeVisible();
     await expect(activity).toHaveAccessibleDescription(m.rwcreatorreply_activity_help());
     await userEvent.click(activity);
+    await ordering.close();
     const target = rows.at(-1)!;
     const opening = await destination(page, target);
     await expect(canvasElement.querySelector('a[data-content-item-link]')).toBe(opening);
@@ -649,12 +698,11 @@ export const ArchiveReturn: Story = {
     const returned = await creator(canvasElement);
     const count = await returned.findByRole('link', replies);
     await waitFor(() => expect(count).toHaveFocus());
-    await expectSelectValue(returned.getByRole('combobox', date), 'current28');
-    await expect(returned.getByRole('button', { name: m.rwcreatorreply_activity() })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(choice(returned, m.rwreplies_with())).toHaveAttribute('aria-pressed', 'true');
+    const restored = await openFilters(returned);
+    await expectSelectValue(restored.getByRole('combobox', date), 'current28');
+    await expect(restored.getByRole('checkbox', { name: m.rwcreatorreply_activity() })).toBeChecked();
+    await expect(choice(restored, m.rwreplies_with())).toHaveAttribute('aria-pressed', 'true');
+    await restored.close();
     await expect(canvas.getByLabelText(m.rwcreatorreply_find(), { selector: 'input' })).toHaveValue('translation');
     await expect(source.reads.map((row) => row.cursor)).toEqual([null, continuation, archiveEnd, archiveEnd]);
   },

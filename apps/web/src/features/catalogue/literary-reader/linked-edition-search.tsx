@@ -239,8 +239,8 @@ export function LinkedEditionSearch(props: Props) {
         <SubjectListSlot at="controls">
           <FilterTrigger
             control={control}
-            label={m.search_filter_short({}, o)}
-            aria-label={heading}
+            label={heading}
+            count={selected.length ? selected.length.toLocaleString(locale) : undefined}
             aria-haspopup={expand ? undefined : 'dialog'}
             aria-expanded={!!draft}
             onClick={reveal}

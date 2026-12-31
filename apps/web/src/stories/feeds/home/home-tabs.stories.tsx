@@ -71,20 +71,50 @@ export const PersonalTabs: StoryObj<typeof meta> = {
   render: () => personal(personalTabs),
 };
 
+export const AddFeed: StoryObj<typeof meta> = {
+  name: 'Add a feed and switch to it without changing sidebar pins',
+  tags: ['!dev', 'interaction'],
+  render: PersonalTabs.render!,
+  play: async ({ canvas, userEvent }) => {
+    const button = await canvas.findByRole('button', {
+      name: (name) => name === m.feeds_tabs_add() || name === m.feeds_options(),
+    });
+    const fixture = readingPageFixture()!;
+    const sidebar = fixture.current().sidebar;
+    await userEvent.click(button);
+    const picker = within(await canvas.findByRole('dialog'));
+    const add = picker.queryByRole('tab', { name: m.feeds_tabs_add() });
+    if (add) await userEvent.click(add);
+    await userEvent.click(
+      await picker.findByRole('button', { name: [m.feeds_tabs_add(), m.feeds_authors()].join(' · ') }),
+    );
+    await canvas.findByRole('link', { name: m.feeds_authors(), current: 'page' }, { timeout: 8000 });
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(fixture.calls).toHaveLength(1);
+    await expect(fixture.current().sidebar).toEqual({ ...sidebar, feedTabs: [...personalTabs, 'authors'] });
+  },
+};
+
 export const ChooseByName: StoryObj<typeof meta> = {
   name: 'Open the second matching tab and return without editing Home',
   tags: ['!dev', 'interaction'],
   render: PersonalTabs.render!,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    const all = () => canvas.getByRole('button', { name: m.feeds_tabs_all() });
+    const all = () =>
+      canvas.getByRole('button', {
+        name: (name) => name === m.feeds_tabs_add() || name === m.feeds_options(),
+      });
     await waitFor(() => expect(all()).toBeVisible());
     const fixture = readingPageFixture()!;
     all().focus();
     await userEvent.keyboard('{Enter}');
+    const picker = within(await body.findByRole('dialog'));
+    const add = picker.queryByRole('tab', { name: m.feeds_tabs_add() });
+    if (add) await userEvent.click(add);
     const second = evening + ' · 2';
     await userEvent.click(await body.findByText([m.rw_home_books(), second].join(' · ')));
-    const selected = await canvas.findByRole('link', { name: second, current: 'page' });
+    const selected = await canvas.findByRole('link', { name: second, current: 'page' }, { timeout: 8000 });
     await expect(selected.getAttribute('href')?.endsWith('/feeds/' + train)).toBe(true);
     visit!.router.history.back();
     await waitFor(() => expect(all()).toHaveFocus());
@@ -143,13 +173,26 @@ export const ReservationRecovery: StoryObj<typeof meta> = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     const press = async (name: string) => {
-      const button = await body.findByRole('button', { name });
-      await waitFor(() => expect(button).toBeEnabled());
+      const button = await waitFor(() => {
+        const current = body.getByRole('button', { name });
+        expect(current).toBeEnabled();
+        expect(current).not.toHaveAttribute('aria-disabled', 'true');
+        return current;
+      });
       await userEvent.click(button);
     };
     const field = () => body.findByRole('textbox', { name: m.feeds_tune_only() });
     const add = async () => {
-      await press(m.feeds_tune_active());
+      const actions = await waitFor(() => {
+        expect(canvas.getByRole('button', { name: 'Music', pressed: true })).toBeVisible();
+        const trigger = canvasElement.querySelector<HTMLButtonElement>(
+          '[data-feed-id] [data-slot="feed-card-menu"] button',
+        )!;
+        expect(trigger).toBeEnabled();
+        return trigger;
+      });
+      await userEvent.click(actions);
+      await userEvent.click(await body.findByText(m.feeds_tune_why()));
       const input = await field();
       await expect(input).toHaveValue('爵士');
       await userEvent.type(input, ', 配乐');

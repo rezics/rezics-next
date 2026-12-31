@@ -6,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { Bookmark, BookmarkCheck, RefreshCw, UserRoundSearch, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, UserRoundSearch, X } from 'lucide-react';
 import { useContext, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { PageSort } from '../features/feed/page-sort';
@@ -26,6 +26,7 @@ import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
 import { ArchiveStar, ArchiveStarSync } from './issue-star';
 import { ReadingQueue, type QueueStart, type QueueVisit } from './reading-queue';
 import { usePlaceChanges, type PlaceControls } from './place-change';
+import { PullToRefresh } from '../features/feed/pull-to-refresh';
 import type { Issue } from './next-issue';
 
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
@@ -512,7 +513,6 @@ function Issues({
 
   return (
     <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
-      {saved && <ArchiveStarSync onApplied={reloadStars} />}
       {saved && places.notice(saved)}
       {threadId && result && (
         <div role="status" className="mb-2 flex flex-wrap items-center gap-2 border-s-2 border-primary ps-3 text-sm">
@@ -550,7 +550,12 @@ function Issues({
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-b">
+        {saved && (
+          <div className="min-w-0 flex-1">
+            <ArchiveStarSync onApplied={reloadStars} />
+          </div>
+        )}
         <PageSort<'new' | 'oldest'>
           scope={m.library_sort_by()}
           order={order === 'newest' ? 'new' : 'oldest'}
@@ -560,17 +565,15 @@ function Issues({
             move(firstPosition());
           }}
         />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ui-touch-target"
-          aria-label={m.library_progress_index_refresh()}
-          disabled={page.isFetching}
-          onClick={() => void page.refetch()}
-        >
-          <RefreshCw aria-hidden />
-        </Button>
       </div>
+      {result && !stalled && !page.isPaused && (
+        <PullToRefresh
+          key={JSON.stringify(selection)}
+          root={root}
+          busy={busy || page.isFetching || marker.isFetching}
+          onRefresh={() => void page.refetch()}
+        />
+      )}
       {page.isPending && <p role="status">{m.candidate_loading()}</p>}
       {(page.isError || page.data === null) && <Retry retry={() => void page.refetch()} />}
       {result && !items.length && !stalled && (

@@ -6,14 +6,16 @@ import {
   visualNovelJournalLabels,
   type LibraryFilter,
 } from '@rezics/launcher-contract';
+import { FilterButton } from '@rezics/ui/filter-panel';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { ChevronDown, ListFilter, Search, SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
-import { hasFilter, installationLabels, kinds, type Grouping } from '../model/library-model';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { Search } from 'lucide-react';
+import type { ItemFilters } from './shelf-filters';
+import { gameFilterCount, hasFilter, installationLabels, kinds, type Grouping } from '../model/library-model';
 
 type Selection = { instances: readonly Instance[]; filter: LibraryFilter; change: (value: LibraryFilter) => void };
 
@@ -54,13 +56,7 @@ function CheckOptions<Key extends string>({
   );
 }
 
-export function FilterFields({
-  instances,
-  filter,
-  change,
-  full = false,
-  includeKinds = full,
-}: { full?: boolean; includeKinds?: boolean } & Selection) {
+export function FilterFields({ instances, filter, change, full = false }: { full?: boolean } & Selection) {
   return (
     <>
       {full && (
@@ -76,48 +72,48 @@ export function FilterFields({
       <div className="filter-options">
         <div className="grid content-start gap-4">
           <CheckOptions
+            title="Game type"
+            labels={kinds}
+            value={filter.kinds}
+            change={(kinds) => change({ ...filter, kinds })}
+          />
+          {!full && !!filter.kinds?.length && (
+            <Button
+              type="button"
+              className="ui-control-sm"
+              size="sm"
+              variant="ghost"
+              onClick={() => change({ ...filter, kinds: undefined })}
+            >
+              Show all types
+            </Button>
+          )}
+          <CheckOptions
             title="Installation"
             labels={setup}
             value={filter.setup}
             change={(setup) => change({ ...filter, setup })}
           />
           <CheckOptions
-            title="Installed from"
-            labels={installationLabels(instances, filter.installPlatforms)}
-            maximum={libraryLimits.installPlatforms}
-            value={filter.installPlatforms}
-            change={(installPlatforms) => change({ ...filter, installPlatforms })}
-          />
-        </div>
-        <div className="grid content-start gap-4">
-          <CheckOptions
             title="Play history"
             labels={history}
             value={filter.history}
             change={(history) => change({ ...filter, history })}
           />
+        </div>
+        <div className="grid content-start gap-4">
           <CheckOptions
             title="Reading status"
             labels={visualNovelJournalLabels}
             value={filter.reading}
             change={(reading) => change({ ...filter, reading })}
           />
-        </div>
-        <CheckOptions
-          title="Minecraft loader"
-          labels={minecraftLoaderNames}
-          value={filter.loaders}
-          change={(loaders) => change({ ...filter, loaders })}
-        />
-        <div className="grid content-start gap-4">
-          {includeKinds && (
-            <CheckOptions
-              title="Game type"
-              labels={kinds}
-              value={filter.kinds}
-              change={(kinds) => change({ ...filter, kinds })}
-            />
-          )}
+          <CheckOptions
+            title="Minecraft loader"
+            labels={minecraftLoaderNames}
+            value={filter.loaders}
+            change={(loaders) => change({ ...filter, loaders })}
+          />
           <fieldset className="check-options">
             <legend>Library</legend>
             {(
@@ -148,130 +144,136 @@ export function FilterFields({
             ))}
           </fieldset>
         </div>
+        <CheckOptions
+          title="Installed from"
+          labels={installationLabels(instances, filter.installPlatforms)}
+          maximum={libraryLimits.installPlatforms}
+          value={filter.installPlatforms}
+          change={(installPlatforms) => change({ ...filter, installPlatforms })}
+        />
       </div>
     </>
   );
 }
 
-export function LibraryFilters({
-  mixed,
-  instances,
-  filter,
-  change,
-  grouping,
-  setGrouping,
-  save,
-  matches,
-}: Selection & {
+type GameFilters = Pick<Selection, 'instances'> & {
   mixed: boolean;
   grouping: Grouping;
   setGrouping: (value: Grouping) => void;
   save: () => void;
   matches: number;
-}) {
-  const [open, setOpen] = useState(false);
-  const selected = filter.kinds ?? [];
-  const active = hasFilter(filter);
-  const groupBy = (
-    <fieldset className="check-options">
-      <legend>Group games by</legend>
-      <RadioGroup value={grouping} onValueChange={(value) => setGrouping(value as Grouping)}>
-        {(Object.keys(groups) as Grouping[]).map((key) => (
-          <label key={key}>
-            <RadioGroupItem value={key} />
-            {groups[key]}
-          </label>
-        ))}
-      </RadioGroup>
-    </fieldset>
-  );
+};
+
+function GameFilterPanel({
+  games,
+  filter,
+  change,
+  close,
+}: Omit<Selection, 'instances'> & { games: GameFilters; close: () => void }) {
   return (
-    <div className="rail-tools">
-      {!mixed && (
-        <Popover>
-          <PopoverTrigger
-            render={<Button variant="ghost" className="rail-types" aria-label="Game types and grouping" />}
-          >
-            <ListFilter aria-hidden="true" />
-            <span>
-              {!selected.length || selected.length === 3
-                ? 'All game types'
-                : selected.length === 1
-                  ? kinds[selected[0]!]
-                  : '2 game types'}
-            </span>
-            <ChevronDown aria-hidden="true" />
-          </PopoverTrigger>
-          <PopoverContent align="start" className="rail-popup w-60">
-            <PopoverTitle>List options</PopoverTitle>
-            <CheckOptions
-              title="Include game types"
-              labels={kinds}
-              value={filter.kinds}
-              change={(kinds) => change({ ...filter, kinds })}
-            />
-            {groupBy}
-            {selected.length > 0 && (
-              <Button size="sm" variant="outline" onClick={() => change({ ...filter, kinds: undefined })}>
-                Show all types
-              </Button>
-            )}
-          </PopoverContent>
-        </Popover>
-      )}
-      <div className="rail-search">
-        <label className="installed-search">
-          <Search aria-hidden="true" />
-          <span className="sr-only">Search workspace</span>
-          <Input
-            id="library-search"
-            name="workspaceQuery"
-            type="search"
-            value={filter.query ?? ''}
-            maxLength={libraryQueryLimit}
-            placeholder="Search"
-            onChange={(event) => change({ ...filter, query: event.currentTarget.value })}
-          />
-        </label>
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger
-            render={
-              <Button
-                data-applied={active}
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Game filters"
-                title="Game filters"
-              />
-            }
-          >
-            <SlidersHorizontal aria-hidden="true" />
-          </PopoverTrigger>
-          <PopoverContent align="start" className="rail-popup library-filters">
-            <PopoverTitle>Game filters</PopoverTitle>
-            <FilterFields includeKinds={mixed} instances={instances} filter={filter} change={change} />
-            {mixed && groupBy}
-            <div className="filter-result">
-              <span role="status">
-                {matches} {matches === 1 ? 'match' : 'matches'}
-              </span>
-              <Button variant="ghost" size="sm" disabled={!active} onClick={() => change({})}>
-                Clear all
-              </Button>
-              <Button
-                size="sm"
-                disabled={!active}
-                onClick={() => {
-                  setOpen(false);
-                  save();
-                }}
-              >
-                Save dynamic collection
-              </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
+    <div className="grid min-w-0 gap-4">
+      <fieldset className="check-options group-games">
+        <legend>Group games by</legend>
+        <RadioGroup value={games.grouping} onValueChange={(value) => games.setGrouping(value as Grouping)}>
+          {(Object.keys(groups) as Grouping[]).map((key) => (
+            <label key={key}>
+              <RadioGroupItem value={key} />
+              {groups[key]}
+            </label>
+          ))}
+        </RadioGroup>
+      </fieldset>
+      <FilterFields instances={games.instances} filter={filter} change={change} />
+      <div className="filter-result">
+        <span role="status">
+          {games.matches} {games.matches === 1 ? 'match' : 'matches'}
+        </span>
+        <Button
+          className="ui-control-sm"
+          variant="ghost"
+          size="sm"
+          disabled={!gameFilterCount(filter)}
+          onClick={() => change({ query: filter.query })}
+        >
+          Clear game filters
+        </Button>
+        <Button
+          size="sm"
+          className="ui-control-sm"
+          disabled={!hasFilter(filter)}
+          onClick={() => {
+            close();
+            games.save();
+          }}
+        >
+          Save dynamic collection
+        </Button>
       </div>
+    </div>
+  );
+}
+
+export function LibrarySearch({
+  filter,
+  change,
+  items,
+  games: gameOptions,
+  onSubmit,
+}: Omit<Selection, 'instances'> & {
+  items: ItemFilters | undefined;
+  games?: GameFilters;
+  onSubmit?: () => void;
+}) {
+  const games = items?.identifying ? undefined : gameOptions;
+  const gameCount = games ? gameFilterCount(filter) : 0;
+  const count = gameCount + (items?.count ?? 0);
+  const title = games && !games.mixed ? 'Game filters' : 'Library filters';
+  const gameControls = (close: () => void) =>
+    games && <GameFilterPanel games={games} filter={filter} change={change} close={close} />;
+  return (
+    <div className="rail-search">
+      <label className="installed-search">
+        <Search aria-hidden="true" />
+        <span className="sr-only">Search workspace</span>
+        <Input
+          id="library-search"
+          name="workspaceQuery"
+          type="search"
+          value={filter.query ?? ''}
+          maxLength={libraryQueryLimit}
+          placeholder="Search"
+          onChange={(event) => change({ ...filter, query: event.currentTarget.value })}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') onSubmit?.();
+          }}
+        />
+      </label>
+      {(games || items) && (
+        <Menu
+          title={title}
+          trigger={<FilterButton label={title} count={count ? count.toLocaleString() : undefined} />}
+          content={(close) => (
+            <div id="library-filters">
+              {games && items ? (
+                <Tabs defaultValue={gameCount || (!items.count && !games.mixed) ? 'games' : 'items'} className="gap-4">
+                  <TabsList variant="line" aria-label="Filter scope">
+                    <TabsTrigger className="ui-touch-target" value="items">
+                      Items{items.count ? ' (' + items.count + ')' : ''}
+                    </TabsTrigger>
+                    <TabsTrigger className="ui-touch-target" value="games">
+                      Games{gameCount ? ' (' + gameCount + ')' : ''}
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="items">{items.controls}</TabsContent>
+                  <TabsContent value="games">{gameControls(close)}</TabsContent>
+                </Tabs>
+              ) : (
+                (items?.controls ?? gameControls(close))
+              )}
+            </div>
+          )}
+        />
+      )}
     </div>
   );
 }

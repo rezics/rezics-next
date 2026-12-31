@@ -7,15 +7,16 @@ and organization cursors independently. Other feeds use the narrowest common Fol
 separate Collection member cursor when selected. One activity read considers up to eight follows, or four
 when resolving works, and the same limit of selected members. Two sources resolve concurrently. An expanded
 sidebar or Sources view reads up to twelve candidates per population without loading activity.
-A sparse read can advance over two additional empty pages. Refresh rereads the current selection.
+A sparse read can advance over two additional empty pages. Pull down at the top to reread the
+current selection. With a keyboard, reselect the active stream or use the focus-only refresh action.
 On a transport error while moving, keep the displayed selection and offer retry. A withdrawn
 population during continuation retires earlier private results. An initial read can still show
 an independently admitted population with a partial result notice. Expired cursors offer a fresh start.
 
-Activity starts newest first. Newest, Oldest and Title apply within each page or batch. Later
-sources may contribute newer releases. Explain date order and the chapter limit beside the sort
-control. In continuous mode, label each change of batch with the active order and describe the
-first link with that label so retry and Back retain the context. Advance on downward travel near the
+Share [Home controls](../features/feed/home.md#feed-browsing) across saved readers. Activity starts
+with Newest, or Best when ranking rules apply. Newest, Oldest and Title apply within each page or batch.
+Later sources can contribute newer releases. Preserve the chapter coverage notice and the item anchor
+without inserting a repeated heading between responses. Advance on downward travel near the
 end, keep an explicit keyboard action and stop automatic movement for sparse, failed, partial or
 repeated results. Keep up to four batches. [Reading continuity](../features/feed/home.md#new-items-and-return) owns the trail and its storage budget. A release found
 through multiple sources keeps its first position and distinct paths while those batches are

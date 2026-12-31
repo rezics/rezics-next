@@ -44,7 +44,7 @@ export function ManuscriptFilter({
           onChange={(event) => change(event.currentTarget.value)}
         />
       }
-      filters={
+      fields={
         total > 0 &&
         value.trim() && (
           <p role="status" className="studio-help">

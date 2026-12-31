@@ -1,9 +1,10 @@
 import { ResourceIdentifier } from '../../resource-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ArrowUp, Check, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { ArrowUp, Check, ChevronRight } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import {
   ProviderReviewActions,
   providerOutcomeText,
@@ -110,6 +111,7 @@ export function ProviderQueue({
   const [changingContext, setChangingContext] = useState(false);
   const [actionHeld, setActionHeld] = useState(false);
   const [openFilters, setOpenFilters] = useState(false);
+  const filterButton = useRef<HTMLButtonElement>(null);
   const filters = useRef<HTMLFormElement>(null);
   const formVersion = useRef(0);
   const choiceVersion = useRef(0);
@@ -168,36 +170,26 @@ export function ProviderQueue({
   return (
     <section className="@container/queue mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5 wrap-anywhere">
       {!hideHeading && <PageHeading>{m.prq_title()}</PageHeading>}
-      {load && load.visitId === visit.id && visit.live() && (
-        <Button
-          type="button"
-          className="ui-control w-full justify-start"
-          variant="outline"
-          aria-expanded={openFilters && !actionHeld}
-          aria-controls={id + '-filters'}
-          disabled={actionHeld || changingContext}
-          onClick={() => {
-            if (!loadedCurrent()) return;
-            setOpenFilters(!openFilters);
-            if (!openFilters)
-              requestAnimationFrame(() => {
-                if (!loadedCurrent() || !filters.current || filters.current.hidden) return;
-                filters.current
-                  .querySelector<HTMLElement>(custom ? '[data-code]' : '[data-provider][aria-pressed=true]')
-                  ?.focus({ preventScroll: true });
-                filters.current.scrollIntoView({ block: 'start' });
-              });
-          }}
-        >
-          <SlidersHorizontal aria-hidden className="size-4" />
-          {m.search_filters()}
-        </Button>
-      )}
       <form
         id={id + '-filters'}
         ref={filters}
         hidden={!!load && (!openFilters || actionHeld)}
         className="scroll-mt-24 pb-4"
+        onKeyDown={(event) => {
+          if (
+            event.key !== 'Escape' ||
+            event.defaultPrevented ||
+            event.nativeEvent.isComposing ||
+            !openFilters ||
+            !loadedCurrent() ||
+            actionHeld ||
+            changingContext
+          )
+            return;
+          event.preventDefault();
+          setOpenFilters(false);
+          filterButton.current?.focus();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -363,6 +355,28 @@ export function ProviderQueue({
       {load && load.visitId === visit.id && visit.live() ? (
         <ProviderQueueResults
           key={`${load.id}:${visit.id}`}
+          filterTrigger={
+            <FilterButton
+              ref={filterButton}
+              label={m.search_filters()}
+              className="ms-auto"
+              aria-expanded={openFilters && !actionHeld}
+              aria-controls={id + '-filters'}
+              disabled={actionHeld || changingContext}
+              onClick={() => {
+                if (!loadedCurrent()) return;
+                setOpenFilters(!openFilters);
+                if (!openFilters)
+                  requestAnimationFrame(() => {
+                    if (!loadedCurrent() || !filters.current || filters.current.hidden) return;
+                    filters.current
+                      .querySelector<HTMLElement>(custom ? '[data-code]' : '[data-provider][aria-pressed=true]')
+                      ?.focus({ preventScroll: true });
+                    filters.current.scrollIntoView({ block: 'nearest' });
+                  });
+              }}
+            />
+          }
           transport={transport}
           contexts={contexts}
           scope={load.scope}
@@ -404,6 +418,7 @@ function suggestionStatus({ candidate }: ProviderQueueRow) {
 }
 
 function ProviderQueueResults({
+  filterTrigger,
   transport,
   contexts,
   scope,
@@ -419,6 +434,7 @@ function ProviderQueueResults({
   onChoiceResolved,
   onChoiceRefused,
 }: {
+  filterTrigger: ReactNode;
   transport: QueueTransport;
   contexts: ProviderContextSource;
   scope: QueueScope;
@@ -779,7 +795,7 @@ function ProviderQueueResults({
       {!showingResults && (
         <>
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h2 ref={scopeHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
                 {providerSourceLabel(scope.source)} · {choice.label}{' '}
                 {choice.preview && (
@@ -800,6 +816,7 @@ function ProviderQueueResults({
                 {m.prq_loading()}
               </p>
             )}
+            {filterTrigger}
           </div>
           {page.state !== 'ready' ? (
             <EmptyState

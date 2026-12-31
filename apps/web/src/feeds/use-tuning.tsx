@@ -1,4 +1,5 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { SlidersHorizontal } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -16,28 +17,13 @@ import {
   type Tuning,
 } from './tuning';
 import { capCheckpoint, capHistory, rememberCaps } from './cap-history';
-import { forgetLearning, learningKey, readingInterests, rememberLearning, type LearningHistory } from './learning';
+import { forgetLearning, learningKey, readingInterests, rememberLearning } from './learning';
 import { TuneFeed } from './tune-feed';
+import { sessionFor, takeRecommendationVisit } from './tuning-session';
 import type { NewMix } from './navigation';
 
 type Row = { id: string };
 type Group<T> = { items: T[] };
-type Session = {
-  key: symbol;
-  temporary: Map<string, Tuning>;
-  learned: Map<string, Interests>;
-  observed: LearningHistory;
-  orders: Map<string, WeakMap<object, string[]>>;
-};
-const sessions = new WeakMap<object, Session>();
-function sessionFor(owner: object) {
-  let session = sessions.get(owner);
-  if (!session) {
-    session = { key: Symbol(), temporary: new Map(), learned: new Map(), observed: new Map(), orders: new Map() };
-    sessions.set(owner, session);
-  }
-  return session;
-}
 function bucket(rule: Tuning) {
   return rule.learning === 'shared' ? 'shared' : rule.id;
 }
@@ -74,6 +60,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
   onApply: (focus: string | undefined, reviewed: boolean) => void;
   home?: { stream: 'home' | 'following'; select: (id: string, created?: NewMix) => void } | undefined;
 }) {
+  const router = useRouter({ warn: false });
   const { settings, feedSession, pending, failed } = useContext(SidebarContext);
   const session = useMemo(() => (feedSession ? sessionFor(feedSession) : undefined), [feedSession]);
   const available = !!session && enabled && !pending && !failed;
@@ -85,6 +72,13 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
     reservation?: string;
     revision?: number;
   }>();
+  const open = useCallback(() => {
+    if (available && !busy) setEdit({ key: session.key, id });
+  }, [available, busy, session, id]);
+  // A ready batch can be empty. Never open against the previous stream while a visit is loading.
+  useEffect(() => {
+    if (router && available && !busy && groups.length && takeRecommendationVisit(router, session, id)) open();
+  }, [router, available, busy, groups.length, session, id, open]);
   const [, invalidate] = useState(0);
   const temporary = available && session.temporary.get(id);
   const saved = settings.feedTuning?.find((rule) => rule.id === id);
@@ -177,7 +171,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
           {
             type: 'item',
             icon: <SlidersHorizontal />,
-            label: m.feeds_tune_feedback(),
+            label: m.feeds_tune_why(),
             disabled: busy,
             onSelect: () => setEdit({ key: session.key, id, item }),
           },
@@ -228,66 +222,51 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
       learn(interests, describe(item));
       session.learned.set(key, interests);
     },
-    button: available && (
-      <>
-        <Button
-          type="button"
-          size="sm"
-          variant={active ? 'secondary' : 'ghost'}
-          className="ui-control"
-          disabled={busy}
-          onClick={() => setEdit({ key: session.key, id })}
-        >
-          <SlidersHorizontal aria-hidden />
-          {temporary ? m.feeds_tune_temporary() : active ? m.feeds_tune_active() : m.feeds_tune_open()}
-        </Button>
-        {opened && (
-          <TuneFeed
-            key={edit.revision ?? 0}
-            review={!!edit.review}
-            rule={reviewSaved ?? rule}
-            trial={reviewSaved ? 'saved' : temporary ? 'active' : undefined}
-            items={candidates}
-            previous={!reviewSaved && target ? preceding.get(target) : undefined}
-            initialOrder={!reviewSaved && !manual && target ? orders?.get(response(target)) : undefined}
-            manual={!!manual}
-            elsewhere={elsewhere}
-            reservation={edit.reservation}
-            editReservation={(owner, phrase) => {
-              if (home?.stream !== 'home' || busy) return;
-              // Reopen from the owner's own rule, including when returning from a draft copy.
-              setEdit({ key: session.key, id: owner, reservation: phrase, revision: (edit.revision ?? 0) + 1 });
-              if (owner !== id) home.select(owner);
-            }}
-            selected={selected && describe(selected)}
-            missingItem={!!edit.item && !selected}
-            home={home}
-            busy={busy}
-            close={() => setEdit(undefined)}
-            interests={(draft) => interestsFor(draft, target && keys.get(target))}
-            hasLearning={(draft) => !!session.learned.get(bucket(draft))?.size}
-            clearLearning={(draft) => {
-              session.learned.delete(bucket(draft));
-              forgetLearning(session.observed, bucket(draft));
-              invalidate((n) => n + 1);
-            }}
-            apply={(once, order, nextId, committed) => {
-              if (once) session.temporary.set(id, once);
-              else if (!nextId) session.temporary.delete(id);
-              const batch = target && response(target);
-              // The exact order belongs to this response. Never keep a page alive for its model result.
-              const destination = nextId ?? id;
-              if (order.length && batch)
-                session.orders.set(destination, new WeakMap<object, string[]>([[batch, order]]));
-              else session.orders.delete(destination);
-              setEdit(undefined);
-              const focus = discoveryFocus(once ?? committed ?? saved ?? defaults(id));
-              if (nextId) home?.select(nextId, { focus, reviewed: !!order.length });
-              else onApply(focus, !!order.length);
-            }}
-          />
-        )}
-      </>
+    open: available && !busy ? open : undefined,
+    dialog: opened && (
+      <TuneFeed
+        key={edit.revision ?? 0}
+        review={!!edit.review}
+        rule={reviewSaved ?? rule}
+        trial={reviewSaved ? 'saved' : temporary ? 'active' : undefined}
+        items={candidates}
+        previous={!reviewSaved && target ? preceding.get(target) : undefined}
+        initialOrder={!reviewSaved && !manual && target ? orders?.get(response(target)) : undefined}
+        manual={!!manual}
+        elsewhere={elsewhere}
+        reservation={edit.reservation}
+        editReservation={(owner, phrase) => {
+          if (home?.stream !== 'home' || busy) return;
+          // Reopen from the owner's own rule, including when returning from a draft copy.
+          setEdit({ key: session.key, id: owner, reservation: phrase, revision: (edit.revision ?? 0) + 1 });
+          if (owner !== id) home.select(owner);
+        }}
+        selected={selected && describe(selected)}
+        missingItem={!!edit.item && !selected}
+        home={home}
+        busy={busy}
+        close={() => setEdit(undefined)}
+        interests={(draft) => interestsFor(draft, target && keys.get(target))}
+        hasLearning={(draft) => !!session.learned.get(bucket(draft))?.size}
+        clearLearning={(draft) => {
+          session.learned.delete(bucket(draft));
+          forgetLearning(session.observed, bucket(draft));
+          invalidate((n) => n + 1);
+        }}
+        apply={(once, order, nextId, committed) => {
+          if (once) session.temporary.set(id, once);
+          else if (!nextId) session.temporary.delete(id);
+          const batch = target && response(target);
+          // The exact order belongs to this response. Never keep a page alive for its model result.
+          const destination = nextId ?? id;
+          if (order.length && batch) session.orders.set(destination, new WeakMap<object, string[]>([[batch, order]]));
+          else session.orders.delete(destination);
+          setEdit(undefined);
+          const focus = discoveryFocus(once ?? committed ?? saved ?? defaults(id));
+          if (nextId) home?.select(nextId, { focus, reviewed: !!order.length });
+          else onApply(focus, !!order.length);
+        }}
+      />
     ),
   };
 }

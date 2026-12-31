@@ -197,6 +197,7 @@ demotion and prioritizes exceptions within a shared cap. `variety` asks the brow
 An imported recipe preserves `homeOnly`, pauses and learning settings. Leave item numbers, private source
 names, credentials, personal history and reasoning out of the recipe.
 
-On the chosen feed, open **Tune feed → Learning and sharing → Paste shared rules**. Choose **Apply**
+In **Settings → Feeds → Recommendation preferences**, select the feed. Open
+**Learning and sharing → Paste shared rules**. Choose **Apply**
 to preview the replacement rules. A trial lasts for this session. Saving syncs
 the phrases to the private account. Only the reader decides where to save them.

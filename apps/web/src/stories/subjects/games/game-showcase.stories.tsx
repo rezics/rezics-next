@@ -980,13 +980,20 @@ export const WatchPanelNavigation: Story = {
     const wait = { timeout: 15_000 };
     const chapter = { name: m.video_player_chapters() };
     const text = { name: m.video_player_transcript() };
-    const open = await canvas.findByRole('button', chapter, wait);
+    // The cover and chapter images become available together after reader admission.
+    await waitFor(() => expect(canvas.getByRole('button', playTrailer).querySelector('img')).toBeVisible(), wait);
     const description = within(canvasElement.querySelector<HTMLElement>('[data-slot="video-description"]')!);
-    const preview = description.getByRole('button', { name: (name) => name.endsWith(m.home_card_expand()) });
+    const preview = await description.findByRole(
+      'button',
+      { name: (name) => name.endsWith(m.home_card_expand()) },
+      wait,
+    );
+    await expect(canvas.queryByRole('button', chapter)).toBeNull();
+    await expect(canvas.queryByRole('button', text)).toBeNull();
     await userEvent.click(preview);
-    await expect(description.queryByRole('button', text)).toBeNull();
+    const open = description.getByRole('button', chapter);
+    await expect(description.getByRole('button', text)).toBeVisible();
     await expect(description.queryByRole('list', chapter)).toBeNull();
-    await userEvent.click(preview);
     await userEvent.click(open);
     const panel = await canvas.findByRole('complementary', chapter, wait);
     const reader = within(panel);

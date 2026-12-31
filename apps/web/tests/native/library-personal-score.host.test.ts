@@ -91,8 +91,7 @@ async function openScoreOrder(page: Page, stack: NativeWebStack) {
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   await page.getByRole('heading', { name: 'Library' }).waitFor({ state: 'visible' });
   await (await shelfOrderButton(page)).click();
-  const choice = { name: 'Personal score', exact: true };
-  await page.getByRole('menuitemradio', choice).or(page.getByRole('radio', choice)).click();
+  await page.getByRole('menuitemradio', { name: 'Personal score', exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get('orderBy') === 'personalScore');
   const prepare = page.getByRole('button', {
     name: /prepare personal score order|continue preparation|retry this step/i,

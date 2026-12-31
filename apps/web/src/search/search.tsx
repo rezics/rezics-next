@@ -2627,21 +2627,19 @@ export function SearchPage({
   };
   const expandRail = showQuickPanel && panels.side && !railControl.expanded;
   const count = activeFilterCount - scopeEntries.length;
-  const filterTitle = count
-    ? `${m.search_filters({}, options)} (${number.format(count)})`
-    : m.search_filters({}, options);
+  const filterLabel = m.search_filters({}, options);
   const entrance = !side && !top && (
     <FilterTrigger
       id="search-filter-entry"
       control={railControl}
-      label={m.search_filter_short({}, options)}
-      title={filterTitle}
+      label={filterLabel}
+      count={count > 0 ? number.format(count) : undefined}
       aria-label={
         assets
           ? assets.kind === 'model'
             ? m.asset_search_models({}, options)
             : m.asset_search_grid({}, options)
-          : filterTitle
+          : filterLabel
       }
       aria-controls={filterSurface ? filterPanelId : undefined}
       aria-haspopup={expandRail ? undefined : 'dialog'}

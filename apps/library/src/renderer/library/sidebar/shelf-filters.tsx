@@ -1,7 +1,6 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { LibraryRailItem } from '@rezics/ui/library-rail';
-import { ListFilter } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
 import type { ResourceShelf } from '../../resources';
 import { ResourceIcon, typeOptions } from '../../resources/shared';
 import { resourceSource } from '../shelf/resource-shortcuts';
@@ -10,28 +9,41 @@ import { deviceLabels, resourceCardId, type DeviceFilter } from '../model/shelf'
 
 const deviceOptions = typeOptions(deviceLabels);
 
-export function ShelfFilters({ library, saved }: { library: LibraryState; saved: ResourceShelf }) {
-  const applied = (!saved.identifying && library.device !== 'all') || saved.filters.length > 0;
-  return (
-    <details className="shelf-filters">
-      <NativeDisclosureSummary data-applied={applied}>
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <ListFilter aria-hidden="true" />
-          Filter items
-        </span>
-      </NativeDisclosureSummary>
-      {saved.controls}
-      {!saved.identifying && (
-        <ChoiceField<DeviceFilter>
-          className="resource-filter"
-          aria-label="Device status"
-          value={library.device}
-          items={deviceOptions}
-          onValueChange={library.setDevice}
-        />
-      )}
-    </details>
-  );
+export type ItemFilters = ReturnType<typeof itemFilters>;
+
+export function clearItemFilters(library: LibraryState, saved: ResourceShelf) {
+  if (!saved.identifying && library.device !== 'all') library.setDevice('all');
+  if (saved.filters.length) saved.clearFilters();
+}
+
+export function itemFilters(library: LibraryState, saved: ResourceShelf) {
+  const count = saved.filters.length + Number(!saved.identifying && library.device !== 'all');
+  return {
+    count,
+    identifying: saved.identifying,
+    controls: (
+      <div className="shelf-filters">
+        {saved.controls}
+        {!saved.identifying && (
+          <ChoiceField<DeviceFilter>
+            label="Device status"
+            value={library.device}
+            items={deviceOptions}
+            onValueChange={library.setDevice}
+          />
+        )}
+        <Button
+          className="ui-control-sm justify-self-end"
+          variant="ghost"
+          size="sm"
+          disabled={!count}
+          onClick={() => clearItemFilters(library, saved)}
+        >
+          Clear item filters
+        </Button>
+      </div>
+    ),
+  };
 }
 
 export function ResourceMatches({ rows, open }: Pick<ResourceShelf, 'rows' | 'open'>) {

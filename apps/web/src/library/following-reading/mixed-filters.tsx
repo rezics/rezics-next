@@ -3,9 +3,10 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Menu } from '@rezics/ui/menu';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ChevronDown, ListFilter } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { type ReactNode, useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import type { MixedDiscussion, MixedSource } from './mixed-reader';
 
 type Rule = { exclude: string; hidePins: boolean };
@@ -105,17 +106,23 @@ export function MixedFilterPanel({
   const trigger = useRef<HTMLButtonElement>(null);
   const active = !!value.include || value.rules.size > 0;
   if (!sources.length && !active) return null;
+  let count = value.include.trim() ? 1 : 0;
+  for (const rule of value.rules.values()) {
+    if (rule.exclude.trim()) count++;
+    if (rule.hidePins) count++;
+  }
   return (
-    <div className="flex flex-wrap items-center gap-x-2">
+    <div className="flex flex-wrap items-center justify-end gap-x-1">
+      {orderControl}
       <Menu
         title={m.following_mix_filter()}
         closeOnNavigation
         trigger={
-          <Button ref={trigger} variant="ghost" type="button" className="ui-control gap-2">
-            <ListFilter aria-hidden="true" />
-            {m.following_mix_filter()}
-            <ChevronDown aria-hidden="true" />
-          </Button>
+          <FilterButton
+            ref={trigger}
+            label={m.following_mix_filter()}
+            count={count ? count.toLocaleString(getLocale()) : undefined}
+          />
         }
         content={
           <div className="min-w-0 space-y-3 text-sm wrap-anywhere">
@@ -150,7 +157,6 @@ export function MixedFilterPanel({
           </div>
         }
       />
-      {orderControl && <div className="ms-auto min-w-0">{orderControl}</div>}
       {active && (
         <Button
           type="button"

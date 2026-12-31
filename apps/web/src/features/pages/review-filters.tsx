@@ -1,5 +1,6 @@
 import { Menu } from '@rezics/ui/menu';
-import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
+import { ListToolbar } from '@rezics/ui/toolbar';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { useContext, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -7,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
-import { ListFilter, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   BOOK_REVIEW_QUESTION_ID,
   BOOK_REVIEW_STAR_BANDS,
@@ -191,6 +192,7 @@ function ReviewSearch({
   const chart = request?.place === PAGE_GLOBAL_CONTEXT && hasStarLinks(sources);
   const themeSearch = router && result && !updatingReading;
   const filterLabel = m.search_filters({}, options);
+  const activeCount = [active?.stars, active?.ratingQuestionId, active?.reviewTagId].filter(Boolean).length;
   const ratings = request?.place === PAGE_GLOBAL_CONTEXT && (
     <ReviewRatings
       locale={locale}
@@ -280,117 +282,115 @@ function ReviewSearch({
         <ListToolbar
           label={m.subject_reviews({}, options)}
           className="gap-x-3 gap-y-1"
-          filters={
-            <>
-              {!inHeader && (
-                <form
-                  role="search"
+          fields={
+            !inHeader && (
+              <form
+                role="search"
+                aria-label={label}
+                method="get"
+                action={base.pathname}
+                onSubmit={(event) => {
+                  if (!router) return;
+                  event.preventDefault();
+                  const query = new URLSearchParams();
+                  for (const [name, value] of new FormData(event.currentTarget)) {
+                    if (typeof value === 'string') query.append(name, value);
+                  }
+                  void navigate(queryHref(query));
+                }}
+                className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
+              >
+                {[...withCriterion].map(([name, value]) => (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ))}
+                <Input
+                  type="search"
                   aria-label={label}
-                  method="get"
-                  action={base.pathname}
-                  onSubmit={(event) => {
-                    if (!router) return;
-                    event.preventDefault();
-                    const query = new URLSearchParams();
-                    for (const [name, value] of new FormData(event.currentTarget)) {
-                      if (typeof value === 'string') query.append(name, value);
-                    }
-                    void navigate(queryHref(query));
-                  }}
-                  className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
-                >
-                  {[...withCriterion].map(([name, value]) => (
-                    <input key={name} type="hidden" name={name} value={value} />
-                  ))}
-                  <Input
-                    type="search"
-                    aria-label={label}
-                    placeholder={label}
-                    name="q"
-                    required
-                    pattern={String.raw`.*\S.*`}
-                    maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
-                    defaultValue={active?.q ?? ''}
-                    className="min-w-0 flex-1"
-                  />
-                  <Button type="submit" variant="outline" className="ui-control">
-                    {m.search_submit({}, options)}
-                  </Button>
-                  {active?.q && (
-                    <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)} onClick={followFilter}>
-                      {m.subject_book_review_search_clear({}, options)}
-                    </a>
-                  )}
-                </form>
-              )}
-              {request && (
-                <Menu
-                  key={JSON.stringify([locale, community?.reader, community?.sourceKey, request])}
-                  title={filterLabel}
-                  trigger={
-                    <ToolbarButton
-                      data-review-criteria=""
-                      label={filterLabel}
-                      icon={<ListFilter />}
-                      disclosure
-                      className="min-h-10"
-                    />
-                  }
-                  closeOnNavigation
-                  navigationAddress={router?.state.location.publicHref}
-                  onOpenChange={setFiltersOpen}
-                  content={(close) =>
-                    filtersOpen && (
-                      <ReviewFilterPanel
-                        label={filterLabel}
-                        locale={locale}
-                        ranges={
-                          !chart && (
-                            <>
-                              {custom && (
-                                <p className="text-sm text-muted-foreground">
-                                  {m.review_rating_replace_question({}, options)}
-                                </p>
-                              )}
-                              {ranges}
-                            </>
-                          )
-                        }
-                        theme={
-                          themeSearch && (
-                            <ReviewThemeSearch
-                              locale={locale}
-                              apply={(id) => {
-                                const next = new URLSearchParams(firstPage);
-                                next.set('reviewTagId', id);
-                                close();
-                                void navigate(queryHref(next));
-                              }}
-                            />
-                          )
-                        }
-                      >
-                        {active?.stars !== undefined && (
-                          <p className="mt-2 text-sm text-muted-foreground">
-                            {m.review_rating_replace_range({}, options)}
-                          </p>
-                        )}
-                        <ReviewCriteria
-                          {...questions}
-                          locale={locale}
-                          active={active?.ratingQuestionId}
-                          href={criterionHref}
-                          follow={followFilter}
-                          actionClass={actionClass}
-                        />
-                      </ReviewFilterPanel>
-                    )
-                  }
+                  placeholder={label}
+                  name="q"
+                  required
+                  pattern={String.raw`.*\S.*`}
+                  maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
+                  defaultValue={active?.q ?? ''}
+                  className="min-w-0 flex-1"
                 />
-              )}
-            </>
+                <Button type="submit" variant="outline" className="ui-control">
+                  {m.search_submit({}, options)}
+                </Button>
+                {active?.q && (
+                  <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)} onClick={followFilter}>
+                    {m.subject_book_review_search_clear({}, options)}
+                  </a>
+                )}
+              </form>
+            )
           }
           sort={listControls}
+          filters={
+            request && (
+              <Menu
+                key={JSON.stringify([locale, community?.reader, community?.sourceKey, request])}
+                title={filterLabel}
+                trigger={
+                  <FilterButton
+                    data-review-criteria=""
+                    label={filterLabel}
+                    count={activeCount ? activeCount.toLocaleString(locale) : undefined}
+                  />
+                }
+                closeOnNavigation
+                navigationAddress={router?.state.location.publicHref}
+                onOpenChange={setFiltersOpen}
+                content={(close) =>
+                  filtersOpen && (
+                    <ReviewFilterPanel
+                      label={filterLabel}
+                      locale={locale}
+                      ranges={
+                        !chart && (
+                          <>
+                            {custom && (
+                              <p className="text-sm text-muted-foreground">
+                                {m.review_rating_replace_question({}, options)}
+                              </p>
+                            )}
+                            {ranges}
+                          </>
+                        )
+                      }
+                      theme={
+                        themeSearch && (
+                          <ReviewThemeSearch
+                            locale={locale}
+                            apply={(id) => {
+                              const next = new URLSearchParams(firstPage);
+                              next.set('reviewTagId', id);
+                              close();
+                              void navigate(queryHref(next));
+                            }}
+                          />
+                        )
+                      }
+                    >
+                      {active?.stars !== undefined && (
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          {m.review_rating_replace_range({}, options)}
+                        </p>
+                      )}
+                      <ReviewCriteria
+                        {...questions}
+                        locale={locale}
+                        active={active?.ratingQuestionId}
+                        href={criterionHref}
+                        follow={followFilter}
+                        actionClass={actionClass}
+                      />
+                    </ReviewFilterPanel>
+                  )
+                }
+              />
+            )
+          }
           actions={
             <>
               {active?.ratingQuestionId && (

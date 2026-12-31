@@ -4,7 +4,7 @@ import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode, Ref } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { PageHeading } from '../../shell/page-heading';
 import { collectionPresentationChoices } from '../../shell/collection-presentation';
 import { m } from '../../paraglide/messages.js';
@@ -62,11 +62,11 @@ export function PublicCollectionDiscoveryWorkspace({
             <DocumentMenu
               title={m.collection_filters({}, options)}
               interactive={hydrated}
-              label={
-                <>
-                  <SlidersHorizontal aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  {m.collection_filters({}, options)}
-                </>
+              trigger={
+                <FilterButton
+                  label={m.collection_filters({}, options)}
+                  count={applied.length ? applied.length.toLocaleString(options.locale) : undefined}
+                />
               }
             >
               {refinement}

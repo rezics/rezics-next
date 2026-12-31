@@ -8,6 +8,7 @@ import { useAction, useRemote } from '../../actions';
 import {
   defaultGameSort,
   emptyLibrary,
+  gameFilterCount,
   hasFilter,
   indexLibrary,
   predicate,
@@ -148,7 +149,7 @@ export function useShelfResults(
   const identifying = !current && lookingUp;
   // A location lookup has its own scope. Keep the user's filters intact for their return.
   const device = identifying || current ? 'all' : selection;
-  const gameFilters = !identifying && hasFilter({ ...filter, query: undefined });
+  const gameFilters = !identifying && gameFilterCount(filter) > 0;
   const installations = !!current || gameFilters;
   return useMemo(() => {
     const games = current || showGames ? visible : [];

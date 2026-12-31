@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { ToolbarButton } from '@rezics/ui/toolbar';
 import { cn } from '@rezics/ui/utils';
-import { ArrowDownUp, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { RealmPicker, nativeRealms, type RealmChoice } from '../community/realm-picker';
 import { m } from '../paraglide/messages.js';
@@ -256,7 +256,6 @@ function OrderChoices({
       aria-label={`${label} ${current}`}
       aria-describedby={blocked ? warning : undefined}
       disabled={!!disabled || blocked}
-      icon={<ArrowDownUp />}
       disclosure
       className={cn('ui-touch-target h-auto max-w-full gap-1 px-1 whitespace-normal', className)}
     />
@@ -304,9 +303,7 @@ function OrderChoices({
   if (!hydrated)
     return (
       <details ref={fallback} className={cn('relative', className)}>
-        <NativeDisclosureSummary>
-          {label} · {current}
-        </NativeDisclosureSummary>
+        <NativeDisclosureSummary aria-label={`${label} ${current}`}>{current}</NativeDisclosureSummary>
         <div className="absolute end-0 z-20 grid max-h-[60dvh] w-max max-w-[80vw] gap-2 overflow-auto rounded-xl bg-popover p-3 shadow-lg">
           {choices.map((order) => (
             <a

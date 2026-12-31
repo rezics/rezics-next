@@ -58,7 +58,7 @@ project leaves each member in charge of their own folders, tools and worktree se
 
 ## Share a destination
 
-1. On the Web, open **My Library → Resources**. On the desktop, use **Library → Filter items**
+1. On the Web, open **My Library → Resources**. On the desktop, use **All → Library filters → Items**
    to choose the personal or team source. Team members can read a project and choose their own
    folders. A team owner can change its definition.
 2. To share a personal project with a team, review the project and select the team.

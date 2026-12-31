@@ -159,7 +159,7 @@ export function WorkSearch({ locale, visit, page, children, results }: Props) {
             />
           </div>
         }
-        filters={
+        fields={
           <Select<WorkFilter['opening']>
             items={labels}
             value={filter.opening}

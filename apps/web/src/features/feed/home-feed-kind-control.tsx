@@ -59,15 +59,19 @@ export function HomeFeedKindControl({
   }
   return (
     <section
-      className="space-y-3"
+      className="space-y-2"
       aria-label={m.home_kind_label({}, options)}
       aria-busy={snapshot.status === 'loading'}
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <Label htmlFor={id}>{m.home_kind_label({}, options)}</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="me-auto" htmlFor={id}>
+          {m.home_kind_label({}, options)}
+        </Label>
         <SharedSelect.Select
           value={selected?.id ?? null}
-          disabled={!snapshot.kinds && !selected}
+          onOpenChange={(open) => {
+            if (open && choices.snapshot().status === 'idle') void choices.load();
+          }}
           items={[
             { value: null, label: m.home_kind_all({}, options) },
             ...visibleKinds.map((kind) => ({
@@ -87,7 +91,7 @@ export function HomeFeedKindControl({
             ref={field}
             id={id}
             aria-describedby={selected?.description ? `${id}-meaning` : undefined}
-            className="min-w-0 max-w-full"
+            className="min-w-0 max-w-full sm:max-w-[75%]"
           >
             <SharedSelect.SelectValue />
           </SharedSelect.SelectTrigger>
@@ -95,6 +99,9 @@ export function HomeFeedKindControl({
             portalContainer={dialog}
             className="[&_[data-slot=select-item]>span:first-child]:min-w-0 [&_[data-slot=select-item]>span:first-child]:whitespace-normal [&_[data-slot=select-item]>span:first-child]:wrap-anywhere"
           >
+            {snapshot.status === 'loading' && (
+              <p className="px-3 py-2 text-sm text-muted-foreground">{m.home_kinds_loading({}, options)}</p>
+            )}
             <SharedSelect.SelectGroup>
               <SharedSelect.SelectItem value={null}>{m.home_kind_all({}, options)}</SharedSelect.SelectItem>
               {visibleKinds.map((kind) => (
@@ -116,23 +123,23 @@ export function HomeFeedKindControl({
             {m.library_collections_first_page({}, options)}
           </Button>
         )}
-        <Button
-          className="ui-control"
-          variant="outline"
-          focusableWhenDisabled={snapshot.status === 'loading'}
-          disabled={snapshot.status === 'loading' || (snapshot.status === 'ready' && !snapshot.kinds?.next)}
-          onClick={(event) =>
-            void load(event.currentTarget, failure ? choices.retryCursor() : (snapshot.kinds?.next ?? undefined))
-          }
-        >
-          {snapshot.status === 'restart'
-            ? m.library_collections_first_page({}, options)
-            : failure
-              ? m.home_kinds_retry({}, options)
-              : snapshot.kinds
-                ? m.home_kinds_next({}, options)
-                : m.home_kinds_load({}, options)}
-        </Button>
+        {(failure || snapshot.kinds?.next) && (
+          <Button
+            className="ui-control"
+            variant="outline"
+            focusableWhenDisabled={snapshot.status === 'loading'}
+            disabled={snapshot.status === 'loading'}
+            onClick={(event) =>
+              void load(event.currentTarget, failure ? choices.retryCursor() : (snapshot.kinds?.next ?? undefined))
+            }
+          >
+            {snapshot.status === 'restart'
+              ? m.library_collections_first_page({}, options)
+              : failure
+                ? m.home_kinds_retry({}, options)
+                : m.home_kinds_next({}, options)}
+          </Button>
+        )}
       </div>
       {selected?.description && (
         <p id={`${id}-meaning`} className="max-w-prose text-sm text-muted-foreground">

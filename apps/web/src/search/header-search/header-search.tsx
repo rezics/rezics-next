@@ -1,6 +1,7 @@
 import { takeNativeComposition } from './native-entry';
 import { useRecentSearches } from '../recent';
 import { Cover, coverRatio, type CoverRatio } from '@rezics/ui/cover';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
@@ -413,7 +414,41 @@ export function HeaderSearchView({
   const showRecent =
     !list && !catalogue && !query.trim() && !region?.activeCount && !choices.some((choice) => choice.pressed);
   const messageOptions = { locale: locale as never };
-  const count = new Intl.NumberFormat(locale).format(region?.activeCount ?? 0);
+  const filterProps = {
+    disabled: !region && !editorOpen,
+    onClick: onFilters,
+    'aria-expanded': editorOpen || region?.expanded,
+    'aria-controls': editorOpen ? 'header-search-filter-form' : region?.expanded ? region.controls : undefined,
+    'aria-describedby': !editorOpen && region?.pendingLabel ? `${id}-pending-filters` : undefined,
+    ...(!region ? { title: m.header_search_filters_unavailable({}, messageOptions) } : {}),
+  };
+  const filterControl = !hideFilters && (
+    <>
+      {editorOpen || editingRealmDraft ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ui-touch-target h-auto min-h-9 max-w-full shrink whitespace-normal wrap-anywhere"
+          {...filterProps}
+        >
+          <SlidersHorizontal aria-hidden />
+          {editorOpen ? m.search_close_filters({}, messageOptions) : m.search_edit_criteria({}, messageOptions)}
+        </Button>
+      ) : (
+        <FilterButton
+          label={m.search_filters({}, messageOptions)}
+          count={region?.activeCount ? region.activeCount.toLocaleString(locale) : undefined}
+          {...filterProps}
+        />
+      )}
+      {!editorOpen && region?.pendingLabel && (
+        <span id={`${id}-pending-filters`} className="text-sm text-muted-foreground">
+          {region.pendingLabel}
+        </span>
+      )}
+    </>
+  );
   const summary = !editorOpen && !hideFilters ? region?.summary : undefined;
   const catalogueName = list?.catalogue ? listName : region?.catalogueLabel;
   const catalogueHint =
@@ -433,6 +468,8 @@ export function HeaderSearchView({
   const namedSubmit = Boolean(!catalogue && directSearch && query.trim() && !list && action);
   const catalogueSubmit = catalogue && !phoneSheet;
   const inputSubmit = !namedSubmit && (catalogue || modal || inlineField);
+  const inlineFilters =
+    modal && !editorOpen && !editingRealmDraft && !region?.pendingLabel && !scope && !list && !conditions.length;
   const submit = !editorOpen && expanded && (
     <Button
       type="submit"
@@ -813,6 +850,7 @@ export function HeaderSearchView({
                     <X aria-hidden="true" />
                   </Button>
                 )}
+                {detailsPresent && inlineFilters && filterControl}
                 {inputSubmit && submit}
                 {keyboardShortcut && !inlineField && !modal && !(expanded && inputSubmit) && (
                   <InputGroupAddon align="inline-end" aria-hidden="true" className="hidden shrink-0 py-0 lg:flex">
@@ -851,7 +889,7 @@ export function HeaderSearchView({
                           )}
                         </div>
                       )}
-                      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2 empty:hidden">
                         {list?.matchControl ??
                           (!catalogueHint && listHint && listHint !== listName && (
                             <span
@@ -863,32 +901,7 @@ export function HeaderSearchView({
                               {listHint}
                             </span>
                           ))}
-                        {!hideFilters && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="ui-touch-target h-auto min-h-9 max-w-full shrink whitespace-normal wrap-anywhere"
-                            disabled={!region && !editorOpen}
-                            onClick={onFilters}
-                            aria-expanded={editorOpen || region?.expanded}
-                            aria-controls={
-                              editorOpen ? 'header-search-filter-form' : region?.expanded ? region.controls : undefined
-                            }
-                            title={!region ? m.header_search_filters_unavailable({}, messageOptions) : undefined}
-                          >
-                            <SlidersHorizontal aria-hidden="true" />
-                            {editorOpen
-                              ? m.search_close_filters({}, messageOptions)
-                              : editingRealmDraft
-                                ? m.search_edit_criteria({}, messageOptions)
-                                : m.search_filters({}, messageOptions)}
-                            {!editorOpen && !editingRealmDraft && region && region.activeCount > 0 ? ` (${count})` : ''}
-                            {!editorOpen && region?.pendingLabel && (
-                              <span className="text-muted-foreground">· {region.pendingLabel}</span>
-                            )}
-                          </Button>
-                        )}
+                        {!inlineFilters && filterControl}
                         {!editorOpen &&
                           choices.map(({ id, label, select, pressed }) => (
                             <Button

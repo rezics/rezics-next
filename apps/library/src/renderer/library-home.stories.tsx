@@ -94,9 +94,12 @@ export const FilterWorkspaceSearch: StoryObj<typeof meta> = {
     const shortcuts = within(await canvas.findByRole('navigation', { name: 'Library shortcuts' }));
     await shortcuts.findByText('Radio scripts');
     await main.findByText('Harbor Pilot');
-    await userEvent.click(canvas.getByText('Filter items'));
-    await userEvent.click(canvas.getByRole('combobox', { name: 'Device status' }));
+    const filters = canvas.getByRole('button', { name: 'Library filters' });
+    await userEvent.click(filters);
+    await userEvent.click(await page.findByRole('combobox', { name: 'Device status' }));
     await userEvent.click(await page.findByRole('option', { name: 'Web links' }));
+    await userEvent.keyboard('{Escape}');
+    await expect(filters).toHaveAttribute('aria-description', '1');
     if (sidebar?.getAttribute('aria-expanded') === 'false') await userEvent.click(sidebar);
     await expect(await shortcuts.findByText('Roblox evening')).toBeVisible();
     await expect(shortcuts.queryByText('Radio scripts')).toBeNull();
@@ -105,6 +108,9 @@ export const FilterWorkspaceSearch: StoryObj<typeof meta> = {
     await expect(await main.findByRole('button', { name: /^Open Roblox / })).toBeVisible();
     await expect(main.queryByText('Harbor Pilot')).toBeNull();
     await expect(main.queryByText('Radio scripts')).toBeNull();
+    await userEvent.click(main.getByRole('button', { name: 'Clear filters' }));
+    await expect(await main.findByRole('button', { name: 'Clear search' })).toBeVisible();
+    await expect(await main.findByText('Harbor Pilot')).toBeVisible();
   },
 };
 

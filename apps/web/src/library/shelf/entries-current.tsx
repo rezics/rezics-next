@@ -266,7 +266,7 @@ export function SortControls({
     );
   }
   return (
-    <div data-shelf-sort className="min-w-0 max-w-full">
+    <div data-shelf-sort className="min-w-0 max-w-full @max-[22rem]/toolbar:me-auto">
       <SortMenu
         label={m.library_sort_by()}
         value={sort.orderBy}
@@ -280,7 +280,7 @@ export function SortControls({
           onValueChange: (direction) => select({ ...sort, direction }),
         }}
         triggerLabel={shortLabels[sort.orderBy]}
-        className="@max-sm/toolbar:gap-1 @max-sm/toolbar:px-1 @max-sm/toolbar:[&>svg]:hidden @max-[22rem]/toolbar:text-[13px] @max-sm/toolbar:max-w-[clamp(5rem,100cqw-14rem,7.5rem)] @max-sm/toolbar:text-balance @max-sm/toolbar:whitespace-normal @max-sm/toolbar:leading-tight @max-[20rem]/toolbar:px-0.5"
+        className="@max-sm/toolbar:gap-1 @max-sm/toolbar:px-1 @max-sm/toolbar:max-w-[clamp(5rem,100cqw-14rem,9.5rem)] @max-[22rem]/toolbar:max-w-[calc(100cqw-6rem)] @max-sm/toolbar:text-balance @max-sm/toolbar:whitespace-normal @max-sm/toolbar:leading-tight"
         closeOnNavigation
       />
     </div>

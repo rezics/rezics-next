@@ -35,6 +35,7 @@ test('Phone and desktop users can navigate directly to every available settings 
     '#reading',
     '#shelf',
     '#display',
+    '#feeds',
     '#search',
     '#notifications',
     '#watches',
@@ -72,6 +73,7 @@ test('Phone and desktop users can navigate directly to every available settings 
     '#reading',
     '#shelf',
     '#display',
+    '#feeds',
     '#search',
     '#watches',
     '#profile',
@@ -189,13 +191,15 @@ test('signed-out entry uses the existing sign-in and return-to flow without expo
 test('the signed-out Settings account journey renders its real main content and sign-in continuation in the normal page composition, with no personal controls or fabricated session', async () => {
   // This reviews the fallback composition, not access to the guarded production route.
   mock.module('cloudflare:workers', () => ({ env: {} }));
-  const [{ AppShell }, { DefaultReaderProvider }, { SettingsPageView }, { settingsContent }, { m }] = await Promise.all([
-    import('../src/shell/shell'),
-    import('../src/shell/default-reader'),
-    import('../src/settings/settings-page'),
-    import('../src/settings/adapters/presentation'),
-    import('../src/paraglide/messages.js'),
-  ]);
+  const [{ AppShell }, { DefaultReaderProvider }, { SettingsPageView }, { settingsContent }, { m }] = await Promise.all(
+    [
+      import('../src/shell/shell'),
+      import('../src/shell/default-reader'),
+      import('../src/settings/settings-page'),
+      import('../src/settings/adapters/presentation'),
+      import('../src/paraglide/messages.js'),
+    ],
+  );
   const queryClient = new QueryClient();
   const root = createRootRoute({
     component: () =>

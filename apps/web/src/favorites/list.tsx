@@ -422,7 +422,7 @@ export function FavoritesList({
           <ListToolbar
             label={m.favorites_heading()}
             className="gap-1"
-            filters={
+            fields={
               <>
                 {!inHeader && (
                   <div className="min-w-0 grow basis-full sm:basis-44">

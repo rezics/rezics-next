@@ -36,6 +36,14 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
         ...(scope.hostedLabel ? [scope.hostedLabel] : []),
         m.editor_preferences_heading(),
       ];
+    case 'feeds':
+      return [
+        m.settings_feed_recommendations(),
+        m.feeds_tune_open(),
+        m.feeds_tune_learning(),
+        m.feeds_tune_more(),
+        m.feeds_tune_less(),
+      ];
     case 'shelf':
       return scope.shelf
         ? [

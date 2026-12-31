@@ -1,12 +1,13 @@
 import { Popover, PopoverTrigger } from '@rezics/ui/shadcn/popover';
-import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
+import { FilterButton } from '@rezics/ui/filter-panel';
+import { Menu } from '@rezics/ui/menu';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowRight, Bookmark, Expand, HardDrive, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Bookmark, Expand, HardDrive, Folders, RefreshCw, Search } from 'lucide-react';
 import { Check } from '../controls';
 import type { ClipCursor, ClipFilters, Entry, SavedClip } from './saved';
 import { setLimit } from './selection';
@@ -165,7 +166,8 @@ export function Saved({
   const selected = new Set(ids);
   const highlights = !!filters.highlights;
   const later = !!filters.later;
-  const filtered = !!(filters.mode || filters.annotated || filters.tag?.trim());
+  const filterCount = [filters.mode, filters.annotated, filters.tag?.trim()].filter(Boolean).length;
+  const filtered = filterCount > 0;
   const canClear = (later || highlights) && (query || filtered || filters.progress || filters.singlePart);
   const entries = result?.entries ?? [];
   const dates = clipDates(entries, later);
@@ -532,62 +534,61 @@ export function Saved({
           <ListToolbar
             label="Find saved clips"
             className="clip-tools"
+            fields={
+              <div className="search">
+                <Search size={16} aria-hidden />
+                <Input
+                  ref={search}
+                  type="search"
+                  aria-label={highlights ? 'Search highlights and notes' : 'Search saved clips'}
+                  placeholder={highlights ? 'Highlights or notes' : 'Words, title or tag'}
+                  maxLength={4096}
+                  value={query}
+                  onChange={(e) => filter(filters, e.currentTarget.value)}
+                />
+              </div>
+            }
             filters={
-              <>
-                <div className="search">
-                  <Search size={16} aria-hidden />
-                  <Input
-                    ref={search}
-                    type="search"
-                    aria-label={highlights ? 'Search highlights and notes' : 'Search saved clips'}
-                    placeholder={highlights ? 'Highlights or notes' : 'Words, title or tag'}
-                    maxLength={4096}
-                    value={query}
-                    onChange={(e) => filter(filters, e.currentTarget.value)}
-                  />
-                </div>
-                <Popover>
-                  <PopoverTrigger
-                    render={
-                      <ToolbarButton label="Filters" icon={<SlidersHorizontal />} compact aria-pressed={filtered} />
-                    }
-                  />
-                  <LocalPopoverContent container={shelf} className="w-80" align="end" aria-label="Filters">
-                    <div className="clip-filters">
-                      <ChoiceField
-                        aria-label="Clip type"
-                        value={filters.mode ?? ''}
-                        items={kinds}
-                        onValueChange={(value) =>
-                          filter({ ...filters, mode: (value || undefined) as ClipFilters['mode'] })
-                        }
-                      />
+              <Menu
+                title="Filters"
+                popoverAlign="end"
+                trigger={<FilterButton label="Filters" count={filtered ? filterCount.toLocaleString() : undefined} />}
+                content={
+                  <div className="grid w-80 max-w-full grid-cols-2 items-center gap-x-2 gap-y-3 text-sm [&_.check]:flex [&_.check]:min-h-11 [&_.check]:items-center [&_.check]:gap-2">
+                    <ChoiceField
+                      label="Clip type"
+                      value={filters.mode ?? ''}
+                      items={kinds}
+                      onValueChange={(value) =>
+                        filter({ ...filters, mode: (value || undefined) as ClipFilters['mode'] })
+                      }
+                    />
+                    <label className="grid min-w-0 gap-1.5 font-medium">
+                      Exact tag
                       <Input
-                        aria-label="Exact tag"
-                        placeholder="Exact tag"
                         maxLength={256}
                         value={filters.tag ?? ''}
                         onChange={(e) => filter({ ...filters, tag: e.currentTarget.value })}
                       />
-                      <Check checked={!!filters.annotated} set={(annotated) => filter({ ...filters, annotated })}>
-                        Has annotation
-                      </Check>
-                      {filtered && (
-                        <Button
-                          className="ui-control-sm"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            filter({ later, highlights, progress: filters.progress, singlePart: filters.singlePart })
-                          }
-                        >
-                          Clear filters
-                        </Button>
-                      )}
-                    </div>
-                  </LocalPopoverContent>
-                </Popover>
-              </>
+                    </label>
+                    <Check checked={!!filters.annotated} set={(annotated) => filter({ ...filters, annotated })}>
+                      Has annotation
+                    </Check>
+                    {filtered && (
+                      <Button
+                        className="ui-control-sm"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          filter({ later, highlights, progress: filters.progress, singlePart: filters.singlePart })
+                        }
+                      >
+                        Clear filters
+                      </Button>
+                    )}
+                  </div>
+                }
+              />
             }
             actions={
               <PopoverTrigger
@@ -604,25 +605,6 @@ export function Saved({
             }
           />
           {later && <ReadingFilters filters={filters} change={filter} />}
-          {filtered && (
-            <div className="row justify-between">
-              <small>
-                {[filters.mode && labels[filters.mode], filters.tag?.trim(), filters.annotated && 'Has annotation']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-              <Button
-                className="ui-control-sm"
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  filter({ later, highlights, progress: filters.progress, singlePart: filters.singlePart })
-                }
-              >
-                Clear filters
-              </Button>
-            </div>
-          )}
         </div>
         <div className="clip-sets-rail" ref={rail}>
           <SetList

@@ -17,7 +17,6 @@ test('catalogue selectors, chips and recovery use Type in all eight launch local
     'home_kind_label',
     'home_kind_all',
     'home_kind_unnamed',
-    'home_kinds_load',
     'home_kinds_loading',
     'home_kinds_empty',
     'home_kinds_unavailable',

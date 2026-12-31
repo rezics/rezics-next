@@ -49,14 +49,22 @@ type BoardPlace = Readonly<{ placeId: string; title: string | null }>;
 function admittedBoardPlace(target: { title: string; href: string } | null): BoardPlace | undefined {
   if (!target || !('place' in target)) return;
   const { place } = target;
-  if (!place || typeof place !== 'object' || !('placeId' in place) || typeof place.placeId !== 'string' ||
-      !('title' in place) || (typeof place.title !== 'string' && place.title !== null))
+  if (
+    !place ||
+    typeof place !== 'object' ||
+    !('placeId' in place) ||
+    typeof place.placeId !== 'string' ||
+    !('title' in place) ||
+    (typeof place.title !== 'string' && place.title !== null)
+  )
     return;
   return { placeId: place.placeId, title: place.title };
 }
 
 function boardPlaceLabel(place: BoardPlace) {
-  return place.placeId === PAGE_GLOBAL_CONTEXT ? m.board_directory_global() : m.game_visit_realm({ realm: place.title ?? m.threads_untitled() });
+  return place.placeId === PAGE_GLOBAL_CONTEXT
+    ? m.board_directory_global()
+    : m.game_visit_realm({ realm: place.title ?? m.threads_untitled() });
 }
 
 const nativeWatchManagement: WatchManagementIO = {
@@ -139,7 +147,10 @@ function OwnedWatches({
   useWatchChoiceAdmission(accountId, controller.observeChoices);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
 
-  useClassificationRefresh(state.rows.some((row) => !!row.target?.scope), controller.refresh);
+  useClassificationRefresh(
+    state.rows.some((row) => !!row.target?.scope),
+    controller.refresh,
+  );
   const rows = useRef<HTMLUListElement>(null);
   const selectPage = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -326,7 +337,9 @@ function OwnedWatches({
       )
     : undefined;
   const confirmedBoard =
-    state.read === 'ready' && state.kind === 'publication' && (state.write === 'removed' || state.write === 'removed_current')
+    state.read === 'ready' &&
+    state.kind === 'publication' &&
+    (state.write === 'removed' || state.write === 'removed_current')
       ? boardConfirmation.current
       : null;
   const movePage = (event: MouseEvent<HTMLButtonElement>, move: () => Promise<void>) => {
@@ -566,7 +579,7 @@ function OwnedWatches({
                 <ListToolbar
                   label={m.settings_watches_filter_title()}
                   className="gap-x-4 gap-y-2 text-sm"
-                  filters={
+                  fields={
                     <>
                       <Input
                         type="search"

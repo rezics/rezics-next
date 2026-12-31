@@ -51,16 +51,16 @@ function videoFacts(source: VideoSource | undefined, locale: string) {
 
 export function VideoDescription({ text, language, locale, metadata, summary, details }: Props) {
   const o = { locale: locale as never };
-  const media = useContext(NavigationContext)?.media;
+  const navigation = useContext(NavigationContext);
   const [body, setBody] = useState('');
-  const facts = useMemo(() => videoFacts(media?.source, locale), [media?.source, locale]);
+  const facts = useMemo(() => videoFacts(navigation?.source, locale), [navigation?.source, locale]);
   const short = text.trim();
   const opening = body.trim();
   const lead = opening.startsWith(short) ? '' : short;
   const preview = [lead, lead.startsWith(opening) ? '' : opening, ...facts.map((row) => row.join(' '))]
     .filter(Boolean)
     .join('\n');
-  if (!preview && !summary && !details)
+  if (!preview && !summary && !details && !navigation?.actions)
     return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
   return (
     <div data-slot="video-description" className={styles.description}>
@@ -84,6 +84,7 @@ export function VideoDescription({ text, language, locale, metadata, summary, de
             ))}
           </div>
         )}
+        {navigation?.actions}
         {details}
       </ExpandableContent>
     </div>
