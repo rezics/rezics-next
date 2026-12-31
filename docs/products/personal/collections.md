@@ -167,18 +167,22 @@ save, follow the editor’s recovery steps before making another request.
 Choose **Consider all matches** or **Consider the whole list** for an agent you have approved
 to read that source. **Copy list request** includes the list ID, revision, visibility, exact
 filter when present, and the selected entry IDs and numbers. Review these details before sharing.
-Use a [connected host with Collection read access](../platform/agents.md). The request alone
-grants no access.
+The request alone grants no access.
 
-You can also choose **Consider all matches** before checking any entries, even on a page
-with no matches. This requests a read only. To bring an order back, choose entries and
-copy a fresh request.
+Use the [personal list review host](../../../examples/agents/list-review.md#approve-a-visit).
+Keep this panel open. Copy the request to the private file in your trusted host and choose
+`approve` in the owner terminal. The host checks the same account, list and filter definition.
+Your assistant can follow the results one page at a time, even after a page with no matches.
+Only counts and the chosen entries' numbers, ranks and available titles reach the assistant.
 
-Ask the host to follow [every page](../../../apps/web/src/library/collections/editor/README.md#approved-list-reads)
-and recommend an order for at least two of your chosen entries. Keep the records in the host
-and send only the evidence you approve to a model. Paste the reply into this same panel.
-Check the subset and edit its order as above. An entry omitted from the reply keeps its place.
-Web verifies the selection and current list. Only the host can report how much it read.
+For a count alone, leave the selection empty. To bring an order back, choose entries and
+copy a fresh request. An unlisted list supports filtered counts only. Use the selected titles
+in Web for a suggestion about those matches.
+
+Ask for an order for at least two chosen entries. Run `return` in the owner terminal to
+review the proposal. Paste the final JSON reply into this same panel. Check the subset and
+edit its order as above. An entry omitted from the reply keeps its place. Web verifies the
+selection and current list. Only the host can report how much it read.
 
 ## Plan a reading club
 
