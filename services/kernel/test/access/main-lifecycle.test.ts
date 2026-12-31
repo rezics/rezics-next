@@ -21,7 +21,7 @@ import erase from '../../src/access/lifecycle-erasure.sql';
 import expire from '../../src/access/lifecycle-registration-expiry.sql';
 import { createPool } from '../../src/database/pool.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
-import { decodeLocator } from '../../src/history/contract/index.ts';
+import { ACCOUNT_ROLE_BITS, decodeLocator } from '../../src/history/contract/index.ts';
 import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 
@@ -365,6 +365,18 @@ async function attribution(platform: Pool, main: Pool) {
   await replay();
   const initial = await node();
   expect(initial).toMatchObject({ type: 'schema:Person', labels: { und: 'Before' } });
+  const history = await main.query(
+    `SELECT locator, roles FROM core.history_locator
+     WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 AND artifact_type='outbox-event/v1'`,
+    [partition, route, accountId],
+  );
+  const projected = history.rows.filter(({ locator }) => {
+    const event = decodeLocator('outbox-event/v1', locator);
+    return event.artifactType === 'outbox-event/v1' && event.position > BigInt(first.mainPosition);
+  });
+  // Birth and first label both enroll the subject without an actor or principal.
+  expect(projected.length).toBeGreaterThanOrEqual(2);
+  for (const { roles } of projected) expect(roles).toBe(ACCOUNT_ROLE_BITS.subject);
   await replay();
   expect((await node())?.revision).toBe(initial?.revision);
 
