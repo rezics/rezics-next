@@ -16,6 +16,14 @@ export function searchStoryResults(canvasElement: HTMLElement) {
 export async function openStoryOrder(canvasElement: HTMLElement) {
   const trigger = canvasElement.querySelector<HTMLButtonElement>('button[data-search-order]')!;
   await userEvent.click(trigger);
+  const body = within(canvasElement.ownerDocument.body);
+  const name = m.search_sort_label();
+  return waitFor(() => body.queryByRole('menu', { name }) ?? body.getByRole('dialog', { name }));
+}
+
+export async function openStoryRatingPopulation(canvasElement: HTMLElement) {
+  const menu = await openStoryOrder(canvasElement);
+  await userEvent.click(within(menu).getByText(m.search_population_label()));
   return waitFor(() => {
     const form = canvasElement.ownerDocument.querySelector<HTMLFormElement>('form[data-search-order-form]');
     expect(form).toBeVisible();

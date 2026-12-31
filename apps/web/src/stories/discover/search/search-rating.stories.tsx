@@ -5,7 +5,7 @@ import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import emptySearch from '../../../kernel/recorded/search-empty.json';
 import typedSearch from '../../../kernel/recorded/search-typed.json';
-import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
+import { expectSelectValue } from '../../support/select-option';
 import {
   mixedResultKindNavigation,
   openStoryFilters,
@@ -477,37 +477,45 @@ export const RestartTypeChoices: Story = {
   },
 };
 
-/** Editing the proposed order leaves the current hit window available until apply. */
+/** One complete order changes the route. Back restores the executed continuation. */
 export const SortNavigation: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20continued&cursor=old-sort-hits%2B%2F%3D" />,
+  render: () => (
+    <SearchVisit visitor="Signed Out" path="/search?q=Mira%20continued&language=en&cursor=old-sort-hits%2B%2F%3D" />
+  ),
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
-    await canvas.findByText('Mira Reading Room');
-    const summary = context.canvasElement.querySelector('button[data-search-order]')!;
-    let form = await openStoryOrder(context.canvasElement);
-    let order = within(form).getByLabelText(m.search_sort_label());
-    const rows = () => context.canvasElement.querySelectorAll('[data-slot="discovery-results"] > li');
-    await expect(rows()).toHaveLength(3);
-    await chooseSelectValue(order, 'rating');
-    await expectSelectValue(order, 'rating');
-    order.focus();
+    const { canvasElement } = context;
+    const { router } = searchVisit(canvasElement);
+    const origin = router.state.location.publicHref;
+    const trigger = () => canvasElement.querySelector<HTMLButtonElement>('button[data-search-order]')!;
+    const rows = () => canvasElement.querySelectorAll('[data-slot="discovery-results"] > li');
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const menu = await openStoryOrder(canvasElement);
+    const rating = menu.querySelector<HTMLAnchorElement>('a[href*="sort=rating"]')!;
+    await expect(rating).toHaveTextContent(m.search_sort_rating());
+    const address = new URL(rating.href);
+    await expect(address.searchParams.get('q')).toBe('Mira continued');
+    await expect(address.searchParams.get('language')).toBe('en');
+    await expect(address.searchParams.has('cursor')).toBe(false);
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(summary).toHaveFocus());
-    await expect(form.isConnected).toBe(false);
-    form = await openStoryOrder(context.canvasElement);
-    order = within(form).getByLabelText(m.search_sort_label());
-    await expectSelectValue(order, 'rating');
-    await expect(rows()).toHaveLength(3);
-    const submitted = new FormData(form);
-    await expect(submitted.get('q')).toBe('Mira continued');
-    await expect(submitted.get('sort')).toBe('rating');
-    await expect(submitted.has('cursor')).toBe(false);
-    await expect(form.method).toBe('get');
-    await expect(within(form).getByRole('button', { name: m.search_sort_submit_button() })).toBeEnabled();
-    await chooseSelectValue(order, '');
-    await expectSelectValue(order, '');
-    await expect(new FormData(form).get('sort')).toBe('');
+    await waitFor(() => expect(trigger()).toHaveFocus());
+    await expect(router.state.location.publicHref).toBe(origin);
+    const links = await openStoryOrder(canvasElement);
+    links.querySelector<HTMLAnchorElement>('a[href*="sort=rating"]')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(router.state.location.search.sort).toBe('rating');
+      expect(trigger()).toHaveTextContent(m.search_sort_rating());
+      expect(rows()).toHaveLength(1);
+    });
+    router.history.back();
+    await waitFor(() => {
+      expect(router.state.location.publicHref).toBe(origin);
+      expect(trigger()).toHaveTextContent(m.search_sort_relevance());
+      expect(rows()).toHaveLength(3);
+    });
+    const restored = await openStoryOrder(canvasElement);
+    await expect(restored.querySelector('a[aria-current="page"]')).toHaveTextContent(m.search_sort_relevance());
   },
 };
 

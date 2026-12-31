@@ -267,9 +267,9 @@ export const decisions: Decision[] = [
       },
       {
         name: 'SearchSort',
-        use: 'Keep a draft order and its rating population together until the reader applies the search.',
+        use: 'Follow a complete order directly. Require Apply only when choosing a rating population.',
         webSource: 'search/sort.tsx',
-        example: 'pages-discovery-search--top-rated',
+        example: 'pages-discovery-search--sort-navigation',
       },
     ],
   },
