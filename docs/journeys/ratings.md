@@ -14,9 +14,9 @@ The linked guides explain access and the checks needed in the product.
 **Signed-in reader** · Rate how distinct the narrators sound. Save 3/4 and check that your overall
 rating stays at 8.5/10.
 
-1. [See a suggested question](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--narration-rating)
-2. [Rate the narration](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--answer-narration)
-3. [Compare both ratings](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--saved-narration)
+1. [See a suggested question](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--narration-rating)
+2. [Rate the narration](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--answer-narration)
+3. [Compare both ratings](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--saved-narration)
 
 Reopen the book. The narration answer belongs to its own question and the overall score beside the
 cover remains 8.5/10.
@@ -36,9 +36,9 @@ cover remains 8.5/10.
 **Signed-in reader** · In Reviews, open Advanced ratings. Compare the two Pacing questions and search
 for Voice 10000. Check its community and 0–4 scale, then return to your search.
 
-1. [Browse by question](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--advanced-ratings)
-2. [Compare two Pacing questions](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--similar-rating-questions)
-3. [Find Voice 10000](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--many-rating-questions)
+1. [Browse by question](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--advanced-ratings)
+2. [Compare two Pacing questions](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--similar-rating-questions)
+3. [Find Voice 10000](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--many-rating-questions)
 
 One question asks about interludes, the other about pacing between chapters. Return from Voice 10000
 and check your search and place in the list.
@@ -58,9 +58,9 @@ and check your search and place in the list.
 **Signed-in reader** · Choose By community. Identify The Tide Archive by its introduction and compare its
 members’ scores with Global. Expand the distribution, then change communities and search for 10000.
 
-1. [Browse by community](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--rating-communities)
-2. [Read the distribution](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--community-distribution)
-3. [Find Northlight 10000](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--many-rating-groups)
+1. [Browse by community](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--rating-communities)
+2. [Read the distribution](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--community-distribution)
+3. [Find Northlight 10000](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--many-rating-groups)
 
 Check that the distribution names the population you chose. Return to Global and compare the same
 question on the same scale.
@@ -80,9 +80,9 @@ question on the same scale.
 **Private library** · Change 8.5/10 to 7.5/10. Keep your draft if you switch questions and check that
 the other answer stays at 4/4.
 
-1. [Find both answers](https://storybook.rezics.com/?path=/story/pages-library-my-ratings--rich-inventory)
-2. [Keep the unsaved edit](https://storybook.rezics.com/?path=/story/pages-library-my-ratings--unsaved-selection-decision)
-3. [Check the saved scores](https://storybook.rezics.com/?path=/story/pages-library-my-ratings--keyboard-correction)
+1. [Find both answers](https://storybook.rezics.dev/?path=/story/pages-library-my-ratings--rich-inventory)
+2. [Keep the unsaved edit](https://storybook.rezics.dev/?path=/story/pages-library-my-ratings--unsaved-selection-decision)
+3. [Check the saved scores](https://storybook.rezics.dev/?path=/story/pages-library-my-ratings--keyboard-correction)
 
 Return to My ratings. Only the chosen score changes. The other question still has its original answer.
 
@@ -98,8 +98,8 @@ Return to My ratings. Only the chosen score changes. The other question still ha
 **Private library** · Compare the descriptions of two questions with the same name. On the book, return
 from Voice in scene 20 to the matching questions, then clear the search.
 
-1. [Compare similar questions](https://storybook.rezics.com/?path=/story/pages-library-my-ratings--similar-questions)
-2. [Check the saved zero](https://storybook.rezics.com/?path=/story/book-works-personal-rating-search--private-criterion)
+1. [Compare similar questions](https://storybook.rezics.dev/?path=/story/pages-library-my-ratings--similar-questions)
+2. [Check the saved zero](https://storybook.rezics.dev/?path=/story/book-works-personal-rating-search--private-criterion)
 
 The answer reads zero. After clearing the search, the question still has an answer and the other
 questions become reachable again.
@@ -118,9 +118,9 @@ questions become reachable again.
 **Review author** · Add Illustrations as a theme. Decide whether readers should see your private rating
 of 9.5/10.
 
-1. [Browse the book’s reviews](https://storybook.rezics.com/?path=/story/book-works-dream-of-the-red-chamber--reviews)
-2. [Open the review form](https://storybook.rezics.com/?path=/story/book-works-review-composer--write-a-review)
-3. [Read a published review](https://storybook.rezics.com/?path=/story/book-works-review-composer--published-review)
+1. [Browse the book’s reviews](https://storybook.rezics.dev/?path=/story/book-works-dream-of-the-red-chamber--reviews)
+2. [Open the review form](https://storybook.rezics.dev/?path=/story/book-works-review-composer--write-a-review)
+3. [Read a published review](https://storybook.rezics.dev/?path=/story/book-works-review-composer--published-review)
 
 Reopen the review as a reader. The quoted score is visible only if you chose to include it. The saved
 personal rating keeps its audience.
@@ -137,9 +137,9 @@ personal rating keeps its audience.
 **Review author** · Look up r/red-chamber-readers. Choose the reading circle, check who can see your
 review, then stay with your draft.
 
-1. [Browse joined communities](https://storybook.rezics.com/?path=/story/book-works-review-composer--previous-realm-page)
-2. [Check a known address](https://storybook.rezics.com/?path=/story/book-works-review-composer--known-joined-realm)
-3. [Keep an unfinished review](https://storybook.rezics.com/?path=/story/book-works-review-composer--change-destination)
+1. [Browse joined communities](https://storybook.rezics.dev/?path=/story/book-works-review-composer--previous-realm-page)
+2. [Check a known address](https://storybook.rezics.dev/?path=/story/book-works-review-composer--known-joined-realm)
+3. [Keep an unfinished review](https://storybook.rezics.dev/?path=/story/book-works-review-composer--change-destination)
 
 Return to the editor after cancelling the destination change. The words you typed and the original
 publishing choice should still be there.
@@ -159,9 +159,9 @@ publishing choice should still be there.
 **Review author** · Compare the published 7/10 with your latest 8.5/10. Try adding a score from
 Character Readers Guild.
 
-1. [Read the original scores](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--changed-answer)
-2. [Compare the two scores](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--compare-saved-answer)
-3. [Choose a rating source](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--large-rating-directories)
+1. [Read the original scores](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--changed-answer)
+2. [Compare the two scores](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--compare-saved-answer)
+3. [Choose a rating source](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--large-rating-directories)
 
 Reopen the published review before replacing the quotation. A change to your saved answer alone leaves
 the original 7/10 in the review.
@@ -180,9 +180,9 @@ the original 7/10 in the review.
 **Signed-in reader** · Open Filters and dismiss it. Check that Sort stays in place. Reopen Filters, compare
 two questions with the same title and choose the one about writing style.
 
-1. [Browse reviews and themes](https://storybook.rezics.com/?path=/story/community-reviews-review-section--page)
-2. [Compare rating questions](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--review-questions)
-3. [Read the matching review](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--cited-writing-style)
+1. [Browse reviews and themes](https://storybook.rezics.dev/?path=/story/community-reviews-review-section--page)
+2. [Compare rating questions](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--review-questions)
+3. [Read the matching review](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--cited-writing-style)
 
 The matching review cites the writing-style question from the selected source. Go back to the results
 and check the question again.
@@ -201,8 +201,8 @@ and check the question again.
 **Signed-in reader** · Search all matches for Memory. Choose the ninth result, ending in 2039. Open the
 review and go back. Clearing Memory should keep the Character development question.
 
-1. [Find a theme in Reviews](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--find-review-theme)
-2. [See the author’s choices](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--author-themes)
+1. [Find a theme in Reviews](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--find-review-theme)
+2. [See the author’s choices](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--author-themes)
 
 On return, the theme still refers to the selected result. Removing it widens the list without clearing
 the rating question.
@@ -222,8 +222,8 @@ the rating question.
 **Signed-in reader** · Open Filters on the Narrative Workshop review. Search for Character de, switch from
 the lead character to the supporting cast, then switch back.
 
-1. [Inspect a linked review](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--changed-answer)
-2. [Switch the question](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--secondary-realm-criterion)
+1. [Inspect a linked review](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--changed-answer)
+2. [Switch the question](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--secondary-realm-criterion)
 
 Check the wording beside each selection, even on an empty page. Return to the lead character to
 recover the original review.
@@ -242,10 +242,10 @@ recover the original review.
 **Community member** · Compare the wording scores for two editions. Which one has a review that cites
 the score of zero?
 
-1. [Compare the editions](https://storybook.rezics.com/?path=/story/pages-library-edition-ratings--translation)
-2. [Find the source by address](https://storybook.rezics.com/?path=/story/pages-library-edition-ratings--known-rating-source)
-3. [Read the hardback review](https://storybook.rezics.com/?path=/story/pages-library-edition-ratings--cited-reviews)
-4. [Check the other edition](https://storybook.rezics.com/?path=/story/pages-library-edition-ratings--no-cited-reviews)
+1. [Compare the editions](https://storybook.rezics.dev/?path=/story/pages-library-edition-ratings--translation)
+2. [Find the source by address](https://storybook.rezics.dev/?path=/story/pages-library-edition-ratings--known-rating-source)
+3. [Read the hardback review](https://storybook.rezics.dev/?path=/story/pages-library-edition-ratings--cited-reviews)
+4. [Check the other edition](https://storybook.rezics.dev/?path=/story/pages-library-edition-ratings--no-cited-reviews)
 
 Open the hardback review and check the quoted zero. Return to the comparison. The other edition has no
 matching quotation.

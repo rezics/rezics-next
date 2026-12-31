@@ -1,3 +1,4 @@
+import { developmentSites } from '../../../../scripts/development-sites.ts';
 import { siteAction, type InteractiveOrigins } from '../interactive/transport/site.ts';
 
 /** Vite's build-time marker is replaced with the request nonce in development only. */
@@ -47,7 +48,7 @@ export function securityHeaders(
   const frameSource = `frame-src https://challenges.cloudflare.com${gallery}${stripeFrames}${interactive}`;
   const previewImages =
     development && /^\/(?:[a-z]{2}(?:-[A-Za-z]+)?\/)?zones\/preview\//u.test(url.pathname)
-      ? ' https://storybook-media.rezics.com'
+      ? ` ${developmentSites.storybookMedia}`
       : '';
   const policy = [
     "default-src 'self'",

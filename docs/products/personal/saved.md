@@ -20,8 +20,8 @@ Open **Favorites** from your account menu. You can search the loaded items by ti
 author or private note. **Manage visibility** lets you share an individual link.
 Your note stays private.
 
-Compare the [owner’s sharing choices](https://storybook.rezics.com/?path=/story/pages-library-saved-links--manage-favorites)
-with [what a visitor sees](https://storybook.rezics.com/?path=/story/pages-library-saved-links--shared-links) in the same sample.
+Compare the [owner’s sharing choices](https://storybook.rezics.dev/?path=/story/pages-library-saved-links--manage-favorites)
+with [what a visitor sees](https://storybook.rezics.dev/?path=/story/pages-library-saved-links--shared-links) in the same sample.
 
 If a source becomes unavailable, you can still read your note. Compare the save times
 and, when two saves share a minute, the references beside them. Open **More actions**

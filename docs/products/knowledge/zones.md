@@ -12,10 +12,10 @@ Open the Zone directory or follow a shared page link. Use the site's navigation 
 between pages. **Copy link** shares the saved page you are viewing. **Follow** applies to
 the whole Zone.
 
-Try the [series encyclopedia](https://storybook.rezics.com/?path=/story/zones-work-encyclopedia--home).
+Try the [series encyclopedia](https://storybook.rezics.dev/?path=/story/zones-work-encyclopedia--home).
 Follow the winter hearing to its source and [return to the event](../../journeys/discovery.md#try-trace-a-fictional-event-to-its-source).
 
-[Compare two lengths in Light Novels](https://storybook.rezics.com/?path=/story/zones-examples-light-novels--character-bands).
+[Compare two lengths in Light Novels](https://storybook.rezics.dev/?path=/story/zones-examples-light-novels--character-bands).
 The list includes books in either range, skipping the lengths in between. Choose
 **Messenger** to narrow both ranges. Copy the filtered list link to share those
 choices without changing the other lists on the page. Switching to **2026 releases**

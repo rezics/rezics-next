@@ -44,5 +44,5 @@ are present the same links follow the list. A single result can be searched and 
 
 Following and record management show every kind in a wrapping navigation row. The page heading
 identifies the task, the current link identifies the filter and the visibility action opens the
-management view. The [routed example](https://storybook.rezics.com/?path=/story/pages-library-following-kind-navigation--previous-available)
+management view. The [routed example](https://storybook.rezics.dev/?path=/story/pages-library-following-kind-navigation--previous-available)
 uses real kind and cursor links with fictional reads.

@@ -132,9 +132,9 @@ including receipt replay, pending, failure and conflict, without pretending to p
 
 Use [the Collection stories](../README.md#collection-stories) for the shared phone and desktop review IDs.
 
-[Edit a populated collection](https://storybook.rezics.com/?path=/story/patterns-collection-editor--details)
-in the same shell as the [owner’s visit](https://storybook.rezics.com/?path=/story/pages-library-collection--signed-in).
-Save the draft to return to the changed collection. The [owner browse-route interaction](https://storybook.rezics.com/?path=/story/patterns-collection-editor--owner-edit)
+[Edit a populated collection](https://storybook.rezics.dev/?path=/story/patterns-collection-editor--details)
+in the same shell as the [owner’s visit](https://storybook.rezics.dev/?path=/story/pages-library-collection--signed-in).
+Save the draft to return to the changed collection. The [owner browse-route interaction](https://storybook.rezics.dev/?path=/story/patterns-collection-editor--owner-edit)
 opens through the Collection route and AppShell. The [Collection Editor stories](../src/stories/library/collections/collection-editor.stories.tsx)
 include the workbench and add-occurrence outcomes under one catalogue entry.
 

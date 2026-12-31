@@ -99,7 +99,7 @@ To start with a public title, use [Find a game → Catalogue](../../capabilities
 and save the match to this device or your account.
 
 Choose the exact installation for version selection, play, mods or recovery.
-[Compare the copies of Harbor Pilot](https://storybook.rezics.com/library/?path=/story/library-installed-games--same-title).
+[Compare the copies of Harbor Pilot](https://storybook.rezics.dev/library/?path=/story/library-installed-games--same-title).
 Check the provider and game number before you confirm which copy to run. Keep the
 saved game, history and other copies when one installation goes away.
 

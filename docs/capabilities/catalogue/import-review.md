@@ -195,9 +195,9 @@ acceptance of the served `/imports/review` BFF is `apps/web/tests/native/catalog
 Story and visual review remain separate from source/type verification.
 
 Use **Staff → Imports → Review Queue** in Storybook to
-[compare a publication date](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--publication-date),
-[recover a failed selection check](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--interrupted-read)
-or [return from the exact proposal](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--exact-return).
+[compare a publication date](https://storybook.rezics.dev/?path=/story/pages-imports-review-queue--publication-date),
+[recover a failed selection check](https://storybook.rezics.dev/?path=/story/pages-imports-review-queue--interrupted-read)
+or [return from the exact proposal](https://storybook.rezics.dev/?path=/story/pages-imports-review-queue--exact-return).
 These use the signed-in route and subject editor with recorded data. **Review Decisions** covers selection,
 confirmation, partial results and explicit retries. **Person Comparison** follows Bangumi and VNDB claim choices,
 independent evidence, reviewer consent and a separate publication read. Use the locale toolbar to review translated

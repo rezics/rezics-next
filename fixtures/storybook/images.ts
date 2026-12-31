@@ -1,5 +1,7 @@
+import { developmentSites } from '../../scripts/development-sites.ts';
+
 /** Public, authored examples shared by the catalogues. Object keys are immutable. */
-export const imageOrigin = 'https://storybook-media.rezics.com';
+export const imageOrigin = developmentSites.storybookMedia;
 
 export function artworkUrl(name: string) {
   return `${imageOrigin}/art/${name}.webp`;

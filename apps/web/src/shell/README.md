@@ -50,24 +50,24 @@ pages omit the global phone tabs and reserve zero tab clearance. A page-owned ph
 
 ## Storybook review
 
-In [Saved chapter](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--saved-chapter),
+In [Saved chapter](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--saved-chapter),
 change the title, choose Worlds from Products and stay. Confirm the edit survives reopening the chapter drawer
 or rail. The Studio name uses the same departure review. In
-[Browse collections](https://storybook.rezics.com/?path=/story/discover-directories-browse-collections--many),
+[Browse collections](https://storybook.rezics.dev/?path=/story/discover-directories-browse-collections--many),
 try the list filter, open All products, choose Lists and go Back to the same product link.
 
-Browse Site Shell → Errors and Recovery → Route Errors for [unavailable](https://storybook.rezics.com/?path=/story/pages-shell-errors--unavailable),
-[closed](https://storybook.rezics.com/?path=/story/pages-shell-errors--closed) and
-[missing](https://storybook.rezics.com/?path=/story/pages-shell-errors--not-found) route outcomes.
+Browse Site Shell → Errors and Recovery → Route Errors for [unavailable](https://storybook.rezics.dev/?path=/story/pages-shell-errors--unavailable),
+[closed](https://storybook.rezics.dev/?path=/story/pages-shell-errors--closed) and
+[missing](https://storybook.rezics.dev/?path=/story/pages-shell-errors--not-found) route outcomes.
 Prepared Route States has the loading layouts. Site Shell → Review Tools → Route Review opens
 an application path and visitor selected in Controls with local fixtures.
-[Route Review](https://storybook.rezics.com/?path=/story/route-review--application-route).
+[Route Review](https://storybook.rezics.dev/?path=/story/route-review--application-route).
 
-The historical [failed retry](https://storybook.rezics.com/?path=/story/pages-shell-route-recovery--failed-retry),
-[closed](https://storybook.rezics.com/?path=/story/pages-shell-route-recovery--closed), and
-[missing](https://storybook.rezics.com/?path=/story/pages-shell-route-recovery--missing) links remain available.
-The [old CSP canvas](https://storybook.rezics.com/?path=/story/patterns-app-shell-csp-rendering--navigation)
-remains available. Review current shell navigation in [App Shell](https://storybook.rezics.com/?path=/story/patterns-app-shell--signed-out).
+The historical [failed retry](https://storybook.rezics.dev/?path=/story/pages-shell-route-recovery--failed-retry),
+[closed](https://storybook.rezics.dev/?path=/story/pages-shell-route-recovery--closed), and
+[missing](https://storybook.rezics.dev/?path=/story/pages-shell-route-recovery--missing) links remain available.
+The [old CSP canvas](https://storybook.rezics.dev/?path=/story/patterns-app-shell-csp-rendering--navigation)
+remains available. Review current shell navigation in [App Shell](https://storybook.rezics.dev/?path=/story/patterns-app-shell--signed-out).
 
 If the browser cannot fetch a lazy module during navigation, **Try again** reloads the current document
 once per click. The browser keeps the address and the previous reading entry for Back. Other failures
@@ -157,7 +157,7 @@ Keep the editor's own draft, session and confirmation rules. After Stay, return 
 or language button and uncover the draft. After a failed switch, retry through those same guards or continue
 in the current language without reloading a matching page.
 
-[Locale Navigation](https://storybook.rezics.com/?path=/story/patterns-locale-navigation--same-reader)
+[Locale Navigation](https://storybook.rezics.dev/?path=/story/patterns-locale-navigation--same-reader)
 exercises a linked reply, an unsent response and a failed language change in Display. The focused locale regression
 covers the production rewrite and the injected reader lifetime. Seeded native browser acceptance remains required.
 

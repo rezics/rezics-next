@@ -18,7 +18,7 @@ Bringing your shelf from [StoryGraph or Goodreads](../../capabilities/library/im
 In **Library → Import**, review edition matches and choose which private details to keep.
 Select **Record dated readings in History** to count past finishes in your reports.
 
-Try the [1,000-book sample](https://storybook.rezics.com/?path=/story/library-imports-book-transfer--story-graph).
+Try the [1,000-book sample](https://storybook.rezics.dev/?path=/story/library-imports-book-transfer--story-graph).
 Check the exceptions before choosing which [reading dates to import](../../journeys/library.md#try-import-a-storygraph-or-goodreads-shelf).
 
 If an assistant has suggested status changes, open **My Library → Organize → Open status proposal**.
@@ -89,7 +89,7 @@ same book and your reading plans stay in place.
 3. Add a location, a platform or a private account nickname if useful. Leave passwords out.
 4. Record a second copy separately. A paper copy lent to a friend can coexist with your ebook.
 
-In the sample reading group, [compare borrowers and due dates](https://storybook.rezics.com/?path=/story/pages-library-loans--reading-group).
+In the sample reading group, [compare borrowers and due dates](https://storybook.rezics.dev/?path=/story/pages-library-loans--reading-group).
 Which copy is due back before the meeting?
 
 To find one release again, open **Copies → Filters → Work or edition**. Search the

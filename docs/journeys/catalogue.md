@@ -14,9 +14,9 @@ The linked guides explain access and the checks needed in the product.
 **Signed-in reader** · Compare two meanings of Time loop. Change your vote on Narrative structure and
 decide whether to keep the flag.
 
-1. [Compare tag meanings](https://storybook.rezics.com/?path=/story/pages-work-tag-reading--assess-tags)
-2. [Vote on Time loop](https://storybook.rezics.com/?path=/story/pages-work-tag-reading--time-loop-vote)
-3. [Revisit a saved assessment](https://storybook.rezics.com/?path=/story/pages-library-my-classification-assessments--ready)
+1. [Compare tag meanings](https://storybook.rezics.dev/?path=/story/pages-work-tag-reading--assess-tags)
+2. [Vote on Time loop](https://storybook.rezics.dev/?path=/story/pages-work-tag-reading--time-loop-vote)
+3. [Revisit a saved assessment](https://storybook.rezics.dev/?path=/story/pages-library-my-classification-assessments--ready)
 
 Reopen the saved assessment. Check the vote and flag against the selected meaning, then inspect the
 other Time loop entry separately.
@@ -33,8 +33,8 @@ other Time loop entry separately.
 **Signed-in reader** · Inspect the short tag list. In the category browser, compare the two Time loop
 entries and check which one has your flag.
 
-1. [Inspect the public tags](https://storybook.rezics.com/?path=/story/pages-work-tag-reading--public-tag-choices)
-2. [Check the later category page](https://storybook.rezics.com/?path=/story/pages-work-tag-reading--browse-by-category)
+1. [Inspect the public tags](https://storybook.rezics.dev/?path=/story/pages-work-tag-reading--public-tag-choices)
+2. [Check the later category page](https://storybook.rezics.dev/?path=/story/pages-work-tag-reading--browse-by-category)
 
 Return from the later category and check the selected meaning. A flag belongs to that classification
 even when the short list omits it.
@@ -54,9 +54,9 @@ even when the short list omits it.
 **Catalogue contributor** · Use the Navigator citation to propose Cartographer. Check which public
 keywords would remain.
 
-1. [Inspect the traveler](https://storybook.rezics.com/?path=/story/pages-catalogue-character-classification-family--the-traveler)
-2. [Edit the keyword](https://storybook.rezics.com/?path=/story/pages-catalogue-character-classification-family--navigator-draft)
-3. [Check the proposal](https://storybook.rezics.com/?path=/story/pages-catalogue-character-classification-family--compare-keywords)
+1. [Inspect the traveler](https://storybook.rezics.dev/?path=/story/pages-catalogue-character-classification-family--the-traveler)
+2. [Edit the keyword](https://storybook.rezics.dev/?path=/story/pages-catalogue-character-classification-family--navigator-draft)
+3. [Check the proposal](https://storybook.rezics.dev/?path=/story/pages-catalogue-character-classification-family--compare-keywords)
 
 Return to the comparison before submitting. Only the intended keyword changes, and the source still
 identifies the Navigator passage.
@@ -73,9 +73,9 @@ identifies the Navigator passage.
 **Catalogue contributor** · The hardback has 356 pages including a map. Find the reply about that
 printing and check whether the accepted change is already on display.
 
-1. [Find the hardback discussion](https://storybook.rezics.com/?path=/story/pages-catalogue-propose-correction--from-edition-discussion)
-2. [Read the cited reply](https://storybook.rezics.com/?path=/story/pages-subjects-edition-answer--direct)
-3. [Check the accepted change](https://storybook.rezics.com/?path=/story/pages-catalogue-propose-correction--accepted-edition-correction)
+1. [Find the hardback discussion](https://storybook.rezics.dev/?path=/story/pages-catalogue-propose-correction--from-edition-discussion)
+2. [Read the cited reply](https://storybook.rezics.dev/?path=/story/pages-subjects-edition-answer--direct)
+3. [Check the accepted change](https://storybook.rezics.dev/?path=/story/pages-catalogue-propose-correction--accepted-edition-correction)
 
 Return to the hardback and compare its visible page count with the proposal. An accepted correction
 can still await selection for display.
@@ -92,9 +92,9 @@ can still await selection for display.
 **Catalogue contributor** · The same essay appears three times in The Lantern Ships. Copy the opening
 link and propose it for No. 1. Check which position the proposal names.
 
-1. [Compare the three positions](https://storybook.rezics.com/?path=/story/book-works-the-lantern-ships--harbour-lanterns)
-2. [Copy the excerpt link](https://storybook.rezics.com/?path=/story/book-works-the-lantern-ships--opening-excerpt)
-3. [Propose it for No. 1](https://storybook.rezics.com/?path=/story/book-works-the-lantern-ships--link-opening)
+1. [Compare the three positions](https://storybook.rezics.dev/?path=/story/book-works-the-lantern-ships--harbour-lanterns)
+2. [Copy the excerpt link](https://storybook.rezics.dev/?path=/story/book-works-the-lantern-ships--opening-excerpt)
+3. [Propose it for No. 1](https://storybook.rezics.dev/?path=/story/book-works-the-lantern-ships--link-opening)
 
 Follow the link back from the proposal. It should reopen the first occurrence of the essay and leave
 the two later placements distinct.
@@ -111,9 +111,9 @@ the two later placements distinct.
 **Public release** · Open the latest Fieldnotes release. Follow its notes and platforms past an empty
 page, then compare files for the release.
 
-1. [Read the release page](https://storybook.rezics.com/?path=/story/pages-catalogue-software--current-release)
-2. [Check both destinations](https://storybook.rezics.com/?path=/story/pages-catalogue-software--uncounted-destinations)
-3. [Compare release files](https://storybook.rezics.com/?path=/story/pages-catalogue-software--compare-release-files)
+1. [Read the release page](https://storybook.rezics.dev/?path=/story/pages-catalogue-software--current-release)
+2. [Check both destinations](https://storybook.rezics.dev/?path=/story/pages-catalogue-software--uncounted-destinations)
+3. [Compare release files](https://storybook.rezics.dev/?path=/story/pages-catalogue-software--compare-release-files)
 
 Return from the file list to Fieldnotes. Check that the notes, platforms and files refer to the same
 release.
@@ -133,8 +133,8 @@ release.
 **Reading group editor** · Find the next page of shelves for Dream of the Red Chamber. Choose The Quiet
 Novel Club and check where the book is published before withdrawing it.
 
-1. [Look past the empty page](https://storybook.rezics.com/?path=/story/patterns-community-realm-publications--book-same-home-sparse)
-2. [Confirm the shelf](https://storybook.rezics.com/?path=/story/patterns-community-realm-publications--book-same-home-review)
+1. [Look past the empty page](https://storybook.rezics.dev/?path=/story/patterns-community-realm-publications--book-same-home-sparse)
+2. [Confirm the shelf](https://storybook.rezics.dev/?path=/story/patterns-community-realm-publications--book-same-home-review)
 
 Reopen the publication choice. Check the group and book together before deciding whether to withdraw
 this placement.
@@ -153,9 +153,9 @@ this placement.
 **Catalogue reader** · Find Lin Yu’s The Return Tide among two novels with the same title. Open Sources
 and compare the synopsis in the other group.
 
-1. [Find the novel in Works](https://storybook.rezics.com/?path=/story/pages-realms-reading-room--from-works)
-2. [Check the chosen synopsis](https://storybook.rezics.com/?path=/story/pages-realms-reading-room--selected-novel)
-3. [Read the inherited synopsis](https://storybook.rezics.com/?path=/story/pages-realms-reading-room--inherited)
+1. [Find the novel in Works](https://storybook.rezics.dev/?path=/story/pages-realms-reading-room--from-works)
+2. [Check the chosen synopsis](https://storybook.rezics.dev/?path=/story/pages-realms-reading-room--selected-novel)
+3. [Read the inherited synopsis](https://storybook.rezics.dev/?path=/story/pages-realms-reading-room--inherited)
 
 Return to Lin Yu’s work. Switching the reading group can change which source supplies the synopsis
 while preserving the work.

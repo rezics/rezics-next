@@ -67,6 +67,7 @@ test.each([
   'apps/browser/src/workspace/Workspace.tsx',
   'apps/browser-scripts/src/scripts-manager.tsx',
   'apps/browser-scripts/examples/quotation.user.js',
+  'scripts/development-sites.ts',
   'scripts/storybook/toolbar.ts',
   'docs/journeys/reading.md',
   'apps/web/scripts/browser-chunks.ts',
@@ -112,7 +113,7 @@ test.each([
 
 **Guest** · Choose a book.
 
-1. [Read](https://storybook.rezics.com/?path=/story/sample--one)
+1. [Read](https://storybook.rezics.dev/?path=/story/sample--one)
 
 Check the title.
 
@@ -373,7 +374,7 @@ test('publication keeps local debuggers private and rechecks oversized assets an
     rmSync(asset);
     // A docs-only edit can reuse a good artifact but point readers at a hidden child story.
     const guide = join(directory, 'docs', 'example.md');
-    const link = '[Open the example](https://storybook.rezics.com/?path=/story/ui_sample--one)';
+    const link = '[Open the example](https://storybook.rezics.dev/?path=/story/ui_sample--one)';
     writeFileSync(guide, link);
     expect(() => checkStorybookSite(output, directory)).toThrow('example.md:1');
     const uiIndex = join(output, 'ui/index.json');

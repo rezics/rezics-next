@@ -34,12 +34,14 @@ use [disclosure](reports.ts).
 test('a pasted example finds every walkthrough and preserves the intended visitor for each step', () => {
   const { findJourneys } = indexJourneys(readJourneyDirectory(root));
   const story = 'discover-search-book-results--complete-book-list';
-  const link = 'https://storybook.rezics.com/?path=/story/' + story + '&globals=locale:zh-Hant';
+  const link = 'https://storybook.rezics.dev/?path=/story/' + story + '&globals=locale:zh-Hant';
   const results = findJourneys([link]);
+  // A copied link can predate the move, but all returned steps use the current host.
+  expect(findJourneys([link.replace('.dev/', '.com/')])).toEqual(results);
   const lengths = results.find(({ id }) => id === 'choose-book-lengths');
   const sharing = results.find(({ id }) => id === 'share-a-filtered-book-search');
-  expect(lengths?.steps[0]?.url).toBe('https://storybook.rezics.com/?path=/story/' + story + '&globals=visitor:guest');
-  expect(sharing?.steps[0]?.url).toBe('https://storybook.rezics.com/?path=/story/' + story);
+  expect(lengths?.steps[0]?.url).toBe('https://storybook.rezics.dev/?path=/story/' + story + '&globals=visitor:guest');
+  expect(sharing?.steps[0]?.url).toBe('https://storybook.rezics.dev/?path=/story/' + story);
   expect(findJourneys(['字數多選'])[0]).toBe(lengths);
   expect(findJourneys([story], 'ratings')).toHaveLength(0);
   expect(findJourneys([link.replace('complete-book-list', 'complete-book')])).toHaveLength(0);

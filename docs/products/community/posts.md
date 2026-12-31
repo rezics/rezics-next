@@ -90,7 +90,7 @@ Joining a Realm alone doesn't guarantee you can reply. Choose the Post you want 
 Select a passage and choose **Quote in reply** to include it with a link to the version
 you read. If you already chose a reply target, adding a quote leaves that target in place.
 
-Try the [guest reply](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-from-guest).
+Try the [guest reply](https://storybook.rezics.dev/?path=/story/pages-community-thread-conversation--reply-from-guest).
 After signing in, [check the parent](../../journeys/writing.md#try-reply-to-a-specific-post-after-sign-in) before writing.
 
 To return later, open **More** on a Post and choose **Post details** to save your place.

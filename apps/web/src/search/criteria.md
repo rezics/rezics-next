@@ -81,8 +81,8 @@ leaves switching populations to the reader.
 
 [CatalogueFilters](catalogue-filters.tsx) assigns each admitted group one place in the shared
 [FilterPanel](../../../../packages/ui/src/components/filter-panel.tsx). In the
-[Books catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--catalogue-filters)
-and [keyword results](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac),
+[Books catalogue](https://storybook.rezics.dev/?path=/story/pages-books-catalogue--catalogue-filters)
+and [keyword results](https://storybook.rezics.dev/?path=/story/discover-search-book-results--matching-almanac),
 put character bands above results and genre and public tags in the collapsible right rail. Without
 bands a short group can use the row. Keep publisher and translator names in a list. Leave the rail
 out when the row covers all choices. Show a quiet **Any** for an unrestricted group. Check each
@@ -96,7 +96,7 @@ languages when the destination admits them.
 The right rail and top row share the active request. Only show a removal chip when the corresponding
 choice is outside the visible controls. Collapsing the rail restores the chips and Filters button.
 Keep the preference when changing a selection or visiting another result window. Measure translated
-labels, Clear and the overflow control together. The [narrow example](https://storybook.rezics.com/?path=/story/discover-search-book-results--coastal-archives)
+labels, Clear and the overflow control together. The [narrow example](https://storybook.rezics.dev/?path=/story/discover-search-book-results--coastal-archives)
 shows all three selections when space allows. **+N** opens the same editor, choosing the advanced
 panel when a hidden field needs it. Unknown or repeated values keep their own removal links.
 Search options contains analysis, search introductions, admitted sharing and saving, and one
@@ -122,14 +122,14 @@ screen. Choose **Advanced filters** in **Search options** for exact counts and t
 Choose **Edit search** there to change text and filters together. A title is ordinary search text.
 Keep the explicit ISBN lookup and Edition choice in Catalogue.
 
-[Book criteria](book-criteria.tsx) start with [lengths](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+[Book criteria](book-criteria.tsx) start with [lengths](https://storybook.rezics.dev/?path=/story/discover-search-book-results--character-bands).
 Selecting two lengths means either range, even when a gap separates them. Keep one draft. A
 custom count stays editable until the reader replaces it. A disjoint selection needs explicit
 replacement before entering one range. Applying a selection starts at the first page. Removing
 the last band includes books missing the amount, subject to the remaining criteria.
 
 When available, show [type-specific options](book-criteria-model.ts) beside the draft. Books can
-offer genre. Series can offer genre and publisher. [Editions](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters)
+offer genre. Series can offer genre and publisher. [Editions](https://storybook.rezics.dev/?path=/story/discover-search-book-results--edition-filters)
 can offer the edition language, translator and publisher. Show at most six current examples per
 field before the admitted facet window arrives. Every selected row applies. Values within one row
 are alternatives. Keep display languages independent. When a finished public search has no

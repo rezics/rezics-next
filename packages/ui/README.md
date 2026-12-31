@@ -1,8 +1,8 @@
 # Rezics UI
 
-Start with the [UI Library](https://storybook.rezics.com/ui/?path=/docs/overview--docs).
+Start with the [UI Library](https://storybook.rezics.dev/ui/?path=/docs/overview--docs).
 Search for a task, export or import. Choose **All imports** to browse the package. A component name opens an
-example. Its path opens the source. The [Web catalogue](https://storybook.rezics.com/?path=/docs/overview--docs)
+example. Its path opens the source. The [Web catalogue](https://storybook.rezics.dev/?path=/docs/overview--docs)
 shows where these choices fit into complete pages. Search there for “pager” or “account identity”.
 
 ## Choose a component
@@ -31,26 +31,26 @@ See [fixed choices](docs/controls.md#fixed-choices) for form reset, change callb
 ### Entity picker
 
 Use Combobox to filter suggestions. Use [EntityPicker](docs/identity.md#entity-picker) to look up a Subject
-by identity. Try [matching titles](https://storybook.rezics.com/ui/?path=/story/forms-entity-picker--same-title)
+by identity. Try [matching titles](https://storybook.rezics.dev/ui/?path=/story/forms-entity-picker--same-title)
 and verify that the form submits the chosen ID.
 
 ### Choice controls
 
 Use [Checkbox or RadioGroup](docs/controls.md#choice-controls) for visible options. Keep a server-rendered
-checkbox operable while scripts load with [NativeCheckbox](https://storybook.rezics.com/ui/?path=/story/forms-native-checkbox--comparison).
+checkbox operable while scripts load with [NativeCheckbox](https://storybook.rezics.dev/ui/?path=/story/forms-native-checkbox--comparison).
 
 ### Catalogue filters
 
 Use [FilterPanel](src/components/filter-panel.tsx) for labelled groups of visible choices.
 Compose one `FilterLayout`. Keep short options over results and long names or tags in the right
-[FilterRail](https://storybook.rezics.com/ui/?path=/story/forms-filter-panel--catalogue-sidebar).
+[FilterRail](https://storybook.rezics.dev/ui/?path=/story/forms-filter-panel--catalogue-sidebar).
 Share `useFilterRail` between it and `FilterTrigger` so keyboard focus follows collapse and reopening.
 Use `FilterSummary` only for values whose control is hidden. It measures the localized chips and Clear
 action, then opens the same editor for the rest. Keep selected values in visible groups.
 Use `layout="list"` for long names. Keep a group action beside its heading with
 `labelAction` so the label remains a separate accessible name. On a phone bring the
 groups together in one sheet.
-See the [Books catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--catalogue-filters).
+See the [Books catalogue](https://storybook.rezics.dev/?path=/story/pages-books-catalogue--catalogue-filters).
 
 Use `FilterLink` for a result address and `FilterOption` for a local change. Set `selected` on the
 current choice, including **Any** when nothing restricts the group. Mark **Any** with
@@ -64,19 +64,19 @@ The caller owns selection, labels, admission, paging and when to commit a draft.
 Use [Slider](docs/controls.md#bounded-values) to adjust a value such as zoom. Use [StarRating](docs/feedback.md#work-ratings)
 to draft an overall or community work rating. [RatingSummary and RatingInput](src/components/rating.tsx)
 provide population summaries and a standalone slider with immediate saving.
-The [Subject control](../../apps/web/src/features/pages/rating-control.tsx) owns [voting](https://storybook.rezics.com/?path=/story/patterns-subjects-subject-rating--ready).
+The [Subject control](../../apps/web/src/features/pages/rating-control.tsx) owns [voting](https://storybook.rezics.dev/?path=/story/patterns-subjects-subject-rating--ready).
 
 ### Menu
 
 Use [Button](src/shadcn/button.tsx) for one visible command, [Menu](docs/overlays.md#menu) for a choice of actions
 and [ContentActions](src/components/content-actions.tsx) for shared content operations. Open More on
-[Home](https://storybook.rezics.com/?path=/story/pages-discovery-home--signed-in) to see the actions admitted by
+[Home](https://storybook.rezics.dev/?path=/story/pages-discovery-home--signed-in) to see the actions admitted by
 [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx).
 
 ### Dialogs and sheets
 
 Use [ResponsiveDialog](docs/overlays.md#dialogs-and-sheets) to keep one draft across a resize from desktop
-dialog to phone sheet. Check [a long translated form](https://storybook.rezics.com/ui/?path=/story/overlays-responsive-dialog--long-copy-form).
+dialog to phone sheet. Check [a long translated form](https://storybook.rezics.dev/ui/?path=/story/overlays-responsive-dialog--long-copy-form).
 Use Dialog when the editor needs a centered overlay at both widths.
 
 ### Toolbars
@@ -85,9 +85,9 @@ Choose the bar by what a command affects. Run `bun run guide toolbar` for import
 
 | Scope                | Component                                                                                                                                    | Example                                                                                                      |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| A result set         | [ListToolbar](src/components/toolbar.tsx) places the heading or range, filters, order, view and actions in that order.                       | [Reorder a reading list](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--organize-books)      |
-| One work or document | [ActionBar](src/components/toolbar.tsx) keeps the identity and current state beside secondary actions and one primary command.               | [Preview and save a chapter](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--chapter-actions) |
-| Selected records     | [SelectionBar](src/components/selection-bar.tsx) keeps the count, primary command and exit mounted. More holds secondary commands on phones. | [Review selected entries](https://storybook.rezics.com/?path=/story/pages-library-entries--member-selected)  |
+| A result set         | [ListToolbar](src/components/toolbar.tsx) places the heading or range, filters, order, view and actions in that order.                       | [Reorder a reading list](https://storybook.rezics.dev/ui/?path=/story/actions-toolbars--organize-books)      |
+| One work or document | [ActionBar](src/components/toolbar.tsx) keeps the identity and current state beside secondary actions and one primary command.               | [Preview and save a chapter](https://storybook.rezics.dev/ui/?path=/story/actions-toolbars--chapter-actions) |
+| Selected records     | [SelectionBar](src/components/selection-bar.tsx) keeps the count, primary command and exit mounted. More holds secondary commands on phones. | [Review selected entries](https://storybook.rezics.dev/?path=/story/pages-library-entries--member-selected)  |
 
 Use `ToolbarButton` from `@rezics/ui/toolbar` for a labelled command or disclosure. Pass an icon and
 `compact` to hide the text and chevron when the viewport or the bar is under 40 rem. Keep the active
@@ -109,14 +109,14 @@ even when `render` makes the name a link or button. In the
 by ID so people can compare several lists and close each independently. The
 [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
 sets `membersInPopover` for a compact preview. Extra row actions such as Pin also put members in a popover.
-[Try both controls](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-library-rail--browse-collection)
+[Try both controls](https://storybook.rezics.dev/ui/?path=/story/data-display-shelves-library-rail--browse-collection)
 with the keyboard or by touch.
 
 ### List presentation
 
 [ViewPair and ViewMenu](src/components/view-menu.tsx) offer two direct controls or one menu of presets.
 [MemberReadingItem](docs/lists.md#list-presentation) renders a Collection entry with its own Inspect detail.
-[Switch views](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) from the
+[Switch views](https://storybook.rezics.dev/?path=/story/pages-collections-showcase--books) from the
 [toolbar](../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx). The [reader](../../apps/web/src/library/collections/reader/collection-reading.tsx)
 owns selection.
 
@@ -126,13 +126,13 @@ owns selection.
 Use [FeedCard](src/components/feed-card.tsx) for the same item in Home, Search and release lists.
 It composes one heading, optional linked byline, upper-right menu, full-width summary and lower actions.
 Supply marked text with `titleContent`, a plain title and any precise accessible name from the result owner.
-[Compare titles](https://storybook.rezics.com/?path=/story/pages-discovery-search--same-title)
+[Compare titles](https://storybook.rezics.dev/?path=/story/pages-discovery-search--same-title)
 in [Search](../../apps/web/src/search/results.tsx).
 
 ### Identity and disclosure
 
 Keep a visible name beside the decorative [AccountAvatar](src/components/account-avatar.tsx).
-[ResourcePreview](src/components/resource-preview.tsx) can add context to a link. [Identify senders](https://storybook.rezics.com/?path=/story/pages-account-inbox--mixed)
+[ResourcePreview](src/components/resource-preview.tsx) can add context to a link. [Identify senders](https://storybook.rezics.dev/?path=/story/pages-account-inbox--mixed)
 in the [Inbox actor](../../apps/web/src/inbox/inbox-notice-actor.tsx). Check [disclosure rules](docs/identity.md#identity-and-disclosure)
 before supplying private details.
 
@@ -143,9 +143,9 @@ Pass a real address for public links or a callback for private commands. For loc
 `OffsetPageNavigation` maps the row offset, size and count to the same controls.
 In Web use [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) for that range
 and [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) for visited cursors.
-Try the editable gaps on [a large Shelf](https://storybook.rezics.com/?path=/story/pages-library-entries--member-large).
-[Jump in Games](https://storybook.rezics.com/?path=/story/zones-game--catalogue) or
-[return to a visited account page](https://storybook.rezics.com/?path=/story/pages-account-management-accounts--return-to-second-page).
+Try the editable gaps on [a large Shelf](https://storybook.rezics.dev/?path=/story/pages-library-entries--member-large).
+[Jump in Games](https://storybook.rezics.dev/?path=/story/zones-game--catalogue) or
+[return to a visited account page](https://storybook.rezics.dev/?path=/story/pages-account-management-accounts--return-to-second-page).
 See the [paging decision](../../docs/design/lists.md#moving-through-a-list).
 
 ## Work on a shared interaction
@@ -166,7 +166,7 @@ for searchable JSON. The [export map](package.json) defines the public imports.
 
 ## Control sizes
 
-[Design Foundations](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--foundations)
+[Design Foundations](https://storybook.rezics.dev/ui/?path=/story/design-foundations-overview--foundations)
 shows the installed controls side by side. Keep Maia's sizes and Neutral state colors. Choose the control by
 what the reader can do, then choose its density. Sizes below are CSS pixels at a 16 px root. Use the shared
 spacing scale in code. Count the entire box, including borders and any inset around a single-line field.

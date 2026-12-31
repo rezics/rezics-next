@@ -238,6 +238,7 @@ export async function readStorybookArtifactIdentity(
   }
 
   for (const path of [
+    'scripts/development-sites.ts',
     'scripts/guide-search.ts',
     'scripts/journeys/index.ts',
     'packages/brand-tools/index.mjs',

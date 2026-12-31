@@ -25,7 +25,7 @@ Keep the Account recovery key somewhere you can reach when your devices and
 ## Review a sign-in or recover access
 
 Open **Security → Recent security activity** to check the latest events first.
-If [two events share a clock time](https://storybook.rezics.com/account/?path=/story/pages-account-security-activity--clock-change),
+If [two events share a clock time](https://storybook.rezics.dev/account/?path=/story/pages-account-security-activity--clock-change),
 compare their dates and GMT offsets. **Mark reviewed** clears the alert and
 keeps the events available. Sessions and permissions stay active.
 
@@ -33,7 +33,7 @@ If you don't recognize an event, check **Devices and sessions** and
 **Connected apps**. For an app without a name, check its client identifier and
 [review what it can access](developers.md#review-what-an-app-receives) before
 removing a permission. Try opening **account-tools** in the
-[example list of connected apps](https://storybook.rezics.com/account/?path=/story/pages-account-consent-permissions--review-unnamed-applications).
+[example list of connected apps](https://storybook.rezics.dev/account/?path=/story/pages-account-consent-permissions--review-unnamed-applications).
 
 If you lose every approval device, choose **Recover access**. Recovery with an
 Account key takes at least 72 hours. Return with the original key and repeat the

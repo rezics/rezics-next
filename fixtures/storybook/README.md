@@ -11,7 +11,7 @@ browser `File`. Deliberately malformed headers for decoder rejection can be buil
 Would changing the picture change what a reader should recognize or what the example proves?
 
 - **Yes.** Use the exact image from the public R2 bucket `rezics-storybook-media` at
-  `https://storybook-media.rezics.com`. This includes specific works and people, screenshots,
+  `https://storybook-media.rezics.dev`. This includes specific works and people, screenshots,
   credited illustrations and examples of a particular crop or encoding. Keep the same identity,
   dimensions, alt text and credit on the shelf, in search and at the destination.
 - **No.** Use a public image service directly. [Photos](photos.ts) pairs reviewed Picsum IDs with
@@ -42,7 +42,7 @@ and [CORS](https://developers.cloudflare.com/r2/buckets/cors/).
    ```sh
    key="media/$id/webp-320"
    cf r2 objects put "$key" --bucket-name rezics-storybook-media --content-type image/webp --file "$file"
-   curl --fail --silent --show-error "https://storybook-media.rezics.com/$key" -o .temp/storybook-check.webp
+   curl --fail --silent --show-error "https://storybook-media.rezics.dev/$key" -o .temp/storybook-check.webp
    cmp "$file" .temp/storybook-check.webp
    ```
 

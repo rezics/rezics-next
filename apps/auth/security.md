@@ -256,7 +256,7 @@ even if the current list contains only this device. An unavailable or truncated 
 ## Enroll and manage passkeys
 
 Each passkey shows its name, creation date and last use in the page locale and time zone.
-When [two labels match](https://storybook.rezics.com/account/?path=/story/pages-account-account-security--unnamed-passkeys),
+When [two labels match](https://storybook.rezics.dev/account/?path=/story/pages-account-account-security--unnamed-passkeys),
 including the unnamed fallback, compare the [record IDs](../../packages/ui/docs/identity.md#identifiers) in the
 current inventory. A short reference beside the name distinguishes the rows even if their creation times
 print in the same minute. Repeat it in action names, removal review and fresh readback. Escape cancels an

@@ -21,7 +21,7 @@ if you have already selected a correction in the draft outline.
 5. Choose **Review edit**. Check the text and placement, then **Confirm this exact publication**.
    This includes the default text and all attached language alternatives.
 
-Try the [outline review for The Last Ferry](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--append-review).
+Try the [outline review for The Last Ferry](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--append-review).
 Check where the [saved chapter](../../journeys/writing.md#try-add-a-chapter-to-a-book) will go before publishing.
 
 ## Correct a chapter
@@ -44,8 +44,8 @@ page of the outline. Share that address with a reader to check the text. **View 
 Book** opens the release. To share just the introduction, choose **Share opening** →
 **Copy link**. Readers with the link can open the introduction even without a catalogue entry.
 
-Compare the [guest’s view of the opening](https://storybook.rezics.com/?path=/story/pages-book-shared-original--guest)
-with the [same link after withdrawal](https://storybook.rezics.com/?path=/story/pages-book-shared-original--withdrawn).
+Compare the [guest’s view of the opening](https://storybook.rezics.dev/?path=/story/pages-book-shared-original--guest)
+with the [same link after withdrawal](https://storybook.rezics.dev/?path=/story/pages-book-shared-original--withdrawn).
 Both examples use sample data.
 
 If the result is unknown, stay on the page and choose **Retry the same operation**.

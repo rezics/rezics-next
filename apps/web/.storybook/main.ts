@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig, type UserConfig } from 'vite';
+import { developmentSites } from '../../../scripts/development-sites.ts';
 import { relatedGuides } from '../../../scripts/journeys/read.ts';
 import webMessages from '../project.inlang/paraglide.config.ts';
 import { browserChunkName } from '../scripts/browser-chunks.ts';
@@ -46,7 +47,7 @@ const preserveStoryLinks = (head = '') => {
     })
     .join('');
   const vault = componentRefs.vault ? `<script data-prefix="vault_">${vaultLinks}</script>` : '';
-  return `${vault}<script>${accountLinks}</script><script${attribute}>${storyLinkScript}</script>${head}`;
+  return `${vault}<script>${accountLinks}</script><script data-handbook="${developmentSites.handbook}"${attribute}>${storyLinkScript}</script>${head}`;
 };
 
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.

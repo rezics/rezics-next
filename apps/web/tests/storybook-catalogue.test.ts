@@ -328,7 +328,7 @@ describe('Storybook catalogue', () => {
         expect(entry?.tags, path).toContain('dev');
       }
       expect(await docs.getByRole('link', { name: 'Handbook journeys' }).getAttribute('href')).toBe(
-        'https://handbook.rezics.com/journeys/',
+        'https://handbook.rezics.dev/journeys/',
       );
       const paths = links.map(({ path }) => path);
       for (const path of [
@@ -395,7 +395,7 @@ describe('Storybook catalogue', () => {
       await button.press('Enter');
       const links = guides.getByRole('link');
       await links.first().waitFor();
-      const discovery = 'https://handbook.rezics.com/journeys/discovery/#try-';
+      const discovery = 'https://handbook.rezics.dev/journeys/discovery/#try-';
       expect(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual([
         discovery + 'choose-book-lengths',
         discovery + 'share-a-filtered-book-search',

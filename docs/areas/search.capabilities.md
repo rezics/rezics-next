@@ -95,10 +95,10 @@ where native GET is supported.
 
 ### Choose two lengths
 
-As a guest, start in the [catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list).
+As a guest, start in the [catalogue](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list).
 Choose 100K–200K and 500K–1M. Dismiss the panel and reopen it. The list still shows the
 old search until Apply. Compare the result with the
-[reopened selection](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+[reopened selection](https://storybook.rezics.dev/?path=/story/discover-search-book-results--character-bands).
 Expect 168,000, 500,000 and 710,400 characters, including the title from a later page. Remove
 one choice and keep the other. Confirm 200,000 only under 200K–500K. Keep an inclusive manual
 maximum of 200,000 distinct. Check an empty match and a missing amount separately.
@@ -107,7 +107,7 @@ Compare the [public predicate](../capabilities/search/conditions.md#book-charact
 from Web, agent and native requests. Check the [current reader and next page](../../services/kernel/test/search/book-character-pages.test.ts)
 and the [late ranked match](../../services/kernel/test/search/subject-literal-pages.test.ts).
 A completed sample shows only its fixture behavior. A missing permission or unfinished read must
-keep its cause and query. A [Zone selection](https://storybook.rezics.com/?path=/story/zones-examples-light-novels--character-bands)
+keep its cause and query. A [Zone selection](https://storybook.rezics.dev/?path=/story/zones-examples-light-novels--character-bands)
 retains its own sources, fixed terms and sibling lists.
 
 ### From draft to a result

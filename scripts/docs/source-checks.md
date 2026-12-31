@@ -28,6 +28,14 @@ hash or all changed source paths. Resolve a branch name to a hash first.
 [Commands and exit codes](../../docs/architecture/README.md#commands-and-exit-codes)
 covers the cache, baseline and failure modes.
 
+## Developer links
+
+Use [the shared origins](../development-sites.ts) in code and link to the
+[Developer Hub](https://rezics.dev/) when readers need to choose a tool.
+Run `bun scripts/check-development-sites.ts` to find tracked files that still
+send readers to a retired host. The [check](../check-development-sites.ts)
+allows the routing configuration, redirects and operations table to name old hosts.
+
 ## Workspace imports
 
 Run `bun scripts/workspace-imports.ts` to report each undeclared package once

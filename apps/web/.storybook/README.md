@@ -244,9 +244,9 @@ Keep reading a book, saving it and writing it in separate areas. Browse the publ
 **Book → Catalogue**. Open **Library → Shelf** for the signed-in visit, followed by layouts and preferences.
 Public collection filters belong beside the directory in **Discover → Collections**.
 
-Use **Studio → Home** to start at [Studio home](https://storybook.rezics.com/?path=/story/pages-studio-entry--overview)
-or [My books](https://storybook.rezics.com/?path=/story/pages-studio-entry--works). Open
-**Studio → Books → Write chapters** for the [chapter editor](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--placed-chapter).
+Use **Studio → Home** to start at [Studio home](https://storybook.rezics.dev/?path=/story/pages-studio-entry--overview)
+or [My books](https://storybook.rezics.dev/?path=/story/pages-studio-entry--works). Open
+**Studio → Books → Write chapters** for the [chapter editor](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--placed-chapter).
 Keep outline editing, chapter release, book release and editing permissions under Books. Gamebooks, drafts,
 the shared editor, replies and insights are adjacent tasks in Studio. Keep the populated visit ahead
 of first use, unavailable data and recovery.
@@ -283,8 +283,8 @@ route in the normal sidebar. See the [catalogue research](../../../docs/research
 
 ### UI Library
 
-Choose **Find a component** on [Web Overview](https://storybook.rezics.com/?path=/docs/overview--docs).
-[UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs) compares alternatives for a task.
+Choose **Find a component** on [Web Overview](https://storybook.rezics.dev/?path=/docs/overview--docs).
+[UI Overview](https://storybook.rezics.dev/ui/?path=/docs/overview--docs) compares alternatives for a task.
 Search by export, example or package path. Open a name for the live example and the adjacent source link
 for its owner. In Web, filter **Shared components** by the same task to see the component in a product.
 For example, search for “pager” and compare Games with the account directory.
@@ -468,7 +468,7 @@ its recorded cover image. It checks for browser errors and failed story images.
 
 Each publication uploads `storybook-static` from the [catalogue Worker project](cloudflare.config.ts).
 It assigns the uploaded version 100 percent of traffic and checks that
-`https://storybook.rezics.com/build.json` reports the deployed commit. The CLI runs from `.storybook` to keep
+`https://storybook.rezics.dev/build.json` reports the deployed commit. The CLI runs from `.storybook` to keep
 the catalogue independent of the Web server configuration. Local and CI releases preserve the existing domain.
 Share review links on the custom domain. Version preview URLs are disabled.
 

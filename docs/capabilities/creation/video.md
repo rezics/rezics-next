@@ -63,7 +63,7 @@ and playback position.
 
 Expand the description to read the synopsis, source details and links to reviews, topics and
 questions. Select **Chapters** or **Transcript** inside the expanded description to open the
-[watch panel](https://storybook.rezics.com/?path=/story/pages-library-games--video-transcript).
+[watch panel](https://storybook.rezics.dev/?path=/story/pages-library-games--video-transcript).
 Check the chapter images before playing when the source permits previews. Selecting a chapter or
 transcript line seeks on the same cut. A paused picture stays paused. Opening the transcript prepares
 the cut without starting playback. Search, change transcript language independently of captions,

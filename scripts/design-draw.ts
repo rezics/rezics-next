@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { developmentSites } from './development-sites.ts';
 import { catalogueSources } from '../apps/web/.storybook/catalogues';
 
 const count = Number(process.argv[2] ?? 20);
@@ -8,7 +9,7 @@ if (!Number.isSafeInteger(count) || count < 1) throw new Error('Expected a posit
 const git = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' });
 const dir = join(dirname(git.trim()), '.temp/design/draw');
 mkdirSync(dir, { recursive: true });
-const origin = 'https://storybook.rezics.com/';
+const origin = developmentSites.storybook + '/';
 async function load<T>(path: string): Promise<T> {
   const response = await fetch(origin + path);
   if (!response.ok) throw new Error(path + ' ' + response.status);

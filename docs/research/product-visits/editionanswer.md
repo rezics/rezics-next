@@ -38,7 +38,7 @@ was a live topic visit. No external decisions or posts were made.
 
 ## Try to disprove the preference
 
-In the [routed example](https://storybook.rezics.com/?path=/story/pages-subjects-edition-answer--questions),
+In the [routed example](https://storybook.rezics.dev/?path=/story/pages-subjects-edition-answer--questions),
 a reader opens Questions on the English hardback. Ten records are linked. The hardback and paperback
 have the same preview title. The selected revision describes 356 pages with a map. An edit to the same
 reply describes the 368-page paperback. Going straight to the current reply loses the map. Taking the

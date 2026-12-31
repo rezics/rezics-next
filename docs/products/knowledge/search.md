@@ -29,9 +29,9 @@ Want to keep seeing new matches? Choose **Save as feed** to keep this search in
 
 ## Browse a catalogue
 
-Open [Books → Catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--public-entry)
-or choose a type such as [games](https://storybook.rezics.com/?path=/story/discover-search-type-catalogues--games)
-or [creative assets](https://storybook.rezics.com/?path=/story/discover-search-creative-assets--model-catalogue).
+Open [Books → Catalogue](https://storybook.rezics.dev/?path=/story/pages-books-catalogue--public-entry)
+or choose a type such as [games](https://storybook.rezics.dev/?path=/story/discover-search-type-catalogues--games)
+or [creative assets](https://storybook.rezics.dev/?path=/story/discover-search-creative-assets--model-catalogue).
 On desktop, choose filters beside the list. On a phone, open the filters and apply your choices.
 Available filters depend on the type and the recorded information.
 
@@ -48,14 +48,14 @@ You can choose more than one. Each link updates the list immediately. In the pan
 **Apply all filters** starts a fresh list. Closing the panel leaves your draft
 intact. **Revert edits** restores the applied choices.
 
-Try the [book catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
+Try the [book catalogue](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list)
 with **100K–200K** and **500K–1M** selected. This keeps books in either range and skips
 the gap. The second number starts the next range, so a book with exactly 200,000
 characters belongs to **200K–500K**. Remove one choice above the results or choose
 **Any** to include books with no recorded length. Even selecting all five ranges
 requires a known count.
 
-[Reopen the two choices](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+[Reopen the two choices](https://storybook.rezics.dev/?path=/story/discover-search-book-results--character-bands).
 Three books match. The four classics have no recorded length and appear again when you clear both ranges.
 Compare the author, premise and available length. A date can help distinguish namesakes.
 Open a book for its publishing history. [Go back and remove one range](../../journeys/discovery.md#try-choose-book-lengths)
@@ -80,7 +80,7 @@ warfare. Start in **Books**, choose **Book** and search for the words you rememb
 3. Choose **Apply**. To widen the search, remove just the exclusion above the results.
    The title, required tag and both minimums stay in place.
 
-Try the [filtered results for The Glass Almanac](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac).
+Try the [filtered results for The Glass Almanac](https://storybook.rezics.dev/?path=/story/discover-search-book-results--matching-almanac).
 Remove Warfare to see a second book. The [full walkthrough](../../journeys/discovery.md#try-find-books-by-tags)
 also starts from the title or the open filters.
 
@@ -97,11 +97,11 @@ and removes both kinds of restriction.
 
 Choose **Edition** to compare printings. A translator, language or binding can
 distinguish two editions from the same year. In
-[the winter catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--winter-catalogue),
+[the winter catalogue](https://storybook.rezics.dev/?path=/story/discover-search-book-results--winter-catalogue),
 compare the illustrated edition and the paperback on page two. Open one and go back.
 Check that the same printing is still selected before choosing **Shelf**.
 
-In [the translation example](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters),
+In [the translation example](https://storybook.rezics.dev/?path=/story/discover-search-book-results--edition-filters),
 open **Filters**, choose French, then **Browse filter options**. Select Slate Press
 and apply. The large-print edition remains. Remove the publisher to see both French
 editions. Changing the language of the titles on screen is a separate preference.
@@ -118,7 +118,7 @@ share an author with one result and a genre with another. The groups can overlap
 in these results** means the search returned no usable date for that entry. An ordinary
 Book row can leave out a year that appears here. Open the entry to check its publication details.
 
-When the year matters, [compare books published from 2014 to 2018](https://storybook.rezics.com/?path=/story/discover-search-book-results--publication-window).
+When the year matters, [compare books published from 2014 to 2018](https://storybook.rezics.dev/?path=/story/discover-search-book-results--publication-window).
 The list shows each publication year beside its book. Remove the date range to see
 *War and Peace* again. You can still compare years in the analysis.
 

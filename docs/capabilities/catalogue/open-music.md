@@ -15,7 +15,7 @@ within the page. Preserve the native continuation even if every candidate was wi
 With no scene criteria the player uses one published queue window of up to 20 entries.
 A catalogue reader with listening access resolves one group of up to 20 visible track positions.
 Open **Playlist** on the player to choose a position in the current queue. Repeated recordings retain
-their own places. The [sample playlist](https://storybook.rezics.com/?path=/story/pages-subjects-music-showcase--playlist)
+their own places. The [sample playlist](https://storybook.rezics.dev/?path=/story/pages-subjects-music-showcase--playlist)
 includes a reprise. A listener explicitly advances to later groups.
 Only the chosen file and subsequent playback positions fetch bytes. Stop transfers and release
 audio when the document leaves or the reader session changes. Review playback ends with the queue.

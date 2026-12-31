@@ -124,8 +124,8 @@ the view, explain what changed without resetting the reader's filters.
 Keep a date with the event it describes. A reply belongs to its parent even in a time-ordered list.
 For elapsed activity use a compact age and make the exact time available. Preserve precise dates
 where the time determines a decision, such as a deadline or a publication schedule.
-Compare [a list of books](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
-with [activity across a clock change](https://storybook.rezics.com/account/?path=/story/pages-account-security-activity--clock-change).
+Compare [a list of books](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list)
+with [activity across a clock change](https://storybook.rezics.dev/account/?path=/story/pages-account-security-activity--clock-change).
 On the first, prefer the premise and a recognizable author. On the second, a missing offset can
 make distinct visits look identical.
 

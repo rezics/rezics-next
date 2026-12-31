@@ -118,12 +118,12 @@ Keep the portrait, name and visible handle together in one profile link when a v
 Let long names wrap. Show the handle when it is the only label or distinguishes namesakes.
 Keep delegated authorship and a compact elapsed age with every post, including nested replies on the same day.
 A reader arriving midway can inspect the age for its precise UTC timestamp. Keep historical revision and
-moderation dates in their original context. Compare the [long name](https://storybook.rezics.com/?path=/story/patterns-community-byline-interface--long-name)
+moderation dates in their original context. Compare the [long name](https://storybook.rezics.dev/?path=/story/patterns-community-byline-interface--long-name)
 with the byline in a nested phone reply. Use
 `AccountAvatar` with the same admitted ID and label as other account surfaces. Missing and deleted authors
 keep the appropriate owner label and a neutral icon. A suppressed author has no portrait or profile link.
 
-The [profile card](https://storybook.rezics.com/?path=/story/community-profiles-profile-card--complete)
+The [profile card](https://storybook.rezics.dev/?path=/story/community-profiles-profile-card--complete)
 opens on deliberate hover or keyboard focus. In a conversation the first tap on a name with a
 Follow action opens the card. Its name and a second tap on the byline both go to the profile.
 Other profile links open directly.

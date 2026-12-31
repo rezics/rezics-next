@@ -369,7 +369,7 @@ govern direct, prepared and single-chapter changes.
 
 ### Walk through a new Book
 
-In [Author with no books](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--empty-author),
+In [Author with no books](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--empty-author),
 create a Book, save a chapter and add it to the outline. Open **Edit outline**, edit that chapter
 and insert a choice. Choose **Go to a chapter** and create a destination for the first option.
 Leave **Keep reading** on the second. Apply the choice, play both paths, save the chapter and use
@@ -382,7 +382,7 @@ In [NewChapter and Translation](../stories/content/studio/narrata-author.stories
 option a condition remembers after duplicating a choice and after translating it.
 The [draft stories](../stories/content/studio/narrata-trial.stories.tsx) also cover two routes through
 a shared chapter, a
-[delayed opening](https://storybook.rezics.com/?path=/story/connected-studio-narrata-trial--delayed-opening)
+[delayed opening](https://storybook.rezics.dev/?path=/story/connected-studio-narrata-trial--delayed-opening)
 at the third placement, an interrupted read, a blocked return, an unlinked appendix, a loop and a
 bilingual release with an omitted destination and a changed rule.
 

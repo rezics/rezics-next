@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 const script = readFileSync(new URL('../.storybook/story-link-redirect.js', import.meta.url), 'utf8');
 
 function resolveLink(path: string) {
-  const location = new URL(path, 'https://storybook.rezics.com');
+  const location = new URL(path, 'https://storybook.rezics.dev');
   const history = {
     state: { key: 'existing' },
     replaceState(state: unknown, _title: string, url: URL) {
@@ -15,7 +15,11 @@ function resolveLink(path: string) {
   };
   const document = {
     currentScript: {
-      dataset: { library: encodeURIComponent('./library/'), account: encodeURIComponent('./account/') },
+      dataset: {
+        handbook: 'https://handbook.rezics.dev',
+        library: encodeURIComponent('./library/'),
+        account: encodeURIComponent('./account/'),
+      },
     },
   };
   Object.assign(location, {
@@ -28,7 +32,7 @@ function resolveLink(path: string) {
 }
 
 test('published journey bookmarks open the corresponding Handbook page without forwarding preview settings', () => {
-  const home = 'https://handbook.rezics.com/journeys/';
+  const home = 'https://handbook.rezics.dev/journeys/';
   expect(resolveLink('/?path=/docs/journeys--docs&globals=theme:dark').href).toBe(home);
   for (const topic of ['ratings', 'writing', 'catalogue', 'library', 'discovery', 'lists']) {
     expect(resolveLink(`/?path=/docs/journeys-${topic}--docs`).href).toBe(home + topic + '/');

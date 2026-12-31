@@ -39,7 +39,7 @@ series or private handoff context retain their own navigation.
 
 ### Games and visual novels
 
-Under **Screen and games**, choose **Video game** or [**Visual novel**](https://storybook.rezics.com/?path=/story/pages-catalogue-game-and-visual-novel-work-editor--visual-novel).
+Under **Screen and games**, choose **Video game** or [**Visual novel**](https://storybook.rezics.dev/?path=/story/pages-catalogue-game-and-visual-novel-work-editor--visual-novel).
 Both open the game editor. Enter the name and use **Find an existing subject** to check for the same
 game across genres. If it already exists, open that game and propose any missing genre there.
 
@@ -122,7 +122,7 @@ Their own frame choices can vary independently. Pinning a crop in a Post changes
 ### Create a video work
 
 Choose **Screen and games → Video** or open `/{locale}/catalogue/new?type=rezics%3AVideoWork`.
-The [video form](https://storybook.rezics.com/?path=/story/pages-catalogue-create-subject--video-work)
+The [video form](https://storybook.rezics.dev/?path=/story/pages-catalogue-create-subject--video-work)
 asks what the entry represents. A streaming service can carry all of these.
 
 | Entry | Choose |
@@ -136,7 +136,7 @@ The [screen links](screen.md#create-and-correct-a-screen-work) open a new tab wi
 preselected, keeping the video draft here. For a video, enter the title and language and check for matches.
 Review the choice with the other facts. The regular default needs no extra statement. Choosing a standalone
 work records one **Video form** statement. Switching back keeps any citations supplied for that field.
-To reclassify an existing video, use [Edit facts → Video form](https://storybook.rezics.com/?path=/story/pages-catalogue-propose-correction--correct-video-form)
+To reclassify an existing video, use [Edit facts → Video form](https://storybook.rezics.dev/?path=/story/pages-catalogue-propose-correction--correct-video-form)
 on the same Subject and cite a source.
 Its identity, watch links and discussion stay together.
 

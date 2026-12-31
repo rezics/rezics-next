@@ -41,15 +41,15 @@ Canonical entries for published Book examples
 - Open a saved rating in `book-works-ratings-and-reviews--member-readback` or inspect the limits in `--permission-limited`.
 - The Books Zone index is `zones-books--index`. The public catalogue opens under **Book → Catalogue**.
   [Book catalogue owner](../src/books/catalogue/README.md)
-- Open [Book Results](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
+- Open [Book Results](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list)
   to compare one-line, two-line and truncated summaries. Switch the [visitor](../../../docs/development/storybook/preview.md#visitor)
-  to inspect shelf actions. Compare the same layout on [Home](https://storybook.rezics.com/?path=/story/pages-discovery-home--portrait-recommendation).
-  The same Search group has [a late description match](https://storybook.rezics.com/?path=/story/discover-search-book-results--synopsis-match),
-  [two required tags](https://storybook.rezics.com/?path=/story/discover-search-book-results--coastal-archives)
-  and [same-year translations](https://storybook.rezics.com/?path=/story/discover-search-book-results--same-year-translations).
-- Scroll through [240 Book results](https://storybook.rezics.com/?path=/story/discover-search-book-results--large-book-list),
+  to inspect shelf actions. Compare the same layout on [Home](https://storybook.rezics.dev/?path=/story/pages-discovery-home--portrait-recommendation).
+  The same Search group has [a late description match](https://storybook.rezics.dev/?path=/story/discover-search-book-results--synopsis-match),
+  [two required tags](https://storybook.rezics.dev/?path=/story/discover-search-book-results--coastal-archives)
+  and [same-year translations](https://storybook.rezics.dev/?path=/story/discover-search-book-results--same-year-translations).
+- Scroll through [240 Book results](https://storybook.rezics.dev/?path=/story/discover-search-book-results--large-book-list),
   open a later title and go Back. For a directly addressable list, try both editable gaps on
-  [page 338](https://storybook.rezics.com/ui/?path=/story/navigation-pagination--cjk-labels).
+  [page 338](https://storybook.rezics.dev/ui/?path=/story/navigation-pagination--cjk-labels).
   Follow the [list navigation rules](../../../docs/design/lists.md#moving-through-a-list).
 - Start a signed-in shelf visit at `pages-library-entries--mixed-shelf`. Use `--member-large` for a longer
   table and `--member-filtered` to inspect the applied filters.

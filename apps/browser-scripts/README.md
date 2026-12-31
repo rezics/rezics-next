@@ -71,7 +71,7 @@ to saved values and pending requests before the diff. Compare current site selec
 selection again at the action. A site absent from the new release and a site left unchecked both mean
 lost access for this installation. The manager has no inventory of stored values.
 
-Try [two scripts named Reading time](https://storybook.rezics.com/browser/?path=/story/scripts-manager--same-name).
+Try [two scripts named Reading time](https://storybook.rezics.dev/browser/?path=/story/scripts-manager--same-name).
 In **Installed**, search for `journals.example` to find the saved sites for the disabled
 archive.example 1.9.0. In **Catalogue**, search for `reviews.example` to see what 1.10.0 requests.
 Searching for `1.9.0 reviews.example` gives no match. Review 1.10.0 with only books.example
