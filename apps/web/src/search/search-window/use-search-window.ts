@@ -49,6 +49,7 @@ export function useSearchResultResume(locale: string) {
 type Transition = { request: string; from: string | null | undefined; to: string | null; action: string };
 type Visit = {
   request: string;
+  entry: string | undefined;
   history: SearchWindowHistory;
   cursor: string | null;
   preparing?: CursorHistory | undefined;
@@ -116,14 +117,17 @@ export function useSearchWindow<Page = SearchPageData>({
   const navigationRef = useRef<HTMLElement>(null);
   const regionRef = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
-  const stored = () => (typeof window === 'undefined' ? undefined : window.history.state?.[SEARCH_WINDOW_STATE]);
-  const persisted = () => {
-    const envelope = stored();
-    return envelope?.request === request && envelope.entry === entry
-      ? restoreSearchWindows(envelope.history, firstHref)
-      : emptySearchWindows(firstHref);
+  const stored = () => {
+    const envelope = historyEnabled && typeof window !== 'undefined' && window.history.state?.[SEARCH_WINDOW_STATE];
+    return envelope?.request === request && envelope.entry === entry ? envelope : undefined;
   };
-  const changedOwner = visit.current?.request !== request;
+  const persisted = () => {
+    const history = restoreSearchWindows(stored()?.history, firstHref);
+    // A clipped trail can no longer describe a return to an earlier address. Let the fresh read seed it.
+    return searchWindowPosition(history, requestedCursor).current ? history : emptySearchWindows(firstHref);
+  };
+  const activated = pending.current?.request === request && pending.current.to === cursor;
+  const changedOwner = visit.current?.request !== request || (visit.current.entry !== entry && !activated);
   if (!visit.current || changedOwner) {
     if (visit.current) {
       focus.current.retire();
@@ -140,23 +144,22 @@ export function useSearchWindow<Page = SearchPageData>({
       : null;
     visit.current = {
       request,
+      entry,
       cursor,
-      history: visit.current ? emptySearchWindows(firstHref) : persisted(),
-      checkpoint:
-        stored()?.request === request && typeof stored()?.checkpoint === 'string' ? stored().checkpoint : undefined,
+      // Facets keep this component mounted. Back must recover the exact entry just as a remount would.
+      history: persisted(),
+      checkpoint: typeof stored()?.checkpoint === 'string' ? stored().checkpoint : undefined,
       ...(destination?.cursor !== undefined && destination.cursor === cursor ? { attemptedFrom: null } : {}),
     };
-  } else if (visit.current.cursor !== cursor) {
+  } else if (visit.current.cursor !== cursor || visit.current.entry !== entry) {
     const transition = pending.current;
     // Browser traversal uses the entry being entered. An activated transition carries the same admitted list.
     visit.current = {
       ...visit.current,
+      entry,
       cursor,
       attemptedFrom: transition?.request === request && transition.to === cursor ? transition.from : undefined,
-      history:
-        readWindow || (transition?.request === request && transition.to === cursor)
-          ? visit.current.history
-          : persisted(),
+      history: readWindow || activated ? visit.current.history : persisted(),
     };
     if (transition && transition.to !== cursor) {
       pending.current = undefined;
@@ -211,7 +214,7 @@ export function useSearchWindow<Page = SearchPageData>({
       focus.current?.settle(request, cursor, navigationRef.current, regionRef.current);
     } else if (!transition) setBusy(false);
     if (ready) persist();
-  }, [request, cursor, ready, settled, enabled, authoritative, checkpoint, current.history]);
+  }, [request, entry, cursor, ready, settled, enabled, authoritative, checkpoint, current.history]);
 
   function persist() {
     if (!historyEnabled || typeof window === 'undefined') return;

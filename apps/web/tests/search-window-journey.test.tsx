@@ -566,13 +566,30 @@ test('Back to a refreshed filtered Book page restores the row, its viewport posi
   await finish();
   expect(appended()).not.toBeNull();
   expect(document.activeElement).toBe(host);
+
+  // A facet change keeps the region mounted. Only Back to its exact entry can recover the prior trail.
+  address.delete('f.schema:keywords');
+  await act(async () => {
+    await router.navigate({ href: searchPageHref('en', address) });
+  });
+  expect(reads[4]!.params.cursor).toBeUndefined();
+  await finish();
+  expect(link('previous')).toBeNull();
+  expect(appended()).toBeNull();
+  await act(async () => {
+    router.history.back();
+    await window.happyDOM.whenAsyncComplete();
+  });
+  expect(reads[5]!.params).toMatchObject({ ...search, cursor: 'native-next' });
+  await finish();
+  expect(appended()).not.toBeNull();
   expect(link('previous').href).not.toContain('cursor=');
   await click('previous');
-  expect(reads[4]!.params).toMatchObject(search);
-  expect(reads[4]!.params.cursor).toBeUndefined();
+  expect(reads[6]!.params).toMatchObject(search);
+  expect(reads[6]!.params.cursor).toBeUndefined();
   await finish(200, '2026-11-07T00:00:02Z');
   expect(host.querySelectorAll('[data-search-batch]')).toHaveLength(2);
-  expect(reads).toHaveLength(5);
+  expect(reads).toHaveLength(7);
 });
 
 test('a Series membership reuses its browser entry so one Back restores the filtered Search title', async () => {
