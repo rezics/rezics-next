@@ -1469,7 +1469,7 @@ function accountLibraryRoutes(
       '/v1/libraryEntryStates',
       {
         body: bookEntryStatesRequest,
-        response: { 200: bookEntryStatesResponse, ...shelfFailures() },
+        response: { 200: bookEntryStatesResponse(), ...shelfFailures() },
         detail: {
           ...detail('library_entry.states', 'library_entry:read'),
           'x-authority-resource-types': ['schema:Book', 'bf:Instance'],
