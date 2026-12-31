@@ -1,8 +1,8 @@
 -- The account fence makes every role index a shrinking prefix. Native coverage
 -- is needed before concluding that a role on another owner's package is absent.
-SELECT placement.ready, NOT p.delivery_found AND EXISTS (
+SELECT placement.ready, NOT p.delivery_found AND (EXISTS (
   SELECT 1 FROM content.file_object WHERE owner_id=:account::uuid
-) AS has_objects
+) OR EXISTS (SELECT 1 FROM content.interactive_object WHERE owner_id=:account::uuid)) AS has_objects
 FROM content.account_erasure_progress p
 JOIN content.erasure_fence f USING (route,account_id)
 JOIN access.erasure e USING (route,account_id)

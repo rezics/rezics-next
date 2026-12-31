@@ -41,6 +41,7 @@ export type { readPublicAccountReportSource } from './public-identity.ts';
 import { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 export type { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 import { accountStandingCheck } from './account-standing.ts';
+import { PLATFORM_PRODUCT_GATES } from './action-declarations.ts';
 import { GLOBAL_CONTEXT, readExplicitExposureGrant, requireExposurePartition } from './gates/catalogue.ts';
 import { partitionOf } from '../route/route.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -146,6 +147,8 @@ import { ensureStandingParentGrant, installStandingParentGrant } from './standin
 export type { ensureStandingParentGrant, installStandingParentGrant } from './standing-parent.ts';
 import { readViewerActions } from './viewer-actions.ts';
 export type { readViewerActions } from './viewer-actions.ts';
+import { viewerActionReadTime } from './read-bindings.ts';
+export type { viewerActionReadTime } from './read-bindings.ts';
 export type { PublicIdentity, PublicIdentityObservation } from './account-data.ts';
 export type { DurableOperationAnchor, InitiatorRestorer } from './durable-initiator.ts';
 export type { ResourceCreationEntry, ResourceCreationPort } from './index.ts';
@@ -157,6 +160,32 @@ export async function classificationWatchAdmission(accountId: string, pool: Pool
     await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
     return readExplicitExposureGrant(client, 'realm_discussion_classification', accountId, at.toISOString());
   });
+}
+
+/** Pin the recipient's individual grant in the same snapshot as the Post ancestry. */
+export async function interactivePostNoticeAdmission(
+  client: Parameters<typeof readExplicitExposureGrant>[0],
+  accountId: string,
+  at: Date,
+) {
+  await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
+  return readExplicitExposureGrant(client, 'interactive_post_read', accountId, at.toISOString());
+}
+
+/** Recipients have no request credential. Respect current Global denials as well as that direct key. */
+export async function interactivePostNoticeStanding(
+  access: Parameters<typeof accountStandingCheck>[0],
+  pool: Pool,
+  accountId: string,
+  deadline: number,
+) {
+  const decisions = await accountStandingCheck(access, {
+    accountId,
+    action: PLATFORM_PRODUCT_GATES.interactive_post_read,
+    target: GLOBAL_CONTEXT,
+    context: { pool, deadline },
+  });
+  return decisions[GLOBAL_CONTEXT.id] === true;
 }
 
 /** Close a bounded disclosure window without copying private identity fields into Content. */
@@ -187,6 +216,9 @@ export function createNativeContentAccess(): ContentAccessPort {
     accessCommandAttempt,
     accountStandingCheck,
     classificationWatchAdmission,
+    interactivePostNoticeAdmission,
+    interactivePostNoticeStanding,
+    viewerActionReadTime,
     acknowledgeErasure,
     admitAnonymousGroups,
     admitGroup,

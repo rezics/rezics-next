@@ -10,6 +10,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../t
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 import { readContentAnchors } from './partition-anchors.ts';
 import type { ReadContext } from './model.ts';
+import { canReadInteractivePilot } from './interactive-audience.ts';
 import { type ContentReadDependencies, readThreadPositionTargets } from './reads.ts';
 import { replySource, visibleReplies, type ReplyEvidence, type ReplyResume } from './discussion-activity.ts';
 
@@ -139,12 +140,18 @@ async function readUpperBounds(
 
 async function openings(deps: ContentReadDependencies, context: ReadContext, ids: readonly string[]) {
   if (!ids.length) return new Map<string, { placeId: string; publishedAt: string; source: string }>();
-  return withBoardReadSnapshot(deps.pool, context.deadline, async (client) => {
+  const observed = await withBoardReadSnapshot(deps.pool, context.deadline, async (client) => {
     const keys = ids.map((id) => ({ route: routeOf(id)!, id }));
     const homes = await readContentAnchors(client, [...new Set(keys.map(({ route }) => partitionOf(route)))]);
     const rows = await nativeSourceQuery(client, activityOpenings, { keys: jsonParameter(keys) });
-    return new Map(
-      rows.map((row) => [
+    return { rows, homes };
+  });
+  const { rows, homes } = observed;
+  const admitted = !rows.some((row) => row.interactive_pilot) || (await canReadInteractivePilot(deps, context));
+  return new Map(
+    rows
+      .filter((row) => admitted || !row.interactive_pilot)
+      .map((row) => [
         row.thread_id,
         {
           placeId: row.publication_place_id,
@@ -152,8 +159,7 @@ async function openings(deps: ContentReadDependencies, context: ReadContext, ids
           source: replySource(homes.get(partitionOf(routeOf(row.thread_id)!))!),
         },
       ]),
-    );
-  });
+  );
 }
 
 /** Emit only winners above every unseen upper bound. Spill identities live only
@@ -185,7 +191,9 @@ export async function orderedDiscussions(
   const roots = await openings(deps, context, [...new Set([...ids, ...scan.pending.map(({ id }) => id)])]);
   const proof = (pending: Winner[]) => witness(pending.map(({ id }) => roots.get(id)?.source));
   if (scan.pending.length && scan.proof !== proof(scan.pending)) throw new ProblemError('invalid_cursor');
-  const observations = await visibleReplies(deps, context, ids, scan.resume, roots);
+  const admitted = ids.filter((id) => roots.has(id));
+  if (scan.resume && !roots.has(scan.resume.threadId)) throw new ProblemError('invalid_cursor');
+  const observations = await visibleReplies(deps, context, admitted, scan.resume, roots);
   const queue = new Map(scan.pending.map((row) => [row.id, row]));
   let index = 0;
   let after = scan.after;

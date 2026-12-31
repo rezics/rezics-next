@@ -50,6 +50,22 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Open the author’s shared link to The Last Ferry, read A ticket for two and return to the same opening without a linked Subject. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Guest |
 | Reopen the same link after withdrawal. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Withdrawn |
 
+## Interactive posts in Studio
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Find a pending version among submissions with matching names and times. | reviewer | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Queue |
+| Cross a sparse results page and return to the selected submission. | reviewer | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#MoreSubmissions (interaction) |
+| Read the text, inspect source and compare the exact destination. | reviewer | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Review |
+| Recover a lost approval or reread a concurrent decision. | reviewer | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#LostApproval (interaction), apps/web/src/stories/content/studio/studio-interactive.stories.tsx#ChangedSelection (interaction) |
+| Suspend and restore execution for the same publication. | reviewer | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#ExecutionControls (interaction) |
+| Recognize a submission that needs another reviewer. | author | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#AwaitingReview |
+| Inspect source without a launch grant. | reviewer | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#WithoutPreview |
+| Find the version to continue editing or withdraw. | author | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Mine, apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Approved, apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Withdraw (interaction) |
+| Start a new revision from an earlier publication and open Edit on the current post. | author | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#EarlierPublication, apps/web/src/stories/content/studio/studio-interactive.stories.tsx#PrepareEarlierVersion (interaction) |
+| Follow feedback after rejection. | author | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Rejected |
+| Reopen a restricted submission or a closed queue. | signed in | apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Inaccessible, apps/web/src/stories/content/studio/studio-interactive.stories.tsx#Closed |
+
 ## Video Studio
 
 | Decision | Viewer | Story |

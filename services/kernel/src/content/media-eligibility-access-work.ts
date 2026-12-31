@@ -15,6 +15,8 @@ const parentProjection = {
   visibility: 'taken_down',
   security_revision: '9223372036854775807',
   availability: 'available',
+  publication_place_id: uuid,
+  interactive_pilot: false,
 };
 const sum = (left: AccessWork, right: AccessWork): AccessWork =>
   Object.fromEntries(ACCESS_WORK_AXES.map((axis) => [axis, left[axis] + right[axis]])) as AccessWork;

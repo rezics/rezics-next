@@ -9,6 +9,7 @@ SELECT d.decision_id, d.target_kind, d.target_id, d.action,
             WHEN d.target_kind = 'manuscript' THEN m.author_account_id END AS author_account_id,
        CASE WHEN d.target_kind = 'thread' THEN t.thread_id
             WHEN d.target_kind = 'post' THEN p.thread_id END AS thread_id,
+       COALESCE(t.interactive_pilot, parent.interactive_pilot, false) AS interactive_pilot,
        CASE WHEN d.target_kind = 'board' THEN true
             WHEN d.target_kind = 'manuscript' THEN m.availability='available' AND opening.availability='available'
             WHEN d.target_kind = 'thread' THEN t.availability = 'available'

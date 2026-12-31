@@ -118,6 +118,14 @@ export function prepareDiscussionControls(page: ReadingPage, viewerId?: string, 
   }));
 }
 
+let interactiveOpening = false;
+export function prepareInteractiveOpening() {
+  interactiveOpening = true;
+  return () => {
+    interactiveOpening = false;
+  };
+}
+
 const discussions = ['thread', 'thread-owned', 'board-realm-thread'];
 export const routes: FakeRoute[] = [
   {
@@ -128,6 +136,11 @@ export const routes: FakeRoute[] = [
         return;
       return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
     },
+  },
+  {
+    method: 'GET',
+    path: '/v1/threads/' + owned.thread.id + '/posts/' + owned.thread.firstPost.id + '/location',
+    story: () => (interactiveOpening ? { status: 200, cursor: null } : undefined),
   },
   ...recordedPosts.posts
     .filter((post) => post.availability === 'available')
@@ -186,6 +199,7 @@ export const routes: FakeRoute[] = [
         const prepared: ReadingPage = own
           ? JSON.parse(JSON.stringify(page).replaceAll(storyViewerId, owned.thread.authorId))
           : structuredClone(page);
+        if (own && interactiveOpening) prepared.thread.interactivePilot = true;
         prepareDiscussionControls(prepared, member);
         const latest = items.at(-1);
         prepared.conversationActivity = {

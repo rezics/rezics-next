@@ -1,5 +1,6 @@
 import type { CommunityPresentation } from './community-presentation-model.ts';
 export type { CommunityPresentation } from './community-presentation-model.ts';
+import type { InteractivePresentation } from '@rezics/operations/interactive-post';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { Actor } from '../request/access.ts';
 import type { Partition } from '../partition/partition.ts';
@@ -118,16 +119,21 @@ export type ErasedPlaceholder = Readonly<{
 }>;
 export type ItemView = Readonly<
   ItemMetadata & { revisionId: RevisionId } & (
-      | { body: DocumentSnapshot; availability: 'available' }
+      | { body: DocumentSnapshot; availability: 'available'; presentation?: InteractivePresentation }
       | { body: null; availability: 'erased' }
     )
 >;
 export type PostEntry = ItemView | ErasedPlaceholder;
 export type RevisionView = Readonly<
-  RevisionMetadata & ({ body: DocumentSnapshot; availability: 'available' } | { body: null; availability: 'erased' })
+  RevisionMetadata &
+    (
+      | { body: DocumentSnapshot; availability: 'available'; presentation?: InteractivePresentation }
+      | { body: null; availability: 'erased' }
+    )
 >;
 
 export type ThreadView = Readonly<{
+  interactivePilot?: true;
   id: ThreadId;
   route: Route;
   authorId: ContentId;
@@ -171,6 +177,7 @@ export type BoardRecord = Omit<BoardView, 'community'>;
 export type PublishingAs = Readonly<{ accountId: ContentId; grantId: ContentId }>;
 
 export type ThreadInput = Readonly<{
+  presentation?: import('@rezics/operations/interactive-post').InteractiveAttachment;
   precondition?: import('./schemas.ts').OpeningReview;
   fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
@@ -191,6 +198,7 @@ export type ThreadInput = Readonly<{
   poll?: import('./community-poll-store.ts').CommunityPollInput;
 }>;
 export type PostInput = Readonly<{
+  presentation?: import('@rezics/operations/interactive-post').InteractiveAttachment;
   precondition?: import('./schemas.ts').ReplyReview;
   fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
@@ -205,6 +213,7 @@ export type PostInput = Readonly<{
   mediaIds?: readonly MediaId[];
 }>;
 export type RevisionInput = Readonly<{
+  presentation?: import('@rezics/operations/interactive-post').InteractiveAttachment | null;
   fic?: import('@rezics/operations/fic-post').FicAttachment;
   classification?: import('./discussion-classification.ts').ClassificationSelection;
   /** When supplied, body is the translation. The locked head supplies the original. */

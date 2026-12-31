@@ -295,6 +295,7 @@ test('only admitted product routes and their existing shared handlers receive si
     ['/media', 'POST'],
     ['/media/example', 'PUT'],
     ['/media/video/api/resolve', 'POST'],
+    ['/media/interactive/launch', 'POST'],
     ['/_serverFn/session', 'GET'],
     ['/_serverFn/action', 'POST'],
     ['/api/search/suggestions?q=two', 'GET'],

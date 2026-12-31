@@ -16,14 +16,14 @@ function validAuthnEpoch(value: unknown): value is number {
 }
 
 // Questions share the discussion kind. Only the authenticated Thread identifies them and supplies the full title.
-async function openingTitle(
+async function openingContext(
   client: KernelClient,
   accountId: string,
   threadId: string,
   postId: string,
   revision: string,
   signal: AbortSignal,
-): Promise<string | undefined> {
+): Promise<{ discussionTitle: string; interactivePilot?: true } | undefined> {
   try {
     const result = await client.threads({ id: threadId }).get({
       fetch: { cache: 'no-store', redirect: 'manual', signal },
@@ -49,7 +49,7 @@ async function openingTitle(
       typeof thread.title === 'string' &&
       thread.title.length <= threadTitleCodeUnitLimit
     )
-      return thread.title;
+      return { discussionTitle: thread.title, ...(thread.interactivePilot ? { interactivePilot: true as const } : {}) };
   } catch {
     // The separately admitted private Post can still be edited without a title.
   }
@@ -108,20 +108,22 @@ export function nativeOwnDraftRequests(client: KernelClient): OwnDraftReader {
         )?.[1];
         if (!revision || !checkDocument(post.body)) return 'unavailable';
         if (post.revisionId !== revision) return 'stale';
-        const discussionTitle =
+        const opening =
           request.openingRevisionId === revision && post.parentId === null
-            ? await openingTitle(client, request.accountId, post.threadId, post.id, revision, signal)
+            ? await openingContext(client, request.accountId, post.threadId, post.id, revision, signal)
             : undefined;
         if (signal.aborted) return 'unavailable';
         return {
           revision,
-          ...(discussionTitle === undefined ? {} : { discussionTitle }),
+          ...opening,
           post: {
             id: post.id,
             threadId: post.threadId,
             parentId: post.parentId,
             body: post.body,
             mediaIds: post.mediaIds,
+            ...(post.licence ? { licence: post.licence } : {}),
+            ...(post.presentation ? { presentation: post.presentation } : {}),
           },
         };
       } catch {

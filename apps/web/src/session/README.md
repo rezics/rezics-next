@@ -51,6 +51,11 @@ selection check the product's path both when starting and when consuming the cal
 preserves the language and local destination. A destination outside the product falls back to its localized
 root. A callback on another origin cannot consume the login.
 
+When the [interactive renderer](../../interactive-renderer/README.md) is enabled, installing a new
+Website session retires launch authority on the previous session for that site. This covers a switch
+back to the same account as well. Token refresh cannot revive a retired ticket. Other sites retain
+their own sessions.
+
 Signing out ends the current site's session, clears its pending login selector, attempts revocation at Account
 and returns to the registered site root. Cookies on other hosts stay there. Account determines which native
 sessions and grants remain valid. Studio, Dialogue and Library offer sign-in, account creation and a way

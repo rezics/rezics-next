@@ -1,3 +1,5 @@
+import { siteAction, type InteractiveOrigins } from '../interactive/transport/site.ts';
+
 /** Vite's build-time marker is replaced with the request nonce in development only. */
 export const viteNonceMarker = '__REZICS_VITE_NONCE__';
 
@@ -23,6 +25,7 @@ export function securityHeaders(
   issuer: string,
   development = false,
   documentType: 'standalone' | 'app' = 'standalone',
+  origins?: InteractiveOrigins,
 ): Headers {
   const url = new URL(request.url);
   const websocket = new URL(url.origin);
@@ -39,7 +42,9 @@ export function securityHeaders(
   const stripeScripts = paymentMethods ? ' https://js.stripe.com https://*.js.stripe.com' : '';
   const stripeFrames = paymentMethods ? `${stripeScripts} https://hooks.stripe.com` : '';
   const stripeConnect = paymentMethods ? ' https://api.stripe.com' : '';
-  const frameSource = `frame-src https://challenges.cloudflare.com${gallery}${stripeFrames}`;
+  const action = documentType === 'app' && origins ? siteAction(url.origin, origins) : undefined;
+  const interactive = action ? ' ' + action : '';
+  const frameSource = `frame-src https://challenges.cloudflare.com${gallery}${stripeFrames}${interactive}`;
   const previewImages =
     development && /^\/(?:[a-z]{2}(?:-[A-Za-z]+)?\/)?zones\/preview\//u.test(url.pathname)
       ? ' https://storybook-media.rezics.com'
@@ -54,7 +59,7 @@ export function securityHeaders(
     "worker-src 'self'",
     `connect-src 'self'${development ? ` ${websocket.origin}` : ''}${stripeConnect}`,
     frameSource,
-    `form-action 'self'${authOrigin}`,
+    `form-action 'self'${authOrigin}${interactive}`,
     "base-uri 'none'",
     "object-src 'none'",
     "frame-ancestors 'none'",

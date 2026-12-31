@@ -1,5 +1,6 @@
 import type { ViewerActionResource, ViewerActionResources } from '../access/viewer-actions.ts';
 import { prepareReadDecisions } from './access-port.ts';
+import { prepareThreadReadDecisions, type ThreadReadDecisions } from './interactive-audience.ts';
 import type { AccessClient, ReadDecisions } from '../request/access.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
@@ -22,7 +23,8 @@ export const CONTENT_VIEWER_POST_PAGES = CONTENT_VIEWER_POST_LIMIT / CONTENT_VIE
 // different released types, requiring at most 100 homogeneous formula pages.
 export const CONTENT_VIEWER_SUBJECT_PAGES = CONTENT_VIEWER_REFERENCE_LIMIT;
 export const CONTENT_VIEWER_FORMULA_PAGES = CONTENT_VIEWER_POST_PAGES + 4 + CONTENT_VIEWER_SUBJECT_PAGES;
-export const CONTENT_VIEWER_STATEMENT_LIMIT = 6 + 3 + 2 * CONTENT_VIEWER_FORMULA_PAGES;
+// One optional pilot gate formula, Global partition and direct grants for actor and principal.
+export const CONTENT_VIEWER_STATEMENT_LIMIT = 6 + 3 + 2 * CONTENT_VIEWER_FORMULA_PAGES + 5;
 
 type Kind = 'thread' | 'post' | 'edition';
 type Source = {
@@ -30,6 +32,7 @@ type Source = {
   publication_place_id: string;
   thread_id: string;
   thread_visibility: string;
+  interactive_pilot: boolean;
   creator_id: string | null;
   subject_id: string | null;
   state: string | null;
@@ -81,7 +84,7 @@ type Preparation = Parameters<NonNullable<ViewerActionResource['prepare']>>[0];
 type Discussion = {
   threadId: string;
   posts: readonly { id: string; sourceRevisionId?: string }[];
-  preparation?: { input: Preparation; decisions: ReadDecisions };
+  preparation?: { input: Preparation; decisions: ThreadReadDecisions };
   result?: {
     client: AccessClient;
     time: AuthoritativeTime;
@@ -119,7 +122,7 @@ function resource(kind: Kind, discussion?: Discussion): ViewerActionResource {
         previous.input.actor === actor &&
         previous.input.deadline === deadline
           ? previous.decisions
-          : await prepareReadDecisions(access, {
+          : await prepareThreadReadDecisions(access, {
               actor,
               actions: new Set(['thread:read', 'post:read', 'realm:read', 'subject:read']),
               context: { pool, deadline },
@@ -150,7 +153,7 @@ function resource(kind: Kind, discussion?: Discussion): ViewerActionResource {
             current && kind === 'thread'
               ? await discussionActionWindow(client, current.threadId, current.posts)
               : undefined;
-          const rows: Source[] =
+          const candidates: Source[] =
             window ??
             (
               await client.query<Source>(
@@ -164,6 +167,12 @@ function resource(kind: Kind, discussion?: Discussion): ViewerActionResource {
                 }),
               )
             ).rows;
+          const rows =
+            candidates.some((row) => row.interactive_pilot) &&
+            (kind === 'edition' || !(await decisions.allowsPilot(client, actor)))
+              ? candidates.filter((row) => !row.interactive_pilot)
+              : candidates;
+          if (window && !rows.length) return {};
           const containerKeys = (window ? [window[0]!] : rows).map(({ id, publication_place_id: place }) => ({
             id,
             place_route: routeOf(place)!,

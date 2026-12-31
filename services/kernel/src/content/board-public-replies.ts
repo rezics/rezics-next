@@ -26,6 +26,7 @@ function eligible(thread: ThreadView, board: BoardRecord) {
   return (
     board.visibility === 'published' &&
     board.availability === 'available' &&
+    !thread.interactivePilot &&
     thread.boardId === board.id &&
     thread.placeId === (board.realmId ?? GLOBAL_CONTEXT) &&
     thread.kind === 'discussion' &&

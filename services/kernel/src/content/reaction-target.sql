@@ -23,11 +23,11 @@ WITH RECURSIVE input AS NOT MATERIALIZED (
 )
 SELECT 'thread'::text AS kind, t.thread_id AS id, NULL::uuid AS parent_id,
        t.thread_id, t.board_id, t.author_account_id AS author_id,
-       t.visibility, t.availability, 0 AS depth
+       t.visibility, t.availability, 0 AS depth, t.interactive_pilot
 FROM root t
 UNION ALL
 SELECT 'post', p.post_id, p.reply_to_post_id, p.thread_id, NULL::uuid, p.author_account_id,
-       p.visibility, CASE WHEN p.availability='erased' THEN 'erased' ELSE r.availability END, p.depth
+       p.visibility, CASE WHEN p.availability='erased' THEN 'erased' ELSE r.availability END, p.depth, false
 FROM ancestors p CROSS JOIN input i
 JOIN content.revision r ON r.route=i.route AND r.revision_id=p.head_revision_id
   AND r.thread_id=p.thread_id AND r.post_id=p.post_id

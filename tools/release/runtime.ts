@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WEBSITE_ORIGIN_LIMIT, websiteOriginFields } from '../../packages/auth-contract/src/website-origins.ts';
+import { exactHttpsOrigin } from '../../apps/web/src/product-entry-config.ts';
 import { siteZoneBindings, type SiteZoneEnvironment } from '../../apps/web/src/zones/site-entry.ts';
 import { migrationTargets, targets, type Candidate, type Environment, type Target } from './catalogue.ts';
 import {
@@ -298,6 +299,20 @@ export function prepareWorker(p: Profile, c: Candidate, archive: string, dir: st
     const contract = join(dir, '.cloudflare/site-zones.json');
     const support = existsSync(contract) ? read(contract) : undefined;
     bindSiteZones(support?.version, config.env, values);
+    const slot = config.env.INTERACTIVE_RENDERER_ORIGIN;
+    if (slot !== undefined && (slot?.type !== 'text' || slot.value !== ''))
+      throw Error('Expected an empty interactive renderer slot');
+    if (Object.hasOwn(values, 'INTERACTIVE_RENDERER_ORIGIN')) {
+      if (!slot) throw Error('This Main Web archive does not support interactive rendering');
+      const origin = values.INTERACTIVE_RENDERER_ORIGIN;
+      if (!exactHttpsOrigin(origin)) throw Error('Expected an exact HTTPS INTERACTIVE_RENDERER_ORIGIN');
+      // Web and the isolated Worker also check the registrable domain against every site at runtime.
+      const host = new URL(origin).hostname;
+      if (host === p.domain || host.endsWith('.' + p.domain) || p.domain.endsWith('.' + host))
+        throw Error('Expected a separate interactive renderer domain');
+      slot.value = origin;
+      delete values.INTERACTIVE_RENDERER_ORIGIN;
+    }
     const compatible = support?.productHosts === 1;
     hosting = bindProductHosts(config, values, compatible, p.productOrigins ?? [], catalogue.SITE_ORIGINS, hosting);
     if (compatible) bindingId = randomUUID();

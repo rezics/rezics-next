@@ -1,7 +1,18 @@
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { createContentReadingCardBatch, type SelectedReadingCardReference } from '../../src/content/reading-page.ts';
 import { locateThreadPost } from '../../src/content/post-location.ts';
-import { listThreadPosts } from '../../src/content/reads.ts';
+import {
+  discloseThreads,
+  listThreadPosts,
+  postReadableByAccount,
+  readInboxPostContexts,
+  readPost,
+  readThreadPositionTargets,
+} from '../../src/content/reads.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { changeRealmFixture } from '../community/support/realm-state.ts';
+import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
+import { recordDiscussionPost, seedDiscussionPlace } from './support/discussion-place-seed.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -271,3 +282,81 @@ test('a raw invisible candidate inserted during hydration cannot certify a diffe
     await f.setTime(Date.now());
   }
 }, 240_000);
+
+test('making a Realm public keeps pilot replies, positions and inbox contexts inside the direct audience', async () => {
+  const route = 0x3147;
+  const author = f.author.accountId;
+  const place = await seedDiscussionPlace(f.admin, 0x41a8, author, 'protected');
+  const presentation = { kind: 'web', version: 1, packageVersionId: newId(route), byteCount: 100 } as const;
+  const at = Date.now();
+  const opening = await recordDiscussionPost(f.system.database.pool, place, {
+    route,
+    author,
+    text: 'Pilot opening',
+    at: new Date(at).toISOString(),
+    presentation,
+  });
+  const reply = await recordDiscussionPost(f.system.database.pool, place, {
+    route,
+    author,
+    text: 'A plain reply in the pilot',
+    at: new Date(at + 1).toISOString(),
+    replyTo: opening,
+  });
+  await changeRealmFixture(f.admin, place.realmId, 'public');
+  const { bearer } = await f.system.auth.issue({
+    accountId: f.other.accountId,
+    clientId: f.system.auth.ordinaryClient.id,
+    scopes: f.system.auth.ordinaryScopes,
+  });
+  const until = deadline();
+  const actor = await f.system.access.authenticate(bearer, { pool: f.system.database.pool, deadline: until });
+  if (actor.kind !== 'account') throw new Error('Expected an authenticated reader');
+  const context = { actor, deadline: until };
+  const targets = [{ threadId: opening.id, postId: reply.post }];
+  const inbox = () => readInboxPostContexts(f.dependencies, targets, context);
+  const positions = () => readThreadPositionTargets(f.dependencies, targets, context);
+  const deliver = () => postReadableByAccount(f.dependencies, actor.accountId, opening.id, reply.post, context);
+  const batch = () => discloseThreads(f.dependencies, [opening.id], context);
+  const grant = 'gate:interactive_post_read';
+  const remove = async (action: string) => {
+    await f.admin.query(
+      "DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_kind='identity' AND subject_id=$2 AND action=$3",
+      [GLOBAL_CONTEXT, actor.accountId, action],
+    );
+  };
+  await seedGovernanceAuthority(f.admin, 0, GLOBAL_CONTEXT, actor.accountId, ['gate:any']);
+  try {
+    expect((await f.page(opening.id)).response.status).toBe(404);
+    expect((await f.page(opening.id, bearer)).response.status).toBe(404);
+    expect((await readPost(f.dependencies, opening.id, reply.post, context, reply.revision)).value).toBeNull();
+    expect((await batch())[0]?.value).toBeNull();
+    expect((await inbox()).size).toBe(0);
+    expect(await positions()).toEqual([]);
+    expect(await deliver()).toBeFalse();
+
+    await seedGovernanceAuthority(f.admin, 0, GLOBAL_CONTEXT, actor.accountId, [grant]);
+    const page = await f.page(opening.id, bearer);
+    expect(page.response.status, page.text).toBe(200);
+    expect(page.value.thread).toMatchObject({ interactivePilot: true, firstPost: { presentation } });
+    expect(page.value.replies.items[0].id).toBe(reply.post);
+    expect(page.value.replies.items[0].presentation).toBeUndefined();
+    expect((await batch())[0]?.value?.firstPost).toMatchObject({ presentation });
+    expect((await inbox()).size).toBe(1);
+    expect((await positions())[0]?.item.position).toEqual({ state: 'saved', postId: reply.post });
+    expect(await deliver()).toBeTrue();
+
+    const revoked = await readPost(
+      { ...f.dependencies, disclosureBarrier: () => remove(grant) },
+      opening.id,
+      reply.post,
+      context,
+    );
+    expect(revoked.value).toBeNull();
+    expect((await inbox()).size).toBe(0);
+    expect(await deliver()).toBeFalse();
+  } finally {
+    await remove(grant);
+    await remove('gate:any');
+  }
+});

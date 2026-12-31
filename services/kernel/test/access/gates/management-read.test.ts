@@ -322,7 +322,14 @@ describe('Exact current direct Global exposure management authority reads bounde
     const openActor = await identity(openOnly, [action, 'exposure:open']);
     const management = await nativeRead(openActor, { limit: 100 });
     expect(management.actions).toEqual({ open: true, close: false });
-    for (const group of ['realm_discussion_classification', 'realm_book_labels']) {
+    for (const group of [
+      'realm_discussion_classification',
+      'realm_book_labels',
+      'interactive_post_read',
+      'interactive_post_run',
+      'interactive_post_author',
+      'interactive_post_review',
+    ]) {
       expect(management.exposureGroups).toContainEqual({ group, grantOnly: true, open: false, at: expect.any(String) });
     }
     expect(management.exposureGroups).toContainEqual({

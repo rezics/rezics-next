@@ -1,4 +1,5 @@
 import type { OpeningClassification } from '../publication-scope';
+import type { InteractiveAttachment, InteractivePresentation } from '@rezics/operations/interactive-post';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, ThreadCreated, WriteFailure } from '../actions';
@@ -19,8 +20,14 @@ export type OwnDraftPageData = Readonly<Omit<OwnDraftNativePage, 'drafts'> & { d
 export type OwnDraftSelection = Readonly<{
   /** Full title from a matching, non-question Thread read. List titles alone are bounded previews. */
   discussionTitle?: string;
+  interactivePilot?: true;
   post: Readonly<
-    Pick<CurrentPost, 'id' | 'threadId' | 'parentId'> & { body: DocumentSnapshot; mediaIds: readonly string[] }
+    Pick<CurrentPost, 'id' | 'threadId' | 'parentId'> & {
+      body: DocumentSnapshot;
+      mediaIds: readonly string[];
+      presentation?: InteractivePresentation;
+      licence?: string;
+    }
   >;
   revision: string;
 }>;
@@ -28,6 +35,8 @@ export type OwnDraftSelection = Readonly<{
 export type OwnDraftWriteAction = 'save' | 'publish';
 export type OwnDraftWriteInput = Readonly<{
   action: OwnDraftWriteAction;
+  presentation?: InteractiveAttachment | null;
+  licence?: string;
   classification?: OpeningClassification;
   title?: string;
   postId: string;
@@ -273,6 +282,7 @@ export async function readSelectedOwnDraft(
   if (JSON.stringify(result.post.mediaIds) !== JSON.stringify(entry.mediaIds)) return 'stale';
   return {
     revision: result.revision,
+    ...(checkTitle && result.interactivePilot ? { interactivePilot: true as const } : {}),
     ...(checkTitle && result.post.parentId === null && result.discussionTitle === entry.title
       ? { discussionTitle: result.discussionTitle }
       : {}),
@@ -282,6 +292,8 @@ export async function readSelectedOwnDraft(
       parentId: result.post.parentId,
       body: result.post.body,
       mediaIds: [...result.post.mediaIds],
+      ...(result.post.licence === undefined ? {} : { licence: result.post.licence }),
+      ...(result.post.presentation ? { presentation: result.post.presentation } : {}),
     },
   };
 }

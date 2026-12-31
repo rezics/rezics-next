@@ -88,6 +88,8 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
   },
   write(input, csrfToken, signal) {
     const data = {
+      ...(input.presentation === undefined ? {} : { presentation: input.presentation }),
+      ...(input.licence ? { licence: input.licence } : {}),
       ...(input.action === 'publish' && input.classification ? { classification: input.classification } : {}),
       postId: input.postId,
       body: input.body,
@@ -95,13 +97,12 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
       idempotencyKey: input.idempotencyKey,
       mediaIds: [...input.mediaIds],
     };
-    if (input.title !== undefined) {
+    if (input.title !== undefined || input.presentation !== undefined) {
       return revisePost({
         data: {
           ...data,
-          title: input.title,
+          ...(input.title === undefined ? {} : { title: input.title, readCurrentOpeningTitle: 'discussion' as const }),
           visibility: input.action === 'publish' ? 'published' : 'draft',
-          readCurrentOpeningTitle: 'discussion',
         },
         headers: { 'X-CSRF-Token': csrfToken },
         signal,

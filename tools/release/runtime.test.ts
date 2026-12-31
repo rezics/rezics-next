@@ -45,6 +45,14 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
     const legacy = join(root, 'old.tar');
     const current = join(root, 'current.tar');
     execFileSync('tar', ['-cf', legacy, '.cloudflare/output/v1'], { cwd: root });
+    writeFileSync(
+      join(root, path),
+      JSON.stringify({
+        name: 'rezics-web',
+        env: { ...env, INTERACTIVE_RENDERER_ORIGIN: { type: 'text', value: '' } },
+        triggers: [schedule],
+      }),
+    );
     writeFileSync(join(root, '.cloudflare/site-zones.json'), '{"version":1}');
     execFileSync('tar', ['-cf', current, '.cloudflare/output/v1', '.cloudflare/site-zones.json'], { cwd: root });
 
@@ -60,6 +68,17 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
       expect(read(secrets)).toEqual({ ...inputs, WEBSITE_SCOPES: 'registered' });
       return read(join(dir, path));
     }
+
+    const renderer = { INTERACTIVE_RENDERER_ORIGIN: 'https://preview.example.test' };
+    expect(prepare(renderer).env.INTERACTIVE_RENDERER_ORIGIN.value).toBe(renderer.INTERACTIVE_RENDERER_ORIGIN);
+    expect(prepare({}).env.INTERACTIVE_RENDERER_ORIGIN.value).toBe('');
+    expect(() => prepare(renderer, legacy)).toThrow('does not support interactive rendering');
+    expect(() => prepare({ INTERACTIVE_RENDERER_ORIGIN: 'https://media.rezics.com' })).toThrow(
+      'separate interactive renderer domain',
+    );
+    expect(() => prepare({ INTERACTIVE_RENDERER_ORIGIN: 'https://preview.example.test/launch' })).toThrow(
+      'exact HTTPS',
+    );
 
     const selected = {
       BOOKS_ZONE_ID: zone(1),

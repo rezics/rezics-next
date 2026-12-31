@@ -23,7 +23,7 @@ FROM input
 CROSS JOIN LATERAL (
   SELECT t.route, t.thread_id, t.board_id, t.security_revision, t.visibility, t.availability, t.first_post_id
   FROM content.thread t
-  WHERE t.route = input.route AND t.thread_id = input.thread_id
+  WHERE t.route = input.route AND t.thread_id = input.thread_id AND NOT t.interactive_pilot
   LIMIT 1
 ) AS thread
 LEFT JOIN LATERAL (

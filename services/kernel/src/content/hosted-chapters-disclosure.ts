@@ -34,7 +34,7 @@ export async function prepareHostedPostOpening(
   const initial = await readPostMetadata(deps, threadId, catalogueId, context, undefined, (current) => {
     observation.current = current;
   });
-  if (!initial.value || !observation.current) throw new ContentNotFoundError();
+  if (!initial.value || initial.value.interactivePilot || !observation.current) throw new ContentNotFoundError();
   return { value: initial.value, anchor: initial.anchor, current: observation.current };
 }
 
@@ -59,7 +59,8 @@ export async function prepareHostedTargetMetadata(
         observation.current = current;
       },
     );
-    if (!initial.value || !matches(initial.value, target) || !observation.current) return null;
+    if (!initial.value || initial.value.interactivePilot || !matches(initial.value, target) || !observation.current)
+      return null;
     const original = { authorId: initial.value.authorId, licence: initial.value.licence };
     const retained = observation.current;
     return {

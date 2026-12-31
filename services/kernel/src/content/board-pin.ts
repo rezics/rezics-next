@@ -129,7 +129,9 @@ export async function setBoardThreadPin(
         'thread',
         input.threadId,
       );
-      if (!thread || thread.board_id !== input.boardId || !thread.first_post_id) throw new ContentNotFoundError();
+      // The board-wide pin slots, positions and capacity share one audience.
+      if (!thread || thread.interactive_pilot || thread.board_id !== input.boardId || !thread.first_post_id)
+        throw new ContentNotFoundError();
       const post = await readContentRow(
         dependencies.pool,
         context.deadline,

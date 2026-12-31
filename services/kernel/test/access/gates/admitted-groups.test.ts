@@ -332,7 +332,12 @@ test('private Realm controls require the exact operation, its full scope set and
   await grant(account, `gate:${discussion}`);
   const oneGrant = await markers(
     ['realm:read', readDiscussion, readBooks],
-    ['realm.discussion_subjects', 'realm.discussion_classifications', 'realm.discussion_links', 'realm.discussion_search'],
+    [
+      'realm.discussion_subjects',
+      'realm.discussion_classifications',
+      'realm.discussion_links',
+      'realm.discussion_search',
+    ],
   );
   expect(oneGrant).toContain(discussion);
   expect(oneGrant).not.toContain(books);
@@ -348,6 +353,80 @@ test('private Realm controls require the exact operation, its full scope set and
     ['realm:read', 'realm:manage'],
     ['realm.discussion_fields_set', 'realm.discussion_links_set', 'realm.decide_book_label'],
   );
+});
+
+test('Interactive Post discovery needs the direct audience key and each independent grant for both identities', async () => {
+  const wildcard = newId(0x1234);
+  await fixture.account(wildcard);
+  const scopes = ['exposure:read', 'post:read', 'post:revise', 'moderation:takedown'];
+  await grant(wildcard, 'gate:any');
+  expect(await read(await bearer(wildcard, undefined, scopes))).not.toContain('interactive_post_read');
+
+  const token = await bearer(fixture.actorId, delegatedRequest, scopes);
+  const restricted = await bearer(fixture.actorId, delegatedRequest, ['exposure:read', 'post:read']);
+  const owner = await bearer(fixture.actorId, undefined, [...scopes, 'account:read']);
+  const text = ['interactive_post.list', 'interactive_post.inspect', 'interactive_post.source'];
+  const execution = [...text, 'interactive_post.admission'];
+  // Cancellation and withdrawal remain hidden without the additional account:read scope.
+  const author = ['begin', 'append', 'seal', 'status', 'uploads', 'submit'].map((name) => `interactive_post.${name}`);
+  const gates = ['read', 'run', 'author', 'review'];
+  const action = (name: string) => `gate:interactive_post_${name}`;
+  const remove = async (accountId: string, name: string) => {
+    await pool.query(
+      'DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action=$3',
+      [GLOBAL_CONTEXT.id, accountId, action(name)],
+    );
+  };
+  try {
+    for (const name of gates) await grant(fixture.actorId, action(name));
+    await read(owner, [
+      ...ownerKnowledgeReadOperations,
+      ...execution,
+      ...author,
+      'interactive_post.cancel',
+      'interactive_post.withdraw',
+      'interactive_post.cover',
+      'interactive_post.decide',
+    ]);
+    expect(await read(token)).not.toContain('interactive_post_read');
+    await grant(fixture.principalId, action('read'));
+    expect(await read(token, text)).not.toContain('interactive_post_run');
+    await grant(fixture.principalId, action('run'));
+    expect(await read(token, execution)).toContain('interactive_post_run');
+    await grant(fixture.principalId, action('author'));
+    await grant(fixture.principalId, action('review'));
+    await read(restricted, execution);
+    await read(token, [...execution, ...author, 'interactive_post.cover', 'interactive_post.decide']);
+    await remove(fixture.actorId, 'run');
+    await read(token, [...text, ...author, 'interactive_post.cover', 'interactive_post.decide']);
+    await remove(fixture.principalId, 'read');
+    expect(await read(token)).not.toContain('interactive_post_read');
+  } finally {
+    await pool.query(
+      'DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_id=ANY($2::uuid[]) AND action=ANY($3::text[])',
+      [GLOBAL_CONTEXT.id, [fixture.actorId, fixture.principalId], gates.map(action)],
+    );
+  }
+});
+
+test('A current Global denial blocks pilot notifications even while the direct grant remains', async () => {
+  const { interactivePostNoticeAdmission, interactivePostNoticeStanding } =
+    await import('../../../src/access/content-adapter.ts');
+  const accountId = newId(0x1234);
+  await fixture.account(accountId);
+  const token = await bearer(accountId, undefined, ['exposure:read', 'post:read']);
+  const standing = () => interactivePostNoticeStanding(access, pool, accountId, Date.now() + 15_000);
+  await grant(accountId, 'gate:interactive_post_read');
+  await read(token, ['interactive_post.list', 'interactive_post.inspect', 'interactive_post.source']);
+  expect(await standing()).toBe(true);
+  await pool.query(
+    `INSERT INTO access.resource_denial (route, resource_id, subject_id, action, reason, valid, transaction_id)
+     VALUES (0, $1, $2, 'gate:interactive_post_read', 'resource', '(,)', $3)`,
+    [GLOBAL_CONTEXT.id, accountId, fixture.transactionId],
+  );
+  expect(await interactivePostNoticeAdmission(pool, accountId, now)).toBe(true);
+  expect(await standing()).toBe(false);
+  expect(await read(token)).not.toContain('interactive_post_read');
 });
 
 test('An open Library advertises only the exact control operations covered by each credential', async () => {

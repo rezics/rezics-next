@@ -264,6 +264,9 @@ in both main-api.env and main-worker.env for the same environment-specific MEDIA
 Keep the API read credential separate from the job worker's storage access. Never put either in main-web.json.
 Refresh Account's operation catalogue and obtain fresh consent for the intended video scopes.
 Each video action and its Global exposure grant remain separate decisions.
+For the closed interactive Post pilot, follow the [isolated renderer deployment](../../apps/web/interactive-renderer/README.md).
+Leave `INTERACTIVE_RENDERER_ORIGIN` out of `main-web.json` until the dedicated cross-site Worker is ready.
+Remove it before rolling back to an archive without the renderer binding.
 The standalone Account build omits optional links to an unlaunched Website.
 
 A migrated store with no books can pass the API health check. For

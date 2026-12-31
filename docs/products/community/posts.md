@@ -47,6 +47,33 @@ it. If the group changes a rule, review the updated form before trying again. If
 response to an earlier attempt, look for the original discussion before starting another copy.
 A later rejection doesn't tell you whether the first attempt reached the forum.
 
+## Read or publish an interactive Post
+
+In an invited discussion, you can read, search and quote the written version without running code.
+**Run interactive version** opens the interactive part of the current Post. You can expand it, restart
+it or choose **Close** to return to the same passage. If it fails, the text stays available.
+Only run work you trust. Leave passwords, personal details and payment information out of the frame.
+
+An author with pilot access can start a discussion, add an interactive reply in a pilot thread or
+edit a Post there. A new interactive discussion and all its replies stay limited to invited readers,
+even when the author removes the interactive version or the Realm becomes public.
+
+1. Write a text version that stands on its own. Include any descriptions or transcripts readers might
+   search for. Text that appears only inside the interactive version is outside discussion search.
+2. Choose **Interactive version**. Enter HTML, CSS and JavaScript or import an offline site. A folder
+   or ZIP needs `index.html` at its root. Use local images, sounds and fonts. The authoring tool
+   [checks the files](../../../packages/interactive-web/README.md) and shows the final size.
+   To choose a cover, add an image with alternative text to the Post.
+3. Choose **Check and package** and upload the result. If interrupted, select the same source and
+   resume. Save a private draft to keep a version with the Post. Preview requires separate run access.
+4. Check the text and preview together. Confirm they describe the same work and choose **Submit for
+   review**. In **Studio**, open **My submissions** to check a decision or withdraw before publication.
+   Approval leaves the final publication to you. Return to the editor and publish the approved pair.
+
+When editing, choose **Keep**, **Replace** or **Use text only**. Keeping a package saves another
+upload. Changes to a published pair need a new review. An earlier publication in Studio can prepare
+a new revision. Loading it replaces unsaved input, so save any other work first.
+
 ## Delete or restore your posts
 
 Deleting your opening post, review or reply moves it to your private Trash. You can move your own

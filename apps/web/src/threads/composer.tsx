@@ -55,6 +55,9 @@ import { ComposerAttachmentRow, ReviewAttachment } from './thread-upload-episode
 import { ExistingReviewNotice } from './write-prompts';
 import { replyQuoteBlocks, type ReplyQuoteReceiver } from './reply-quote-blocks';
 import { usePublishingChoice } from './publishing-choice';
+import type { InteractiveAttachment } from '@rezics/operations/interactive-post';
+import { useInteractiveAuthor } from '../interactive/author/author';
+import type { AuthorEdit } from '../interactive/author/model';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 import type { OpeningClassification, PublicationScope, SubjectPublicationScope } from './publication-scope';
@@ -140,7 +143,7 @@ function WritingRequestRecovery({
   onComplete,
   onKeepEditing,
 }: {
-  command: ReplyCommand<unknown>;
+  command: ReplyCommand<unknown, InteractiveAttachment | null>;
   request: Pick<
     WritingRequest<unknown, unknown>,
     'action' | 'target' | 'destination' | 'revisionId' | 'publisher' | 'recheckClassification'
@@ -753,6 +756,13 @@ type PostComposerProps<T, Context> = {
   boardId?: string;
   openingScope?: PublicationScope & { subjectId?: string };
   openingImages?: boolean;
+  interactive?:
+    | {
+        subjectIds?: readonly string[];
+        restoreSubjects?: (ids: string[]) => void;
+        onActiveChange?: (active: boolean) => void;
+      }
+    | undefined;
   publishingSupported?: boolean;
   publishingRestricted?: boolean;
   opening?: {
@@ -824,6 +834,7 @@ function PostComposerContent<T, Context = undefined>({
   boardId,
   openingScope,
   openingImages = true,
+  interactive: interactiveScope,
   publishingSupported = false,
   publishingRestricted = false,
   opening,
@@ -910,6 +921,7 @@ function PostComposerContent<T, Context = undefined>({
   const submittingRef = useRef(false);
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
+  const [interactiveActive, setInteractiveActive] = useState(false);
   const publishing = usePublishingChoice({
     session,
     placeId: openingScope?.placeId ?? boardId,
@@ -917,19 +929,72 @@ function PostComposerContent<T, Context = undefined>({
     parentId: replyTargetId,
     current: lifetime.current,
     supported: publishingSupported,
-    restricted: publishingRestricted || pendingUploads > 0 || imageSources(body).length > 0,
+    restricted: interactiveActive || publishingRestricted || pendingUploads > 0 || imageSources(body).length > 0,
     locked: submitting || replyIntent.current.unresolved || !!acknowledged,
     invalidate: () => {
       invalidateWriting();
       setFailure((previous) => (previous?.reason === 'rate-limited' || previous?.media ? previous : null));
     },
   });
+  function replaceOpeningKey(key: string) {
+    replyIntent.current.reset(key);
+    setIdempotencyKey(key);
+  }
+  const interactive = useInteractiveAuthor({
+    target:
+      interactiveScope && !publishing.author.publishingAs
+        ? openingScope
+          ? { kind: 'opening', placeId: openingScope.placeId, idempotencyKey }
+          : containerId
+            ? { kind: 'reply', threadId: containerId, parentId: replyTargetId ?? null }
+            : undefined
+        : undefined,
+    title: titleRequired ? title : undefined,
+    draftable: !!opening,
+    body,
+    mediaIds: mediaIdsFromSources(imageSources(body)),
+    subjectId: openingScope?.subjectId,
+    subjectIds: interactiveScope?.subjectIds,
+    locked:
+      submitting ||
+      replyIntent.current.unresolved ||
+      !!acknowledged ||
+      suspendedReply ||
+      (!!containerId && !accountPreferencesActive),
+    pending: pendingUploads > 0 || snapshotPhase !== 'ready' || !editorReady,
+    current: lifetime.current,
+    signal: lifetime.controller.signal,
+    invalidate: invalidateWriting,
+    onActiveChange: setInteractiveActive,
+    replaceOpeningKey,
+    restore: (submission) => {
+      if (pendingRef.current || submittingRef.current || snapshotPhaseRef.current !== 'ready') return false;
+      if (submission.target.kind === 'opening') {
+        replaceOpeningKey(submission.target.idempotencyKey);
+        interactiveScope?.restoreSubjects?.(submission.subjectIds ?? []);
+        setTitle(submission.title ?? '');
+      }
+      for (const id of submission.mediaIds ?? []) ownedMediaIds.current.add(id);
+      updateBody(submission.body);
+      setUploadNotice(null);
+      setFailure(null);
+      return true;
+    },
+  });
+  const interactiveChange = interactiveScope?.onActiveChange;
+  useLayoutEffect(() => {
+    interactiveChange?.(interactive.active);
+  }, [interactiveChange, interactive.active]);
+  const attachment = interactive.presentation
+    ? { presentation: interactive.presentation, ...(interactive.licence ? { licence: interactive.licence } : {}) }
+    : {};
   const commandContext = JSON.stringify([containerId, boardId, session?.subject, session?.csrfToken]);
   const uncertainChanged = !replyIntent.current.canPrepare(
     {
       title,
       body,
       mediaIds: mediaIdsFromSources(imageSources(body)),
+      ...attachment,
       ...publishing.author,
       ...(submissionContext === undefined ? {} : { submissionContext }),
     },
@@ -956,6 +1021,7 @@ function PostComposerContent<T, Context = undefined>({
   );
   const ready =
     editorReady &&
+    (opening?.accountDraft ? interactive.canSave : interactive.canPublish) &&
     !publishing.blocked &&
     canStart &&
     canSubmit &&
@@ -970,6 +1036,8 @@ function PostComposerContent<T, Context = undefined>({
     bodyRef.current,
     submissionContext,
     opening?.hasPollDraft,
+    interactive.presentation,
+    interactive.dirty,
     snapshotPhase,
     replyTargetId ?? null,
     pendingRef.current,
@@ -979,7 +1047,8 @@ function PostComposerContent<T, Context = undefined>({
   const departureHeld = lifetime.current() || replyIntent.current.unresolved || submittingRef.current;
   const departure = useAuthoringDeparture(
     departureHeld &&
-      (title !== '' ||
+      (interactive.dirty ||
+        title !== '' ||
         (opening && (opening.hasPollDraft || snapshotPhase !== 'ready')) ||
         JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
         opening?.classificationChanged ||
@@ -1044,7 +1113,7 @@ function PostComposerContent<T, Context = undefined>({
       snapshot: () => ({ body: bodyRef.current, phase: snapshotPhaseRef.current, raw: rawEditorWork.current }),
       replace: (next) => {
         if (!lifetime.current() || submittingRef.current || pendingRef.current > 0) return;
-        if (!replyIntent.current.unresolved && !acknowledged) {
+        if (!replyIntent.current.unresolved && !acknowledged && !interactive.active) {
           const nextKey = crypto.randomUUID();
           replyIntent.current.reset(nextKey);
           setIdempotencyKey(nextKey);
@@ -1084,7 +1153,7 @@ function PostComposerContent<T, Context = undefined>({
   }
 
   const localWriting = useLocalWritingDraft({
-    actor: localDraft && session?.state === 'signed-in' ? (session.subject ?? null) : null,
+    actor: localDraft && !interactive.active && session?.state === 'signed-in' ? (session.subject ?? null) : null,
     scope: opening ? opening.recovery : writingScope({ containerId, boardId, replyTargetId, submissionContext }),
     current: () => lifetime.current(),
     signal: lifetime.controller.signal,
@@ -1421,6 +1490,7 @@ function PostComposerContent<T, Context = undefined>({
       if (!replyIntent.current.unresolved || !delivery || !replyIntent.current.original()) return;
     } else {
       if (
+        (interactive.active && (bodyRef.current !== body || latestWorking.current.title !== title)) ||
         opening?.accountDraft !== latestWorking.current.accountDraft ||
         replyIntent.current.unresolved ||
         pendingRef.current > 0 ||
@@ -1438,11 +1508,14 @@ function PostComposerContent<T, Context = undefined>({
         title,
         body: bodyRef.current,
         mediaIds: mediaIdsFromSources(sources),
+        ...attachment,
         ...publishing.author,
         ...(submissionContext === undefined ? {} : { submissionContext }),
       };
       if (!replyIntent.current.canPrepare(draft, replyTargetId ?? null, commandContext)) return;
       if (localWriting.draft && !localWriting.draft.beginSubmission()) return;
+      // After a definite refusal the same prospective opening still owns its staged package and images.
+      if (openingScope && interactive.presentation) replyIntent.current.reset(idempotencyKey);
       const command = replyIntent.current.prepare(draft, replyTargetId ?? null, commandContext);
       delivery = {
         send: () => onSubmit(command),
@@ -1513,6 +1586,7 @@ function PostComposerContent<T, Context = undefined>({
           title: latestWorking.current.title,
           body: bodyRef.current,
           mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)),
+          ...attachment,
           ...publishing.author,
           ...(latestWorking.current.submissionContext === undefined
             ? {}
@@ -1537,6 +1611,7 @@ function PostComposerContent<T, Context = undefined>({
         setEditorReady(false);
         setReplyMode('quick');
         publishing.clear();
+        interactive.reset();
         setEditorGeneration((generation) => generation + 1);
         ownedMediaIds.current.clear();
         editorPendingRef.current = 0;
@@ -1640,7 +1715,7 @@ function PostComposerContent<T, Context = undefined>({
       hasLiveWriting={Boolean(title) || hasDocumentContent(body)}
       onRestore={(payload) => {
         if (!lifetime.current() || submittingRef.current || pendingRef.current > 0) return;
-        if (!replyIntent.current.unresolved && !acknowledged) {
+        if (!replyIntent.current.unresolved && !acknowledged && !interactive.active) {
           const nextKey = crypto.randomUUID();
           replyIntent.current.reset(nextKey);
           setIdempotencyKey(nextKey);
@@ -1656,7 +1731,7 @@ function PostComposerContent<T, Context = undefined>({
   ) : null;
   const retryPosting = failure?.reason === 'rate-limited' && lastAccountDraft.current === !!opening?.accountDraft;
   const showWait = retryPosting && !!(openingScope?.placeId || boardId);
-  const hasReplyDraft = bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
+  const hasReplyDraft = interactive.dirty || bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
   const deliveryContext = replyDelivery && (
     <div className="flex min-w-0 items-start gap-2 px-1 pt-1 text-sm max-md:items-center [overflow-wrap:anywhere]">
       <div
@@ -1691,6 +1766,27 @@ function PostComposerContent<T, Context = undefined>({
           : m.thread_write_retry()
         : (opening?.delivery ?? submitLabel ?? m.thread_write_send())}
     </Button>
+  );
+  const replyActions = opening ? null : (
+    <>
+      {inspection && showInspection ? <WritingInspectionToolbar inspection={inspection} compact={isReply} /> : null}
+      {onCollapse ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className={cn(authoringActionClassName, 'max-md:px-2')}
+          disabled={submitting}
+          onClick={() => {
+            if (!hasReplyDraft) publishing.clear();
+            onCollapse(hasReplyDraft);
+          }}
+        >
+          {hasReplyDraft || replyTargetId ? m.thread_reply_minimize() : m.action_cancel()}
+        </Button>
+      ) : null}
+      {send}
+      {mediaUpload.review}
+    </>
   );
   return (
     <div
@@ -1782,34 +1878,16 @@ function PostComposerContent<T, Context = undefined>({
             labels={labels}
             lookupMention={lookupPostMention}
             className={`thread-post-editor ${editorSize}${!editorReady ? ' thread-editor-pending' : ''}`}
-            actions={
-              opening ? null : (
-                <>
-                  {inspection && showInspection ? (
-                    <WritingInspectionToolbar inspection={inspection} compact={isReply} />
-                  ) : null}
-                  {onCollapse ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={cn(authoringActionClassName, 'max-md:px-2')}
-                      disabled={submitting}
-                      onClick={() => {
-                        if (!hasReplyDraft) publishing.clear();
-                        onCollapse(hasReplyDraft);
-                      }}
-                    >
-                      {hasReplyDraft || replyTargetId ? m.thread_reply_minimize() : m.action_cancel()}
-                    </Button>
-                  ) : null}
-                  {send}
-                  {mediaUpload.review}
-                </>
-              )
-            }
+            actions={interactive.active ? null : replyActions}
             {...(upload ? { upload, renderUpload: mediaUpload.renderUpload, onUploadState: handleUploadState } : {})}
           />
         </div>
+        {interactive.control}
+        {!opening && interactive.active && (
+          <ActionBar label={bodyLabel} className="w-full justify-end">
+            {replyActions}
+          </ActionBar>
+        )}
       </div>
       {opening && !opening.review ? (
         <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
@@ -2048,6 +2126,7 @@ type InlinePostEditorProps = {
   reviewOpening?: boolean;
   onSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
+  interactiveEdit?: AuthorEdit | undefined;
   allowPublish?: boolean;
   ownDraftContext?: Readonly<{
     publication?: {
@@ -2073,6 +2152,8 @@ type InlinePostEditorProps = {
     revisionId: string;
     idempotencyKey: string;
     mediaIds: string[];
+    presentation?: InteractiveAttachment | null;
+    licence?: string;
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onPublish?: (input: {
     body: DocumentSnapshot;
@@ -2080,6 +2161,8 @@ type InlinePostEditorProps = {
     revisionId: string;
     idempotencyKey: string;
     mediaIds: string[];
+    presentation?: InteractiveAttachment | null;
+    licence?: string;
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onCancel: () => void;
   onRevisionReplacement?: (() => void) | undefined;
@@ -2103,6 +2186,7 @@ function InlinePostEditorContent({
   initialBody,
   initialTitle,
   initialMediaIds = [],
+  interactiveEdit,
   reviewScope,
   reviewOpening,
   openingLinks,
@@ -2163,10 +2247,49 @@ function InlinePostEditorContent({
   const foreignPendingRef = useRef(0);
   const ownedMediaIds = useRef(new Set(initialMediaIds));
   const reuploading = useRef(new Map<string, symbol>());
-  const editIntent = useRef(new ReplyIntent(idempotencyKey));
+  const editIntent = useRef(new ReplyIntent<undefined, InteractiveAttachment | null>(idempotencyKey));
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
   const selectionLocked = submitting || editIntent.current.unresolved || Boolean(acknowledged);
+  const interactivePostId = publishedPostId ?? ownDraftContext?.postId;
+  const interactive = useInteractiveAuthor({
+    target:
+      interactiveEdit && interactivePostId
+        ? { kind: 'edit', threadId: containerId, postId: interactivePostId, baseRevisionId: revisionId }
+        : undefined,
+    initial: interactiveEdit?.presentation,
+    draftable: !!ownDraftContext,
+    title: title ?? interactiveEdit?.title,
+    licence: interactiveEdit?.licence,
+    body,
+    mediaIds: mediaIdsFromSources(imageSources(body)),
+    subjectIds: interactiveEdit?.subjectIds,
+    locked: selectionLocked || openingLinks === 'retired',
+    pending: pendingUploads > 0 || snapshotPhase !== 'ready',
+    current: () => lifetime.current() && (!inspectionAdmission || inspectionAdmission.current()),
+    signal: lifetime.controller.signal,
+    invalidate: invalidateInspection,
+    restore: (submission) => {
+      if (pendingRef.current || submittingRef.current || snapshotPhaseRef.current !== 'ready') return false;
+      if (submission.title !== null && initialTitleRef.current !== undefined) {
+        titleRef.current = submission.title;
+        setTitle(submission.title);
+      }
+      interactiveEdit?.restoreSubjects?.(submission.subjectIds ?? []);
+      for (const id of submission.mediaIds ?? []) ownedMediaIds.current.add(id);
+      updateBody(submission.body);
+      setUploadNotice(null);
+      setFailure(null);
+      return true;
+    },
+  });
+  const attachment =
+    interactive.presentation === undefined
+      ? {}
+      : {
+          presentation: interactive.presentation,
+          ...(interactive.licence ? { licence: interactive.licence } : {}),
+        };
   const editing = useTransientActivity(
     publishedPostId && !ownDraftContext && !selectionLocked && lifetime.current()
       ? { kind: 'post.editing', threadId: containerId, postId: publishedPostId }
@@ -2188,13 +2311,14 @@ function InlinePostEditorContent({
         : []),
     ]);
   const uncertainChanged = !editIntent.current.canPrepare(
-    { title: title ?? '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
+    { title: title ?? '', body, mediaIds: mediaIdsFromSources(imageSources(body)), ...attachment },
     null,
     commandContext(commandAction),
   );
   // Saving a new Realm opening revision expires its approvals, even when the link edits were undone.
   function hasOpeningChange(nextTitle: string | undefined, nextBody: DocumentSnapshot) {
     return (
+      interactive.dirty ||
       openingLinks !== 'unchanged' ||
       nextTitle !== initialTitleRef.current ||
       (nextBody !== initialBodyRef.current && serializeDocument(nextBody) !== serializeDocument(initialBodyRef.current))
@@ -2203,6 +2327,7 @@ function InlinePostEditorContent({
   const ready =
     snapshotPhase === 'ready' &&
     openingLinks !== 'retired' &&
+    (interactive.canPublish || (!!ownDraftContext && interactive.canSave)) &&
     hasOpeningChange(title, body) &&
     (hasDocumentContent(body) || (openingLinks === 'changed' && !hasDocumentContent(initialBodyRef.current))) &&
     (title === undefined ||
@@ -2244,6 +2369,7 @@ function InlinePostEditorContent({
     const host = liveEditorHost();
     if (host && hostText(host) !== initialHostText()) liveHostDirtyRef.current = true;
     if (
+      interactive.dirty ||
       ownDraftContext?.publication?.changed ||
       selectionKey !== undefined ||
       titleRef.current !== initialTitleRef.current ||
@@ -2260,6 +2386,8 @@ function InlinePostEditorContent({
     title,
     bodyRef.current,
     selectionKey,
+    interactive.presentation,
+    interactive.dirty,
     ownDraftContext?.publication?.classification,
     revisionId,
     pendingRef.current,
@@ -2276,6 +2404,7 @@ function InlinePostEditorContent({
             title: titleRef.current ?? '',
             body: bodyRef.current,
             mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)),
+            ...attachment,
           },
           null,
           commandContext(commandAction),
@@ -2493,15 +2622,26 @@ function InlinePostEditorContent({
       if (editIntent.current.unresolved || snapshotPhaseRef.current !== 'ready' || pendingRef.current > 0 || !ready)
         return;
       if (!hasOpeningChange(titleRef.current, bodyRef.current)) return;
+      if (interactive.active && (titleRef.current !== title || bodyRef.current !== body)) return;
       const sources = imageSources(bodyRef.current);
       if (sources.length > replyImageLimit) {
         setUploadNotice(m.editor_image_limit());
         return;
       }
-      const draft = { title: titleRef.current ?? '', body: bodyRef.current, mediaIds: mediaIdsFromSources(sources) };
+      const draft = {
+        title: titleRef.current ?? '',
+        body: bodyRef.current,
+        mediaIds: mediaIdsFromSources(sources),
+        ...attachment,
+      };
       const submitter = (event?.nativeEvent as SubmitEvent | undefined)?.submitter;
       const action = submitter instanceof HTMLButtonElement && submitter.value === 'publish' ? 'publish' : 'save';
-      if (action === 'publish' && (!allowPublish || ownDraftContext?.publication?.ready === false)) return;
+      if (action === 'save' && ownDraftContext && !interactive.canSave) return;
+      if (
+        action === 'publish' &&
+        (!interactive.canPublish || !allowPublish || ownDraftContext?.publication?.ready === false)
+      )
+        return;
       const sender = action === 'publish' ? onPublish : onSubmit;
       if (!sender || !editIntent.current.canPrepare(draft, null, commandContext(action))) return;
       const command = editIntent.current.prepare(draft, null, commandContext(action));
@@ -2512,6 +2652,8 @@ function InlinePostEditorContent({
         revisionId,
         idempotencyKey: command.idempotencyKey,
         mediaIds: command.mediaIds,
+        ...(command.presentation === undefined ? {} : { presentation: command.presentation }),
+        ...(command.licence ? { licence: command.licence } : {}),
       };
       delivery = {
         send: () => sender(input),
@@ -2650,6 +2792,7 @@ function InlinePostEditorContent({
     setBody(current.body);
     ownedMediaIds.current = new Set(current.mediaIds);
     setRevisionId(current.revisionId);
+    interactive.reset(current.presentation);
     editIntent.current.reset(crypto.randomUUID());
     setFailure(null);
     setUploadNotice(null);
@@ -2671,6 +2814,61 @@ function InlinePostEditorContent({
       </p>
     );
 
+  const revisionActions = (
+    <ActionBar
+      label={bodyLabel}
+      className={
+        ownDraftContext
+          ? 'grid w-full grid-cols-2 items-stretch gap-2 wrap-anywhere sm:flex sm:justify-end'
+          : interactive.visible
+            ? 'w-full justify-end gap-2 wrap-anywhere'
+            : 'gap-2 wrap-anywhere'
+      }
+    >
+      {mediaUpload.review}
+      {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
+      <Button
+        type="submit"
+        name="own-draft-action"
+        value="save"
+        variant={ownDraftContext && allowPublish ? 'outline' : 'default'}
+        className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+        disabled={!ready || (!!ownDraftContext && !interactive.canSave) || submitting || pendingUploads > 0}
+      >
+        {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
+        {submitLabel ?? m.thread_edit_save()}
+      </Button>
+      {allowPublish ? (
+        <Button
+          type="submit"
+          name="own-draft-action"
+          value="publish"
+          className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+          disabled={
+            !ready ||
+            !interactive.canPublish ||
+            submitting ||
+            pendingUploads > 0 ||
+            ownDraftContext?.publication?.ready === false
+          }
+        >
+          {m.own_drafts_publish()}
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        variant={ownDraftContext ? 'ghost' : 'outline'}
+        className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+        disabled={submitting}
+        onClick={() => {
+          discardAction.current = onCancel;
+          departure.requestDiscard(onCancel);
+        }}
+      >
+        {m.thread_edit_cancel()}
+      </Button>
+    </ActionBar>
+  );
   return (
     <div
       ref={editorRoot}
@@ -2788,54 +2986,10 @@ function InlinePostEditorContent({
           upload={upload}
           renderUpload={mediaUpload.renderUpload}
           onUploadState={handleUploadState}
-          actions={
-            <ActionBar
-              label={bodyLabel}
-              className={
-                ownDraftContext
-                  ? 'grid w-full grid-cols-2 items-stretch gap-2 wrap-anywhere sm:flex sm:justify-end'
-                  : 'gap-2 wrap-anywhere'
-              }
-            >
-              {mediaUpload.review}
-              {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
-              <Button
-                type="submit"
-                name="own-draft-action"
-                value="save"
-                variant={ownDraftContext && allowPublish ? 'outline' : 'default'}
-                className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
-                disabled={!ready || submitting || pendingUploads > 0}
-              >
-                {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
-                {submitLabel ?? m.thread_edit_save()}
-              </Button>
-              {allowPublish ? (
-                <Button
-                  type="submit"
-                  name="own-draft-action"
-                  value="publish"
-                  className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
-                  disabled={!ready || submitting || pendingUploads > 0 || ownDraftContext?.publication?.ready === false}
-                >
-                  {m.own_drafts_publish()}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant={ownDraftContext ? 'ghost' : 'outline'}
-                className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
-                disabled={submitting}
-                onClick={() => {
-                  discardAction.current = onCancel;
-                  departure.requestDiscard(onCancel);
-                }}
-              >
-                {m.thread_edit_cancel()}
-              </Button>
-            </ActionBar>
-          }
+          actions={interactive.visible ? null : revisionActions}
         />
+        {interactive.control}
+        {interactive.visible && revisionActions}
         {failure ? (
           <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
             <p>{postEditFailureText(failure)}</p>
@@ -2850,6 +3004,9 @@ function InlinePostEditorContent({
           </div>
         ) : null}
         <EditConflictRecovery
+          interactiveDraft={
+            interactive.active && interactive.presentation === undefined ? {} : interactive.presentation
+          }
           current={failure?.reason === 'stale' && !editIntent.current.unresolved ? failure.currentPost : undefined}
           presentation={{
             body,

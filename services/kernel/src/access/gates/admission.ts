@@ -1,20 +1,26 @@
 import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import { mainAuthority } from '../../command/main-protocol.ts';
 import { checkMainRead } from '../../command/command.ts';
-import { PlatformClosedError } from '../contract/index.ts';
+import {
+  exposureGrantPrincipalId,
+  INTERACTIVE_POST_SCOPES,
+  isInteractivePostGate,
+  PlatformClosedError,
+} from '../contract/index.ts';
 import { applicationDataClient } from '../../application-data/access.ts';
-export { PlatformClosedError } from '../contract/index.ts';
+export { exposureGrantPrincipalId, PlatformClosedError } from '../contract/index.ts';
 import { readNativeAccessTime } from '../native-time.ts';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../../command/command.ts';
-import type { AccessWorkAccounting } from '../work.ts';
+import { accessCheckout, type AccessWorkAccounting } from '../work.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
+import { partitionOf } from '../../route/route.ts';
 import { decideExposure } from '@rezics/access';
 import { readNativeAccountStates } from '../account-authority.ts';
 import { accessClock } from '../access-clock.ts';
+import { withManagementReadSnapshot } from '../management-read-connection.ts';
 import { hasPublicCollectionReader } from '../anonymous-subject-read.ts';
 import { authorizePlatformGate } from '../read-bindings.ts';
-import { parseDelegationReference } from '../delegation-read.ts';
 import type { Access, AccessClient, AccessContext, Actor } from '../../request/access.ts';
 import { actionLabelOfMountedRoute, type MountedRoute } from '../../http/request.ts';
 import {
@@ -26,6 +32,7 @@ import {
   isExposureGroup,
   requiresIndividualExposureGrants,
   readExplicitExposureGrant,
+  requireExposurePartition,
   readExposure,
   requiresExplicitExposureGrant,
   hostedMediaExposureScope,
@@ -78,6 +85,8 @@ export function exposureClientScope(
     );
   const hostedMediaScope = group && hostedMediaExposureScope(group);
   if (hostedMediaScope) return action === hostedMediaScope;
+  // A route can require several gates. Keep each grant's scope alongside the primary action.
+  if (group && isInteractivePostGate(group)) return actor.scopes.includes(INTERACTIVE_POST_SCOPES[group]);
   if (group === 'application_data') return applicationDataClient(actor, action, operationId);
   if (action === 'library_resource:read' || action === 'library_resource:write')
     return (
@@ -87,11 +96,6 @@ export function exposureClientScope(
   if (group === KNOWLEDGE_COLLABORATION_GATE && action === 'knowledge_notebook:revise')
     return actor.scopes.includes('knowledge_notebook:read');
   return true;
-}
-
-/** Identify the principal for a separate grant check. The reference proves no grant. */
-export function exposureGrantPrincipalId(requestedBy: string): string | undefined {
-  return parseDelegationReference(requestedBy)?.principalId;
 }
 
 /** Use the same native per-account gate proof for request and operation discovery. */
@@ -107,6 +111,7 @@ export async function authorizeExposureGroup(input: {
   const { access, actor, group, clientAction, context, at, client } = input;
   if (actor.kind !== 'account' || !exposureClientScope(actor, group, clientAction)) return false;
   if (requiresExplicitExposureGrant(group)) {
+    const interactive = isInteractivePostGate(group);
     let principalId = actor.accountId;
     if (requiresIndividualExposureGrants(group) && actor.requestedBy !== null) {
       const principal = exposureGrantPrincipalId(actor.requestedBy);
@@ -114,9 +119,11 @@ export async function authorizeExposureGroup(input: {
       principalId = principal;
     }
     const read = async (connection: AccessClient) => {
-      if (!(await readExplicitExposureGrant(connection, group, actor.accountId, at))) return false;
+      // A Post snapshot can live on another partition and carry no Global witness.
+      if (interactive) await requireExposurePartition(connection, partitionOf(GLOBAL_CONTEXT.route), context.work);
+      if (!(await readExplicitExposureGrant(connection, group, actor.accountId, at, context.work))) return false;
       if (group === PLATFORM_AGENT_GATE) {
-        const [user] = await readNativeAccountStates(connection, [actor.accountId]);
+        const [user] = await readNativeAccountStates(connection, [actor.accountId], context.work);
         return (
           user?.kind === 'actor' &&
           user.state === 'active' &&
@@ -127,11 +134,15 @@ export async function authorizeExposureGroup(input: {
           BigInt(user.minimumAuthnEpoch) === BigInt(actor.authnEpoch)
         );
       }
-      return principalId === actor.accountId || readExplicitExposureGrant(connection, group, principalId, at);
+      return (
+        principalId === actor.accountId || readExplicitExposureGrant(connection, group, principalId, at, context.work)
+      );
     };
     const explicitlyAdmitted = client
       ? await read(client)
-      : await withBoundedReadConnection(context.pool, context.deadline, read);
+      : interactive && !context.work
+        ? await withManagementReadSnapshot(context.pool, context.deadline, read)
+        : await accessCheckout(context.work, () => withBoundedReadConnection(context.pool, context.deadline, read));
     if (!explicitlyAdmitted) return false;
   }
   return authorizePlatformGate(

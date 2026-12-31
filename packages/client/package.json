@@ -18,6 +18,7 @@
     "./book-transfer": "./src/book-transfer/index.ts",
     "./music": "./src/music.ts",
     "./drive": "./src/drive.ts",
+    "./interactive-post": "./src/interactive-post.ts",
     "./music-library": "./src/music-library.ts",
     "./about-search": "./src/about-search.ts",
     "./subject-choice": "./src/subject-choice.ts",

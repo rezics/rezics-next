@@ -68,7 +68,9 @@ export function createProtectedWorkReader(deps: ContentReadDependencies, prepare
     }
     async function catalogueReadable(threadId: string) {
       const catalogue = (await readPostMetadata(deps, threadId, catalogueId, context)).value;
-      return catalogue?.documentKind === 'opening' && catalogue.visibility === 'published';
+      return (
+        catalogue?.documentKind === 'opening' && !catalogue.interactivePilot && catalogue.visibility === 'published'
+      );
     }
     const time = await readNativeAccessTime({ pool: deps.pool, deadline });
     try {

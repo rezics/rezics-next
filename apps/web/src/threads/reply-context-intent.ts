@@ -1,19 +1,25 @@
+import type { InteractiveAttachment } from '@rezics/operations/interactive-post';
 import type { PublishingAs } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 
-export type ReplyDraft<Context = undefined> = {
+export type ReplyDraft<Context = undefined, Presentation = InteractiveAttachment> = {
   title: string;
   body: DocumentSnapshot;
   mediaIds: string[];
+  presentation?: Presentation;
+  licence?: string;
   submissionContext?: Context;
   publishingAs?: PublishingAs;
 };
-export type ReplyCommand<Context = undefined> = ReplyDraft<Context> & { idempotencyKey: string; parentId?: string };
+export type ReplyCommand<Context = undefined, Presentation = InteractiveAttachment> = ReplyDraft<
+  Context,
+  Presentation
+> & { idempotencyKey: string; parentId?: string };
 
 /** One target and one draft form a command intent; an uncertain response can replay it unchanged. */
-export class ReplyIntent<Context = undefined> {
+export class ReplyIntent<Context = undefined, Presentation = InteractiveAttachment> {
   private parentId: string | null = null;
-  private attempt: ReplyCommand<Context> | undefined;
+  private attempt: ReplyCommand<Context, Presentation> | undefined;
   private fingerprint: string | undefined;
   private uncertain = false;
   private context = '';
@@ -25,7 +31,7 @@ export class ReplyIntent<Context = undefined> {
   }
 
   /** Retrieval is independent of the working draft. The caller retains the original sender and authority. */
-  original(): ReplyCommand<Context> | undefined {
+  original(): ReplyCommand<Context, Presentation> | undefined {
     return this.attempt;
   }
 
@@ -38,7 +44,7 @@ export class ReplyIntent<Context = undefined> {
     return this.key;
   }
 
-  canPrepare(draft: ReplyDraft<Context>, parentId: string | null, context = ''): boolean {
+  canPrepare(draft: ReplyDraft<Context, Presentation>, parentId: string | null, context = ''): boolean {
     return (
       !this.uncertain ||
       (parentId === this.parentId && context === this.context && JSON.stringify(draft) === this.fingerprint)
@@ -50,7 +56,11 @@ export class ReplyIntent<Context = undefined> {
     this.uncertain = !knownNotApplied && Boolean(this.attempt);
   }
 
-  prepare(draft: ReplyDraft<Context>, parentId: string | null, context = ''): ReplyCommand<Context> {
+  prepare(
+    draft: ReplyDraft<Context, Presentation>,
+    parentId: string | null,
+    context = '',
+  ): ReplyCommand<Context, Presentation> {
     if (!this.canPrepare(draft, parentId, context)) throw new Error('The original command outcome is unknown');
     this.selectParent(parentId);
     const fingerprint = JSON.stringify(draft);

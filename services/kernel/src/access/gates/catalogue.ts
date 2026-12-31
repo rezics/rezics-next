@@ -1,5 +1,5 @@
 import { PLATFORM_PRODUCT_GATES } from '../action-declarations.ts';
-import { HOSTED_MEDIA_EXPOSURE_GROUPS } from '../contract/index.ts';
+import { HOSTED_MEDIA_EXPOSURE_GROUPS, isInteractivePostGate } from '../contract/index.ts';
 export { DEVICE_AUTHORIZATION_GATE, DEVICE_AUTHORIZATION_GATE_ACTION } from '../action-declarations.ts';
 import { accessNativeWork, accessCheckout, accessTransaction, type AccessWorkAccounting } from '../work.ts';
 import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../unavailable.ts';
@@ -81,6 +81,7 @@ export function requiresIndividualExposureGrants(group: string): boolean {
     group === GEO_READ_GATE ||
     group === GEO_IMPORT_GATE ||
     group === GEO_MANAGE_GATE ||
+    isInteractivePostGate(group) ||
     hostedMediaScopes().has(group)
   );
 }
@@ -119,14 +120,16 @@ export async function readExplicitExposureGrant(
   group: string,
   accountId: string,
   at?: string,
+  work?: AccessWorkAccounting,
 ): Promise<boolean> {
   if (!requiresExplicitExposureGrant(group) || routeOf(accountId) === null) return false;
-  const row = await explicitAccountGrant.run(client, {
+  const input = {
     resource_id: GLOBAL_CONTEXT.id,
     account_id: accountId,
     action: `gate:${group}`,
     at: at ?? '',
-  });
+  };
+  const row = await accessNativeWork(work, 'exposure-grant', input, {}, () => explicitAccountGrant.run(client, input));
   return row?.transactionId != null;
 }
 
@@ -265,7 +268,25 @@ export function createGuestSearchReader(
   return { open, check: readBookGlobalContextDeadline, close: closePublicBook };
 }
 
-export async function requireExposurePartition(client: AccessClient, home: number) {
+export async function requireExposurePartition(client: AccessClient, home: number, work?: AccessWorkAccounting) {
+  if (work) {
+    // A handoff locator is arbitrary text. Reserve its observed length before fetching it.
+    const input = { partition_no: home };
+    const partition = await accessNativeWork(work, 'opening-partition', input, {}, () =>
+      openingPartitionRead.run(client, input),
+    );
+    if (!partition) throw new CommandUnavailableError('overloaded', home);
+    if (partition.writeState !== 'moved') return;
+    const movedToBytes = partition.movedToBytes;
+    if (movedToBytes === null || !Number.isSafeInteger(movedToBytes) || movedToBytes < 0)
+      throw new Error('Invalid exposure partition handoff length');
+    const targetInput = { ...input, bytes: movedToBytes };
+    const target = await accessNativeWork(work, 'opening-moved-target', targetInput, { movedToBytes }, () =>
+      openingMovedTargetRead.run(client, targetInput),
+    );
+    if (!target || typeof target.movedTo !== 'string') throw new Error('Exposure partition handoff read failed');
+    throw new CommandUnavailableError('moved', home, target.movedTo);
+  }
   const partition = await readPartition(client, home);
   if (!partition) throw new CommandUnavailableError('overloaded', home);
   if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', home, partition.movedTo);
@@ -370,30 +391,7 @@ export async function readExposure(
             phase = 'beginning';
             await accessTransaction(work, bounded, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
             phase = 'open';
-            const input = { partition_no: partitionOf(GLOBAL_CONTEXT.route) };
-            if (work) {
-              // Only closed native state and a length are projected initially. The
-              // handoff locator is arbitrary text; reserve its observed byte bound
-              // before fetching it in this same repeatable-read snapshot.
-              const partition = await accessNativeWork(work, 'opening-partition', input, {}, () =>
-                openingPartitionRead.run(bounded, input),
-              );
-              if (!partition) throw new CommandUnavailableError('overloaded', input.partition_no);
-              if (partition.writeState === 'moved') {
-                const movedToBytes = partition.movedToBytes;
-                if (movedToBytes === null || !Number.isSafeInteger(movedToBytes) || movedToBytes < 0)
-                  throw new Error('Invalid exposure partition handoff length');
-                const targetInput = { ...input, bytes: movedToBytes };
-                const target = await accessNativeWork(work, 'opening-moved-target', targetInput, { movedToBytes }, () =>
-                  openingMovedTargetRead.run(bounded, targetInput),
-                );
-                if (!target || typeof target.movedTo !== 'string')
-                  throw new Error('Exposure partition handoff read failed');
-                throw new CommandUnavailableError('moved', input.partition_no, target.movedTo);
-              }
-            } else {
-              await requireExposurePartition(bounded, input.partition_no);
-            }
+            await requireExposurePartition(bounded, partitionOf(GLOBAL_CONTEXT.route), work);
           }
           const input = { group, at: instant };
           const row =

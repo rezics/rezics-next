@@ -909,11 +909,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/server.ts",
-          "edge": "value import \"./media/index.ts\" #1 => apps/web/src/media/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/server.ts",
           "edge": "value import \"./search/suggestions.ts\" #1 => apps/web/src/search/suggestions.ts"
         },
         {

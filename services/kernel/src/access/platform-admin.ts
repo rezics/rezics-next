@@ -89,6 +89,10 @@ async function reviewAccount(client: AccessClient, time: AuthoritativeTime, iden
     realm_book_labels: await grant(gates.realm_book_labels),
     economy: await grant(gates.economy),
     platform_agent: await grant(gates.platform_agent),
+    interactive_post_read: await grant(gates.interactive_post_read),
+    interactive_post_run: await grant(gates.interactive_post_run),
+    interactive_post_author: await grant(gates.interactive_post_author),
+    interactive_post_review: await grant(gates.interactive_post_review),
   };
   const visible: AdminAccount = {
     accountId,
@@ -105,6 +109,10 @@ async function reviewAccount(client: AccessClient, time: AuthoritativeTime, iden
       realm_book_labels: !!grants.realm_book_labels,
       economy: !!grants.economy,
       platform_agent: !!grants.platform_agent,
+      interactive_post_read: !!grants.interactive_post_read,
+      interactive_post_run: !!grants.interactive_post_run,
+      interactive_post_author: !!grants.interactive_post_author,
+      interactive_post_review: !!grants.interactive_post_review,
     },
     revision: createHash('sha256')
       .update(JSON.stringify([accountId, account, governor, grants]))

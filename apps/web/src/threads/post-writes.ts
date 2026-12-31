@@ -1,4 +1,5 @@
 import { classifiedOpeningFailure } from './opening-classification';
+import type { InteractiveAttachment } from '@rezics/operations/interactive-post';
 import type { KernelClient, PublishingAs } from '@rezics/client';
 import { hasDocumentContent, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
@@ -36,6 +37,7 @@ type ReviewFields = {
   voteCitations?: VoteCitation[];
 };
 type DiscussionFields = {
+  presentation?: InteractiveAttachment;
   classification?: OpeningClassification;
   kind?: undefined;
   publishingAs?: PublishingAs;
@@ -99,6 +101,7 @@ export async function startThreadRequest(
         ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
         ...(citations ?? (subjectIds?.length ? { subjectIds } : {})),
         ...poll,
+        ...(input.kind === undefined && input.presentation ? { presentation: input.presentation } : {}),
         ...(input.kind === undefined && input.classification ? { classification: input.classification } : {}),
         ...(input.kind === undefined && input.publishingAs ? { publishingAs: input.publishingAs } : {}),
         ...(input.question ? { question: true as const } : {}),
@@ -140,6 +143,7 @@ export async function startThreadRequest(
 }
 
 export type RevisePostInput = {
+  presentation?: InteractiveAttachment | null;
   reviewTagIds?: string[];
   translation?: { language: string; sourceLanguage: string; title?: string };
   voteCitations?: VoteCitation[];
@@ -183,8 +187,9 @@ export async function revisePostRequest(
       input.readCurrentOpeningTitle === 'discussion' &&
       !input.translation;
     if (
-      (input.visibility === 'draft' && input.body.profile === 'text') ||
-      (openingLinks && (input.body.profile === 'text' || !hasDocumentContent(input.body)))
+      input.presentation === undefined &&
+      ((input.visibility === 'draft' && input.body.profile === 'text') ||
+        (openingLinks && (input.body.profile === 'text' || !hasDocumentContent(input.body))))
     ) {
       if (
         input.subjectIds === undefined ||
@@ -222,6 +227,7 @@ export async function revisePostRequest(
         ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
         ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
         ...(input.translation ? { translation: input.translation } : { mediaIds: input.mediaIds ?? [] }),
+        ...(input.presentation === undefined ? {} : { presentation: input.presentation }),
         ...(input.licence === undefined ? {} : { licence: input.licence }),
         ...(input.subjectIds === undefined ? {} : { subjectIds: input.subjectIds }),
         ...(input.boardId === undefined ? {} : { boardId: input.boardId }),

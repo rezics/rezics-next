@@ -11,7 +11,7 @@ WITH source AS MATERIALIZED (
          to_char(p.closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS closes_at
   FROM source keys
   JOIN content.community_poll p ON (p.route, p.thread_id) = (keys.route, keys.thread_id)
-  JOIN content.thread t ON (t.route, t.thread_id) = (p.route, p.thread_id)
+  JOIN content.thread t ON (t.route, t.thread_id) = (p.route, p.thread_id) AND NOT t.interactive_pilot
   JOIN content.post opening ON (opening.route, opening.thread_id, opening.post_id) =
     (t.route, t.thread_id, t.first_post_id)
   JOIN content.revision head ON (head.route, head.thread_id, head.post_id, head.revision_id) =

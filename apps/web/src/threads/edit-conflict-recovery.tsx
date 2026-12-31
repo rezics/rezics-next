@@ -11,6 +11,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { ResourceIdentifier } from '../resource-identifier';
 import type { CurrentPost } from './actions';
 import { CurrentConflictReading, EditConflictComparison, conflictActionClassName } from './edit-conflict-comparison';
 import { ConflictInspection, type ConflictPresentation, type ConflictInvalidation } from './edit-conflict-inspection';
@@ -31,6 +32,7 @@ function invalidationMessage(reason: ConflictInvalidation): string {
 export function EditConflictRecovery({
   current,
   missingCurrent = false,
+  interactiveDraft,
   onReplace,
   returningFocus,
   presentation,
@@ -38,6 +40,7 @@ export function EditConflictRecovery({
   current: CurrentPost | undefined;
   /** Only a settled stale edit with no admitted current result. Never infer this from absence alone. */
   missingCurrent?: boolean;
+  interactiveDraft?: { packageVersionId?: string | undefined } | null | undefined;
   onReplace: (post: CurrentPost) => void;
   returningFocus: () => HTMLElement | null;
   /** Opt in to paired inspection; callers without a draft port retain single-reader behavior. */
@@ -201,6 +204,35 @@ export function EditConflictRecovery({
         <AlertDialogHeader className="min-w-0 place-items-stretch text-start sm:group-data-[size=default]/alert-dialog-content:text-start">
           <AlertDialogTitle>{presentation ? m.thread_inspect_title() : m.thread_edit_current_title()}</AlertDialogTitle>
           <AlertDialogDescription>{m.thread_edit_replace_description()}</AlertDialogDescription>
+          {snapshot?.availability === 'available' && (snapshot.presentation || interactiveDraft !== undefined) && (
+            <div className="min-w-0 space-y-1 text-sm wrap-anywhere">
+              <p>{m.interactive_author_conflict()}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span>{m.thread_edit_current_title()}</span>
+                {snapshot.presentation ? (
+                  <ResourceIdentifier
+                    value={snapshot.presentation.packageVersionId}
+                    label={m.studio_interactive_package()}
+                  />
+                ) : (
+                  m.interactive_author_detach()
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span>{m.thread_inspect_draft_title()}</span>
+                {interactiveDraft?.packageVersionId ? (
+                  <ResourceIdentifier
+                    value={interactiveDraft.packageVersionId}
+                    label={m.studio_interactive_package()}
+                  />
+                ) : interactiveDraft ? (
+                  m.interactive_author_files()
+                ) : (
+                  m.interactive_author_detach()
+                )}
+              </div>
+            </div>
+          )}
         </AlertDialogHeader>
         {invalidation ? (
           <p role="alert" className="min-h-0 overflow-y-auto">
@@ -224,7 +256,9 @@ export function EditConflictRecovery({
               onRefuse={(side) => {
                 if (!reviewing) return;
                 if (!valid()) {
-                  setEventInvalidation(reviewing.validate(latest.current.current, latest.current.presentation) ?? 'retired');
+                  setEventInvalidation(
+                    reviewing.validate(latest.current.current, latest.current.presentation) ?? 'retired',
+                  );
                   return;
                 }
                 reviewing.refuseReading(side);

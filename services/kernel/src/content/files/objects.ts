@@ -22,10 +22,14 @@ function ownerRoute(id: string) {
   return route;
 }
 
-export function chunkKey(id: string) {
+export function privateObjectKey(prefix: 'f' | 'i' | 'is', id: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))
     throw new RangeError('Invalid file object ID');
-  return 'f/' + id.slice(-2) + '/' + id;
+  return prefix + '/' + id.slice(-2) + '/' + id;
+}
+
+export function chunkKey(id: string) {
+  return privateObjectKey('f', id);
 }
 
 function failStorage(): never {
@@ -89,7 +93,7 @@ export async function fetchChunk(store: FileStore | undefined, held: HeldChunk):
 /** Count admitted resource bytes after access checks, never provider retries. */
 export async function recordDownload(
   pool: Pool,
-  category: 'save' | 'music' | 'video' | 'drive' | 'game' | 'model' | 'package',
+  category: 'save' | 'music' | 'video' | 'drive' | 'game' | 'model' | 'package' | 'post',
   id: string,
   size: number,
   deadline: number,

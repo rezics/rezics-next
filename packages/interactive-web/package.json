@@ -1,0 +1,23 @@
+{
+  "name": "@rezics/interactive-web",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun test",
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "@csstools/css-tokenizer": "3.0.4",
+    "es-module-lexer": "2.3.2",
+    "fflate": "0.8.4",
+    "parse5": "8.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}

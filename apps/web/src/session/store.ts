@@ -1,3 +1,4 @@
+import type { InteractiveLaunch } from '@rezics/operations/interactive-post';
 import { DurableObject } from 'cloudflare:workers';
 import * as oidc from 'openid-client';
 import { authClient, type SessionEnv } from './client.ts';
@@ -31,7 +32,19 @@ type NativeHandoff = {
   session: Session;
   expiresAt: number;
 };
-type StoredRecord = Login | NativeHandoff | Session;
+export type InteractiveTicket = {
+  kind: 'interactive-post';
+  expiresAt: number;
+  sessionObject: string;
+  subject: string;
+  site: string;
+  renderer: string;
+  target: InteractiveLaunch;
+  packageVersionId: string;
+  sha256: string;
+};
+
+type StoredRecord = Login | NativeHandoff | Session | InteractiveTicket;
 
 type Credential =
   | { status: 'active'; subject: string; accessToken: string; csrfToken: string }
@@ -83,6 +96,31 @@ export class SessionStore extends DurableObject<SessionEnv> {
       await storage.delete('record');
       await storage.deleteAlarm();
       return record;
+    });
+  }
+
+  // Keep the retirement marker separate so an in-flight token rotation cannot overwrite it.
+  async retireInteractiveTickets(): Promise<void> {
+    await this.ctx.storage.transaction(async (storage) => {
+      const record = await storage.get<StoredRecord>('record');
+      if (record?.kind === 'session' && record.expiresAt > Date.now()) await storage.put('interactive-retired', true);
+    });
+  }
+
+  async interactiveCredential(): Promise<Credential> {
+    const credential = await this.credential();
+    if (credential.status !== 'active') return credential;
+    if ((await this.ctx.storage.get('interactive-retired')) || this.ending) return { status: 'absent' };
+    return credential;
+  }
+
+  async takeInteractiveTicket(site: string, renderer: string): Promise<InteractiveTicket | undefined> {
+    return this.ctx.storage.transaction(async (storage) => {
+      const record = await storage.get<StoredRecord>('record');
+      if (record?.kind !== 'interactive-post' || record.site !== site || record.renderer !== renderer) return undefined;
+      await storage.delete('record');
+      await storage.deleteAlarm();
+      return record.expiresAt > Date.now() ? record : undefined;
     });
   }
 

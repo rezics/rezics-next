@@ -5,15 +5,8 @@ import { throwAccessUnavailable } from './unavailable.ts';
 import { accessNativeWork, type AccessWorkAccounting } from './work.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import readStatement from './delegation-read.sql';
-
-const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
-const referencePattern = new RegExp(`^urn:rezics:request:(${uuid}):(${uuid})$`);
-
-/** Parse the reference only. Authorization must still resolve the native assignment. */
-export function parseDelegationReference(value: string): { principalId: string; requestId: string } | null {
-  const match = typeof value === 'string' ? referencePattern.exec(value) : null;
-  return match && match[0] === value ? { principalId: match[1]!, requestId: match[2]! } : null;
-}
+import { parseDelegationReference } from './contract/authentication.ts';
+export { parseDelegationReference } from './contract/authentication.ts';
 
 export type AssignmentEvidence =
   | { kind: 'none' }

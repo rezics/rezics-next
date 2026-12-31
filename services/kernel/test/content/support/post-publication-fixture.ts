@@ -53,6 +53,7 @@ export async function postPublicationFixture() {
     body?: unknown,
     options: {
       other?: boolean;
+      bearer?: string;
       anonymous?: boolean;
       key?: string;
       head?: string;
@@ -66,7 +67,7 @@ export async function postPublicationFixture() {
           ...(options.anonymous
             ? {}
             : {
-                authorization: `Bearer ${(options.other ? system.actors.other : author).bearer}`,
+                authorization: `Bearer ${options.bearer ?? (options.other ? system.actors.other : author).bearer}`,
               }),
           ...(method === 'GET'
             ? {}

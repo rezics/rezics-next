@@ -14,6 +14,7 @@ import {
   type CommandAuthorization,
 } from '../command/command.ts';
 import { accessCommandAuthorization } from './access-port.ts';
+import { guardPilotRestoration } from './interactive-audience.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { ContentNotFoundError, ReviewConflictError } from './commands.ts';
@@ -42,25 +43,30 @@ export async function restorePost(
     () => new ContentNotFoundError(),
   );
   const identity = principalCommandIdentity(actor);
-  const authorization: CommandAuthorization = {
-    ...access,
-    async authorize(tx, attempt, evidence) {
-      if ((await access.authorize(tx, attempt, evidence)) !== 'execute') throw new ContentNotFoundError();
-      const [row] = await read.run(tx, { route, post_id: postId });
-      if (!row || row.author_account_id !== actor.accountId || row.purge_started_at !== null || row.purge_completed)
-        throw new ContentNotFoundError();
-      // An available post permits a same-key receipt replay. A new key still
-      // has no applicable mutation. Expired tombstones never expose receipts.
-      if (
-        row.availability === 'erased' &&
-        (!row.restore_until ||
-          (deletionId !== undefined && row.deletion_id !== deletionId) ||
-          Date.parse(row.restore_until) <= Date.parse(authoritativeTimeValue(attempt.time)))
-      )
-        throw new ContentNotFoundError();
-      return 'execute';
+  const authorization: CommandAuthorization = guardPilotRestoration(
+    deps,
+    { actor, deadline: context.deadline },
+    { kind: 'post', id: postId },
+    {
+      ...access,
+      async authorize(tx, attempt, evidence) {
+        if ((await access.authorize(tx, attempt, evidence)) !== 'execute') throw new ContentNotFoundError();
+        const [row] = await read.run(tx, { route, post_id: postId });
+        if (!row || row.author_account_id !== actor.accountId || row.purge_started_at !== null || row.purge_completed)
+          throw new ContentNotFoundError();
+        // An available post permits a same-key receipt replay. A new key still
+        // has no applicable mutation. Expired tombstones never expose receipts.
+        if (
+          row.availability === 'erased' &&
+          (!row.restore_until ||
+            (deletionId !== undefined && row.deletion_id !== deletionId) ||
+            Date.parse(row.restore_until) <= Date.parse(authoritativeTimeValue(attempt.time)))
+        )
+          throw new ContentNotFoundError();
+        return 'execute';
+      },
     },
-  };
+  );
   const receipt = {
     kind: 'content.post:restore',
     key: context.idempotencyKey,

@@ -14,6 +14,7 @@ import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { querySubjectMarker, readSubjectMarker } from '../semantic/subject-marker.ts';
 import { tupleRoute } from './imported-contract.ts';
 import { readFences } from './source-fences.ts';
+import { canReadInteractivePilot } from './interactive-audience.ts';
 import { mediaParentChain, mediaParentSnapshot, type MediaParent } from './media-parent.ts';
 import parent from './read-media-parent.sql';
 import readPostAuthor from './read-post-author.sql';
@@ -461,6 +462,8 @@ async function authorizeDownload(
     const chain = await snapshot(r, (client) => disclosureChain(client, initial));
     const authority = chain.at(-1);
     if (!authority?.publication_place_id) return null;
+    const audience = () => !authority.interactive_pilot || canReadInteractivePilot(dependencies, { ...context, actor });
+    if (!(await audience())) return null;
     const placeId = authority.publication_place_id;
     const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
     const accessContext = {
@@ -603,7 +606,14 @@ async function authorizeDownload(
       });
       if (!currentRealm) return null;
     }
-    return authorizedDecision(currentMedia, mediaId, variant, publiclyVisible, context.deadline);
+    if (!(await audience())) return null;
+    return authorizedDecision(
+      currentMedia,
+      mediaId,
+      variant,
+      publiclyVisible && !authority.interactive_pilot,
+      context.deadline,
+    );
   } catch (error) {
     if (error instanceof GrantDeniedError || error instanceof RangeError) return null;
     throw error;

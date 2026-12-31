@@ -5,7 +5,7 @@ SELECT COALESCE(post.thread_id, episode.thread_id) AS thread_id,
        post.availability AS post_availability,
        post.author_erased,
        head.availability AS head_availability,
-       NOT EXISTS (
+       NOT thread.interactive_pilot AND NOT EXISTS (
          SELECT 1 FROM content.post_revision_restriction rr
          WHERE (rr.route, rr.revision_id) = (head.route, head.revision_id) AND rr.lifted_at IS NULL
        ) AS head_public,

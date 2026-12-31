@@ -1,3 +1,4 @@
+import { canReadInteractivePilot } from './interactive-audience.ts';
 import { createHash } from 'node:crypto';
 import { limit as pageLimit, orderBy, sql, where } from 'reylo';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
@@ -605,6 +606,8 @@ async function listBoardThreadsFromSource(
     async (_client, _partition, pinRevision, answers) => ({ pinRevision, answers }),
   );
   if (!finalObservation) throw new ContentNotFoundError();
+  if (surfaced.some((thread) => thread.interactivePilot) && !(await canReadInteractivePilot(dependencies, context)))
+    throw new ContentNotFoundError();
   if (
     replies &&
     (finalObservation.board.securityRevision !== board.securityRevision ||

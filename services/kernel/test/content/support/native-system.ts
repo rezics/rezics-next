@@ -44,6 +44,7 @@ export type NativeContentSystem = Omit<ContentSystem, 'actors' | 'auth' | 'close
   readonly auth: Omit<ContentSystem['auth'], 'websiteClient'>;
   /** Both fixtures use the single Website registration on this real Auth service. */
   readonly nativeAuth: AuthService;
+  readonly interactiveStore: import('../../../src/content/interactive/objects.ts').InteractiveStore;
 };
 
 type NativeRegistration = { key: string; handle: string; email: string; password: string };
@@ -291,6 +292,7 @@ async function createNativeContentSystemWithOptions(
       clock,
       content: {
         fileStore,
+        interactiveStore: fileStore,
         cursorNow: () => clock().getTime(),
         ...(options.includeRetainedReactionSets ? { reactionSetEnabled: retainedReactionSetEnabled } : {}),
       },
@@ -321,6 +323,7 @@ async function createNativeContentSystemWithOptions(
         clock,
         content: {
           fileStore,
+          interactiveStore: fileStore,
           cursorNow: () => clock().getTime(),
           ...(options.includeRetainedReactionSets ? { reactionSetEnabled: retainedReactionSetEnabled } : {}),
         },
@@ -676,6 +679,7 @@ async function createNativeContentSystemWithOptions(
     };
     const system: NativeContentSystem = {
       database: { pool, admin, authPool, authAdmin },
+      interactiveStore: fileStore,
       kernel,
       routeKey,
       tokenKeys,

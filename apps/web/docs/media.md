@@ -15,6 +15,33 @@ Local media transport uses Worker-compatible manual redirects; 3xx responses ret
 Media bytes use the `MEDIA` R2 binding for the `rezics-media` bucket. Development simulates this bucket locally.
 `POST /media` reserves a website upload; `GET /media/<id>` reads its state; `PUT /media/<id>` transports the bytes; `GET` and `HEAD /media/<id>/<variant>` ask content for permission on every request.
 
+## Deliver an interactive Post
+
+Send JSON POSTs to `/media/interactive/<operation>` for the [public operation set](../../../packages/operations/src/interactive-post.ts).
+Cookie-backed requests require the exact site origin and `X-CSRF-Token`. Changes also require a
+quoted `Idempotency-Key`. Each operation costs one credential prelude and one Kernel call. The
+append limit accommodates one 1 MiB chunk as base64. Private admission has no Web proxy route.
+
+Reviewers POST `{approvalId, expectedVersion}` to `/media/interactive/cover` for one exact private WebP.
+After one Kernel decision, Web reads at most one derivative of up to 16 MiB and verifies its length and
+SHA-256. It returns the bytes with the ordinary media sandbox and private no-store policy. Missing,
+stale or refused reviews cannot fetch the original or recover an object locator from the browser route.
+
+An explicit `launch` uses the current Website session and exact read, author or review target.
+The two [read limits](public-pages.md#read-rate-limits-gethead) apply to a separate per-account launch key.
+An allowed request spends one Kernel admission, creates one 30-second ticket in the existing session namespace
+and returns only the ticket and destination. Post the ticket as the sole form field to the
+[isolated renderer](../interactive-renderer/README.md) in a fresh sandboxed frame. Never retry a
+ticket or include it in a URL. A fresh ticket is required after any failure.
+
+The isolated Worker limits framed launches to 100 per client IP per ten seconds at the serving
+location. Its service binding consumes the ticket atomically and reads the issuing session again.
+A second Kernel decision must still approve the identical package and digest. Only then does Web
+read at most one private R2 object of up to 16 MiB. An exact provider SHA-256 permits streaming.
+Without one, Web buffers that bounded object and verifies every byte before delivery. A storage or
+authorization failure leaves the text in place. No ticket or output enters the page or object cache.
+See the [transport cases](../tests/interactive-transport.test.ts).
+
 ## Transport an immutable video package
 
 [Video operations](../src/video/transport/kernel.ts) use JSON POSTs to `/media/video/api/<operation>`.

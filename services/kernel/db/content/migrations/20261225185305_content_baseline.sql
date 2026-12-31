@@ -5398,6 +5398,10 @@ CREATE TABLE content.revision (
     translations jsonb,
     translation_body bytea,
     fic jsonb,
+    interactive_presentation jsonb,
+    CONSTRAINT revision_interactive_available CHECK (interactive_presentation IS NULL OR
+      (availability = 'available' AND fic IS NULL AND jsonb_typeof(interactive_presentation) = 'object'
+        AND octet_length(interactive_presentation::text) <= 512)),
     CONSTRAINT revision_fic_available CHECK (fic IS NULL OR (availability = 'available' AND octet_length(fic::text) <= 32768)),
     body_sha256 bytea,
     search_text text,
@@ -5580,6 +5584,7 @@ CREATE TABLE content.subject_thread (
 );
 
 CREATE TABLE content.thread (
+    interactive_pilot boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     thread_id uuid NOT NULL,
     author_account_id uuid NOT NULL,
@@ -5634,6 +5639,9 @@ CREATE TABLE content.thread (
     CONSTRAINT thread_review_subject_check CHECK ((((kind = 'review'::text) AND (review_subject_id IS NOT NULL)) OR ((kind = 'discussion'::text) AND (review_subject_id IS NULL)))),
     CONSTRAINT thread_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT thread_security_revision_check CHECK ((security_revision > 0)),
+    CONSTRAINT thread_interactive_pilot_check CHECK (NOT interactive_pilot OR (
+      kind = 'discussion' AND NOT published_by_delegate AND NOT question
+    )),
     CONSTRAINT thread_title_size CHECK (((title IS NULL) OR (char_length(title) BETWEEN 1 AND 1024))),
     CONSTRAINT thread_visibility_check CHECK ((visibility = ANY (ARRAY['published'::text, 'draft'::text, 'protected'::text, 'taken_down'::text]))),
     CONSTRAINT thread_pkey PRIMARY KEY (route, thread_id)
@@ -6529,7 +6537,7 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread
     FOR EACH ROW EXECUTE FUNCTION content.guard_subject_thread();
 
 CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread
-    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question');
+    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'interactive_pilot');
 
 CREATE TRIGGER thread_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, availability, board_id, first_post_id ON content.thread
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();

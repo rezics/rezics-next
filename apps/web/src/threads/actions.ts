@@ -1,3 +1,4 @@
+import { isInteractiveAttachment } from '@rezics/operations/interactive-post';
 import { openingClassification } from './opening-classification';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { REVIEW_TAG_LIMIT } from '@rezics/composition';
@@ -79,7 +80,15 @@ function validateMediaIds(input: object): string[] | undefined {
 
 function validateDraft(
   input: unknown,
-  { allowText = false, allowEmptyBody = false }: { allowText?: boolean; allowEmptyBody?: boolean } = {},
+  {
+    allowText = false,
+    allowEmptyBody = false,
+    openingKey = false,
+  }: {
+    allowText?: boolean;
+    allowEmptyBody?: boolean;
+    openingKey?: boolean;
+  } = {},
 ): { body: DocumentSnapshot; idempotencyKey: string; mediaIds?: string[] } {
   if (
     !input ||
@@ -90,7 +99,7 @@ function validateDraft(
     (!allowEmptyBody && !hasDocumentContent(input.body)) ||
     !('idempotencyKey' in input) ||
     typeof input.idempotencyKey !== 'string' ||
-    !uuid.test(input.idempotencyKey)
+    !(openingKey ? /^[ -~]{1,255}$/u : uuid).test(input.idempotencyKey)
   )
     throw new Error('Invalid contribution draft');
   const mediaIds = validateMediaIds(input);
@@ -155,6 +164,13 @@ function reviewThemeSelection(input: object) {
   return { reviewTagIds: [...tags] };
 }
 
+function presentationInput(input: object, draft: boolean) {
+  if (!('presentation' in input) || input.presentation === undefined) return {};
+  if (!isInteractiveAttachment(input.presentation) || (!draft && !input.presentation.approvalId))
+    throw new Error('Invalid interactive presentation');
+  return { presentation: input.presentation };
+}
+
 function validateThreadDraft(input: unknown): StartThreadInput {
   if (
     !input ||
@@ -173,11 +189,21 @@ function validateThreadDraft(input: unknown): StartThreadInput {
     (!poll || visibility === 'draft' || ('kind' in input && input.kind !== undefined && input.kind !== 'discussion'))
   )
     throw new Error('Invalid community poll');
-  const draft = validateDraft(input, { allowEmptyBody: poll !== null });
+  const presentation = presentationInput(input, visibility === 'draft');
+  const draft = validateDraft(input, {
+    allowEmptyBody: poll !== null,
+    openingKey: !!presentation.presentation,
+    allowText: !!presentation.presentation,
+  });
   const author = publicationAuthor(input);
   const placeId = 'placeId' in input ? input.placeId : undefined;
   const subjectId = 'subjectId' in input ? input.subjectId : undefined;
   const question = 'question' in input;
+  if (
+    presentation.presentation &&
+    (question || poll || author.publishingAs || ('kind' in input && input.kind === 'review'))
+  )
+    throw new Error('Invalid interactive discussion');
   if (question && (input.question !== true || !isPublicationScopeId(subjectId)))
     throw new Error('A question must name a subject');
   if (
@@ -229,6 +255,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   return {
     ...base,
     ...author,
+    ...presentation,
     ...openingClassification(input, visibility !== 'draft'),
     ...(typeof subjectId === 'string' ? { subjectId } : {}),
     ...(subjectIds.length ? { subjectIds } : {}),
@@ -280,7 +307,6 @@ export const startThread = createServerFn({ method: 'POST' })
 
 export const replyToThread = createServerFn({ method: 'POST' })
   .validator((input: unknown) => {
-    const draft = validateDraft(input);
     if (
       !input ||
       typeof input !== 'object' ||
@@ -292,8 +318,19 @@ export const replyToThread = createServerFn({ method: 'POST' })
       throw new Error('Invalid thread id');
     const parentId = replyParentId(input);
     const author = publicationAuthor(input);
-    if (author.publishingAs && draft.mediaIds?.length) throw new Error('Invalid delegated reply');
-    return { ...draft, ...author, threadId: input.threadId, ...(parentId === undefined ? {} : { parentId }) };
+    const presentation = presentationInput(input, false);
+    const draft = validateDraft(input, { allowText: !!presentation.presentation });
+    const licence = presentation.presentation ? validateLicence(input) : undefined;
+    if (author.publishingAs && (draft.mediaIds?.length || presentation.presentation))
+      throw new Error('Invalid delegated reply');
+    return {
+      ...draft,
+      ...author,
+      ...presentation,
+      ...(licence ? { licence } : {}),
+      threadId: input.threadId,
+      ...(parentId === undefined ? {} : { parentId }),
+    };
   })
   .handler(async ({ data }): Promise<{ ok: true; post: CreatedPost } | WriteFailure> => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -386,6 +423,15 @@ function validateEdit(input: unknown): RevisePostInput {
       ...('title' in choice && typeof choice.title === 'string' ? { title: choice.title } : {}),
     };
   }
+  const presentation =
+    'presentation' in input && input.presentation === null
+      ? { presentation: null }
+      : presentationInput(input, visibility === 'draft');
+  if (
+    'presentation' in presentation &&
+    (translation || 'reviewTagIds' in input || 'voteCitation' in input || 'voteCitations' in input)
+  )
+    throw new Error('Invalid interactive revision');
   const readCurrentOpeningTitle =
     'readCurrentOpeningTitle' in input &&
     (input.readCurrentOpeningTitle === 'review' || input.readCurrentOpeningTitle === 'discussion')
@@ -401,6 +447,7 @@ function validateEdit(input: unknown): RevisePostInput {
   const draft = validateDraft(input, {
     allowEmptyBody: openingLinks,
     allowText:
+      'presentation' in presentation ||
       openingLinks ||
       !!translation ||
       visibility === 'published' ||
@@ -408,6 +455,7 @@ function validateEdit(input: unknown): RevisePostInput {
   });
   return {
     ...draft,
+    ...presentation,
     postId,
     revisionId: input.revisionId,
     ...openingClassification(input, visibility === 'published' && !translation),

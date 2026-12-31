@@ -234,6 +234,8 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       const { registerVideoWork } = await import('./video/worker.ts');
       const { createVideoStorage } = await import('./video/storage/index.ts');
       await registerVideoWork(context, createVideoStorage(dependencies.config.storage, ambient.fetch));
+      const { registerInteractiveObjectWork } = await import('./interactive/objects.ts');
+      await registerInteractiveObjectWork(context, dependencies.config.storage, ambient.fetch);
       const { registerObjectWork } = await import('./files/object-worker.ts');
       await registerObjectWork(context, dependencies.config.storage, ambient.fetch);
       await registerPublicationFrequencyShadowWork(context, routeKey);

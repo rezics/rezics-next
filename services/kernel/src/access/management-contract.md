@@ -201,7 +201,7 @@ supplies the bearer only inside its live proof callback. Account Home may ask wh
 human holds the role. This private navigation hint opens no privileged operation. The
 [bootstrap command](../../scripts/bootstrap-governance.ts) remains deployment-only.
 
-Lookup checks authority before and after one optional exact handle claim, one account and seven direct
+Lookup checks authority before and after one optional exact handle claim, one account and eleven direct
 temporal grant predecessors. Every home must be active. Review revisions bind the account and current
 grant transactions. Native commands independently revalidate the role and their action on the Global
 anchor before receipt lookup, including retries. Suspension rejects a governor target. Suspension and
@@ -210,7 +210,8 @@ current grant transaction and removes only its exact interval. Each command keep
 private reason semantics, event, authentication floor and any operator continuation.
 
 Grant or revoke direct Global access to Vault, device authorization, Realm discussion classification,
-Realm book labels, Economy or Platform Agent. The two Realm grants are independent. Neither grants a
+Realm book labels, Economy, Platform Agent or any of the four
+[Interactive Post grants](gates/README.md#interactive-posts). The two Realm grants are independent. Neither grants a
 Realm role, changes who can view discussions or opens the public directory. Authenticator access can
 only be granted here. New grants require active, unfenced individuals and use `(,)`. There is no
 arbitrary scope selector, role administration or platform opening here.

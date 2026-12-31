@@ -712,7 +712,10 @@ describe.skipIf(!process.env.DATABASE_URL)('native account and fixed Global work
     const jwk = { ...(await exportJWK(keys.publicKey)), kid: 'native-account-work', use: 'sig', alg: 'ES256' };
     let fetches = 0;
     const access = installedAccess({
-      actions: new Map([[action, { anonymous: false }]]),
+      actions: new Map([
+        [action, { anonymous: false }],
+        ['post:read', { anonymous: true }],
+      ]),
       auth: {
         issuer,
         audience,
@@ -726,7 +729,7 @@ describe.skipIf(!process.env.DATABASE_URL)('native account and fixed Global work
     const now = Math.floor(Date.now() / 1000);
     const bearer = await new SignJWT({
       client_id: 'native-account-work',
-      scope: action,
+      scope: action + ' post:read',
       authn_epoch: 1,
       auth_time: now,
       amr: ['pwd'],
@@ -792,6 +795,11 @@ describe.skipIf(!process.env.DATABASE_URL)('native account and fixed Global work
       expect(await admitGroup(input)).toBeUndefined();
       await pool.query('DELETE FROM access.exposure_opening WHERE route=0 AND "group"=$1', [group]);
       await expect(admitGroup(input)).rejects.toBeInstanceOf(PlatformClosedError);
+      const pilot = { ...input, group: 'interactive_post_read', clientAction: 'post:read' };
+      await expect(admitGroup(pilot)).rejects.toBeInstanceOf(PlatformClosedError);
+      await grant(GLOBAL_CONTEXT.id, person, 'gate:interactive_post_read', 0);
+      expect(await admitGroup(pilot)).toBeUndefined();
+      expect(admitted.filter((entry) => entry.operation === 'access.exposure-grant')).toHaveLength(2);
       expect(admitted.some((entry) => entry.operation === 'access.opening')).toBe(true);
       expect(admitted.some((entry) => entry.operation === 'access.transaction')).toBe(true);
       expect(work.usage()).toEqual(sum(settled));

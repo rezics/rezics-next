@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
-import { fromPlainText } from '@rezics/document';
+import type { InteractivePresentation } from '@rezics/operations/interactive-post';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import { createBoardEffect } from '../../../src/content/board-projection.ts';
 import { readBatch, type CloudEvent } from '../../../src/events/log.ts';
 import { runCommand } from '../../../src/command/command.ts';
@@ -96,26 +97,28 @@ export async function recordDiscussionPost(
     text,
     at,
     replyTo,
+    presentation,
   }: {
     route: number;
     author: string;
     text: string;
     at: string;
     replyTo?: { id: string; post: string };
+    presentation?: InteractivePresentation;
   },
 ) {
   const id = replyTo?.id ?? newId(route);
   const post = newId(route);
   const revision = newId(route);
-  const body = Buffer.from(JSON.stringify(fromPlainText(text)));
+  const body = Buffer.from(serializeDocument(fromPlainText(text)));
   await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx, { transactionId }) => {
     if (!replyTo) {
       await tx.query(
         `INSERT INTO content.thread
           (route,thread_id,author_account_id,board_id,title,visibility,security_revision,
-           recorded_transaction_id,first_post_id,created_at,published_at,publication_place_id)
-         VALUES ($1,$2,$3,$4,'Current title','published',1,$5,$6,$7,$7,$8)`,
-        [route, id, author, place.policyId, transactionId, post, at, place.realmId],
+           recorded_transaction_id,first_post_id,created_at,published_at,publication_place_id,interactive_pilot)
+         VALUES ($1,$2,$3,$4,'Current title','published',1,$5,$6,$7,$7,$8,$9)`,
+        [route, id, author, place.policyId, transactionId, post, at, place.realmId, !!presentation],
       );
     }
     await tx.query(
@@ -128,9 +131,9 @@ export async function recordDiscussionPost(
     await tx.query(
       `INSERT INTO content.revision
         (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,
-         subject_ids,board_id,availability,recorded_transaction_id,recorded_at)
-       VALUES ($1,$2,$3,$4,$5,sha256($5),$6,'MIT','{}',$7,'available',$8,$9)`,
-      [route, id, post, revision, body, text, place.policyId, transactionId, at],
+         subject_ids,board_id,availability,recorded_transaction_id,recorded_at,interactive_presentation)
+       VALUES ($1,$2,$3,$4,$5,sha256($5),$6,'MIT','{}',$7,'available',$8,$9,$10::jsonb)`,
+      [route, id, post, revision, body, text, place.policyId, transactionId, at, presentation ?? null],
     );
     return {
       value: null,
