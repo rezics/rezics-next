@@ -57,8 +57,16 @@ export function semanticHistoryCheckpoint(
   if (event.subject !== undefined || basis.requestedBy !== null || !basis.actorAccountId) return false;
   if (basis.clientId === 'semantic-account-agent')
     return count === 1 && event.type === 'com.rezics.semantic.erasure.checkpoint.v1';
+  if (basis.actorAccountId !== '00000000-0000-8000-8000-000000000001') return false;
+  if (basis.clientId === 'internal-semantic-context-directory')
+    return event.type === 'com.rezics.semantic.context-directory.changed.v1';
+  if (
+    basis.clientId === 'internal-semantic-erasure' &&
+    (event.type === 'com.rezics.semantic.canonical-generation.committed.v1' ||
+      event.type === 'com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1')
+  )
+    return true;
   return (
-    basis.actorAccountId === '00000000-0000-8000-8000-000000000001' &&
     (basis.clientId === 'internal-semantic-erasure' || basis.clientId === 'internal-semantic-erasure-source') &&
     (event.type === 'com.rezics.semantic.erasure.checkpoint.v1' ||
       event.type === 'com.rezics.semantic.erasure.scheduled.v1')

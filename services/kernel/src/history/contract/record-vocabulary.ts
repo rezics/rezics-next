@@ -111,6 +111,8 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'rating.source_statistic.clear': 7015,
   'rating.source_classification.put': 7016,
   'rating.source_classification.clear': 7017,
+  'rating.segment.page': 7018,
+  'rating.voter-realm.membership': 7019,
   'access.private_file.change': 6101,
   'access.trash.change': 6112,
   'content.contribution.claim': 2016,

@@ -494,6 +494,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.semantic.erasure.locator-admitted.v1': nonPersonal,
   'com.rezics.semantic.erasure.locator-advanced.v1': nonPersonal,
   'com.rezics.semantic.identity-epoch.progress.v1': nonPersonal,
+  'com.rezics.semantic.identity-rating-repair.wake.v1': nonPersonal,
   'com.rezics.semantic.identity-rating-repair.continuation.v1': personal('voter'),
   'com.rezics.semantic.provider-review.projected.v1': nonPersonal,
   'com.rezics.semantic.erasure.progress.v1': personal('subject'),
