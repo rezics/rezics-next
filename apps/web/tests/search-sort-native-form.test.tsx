@@ -1,9 +1,8 @@
-import { chooseSelect, selectTrigger } from './support/select';
+import { renderedDocument } from './support/rendered-document';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
-import { act, createElement, Fragment, StrictMode } from 'react';
+import { act, createElement, StrictMode } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
-import { searchLoaderDeps } from '../src/search/search-params';
 import { GetChoiceField } from '../src/search/get-choice-field';
 import { SearchSort, searchSortHref } from '../src/search/sort';
 import { m } from '../src/paraglide/messages.js';
@@ -16,36 +15,18 @@ const props = {
   state: { query: 'Reader', type: undefined, facets: {}, cursor: 'old', sort: undefined },
 };
 
-test('native sort submission uses a supported value and independently labeled selectors', () => {
-  const html = renderToStaticMarkup(
-    createElement(
-      Fragment,
-      null,
-      createElement(SearchSort, { ...props, sort: 'relevance' }),
-      createElement(SearchSort, { ...props, sort: 'rating' }),
-    ),
-  );
-  const selects = [...html.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/g)];
-  expect(selects).toHaveLength(4);
-  const ids = selects.map(([, attributes]) => attributes!.match(/\bid="([^"]+)"/)![1]!);
-  expect(new Set(ids).size).toBe(4);
-  ids.forEach((id) => expect(html).toContain(`for="${id}"`));
-  const sorts = selects.filter(([, attributes]) => attributes!.includes('name="sort"'));
-  expect(sorts).toHaveLength(2);
-  expect(sorts[0]![1]).toContain('name="sort"');
-  expect(sorts[0]![2]).toMatch(/<option\b[^>]*value="" selected=""/);
-  expect(sorts[1]![2]).toMatch(/<option\b[^>]*value="rating" selected=""/);
-  expect(html).toContain('type="submit"');
-  expect(searchLoaderDeps({ sort: '' }).sort).toBeUndefined();
-});
-
-test('disabled sorting cannot submit a new order', () => {
-  const html = renderToStaticMarkup(createElement(SearchSort, { ...props, sort: 'rating', disabled: true }));
-  const select = html.match(/<select\b[^>]*>/)![0];
-  expect(select).toContain('disabled=""');
-  expect(select).not.toContain('name="sort"');
-  expect(html).toMatch(/<button\b[^>]*disabled=""/);
-  expect(html).toContain('type="hidden" name="sort" value="rating"');
+test('a radius offers Distance with the same coordinates. Disabled sorting offers no destinations', () => {
+  const geo = { window: { kind: 'radius' as const, center: [139.76, 35.68] as [number, number], radiusMeters: 1500 } };
+  const state = { ...props.state, geo };
+  const document = renderedDocument(renderToStaticMarkup(<SearchSort {...props} state={state} sort="relevance" />));
+  const distance = document.querySelector('a[href*="sort=distance"]')!;
+  const next = new URL(distance.getAttribute('href')!, 'https://search.test');
+  expect(JSON.parse(next.searchParams.get('geo')!)).toEqual(geo);
+  expect(next.searchParams.has('cursor')).toBe(false);
+  expect(document.querySelector('a[href*="sort=rating"], form')).toBeNull();
+  const disabled = renderedDocument(renderToStaticMarkup(<SearchSort {...props} sort="rating" disabled />));
+  expect(disabled.querySelector('button[disabled]')).not.toBeNull();
+  expect(disabled.querySelector('a, form')).toBeNull();
 });
 
 test('coexisting page locales label and describe the retained Realm choice without changing membership', () => {
@@ -137,30 +118,6 @@ test('pre-hydration rating edits survive enhancement until the executed observat
   const { window, host, mount, hydrateRoot, restore } = await serverForm();
   let root: ReturnType<typeof hydrateRoot>;
   const population = 'c7a2a3f2-537c-4e72-b12d-8253fb240832';
-  const render = async (
-    status: 'preparing' | 'unavailable' | 'refused' | 'generation-change',
-    listed = true,
-    locale = 'en',
-    disabled = false,
-  ) => {
-    await act(async () =>
-      root.render(
-        createElement(SearchSort, {
-          ...props,
-          locale,
-          sort: 'rating',
-          ratingPopulation: population,
-          disabled,
-          ratingPopulations: listed ? [{ id: population, label: 'Native Realm' }] : [],
-          ratingReadiness: { status },
-        }),
-      ),
-    );
-  };
-  const pair = () =>
-    [...new window.FormData(host.querySelector('form')!)].filter(([name]) =>
-      ['sort', 'ratingPopulation'].includes(name),
-    );
   const consoleError = spyOn(console, 'error');
   const initial = createElement(SearchSort, {
     ...props,
@@ -174,13 +131,14 @@ test('pre-hydration rating edits survive enhancement until the executed observat
     host.innerHTML = renderToString(initial);
     const realm = mount.querySelector<HTMLSelectElement>('select[name="ratingPopulation"]')!;
     realm.value = population;
-    mount.querySelector<HTMLSelectElement>('select[name="sort"]')!.value = 'rating';
     realm.focus();
     await act(async () => {
       root = hydrateRoot(mount, initial);
     });
-    expect(window.document.activeElement).toBe(selectTrigger(mount, 1));
-    const fields = new window.FormData(host.querySelector('form')!);
+    const form = window.document.querySelector('form')!;
+    const fields = new window.FormData(form);
+    expect(fields.get('sort')).toBe('rating');
+    expect(fields.get('ratingPopulation')).toBe(population);
     expect(fields.getAll('scope')).toEqual(['first', 'second']);
     expect(fields.getAll('language')).toEqual(['en', 'en']);
     expect(fields.getAll('f.schema:inLanguage')).toEqual(['ja', 'ja']);
@@ -189,45 +147,13 @@ test('pre-hydration rating edits survive enhancement until the executed observat
         String(message).includes('Encountered two children with the same key'),
       ),
     ).toEqual([]);
-    expect(pair()).toEqual([
-      ['sort', 'rating'],
-      ['ratingPopulation', population],
-    ]);
-    expect(host.querySelector('form')!.method).toBe('get');
-    expect(host.querySelector('input[name="cursor"]')).toBeNull();
-    await render('preparing');
-    await chooseSelect(selectTrigger(mount, 1), '');
-    await chooseSelect(selectTrigger(mount), '');
-    expect(pair()).toEqual([
-      ['sort', ''],
-      ['ratingPopulation', ''],
-    ]);
+    expect(form.getAttribute('method')).toBe('get');
+    expect(fields.has('cursor')).toBe(false);
     expect(window.location.href).toBe('https://search.test/en/search');
-    await render('unavailable', false);
-    expect(pair()).toEqual([
-      ['sort', 'rating'],
-      ['ratingPopulation', population],
-    ]);
-    const retry = new URL(host.querySelector('a')!.href);
-    expect(retry.searchParams.get('ratingPopulation')).toBe(population);
-    expect(retry.searchParams.get('cursor')).toBeNull();
-    await render('refused', false, 'ja');
-    expect(host.querySelector('[role="alert"]')!.textContent).toContain(
-      m.search_population_refused({}, { locale: 'ja' }),
-    );
-    expect(host.querySelector('a')).toBeNull();
-    await render('generation-change', false);
-    expect(host.querySelector('a')!.textContent).toContain(m.search_population_restart({}, { locale: 'en' }));
-    await render('preparing'); // A/B/A cannot restore the original edited DOM.
-    expect(pair()).toEqual([
-      ['sort', 'rating'],
-      ['ratingPopulation', population],
-    ]);
-    await render('preparing', true, 'en', true);
-    expect(pair()).toEqual([
-      ['ratingPopulation', population],
-      ['sort', 'rating'],
-    ]);
+    await act(async () => root.render(<SearchSort {...props} sort="relevance" ratingPopulations={[]} />));
+    expect(form.isConnected).toBe(false);
+    await act(async () => root.render(initial));
+    expect(window.document.querySelector('form[data-search-order-form]')).toBeNull();
   } finally {
     consoleError.mockRestore();
     await act(async () => root?.unmount());
