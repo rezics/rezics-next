@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
+import operationalFence from '../command/operational-fence.sql';
 import read from './read.sql';
 import readBatch from './read-batch.sql';
 
@@ -27,6 +28,15 @@ export async function readPartition(client: Queryable, partitionNo: number): Pro
     epoch: row.epoch,
     position: BigInt(row.position),
   };
+}
+
+/** Hold the active placement through the transaction that advances a maintenance cursor. */
+export async function lockActivePartition(
+  client: Pick<PoolClient, 'query'>,
+  partitionNo: number,
+): Promise<Pick<Partition, 'epoch' | 'position'> | null> {
+  const row = await nativeSourceQuery(client, operationalFence, { partition_no: partitionNo });
+  return row ? { epoch: row.epoch, position: BigInt(row.position) } : null;
 }
 
 export async function readPartitions(

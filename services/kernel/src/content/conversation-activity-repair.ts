@@ -1,9 +1,9 @@
 import type { Pool } from 'pg';
 import { deadlineClient, within } from './access-port.ts';
 import { beginTransaction, discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
-import operationalFence from '../command/operational-fence.sql';
+import { lockActivePartition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
-import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 import repairThreads from './conversation-activity-repair-threads.sql';
@@ -202,10 +202,9 @@ export async function repairConversationActivityPage(
       if (!(await readPendingHomes(client, [partitionNo], 'explicit')).length) return idle;
       await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ');
       try {
-        const partition = await nativeSourceQuery(client, operationalFence, { partition_no: partitionNo });
+        const partition = await lockActivePartition(client, partitionNo);
         if (!partition) throw new ActivityPlacementUnavailable('Conversation activity repair partition is unavailable');
-        const position = BigInt(partition.position);
-        const frontier = await ensureFrontier(client, partitionNo, partition.epoch, position);
+        const frontier = await ensureFrontier(client, partitionNo, partition.epoch, partition.position);
         const sourceComplete = frontier.complete;
         const boardPage = await repairBoardPage(client, partitionNo);
         if (boardPage) {
@@ -230,7 +229,7 @@ export async function repairConversationActivityPage(
           await client.query('COMMIT');
           return idle;
         }
-        const repaired = await repairThreadPage(client, partitionNo, partition.epoch, position, thread);
+        const repaired = await repairThreadPage(client, partitionNo, partition.epoch, partition.position, thread);
         await client.query('COMMIT');
         return {
           partition: partitionNo,
