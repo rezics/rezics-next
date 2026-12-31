@@ -77,6 +77,25 @@ one root per command. Accounts owns terminal erasure.
 
 ## Installed receivers
 
+The [personal agent tools](../../../packages/client/src/agent/library-operations.ts) use the same
+preview, confirmation, status, outcomes and cancellation routes through MCP and CLI. Follow the
+[owner walkthrough](../../../apps/web/public/agents/skills/rezics-collections/SKILL.md#review-and-execute-a-bulk-change)
+for confirmation and recovery. A normal review reads the operation and one outcome page per call.
+
+For exclusions or an explicit retry of terminal failures, the
+[replacement preview](../../../packages/client/src/agent/library-operation-manifest.ts) reads the
+original operation, up to 50 unfiltered 20-row outcome pages and the operation again. It requires all
+ordinals, distinct target identities and unchanged phase and counts. An interrupted read discards the
+partial walk. A complete read allows one destination lookup where applicable and one new native preview
+with the retained exact IDs, subject to the same admission bounds. Each preview needs its own approval.
+The agent checks the destination audience and revision again at dispatch. Per-target native authority
+continues to govern execution after dispatch.
+
+[Entry audiences](visibility.md#defaults-and-later-edits) survive status changes and restoration.
+Bulk results identify entries without disclosing each audience. The personal agent flags nonempty
+status and entry removal reviews with `mayAffectPublicEntries` and requires publish access to
+confirm them or restore an entry. Both kinds of removal additionally require discard access.
+
 The native ABI is `POST /v1/libraryOperations` for preview, `POST /v1/libraryOperations/:operationId:confirm` for
 explicit confirmation, and the existing status/outcomes/cancel routes for recovery. The confirmation command carries
 the operation identity and its own idempotency key. The default caller is `libraryWorkModule`, which registers
