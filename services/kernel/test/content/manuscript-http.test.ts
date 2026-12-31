@@ -284,6 +284,7 @@ test('inventory and history seek bounded metadata and recheck current ownership 
   }
   try {
     const inventory = await page(documents);
+    expect(inventory).not.toHaveProperty('headRevisionId');
     expect(inventory.nextCursor).toBeTruthy();
     const remaining = await page(documents, inventory.nextCursor!);
     expect(remaining.nextCursor).toBeNull();
@@ -293,6 +294,7 @@ test('inventory and history seek bounded metadata and recheck current ownership 
     expect(current.items).toEqual([{ ...changed.value, title: 'Revised chapter', updatedAt: expect.any(String) }]);
     expect(current.nextCursor).toBeTruthy();
     const earlier = await page(history, current.nextCursor!);
+    expect(earlier.headRevisionId).toBe(changed.value.revisionId);
     expect(earlier.items).toEqual([
       {
         catalogueId,

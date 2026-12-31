@@ -183,15 +183,17 @@ export async function listManuscriptPage(
   context: ReadContext,
 ): Promise<Anchored<ManuscriptPage>> {
   return ownerRead(deps, catalogueId, context, async ({ client, actor, route, epoch, versions, titles }) => {
+    let headRevisionId: string | undefined;
     if (documentId !== undefined) {
       if (routeOf(documentId) !== route) throw new ContentNotFoundError();
-      const head = await client.query<{ security_revision: string }>(ownedHead, [
+      const head = await client.query<{ security_revision: string; head_revision_id: string }>(ownedHead, [
         route,
         catalogueId,
         actor.accountId,
         documentId,
       ]);
       if (!head.rows[0]) throw new ContentNotFoundError();
+      headRevisionId = head.rows[0].head_revision_id;
       versions.set(documentId, head.rows[0].security_revision);
     }
     const limit = input.limit ?? HOSTED_PAGE_LIMIT;
@@ -250,6 +252,7 @@ export async function listManuscriptPage(
     }
     const last = page.at(-1);
     return {
+      ...(headRevisionId && { headRevisionId }),
       items: page.flatMap((row) =>
         row.revision_id && row.title !== null && row.sha256
           ? [

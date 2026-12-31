@@ -427,6 +427,15 @@ The growth result below covers the ordinary page without this additional work.
 
 ## Change page
 
+For a later check of one session, pass its previously observed revision as `afterRevision` to
+`progress_session.changes`. Keep that lower bound with the cursor for subsequent pages. A fresh
+request can instead seek past the last processed revision after an interruption. Read
+`progress_session.read` to establish the upper bound and stop there even if newer rows arrive.
+Both reads check the current owner. A completion or abandonment can advance the head without a
+recorded intent. A missing revision calls for review of the session. Journal edits are independent.
+The [mounted case](../../test/library/progress-http.test.ts) resumes after adding units to see a removal.
+The seek uses the same index and a strict lower bound even when the first recorded intent is far behind.
+
 - Touches: The same session load and snapshot as the unit page, then one `progress_change` keyset on `(route, session_id, change_no)`. The first fetch is `min(100, s + 1)`, with the same extra probe when `s` is 100 and the page is non-empty. A cursor seeks to `change_no`. It does not walk from change 1.
 - Bound: The page is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1 or 2, plus the session read, the admit and the partition read.
 - Growth check: `test/library/progress-store.test.ts`: `unit add, unit page and change page touch the same rows and statements at three scales` pages changes at limit 1 at scales 1, 4 and 16 with 500 x scale seeded rows per relation (500, 2,000 and 8,000), with no planner setting: one statement, constant rows, logarithmic blocks and no sequential scan. `test/library/sessions.test.ts`: `statement counts stay equal at three scales of unrelated sessions and units` lists changes at limit 1 and compares statements.

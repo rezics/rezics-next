@@ -437,3 +437,47 @@ test('large private text resumes at the byte boundary and rechecks a later trash
   await command(`${base}/${last.memoId}:trash`, { expectedVersionId: last.versionId }, 200);
   expect(await command(search, continuation, 200)).toEqual({ items: [], examined: 0, next: null });
 });
+
+test('a named correction can be removed without changing its target, but lost access never reports removal', async () => {
+  const { call, command } = fixture;
+  const source = await command(base, { body: fromPlainText('Correction') }, 200);
+  const target = await command(base, { body: fromPlainText('Earlier claim') }, 200);
+  const reference = { sourceMemoId: source.memoId, targetMemoId: target.memoId };
+  const search = `${base}:search`;
+  const read = () => command(search, { reference }, 200);
+  const sourcePath = `${base}/${source.memoId}`;
+  const linked = await command(
+    sourcePath,
+    { expectedVersionId: source.versionId, relation: { add: target.memoId, expectedTargetVersionId: target.versionId } },
+    200,
+    'PUT',
+  );
+  const point = await read();
+  expect(point).toEqual({
+    items: [],
+    next: null,
+    examined: 1,
+    reference: {
+      ...reference,
+      sourceVersionId: linked.versionId,
+      targetVersionId: target.versionId,
+      relationId: expect.any(String),
+    },
+  });
+  expect((await call('POST', search, { reference, limit: 1 })).status).toBe(400);
+  expect((await call('POST', search, { reference }, { other: true })).status).toBe(404);
+  const unlinked = await command(
+    sourcePath,
+    { expectedVersionId: linked.versionId, relation: { remove: point.reference.relationId } },
+    200,
+    'PUT',
+  );
+  expect((await read()).reference).toEqual({
+    ...reference,
+    sourceVersionId: unlinked.versionId,
+    targetVersionId: target.versionId,
+    relationId: null,
+  });
+  await command(`${base}/${target.memoId}:trash`, { expectedVersionId: target.versionId }, 200);
+  expect((await call('POST', search, { reference })).status).toBe(404);
+});

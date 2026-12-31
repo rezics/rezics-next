@@ -565,6 +565,17 @@ test('owners start and record every mode, page units and changes, and publish an
   expect(changes.map((change) => change.revision)).toEqual([2, 3]);
   expect(changes[0]).toMatchObject({ id: expect.any(String), createdAt: expect.any(String) });
 
+  const history = `/v1/progressSessions/${units.id}/changes`;
+  const initial = await request('owner', 'GET', history + '?afterRevision=1&limit=1');
+  expect(initial.body).toMatchObject({ changes: [changes[0]], next: expect.any(String) });
+  const continuation = '&cursor=' + encodeURIComponent(initial.body.next);
+  expect((await request('owner', 'GET', history + '?afterRevision=2' + continuation)).response.status).toBe(400);
+  expect((await request('owner', 'GET', history + '?afterRevision=2')).body).toEqual({
+    changes: [changes[1]],
+    next: null,
+  });
+  expect((await request('owner', 'GET', history + '?afterRevision=3')).body).toEqual({ changes: [], next: null });
+
   const logResponse = await request('owner', 'POST', '/v1/publishedLogs', {
     sessionId: units.id,
     note: 'A public reading milestone',

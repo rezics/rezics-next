@@ -23,6 +23,7 @@ const item = v.strictObject({
   ),
 });
 export const manuscriptPage = v.strictObject({
+  headRevisionId: v.exactOptional(hostedId),
   items: v.pipe(v.array(item), v.maxLength(20), v.readonly()),
   nextCursor: cursor,
 });

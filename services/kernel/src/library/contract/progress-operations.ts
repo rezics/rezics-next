@@ -147,6 +147,7 @@ export type SessionCommandOriginal = Readonly<{
 
 export type SessionReadInput = Readonly<{
   targetId?: string;
+  afterRevision?: number;
   checkHistory?: 'VERSION';
   presentation?: 'FULL';
   versionSubjectId?: string | null;

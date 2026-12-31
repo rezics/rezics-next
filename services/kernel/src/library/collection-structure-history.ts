@@ -40,6 +40,7 @@ export type CollectionStructureHistoryState = {
 };
 export type CollectionStructureHistoryChange = {
   address: string;
+  changeNo: string;
   operation: CollectionStructureHistoryKind;
   recordedAt: string;
   occurrenceId: string;
@@ -266,6 +267,7 @@ function viewChange(
   if (!recordedAt) throw new ProblemError('dependency_unavailable');
   return {
     address: addressFor(ring, route, collectionId, owner, row.changeNo, basis),
+    changeNo: row.changeNo,
     operation: row.changeKind as CollectionStructureHistoryKind,
     recordedAt,
     occurrenceId: row.memberId,
@@ -299,10 +301,23 @@ export function createCollectionStructureHistory(dependencies: {
   async function page(
     actor: Actor,
     collectionId: string,
-    options: { cursor?: string | null; limit?: number },
+    options: { cursor?: string | null; limit?: number; beforeChangeNo?: string; throughChangeNo?: string },
     deadline: number,
   ): Promise<CollectionStructureHistoryPage> {
     const { actor: curator, route } = await owner(actor, collectionId, deadline);
+    const { beforeChangeNo, throughChangeNo } = options;
+    if (beforeChangeNo !== undefined || throughChangeNo !== undefined) {
+      if (
+        options.cursor != null ||
+        !validSequence(beforeChangeNo) ||
+        !validSequence(throughChangeNo) ||
+        beforeChangeNo.length > 19 ||
+        throughChangeNo.length > 19 ||
+        beforeChangeNo === '0' ||
+        BigInt(beforeChangeNo) > BigInt(throughChangeNo)
+      )
+        throw new ProblemError('invalid_request');
+    }
     const limit = options.limit ?? DEFAULT_LIMIT;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) throw new ProblemError('invalid_request');
     const pageBinding = binding(pageOperation, route, collectionId, curator, limit);
@@ -318,6 +333,11 @@ export function createCollectionStructureHistory(dependencies: {
         const position = decodePosition(tokens, pageBinding, options.cursor);
         after = position.changeNo;
         basis = position.basis;
+      } else if (beforeChangeNo !== undefined && throughChangeNo !== undefined) {
+        // Resume an interrupted review by key. Neither number replaces today's curator checks.
+        if (BigInt(throughChangeNo) > BigInt(head.nextChangeNo)) throw new ProblemError('invalid_request');
+        after = beforeChangeNo;
+        basis.through = throughChangeNo;
       }
       const rows = await historyPage.run(client, {
         route,

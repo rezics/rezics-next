@@ -475,6 +475,7 @@ export const KnowledgeHistoricalOutlineSchema = t.Object(
 export const KnowledgeDocumentHistorySchema = t.Object(
   {
     documentId: UUID,
+    headRevisionId: UUID,
     revisions: t.Array(
       t.Object(
         {

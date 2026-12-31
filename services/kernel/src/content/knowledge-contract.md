@@ -120,6 +120,14 @@ omitted. Twenty trashed sources can fill the first page. Continue with `next` ev
 page. Only null ends the walk. Restart to pick up additions and restorations above the cursor.
 Incoming references and endpoint visibility can change without advancing the focal version.
 
+For a known pair, send only `reference: { sourceMemoId, targetMemoId }` to `knowledge_memo.search`.
+The response reports one examined pair, empty `items`, null `next` and `reference` with both IDs,
+`sourceVersionId`, `targetVersionId` and `relationId`. A null relation means two active, owned
+memos have no link in that direction. Missing permission, trash or purge withholds the observation.
+The [point read](memos/reference.sql) checks two exact owner keys and the unique directed pair
+in one snapshot. No excerpt, body, relation page or writing history is needed.
+[Removal and lost access](../../test/content/knowledge-memo.test.ts)
+
 ### Reopen a saved memo view
 
 [Saved views](memos/views.ts) belong to the same direct personal account as private memos.
@@ -374,6 +382,11 @@ structure-revision precondition and optional sibling anchor. Each successful str
 revision and a copy-on-write AVL sibling root; bounded order-key rebalancing touches only nearby siblings. Historical
 outline reads page that exact root, while structure history pages revision metadata and bounded placement changes.
 Owner-only document history labels the saver of each revision as owner or collaborator from the stored author.
+Each page reports the authorized document's current `headRevisionId` from the same placement lookup.
+For an incremental check, request one metadata row. Only when the ID differs, compare the two exact
+saved revisions and match references by local ID. This costs at most two bounded bodies with 64 references
+each, independent of other saves. It covers the selected source's outgoing references. Another document
+can add a backlink without changing this head.
 A cleared author returns unavailable. This adds a projection to each bounded metadata row without profile lookups,
 account IDs or claims about authorship of individual passages. Compare returns the exact bytes and digest for two owned
 revision IDs. These reads require current notebook authority and recheck current Subject eligibility. Moving a

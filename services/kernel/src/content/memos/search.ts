@@ -18,6 +18,7 @@ import searchPage from './search-page.sql';
 
 export type MemoSearch = KnowledgePageInput & {
   topic?: { memoId: string; versionId: string; slot: number; proof: string };
+  reference?: { sourceMemoId: string; targetMemoId: string };
   relations?: { memoId: string; direction: 'outgoing' | 'incoming' };
   tagLookup?: { prefix: string; after?: string };
   dayBounds?: string[];
