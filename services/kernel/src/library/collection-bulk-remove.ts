@@ -37,6 +37,7 @@ import { recordPublicCollectionReduction } from './collections.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
 import { isForeignReadNext } from './read-next.ts';
 import { readableMemberTargets } from './member-target.ts';
+import { resolveBulkSubject } from './collection-bulk-subject.ts';
 
 type Source = {
   accountId: string;
@@ -220,7 +221,10 @@ export async function executeCollectionRemoveTarget(
         context: { pool: deps.pool, deadline, partition },
       });
       const proof = await current.prepare!(attempt);
-      const readable = (await readableMemberTargets(deps, actor, [target.resource], deadline))[0] === true;
+      const readable =
+        target.subjectId === null
+          ? (await readableMemberTargets(deps, actor, [target.resource], deadline))[0] === true
+          : (await resolveBulkSubject(deps, command, attempt, deadline)) !== null;
       return { current, proof, readable };
     },
     async authorize(tx, attempt, prepared) {
