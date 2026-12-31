@@ -2,6 +2,7 @@ import type { CommandTransaction } from '../../command/command.ts';
 import {
   AGENT_IDENTITY_WORK_OWNER,
   COMMAND_HISTORY_KINDS,
+  LIBRARY_BULK_TARGET_COMMAND_KIND,
   EVENT_CLASSIFICATIONS,
   TECHNICAL_EVENT_SUBJECTS,
   type HistoryArtifactType,
@@ -10,6 +11,8 @@ import {
   type HistoryRegistry,
   nativeHistoryProducerFamily,
 } from '../contract/index.ts';
+
+import { LIBRARY_BULK_TARGET_HISTORY_OWNER } from './library-bulk-receipt-owner.ts';
 
 const profiles = new WeakMap<HistoryRegistry, string>();
 const artifacts = ['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1'] as const;
@@ -129,7 +132,8 @@ async function installWriterTypes(tx: CommandTransaction, history: HistoryRegist
       const id =
         artifactType === 'outbox-event/v1' ? 0 : COMMAND_HISTORY_KINDS[producer as keyof typeof COMMAND_HISTORY_KINDS];
       if (id === undefined) continue;
-      if (history.owner(artifactType, producer)) {
+      const owner = producer === LIBRARY_BULK_TARGET_COMMAND_KIND ? LIBRARY_BULK_TARGET_HISTORY_OWNER : producer;
+      if (history.owner(artifactType, owner)) {
         add(producer, id, 'associated');
         if (producer === 'content.report.create' || producer === 'com.rezics.content.report.created.v1')
           add(producer, id, 'anonymous-report');

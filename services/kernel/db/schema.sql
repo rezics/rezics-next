@@ -1466,8 +1466,14 @@ BEGIN
         variant_name:='anonymous-report';
       ELSIF attribution.principal_kind='account' AND attribution.requested_by IS NULL AND NEW.subject IS NULL THEN
         IF attribution.principal_id='00000000-0000-8000-8000-000000000001'
-          AND attribution.client_id IN ('internal-semantic-erasure','internal-semantic-erasure-source')
-          AND writer IN ('com.rezics.semantic.erasure.checkpoint.v1','com.rezics.semantic.erasure.scheduled.v1') THEN
+          AND ((attribution.client_id='internal-semantic-context-directory'
+             AND writer='com.rezics.semantic.context-directory.changed.v1' AND NEW.data='{}'::jsonb)
+           OR (attribution.client_id IN ('internal-semantic-erasure','internal-semantic-erasure-source')
+             AND writer IN ('com.rezics.semantic.erasure.checkpoint.v1','com.rezics.semantic.erasure.scheduled.v1'))
+           OR (attribution.client_id='internal-semantic-erasure'
+             AND writer IN ('com.rezics.semantic.canonical-generation.committed.v1',
+                            'com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1')
+             AND NEW.data->>'partition'=NEW.partition_no::text)) THEN
           variant_name:='technical';
         ELSIF attribution.client_id='semantic-account-agent' AND NEW.event_count=1
           AND writer='com.rezics.semantic.erasure.checkpoint.v1' AND NEW.data='{}'::jsonb
