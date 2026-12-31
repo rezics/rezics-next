@@ -216,6 +216,16 @@ function VisitorDraft({
       <div ref={composer} className="max-lg:[&_[data-reply-mode]:not([data-reply-mode=full])_.ProseMirror]:min-h-40!">
         <MemoComposer
           key={starter ? 'starter' : 'memo'}
+          handoff={
+            valid && !changing && !device.busy && !device.failure
+              ? {
+                  baseVersion: device.saved?.head.version ?? null,
+                  draft: !device.stored,
+                  autosave: !!device.saved,
+                  current: () => !pending.current && current(),
+                }
+              : null
+          }
           editPositionRef={reveal}
           value={draft}
           locale={locale}

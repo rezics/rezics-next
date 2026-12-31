@@ -14,6 +14,7 @@ The adapter reads the remaining operations from the native mounts directly.
 | Entry                         | Use                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `@rezics/operations`          | Immutable descriptors, catalogue, rate declarations and protocol headers |
+| `@rezics/operations/agent-handoff` | [Validate selected context and a proposed edit](../../docs/products/platform/agent-handoff.md) for one Web review |
 | `@rezics/operations/subject-choice` | [Plan, classify and rank Subject searches](subject-choice.md) |
 | `@rezics/operations/music` | Audio submission, release and verified transfer contracts |
 | `@rezics/operations/protocol` | Session and idempotency header names and exact Library exposure markers  |

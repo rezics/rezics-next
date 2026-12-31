@@ -193,6 +193,19 @@ export function BookChoice({
           selection={selection}
           intent={request || copy.preview}
           port={port}
+          refine={(next) => {
+            if (!port.current()) return;
+            select(undefined);
+            setPlan(next);
+            refresh((value) => value + 1);
+            setEdit(true);
+            setAssist(false);
+            requestAnimationFrame(() => {
+              if (!port.current()) return;
+              review.current?.focus({ preventScroll: true });
+              review.current?.scrollIntoView({ block: 'start' });
+            });
+          }}
           edit={() => {
             select(undefined);
             requestAnimationFrame(() => submit.current?.focus());

@@ -32,6 +32,37 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 
 const button = 'ui-control';
+export const correctionOperations = [
+  'library_entry_annotation_correction.create',
+  'library_entry_annotation_correction.confirm_item',
+  'library_entry_annotation_correction.read',
+  'library_entry_annotation_correction.cancel',
+] as const;
+
+export async function openCorrection(
+  viewer: string | null | undefined,
+  current: () => boolean,
+  refreshEntries: () => Promise<void>,
+) {
+  if (!viewer || !current()) return;
+  const identity = await captureCorrectionSender();
+  if (!current() || !identity || identity.viewer !== viewer) return;
+  return new SelectedCorrection(
+    {
+      send: (command) => sendSelectedCorrection({ data: { identity, command } }),
+      read: (reviewId, page) => readSelectedCorrection({ data: { viewer, reviewId, page } }),
+      personal: async (subjectId) => {
+        const result = await readPrivateEntryForSubject({ data: { subjectId } });
+        return result.kind === 'ready' && result.viewer === viewer
+          ? { kind: 'ready', entry: result.entry }
+          : { kind: 'unavailable' };
+      },
+    },
+    current,
+    refreshEntries,
+  );
+}
+
 export function useSelectedEntryCorrectionAccess() {
   const createAllowed = useOperation('library_entry_annotation_correction.create');
   const confirmAllowed = useOperation('library_entry_annotation_correction.confirm_item');
@@ -78,12 +109,7 @@ export function useSelectedEntryCorrection({
     open() {
       if (disabled || lease.current || !isCurrent()) return;
       const subject = session.subject;
-      const captured = origin?.capture(
-        'library_entry_annotation_correction.create',
-        'library_entry_annotation_correction.confirm_item',
-        'library_entry_annotation_correction.read',
-        'library_entry_annotation_correction.cancel',
-      );
+      const captured = origin?.capture(...correctionOperations);
       setVisit({
         selection: captureSelection(entries, selected),
         current: () => latest.current.subject === subject && latest.current.isCurrent() && (captured?.() ?? true),
@@ -92,6 +118,7 @@ export function useSelectedEntryCorrection({
     editor:
       visit && refreshEntries ? (
         <CorrectionVisit
+          viewer={session.subject}
           entries={entries}
           selection={visit.selection}
           isCurrent={visit.current}
@@ -108,6 +135,7 @@ export function useSelectedEntryCorrection({
 }
 
 export function CorrectionVisit({
+  viewer,
   entries,
   selection,
   isCurrent,
@@ -117,6 +145,7 @@ export function CorrectionVisit({
   onClose,
   makeController,
 }: {
+  viewer?: string | null | undefined;
   entries?: readonly PersonalLibraryEntry[];
   selection: readonly SelectedEntry[];
   isCurrent: () => boolean;
@@ -192,26 +221,8 @@ export function CorrectionVisit({
     if (!current() || lease.current || preparing) return;
     setPreparing(true);
     try {
-      let visit: SelectedCorrection;
-      if (makeController) visit = makeController(current);
-      else {
-        const identity = await captureCorrectionSender();
-        if (!current() || !identity) return;
-        visit = new SelectedCorrection(
-          {
-            send: (command) => sendSelectedCorrection({ data: { identity, command } }),
-            read: (reviewId, page) => readSelectedCorrection({ data: { viewer: identity.viewer, reviewId, page } }),
-            personal: async (subjectId) => {
-              const result = await readPrivateEntryForSubject({ data: { subjectId } });
-              return result.kind === 'ready' && result.viewer === identity.viewer
-                ? { kind: 'ready', entry: result.entry }
-                : { kind: 'unavailable' };
-            },
-          },
-          current,
-          refreshEntries,
-        );
-      }
+      const visit = makeController ? makeController(current) : await openCorrection(viewer, current, refreshEntries);
+      if (!current() || !visit) return;
       setController(visit);
       await visit.create(correctionInput(selection, draft));
     } finally {

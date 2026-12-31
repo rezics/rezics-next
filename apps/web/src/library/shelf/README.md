@@ -203,6 +203,8 @@ Explain why they cannot change status and omit its controls. The expected change
 loaded state keys to the requested key. Keep every reviewed target in the preview, including matches.
 Cancel dismisses an unconfirmed preview locally and keeps the selection. Only reported outcomes count
 as actual changes. Open admitted note and priority corrections from the selection review.
+[Suggest priorities](../selected-entry-correction.md#ask-for-priorities) starts with the
+retained checked entries across pages. Choose up to 16 for one request and confirm each edit in Library.
 
 Table mode keeps one table for the current window, including the initial HTML and phone widths. The layout
 and column controls continue to describe that same table when a reader resizes or opens a saved view.

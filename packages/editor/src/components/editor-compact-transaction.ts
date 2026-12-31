@@ -349,13 +349,14 @@ export function compactHistoryState(state: EditorState): EditorState {
 export function compactIdentityTransaction(state: EditorState, steps: readonly Step[]): Transaction | null {
   const transaction = compactTransaction(state);
   for (const step of steps) transaction.step(step);
-  const result = transaction.doc;
   try {
+    // Resolving a lazy text replacement can itself exceed the snapshot byte budget.
+    const result = transaction.doc;
     editorSnapshot(result, state.schema.nodes.image ? 'blocks' : 'text');
+    if (result.eq(state.doc)) return state.tr;
   } catch {
     return null;
   }
-  if (result.eq(state.doc)) return state.tr;
   return transaction.setSelection(transaction.selection).setStoredMarks(state.storedMarks);
 }
 

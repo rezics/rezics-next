@@ -56,6 +56,24 @@ Verify the document identity and saved version before passing a passage to the m
 [Studio’s chapter search](../../apps/web/src/studio/manuscript-contract.md#find-a-passage-in-saved-chapters)
 keeps passages in the author’s current visit.
 
+## Review selected wording
+
+Studio and Notes pass the current controlled snapshot to `passageEditRef`. A caret returns
+`missing`, even under a heading. An explicit selection can span up to 20 top-level paragraphs
+or headings, 20 text runs and 4,000 UTF-16 units. Each change of block or formatting starts
+a new part. The host receives the selected strings with their original spacing. Coordinates,
+marks and unselected text stay in the editor. A selection containing links, spoilers, nested
+content, embedded nodes, control characters, directional overrides or isolates, or a split
+surrogate pair is unsupported. Narrow the selection to ordinary text.
+
+Check `current()` before sharing the selection and reviewing the reply. Pass approved
+`{ part, text }` entries to `replace` with unique, one-based part numbers. Omitted parts
+retain their wording. Each replacement must include non-whitespace text and the resulting
+selection must fit the same limits. The editor checks the editing visit, snapshot,
+selection and full document budget before changing the draft. One Undo restores the
+original text. The revised passage stays selected for another review. The host retains
+its usual save behavior and decides whether this account can act.
+
 ## Recheck glossary entries in Notes
 
 In an editable, saved Blocks note, choose **Import glossary** and **Rows with entry IDs**.

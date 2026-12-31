@@ -5,6 +5,7 @@ import { selectionGroups } from '../selection-identity';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { OperationReference } from '../bulk-operation-presentation';
 import { useShelfReturn, type useShelfSortReturn } from './shelf-return';
+import { useShelfAssistant } from '../selected-entry-correction/assistant';
 import { useSelectedEntryCorrection, useSelectedEntryCorrectionAccess } from '../selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from '../label-consolidation/selection';
@@ -389,6 +390,7 @@ function ShelfSelectionBar({
   launcher,
   previewRef,
   correction,
+  assistant,
   correctionRef,
 }: {
   controls: Controls;
@@ -396,6 +398,7 @@ function ShelfSelectionBar({
   previewRef: RefObject<HTMLElement | null>;
   correctionRef: RefObject<HTMLDivElement | null>;
   correction: ReturnType<typeof useSelectedEntryCorrection>;
+  assistant: ReturnType<typeof useShelfAssistant>;
   bulkRemoval: ReturnType<typeof useBulkLibraryRemoval>;
   selectionLimitReached: boolean;
 }) {
@@ -524,8 +527,9 @@ function ShelfSelectionBar({
             )
           }
           actions={
-            secondaryActions || inventory ? (
+            secondaryActions || inventory || assistant ? (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {assistant?.action}
                 {inventory?.action}
                 {pageOnly ? <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} /> : null}
                 {canReview ? <ShelfLabelAction controls={controls} /> : null}
@@ -540,6 +544,7 @@ function ShelfSelectionBar({
           moreLabel={m.library_selection_more()}
         />
       ) : null}
+      {assistant?.dialog}
       {inventory?.dialog}
       <SelectionReviewView
         open={reviewOpen}
@@ -1221,6 +1226,13 @@ function ShelfEntriesPage({
       if (launcher.current?.isConnected) launcher.current.focus();
     },
   });
+  const assistant = useShelfAssistant(
+    correctionAccess && shelfRows.writeAdmitted && !correction.editor && !shelfRows.labelSelectionBlocked
+      ? shelfRows.inventory
+      : null,
+    mutationLease,
+    refreshEntries,
+  );
   const destination = useShelfDestination();
   const controls: Controls = {
     ...shelfRows,
@@ -1322,6 +1334,7 @@ function ShelfEntriesPage({
       launcher={launcher}
       previewRef={previewRef}
       correction={correction}
+      assistant={assistant}
       correctionRef={correctionRef}
     />
   );

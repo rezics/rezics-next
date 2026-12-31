@@ -5,6 +5,9 @@ point. From **Library → Books by work**, the initial source is your bookshelf.
 source at any time before searching. The request, proposed filters and results stay in
 the current visit. They do not become a saved search, a feed subscription or a review.
 
+From the results, [refine a search with your assistant](../../products/platform/agent-handoff.md#refine-a-book-search).
+Keep individual filter changes and edit them before running the next search.
+
 ## A light book for tonight
 
 > 今晚想读一本轻松的，中文，20 万字以内，不要悲剧，最好是我已经买了但没读的。

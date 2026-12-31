@@ -1,3 +1,5 @@
+import type { PassageEditReader } from '@rezics/editor';
+import { PassageHandoff } from '../ai/passage-handoff';
 import { ManuscriptBylinePicker } from './manuscript-byline';
 import { bylineCopy } from './manuscript-byline-copy';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -241,6 +243,7 @@ function Editor({
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
   const progress = useManuscriptProgress(visit, binding, state);
+  const passage = useRef<PassageEditReader>(null);
   const [positionMissing, setPositionMissing] = useState(false);
   const [missed, setMissed] = useState(false);
   const [kept, setKept] = useState(false);
@@ -1099,6 +1102,36 @@ function Editor({
                         book={heading}
                       />
                     )}
+                  {!previewing &&
+                    phase === 'editing' &&
+                    hasBody &&
+                    !busy &&
+                    !stale &&
+                    !uploading &&
+                    snapshot === 'ready' && (
+                      <PassageHandoff
+                        kind="studio"
+                        read={passage}
+                        value={working.body}
+                        origin={{
+                          baseVersion: saved?.revisionId ?? null,
+                          draft: !saved || dirty,
+                          current: () => {
+                            const now = visit.snapshot();
+                            return (
+                              visit.isCurrent() &&
+                              now.phase === 'editing' &&
+                              now.working.body === working.body &&
+                              now.saved?.revisionId === saved?.revisionId &&
+                              now.snapshot === 'ready' &&
+                              !now.uploading &&
+                              !now.review &&
+                              now.error?.kind !== 'stale'
+                            );
+                          },
+                        }}
+                      />
+                    )}
                   <span role="status" className="ms-auto">
                     {saveStatus()}
                   </span>
@@ -1270,6 +1303,7 @@ function Editor({
               <PreferredRichTextEditor
                 {...extensions}
                 {...progress.editorProps}
+                passageEditRef={passage}
                 {...(arrangeSections ? { outlineSections: arrangeSections } : {})}
                 editPositionRef={restorePosition}
                 className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}

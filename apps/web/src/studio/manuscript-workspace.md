@@ -9,6 +9,11 @@ creation receipt refers to an opening that has since changed or become public, S
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
+Select passage text and choose
+[Ask assistant](../../../../docs/products/platform/agent-handoff.md#revise-part-of-a-draft)
+to compare editable replacements. Applying a selection returns to the same draft.
+Saving, placing a chapter and publishing remain separate decisions.
+
 ## Choose a byline
 
 [Choose the name readers see](../../../../docs/products/creation/studio.md#choose-the-name-readers-see)

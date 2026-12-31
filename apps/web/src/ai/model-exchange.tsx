@@ -44,10 +44,12 @@ function BrowserAction({
   prompt,
   accept,
   responseConstraint,
+  current,
 }: {
   prompt: string;
   accept: (answer: string) => boolean;
   responseConstraint: object;
+  current: () => boolean;
 }) {
   const api =
     typeof window === 'undefined' ? undefined : (window as Window & { LanguageModel?: BrowserModel }).LanguageModel;
@@ -85,14 +87,14 @@ function BrowserAction({
   }
 
   async function suggest() {
-    if (!provider || running.current) return;
+    if (!provider || running.current || !current()) return;
     const task = new AbortController();
     running.current = task;
     setStatus('working');
     try {
       const session = await provider.create({ ...options, signal: task.signal });
       try {
-        if (task.signal.aborted) return;
+        if (task.signal.aborted || !current()) return;
         setAvailability('available');
         const answer = await session.prompt(prompt, {
           signal: task.signal,
@@ -144,13 +146,15 @@ export function ModelExchange({
   accept,
   acceptHosted,
 }: {
-  task: InferenceTask | { purpose: 'personal'; prompt: string };
+  task: InferenceTask | { purpose: 'personal'; prompt: string; handoff?: { current: () => boolean } };
   constraint: object;
   accept: (answer: string) => boolean;
   acceptHosted?: (answer: string) => boolean;
 }) {
   const prompt = task.purpose === 'personal' ? task.prompt : inferencePrompt(task);
   const feed = task.purpose === 'feed_tuning';
+  const handoff = task.purpose === 'personal' ? task.handoff : undefined;
+  const current = handoff?.current ?? (() => true);
   const [reply, setReply] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
@@ -159,7 +163,7 @@ export function ModelExchange({
   const text = useRef<HTMLTextAreaElement>(null);
 
   async function share() {
-    if (!preview.current?.open || shareStatus === 'sharing') return;
+    if (!preview.current?.open || shareStatus === 'sharing' || !current()) return;
     setCopyStatus('idle');
     setShareStatus('sharing');
     let failed = false;
@@ -172,11 +176,13 @@ export function ModelExchange({
   }
 
   async function copy() {
+    if (!current()) return;
     if (shareStatus === 'failed') setShareStatus('ready');
     try {
       await navigator.clipboard.writeText(prompt);
       setCopyStatus('copied');
     } catch {
+      if (!current()) return;
       setCopyStatus('manual');
       if (preview.current) preview.current.open = true;
       text.current?.focus();
@@ -194,6 +200,7 @@ export function ModelExchange({
           className="min-w-0"
           onToggle={(event) => {
             const section = event.currentTarget;
+            if (section.open && !current()) return;
             setShareStatus(section.open && canSharePrompt(prompt) ? 'ready' : 'hidden');
             if (section.open) section.scrollIntoView({ block: 'nearest' });
           }}
@@ -227,21 +234,25 @@ export function ModelExchange({
           )}
           <a
             href={
-              task.purpose === 'personal'
-                ? '/agents/skills/rezics-subjects/SKILL.md'
-                : feed
-                  ? '/agents/skills/rezics-feeds/SKILL.md'
-                  : '/agents/skills/rezics-reading/SKILL.md'
+              handoff
+                ? '/agents/skills/rezics-handoff/SKILL.md'
+                : task.purpose === 'personal'
+                  ? '/agents/skills/rezics-subjects/SKILL.md'
+                  : feed
+                    ? '/agents/skills/rezics-feeds/SKILL.md'
+                    : '/agents/skills/rezics-reading/SKILL.md'
             }
             target="_blank"
             rel="noopener noreferrer"
             className="ui-touch-target inline-flex min-h-9 min-w-0 items-center gap-1 underline underline-offset-4"
           >
-            {task.purpose === 'personal'
-              ? m.open_music_agent()
-              : feed
-                ? m.ai_exchange_agent_feed()
-                : m.ai_exchange_agent_reading()}
+            {handoff
+              ? m.ai_handoff_guide()
+              : task.purpose === 'personal'
+                ? m.open_music_agent()
+                : feed
+                  ? m.ai_exchange_agent_feed()
+                  : m.ai_exchange_agent_reading()}
             <ExternalLink aria-hidden className="size-3.5 shrink-0" />
             <span className="sr-only"> {m.catalogue_context_new_tab()}</span>
           </a>
@@ -280,7 +291,7 @@ export function ModelExchange({
         {m.feeds_ai_apply()}
       </Button>
       <div className="min-w-0 border-t pt-3">
-        <BrowserAction prompt={prompt} accept={accept} responseConstraint={constraint} />
+        <BrowserAction prompt={prompt} accept={accept} responseConstraint={constraint} current={current} />
       </div>
       {task.purpose !== 'personal' && <HostedAction task={task} accept={acceptHosted ?? accept} />}
     </div>

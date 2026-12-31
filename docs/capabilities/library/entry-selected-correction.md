@@ -84,7 +84,7 @@ lease, source lifetime and departure owner compose this review. The receiving gu
 [Selected correction](../../../apps/web/src/library/selected-entry-correction.md).
 
 The consumer uses generated create/read/confirm/cancel calls and the installed addressed personal-entry reader.
-Review pages contain four comparisons and exact intended values. Acknowledged confirmation refreshes the current
+Review pages contain four comparisons and exact intended values. In the shared-field editor, acknowledged confirmation refreshes the current
 bounded Entries page at its original address; it does not locally reorder priority or replace source/filter/order.
 Reopening a page reads at most four personal Entries separately from native outcomes. A new native page clears earlier readback immediately, so an unavailable row cannot retain a prior private note while other current reads finish. Returning refreshes the same bounded source before another deliberate review. An uncertain confirmation
 retains its original body, epoch, position, logical key and encrypted original authorization. Cancellation reconciles
@@ -99,3 +99,21 @@ memory retains one four-row native page, at most four separate current facts, up
 one uncertain command. Native account/Subject preparation, review/item locks, Entry/annotation CAS, original receipts,
 History/events and source fences retain the costs and replay/no-effect distinctions above. No query or History scan
 is introduced. Native limits, expiry, retention and response ceilings remain unchanged.
+
+## Personal assistance on the shelf
+
+[Suggest priorities](../../../apps/web/src/library/selected-entry-correction.md#ask-for-priorities)
+takes up to 16 explicitly chosen entries across the existing shelf selection. A reader who checks
+a seventeenth title can choose that one in place of an earlier title. The reader never commits
+a query result by accepting a model reply. [Portable proposals](../../../packages/operations/src/agent-handoff-library.ts)
+can name only distinct numbered members of this request and propose priorities or optional private
+note replacements. The reader can edit and omit fields before requesting a native comparison.
+The assistant receives no writer or native review identifier.
+
+For each request and before native review, [recheck](../../../apps/web/src/library/shelf/inventory/check.ts)
+the original viewer, source positions, exact identities, revisions, titles and edition descriptions.
+This costs at most 16 selected source pages of 20 entries each, four reads in flight. A failed read
+or changed entry blocks that attempt. The observations do not form a cross-page snapshot.
+The browser keeps at most the existing 100 selected shelf references and one request of 16 entries.
+The same four-item review pages, confirmation guards, cancellation and private fact reads apply.
+This dialog defers the current shelf refresh until return to preserve access to remaining items.
