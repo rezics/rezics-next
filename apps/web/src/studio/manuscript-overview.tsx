@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { localizeHref } from '../paraglide/runtime.js';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { ShellPathLink } from '../shell/path-link';
@@ -630,28 +631,14 @@ export function ManuscriptOverview({
                 })}
               </ol>
               {choosing && <div className="studio-action-row">{advance}</div>}
-              {found.length > pageSize && (
-                <div className="studio-action-row">
-                  <Button
-                    type="button"
-                    className={control}
-                    variant="outline"
-                    disabled={busy || !page}
-                    onClick={() => change({ page: page - 1 })}
-                  >
-                    {m.search_window_previous({}, options)}
-                  </Button>
-                  <Button
-                    type="button"
-                    className={control}
-                    variant="outline"
-                    disabled={busy || start + pageSize >= found.length}
-                    onClick={() => change({ page: page + 1 })}
-                  >
-                    {m.search_window_next({}, options)}
-                  </Button>
-                </div>
-              )}
+              <CataloguePageNavigation
+                page={page + 1}
+                pages={Math.ceil(found.length / pageSize)}
+                labels={{ navigation: desk.title }}
+                locale={locale}
+                onPageChange={(target) => change({ page: target - 1 })}
+                disabled={busy}
+              />
             </>
           )}
         </>
