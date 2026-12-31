@@ -192,12 +192,14 @@ async function verifyProjected(sources: readonly ReportSource[]): Promise<void> 
        WHERE type=$1 AND data->>'reportId'=$2 ORDER BY partition_no,position,event_seq`,
       [projectedType, reportId],
     );
-    expect(projections.rows).toEqual(
-      [
-        { partition_no: partitionOf(plan.target.postRoute), subject: plan.target.postId, data: event.data },
-        { partition_no: partitionOf(plan.target.boardRoute), subject: plan.target.boardId, data: event.data },
-      ].sort((left, right) => left.partition_no - right.partition_no),
+    expect(projections.rows).toEqual([
+      { partition_no: partitionOf(plan.target.postRoute), subject: plan.target.postId, data: event.data },
+    ]);
+    const candidate = await db.admin.query(
+      `SELECT target_id FROM content.publication_report_candidate WHERE route=$1 AND board_id=$2 AND report_id=$3`,
+      [plan.target.boardRoute, plan.target.boardId, reportId],
     );
+    expect(candidate.rows).toEqual([{ target_id: plan.target.postId }]);
     expect(JSON.stringify(projections.rows)).not.toContain(evidence);
     expect(JSON.stringify(projections.rows)).not.toContain(fixture.reporter.accountId);
 

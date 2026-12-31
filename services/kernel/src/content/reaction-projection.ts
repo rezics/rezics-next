@@ -4,6 +4,7 @@ import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import { projectBatch, type BatchResult, type CloudEvent, type Envelope } from '../events/log.ts';
 import { WORK_QUEUES } from '../work/queues.ts';
+import actors from './account-erasure-reaction-actors.sql';
 import readTargetOwner from './reaction-count-owner.sql';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, REACTION_KINDS, type ContentEventData } from './events.ts';
@@ -91,6 +92,10 @@ async function applyTarget(client: PoolClient, changes: readonly Change[]): Prom
     const prior = winners.get(change.actorId);
     if (!prior || newer(change, prior)) winners.set(change.actorId, change);
   }
+  const ids = [...winners.keys()];
+  const sources = await actors.run(client, { routes: ids.map(route), actors: ids });
+  for (const source of sources) if (source.deleted) winners.delete(source.actor_id);
+  if (winners.size === 0) return;
   const assignments = [...winners.values()];
   const is_vote = isEnabledContentVote(first.kind ?? first.previousKind);
   const slots = {

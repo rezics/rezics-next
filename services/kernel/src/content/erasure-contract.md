@@ -51,8 +51,13 @@ The content participant closes an account-local locator fence before its first p
 locator committed before closure is visible to later pages; an effect arriving after closure writes no locator,
 records an Access late item, applies the same disposition and resolves the late item only after that disposition
 commits. The participant processes at most 50 keys per page and never holds a connection across partitions.
-Locator effects add one locked point read, or one insert for the account's first locator; closing the fence is one
-account-partition statement.
+The account partition admits one random job ID against the exact Access barrier. The workflow carries that
+ID and a step number. [Native progress](account-erasure-status.sql) owns the cursor, phase and cumulative
+evidence of data found. Indexed source reads recover missing projections only against the matching
+tombstone and current partition coverage. [Late recovery](account-erasure-late.ts) replays the recorded
+locator and resolves it after the source disposition. A missing proof leaves the participant pending.
+Hosted and discussion continuations retain only resource coordinates and bounded results in
+`content.erasure_page_receipt`. Maintenance markers carry a random UUID.
 
 Pending pages enqueue their existing successor with its delay in the governance queue. A retained moderation
 statement schedules its purge the same way using the earliest remaining expiry. This releases the running
@@ -75,34 +80,40 @@ The retention inventory follows.
 
 | Store | Erasure disposition | Retained data and purpose | Trigger |
 | --- | --- | --- | --- |
-| `content.post` and `content.revision` | Erase every available post not both available and published; clear its title when it opens a thread. Erase every non-head revision body and search text for retained posts. | A published, available post, its current revision and author id remain public; Accounts renders the author as `{ id, state, kind }`. | Authored-items page under the closed fence. |
+| `content.post` and `content.revision` | Erase every available post not both available and published; clear its title when it opens a thread. Erase every non-head revision body and search text for retained posts. | A published, available post retains its current revision and account tombstone ID. The irreversible `author_erased` flag bars restoration and new discussion links. | Authored-items page under the closed fence. |
 | [`content.discussion_link`](discussion-links.md#permanent-erasure) | Retire both directions of every incident pair in Realm pages of at most 100 when the opening or author is permanently erased. | Retain manager decision history. Reversible hiding preserves the existing pair. | Authored items including late delivery, or Post purge. |
 | `content.thread` | Clear the title and review-live state when its opening post is erased. | A thread whose opening post remains published and available is retained with that post. | Authored-items page under the closed fence. |
-| `content.media` and stored objects | Erase personal uploads and delete each stored object before removing its upload locator. | Retain media of published or transferred posts, retained Knowledge publications, Realm and Zone claims and adopted Wiki images. | Uploads page; object deletion is the delivery proof. |
+| `content.media` and stored objects | Erase personal uploads and delete each stored object before removing the locator. Clear uploader and reservation identity for erased and retained media. | Retain media of published or transferred posts, retained Knowledge publications, Realm and Zone claims and adopted Wiki images. | Uploads page; object deletion is the delivery proof. |
 | Drive | [Dispose](files/erase.sql) owned projects and versions. Remove recipient offers, contribution and reviewer identities, change cursors and the account's policy overrides. | A completed transfer remains with the recipient. Pending transfers are closed and private objects must finish retirement. |
 | Hosted music | [Delete one submission](music/erase.sql) and queue its chunks for deletion per step. Clear contributor, reviewer and principal links on other owners' music. | Another owner's reviewed outcome survives removal of a reviewer. | [Video phase](#video-phase) and [custody proof](video/erasure-proof.sql). |
 | Hosted video submissions, releases and private masters | [Stop delivery, detach the uploader and erase draft data](video/erasure.ts). The job removes release, object and evidence pages and holds an account locator until it finishes. | A retired package ID and independently admitted cut may remain. Catalogue evidence, appearances and other owners' packages have their own lifecycles. | [Video phase](#video-phase), before upload delivery proof. |
 | Video usage, contributor, reviewer and decision roles | Move physical cleanup to staging and remove the owner charge. Clear the contributor, current reviewer, private decision text and each matching actor or delegating principal on package and work records. | An unrelated owner's approval outcome survives. The most recent review revision determines whose delegated reason to remove. | Indexed owner and role pages, followed by [empty-store proof](video/erasure-proof.sql). |
-| Authored fields | Clear body and mark erased unless the anonymous reader is served the field. | Fields served to anonymous readers remain as public contributions. | Uploads page. |
+| Authored fields | Detach the author. Clear the body and mark erased unless the anonymous reader is served the field. | Fields served to anonymous readers remain as public contributions. | Uploads page. |
 | `content.report` | Clear reporter identity, evidence text and the rule reference. Keep the report and its decision. | No account attribution, evidence text or rule reference is retained. | Reporter-locator page. |
 | `content.moderation_decision` | Clear the decider. Clear statements outside the exception window. | Statements of reasons from the previous 183 days remain for the affected person's complaint and are purged at each decision's expiry. | Moderation-locator page and expiry purge. |
 | `content.account_erasure_statement` | Delete the expiry key after the statement purge. | Only the decision id, owner route and exact expiry are held to schedule that purge; the row is deleted at expiry. | Retained statement disposition, including late fenced effects. |
 | `content.author_erasure_checkpoint` | Delete the continuation when installing a terminal receipt or removing either party, including after cancellation. | Up to 16 KiB of private progress per original operation until either transition. It supplies no terminal proof. | Operation update in the same transaction. |
 | `content.operation` | Clear every party field naming the account after its workflow is terminal. | The bound identity and any terminal receipt survive without the erased party. | Party-locator page. |
-| `content.reaction` and `content.reaction_liked_version` | Delete the account's reaction rows first; delete its exact source-version row only after the indexed reaction existence probe is empty. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
+| `content.reaction` and `content.reaction_liked_version` | Clear the actor slots and source version. Drain projected contributors and reactor rows and adjust counts by the actual removed contribution. A stale projection cannot restore a deleted actor. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
 | `content.benchmark_sponsor_call` and `content.benchmark_sponsor_day` | [Detach author, version and entry links, clear operator links and delete account days](benchmarks/sponsor-erase.sql) in pages of 16 or fewer. | Only unlinked operator usage, gateway correlation and settlement evidence survive for accounting. A late settlement cannot recreate a private day. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
 | `content.knowledge_table` | [Remove current tables](tables/erase.sql) in owner-key order, up to four 3 MiB snapshots per transaction. A legal hold keeps the participant pending. | Removes the name, records, properties, views and locators together. Separately downloaded files and device copies remain. | [Knowledge participant](knowledge-account-erasure.ts) and [owner-only receipts](knowledge-personal-history.ts). |
 | `content.knowledge_memo`, `content.knowledge_memo_tag`, `content.knowledge_memo_revision` and `content.knowledge_memo_relation` | Drain revisions with their private text, digests, excerpts and Subject links. Remove references in both directions. Delete the head, folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) in the terminal Knowledge participant. |
 | `content.knowledge_memo_views` | [Delete the ordered set](memos/erase-views.sql) by owner and route, including a version left after the last removal. | No view name, criteria or set version remains in Content. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
 
-One content acknowledgement covers authored items, video custody, uploads, reactions, reports and moderation records. `none` means
-every bounded phase found no data; otherwise it is `erased`. A recent moderation statement adds the single
-`content.moderation_decision.statement` exception with the complaint purpose and exact expiry. Retained statements
-move from the party locator to `content.account_erasure_statement`, an account-partition expiry key that also handles
-late effects without recreating an erasure locator. The participant proves its author, report, party, reaction and
-source-version seeks empty, verifies remaining upload entries are retained shared assets, publications or fields, then acknowledges.
-One phase step adds constant progress reads and writes beyond the phase's own work; retaining a statement adds one
-account-partition expiry-key write.
+[Final proof](account-erasure-closure.sql) checks actual owner and role records, unfinished purges, storage,
+late items and upload attribution. The participant waits for complete Content history coverage and
+[video custody](video/erasure-proof.sql). It repeats these checks under the Access barrier for Delivery
+and again for Content. A lost Delivery reply reuses the recorded outcome. Content commits the terminal
+progress update with its acknowledgement. Delivery can report `none` only after an empty custody inventory.
+Content can report `none` only if all native phases and the verified history also found no applicable data.
+[Original report targets](reports-contract.md) and [other recipients' notice references](inbox-contract.md)
+count as applicable even when only the account tombstone remains. The recipient's notice follows its
+ordinary retention period. A matching staff assignment, triage role or report resolver keeps the proof
+pending until its native disposition is established.
+
+Recent moderation statements move to `content.account_erasure_statement` expiry keys. The Content
+acknowledgement records the statement exception with its complaint purpose and exact latest expiry.
+The earliest expiry schedules the next removal, including for a late disposition.
 
 ### Knowledge phase
 
@@ -112,8 +123,8 @@ Each call examines at most 100 candidate keys and has a 120-second command deadl
 publications as de-identified licensed contributions before removing private ancestry, working titles, unselected
 revisions and account links. That disposition belongs to Knowledge; the participant does not duplicate it.
 The same command marks `content_found` when the hook reports real data. The existing global progress CAS persists
-the returned cursor and pending state. A pending page stays in Knowledge, delays, then advances through a new
-participant step and receipt on every retry; pending never proves completion. Only a nonpending exhausted page
+the returned cursor and pending state. A pending page stays in Knowledge and schedules a delayed successor
+against that progress row. Only a nonpending exhausted page
 advances to video. The existing final proof and single Content acknowledgement follow all these phases.
 Permanent permitted public contributions are not an expiring Access retention exception; the existing finite
 moderation-statement exception and its expiry purge remain separate.
@@ -154,9 +165,8 @@ Removal consumes each selected key, so a retry resumes at the first remaining ke
 partition coverage or a [cleanup job](video/worker.ts) still linked, the next step waits a minute.
 Every page has one 120-second database deadline. [Video proof](video/erasure-proof.sql) checks the
 account-leading indexes before advancing, before delivery acknowledgement and during final Content proof.
-If coverage lapses at delivery, [retry the last upload page](../../test/content/account-erasure.test.ts)
-with the same cursor. Access may have committed the acknowledgement before progress advanced, which
-closes the video phase to further writes.
+If coverage lapses at delivery, [retry the proof phase](../../test/content/account-erasure.test.ts).
+The Delivery acknowledgement closes the video phase to further writes.
 The [custody case](../../test/content/video-erasure.test.ts) crosses owner, package, work-decision and
 storage pages and adds a delayed master chunk between sweeps.
 
@@ -204,9 +214,10 @@ decision with claims, Wiki adoption and publication. A retained [shared image](m
 keeps its objects. The account loses its Wiki contribution credit even if adoption or upload delivery arrived
 late. For an import, the locator repair effect resolves the uploader from the exact native media ID.
 
-Each erased image adds an idempotent prefix delete. The first confirmed deletion of a measured object sets
-`storage_purged` and emits `com.rezics.content.media.purged.v1` in a maintenance command. A failed deletion
-or confirmation retains the physical usage until retry. Collection removes the binding with the native row.
+Each erased image requires an idempotent prefix delete. A confirmed purge sets `storage_purged` in a
+maintenance command. If collection already removed the native row, the provider must independently
+confirm an empty prefix. Failed or unavailable evidence leaves the upload pending. Collection uses its
+locked `collection_pending` flag to resume a lost reply and removes the binding with the native row.
 
 Music removes its submission and queues all chunks in one transaction. Native save metadata
 removal queues the same [provider cleanup](files/object-worker.ts). Each account-linked object

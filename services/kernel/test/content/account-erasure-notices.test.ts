@@ -1,3 +1,4 @@
+import { admitSharedHistory, sharedHistoryWorkModule } from '../../src/history/application/index.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
@@ -83,6 +84,7 @@ async function startContentWork(options: { relays?: boolean } = {}) {
   const { readCurrentConsent } = createCurrentConsentReader({ database: auth.authPool });
   work = await composeWork(
     [
+      sharedHistoryWorkModule,
       {
         name: 'content',
         async register(context) {
@@ -147,12 +149,14 @@ async function postPublishedEvent(postId: string): Promise<CloudEvent> {
     partition_no: number;
     epoch: number;
     type: string;
-    recorded_at: Date;
+    recorded_at: string;
     position: string;
     subject: string;
     data: unknown;
   }>(
-    `SELECT id::text,partition_no,epoch,type,recorded_at,position::text,subject::text,data
+    `SELECT id::text,partition_no,epoch,type,
+       to_char(recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at,
+       position::text,subject::text,data
      FROM core.outbox WHERE type='com.rezics.content.post.published.v1' AND data->>'itemId'=$1`,
     [postId],
   );
@@ -164,7 +168,7 @@ async function postPublishedEvent(postId: string): Promise<CloudEvent> {
     source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
     type: row.type,
     subject: row.subject,
-    time: new Date(row.recorded_at).toISOString(),
+    time: row.recorded_at,
     datacontenttype: 'application/json',
     sequence: row.position.padStart(19, '0'),
     data: row.data,
@@ -180,9 +184,10 @@ async function accountTombstoneEvent(accountId: string): Promise<CloudEvent> {
     type: string;
     subject: string;
     data: unknown;
-    recorded_at: Date;
+    recorded_at: string;
   }>(
-    `SELECT partition_no,position::text,epoch,id::text,type,subject::text,data,recorded_at
+    `SELECT partition_no,position::text,epoch,id::text,type,subject::text,data,
+       to_char(recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
      FROM core.outbox
      WHERE type='com.rezics.access.account-tombstoned.v1' AND data->>'accountId'=$1
      ORDER BY position DESC,event_seq LIMIT 1`,
@@ -196,7 +201,7 @@ async function accountTombstoneEvent(accountId: string): Promise<CloudEvent> {
     source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
     type: row.type,
     subject: row.subject,
-    time: new Date(row.recorded_at).toISOString(),
+    time: row.recorded_at,
     datacontenttype: 'application/json',
     sequence: BigInt(row.position).toString().padStart(19, '0'),
     data: row.data,
@@ -209,14 +214,14 @@ async function waitForErasureWorker(accountId: string): Promise<void> {
   const deadline = Date.now() + 120_000;
   for (;;) {
     const status = await readErasureStatus(db.admin, accountId);
-    const progress = await db.admin.query<{ phase: string; step: string }>(
-      'SELECT phase,step::text FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
+    const progress = await db.admin.query<{ phase: string; step: string; job_id: string }>(
+      'SELECT phase,step::text,job_id FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
       [routeOf(accountId), accountId],
     );
     const current = progress.rows[0];
     if (status?.participants.content?.outcome === 'erased' && current?.phase === 'complete') {
       expect(status.participants.delivery?.outcome).toBe('none');
-      const workflowId = `content-account-erasure:${accountId}:proof:${Number(current.step) - 1}`;
+      const workflowId = `content-account-erasure:${current.job_id}:proof:${Number(current.step) - 1}`;
       const workflow = await db.admin.query<{ status: string }>(
         'SELECT status FROM dbos.workflow_status WHERE workflow_uuid=$1',
         [workflowId],
@@ -234,8 +239,11 @@ async function measureAccountErasureWorker(subjects: readonly ErasureWorkerSubje
   if (itemRoute === null) throw new TypeError('Account-erasure worker fixture thread has no route');
   const byScale = new Map<number, ErasureWorkerSubject[]>();
   for (const subject of subjects) byScale.set(subject.scale, [...(byScale.get(subject.scale) ?? []), subject]);
-  const effect = createAccountErasureEffect({ client });
+  const effect = createAccountErasureEffect({ client, pool: db.pool });
   const run = async (subject: ErasureWorkerSubject) => {
+    // This fixture deliberately holds the effects relay until the notice
+    // page observations finish. Admit the same committed native barrier.
+    await admitSharedHistory(db.pool, subject.accountId, Bun.randomUUIDv7());
     await effect.run(subject.event);
     await waitForErasureWorker(subject.accountId);
     return subject.accountId;

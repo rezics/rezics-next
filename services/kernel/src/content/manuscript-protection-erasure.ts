@@ -1,5 +1,5 @@
+import { erasureEvent } from './account-erasure-event.ts';
 import { retireDiscovery } from './manuscript-discovery-events.ts';
-import { createHash } from 'node:crypto';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import redact from './manuscript-redact-page.sql';
 import type { Pool } from 'pg';
@@ -24,7 +24,7 @@ async function redactPage(tx: CommandTransaction, route: number, catalogueId: st
 }
 
 /** One durable participant step. A continuation identifies the same terminal
- * document until all its private rows are gone. The page receipt also pins
+ * document until all its private rows are gone. The native checkpoint pins
  * title work across a crash between the native commit and the progress write. */
 export async function eraseManuscriptPage(pool: Pool, accountId: string, step: number, cursor: unknown) {
   const route = routeOf(accountId);
@@ -32,23 +32,13 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
     throw new TypeError('Invalid manuscript erasure cursor');
   const { value } = await runCommand<Page | null>(
     pool,
-    {
-      maintenance: true,
-      principal: { kind: 'account', id: accountId },
-      partition: partitionOf(route),
-      deadline: deadline(),
-      receipt: {
-        kind: 'content.account-erasure.manuscripts',
-        key: `${accountId}:${step}`,
-        digest: createHash('sha256').update(JSON.stringify(cursor)).digest(),
-      },
-    },
+    { maintenance: true, partition: partitionOf(route), deadline: deadline() },
     async (tx) => {
-      const proof = await tx.query(
-        `SELECT 1 FROM content.account_erasure_progress p
+      const proof = await tx.query<{ page: (Page & { step: number }) | null }>(
+        `SELECT p.manuscript_page AS page FROM content.account_erasure_progress p
          JOIN content.erasure_fence f USING (route,account_id)
          JOIN access.erasure e ON e.route=p.route AND e.account_id=p.account_id
-           AND date_trunc('milliseconds',e.at)=p.erased_at
+           AND e.at=p.erased_at
          WHERE p.route=$1 AND p.account_id=$2 AND p.step=$3 AND p.phase='manuscripts'
            AND p.cursor IS NOT DISTINCT FROM $4::jsonb AND f.closed_at IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM access.erasure_acknowledgement a
@@ -57,6 +47,11 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
         [route, accountId, step, cursor === null ? null : JSON.stringify(cursor)],
       );
       if (!proof.rowCount) throw new Error('Manuscript erasure requires a current fenced participant step');
+      const replay = proof.rows[0]?.page;
+      if (replay?.step === step) {
+        const { catalogueId, documentId, more } = replay;
+        return noEffect({ catalogueId, documentId, more });
+      }
       const selected = await tx.query<{ catalogue_id: string; document_id: string }>(
         cursor === null
           ? `UPDATE content.manuscript m
@@ -82,11 +77,16 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
       if (catalogueId === documentId) await purgeManuscriptEditor(tx, { route, id: catalogueId });
       const { more } = await redactPage(tx, route, catalogueId, documentId);
       await markAccountErasureFound(tx, accountId, 'content');
+      await tx.query(
+        `UPDATE content.account_erasure_progress SET manuscript_page=$3::jsonb
+         WHERE route=$1 AND account_id=$2 AND step=$4`,
+        [route, accountId, JSON.stringify({ step, catalogueId, documentId, more }), step],
+      );
       return {
         value: { catalogueId, documentId, more },
         events: [
           ...(catalogueId === documentId ? await retireDiscovery(tx, catalogueId) : []),
-          { type: 'com.rezics.content.manuscript.erased.v1', subject: documentId, data: { catalogueId, documentId } },
+          erasureEvent(),
         ],
       };
     },

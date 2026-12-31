@@ -1,3 +1,6 @@
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import recoverPoll from './account-erasure-poll-recover.sql';
+import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
@@ -96,7 +99,11 @@ export async function eraseCommunityPollBallotsPage(pool: Pool, accountId: strin
        ORDER BY thread_id LIMIT $3`,
       [route, accountId, pageSize],
     );
-    return noEffect(result.rows);
+    if (result.rowCount) return noEffect(result.rows);
+    const physical = await tx.query<{ id: string; wait_ms: number }>(
+      recoverPoll.sql, nativeQueryValues(recoverPoll, { route, account_id: accountId }),
+    );
+    return noEffect(physical.rows);
   });
   if (page.length === 0) return { more: false, delayMs: 0 };
   const ready = page.filter(({ wait_ms }) => wait_ms === 0);
@@ -153,10 +160,20 @@ export function createCommunityPollBallotLocatorEffect(pool: Pool): Effect {
         );
         return rows[0]?.found === true;
       });
-      if (!present) return;
       const route = pollRoute(accountId);
       const late = { accountId, participant: 'content', locator: `poll-ballot:${threadId}` } as const;
       const result = await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
+        if (!present) {
+          const open = await tx.query(
+            `SELECT FROM access.erasure_late_item i
+             JOIN access.erasure e USING(route,account_id)
+             JOIN content.account_erasure_progress p USING(route,account_id)
+             WHERE i.route=$1 AND i.account_id=$2 AND i.participant='content' AND i.locator=$3
+               AND i.resolved_at IS NULL AND p.erased_at=e.at AND e.version=1`,
+            [route, accountId, late.locator],
+          );
+          return noEffect(open.rowCount === 1);
+        }
         if (await lockErasureFence(tx, accountId)) {
           const { rows } = await tx.query<{ covered: boolean }>(
             `SELECT EXISTS(SELECT 1 FROM content.community_poll_ballot_locator
@@ -168,7 +185,7 @@ export function createCommunityPollBallotLocatorEffect(pool: Pool): Effect {
           await markAccountErasureFound(tx, accountId, 'content');
           return {
             value: true,
-            events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+            events: [erasureEvent()],
           };
         }
         await tx.query(

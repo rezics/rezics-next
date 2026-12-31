@@ -545,23 +545,25 @@ test('the Content erasure participant drains the Board shadow while a previous p
         partition_no: number;
         epoch: number;
         position: string;
-        recorded_at: Date;
+        recorded_at: string;
         data: unknown;
       }>(
-        `SELECT id,partition_no,epoch,position::text,recorded_at,data FROM core.outbox
+        `SELECT id,partition_no,epoch,position::text,
+           to_char(recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at,
+           data FROM core.outbox
          WHERE subject=$1 AND type='com.rezics.access.account-tombstoned.v1'`,
         [author.accountId],
       );
       if (!tombstone) throw new Error('Native Auth deletion did not commit its tombstone');
       runtime = await startFrequencyWorker(base);
-      await createAccountErasureEffect(runtime).run({
+      await createAccountErasureEffect({ client: runtime.client, pool }).run({
         specversion: '1.0',
         id: tombstone.id,
         source: `urn:rezics:log:${tombstone.partition_no}.${tombstone.epoch}`,
         sequence: tombstone.position.padStart(19, '0'),
         subject: author.accountId,
         type: 'com.rezics.access.account-tombstoned.v1',
-        time: tombstone.recorded_at.toISOString(),
+        time: tombstone.recorded_at,
         datacontenttype: 'application/json',
         data: tombstone.data,
       });

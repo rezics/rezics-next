@@ -1,5 +1,5 @@
 import { projectExternalContribution } from './external-contribution-index.ts';
-import { createHash } from 'node:crypto';
+import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { runCommand } from '../command/command.ts';
@@ -35,7 +35,6 @@ const sourceTypes = [
   'com.rezics.content.revision.created.v1',
   'com.rezics.content.post.published.v1',
 ] as const;
-const projectorId = '00000000-0000-4000-8000-000000000001';
 const maxPosition = 9_223_372_036_854_775_807n;
 class UnchangedAuthorItem extends Error {}
 
@@ -130,17 +129,12 @@ export function createAuthorItemEffect(pool: Pool): Effect {
               { itemKind: 'post', itemId: creation!.itemId },
             ]
           : [{ itemKind: 'post', itemId: change.id }];
-      const digest = createHash('sha256')
-        .update(JSON.stringify([event.source, event.sequence, event.id, event.type, event.data]))
-        .digest();
       try {
         const result = await runCommand<{ late: true; locators: string[] } | { late: false }>(
           pool,
           {
             maintenance: true,
-            principal: { kind: 'account', id: projectorId },
             partition: partitionOf(authorRoute),
-            receipt: { kind: 'content.author-item.project', key: event.id, digest },
           },
           async (tx) => {
             if (creation || restored) {
@@ -154,13 +148,7 @@ export function createAuthorItemEffect(pool: Pool): Effect {
                 await markAccountErasureFound(tx, authorId, 'content');
                 return {
                   value: { late: true as const, locators },
-                  events: [
-                    {
-                      type: 'com.rezics.access.account-updated.v1',
-                      subject: authorId,
-                      data: { accountId: authorId },
-                    },
-                  ],
+                  events: [erasureEvent()],
                 };
               }
             }
@@ -193,17 +181,7 @@ export function createAuthorItemEffect(pool: Pool): Effect {
             if (!changed) throw new UnchangedAuthorItem();
             return {
               value: { late: false as const },
-              events: items.map(({ itemKind, itemId }) => ({
-                type: 'com.rezics.content.author-item.projected.v1',
-                subject: authorId,
-                data: {
-                  authorAccountId: authorId,
-                  itemKind,
-                  itemId,
-                  sourceEpoch: epoch,
-                  sourcePosition: position.toString(),
-                },
-              })),
+              events: [erasureEvent()],
             };
           },
         );

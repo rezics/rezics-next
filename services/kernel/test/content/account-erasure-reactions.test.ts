@@ -218,7 +218,24 @@ test("account erasure clears the account's reactions with their counts and proje
       ).rows,
     ).toEqual([{ count: 2 }]);
   }
+  const stale = await db.admin.query<{
+    partition_no: number; epoch: number; id: string; position: string; subject: string; data: unknown; recorded_at: Date;
+  }>(
+    `SELECT partition_no,epoch,id,position::text,subject,data,recorded_at FROM core.outbox
+      WHERE partition_no=$1 AND type='com.rezics.content.reaction.changed.v1' AND data->>'actorId'=$2
+      ORDER BY position LIMIT 1`,
+    [partitionOf(routeOf(people.alice.accountId)!), people.alice.accountId],
+  );
+  const source = stale.rows[0]!;
   expect(await erase(people.alice)).toBe(3);
+  await createReactionCountEffect(db.pool).run({
+    specversion: '1.0', id: source.id, type: 'com.rezics.content.reaction.changed.v1',
+    source: `urn:rezics:log:${source.partition_no}.${source.epoch}`, sequence: source.position.padStart(19, '0'),
+    time: source.recorded_at.toISOString(), subject: source.subject, data: source.data,
+    datacontenttype: 'application/json',
+  });
+  expect((await db.admin.query('SELECT 1 FROM content.reaction_contribution WHERE actor_account_id=$1',
+    [people.alice.accountId])).rowCount).toBe(0);
   expect(
     (
       await db.admin.query('SELECT * FROM content.reaction WHERE route=$1 AND actor_account_id=$2', [

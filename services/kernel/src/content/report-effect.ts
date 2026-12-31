@@ -1,3 +1,4 @@
+import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { deadlineClient, within } from './access-port.ts';
@@ -12,7 +13,6 @@ import read from './read-report.sql';
 import { reportBoardPlacement } from './board-report-candidates.ts';
 import boardUpsert from './board-report-upsert.sql';
 import catalogueUpsert from './catalogue-report-upsert.sql';
-import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { REPORT_EVENTS, type ReportEventData } from './report-events.ts';
 import upsert from './upsert-report-target.sql';
 
@@ -113,6 +113,9 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
       );
       // A replay has no mutation or new event; roll back before the kernel fence.
       if (rows.length === 0) throw new AlreadyProjected();
+      // Account targets have no outcome projection. The authenticated report
+      // already owns their subject role. Do not publish a second account copy.
+      if (report.targetKind === 'account') return { value: null, events: [erasureEvent()] };
       return {
         value: null,
         events: [
@@ -140,13 +143,7 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
       if (!added) return noEffect(null);
       return {
         value: null,
-        events: [
-          {
-            type: 'com.rezics.content.catalogue-report.projected.v1',
-            subject: GLOBAL_CONTEXT,
-            data: { reportId: data.reportId },
-          },
-        ],
+        events: [erasureEvent()],
       };
     });
     return;
@@ -205,9 +202,7 @@ async function projectBoardCandidate(
     if (!added) return noEffect(null);
     return {
       value: null,
-      events: [
-        { type: projectedType, subject: boardId, data: { reportId, targetKind: target.kind, targetId: target.id } },
-      ],
+      events: [erasureEvent()],
     };
   });
 }

@@ -165,7 +165,7 @@ test('video erasure removes work parties across partitions, preserves a newer re
       appeal: 'Delegated appeal',
     });
 
-    const obligation = await deletePersona({ version: 1, pool, auth: runtime.auth }, person);
+    await deletePersona({ version: 1, pool, auth: runtime.auth }, person);
     // Nothing has been scrubbed yet. Preserve the release decision without
     // exposing the erased reviewer or the text of a delegated decision.
     for (const id of [reviewed, delegated]) {
@@ -185,8 +185,8 @@ test('video erasure removes work parties across partitions, preserves a newer re
     );
     await pool.query(
       `INSERT INTO content.account_erasure_progress(route,account_id,phase,step,erased_at)
-       VALUES ($1,$2,'video',1,$3)`,
-      [route, account, obligation.at],
+       VALUES ($1,$2,'video',1,(SELECT at FROM access.erasure WHERE route=$1 AND account_id=$2))`,
+      [route, account],
     );
     let step = 1;
     const advance = async () => {

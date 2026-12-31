@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
 import { recordLateErasureItem, resolveLateErasureItem } from './access-port.ts';
 import { runCommand } from '../command/command.ts';
@@ -26,7 +26,6 @@ export type OwnDraftSource = {
 export const OWN_DRAFT_REPAIR_PAGE = 20;
 export const OWN_DRAFT_REPAIR_WORKFLOW = 'content.ownDrafts.repair';
 const OWN_DRAFT_READ_DEADLINE_MS = 5000;
-const projector = '00000000-0000-4000-8000-000000000001';
 
 /** Exact source home, released before the receiving author command. Language is
  * a locator projection of the canonical root; nested language marks stay in bytes.
@@ -63,20 +62,11 @@ export async function readOwnDraftSource(pool: Pool, postId: string): Promise<Ow
  */
 export async function acknowledgeOwnDraftLocator(pool: Pool, postId: string, source: OwnDraftSource) {
   const route = routeOf(postId)!;
-  const key = `${postId}:${source.epoch}:${source.position}`;
   await runCommand(
     pool,
     {
       maintenance: true,
-      principal: { kind: 'account', id: projector },
       partition: partitionOf(route),
-      receipt: {
-        kind: 'content.own-drafts.acknowledge',
-        key,
-        digest: createHash('sha256')
-          .update(JSON.stringify([postId, source]))
-          .digest(),
-      },
     },
     async (tx) => {
       await tx.query(
@@ -97,16 +87,11 @@ async function repairLocator(pool: Pool, postId: string) {
   if (!source) return;
   const route = routeOf(source.author_account_id)!;
   const locator = `author_item:post:${route}:${postId}`;
-  const digest = createHash('sha256')
-    .update(JSON.stringify([postId, source]))
-    .digest();
   const outcome = await runCommand(
     pool,
     {
       maintenance: true,
-      principal: { kind: 'account', id: projector },
       partition: partitionOf(route),
-      receipt: { kind: 'content.own-drafts.repair', key: digest.toString('hex'), digest },
     },
     async (tx) => {
       if (await lockErasureFence(tx, source.author_account_id)) {
@@ -114,13 +99,7 @@ async function repairLocator(pool: Pool, postId: string) {
         await markAccountErasureFound(tx, source.author_account_id, 'content');
         return {
           value: true,
-          events: [
-            {
-              type: 'com.rezics.access.account-updated.v1',
-              subject: source.author_account_id,
-              data: { accountId: source.author_account_id },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       await tx.query(
@@ -150,19 +129,7 @@ async function repairLocator(pool: Pool, postId: string) {
       );
       return {
         value: false,
-        events: [
-          {
-            type: 'com.rezics.content.author-item.projected.v1',
-            subject: source.author_account_id,
-            data: {
-              authorAccountId: source.author_account_id,
-              itemKind: 'post',
-              itemId: postId,
-              sourceEpoch: source.epoch,
-              sourcePosition: source.position,
-            },
-          },
-        ],
+        events: [{ type: 'com.rezics.content.own-drafts.repaired.v1', data: {} }],
       };
     },
   );
@@ -193,25 +160,16 @@ export async function repairOwnDraftPage(pool: Pool): Promise<{ complete: boolea
     return { frontier, keys: keys.rows };
   });
   if (selected.frontier.complete) return hosted;
-  // Failure leaves the entire source frontier unconsumed. Receiving receipts make
-  // previously repaired keys exact retries on the next invocation.
+  // Failure leaves the entire source frontier unconsumed. The guarded upsert
+  // accepts a newer source watermark only.
   for (const key of selected.keys) await repairLocator(pool, key.post_id);
   const last = selected.keys.at(-1);
   const complete = selected.keys.length < OWN_DRAFT_REPAIR_PAGE;
-  const key = JSON.stringify(selected.frontier);
   await runCommand(
     pool,
     {
       maintenance: true,
-      principal: { kind: 'account', id: projector },
       partition: 0,
-      receipt: {
-        kind: 'content.own-drafts.progress',
-        key,
-        digest: createHash('sha256')
-          .update(JSON.stringify([selected.frontier, last, complete]))
-          .digest(),
-      },
     },
     async (tx) => {
       await tx.query(

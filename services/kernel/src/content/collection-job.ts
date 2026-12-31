@@ -1,7 +1,7 @@
+import { erasureEvent } from './account-erasure-event.ts';
 import { memoizedValue } from '../memoized.ts';
-import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, runCommand } from '../command/command.ts';
+import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import readTime from '../command/time.sql';
 import { withConnection } from '../database/pool.ts';
 import { PARTITIONS, ROUTES } from '../route/route.ts';
@@ -48,7 +48,6 @@ type Candidate = Readonly<{
   route: number;
   mediaId: string;
   containerId: string;
-  uploaderId: string;
   createdAt: string;
 }>;
 class Unchanged extends Error {}
@@ -93,20 +92,8 @@ export function createCollectionJob(
       return candidates;
     });
   }
-  function options(partition: number, candidate: Candidate, phase: 'fence' | 'finish') {
-    const kind = `content.media.collection.${phase}`;
-    return {
-      maintenance: true as const,
-      principal: { kind: 'account' as const, id: candidate.uploaderId },
-      partition,
-      clock,
-      deadline: Date.now() + 30_000,
-      receipt: {
-        kind,
-        key: candidate.mediaId,
-        digest: createHash('sha256').update(`${kind}:${candidate.mediaId}`).digest(),
-      },
-    };
+  function options(partition: number) {
+    return { maintenance: true as const, partition, clock, deadline: Date.now() + 30_000 };
   }
   async function collectPartition(partition: number, batchSize: number): Promise<CollectionOutcome> {
     if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
@@ -117,7 +104,7 @@ export function createCollectionJob(
     let collected = 0;
     for (const candidate of candidates) {
       try {
-        await runCommand(pool, options(partition, candidate, 'fence'), async (tx, command) => {
+        await runCommand(pool, options(partition), async (tx, command) => {
           const fenced = await fenceCollection.run(tx, {
             route: candidate.route,
             media_id: candidate.mediaId,
@@ -125,9 +112,12 @@ export function createCollectionJob(
             transaction_id: command.transactionId,
           });
           if (!fenced) throw new Unchanged();
+          if (fenced.replay) return noEffect(true);
+          const { mediaId, containerId } = fenced;
           return {
-            value: fenced,
-            events: [event('com.rezics.content.media.collection-pending.v1', fenced)],
+            value: true,
+            events: [fenced.avatar ? erasureEvent()
+              : event('com.rezics.content.media.collection-pending.v1', { mediaId, containerId })],
           };
         });
       } catch (error) {
@@ -135,15 +125,20 @@ export function createCollectionJob(
         throw error;
       }
       // runCommand has committed and released its connection. Failures leave the
-      // fence and receipt durable, so neither claims nor processing may publish.
+      // native fence durable, so neither claims nor processing may publish.
       await storage.deletePrefix(`m/${candidate.mediaId}/`);
       try {
-        const finished = await runCommand(pool, options(partition, candidate, 'finish'), async (tx) => {
+        await runCommand(pool, options(partition), async (tx) => {
           const removed = await finishCollection.run(tx, { route: candidate.route, media_id: candidate.mediaId });
           if (!removed) throw new Unchanged();
-          return { value: removed, events: [event('com.rezics.content.media.collected.v1', removed)] };
+          const { mediaId, containerId } = removed;
+          return {
+            value: true,
+            events: [removed.avatar ? erasureEvent()
+              : event('com.rezics.content.media.collected.v1', { mediaId, containerId })],
+          };
         });
-        if (!finished.replayed) collected++;
+        collected++;
       } catch (error) {
         if (!(error instanceof Unchanged)) throw error;
       }

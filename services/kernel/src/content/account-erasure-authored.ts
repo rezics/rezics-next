@@ -1,8 +1,9 @@
+import { erasureEvent } from './account-erasure-event.ts';
 import { projectExternalContribution } from './external-contribution-index.ts';
-import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { noEffect, runCommand } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import recover from './account-erasure-authored-recover.sql';
 import readPage from './account-erasure-authored-page.sql';
 import markAuthorErased from './account-erasure-authored-mark.sql';
 import disposeItem from './account-erasure-authored-item.sql';
@@ -17,7 +18,7 @@ export type AuthoredErasureCursor = Readonly<{
   revisionAfter?: string;
   linkPage?: number;
 }>;
-type Item = { item_kind: 'thread' | 'post'; item_id: string; thread_id: string };
+type Item = { item_kind: 'thread' | 'post'; item_id: string };
 type Disposition = {
   thread_id: string;
   post_id: string;
@@ -36,10 +37,8 @@ function route(id: string): number {
   return result;
 }
 
-/** Platform continuation of the committed erasure obligation. Snapshot receipts
- * freeze each key page before any item partition is entered. Item receipts then
- * preserve revision accounting and the continuation across partial commits.
- */
+/** The closed home locator remains until every bounded source disposition
+ * commits. Immutable revision keys preserve continuation across lost replies. */
 export async function eraseAccountAuthoredPage(
   deps: { pool: Pool },
   accountId: string,
@@ -60,37 +59,11 @@ export async function eraseAccountAuthoredPage(
   if (!Array.isArray(after) || after.length !== 2 || typeof after[0] !== 'string' || typeof after[1] !== 'string')
     throw new TypeError('Invalid revision cursor');
   if (cursor?.revisionAfter) route(after[1]);
-  const key = createHash('sha256')
-    .update(
-      JSON.stringify([
-        accountId,
-        cursor?.itemKind ?? null,
-        cursor?.itemId ?? null,
-        cursor?.revisionAfter ?? null,
-        cursor?.linkPage ?? null,
-      ]),
-    )
-    .digest('hex');
-  // A receipt namespace is not an initiator. Leaving basis absent attributes all
-  // commands to the platform, including after the account's tokens are revoked.
-  const command = <T>(partition: number, phase: string, body: Parameters<typeof runCommand<T>>[2]) =>
-    runCommand(
-      deps.pool,
-      {
-        maintenance: true,
-        principal: { kind: 'account', id: accountId },
-        partition,
-        deadline: Date.now() + 120_000,
-        receipt: {
-          kind: `content.account-erasure.authored.${phase}`,
-          key,
-          digest: createHash('sha256').update(`${key}:${phase}`).digest(),
-        },
-      },
-      body,
-    ).then((result) => result.value);
+  const command = <T>(partition: number, body: Parameters<typeof runCommand<T>>[2]) =>
+    runCommand(deps.pool, { maintenance: true, partition, deadline: Date.now() + 120_000 }, body)
+      .then((result) => result.value);
 
-  const items = await command(partitionOf(accountRoute), 'page', async (tx) => {
+  const { items, recovered } = await command<{ items: Item[]; recovered: boolean }>(partitionOf(accountRoute), async (tx) => {
     const obligation = await tx.query('SELECT 1 FROM access.erasure WHERE route=$1 AND account_id=$2', [
       accountRoute,
       accountId,
@@ -107,7 +80,12 @@ export async function eraseAccountAuthoredPage(
       readPage.sql,
       readPage.params.map((name) => parameters[name as keyof typeof parameters]),
     );
-    return noEffect(result.rows);
+    if (result.rowCount) return noEffect({ items: result.rows, recovered: false });
+    const physical = await tx.query<Item>(
+      recover.sql, recover.params.map((name) => parameters[name as keyof typeof parameters]),
+    );
+    if (!physical.rowCount) return noEffect({ items: [], recovered: false });
+    return { value: { items: physical.rows, recovered: true }, events: [erasureEvent()] };
   });
   if (items.length) await noteAccountErasureFound(deps, accountId, 'content');
   let remaining = 100;
@@ -137,7 +115,7 @@ export async function eraseAccountAuthoredPage(
       after_revision: resume ? after[1] : START_ID,
       revision_limit: remaining,
     };
-    const value = await command(partitionOf(itemRoute), `item.${item.item_kind}.${item.item_id}`, async (tx) => {
+    const value = await command(partitionOf(itemRoute), async (tx) => {
       const marked = await tx.query(
         markAuthorErased.sql,
         markAuthorErased.params.map((name) => parameters[name as keyof typeof parameters]),
@@ -181,9 +159,8 @@ export async function eraseAccountAuthoredPage(
       break;
     }
     if (value?.post_id) {
-      await projectExternalContribution(deps.pool, value.post_id, key + item.item_id);
+      await projectExternalContribution(deps.pool, value.post_id, item.item_id);
       const more = await purgeDiscussionLinkPage(deps.pool, value.post_id, Date.now() + 120_000, {
-        accountId,
         locator: item.item_kind,
         page: linkPage,
       });
@@ -198,7 +175,7 @@ export async function eraseAccountAuthoredPage(
     if (remaining === 0) break;
   }
   if (completed.length)
-    await command(partitionOf(accountRoute), 'delete', async (tx) => {
+    await command(partitionOf(accountRoute), async (tx) => {
       const events = [];
       for (const item of completed) {
         const parameters = {
@@ -207,32 +184,16 @@ export async function eraseAccountAuthoredPage(
           item_kind: item.item_kind,
           item_id: item.item_id,
         };
-        const result = await tx.query<{
-          item_kind: string;
-          item_id: string;
-          source_epoch: number;
-          source_position: string;
-        }>(
+        const result = await tx.query(
           deleteItems.sql,
           deleteItems.params.map((name) => parameters[name as keyof typeof parameters]),
         );
-        for (const removed of result.rows)
-          events.push({
-            type: 'com.rezics.content.author-item.projected.v1',
-            subject: accountId,
-            data: {
-              authorAccountId: accountId,
-              itemKind: removed.item_kind,
-              itemId: removed.item_id,
-              sourceEpoch: removed.source_epoch,
-              sourcePosition: removed.source_position,
-            },
-          });
+        if (result.rowCount) events.push(erasureEvent());
       }
       return events.length ? { value: null, events } : noEffect(null);
     });
   // A full key page needs a subsequent empty range proof; no 51st key is read.
-  if (completed.length === items.length && items.length < 50) next = null;
+  if (!recovered && completed.length === items.length && items.length < 50) next = null;
   return { next, found };
 }
 
@@ -252,9 +213,6 @@ export async function eraseAccountAuthoredItem(
   let afterRevision = START_ID;
   let disposedPostId: string | null = null;
   for (;;) {
-    const key = createHash('sha256')
-      .update(JSON.stringify([accountId, itemKind, itemId, afterAt, afterRevision]))
-      .digest('hex');
     const parameters = {
       route: itemRoute,
       account_id: accountId,
@@ -266,17 +224,7 @@ export async function eraseAccountAuthoredItem(
     };
     const result = await runCommand(
       deps.pool,
-      {
-        maintenance: true,
-        principal: { kind: 'account', id: accountId },
-        partition: partitionOf(itemRoute),
-        deadline: Date.now() + 120_000,
-        receipt: {
-          kind: 'content.account-erasure.authored.late-item',
-          key,
-          digest: createHash('sha256').update(key).digest(),
-        },
-      },
+      { maintenance: true, partition: partitionOf(itemRoute), deadline: Date.now() + 120_000 },
       async (tx) => {
         const marked = await tx.query(
           markAuthorErased.sql,
@@ -322,17 +270,7 @@ export async function eraseAccountAuthoredItem(
   }
   await runCommand(
     deps.pool,
-    {
-      maintenance: true,
-      principal: { kind: 'account', id: accountId },
-      partition: partitionOf(accountRoute),
-      deadline: Date.now() + 120_000,
-      receipt: {
-        kind: 'content.account-erasure.authored.late-locator',
-        key: createHash('sha256').update(`${accountId}:${itemKind}:${itemId}`).digest('hex'),
-        digest: createHash('sha256').update(`${accountId}:${itemKind}:${itemId}:locator`).digest(),
-      },
-    },
+    { maintenance: true, partition: partitionOf(accountRoute), deadline: Date.now() + 120_000 },
     async (tx) => {
       const parameters = {
         route: accountRoute,
@@ -344,24 +282,7 @@ export async function eraseAccountAuthoredItem(
         deleteItems.sql,
         deleteItems.params.map((name) => parameters[name as keyof typeof parameters]),
       );
-      return result.rowCount
-        ? {
-            value: null,
-            events: result.rows.map(
-              (removed: { item_kind: string; item_id: string; source_epoch: number; source_position: string }) => ({
-                type: 'com.rezics.content.author-item.projected.v1',
-                subject: accountId,
-                data: {
-                  authorAccountId: accountId,
-                  itemKind: removed.item_kind,
-                  itemId: removed.item_id,
-                  sourceEpoch: removed.source_epoch,
-                  sourcePosition: removed.source_position,
-                },
-              }),
-            ),
-          }
-        : noEffect(null);
+      return result.rowCount ? { value: null, events: [erasureEvent()] } : noEffect(null);
     },
   );
 }

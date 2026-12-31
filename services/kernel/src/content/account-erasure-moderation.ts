@@ -1,3 +1,5 @@
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import recover from './account-erasure-party-recover.sql';
 import type { Pool } from 'pg';
 import readOperation from './account-erasure-operation.sql';
 import projectAppeal from './project-appeal.sql';
@@ -55,7 +57,11 @@ async function page(pool: Pool, accountId: string, after: string | null, asOf?: 
         ...(cursor ? [cursor.kind, cursor.due_at, cursor.owner_id] : []),
       ],
     );
-    return rows;
+    if (rows.length || asOf) return rows;
+    const source = await client.query<Key>(
+      recover.sql, nativeQueryValues(recover, { route, account_id: accountId }),
+    );
+    return source.rows;
   });
 }
 async function forget(pool: Pool, accountId: string, key: Key) {
@@ -140,13 +146,15 @@ export async function eraseAccountModerationItem(
          SET decider_account_id=NULL,
              statement=CASE WHEN decided_at+interval '183 days' > $4 THEN statement ELSE '' END
          WHERE route=$1 AND decision_id=$2 AND (decider_account_id=$3 OR decider_account_id IS NULL)
+           AND decided_at + interval '183 days' = $5::timestamptz
          RETURNING statement <> '' AND decided_at+interval '183 days' > $4 AS kept`,
-        [key.owner_route, key.owner_id, accountId, validTime(erasedAt)],
+        [key.owner_route, key.owner_id, accountId, validTime(erasedAt), key.due_at],
       );
-      return row?.kept ? 'kept' : 'done';
+      if (!row) throw new Error('Decision party locator does not match its source and expiry');
+      return row.kept ? 'kept' : 'done';
     }
     const operation = await readOperation.run(client, { route: key.owner_route, operation_id: key.owner_id });
-    if (!operation) return 'done';
+    if (!operation) throw new Error('Operation party locator does not match its source');
     if (!operation.terminal) return 'pending';
     await client.query(
       `UPDATE content.operation SET
@@ -251,12 +259,14 @@ export async function purgeAccountStatementsPage(
   });
   for (const key of keys) {
     await partyPartition(deps.pool, key.owner_route, async (client) => {
-      await client.query(
-        `UPDATE content.moderation_decision SET statement='',decider_account_id=NULL
-        WHERE route=$1 AND decision_id=$2 AND decided_at+interval '183 days' <= $3
-        AND decider_account_id IS NULL`,
-        [key.owner_route, key.decision_id, validTime(input.asOf)],
+      const result = await client.query(
+        `UPDATE content.moderation_decision SET statement=''
+         WHERE route=$1 AND decision_id=$2 AND decided_at+interval '183 days' = $4::timestamptz
+           AND $4::timestamptz <= $3::timestamptz AND decider_account_id IS NULL
+         RETURNING decision_id`,
+        [key.owner_route, key.decision_id, validTime(input.asOf), key.due_at],
       );
+      if (result.rowCount !== 1) throw new Error('Retained decision is missing or its owner or expiry changed');
     });
     await partyPartition(deps.pool, accountRoute, async (client) => {
       await deleteStatement.run(client, {

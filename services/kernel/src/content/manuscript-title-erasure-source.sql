@@ -10,7 +10,7 @@ JOIN access.erasure e USING (route, account_id)
 JOIN access.account a USING (route, account_id)
 WHERE p.route = :route::integer AND p.account_id = :editor_id::uuid
   AND p.phase = 'manuscripts' AND p.step = :step::text::bigint AND p.cursor IS NULL
-  AND f.closed_at IS NOT NULL AND date_trunc('milliseconds', e.at) = p.erased_at
+  AND f.closed_at IS NOT NULL AND e.at = p.erased_at
   AND a.state = 'deleted' AND a.authn_fenced
   AND NOT EXISTS (
     SELECT 1 FROM access.erasure_acknowledgement ack

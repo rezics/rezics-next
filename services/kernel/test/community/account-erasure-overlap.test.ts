@@ -41,7 +41,7 @@ test('delayed Content continuations coexist with new Community obligations on th
         FROM jsonb_to_recordset($1::jsonb) r(slot integer,id uuid,at timestamptz,route integer)
         JOIN access.erasure e ON (e.route,e.account_id)=(r.route,r.id)
         LEFT JOIN community.account_erasure_progress m ON (m.route,m.account_id,date_trunc('milliseconds',m.erased_at))=(r.route,r.id,r.at)
-        LEFT JOIN content.account_erasure_progress c ON (c.route,c.account_id,c.erased_at)=(r.route,r.id,r.at)
+        LEFT JOIN content.account_erasure_progress c ON (c.route,c.account_id,date_trunc('milliseconds',c.erased_at))=(r.route,r.id,r.at)
         WHERE e.version=1 AND date_trunc('milliseconds',e.at)=r.at`,
       [JSON.stringify(input)],
     );
@@ -89,7 +89,8 @@ test('delayed Content continuations coexist with new Community obligations on th
          AND opening.queue_name='governance' AND done.queue_name=opening.queue_name
          AND done.status='SUCCESS'
     ) SELECT EXISTS (
-      SELECT FROM arrivals a JOIN dbos.workflow_status w ON split_part(w.workflow_uuid,':',2)=a.id::text
+      SELECT FROM arrivals a JOIN content.account_erasure_progress c ON c.route=a.route AND c.account_id=a.id
+      JOIN dbos.workflow_status w ON split_part(w.workflow_uuid,':',2)=c.job_id::text
       JOIN fresh f ON f.slot>a.slot AND w.created_at BETWEEN f.created_at AND f.completed_at
       WHERE w.name='content.account-erasure.step' AND w.queue_name='governance' AND w.status='SUCCESS'
          AND split_part(w.workflow_uuid,':',3) NOT IN ('close','favorites','slow-mode')

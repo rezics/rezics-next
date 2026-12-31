@@ -11,7 +11,6 @@ import { installRealmMember, provisionNativeDiscussionPlace } from './support/na
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
-import { createWorkClient } from '../../src/work/client.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
@@ -190,20 +189,24 @@ async function drainErasedPosts(postIds: string[]) {
     );
   for (const partition of new Set(erased.rows.map((event) => event.partition_no)))
     await drainEffects(system.database.pool, partition);
-  const workflows = erased.rows.map((event) => `content.erasePost:${event.id}`);
-  const url = system.database.pool.options.connectionString;
-  if (!url) throw new Error('Native database URL is missing');
-  const work = await createWorkClient(url);
-  try {
-    await Promise.all(workflows.map((workflow) => work.retrieveWorkflow(workflow).getResult()));
-  } finally {
-    await work.close();
+  const terminal = erased.rows.filter((event) => event.account_erasure).map((event) => event.id);
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const finished = await system.database.pool.query(
+      `SELECT o.id FROM core.outbox o JOIN core.history_event_consumer c USING(partition_no,position,event_seq)
+       WHERE o.id=ANY($1::uuid[]) AND o.type='com.rezics.content.post.erased.v1'
+         AND c.consumer='content_post_erased' AND c.state='completed' AND c.coordinate_only`,
+      [terminal],
+    );
+    if (finished.rowCount === terminal.length) break;
+    if (Date.now() >= deadline) throw new Error('Erased-post consumer did not finish its exact source coordinates');
+    await Bun.sleep(20);
   }
   const { rows } = await system.database.pool.query<{ done: boolean }>(
     `WITH expected(route,post_id) AS (SELECT * FROM unnest($1::integer[],$2::uuid[]))
      SELECT NOT EXISTS (
        SELECT 1 FROM expected e LEFT JOIN content.post p USING(route,post_id)
-       WHERE p.post_id IS NULL OR p.availability <> 'erased' OR EXISTS (
+       WHERE p.post_id IS NULL OR p.availability <> 'erased' OR NOT p.purge_completed OR EXISTS (
          SELECT 1 FROM content.revision r
          WHERE r.route=e.route AND r.post_id=e.post_id AND r.availability <> 'erased'
        )

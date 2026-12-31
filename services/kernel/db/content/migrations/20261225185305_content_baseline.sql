@@ -212,6 +212,19 @@ CREATE FUNCTION content.guard_authored_field() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.author_account_id IS NULL THEN
+      RAISE EXCEPTION 'Authored documents require an author at creation' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='UPDATE' AND OLD.author_account_id IS NOT NULL AND NEW.author_account_id IS NULL
+     AND (to_jsonb(NEW)-'author_account_id')=(to_jsonb(OLD)-'author_account_id')
+     AND EXISTS (SELECT FROM access.erasure e JOIN access.account a USING(route,account_id)
+       WHERE e.route=get_byte(uuid_send(OLD.author_account_id),10)*256+get_byte(uuid_send(OLD.author_account_id),11)
+         AND e.account_id=OLD.author_account_id AND a.state='deleted' AND a.authn_fenced AND e.version=1) THEN
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'Authored document identity must survive erasure' USING ERRCODE = '23514';
   END IF;
@@ -1192,6 +1205,8 @@ CREATE FUNCTION content.guard_manuscript_media() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  -- media_erasure_guard validates this exact, one-way owner de-identification.
+  IF TG_OP='UPDATE' AND OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL THEN RETURN NEW; END IF;
   IF TG_OP = 'DELETE' THEN
     IF OLD.purpose = 'manuscript-image' AND OLD.claimed_at IS NOT NULL THEN
       RAISE EXCEPTION 'Manuscript claims are permanent' USING ERRCODE = '23514';
@@ -1253,6 +1268,28 @@ CREATE FUNCTION content.guard_media_erasure() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.uploader_id IS NULL OR NEW.reservation_request_id IS NULL THEN
+      RAISE EXCEPTION 'Media requires a reservation owner' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='UPDATE' AND ROW(NEW.uploader_id,NEW.reservation_request_id)
+     IS DISTINCT FROM ROW(OLD.uploader_id,OLD.reservation_request_id) THEN
+    IF OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL AND NEW.reservation_request_id IS NULL
+       AND NEW.container_id=(CASE WHEN OLD.purpose='avatar' THEN OLD.media_id ELSE OLD.container_id END)
+       AND (to_jsonb(NEW)-ARRAY['uploader_id','reservation_request_id','container_id'])
+          =(to_jsonb(OLD)-ARRAY['uploader_id','reservation_request_id','container_id'])
+       AND ((OLD.erased AND NOT OLD.trashed AND to_jsonb(OLD)->>'storage_purged'='true')
+         OR (NOT OLD.erased AND OLD.claimed_at IS NOT NULL AND OLD.purpose<>'avatar'
+           AND (OLD.purpose<>'cover' OR to_jsonb(OLD)->>'wiki_credit_erased'='true')))
+       AND EXISTS (SELECT FROM access.erasure e JOIN access.account a USING(route,account_id)
+         WHERE e.route=get_byte(uuid_send(OLD.uploader_id),10)*256+get_byte(uuid_send(OLD.uploader_id),11)
+           AND e.account_id=OLD.uploader_id AND a.state='deleted' AND a.authn_fenced AND e.version=1) THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'Media reservation ownership is immutable' USING ERRCODE='23514';
+  END IF;
   IF OLD.erased THEN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Erased media identity must survive cleanup' USING ERRCODE = '23514';
@@ -1432,6 +1469,8 @@ CREATE FUNCTION content.guard_realm_media_claim() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  -- media_erasure_guard validates this exact, one-way owner de-identification.
+  IF TG_OP='UPDATE' AND OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL THEN RETURN NEW; END IF;
   IF OLD.purpose = 'knowledge-image' AND OLD.claimed_at IS NOT NULL THEN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Knowledge media claims are permanent' USING ERRCODE = '23514';
@@ -2035,11 +2074,15 @@ END;
 $_$;
 
 CREATE TABLE content.account_erasure_progress (
+    job_id uuid DEFAULT gen_random_uuid() NOT NULL,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     step bigint DEFAULT 0 NOT NULL,
     phase text NOT NULL,
     cursor jsonb,
+    manuscript_page jsonb,
+    authored_page uuid[],
+    party_page jsonb,
     erased_at timestamp with time zone NOT NULL,
     content_found boolean DEFAULT false NOT NULL,
     delivery_found boolean DEFAULT false NOT NULL,
@@ -2047,7 +2090,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'publication-shadow'::text, 'authored'::text, 'manuscripts'::text, 'knowledge'::text, 'video'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['close'::text, 'favorites'::text, 'slow-mode'::text, 'publication-shadow'::text, 'authored'::text, 'manuscripts'::text, 'knowledge'::text, 'video'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0)),
     CONSTRAINT account_erasure_progress_pkey PRIMARY KEY (route, account_id)
@@ -2111,7 +2154,7 @@ CREATE TABLE content.authored_field (
     subject uuid NOT NULL,
     candidate uuid NOT NULL,
     revision bigint NOT NULL,
-    author_account_id uuid NOT NULL,
+    author_account_id uuid,
     body bytea,
     body_sha256 bytea NOT NULL,
     licence text NOT NULL,
@@ -2585,6 +2628,21 @@ CREATE TABLE content.erasure_fence (
     CONSTRAINT erasure_fence_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT erasure_fence_closed_at_check CHECK (((closed_at IS NULL) OR isfinite(closed_at))),
     CONSTRAINT erasure_fence_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE content.erasure_page_receipt (
+    route integer NOT NULL,
+    resource_id uuid NOT NULL,
+    kind text NOT NULL,
+    page_key bytea NOT NULL,
+    digest bytea NOT NULL,
+    response jsonb NOT NULL,
+    CONSTRAINT erasure_page_receipt_check CHECK ((route = ((get_byte(uuid_send(resource_id), 10) * 256) + get_byte(uuid_send(resource_id), 11)))),
+    CONSTRAINT erasure_page_receipt_digest_check CHECK ((octet_length(digest) = 32)),
+    CONSTRAINT erasure_page_receipt_kind_check CHECK ((kind = ANY (ARRAY['titles'::text, 'links'::text]))),
+    CONSTRAINT erasure_page_receipt_page_key_check CHECK ((octet_length(page_key) = 32)),
+    CONSTRAINT erasure_page_receipt_response_check CHECK ((octet_length((response)::text) <= 65536)),
+    CONSTRAINT erasure_page_receipt_pkey PRIMARY KEY (route, resource_id, kind, page_key)
 );
 
 CREATE TABLE content.favorite (
@@ -3859,8 +3917,8 @@ CREATE TABLE content.media (
     route integer NOT NULL,
     media_id uuid NOT NULL,
     container_id uuid NOT NULL,
-    uploader_id uuid NOT NULL,
-    reservation_request_id text NOT NULL,
+    uploader_id uuid,
+    reservation_request_id text,
     purpose text NOT NULL,
     media_type text,
     byte_count bigint,
@@ -5634,6 +5692,8 @@ ALTER TABLE content.media
     ADD CONSTRAINT media_image_display_metadata_check CHECK (((purpose <> 'cover'::text) OR (state <> 'available'::text) OR ((width IS NOT NULL) AND (width > 0) AND (height IS NOT NULL) AND (height > 0) AND (thumbhash IS NOT NULL) AND (octet_length(thumbhash) <= 32) AND (average_color IS NOT NULL) AND (average_color ~ '^#[0-9a-f]{6}$'::text)))) NOT VALID;
 
 -- Indexes
+CREATE UNIQUE INDEX account_erasure_job ON content.account_erasure_progress (job_id);
+
 CREATE INDEX author_item_draft_page_idx ON content.author_item (route, author_account_id, created_at DESC, item_id) INCLUDE (thread_id, draft_revision_id, draft_language) WHERE ((item_kind = 'post'::text) AND (draft_state = 'draft'::text));
 
 CREATE INDEX author_item_hosted_page_idx ON content.author_item (route, author_account_id, created_at DESC, item_id) INCLUDE (thread_id) WHERE ((item_kind = 'post'::text) AND hosted_catalogue AND (route <> ((get_byte(uuid_send(item_id), 10) * 256) + get_byte(uuid_send(item_id), 11))));
@@ -5649,6 +5709,8 @@ CREATE INDEX benchmark_model ON content.benchmark_entry (release_id, version_id 
 CREATE INDEX benchmark_owner ON content.benchmark_version (owner_id, id DESC);
 
 CREATE INDEX benchmark_public ON content.benchmark_version (id DESC) WHERE public AND deleted_at IS NULL;
+
+CREATE INDEX authored_field_erasure_owner ON content.authored_field (author_account_id, route, id) WHERE (author_account_id IS NOT NULL);
 
 CREATE INDEX benchmark_active ON content.benchmark_version (owner_id, id DESC) WHERE deleted_at IS NULL;
 
@@ -5713,6 +5775,8 @@ CREATE INDEX board_watch_notice_work_expire_idx ON content.publication_watch_not
 CREATE INDEX catalogue_report_candidate_kind_page_idx ON content.catalogue_report_candidate (route, target_kind, created_at DESC, report_id DESC) INCLUDE (report_route, subject_id);
 
 CREATE INDEX catalogue_report_candidate_page_idx ON content.catalogue_report_candidate (route, created_at DESC, report_id DESC) INCLUDE (report_route, subject_id);
+
+CREATE INDEX community_poll_ballot_erasure ON content.community_poll_ballot (account_id, route, thread_id);
 
 CREATE INDEX community_poll_public_directory ON content.community_poll (realm_id, directory_ends_at DESC, thread_id DESC) WHERE ((realm_id IS NOT NULL) AND directory_published AND (question IS NOT NULL));
 
@@ -5872,6 +5936,8 @@ CREATE INDEX media_collection_pending_idx ON content.media (route, created_at, m
 
 CREATE INDEX media_cover_reference_idx ON content.media (route, media_id) WHERE ((purpose = 'cover'::text) AND (state = 'available'::text) AND (NOT erased) AND (NOT collection_pending) AND (NOT taken_down));
 
+CREATE INDEX media_erasure_owner ON content.media (uploader_id, route, media_id) WHERE (uploader_id IS NOT NULL);
+
 CREATE INDEX media_manuscript_erasure ON content.media (route, container_id, claimed_document_id, media_id) WHERE ((purpose = 'manuscript-image'::text) AND (NOT erased));
 
 CREATE UNIQUE INDEX media_variant_slot_idx ON content.media_variant (route, media_id, ((
@@ -5886,6 +5952,10 @@ END)));
 
 CREATE INDEX moderation_appeal_board_pending_idx ON content.moderation_appeal_board (route, board_id, created_at DESC, appeal_id DESC) WHERE pending;
 
+CREATE INDEX moderation_appeal_erasure_appellant ON content.moderation_appeal (appellant_account_id, route, appeal_id);
+
+CREATE INDEX moderation_appeal_erasure_resolver ON content.moderation_appeal (resolver_account_id, route, appeal_id);
+
 CREATE INDEX moderation_appeal_thread_pending_idx ON content.moderation_appeal (route, thread_id, created_at DESC, appeal_id DESC) WHERE ((outcome IS NULL) AND (appellant_account_id IS NOT NULL));
 
 CREATE INDEX moderation_decision_board_kind_page_idx ON content.moderation_decision_board (route, board_id, target_kind, decided_at DESC, decision_id DESC) INCLUDE (target_id);
@@ -5893,6 +5963,10 @@ CREATE INDEX moderation_decision_board_kind_page_idx ON content.moderation_decis
 CREATE INDEX moderation_decision_board_page_idx ON content.moderation_decision_board (route, board_id, decided_at DESC, decision_id DESC) INCLUDE (target_kind, target_id);
 
 CREATE INDEX moderation_directory_reference_realm ON content.moderation_directory_reference (realm_id, route, board_id);
+
+CREATE INDEX moderation_decision_erasure_decider ON content.moderation_decision (decider_account_id, route, decision_id);
+
+CREATE INDEX notice_actor_erasure ON content.notice (actor_id, route, notice_id);
 
 CREATE INDEX notice_finalization_recipient_created_idx ON content.notice_finalization (route, recipient_id, created_at, kind, source_id);
 
@@ -5918,7 +5992,21 @@ CREATE INDEX notice_route_created_idx ON content.notice (route, created_at, noti
 
 CREATE UNIQUE INDEX notice_route_kind_source_recipient_idx ON content.notice (route, kind, source_id, recipient_id);
 
+CREATE INDEX operation_erasure_actor ON content.operation (actor_account_id, route, operation_id);
+
+CREATE INDEX operation_erasure_author ON content.operation (author_account_id, route, operation_id);
+
+CREATE INDEX operation_erasure_initiator ON content.operation (initiator_account_id, route, operation_id);
+
+CREATE INDEX operation_erasure_original_operator ON content.operation (original_operator_account_id, route, operation_id);
+
+CREATE INDEX operation_erasure_requested_by ON content.operation (split_part(actor_requested_by, ':'::text, 4), route, operation_id);
+
 CREATE INDEX post_deleted_page_idx ON content.post (route, deleted_at, post_id) WHERE ((deleted_at IS NOT NULL) AND (NOT purge_completed));
+
+CREATE INDEX post_erasure_owner ON content.post (author_account_id, route, post_id) WHERE (((availability = 'available'::text) AND (NOT author_erased)) OR ((availability = 'erased'::text) AND (purge_started_at IS NULL) AND (NOT purge_completed)));
+
+CREATE INDEX post_erasure_purge ON content.post (author_account_id, route, post_id) WHERE ((availability = 'erased'::text) AND (NOT purge_completed));
 
 CREATE INDEX post_hosted_owner_idx ON content.post (route, author_account_id, created_at DESC, post_id) INCLUDE (thread_id) WHERE ((hosted_locator_pending IS NOT NULL) AND (availability = 'available'::text) AND (NOT author_erased) AND (visibility = ANY (ARRAY['draft'::text, 'published'::text, 'protected'::text])));
 
@@ -5974,6 +6062,8 @@ CREATE INDEX subject_place_activity_idx ON content.subject_thread
 
 CREATE INDEX publication_policy_community_feed_idx ON content.publication_policy_thread (route, board_id, published_at DESC, thread_id DESC) WHERE ((published_at IS NOT NULL) AND (NOT question));
 
+CREATE INDEX reaction_contribution_erasure ON content.reaction_contribution (actor_account_id, route, target_id);
+
 CREATE INDEX reaction_liked_subject ON content.reaction (route, actor_account_id, target_id) WHERE ((target_kind = 'subject'::text) AND (kind = ANY (ARRAY['like'::text, 'love'::text])));
 
 CREATE INDEX reaction_likes ON content.reaction (route, actor_account_id, updated_at, target_id) WHERE (kind = ANY (ARRAY['like'::text, 'love'::text]));
@@ -6006,9 +6096,21 @@ CREATE INDEX realm_subject_discussion_selection ON content.realm_subject_candida
 
 CREATE INDEX report_assignment_page ON content.report_assignment (route, account_id, report_id) WHERE active;
 
+CREATE INDEX report_erasure_owner ON content.report (reporter_account_id, route, report_id);
+
+CREATE INDEX report_erasure_resolver ON content.report (resolved_by, route, report_id);
+
+CREATE INDEX report_erasure_target ON content.report (target_kind, target_id, route, report_id);
+
 CREATE INDEX report_reporter_received_page ON content.report_reporter (route, reporter_account_id, created_at DESC, report_id DESC) WHERE (created_at IS NOT NULL);
 
 CREATE INDEX report_target_page_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) INCLUDE (report_route);
+
+CREATE INDEX report_triage_erasure_actor ON content.report_triage (actor_id, route, report_id, revision);
+
+CREATE INDEX report_triage_erasure_assignee ON content.report_triage (assignee_id, route, report_id, revision);
+
+CREATE INDEX report_triage_erasure_offer ON content.report_triage (offered_to, route, report_id, revision);
 
 CREATE INDEX report_triage_notes ON content.report_triage (route, report_id, revision DESC) WHERE (note IS NOT NULL);
 
@@ -6035,6 +6137,8 @@ CREATE INDEX revision_disclosure_thread_idx ON content.revision_disclosure (rout
 CREATE INDEX revision_post_page_idx ON content.revision (route, post_id, recorded_at, revision_id);
 
 CREATE INDEX subject_community_feed_idx ON content.subject_thread (route, subject_id, kind, question, published_at DESC, thread_id DESC) WHERE (published_at IS NOT NULL);
+
+CREATE INDEX subject_reactor_erasure ON content.subject_reactor (actor_account_id, route, subject_id);
 
 CREATE INDEX subject_thread_page_idx ON content.subject_thread (route, subject_id, place_id, kind, last_activity_at DESC, thread_id);
 
@@ -6097,7 +6201,7 @@ UPDATE core.publication_authority_epoch SET epoch = 3 WHERE home_no = 0;
 CREATE TRIGGER author_item_identity BEFORE UPDATE ON content.author_item
     FOR EACH ROW EXECUTE FUNCTION content.guard_author_item();
 
-CREATE TRIGGER authored_field_immutable BEFORE DELETE OR UPDATE ON content.authored_field
+CREATE TRIGGER authored_field_immutable BEFORE INSERT OR DELETE OR UPDATE ON content.authored_field
     FOR EACH ROW EXECUTE FUNCTION content.guard_authored_field();
 
 CREATE TRIGGER authored_field_purge_immutable BEFORE DELETE OR UPDATE ON content.authored_field_purge
@@ -6307,7 +6411,7 @@ CREATE TRIGGER manuscript_revision_immutable BEFORE INSERT OR DELETE OR UPDATE O
 CREATE TRIGGER manuscript_revision_publication_authority AFTER INSERT OR UPDATE ON content.manuscript_revision
     FOR EACH ROW EXECUTE FUNCTION content.bump_manuscript_revision_authority();
 
-CREATE TRIGGER media_erasure_guard BEFORE DELETE OR UPDATE ON content.media
+CREATE TRIGGER media_erasure_guard BEFORE INSERT OR DELETE OR UPDATE ON content.media
     FOR EACH ROW EXECUTE FUNCTION content.guard_media_erasure();
 
 CREATE TRIGGER media_manuscript_guard BEFORE DELETE OR UPDATE ON content.media

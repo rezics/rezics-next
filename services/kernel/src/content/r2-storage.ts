@@ -76,6 +76,11 @@ export class R2Storage implements MediaStorage {
     });
   }
 
+  async prefixEmpty(prefix: string): Promise<boolean> {
+    const { contents, next } = await this.#transport.list(mediaPrefix(prefix), 1);
+    return contents.length === 0 && next === undefined;
+  }
+
   async deletePrefix(prefix: string): Promise<void> {
     mediaPrefix(prefix);
     const keys = new Set<string>();

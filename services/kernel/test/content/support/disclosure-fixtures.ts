@@ -1,3 +1,4 @@
+import { sharedHistoryWorkModule } from '../../../src/history/application/index.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { createAuthConsentReader } from '../../../src/access/auth-consent.ts';
 import { systemClock } from '../../../src/clock.ts';
@@ -301,6 +302,7 @@ async function runDisclosureWorker(): Promise<void> {
       receiptKeys: testReceiptKeys(),
     },
     [
+      sharedHistoryWorkModule,
       {
         name: 'content',
         async register(context) {
@@ -339,7 +341,7 @@ async function runDisclosureWorker(): Promise<void> {
             now: () => Date.now(),
             registerErasureParticipant: process.env.CONTENT_TEST_DISABLE_ERASURE_PARTICIPANT !== 'true',
           }).register(testContext);
-          const effectNames = new Set(['content_author_erasure', 'content_media_image']);
+          const effectNames = new Set(['content_author_erasure']);
           const effects = contentEffects(context.pool, context.client, readTestRealmSubjectIdentityMappings).filter(
             (effect) => effectNames.has(effect.name),
           );

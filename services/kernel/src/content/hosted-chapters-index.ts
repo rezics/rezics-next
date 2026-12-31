@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
 import { runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
@@ -12,7 +12,6 @@ import { draftLocatorColumns, draftLocatorDecision } from './draft-locator-sourc
 import { lockErasureFence } from './erasure-fence.ts';
 
 export const HOSTED_LOCATOR_REPAIR_PAGE = 20;
-const projector = '00000000-0000-4000-8000-000000000001';
 type HostedSource = {
   author_account_id: string;
   thread_id: string;
@@ -81,20 +80,11 @@ async function projectHostedLocator(pool: Pool, catalogueId: string) {
   if (!source) return false;
   const authorRoute = routeOf(source.author_account_id)!;
   const locator = `author_item:post:${authorRoute}:${catalogueId}`;
-  const digest = createHash('sha256')
-    .update(JSON.stringify([catalogueId, source]))
-    .digest();
   const outcome = await runCommand(
     pool,
     {
       maintenance: true,
-      principal: { kind: 'account', id: projector },
       partition: partitionOf(authorRoute),
-      receipt: {
-        kind: 'content.hosted-catalogue.locator',
-        key: digest.toString('hex'),
-        digest,
-      },
     },
     async (tx) => {
       if (await lockErasureFence(tx, source.author_account_id)) {
@@ -102,13 +92,7 @@ async function projectHostedLocator(pool: Pool, catalogueId: string) {
         await markAccountErasureFound(tx, source.author_account_id, 'content');
         return {
           value: true,
-          events: [
-            {
-              type: 'com.rezics.access.account-updated.v1',
-              subject: source.author_account_id,
-              data: { accountId: source.author_account_id },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       if (source.eligible) {
@@ -168,13 +152,7 @@ async function projectHostedLocator(pool: Pool, catalogueId: string) {
     pool,
     {
       maintenance: true,
-      principal: { kind: 'account', id: projector },
       partition: partitionOf(sourceRoute),
-      receipt: {
-        kind: 'content.hosted-catalogue.locator-acknowledge',
-        key: digest.toString('hex'),
-        digest,
-      },
     },
     async (tx) => {
       const current = await readPartition(tx, partitionOf(sourceRoute));
@@ -224,20 +202,11 @@ export async function repairHostedCataloguePage(pool: Pool): Promise<{ complete:
   const complete = selected.frontier.complete || selected.census.length < HOSTED_LOCATOR_REPAIR_PAGE;
   if (!selected.frontier.complete) {
     const last = selected.census.at(-1);
-    const key = JSON.stringify(selected.frontier);
     await runCommand(
       pool,
       {
         maintenance: true,
-        principal: { kind: 'account', id: projector },
         partition: 0,
-        receipt: {
-          kind: 'content.hosted-catalogue.locator-progress',
-          key,
-          digest: createHash('sha256')
-            .update(JSON.stringify([selected.frontier, last, complete]))
-            .digest(),
-        },
       },
       async (tx) => {
         await tx.query(

@@ -2,13 +2,11 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
 import {
-  acknowledgeErasure,
   readErasureStatus,
   recordLateErasureItem,
   resolveRetention,
 } from '../../src/access/erasure.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
-import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { createAccountErasureEffect } from '../../src/content/account-erasure.ts';
 import { purgeAccountStatementsPage } from '../../src/content/account-erasure-moderation.ts';
 import { readLikedVersion } from '../../src/content/liked-read.ts';
@@ -32,7 +30,7 @@ type OutboxRow = {
   type: string;
   subject: string | null;
   data: unknown;
-  recorded_at: Date;
+  recorded_at: string;
 };
 
 let system: NativeContentSystem;
@@ -52,7 +50,8 @@ async function erase(person: Person) {
 
 async function eventFor(accountId: string): Promise<CloudEvent> {
   const { rows } = await system.database.pool.query<OutboxRow>(
-    `SELECT partition_no,position::text,event_seq,epoch,id::text,type,subject,data,recorded_at
+    `SELECT partition_no,position::text,event_seq,epoch,id::text,type,subject,data,
+       to_char(recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
      FROM core.outbox WHERE type='com.rezics.access.account-tombstoned.v1' AND data->>'accountId'=$1
      ORDER BY position DESC,event_seq LIMIT 1`,
     [accountId],
@@ -65,11 +64,21 @@ async function eventFor(accountId: string): Promise<CloudEvent> {
     source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
     type: row.type,
     ...(row.subject ? { subject: row.subject } : {}),
-    time: row.recorded_at.toISOString(),
+    time: row.recorded_at,
     datacontenttype: 'application/json',
     sequence: row.position.padStart(19, '0'),
     data: row.data,
   };
+}
+
+async function jobFor(accountId: string) {
+  const { rows } = await system.database.pool.query<{ job_id: string }>(
+    'SELECT job_id FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
+    [routeOf(accountId), accountId],
+  );
+  if (!rows[0]) throw new Error('Content erasure job is missing');
+  expect(rows[0].job_id).not.toBe(accountId);
+  return rows[0].job_id;
 }
 
 async function resumeParticipant(person: Person) {
@@ -77,25 +86,21 @@ async function resumeParticipant(person: Person) {
   if (!url) throw new Error('Native database URL is missing');
   const client = await createWorkClient(url);
   try {
-    let step: string | undefined;
     await f.waitUntil(async () => {
-      const { rows } = await system.database.pool.query<{ step: string }>(
-        'SELECT step::text FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
+      const { rows: [progress] } = await system.database.pool.query<{ job_id: string; phase: string; step: string }>(
+        'SELECT job_id,phase,step::text FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
         [routeOf(person.accountId), person.accountId],
       );
-      step = rows[0]?.step;
-      return step !== undefined;
-    }, `content erasure progress for ${person.accountId}`);
-    await client.enqueue(
-      {
-        workflowName: 'content.account-erasure.step',
-        queueName: 'governance',
-        workflowID: `test-content-account-erasure-resume:${person.accountId}:${step}`,
-        workflowIDReusePolicy: 'return-existing',
-      },
-      person.accountId,
-      Number(step),
-    );
+      if (!progress) return false;
+      if (progress.phase === 'complete') return true;
+      const id = `content-account-erasure:${progress.job_id}:${progress.phase}:${progress.step}`;
+      const current = await client.getWorkflow(id);
+      if (!current) return false;
+      expect(current.workflowName).toBe('content.account-erasure.step');
+      expect(current.queueName).toBe('governance');
+      if (current.status === 'DELAYED') await client.setWorkflowDelay(id, { delayUntilEpochMS: Date.now() });
+      return true;
+    }, 'admitted Content step to become available');
   } finally {
     await client.close();
   }
@@ -210,6 +215,13 @@ test('deleting an account with content in every role leaves only its retained pu
   expect(version).toBeGreaterThan(0n);
 
   await f.drainRelays();
+  // Lose both projections for the draft. A vacant home locator must never
+  // hide a private Post that still exists on the publication's partition.
+  const lost = await system.database.pool.query(
+    'DELETE FROM content.author_item WHERE route=$1 AND author_account_id=$2 AND thread_id=$3',
+    [routeOf(person.accountId), person.accountId, draft.id],
+  );
+  expect(lost.rowCount).toBeGreaterThan(0);
   const erased = await erase(person);
   await f.waitParticipant(person, 'content', 'erased');
   await f.waitParticipant(person, 'delivery', 'erased');
@@ -218,7 +230,7 @@ test('deleting an account with content in every role leaves only its retained pu
   const tombstone = await eventFor(person.accountId);
   const workClient = await createWorkClient(system.database.pool.options.connectionString!);
   try {
-    await createAccountErasureEffect({ client: workClient }).run(tombstone);
+    await createAccountErasureEffect({ client: workClient, pool: system.database.pool }).run(tombstone);
   } finally {
     await workClient.close();
   }
@@ -307,39 +319,33 @@ test('deleting an account with no content acknowledges content none', async () =
   await f.waitParticipant(person, 'delivery', 'none');
 });
 
-test('lost delivery progress survives a video coverage gap without reopening retirement', async () => {
+test('missing placement coverage blocks both acknowledgements and the admitted job recovers', async () => {
   const person = await f.createPerson();
   const { pool } = system.database;
-  const { accountId, at } = await deletePersona(
-    { version: 1, pool, auth: accountDeletionRuntime(system).auth },
-    person,
-  );
+  const { accountId } = person;
   const route = routeOf(accountId)!;
-  const cursor = { phase: 'fields', after: null };
-
-  // Simulate a crash between the Access acknowledgement and the Content progress commit.
-  await pool.query(
-    `INSERT INTO content.erasure_fence(route,account_id,closed_at) VALUES ($1,$2,now())
-     ON CONFLICT (route,account_id) DO UPDATE SET closed_at=now()`,
-    [route, accountId],
-  );
-  await pool.query(
-    `INSERT INTO content.account_erasure_progress(route,account_id,phase,step,cursor,erased_at)
-     VALUES ($1,$2,'uploads',12,$3,$4)`,
-    [route, accountId, cursor, at],
-  );
-  await acknowledgeErasure({ pool }, { accountId, participant: 'delivery', outcome: 'none' });
-
   await pool.query('UPDATE core.partition_coverage SET ready=false WHERE singleton');
   try {
-    await resumeParticipant(person);
-    const resumed = () =>
-      pool.query(
-        'SELECT phase,cursor FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2 AND step>12',
+    await erase(person);
+    await f.waitUntil(async () => {
+      const result = await pool.query(
+        `SELECT 1 FROM content.account_erasure_progress
+         WHERE route=$1 AND account_id=$2 AND phase='close' AND phase_pending AND step>0`,
         [route, accountId],
       );
-    await f.waitUntil(async () => (await resumed()).rowCount === 1, 'the interrupted delivery step to retry');
-    expect((await resumed()).rows).toEqual([{ phase: 'uploads', cursor }]);
+      return result.rowCount === 1;
+    }, 'the exact admitted job to wait for a complete partition inventory');
+    const blocked = await readErasureStatus(pool, accountId);
+    expect(blocked?.participants.delivery?.outcome).toBe('pending');
+    expect(blocked?.participants.content?.outcome).toBe('pending');
+    const client = await createWorkClient(pool.options.connectionString!);
+    try {
+      const event = await eventFor(accountId);
+      await expect(createAccountErasureEffect({ client, pool }).run({ ...event, id: crypto.randomUUID() }))
+        .rejects.toThrow('original committed tombstone');
+    } finally {
+      await client.close();
+    }
   } finally {
     await pool.query('SELECT core.refresh_partition_coverage()');
   }
@@ -483,13 +489,14 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   const { pool } = system.database;
   const route = routeOf(person.accountId)!;
   const tombstone = await eventFor(person.accountId);
+  const jobId = await jobFor(person.accountId);
   const admission = await pool.query(
     `SELECT d.state, s.queue_name,
        NOT EXISTS (SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=d.workflow_id) AS native
      FROM core.history_event_consumer d
      JOIN dbos.workflow_status s ON s.workflow_uuid=$3
      WHERE d.partition_no=$1 AND d.position=$2 AND d.consumer='content_account_erasure'`,
-    [partitionOf(route), tombstone.sequence, `content-account-erasure:${person.accountId}:close:0`],
+    [partitionOf(route), tombstone.sequence, `content-account-erasure:${jobId}:close:0`],
   );
   expect(admission.rows).toEqual([{ state: 'transferred', queue_name: 'governance', native: true }]);
 
@@ -510,7 +517,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   expect(first.content_found).toBe(true);
   // A held document must not pin a governance worker while awaiting the next page.
   await f.waitUntil(async () => {
-    const prefix = `content-account-erasure:${person.accountId}:knowledge:`;
+    const prefix = `content-account-erasure:${jobId}:knowledge:`;
     const delayed = await pool.query(
       `SELECT 1 FROM dbos.workflow_status page, dbos.workflow_status successor
        WHERE page.workflow_uuid=$1 AND page.status='SUCCESS'
@@ -553,7 +560,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   });
 
   // Resume the current native step while the hold persists. The source cursor
-  // stays fixed, but a new step and receipt must replace the withheld attempt.
+  // stays fixed, but a new durable step must replace the withheld attempt.
   await resumeParticipant(person);
   await f.waitUntil(async () => BigInt((await progress())!.step) > BigInt(first.step), 'fresh held Knowledge step');
   const second = (await progress())!;
@@ -563,17 +570,12 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
     phase_pending: true,
     content_found: true,
   });
-  for (const step of [first.step, second.step]) {
-    const key = `${person.accountId}:${BigInt(step) - 1n}`;
-    for (const kind of ['content.account-erasure.knowledge', 'content.account-erasure.progress']) {
-      const { rowCount } = await pool.query(
-        `SELECT 1 FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
-         AND command_kind=$3 AND idempotency_key=ANY($4::text[])`,
-        [partitionOf(route), person.accountId, kind, nativeReceiptKeyCandidates(pool, kind, person.accountId, key)],
-      );
-      expect(rowCount).toBe(1);
-    }
-  }
+  const personal = await pool.query(
+    `SELECT 1 FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+       AND command_kind LIKE 'content.account-erasure.%'`,
+    [partitionOf(route), person.accountId],
+  );
+  expect(personal.rowCount).toBe(0);
   expect(
     (
       await system.database.pool.query(
@@ -621,17 +623,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   expect(committed[0].value.outcome).toBe('erased');
   const client = await createWorkClient(system.database.pool.options.connectionString!);
   try {
-    const replay = await client.enqueue(
-      {
-        workflowName: 'effect',
-        queueName: 'effects',
-        workflowID: crypto.randomUUID(),
-        queuePartitionKey: `content_account_erasure:${partitionOf(route)}`,
-      },
-      'content_account_erasure',
-      tombstone,
-    );
-    await replay.getResult();
+    await createAccountErasureEffect({ client, pool }).run(tombstone);
   } finally {
     await client.close();
   }
@@ -693,7 +685,7 @@ test('a replayed tombstone event neither repeats work nor acknowledges twice, an
   const url = system.database.pool.options.connectionString!;
   const client = await createWorkClient(url);
   try {
-    await createAccountErasureEffect({ client }).run(tombstone);
+    await createAccountErasureEffect({ client, pool: system.database.pool }).run(tombstone);
   } finally {
     await client.close();
   }
@@ -776,7 +768,7 @@ test("a moderator's recent statements are acknowledged as one retention exceptio
       `SELECT 1 FROM dbos.workflow_status
        WHERE workflow_uuid=$1 AND name='content.account-erasure.retention'
          AND queue_name='governance' AND status='DELAYED' AND delay_until_epoch_ms >= $2`,
-      [`content-account-erasure:${person.accountId}:retention:${dueAt[0]!.toISOString()}`, dueAt[0]!.getTime()],
+      [`content-account-erasure:${await jobFor(person.accountId)}:retention:${dueAt[0]!.toISOString()}`, dueAt[0]!.getTime()],
     );
     return rowCount === 1;
   }, 'statement retention to leave the governance worker free until the earliest expiry');

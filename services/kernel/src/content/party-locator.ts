@@ -1,3 +1,5 @@
+import { lateOwners } from './account-erasure-late.ts';
+import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Value } from 'typebox/value';
@@ -106,21 +108,12 @@ export function createPartyLocatorEffect(pool: Pool): Effect {
       });
       const locator = `${kind}:${ownerRoute}:${record.id}`;
       const parties = new Set(record.parties.filter((id): id is string => id !== null));
+      if (!parties.size || kind === 'operation') {
+        const pending = await lateOwners(pool, ownerRoute, locator, kind === 'operation' ? 5 : 1);
+        for (const id of pending) parties.add(id);
+      }
       if (appeal) {
         const home = (event.data as { partyRoute: number }).partyRoute;
-        if (!parties.size) {
-          // A crash may follow the source commit but precede board cleanup or late
-          // acknowledgement. Only an open obligation can resume that exact party.
-          const pending = await partyPartition(pool, home, (client) =>
-            client.query<{ account_id: string }>(
-              `SELECT account_id FROM access.erasure_late_item WHERE route=$1 AND participant='content'
-               AND locator=$2 AND resolved_at IS NULL LIMIT 2`,
-              [home, locator],
-            ),
-          );
-          if (pending.rows.length > 1) throw new Error('Ambiguous late appeal party');
-          if (pending.rows[0]) parties.add(pending.rows[0].account_id);
-        }
         for (const id of parties) if (partyRoute(id) !== home) throw new TypeError('Mismatched appeal party route');
       }
       for (const accountId of parties) {
@@ -134,13 +127,7 @@ export function createPartyLocatorEffect(pool: Pool): Effect {
               await markAccountErasureFound(tx, accountId, 'content');
               return {
                 value: true,
-                events: [
-                  {
-                    type: 'com.rezics.access.account-updated.v1',
-                    subject: accountId,
-                    data: { accountId },
-                  },
-                ],
+                events: [erasureEvent()],
               };
             }
             await tx.query(

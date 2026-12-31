@@ -45,7 +45,7 @@ export async function hostedLifecycleAnchor(
 
 function receiptKey(anchor: HostedLifecycleAnchor, kind: string, cursor: unknown): string {
   return createHash('sha256')
-    .update(JSON.stringify([anchor.catalogueId, anchor.authorAccountId, kind, cursor]))
+    .update(JSON.stringify([anchor.catalogueId, kind, cursor]))
     .digest('hex');
 }
 

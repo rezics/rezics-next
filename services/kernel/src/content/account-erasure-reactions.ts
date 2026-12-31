@@ -1,9 +1,16 @@
+import recover from './account-erasure-report-recover.sql';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, noEffect, runCommand, type CommandEvent } from '../command/command.ts';
+import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { erasureEvent } from './account-erasure-event.ts';
+import authority from './account-erasure-uploads-authority.sql';
+import readTargets from './account-erasure-reaction-targets.sql';
+import eraseTarget from './account-erasure-reaction-target.sql';
 import reactions from './account-erasure-reactions-page.sql';
 import reports from './report-locator-page.sql';
 import eraseReport from './account-erasure-reactions-report.sql';
+import verifyReport from './account-erasure-report-verify.sql';
 import removeLocators from './report-locator-delete.sql';
 import clear from './reaction-slot.sql';
 import deleteLikedVersion from './account-erasure-reactions-version-delete.sql';
@@ -16,16 +23,14 @@ const pageSize = 50;
 async function eraseReportCopy(pool: Pool, accountId: string, reportRoute: number, reportId: string): Promise<void> {
   await runCommand(pool, { maintenance: true, partition: partitionOf(reportRoute) }, async (tx) => {
     const changed = await eraseReport.run(tx, { route: reportRoute, report_id: reportId, actor_id: accountId });
-    if (!changed) return noEffect(null);
+    if (!changed) {
+      const cleared = await verifyReport.run(tx, { route: reportRoute, report_id: reportId });
+      if (!cleared) throw new Error('Missing report erasure evidence');
+      return noEffect(null);
+    }
     return {
       value: null,
-      events: [
-        {
-          type: 'com.rezics.content.report.evidence-erased.v1',
-          subject: reportId,
-          data: { reportId },
-        },
-      ],
+      events: [erasureEvent()],
     };
   });
 }
@@ -44,11 +49,7 @@ export async function eraseAccountReportItem(
     if (!removed.length) return noEffect(null);
     return {
       value: null,
-      events: removed.map((report) => ({
-        type: 'com.rezics.content.report-reporter.erased.v1',
-        subject: report.report_id,
-        data: { reportId: report.report_id },
-      })),
+      events: [erasureEvent()],
     };
   });
 }
@@ -77,13 +78,15 @@ export async function eraseAccountReactionsPage(
       deps.pool,
       { maintenance: true, partition: partitionOf(home) },
       async (tx, command) => {
+        const witness = await tx.query(authority.sql, nativeQueryValues(authority, { route: home, account_id: accountId }));
+        if (witness.rowCount !== 1) throw new Error('Reaction erasure requires the original account deletion');
         const page = await reactions.run(tx, parameters);
-        if (page.length)
+        const targets = await readTargets.run(tx, { actor_id: accountId });
+        if (page.length || targets.length)
           await tx.query(
             'UPDATE content.account_erasure_progress SET content_found=true WHERE route=$1 AND account_id=$2',
             [home, accountId],
           );
-        const events: CommandEvent[] = [];
         for (const reaction of page) {
           const [changed] = await clear.run(tx, {
             route: home,
@@ -97,18 +100,7 @@ export async function eraseAccountReactionsPage(
             kind: null,
             at: authoritativeTimeValue(command.time),
           });
-          if (changed)
-            events.push({
-              type: 'com.rezics.content.reaction.changed.v1',
-              subject: reaction.target_id,
-              data: {
-                actorId: accountId,
-                targetKind: reaction.target_kind,
-                targetId: reaction.target_id,
-                previousKind: changed.previous_kind,
-                kind: null,
-              },
-            });
+          if (!changed) throw new Error('Reaction erasure lost an actor slot');
         }
         let removedLikedVersion = false;
         if (page.length < pageSize) {
@@ -121,20 +113,42 @@ export async function eraseAccountReactionsPage(
             );
         }
         const value = {
-          next:
-            page.length === pageSize
-              ? { phase: 'reactions' as const, after: page.at(-1)!.target_id }
-              : { phase: 'reports' as const, after: null },
-          found: page.length,
+          next: page.length === pageSize || targets.length === pageSize
+            ? { phase: 'reactions' as const, after: null }
+            : { phase: 'reports' as const, after: null },
+          found: Math.max(page.length, targets.length),
+          targets,
         };
-        return events.length ? { value, events } : noEffect(value);
+        return page.length || removedLikedVersion ? { value, events: [erasureEvent()] } : noEffect(value);
       },
     );
-    return result.value;
+    const { targets, found, next } = result.value;
+    for (const target of targets) {
+      if (route(target.target_id) !== target.route) throw new Error('Invalid reaction contribution route');
+      await runCommand(deps.pool, { maintenance: true, partition: partitionOf(target.route) }, async (tx) => {
+        const witness = await tx.query(authority.sql, nativeQueryValues(authority, { route: home, account_id: accountId }));
+        if (witness.rowCount !== 1) throw new Error('Missing reaction erasure authority');
+        const { rows: [row] } = await tx.query<{ valid: boolean; changed: boolean }>(
+          eraseTarget.sql, nativeQueryValues(eraseTarget, {
+            route: target.route, target_id: target.target_id, account_id: accountId, source: partitionOf(home),
+          }),
+        );
+        if (!row?.valid) throw new Error('Reaction count is missing its source contribution');
+        return row.changed ? { value: null, events: [erasureEvent()] } : noEffect(null);
+      });
+    }
+    return { found, next };
   }
-  const { value: page } = await runCommand(deps.pool, { maintenance: true, partition: partitionOf(home) }, async (tx) =>
-    noEffect(await reports.run(tx, parameters)),
-  );
+  const { value: page } = await runCommand(deps.pool, { maintenance: true, partition: partitionOf(home) }, async (tx) => {
+    const witness = await tx.query(authority.sql, nativeQueryValues(authority, { route: home, account_id: accountId }));
+    if (witness.rowCount !== 1) throw new Error('Report erasure requires the original account deletion');
+    const locators = await reports.run(tx, parameters);
+    if (locators.length) return noEffect(locators);
+    const roles = await tx.query<{report_route: number; report_id: string}>(
+      recover.sql, nativeQueryValues(recover, { route: home, account_id: accountId }),
+    );
+    return noEffect(roles.rows);
+  });
   if (page.length) await noteAccountErasureFound(deps, accountId, 'content');
   for (const report of page) {
     await eraseReportCopy(deps.pool, accountId, report.report_route, report.report_id);
@@ -149,11 +163,7 @@ export async function eraseAccountReactionsPage(
       if (!removed.length) return noEffect(null);
       return {
         value: null,
-        events: removed.map((report) => ({
-          type: 'com.rezics.content.report-reporter.erased.v1',
-          subject: report.report_id,
-          data: { reportId: report.report_id },
-        })),
+        events: [erasureEvent()],
       };
     });
   return {

@@ -1,3 +1,5 @@
+import { lateOwners } from './account-erasure-late.ts';
+import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -85,13 +87,14 @@ async function deliverReportReporter(
   reportRoute: number,
   retained: Awaited<ReturnType<typeof read.run>>,
 ) {
-  const reporter = retained?.reporter_account_id;
+  if (!retained) throw new Error('Report source is missing');
+  const locator = `report:${reportRoute}:${reportId}`;
+  const reporter = retained.reporter_account_id ?? (await lateOwners(pool, reportRoute, locator))[0];
   if (!reporter) return;
   const createdAt = retained.created_at;
   if (!createdAt) throw new Error('Report source received time unavailable');
   const home = routeOf(reporter);
   if (home === null) throw new TypeError('Invalid reporter identity');
-  const locator = `report:${reportRoute}:${reportId}`;
   const result = await runCommand<{ late: boolean }>(
     pool,
     { maintenance: true, partition: partitionOf(home) },
@@ -101,13 +104,7 @@ async function deliverReportReporter(
         await markAccountErasureFound(tx, reporter, 'content');
         return {
           value: { late: true as const },
-          events: [
-            {
-              type: 'com.rezics.access.account-updated.v1',
-              subject: reporter,
-              data: { accountId: reporter },
-            },
-          ],
+          events: [erasureEvent()],
         };
       }
       const added = await insert.run(tx, {
@@ -120,13 +117,7 @@ async function deliverReportReporter(
       if (!added) return noEffect({ late: false as const });
       return {
         value: { late: false as const },
-        events: [
-          {
-            type: 'com.rezics.content.report-reporter.projected.v1',
-            subject: reportId,
-            data: { reportId },
-          },
-        ],
+        events: [erasureEvent()],
       };
     },
   );

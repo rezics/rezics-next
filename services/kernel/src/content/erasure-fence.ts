@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
+import ensure from './erasure-fence-insert.sql';
 import lock from './erasure-fence-lock.sql';
 
 function key(accountId: string) {
@@ -14,13 +15,16 @@ export async function lockErasureFence(
   client: CommandTransaction | PoolClient,
   accountId: string,
 ): Promise<string | null> {
-  return lock.run(client, key(accountId));
+  const input = key(accountId);
+  // READ COMMITTED needs a fresh statement snapshot after a racing first insert.
+  await ensure.run(client, input);
+  return lock.run(client, input);
 }
 
 /** Closes the account-local locator fence at the first content participant step. */
 export async function closeErasureFence(client: CommandTransaction | PoolClient, accountId: string): Promise<string> {
   const input = key(accountId);
-  await lock.run(client, input);
+  await lockErasureFence(client, accountId);
   const {
     rows: [row],
   } = await client.query<{ closed_at: string }>(

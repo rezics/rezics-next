@@ -43,22 +43,13 @@ const SCALE = [256, 1024, 4096] as const;
 const REPETITIONS = 2;
 const MAX_EXPECTED_BATCH = 100;
 
-type PageOutcome = {
-  readonly partition: number;
-  readonly examined: number;
-  readonly collected: number;
-  readonly complete: boolean;
-};
-
 type ScheduleEvidence = {
   readonly workflowId: string;
-  readonly partitionWorkflowId: string;
   readonly result: unknown;
   readonly replayResult: unknown;
   readonly workflowStatus: string | undefined;
-  readonly partitionStatus: string | undefined;
   readonly steps: readonly unknown[];
-  readonly pageOutcomes: readonly PageOutcome[];
+  readonly pageOutcomes: readonly boolean[];
 };
 
 type Guard = {
@@ -197,12 +188,6 @@ async function readGuardState(options: {
        FROM content.media WHERE route=$1 AND media_id=ANY($2::uuid[]) ORDER BY media_id`,
     [routeOf(options.guard.claimed.id), ids],
   );
-  const receipts = await options.database.admin.query<{ command_kind: string; idempotency_key: string }>(
-    `SELECT command_kind,idempotency_key FROM core.receipt
-      WHERE partition_no=$1 AND command_kind IN ('content.media.collection.fence','content.media.collection.finish')
-        AND idempotency_key=ANY($2::text[]) ORDER BY idempotency_key,command_kind`,
-    [options.partition, ids],
-  );
   const events = await options.database.admin.query<{ subject: string; type: string }>(
     `SELECT subject,type FROM core.outbox WHERE partition_no=$1 AND subject=ANY($2::text[])
       AND type IN ('com.rezics.content.media.collection-pending.v1','com.rezics.content.media.collected.v1')
@@ -215,7 +200,6 @@ async function readGuardState(options: {
       mediaId: media.id,
       objects: options.store.inspect(`m/${media.id}/`).sort((left, right) => left.key.localeCompare(right.key)),
     })),
-    collectionReceipts: receipts.rows,
     collectionEvents: events.rows,
   };
 }
@@ -230,7 +214,6 @@ async function assertGuardState(options: {
 }) {
   const current = await readGuardState(options);
   expect(current).toEqual(options.baseline);
-  expect(current.collectionReceipts).toEqual([]);
   expect(current.collectionEvents).toEqual([]);
   expect(current.rows).toHaveLength(2);
   expect(current.rows.find(({ media_id }) => media_id === options.guard.claimed.id)).toMatchObject({
@@ -256,46 +239,37 @@ async function runRegisteredSweep(options: {
   options.setWorkerTime(MEDIA_NATIVE_GROWTH_CUT);
   const schedule = await options.runtime.client.triggerSchedule(CONTENT_COLLECTION_SCHEDULE);
   const result = await schedule.getResult();
-  const partitionWorkflowId = `${schedule.workflowID}:partition:${options.partition}`;
-  const [root, child, steps] = await Promise.all([
+  const [root, steps] = await Promise.all([
     options.runtime.client.getWorkflow(schedule.workflowID),
-    options.runtime.client.getWorkflow(partitionWorkflowId),
-    options.runtime.client.listWorkflowSteps(partitionWorkflowId),
+    options.runtime.client.listWorkflowSteps(schedule.workflowID),
   ]);
   const registeredSteps = steps ?? [];
   const pageOutcomes = registeredSteps
-    .filter((step) => step.name === 'content.collect.step')
-    .map((step) => step.output as PageOutcome);
+    .filter((step) => step.name === 'content.collect.page')
+    .map((step) => {
+      if (typeof step.output !== 'boolean') throw new Error('Missing native collection page outcome');
+      return step.output;
+    });
   const replayResult = await options.runtime.client.retrieveWorkflow(schedule.workflowID).getResult();
   expect(replayResult).toEqual(result);
   expect(root?.status).toBe('SUCCESS');
-  expect(child?.status).toBe('SUCCESS');
-  expect(registeredSteps.map((step) => step.name)).toContain('content.collect.step');
+  expect(pageOutcomes.at(-1)).toBe(true);
   return {
     workflowId: schedule.workflowID,
-    partitionWorkflowId,
     result,
     replayResult,
     workflowStatus: root?.status,
-    partitionStatus: child?.status,
     steps: registeredSteps,
     pageOutcomes,
   };
 }
 
-function assertEmptySelection(evidence: ScheduleEvidence, partition: number) {
-  expect(evidence.pageOutcomes).toEqual([{ partition, examined: 0, collected: 0, complete: true }]);
+function assertSinglePage(evidence: ScheduleEvidence) {
+  expect(evidence.pageOutcomes).toEqual([true]);
 }
 
-function assertSingleTargetSelection(evidence: ScheduleEvidence, partition: number) {
-  expect(evidence.pageOutcomes).toEqual([{ partition, examined: 1, collected: 1, complete: true }]);
-}
-
-function assertFullBatchAndTerminalPage(evidence: ScheduleEvidence, partition: number) {
-  expect(evidence.pageOutcomes).toEqual([
-    { partition, examined: COLLECTION_BOUNDS().batch, collected: COLLECTION_BOUNDS().batch, complete: false },
-    { partition, examined: 0, collected: 0, complete: true },
-  ]);
+function assertFullBatchAndTerminalPage(evidence: ScheduleEvidence) {
+  expect(evidence.pageOutcomes).toEqual([false, true]);
 }
 
 async function assertCollectedBatch(options: {
@@ -311,21 +285,7 @@ async function assertCollectedBatch(options: {
     [routeOf(ids[0]!), ids],
   );
   expect(remaining.rows).toEqual([]);
-  const receipts = await options.database.admin.query<{ idempotency_key: string; command_kind: string }>(
-    `SELECT idempotency_key,command_kind FROM core.receipt
-      WHERE partition_no=$1 AND idempotency_key=ANY($2::text[])
-        AND command_kind IN ('content.media.collection.fence','content.media.collection.finish')
-      ORDER BY idempotency_key,command_kind`,
-    [options.partition, ids],
-  );
-  expect(receipts.rows).toHaveLength(2 * options.targets.length);
   for (const media of options.targets) {
-    expect(
-      receipts.rows
-        .filter(({ idempotency_key }) => idempotency_key === media.id)
-        .map(({ command_kind }) => command_kind)
-        .sort(),
-    ).toEqual(['content.media.collection.fence', 'content.media.collection.finish']);
     expect(options.store.inspect(`m/${media.id}/`)).toEqual([]);
   }
   const eventCounts = await options.database.admin.query<{ subject: string; count: number }>(
@@ -382,7 +342,6 @@ test('Empty eligible selection and the post-batch empty page stay bounded throug
       claimed_at: null,
       collection_pending: false,
     });
-    expect(guardBaseline.collectionReceipts).toEqual([]);
     expect(guardBaseline.collectionEvents).toEqual([]);
 
     async function growAxis(axis: EmptyCollectionAxis, prefix: string, scale: number, previous: number) {
@@ -444,7 +403,7 @@ test('Empty eligible selection and the post-batch empty page stay bounded throug
             partition: thread.partition,
             setWorkerTime: (at) => (workerTime = at),
           });
-          assertEmptySelection(run, thread.partition);
+          assertSinglePage(run);
           await assertGuardState({
             system: system!,
             database: database!,
@@ -478,7 +437,7 @@ test('Empty eligible selection and the post-batch empty page stay bounded throug
             partition: thread.partition,
             setWorkerTime: (at) => (workerTime = at),
           });
-          assertEmptySelection(run, thread.partition);
+          assertSinglePage(run);
           operations.push({
             operation: 'initially empty eligible selection',
             axis,
@@ -547,7 +506,7 @@ test('Empty eligible selection and the post-batch empty page stay bounded throug
             partition: thread.partition,
             setWorkerTime: (at) => (workerTime = at),
           });
-          assertSingleTargetSelection(run, thread.partition);
+          assertSinglePage(run);
           await assertCollectedBatch({
             system: system!,
             database: database!,
@@ -604,7 +563,7 @@ test('Empty eligible selection and the post-batch empty page stay bounded throug
             partition: thread.partition,
             setWorkerTime: (at) => (workerTime = at),
           });
-          assertFullBatchAndTerminalPage(run, thread.partition);
+          assertFullBatchAndTerminalPage(run);
           operations.push({
             operation: 'final empty page after bounded batch',
             axis,
@@ -614,10 +573,8 @@ test('Empty eligible selection and the post-batch empty page stay bounded throug
             targetIds: targets.map(({ id }) => id),
             pageOutcomes: run.pageOutcomes,
             workflowId: run.workflowId,
-            partitionWorkflowId: run.partitionWorkflowId,
             replayResult: run.replayResult,
             workflowStatus: run.workflowStatus,
-            partitionStatus: run.partitionStatus,
             steps: run.steps,
           });
           return run;
