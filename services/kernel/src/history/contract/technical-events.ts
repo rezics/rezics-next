@@ -14,6 +14,7 @@ export const TECHNICAL_EVENT_SUBJECTS = Object.freeze({
   'com.rezics.content.media.collected.v1': 'mediaId',
   'com.rezics.content.media.purged.v1': 'mediaId',
   'com.rezics.content.report-target.projected.v1': 'targetId',
+  'com.rezics.content.report.resolved.v1': 'reportId',
 } as const);
 
 export function technicalHistoryEvent(event: { type: string; subject?: string | undefined; data: unknown }) {
@@ -37,6 +38,8 @@ export function technicalHistoryEvent(event: { type: string; subject?: string | 
     );
   if (subject === undefined || subject !== data[key]) return false;
   switch (key) {
+    case 'reportId':
+      return Object.keys(data).length === 1;
     case 'targetId':
       return ['board', 'thread', 'post', 'subject', 'realm', 'manuscript'].includes(String(data.targetKind));
     case 'postId':

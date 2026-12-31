@@ -197,19 +197,21 @@ Logs, caches, exports, replicas and backups have no complete Library-specific in
 ## Progress record receipts
 
 [Session records](command-support.ts) guard the owner and every verified Access identity before receipt lookup.
-A fresh `progress_session.record` commits a [kind 4005 receipt locator](../command/docs/history.md) and a
+A fresh `progress_session.start` or `progress_session.record` commits a [receipt locator](../command/docs/history.md)
+(kind 4006 for start, 4005 for record) and a
 `com.rezics.library.progress_session.updated.v1` locator at event sequence zero. The event has separate consumers
 and also covers other session commands.
 
 The Website uses the original response to confirm the current edit or retry its exact key. Progress history
 and exports read native facts. No durable continuation requires this response after permanent account deletion T for
-the [single percent edit](progress-record-receipt.ts) below. Keep authorized replay through ordinary session
+the [direct percent start or edit](progress-record-receipt.ts) below. Keep authorized replay through ordinary session
 retirement. Neither a refused request nor a missing session releases this copy.
 
 History must hold the original barrier and one account with exactly the owner, actor, principal and
 acting-human roles. Lock the exact receipt and matching transaction's write basis in the same partition,
 epoch and position. Require the registered Website client without delegation. Verify the committed digest
-for that identity and command with only the session ID, prior revision and exact decimal amount. The active
+for that identity and command. A start has exactly the subject, optional version, mode, unit and null total,
+with revision one and no amount. An edit has only the session ID, prior revision and exact decimal amount. The active
 native result binds the same transaction and account, a session on its route, a subject and optional version.
 Accept a single scalar `percent` value from 0 through 100 with at most two fractional digits and no total.
 
@@ -218,6 +220,10 @@ other-unit, other-client and automated or delegated records pending. These facts
 and intent. They cannot prove physical interaction. Reassess before adding another consumer of the same
 bare request. Minimize only this response and commit its proof atomically. An absent response cannot
 establish a new proof.
+
+The original response must identify the same session as the owner's single event. Minimize the event only
+after the matching response has been minimized with a current receipt proof. Verify the exact position, epoch,
+transaction, role union and effects checkpoint. An unknown consumer leaves the event pending.
 
 ## Ordered preparation expiry
 

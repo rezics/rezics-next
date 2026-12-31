@@ -36,7 +36,17 @@ JOIN editorial.write_basis b ON b.partition_no=r.partition_no AND b.transaction_
   AND b.epoch=r.epoch AND b.position=r.position AND b.principal_kind=r.principal_kind AND b.principal_id=r.principal_id
 JOIN core.partition p ON p.partition_no=r.partition_no AND p.epoch=r.epoch AND p.position>=r.position
 WHERE r.partition_no=:partition_no::integer AND r.epoch=:epoch::integer AND p.write_state='active' AND r.position>0
-  AND r.principal_kind='account' AND r.principal_id=:account_id::uuid AND r.command_kind='progress_session.record'
+  AND r.principal_kind='account' AND r.principal_id=:account_id::uuid AND r.command_kind=:command_kind::text
+  AND r.history_kind_id=:command_id::integer AND r.history_roles=1
+  AND (NOT :fresh::boolean OR EXISTS (
+    SELECT FROM core.outbox o
+    WHERE o.partition_no=r.partition_no AND o.epoch=r.epoch AND o.position=r.position AND o.event_seq=0
+      AND o.type='com.rezics.library.progress_session.updated.v1' AND o.event_count=1 AND o.history_roles=1
+      AND o.payload_state='present' AND o.subject=r.principal_id::text
+      AND CASE WHEN pg_column_compression(r.response) IS NULL AND pg_column_size(r.response)<=1024
+               THEN o.data=jsonb_build_object('sessionId',r.response->>'id') ELSE false END
+    FOR SHARE OF o
+  ))
   AND r.idempotency_key=:storage_key::text AND b.requested_by IS NULL
   AND CASE WHEN pg_column_compression(b.client_id) IS NULL AND pg_column_size(b.client_id)<=128
            THEN b.client_id=:website::text ELSE false END

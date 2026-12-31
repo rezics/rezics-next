@@ -42,7 +42,7 @@ async function until<T>(read: () => Promise<T>, ready: (value: T) => boolean) {
   return value;
 }
 
-test('selected History receives a personal Library save behind an earlier pending receipt across restart', async () => {
+test('selected History receives a personal Library save and an earlier preference across restart', async () => {
   const system = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
   const { pool } = system.database;
   try {
@@ -248,6 +248,10 @@ test('selected History receives a personal Library save behind an earlier pendin
     const restarted = await start();
     try {
       await until(copies, (rows) => rows.every(([row]) => row?.state === 'minimized'));
+      await until(
+        () => association(earlier.locator),
+        ([row]) => row?.state === 'minimized',
+      );
     } finally {
       await restarted.stop();
     }
@@ -276,7 +280,7 @@ test('selected History receives a personal Library save behind an earlier pendin
       proofs,
     }).toEqual({
       selections: selected,
-      earlier: control,
+      earlier: [{ ...received, roles: control[0]!.roles }],
       source: { ...committed, receipt_state: 'minimized', response: null, event_state: 'minimized', subject: null },
       copies: [[received], [received]],
       proofs: [true, true],
@@ -336,7 +340,13 @@ test('selected History minimizes the original Website scalar progress receipt af
       expect(
         actor.accountId === owner && actor.clientId === WEBSITE_CLIENT_ID && actor.requestedBy === null,
       ).toBeTrue();
-      const create = await post(bearer, 'progressSessions', { subjectId, mode: 'scalar_amount', unit: 'percent' });
+      const startCommand = randomUUID();
+      const create = await post(
+        bearer,
+        'progressSessions',
+        { subjectId, mode: 'scalar_amount', unit: 'percent' },
+        startCommand,
+      );
       expect(create.status).toBe(201);
       const { id: sessionId, revision } = ((await create.json()) as Progress).progressSession;
       expect(revision).toBe(1);
@@ -374,6 +384,23 @@ test('selected History minimizes the original Website scalar progress receipt af
         keyToken: Buffer.from(token!, 'base64url').toString('hex'),
       } as const;
       const bytes = Buffer.from(encodeLocator(locator));
+      const started = encodeReceiptKey(ring, 'progress_session.start', { kind: 'account', id: owner }, startCommand);
+      const [, startVersion, startToken] = started.split('.');
+      const startLocator = {
+        ...locator,
+        commandKindId: COMMAND_HISTORY_KINDS['progress_session.start'],
+        keyVersion: Number(startVersion),
+        keyToken: Buffer.from(startToken!, 'base64url').toString('hex'),
+      };
+      const startReceipt = (
+        await pool.query(
+          `SELECT position,response->>'id' AS session_id FROM core.receipt
+         WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+           AND command_kind='progress_session.start' AND idempotency_key=$3 AND history_kind_id=4006`,
+          [partition, owner, started],
+        )
+      ).rows[0]!;
+      expect(startReceipt.session_id).toBe(sessionId);
       const digest = libraryCommandReceiptDigestForActor(actor, kind, { sessionId, ...record });
 
       // Independent exact keys in one snapshot. The Library rows must be able to disappear
@@ -474,7 +501,16 @@ test('selected History minimizes the original Website scalar progress receipt af
         committed,
         access,
         unchanged,
-        artifact: { partition, locator, accounts: [{ accountRoute, accountId: owner, roles }] },
+        artifacts: [
+          startLocator,
+          locator,
+          ...[startReceipt.position, committed.position].map((position) => ({
+            artifactType: 'outbox-event/v1' as const,
+            partitionNo: partition,
+            position: BigInt(position),
+            eventSeq: 0,
+          })),
+        ].map((locator) => ({ partition, locator, accounts: [{ accountRoute, accountId: owner, roles }] })),
       };
     }
 
@@ -548,8 +584,19 @@ test('selected History minimizes the original Website scalar progress receipt af
     const selected = await selections();
     expect(selected.length, 'paid selection of the original 4005 receipt').toBe(1);
     expect(sameHeader(await original.inspect()), 'selected receipt header before worker restart').toBeTrue();
+    const verifyCopies = async () => {
+      const results = [];
+      for (const artifact of original.artifacts) {
+        const verified = await runCommand(pool, { maintenance: true, partition }, async (tx) =>
+          noEffect(await verifyCurrentHistoryReceiving(tx, barrier, artifact)),
+        );
+        results.push(verified.value);
+      }
+      return results;
+    };
     const restarted = await start();
     try {
+      await until(verifyCopies, (results) => results.every(Boolean));
       await until(original.inspect, (row) => !row.session_present && !row.changes.length && row.state === 'minimized');
     } finally {
       await restarted.stop();
@@ -564,9 +611,7 @@ test('selected History minimizes the original Website scalar progress receipt af
       sessionRemoved: true,
       changesRemoved: true,
     });
-    const verified = await runCommand(pool, { maintenance: true, partition }, async (tx) =>
-      noEffect(await verifyCurrentHistoryReceiving(tx, barrier, original.artifact)),
-    );
+    const verified = await verifyCopies();
     expect({
       sameReceipt: sameHeader(current),
       originalStillPending:
@@ -583,7 +628,7 @@ test('selected History minimizes the original Website scalar progress receipt af
         current.partition_epoch === committed.epoch &&
         current.barrier_version === barrier.version &&
         current.barrier_at === barrier.at,
-      verified: verified.value,
+      verified,
     }).toEqual({
       sameReceipt: true,
       originalStillPending: false,
@@ -592,7 +637,7 @@ test('selected History minimizes the original Website scalar progress receipt af
       responseMinimized: true,
       locatorMinimized: true,
       originalBarrier: true,
-      verified: true,
+      verified: [true, true, true, true],
     });
   } finally {
     restoreLibrary?.();

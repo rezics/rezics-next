@@ -30,7 +30,7 @@ import {
 import {
   checkProgressRecord,
   isProgressRecord,
-  PROGRESS_RECORD,
+  progressRecordKind,
   receiveProgressRecord,
 } from './library-progress-record.ts';
 import { isPersonalResourceCopy, RESOURCE_COMMAND, RESOURCE_EVENT } from './library-resource-consumers.ts';
@@ -105,9 +105,8 @@ export async function stageLibraryResourceHistory(
 
 function resourceOwner(registry: HistoryRegistry, locator: HistoryLocator) {
   if (locator.artifactType === 'durable-work/v1') return;
-  const progress = isProgressRecord(locator);
-  const name =
-    locator.artifactType === 'outbox-event/v1' ? RESOURCE_EVENT : progress ? PROGRESS_RECORD : RESOURCE_COMMAND;
+  const progress = progressRecordKind(locator);
+  const name = locator.artifactType === 'outbox-event/v1' ? RESOURCE_EVENT : (progress ?? RESOURCE_COMMAND);
   const owner = registry.owner(locator.artifactType, name);
   return owner?.selectedReceiver === (progress ? 'library-progress-record/v1' : 'library-resource/v1')
     ? owner
@@ -127,7 +126,7 @@ export function resourceHistoryWork() {
       originalControlWork(64, 64, 32, 8192, 64), // one command with the empty marker, head advancement and rollback
       originalControlWork(32, 32, 12, 16384, 32), // selected predecessor, barrier, full personal role and source
       // One bounded scalar response classification plus its header-only verification, including misses.
-      originalControlWork(138, 10, 2, 25600, 10),
+      originalControlWork(140, 12, 2, 25600, 12),
       scaleOriginalControl(price('roleScope'), 3), // minimizer, receiving insert and current verifier
       scaleOriginalControl(originalControlWork(64, 64, 16, 73728, 32), 2), // receipt and verifier custody
       originalControlWork(128, 128, 40, 8192, 128), // physical writes, two Subject checks and retention guards
@@ -247,8 +246,8 @@ async function receiveResourceCopy(tx: CommandTransaction, work: Ticket, registr
     if (await recordHistoryReceivingProof(tx, barrier, partition_no, locator)) throw new CopyPending();
   };
   if (locator.artifactType === 'command-receipt/v1') {
-    const progress = isProgressRecord(locator);
-    const command_kind = progress ? PROGRESS_RECORD : RESOURCE_COMMAND;
+    const progress = progressRecordKind(locator);
+    const command_kind = progress ?? RESOURCE_COMMAND;
     if (
       locator.commandKindId !== COMMAND_HISTORY_KINDS[command_kind] ||
       locator.principalKind !== 'account' ||

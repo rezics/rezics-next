@@ -11,8 +11,9 @@ import {
   type HistoryRegistry,
 } from '../contract/index.ts';
 import source from './library-progress-record.sql';
+import eventSource from './library-progress-event.sql';
 
-export const PROGRESS_RECORD = 'progress_session.record';
+const commands = ['progress_session.record', 'progress_session.start'] as const;
 export const PROGRESS_ORIGINAL_UNAVAILABLE = 'library-progress-original-unavailable';
 type LockedCopy = Readonly<{
   epoch: number;
@@ -21,6 +22,7 @@ type LockedCopy = Readonly<{
 }>;
 
 type Original = Readonly<{
+  kind: (typeof commands)[number];
   accountId: string;
   transactionId: string;
   clientId: string | null;
@@ -38,10 +40,13 @@ export function bindProgressRecordOwner(website: string, accepts: (original: Ori
   library = Object.freeze({ website, accepts });
 }
 
+export function progressRecordKind(locator: HistoryLocator) {
+  if (locator.artifactType !== 'command-receipt/v1') return;
+  return commands.find((kind) => COMMAND_HISTORY_KINDS[kind] === locator.commandKindId);
+}
+
 export function isProgressRecord(locator: HistoryLocator): boolean {
-  return (
-    locator.artifactType === 'command-receipt/v1' && locator.commandKindId === COMMAND_HISTORY_KINDS[PROGRESS_RECORD]
-  );
+  return progressRecordKind(locator) !== undefined;
 }
 
 function exactOwner({ locator, partition, accounts }: HistoryArtifact, barrier: HistoryBarrier) {
@@ -54,11 +59,11 @@ function exactOwner({ locator, partition, accounts }: HistoryArtifact, barrier: 
     account.accountRoute === barrier.accountRoute &&
     routeOf(barrier.accountId) === barrier.accountRoute &&
     partitionOf(barrier.accountRoute) === partition &&
-    locator.artifactType === 'command-receipt/v1' &&
-    isProgressRecord(locator) &&
+    locator.artifactType !== 'durable-work/v1' &&
     locator.partitionNo === partition &&
-    locator.principalKind === 'account' &&
-    locator.principalId === barrier.accountId
+    (locator.artifactType === 'outbox-event/v1'
+      ? locator.eventSeq === 0
+      : isProgressRecord(locator) && locator.principalKind === 'account' && locator.principalId === barrier.accountId)
   );
 }
 
@@ -77,16 +82,64 @@ export function selectedProgressRecord(tx: CommandTransaction, barrier: HistoryB
 
 export function registerProgressRecordOwner(history: HistoryRegistry) {
   if (!library) return;
+  for (const name of commands)
+    history.registerOwner({
+      name,
+      artifactType: 'command-receipt/v1',
+      version: 1,
+      selectedReceiver: 'library-progress-record/v1',
+      async readiness(tx: CommandTransaction, artifact, barrier) {
+        return progressRecordKind(artifact.locator) === name &&
+          exactOwner(artifact, barrier) &&
+          selectedProgressRecord(tx, barrier, Buffer.from(encodeLocator(artifact.locator)))
+          ? { ready: true }
+          : { ready: false, gap: PROGRESS_ORIGINAL_UNAVAILABLE };
+      },
+    });
   history.registerOwner({
-    name: PROGRESS_RECORD,
-    artifactType: 'command-receipt/v1',
+    name: 'com.rezics.library.progress_session.updated.v1',
+    artifactType: 'outbox-event/v1',
     version: 1,
-    selectedReceiver: 'library-progress-record/v1',
-    async readiness(tx: CommandTransaction, artifact, barrier) {
-      return exactOwner(artifact, barrier) &&
-        selectedProgressRecord(tx, barrier, Buffer.from(encodeLocator(artifact.locator)))
+    selectedReceiver: 'account-copy/v1',
+    async readiness(tx, artifact, barrier) {
+      return (await progressEventReady(tx, artifact, barrier))
         ? { ready: true }
         : { ready: false, gap: PROGRESS_ORIGINAL_UNAVAILABLE };
+    },
+  });
+}
+
+// An ID-only update has no additional native response readers. Its receipt must
+// already have passed the locked original classifier. The outbox minimizer
+// independently waits for dispatch and every delivered effect.
+async function progressEventReady(tx: CommandTransaction, artifact: HistoryArtifact, barrier: HistoryBarrier) {
+  const { locator, partition, accounts } = artifact;
+  if (!library || locator.artifactType !== 'outbox-event/v1' || !exactOwner(artifact, barrier)) return false;
+  const rows = await nativeSourceQuery(tx, eventSource, {
+    partition_no: partition,
+    position: locator.position.toString(),
+    account_id: barrier.accountId,
+    website: library.website,
+  });
+  const row = rows[0];
+  if (rows.length !== 1 || !row) return false;
+  const kind = commands.find((name) => name === row.command_kind);
+  const key = /^rk1[.](0|[1-9][0-9]{0,2})[.]([0-9a-zA-Z_-]{43})$/.exec(row.idempotency_key);
+  if (!kind || !key || Number(key[1]) > 255) return false;
+  const token = Buffer.from(key[2]!, 'base64url');
+  if (token.toString('base64url') !== key[2]) return false;
+  const { verifyCurrentHistoryReceiving } = await import('./receiving.ts');
+  return verifyCurrentHistoryReceiving(tx, barrier, {
+    partition,
+    accounts,
+    locator: {
+      artifactType: 'command-receipt/v1',
+      partitionNo: partition,
+      principalKind: 'account',
+      principalId: barrier.accountId,
+      commandKindId: COMMAND_HISTORY_KINDS[kind],
+      keyVersion: Number(key[1]),
+      keyToken: token.toString('hex'),
     },
   });
 }
@@ -106,9 +159,11 @@ export async function checkProgressRecord(
     association: { state, proof_barrier: proofBarrier },
   } = copy;
   const { locator, partition } = artifact;
+  const kind = progressRecordKind(locator);
   const pending = state === 'pending' && proofBarrier === null;
   if (
     !owner ||
+    !kind ||
     locator.artifactType !== 'command-receipt/v1' ||
     !exactOwner(artifact, barrier) ||
     (!pending && (state !== 'minimized' || proofBarrier !== barrier.accountId))
@@ -116,6 +171,8 @@ export async function checkProgressRecord(
     return false;
   const row = await nativeSourceQuery(tx, source, {
     partition_no: partition,
+    command_kind: kind,
+    command_id: locator.commandKindId,
     account_route: barrier.accountRoute,
     account_id: barrier.accountId,
     epoch,
@@ -140,6 +197,7 @@ export async function checkProgressRecord(
   if (!pending) return row.payload_state === 'minimized' && row.cleared === true && row.proof === true;
   if (row.payload_state !== 'present' || row.proof !== false || typeof row.body !== 'string') return false;
   return owner.accepts({
+    kind,
     accountId: barrier.accountId,
     transactionId: row.transaction_id,
     clientId: row.client_id,
