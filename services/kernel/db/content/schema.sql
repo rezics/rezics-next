@@ -4920,7 +4920,12 @@ BEGIN
     UPDATE content.file_public_cost SET distribution_bytes=distribution_bytes+d,archive_bytes=archive_bytes+a
       WHERE stripe=r.route%128;
   END IF;
-  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0 THEN
+  -- A measured project keeps its pricing and undo history even when its last
+  -- child moves into private recovery. Detached children have their own IDs.
+  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0
+     AND NOT (r.category IN ('game','model','package') AND EXISTS (
+       SELECT FROM content.drive_node n WHERE n.id=r.resource_id AND n.route=r.route AND n.kind='project'
+     )) THEN
     DELETE FROM content.file_resource WHERE route=r.route AND category=r.category AND resource_id=r.resource_id;
     IF r.category NOT IN ('game','model','package','drive') THEN
       DELETE FROM content.file_charge_policy WHERE category=r.category AND scope='resource' AND scope_id=r.resource_id;
@@ -4992,6 +4997,11 @@ CREATE FUNCTION content.sync_drive_inventory() RETURNS trigger
 BEGIN
   IF TG_OP<>'INSERT' AND OLD.kind='project' AND OLD.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',OLD.workspace,OLD.category,OLD.route,-1);
+  END IF;
+  IF TG_OP='DELETE' AND OLD.kind='project' THEN
+    -- Terminal disposal has drained every attached file and reservation.
+    DELETE FROM content.file_resource WHERE route=OLD.route AND category=OLD.category AND resource_id=OLD.id
+      AND files=0 AND physical_bytes=0 AND used_bytes=0 AND reserved_bytes=0 AND reserved_files=0;
   END IF;
   IF TG_OP<>'DELETE' AND NEW.kind='project' AND NEW.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',NEW.workspace,NEW.category,NEW.route,1);

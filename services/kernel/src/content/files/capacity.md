@@ -57,9 +57,10 @@ illustrates a changed default while an override is active.
 Byte and file ceilings govern admission immediately. The calculation rule governs how many measured
 bytes count against a ceiling. The initial rule charges the entire logical size to the owner. One
 new resource pins its calculation at first measurement, including a reservation. Additional child
-files in that resource share its rule. A transfer selects again using the recipient and the same
-resource identity. An explicit resource rule follows that identity. A change of payer grants no
-access and never moves an object.
+files in that resource share its rule. An empty project keeps its pinned revision and undo history
+after withdrawal of the last file. Restoration applies the current quota to the pinned charge.
+A transfer selects again using the recipient and the same resource identity. An explicit resource
+rule follows that identity. A change of payer grants no access and never moves an object.
 
 1. `chargeRule` takes a category and nullable account and resource IDs. Select a category default
    with both IDs null, one account with just its ID, or one existing resource with both IDs.
