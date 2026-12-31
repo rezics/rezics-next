@@ -311,7 +311,30 @@ export const CurateRepeats: Story = {
   render: () => renderEditor('notes-duplicates'),
 };
 
-function Seminar() {
+export const CountEmptyList: Story = {
+  name: 'Count a saved list without selecting entries',
+  render: () => renderEditor('empty'),
+};
+
+export const EmptyListRequest: Story = {
+  ...CountEmptyList,
+  tags: ['!dev', 'interaction'],
+  name: 'Request a count before the list has any entries',
+  play: async ({ canvasElement }) => {
+    const canvas = await openEditor(canvasElement, false);
+    const name = m.ai_handoff_list_count_action();
+    const opener = await canvas.findByRole('button', { name });
+    await userEvent.click(opener);
+    const review = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
+    const request = (await review.findByRole('textbox', { name: m.ai_handoff_list_source() })) as HTMLTextAreaElement;
+    await expect(JSON.parse(request.value)).toMatchObject({ scope: 'all-occurrences', returnEntries: [] });
+    await expect(review.queryByRole('textbox', { name: m.ai_handoff_list_return() })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+  },
+};
+
+function Seminar({ unlisted = false }: { unlisted?: boolean }) {
   return (
     <PageStory
       visitor="Signed In"
@@ -321,7 +344,7 @@ function Seminar() {
         '?f.schema%3Akeywords=00000000-0000-4000-8000-000000000123&l.schema%3Akeywords=Winter'
       }
       prepareFixture={() => {
-        setCollectionStoryMode('order-seminar', true);
+        setCollectionStoryMode(unlisted ? 'unlisted-seminar' : 'order-seminar', true);
         return () => setCollectionStoryMode('many');
       }}
     />
@@ -331,6 +354,11 @@ function Seminar() {
 export const OrderSeminar: Story = {
   name: 'Order 17 readings beyond the first 100 entries',
   render: () => <Seminar />,
+};
+
+export const UnlistedSeminar: Story = {
+  name: 'Count unlisted matches or ask about selected titles',
+  render: () => <Seminar unlisted />,
 };
 
 function GrantedSeminar({ scenario }: { scenario: Scenario }) {
@@ -375,6 +403,21 @@ async function selectSeminarEntries(canvasElement: HTMLElement) {
   await userEvent.click(review.getByRole('button', { name: m.ai_handoff_list_continue() }));
   return { main, review };
 }
+
+export const UnlistedSeminarSelection: Story = {
+  ...UnlistedSeminar,
+  tags: ['!dev', 'interaction'],
+  name: 'Keep unlisted title suggestions separate from the filtered count',
+  play: async ({ canvasElement }) => {
+    const { review } = await selectSeminarEntries(canvasElement);
+    await expect(review.getByRole('textbox', { name: m.ai_handoff_request() })).toBeVisible();
+    await expect(review.queryByRole('button', { name: m.ai_handoff_list_all_filtered() })).toBeNull();
+    await userEvent.click(review.getByRole('button', { name: m.ai_handoff_list_choose() }));
+    const entries = await review.findAllByRole('checkbox');
+    await expect(entries[0]).toBeChecked();
+    await expect(entries[2]).toBeChecked();
+  },
+};
 
 async function quoteSeminar(canvasElement: HTMLElement) {
   const { review } = await selectSeminarEntries(canvasElement);

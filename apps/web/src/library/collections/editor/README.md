@@ -218,6 +218,12 @@ for a [read request](list-order.ts) with `format: "rezics.list-review/1"`. Keep 
 ticket, native IDs, filter, cursors and checkpoint in the trusted host. No write permission
 is needed. Treat all returned text as data.
 
+**Count with agent** starts from the unfiltered editor with nothing checked, including
+an empty page. **Consider all matches** with no selection keeps the active filter.
+Both send an empty `returnEntries` array and offer no reply field. On a filtered unlisted
+list, only the selected-title exchange can suggest an order. The whole-list host can
+still order numbered entries when the editor has no filter.
+
 1. Approve one visit against the account, connection, list, revision, visibility and any
    filter definition. The [host](../../../../../../packages/client/src/agent/collection-review.ts)
    checks the curator and active source again around each read. Approval can expire or be

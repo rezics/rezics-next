@@ -7,10 +7,12 @@ Only you can release a suggested order. The ordinary Web editor handles changes 
 
 ## Approve a visit
 
-1. In your list editor choose [Suggest order](../../docs/products/personal/collections.md#consider-the-whole-filtered-result).
-   Check 2–20 entries from the page for a proposal or leave the selection empty for a count.
-   Choose **Consider all matches** or **Consider the whole list**, then **Copy list request**.
-   Leave that panel open.
+1. In the [list editor](../../docs/products/personal/collections.md#consider-the-whole-filtered-result)
+   leave the selection empty and choose **Count with agent**. For a filtered count use
+   **Suggest order → Consider all matches**. For a proposal use **Suggest order** with
+   2–20 entries and choose **Consider all matches** or **Consider the whole list**.
+   Filtered unlisted lists support counts only. Choose **Copy list request** and leave
+   that panel open.
 2. In a trusted terminal use a private directory outside the checkout, synced folders and
    model-accessible paths. Use a new request and checkpoint path for each visit. Only the
    trusted host can read the files, run shell commands or see the terminal.

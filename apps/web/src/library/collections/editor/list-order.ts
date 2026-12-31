@@ -153,10 +153,16 @@ export function draftOrder(members: CollectionMember[], placements: ReturnType<t
   return { members: next, moved };
 }
 
+// A filtered result identifies Subjects. Unlisted lists have no exact occurrence reader for a host.
+export function supportsHostOrder(source: EditableCollectionPage) {
+  return !source.filter || source.visibility !== 'unlisted';
+}
+
 // A separate read request for a paired host. The ordinary prompt never carries a list ID or predicate.
 export function listReadRequest(source: EditableCollectionPage, entries: readonly OrderEntry[], ticket: string) {
   if (
     !admitsOrder(source) ||
+    (entries.length > 0 && !supportsHostOrder(source)) ||
     entries.length > orderLimit ||
     entries.length === 1 ||
     entries.some(({ member }) => !collectionCopyId.test(member.id))

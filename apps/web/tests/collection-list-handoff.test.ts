@@ -195,6 +195,19 @@ test('a whole-filter read starts before the displayed cursor and can return only
   ).toBe(false);
 });
 
+test('unlisted lists allow filtered counts but only unfiltered host requests can ask for an order', () => {
+  const unlisted = { ...page, visibility: 'unlisted' as const };
+  const matches = { ...filtered, visibility: 'unlisted' as const };
+  const entries = orderEntries(matches, page.members);
+  expect(JSON.parse(listReadRequest(unlisted, entries, ticket)!).returnEntries).toHaveLength(17);
+  expect(JSON.parse(listReadRequest(matches, [], ticket)!)).toMatchObject({
+    scope: 'all-matches',
+    filter: filtered.filter,
+    returnEntries: [],
+  });
+  expect(listReadRequest(matches, entries, ticket)).toBeNull();
+});
+
 test('a fresh owner read rejects a restarted cursor, retargeted entry, lost move grant or replaced filter at the same revision', () => {
   expect(sameOrderWindow(page, structuredClone(page))).toBe(true);
   expect(sameOrderWindow(page, { ...page, firstPage: true })).toBe(false);
