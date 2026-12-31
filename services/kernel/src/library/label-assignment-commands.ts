@@ -216,7 +216,12 @@ export function createLabelAssignmentCommands(deps: {
           request.input,
           operation === 'unassign'
             ? { deleted: true, revision: 2_147_483_647 }
-            : { assignment: { id: 'f'.repeat(36), revision: 2_147_483_647 } },
+            : {
+                assignment: { id: 'f'.repeat(36), revision: 2_147_483_647 },
+                ...(operation === 'assign' && (importGuard || expectedLabelRevision !== undefined)
+                  ? { unchanged: false }
+                  : {}),
+              },
           receiptKeysFor(pool).keys.size + 1,
         ),
         ...(guard
@@ -415,6 +420,14 @@ export function createLabelAssignmentCommands(deps: {
               resolveSubject(deps, account, parsed.subjectId, attempt.time),
             );
             if (!resolved) throw new LibraryNotFoundError();
+            // A reviewed direct assignment must never follow a later redirect to a different Subject.
+            if (
+              operation === 'assign' &&
+              !importGuard &&
+              expectedLabelRevision !== undefined &&
+              resolved.subjectId !== parsed.subjectId
+            )
+              throw new LibraryConflictError();
             if (malLabelFence && resolved.subjectId !== malLabelFence.subject) throw new LibraryConflictError();
             if (reviewGuard !== undefined) {
               const anchor = await withRequestDeadline(deadline, () =>
@@ -471,6 +484,8 @@ export function createLabelAssignmentCommands(deps: {
     expectedLabelRevision: number,
     key: string,
   ) {
+    if (!Number.isInteger(expectedLabelRevision) || expectedLabelRevision < 1 || expectedLabelRevision > 2147483647)
+      throw invalid();
     return (await mutate(
       actor,
       labelId,

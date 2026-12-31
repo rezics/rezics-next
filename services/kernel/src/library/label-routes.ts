@@ -2,6 +2,7 @@ import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
+import { PERSONAL_AGENT_CLIENT_ID } from '@rezics/auth-contract';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
@@ -79,6 +80,7 @@ function assignmentPage() {
   );
 }
 const expected = t.Object({ subjectId: id, assignmentId: id, revision }, closed);
+const consolidationStep = t.Object({ confirmationId: id, item: t.Integer({ minimum: 0, maximum: 15 }) }, closed);
 const reviewAssignment = t.Union([t.Object({ ...identity.properties, effective: t.Boolean() }, closed), t.Null()]);
 const reviewLabel = t.Object({ ...identity.properties, name: t.String() }, closed);
 const consolidationResult = t.Object(
@@ -324,18 +326,25 @@ export function personalLabelRoutes(
       {
         params,
         headers: headers(),
-        body: t.Object({ subjectId: id }, closed),
+        body: t.Object({ subjectId: id, expectedLabelRevision: t.Optional(identity.properties.revision) }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 200: assignmentResult, ...failures() },
         detail: detail('assign'),
       },
       async ({ actor, params, body, headers, admission, job, session }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const { subjectId, expectedLabelRevision } = body;
+        if (expectedLabelRevision === undefined && actor.kind === 'account' && actor.clientId === PERSONAL_AGENT_CLIENT_ID)
+          throw new ProblemError('invalid_request');
         const result = await admission.run('normal', job, () =>
-          command(() => assignments().assignLabel(actor, params.id, body, key)),
+          command(() =>
+            expectedLabelRevision === undefined
+              ? assignments().assignLabel(actor, params.id, { subjectId }, key)
+              : assignments().assignLabelAtRevision(actor, params.id, { subjectId }, expectedLabelRevision, key),
+          ),
         );
         session.record(result);
-        return result.value;
+        return { assignment: result.value.assignment };
       },
     )
     .post(
@@ -540,7 +549,7 @@ export function personalLabelRoutes(
       {
         params,
         headers: headers(),
-        body: t.Object({ confirmationId: id }, closed),
+        body: consolidationStep,
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
         detail: consolidationDetail('consolidation_apply'),
@@ -548,7 +557,7 @@ export function personalLabelRoutes(
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         const applied = await admission.run('normal', job, () =>
-          command(() => consolidations().apply(actor, params.id, body.confirmationId, key)),
+          command(() => consolidations().apply(actor, params.id, body.confirmationId, body.item, key)),
         );
         session.record(applied.operation);
         set.headers['Cache-Control'] = 'private, no-store';
@@ -560,7 +569,7 @@ export function personalLabelRoutes(
       {
         params,
         headers: headers(),
-        body: t.Object({ confirmationId: id, item: t.Integer({ minimum: 0, maximum: 15 }) }, closed),
+        body: consolidationStep,
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
         detail: consolidationDetail('consolidation_retry'),

@@ -113,7 +113,10 @@ admission.
 - `PATCH /v1/libraryLabels/{id}`: `{name,revision}`; returns `200 {label:{id,revision}}`.
 - `DELETE /v1/libraryLabels/{id}`: query `revision`; returns `200 {deleted:true}`.
 - `POST /v1/libraryLabels/{id}:restore`: `{revision}`; returns `200 {label:{id,revision}}`.
-- `POST /v1/libraryLabels/{id}:assign`: `{subjectId}`; returns `200 {assignment:{id,revision}}`.
+- `POST /v1/libraryLabels/{id}:assign` accepts `{subjectId,expectedLabelRevision?}` and returns
+  `200 {assignment:{id,revision}}`. A [personal agent](../../../examples/agents/labels.md) must pass
+  the reviewed label revision. Supplying it binds the receipt, rejects a redirected Subject during
+  resolution and checks the active label revision under lock even for an existing assignment.
 - `POST /v1/libraryLabels/{id}:unassign`: `{subjectId,assignmentId,revision}`; returns `200 {deleted:true}`.
 - `POST /v1/libraryLabels/{id}:restoreAssignment`: `{subjectId,assignmentId,revision}`;
   returns `200 {assignment:{id,revision}}`.

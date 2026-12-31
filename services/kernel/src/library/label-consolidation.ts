@@ -1022,12 +1022,19 @@ export function createLabelConsolidationCommands(deps: {
     }
   }
 
-  async function beginApply(ownerActor: Actor, sourceLabelIdValue: string, confirmationIdValue: string, key: string) {
+  async function beginApply(
+    ownerActor: Actor,
+    sourceLabelIdValue: string,
+    confirmationIdValue: string,
+    item: number,
+    key: string,
+  ) {
     const owner = actor(ownerActor, 'library_entry:update'),
       sourceLabelId = id(sourceLabelIdValue),
       confirmationId = id(confirmationIdValue, false),
       deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
     actor(ownerActor, 'library_entry:read');
+    if (!Number.isInteger(item) || item < 0 || item >= LABEL_CONSOLIDATION_LIMITS.selection) throw invalid();
     await gate(owner, 'library_entry:update', deadline);
     const operation = await runner.ownAccount(
       owner,
@@ -1035,16 +1042,17 @@ export function createLabelConsolidationCommands(deps: {
         action: 'library_entry:update',
         kind: 'library_label.consolidation_apply',
         requestKey: key,
-        input: { sourceLabelId, confirmationId },
+        input: { sourceLabelId, confirmationId, item },
       },
       async (tx, command) => {
         const now = authoritativeTimeValue(command.time),
           plan = await readPlan(tx, owner, sourceLabelId, confirmationId, now, true);
         if (!plan || plan.status !== 'active') throw new LibraryNotFoundError();
         const items = await readItems(tx, owner, sourceLabelId, confirmationId, true);
-        if (plan.nextItem >= plan.itemCount) throw new LibraryConflictError();
-        const current = items[plan.nextItem];
-        if (!current || current.status !== 'pending') throw new LibraryConflictError();
+        // A competing writer may have finished the reviewed row. Never consume its successor.
+        if (plan.nextItem !== item || item >= plan.itemCount) throw new LibraryConflictError();
+        const current = items[item];
+        if (!current || current.itemNo !== item || current.status !== 'pending') throw new LibraryConflictError();
         await tx.query(
           `UPDATE library.label_consolidation_item SET status='applying',stage='target_pending',
            updated_at=$5::timestamptz,transaction_id=$6

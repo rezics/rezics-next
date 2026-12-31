@@ -63,6 +63,10 @@ test('native assignment identity CAS privacy hidden-source replay and parent hid
     commands.listAssignments(f.other.actor, { subjectId, limit: 1, cursor: otherPage.next! }),
   ).rejects.toMatchObject({ code: 'invalid_cursor' });
   await labels.renameLabel(actor, labelId, { name: 'Renamed assignment', revision: 1 }, entryKey());
+  // A previously reviewed parent must still match even when the requested assignment already exists.
+  await expect(commands.assignLabelAtRevision(actor, labelId, { subjectId }, 1, entryKey())).rejects.toBeInstanceOf(
+    LibraryConflictError,
+  );
   await expect(commands.listAssignments(actor, { subjectId, limit: 1, cursor: otherPage.next! })).rejects.toMatchObject(
     { code: 'stale_cursor' },
   );

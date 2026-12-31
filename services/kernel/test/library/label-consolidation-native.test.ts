@@ -163,10 +163,14 @@ test('confirmed selected moves reopen through both native readers and preserve a
   expect(confirmation.status).toBe(201);
   const { confirmationId } = await confirmation.json();
   const path = `/v1/libraryLabels/${source.id}:applyConsolidation`;
-  const firstApply = await f.send('owner', 'POST', path, { confirmationId });
+  expect((await f.send('owner', 'POST', path, { confirmationId })).status).toBe(400);
+  expect((await f.send('owner', 'POST', path, { confirmationId, item: 1 })).status).toBe(409);
+  const firstApply = await f.send('owner', 'POST', path, { confirmationId, item: 0 });
   expect(firstApply.status).toBe(200);
   expect((await firstApply.json()).items[0]).toMatchObject({ item: 0, status: 'moved', targetUnchanged: false });
-  const secondApply = await f.send('owner', 'POST', path, { confirmationId });
+  // A second reviewer still holding row zero cannot advance the plan to row one.
+  expect((await f.send('owner', 'POST', path, { confirmationId, item: 0 })).status).toBe(409);
+  const secondApply = await f.send('owner', 'POST', path, { confirmationId, item: 1 });
   expect(secondApply.status).toBe(200);
   expect((await secondApply.json()).items[1]).toMatchObject({
     item: 1,
@@ -209,6 +213,7 @@ test('changed evidence, renamed or recreated parents, and changed Subject exposu
     entryKey(),
   );
   const renamedApply = await f.send('owner', 'POST', `/v1/libraryLabels/${renamedSource.id}:applyConsolidation`, {
+    item: 0,
     confirmationId: renamedId,
   });
   expect((await renamedApply.json()).items[0].status).toBe('changed');
@@ -226,6 +231,7 @@ test('changed evidence, renamed or recreated parents, and changed Subject exposu
   const recreated = await label(recreatedSourceName);
   expect(recreated.id).not.toBe(deletedSource.id);
   const deletedApply = await f.send('owner', 'POST', `/v1/libraryLabels/${deletedSource.id}:applyConsolidation`, {
+    item: 0,
     confirmationId: deletedId,
   });
   expect((await deletedApply.json()).items[0].status).toBe('changed');
@@ -243,6 +249,7 @@ test('changed evidence, renamed or recreated parents, and changed Subject exposu
   });
   expect(hidden.status).toBe(200);
   const hiddenApply = await f.send('owner', 'POST', `/v1/libraryLabels/${hiddenSource.id}:applyConsolidation`, {
+    item: 0,
     confirmationId: hiddenId,
   });
   expect((await hiddenApply.json()).items[0]).toMatchObject({ status: 'inaccessible' });
@@ -279,6 +286,7 @@ test('a readable Subject security successor requires a new review and blocks fre
   expect(confirmed.status).toBe(201);
   await nextSecurityRevision();
   const applied = await f.send('owner', 'POST', `/v1/libraryLabels/${source.id}:applyConsolidation`, {
+    item: 0,
     confirmationId: (await confirmed.json()).confirmationId,
   });
   expect(applied.status).toBe(200);
@@ -299,6 +307,7 @@ test('native assignment admission refuses full capacity and reclaims only a dele
   for (let n = 0; n < 31; n++)
     await select((await label(`Full reservation ${n} ${crypto.randomUUID()}`)).id, fullSubject);
   const refused = await f.send('owner', 'POST', `/v1/libraryLabels/${source.id}:applyConsolidation`, {
+    item: 0,
     confirmationId: fullId,
   });
   expect((await refused.json()).items[0].status).toBe('capacity_limited');
@@ -334,6 +343,7 @@ test('native assignment admission refuses full capacity and reclaims only a dele
   expect(reclaimConfirmation.status).toBe(201);
   const reclaimId = (await reclaimConfirmation.json()).confirmationId;
   const accepted = await f.send('owner', 'POST', `/v1/libraryLabels/${reclaimSource.id}:applyConsolidation`, {
+    item: 0,
     confirmationId: reclaimId,
   });
   expect((await accepted.json()).items[0].status).toBe('moved');
@@ -415,6 +425,7 @@ test('original target replay, cancellation, finite undo, owner erasure and expir
   expect(cancelled.status).toBe(200);
   expect((await cancelled.json()).items.map((row: { status: string }) => row.status)).toEqual(['moved', 'pending']);
   const stopped = await f.send('owner', 'POST', `/v1/libraryLabels/${source.id}:applyConsolidation`, {
+    item: 0,
     confirmationId,
   });
   expect([404, 409]).toContain(stopped.status);

@@ -36,7 +36,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     targetLabelId,
     status: 'active' as const,
     expiresAt,
-    items: [{ item: 9, selected, status: 'pending' as const }],
+    items: [{ item: 0, selected, status: 'processing' as const }],
   };
   const replies: unknown[] = [
     reviewed,
@@ -76,7 +76,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
   expectTypeOf(confirmation.data.itemCount).toEqualTypeOf<number>();
 
   const body = { confirmationId: confirmation.data.confirmationId };
-  const apply = await label.$applyConsolidation.post(body, options);
+  const apply = await label.$applyConsolidation.post({ ...body, item: 0 }, options);
   const selectedResult = apply.data?.items[0];
   if (selectedResult?.selected === undefined) throw new Error('selected item missing');
   const retry = await label.$retryConsolidation.post({ ...body, item: selectedResult.item }, options);
@@ -99,6 +99,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     ['GET', `/v1/libraryLabels/${sourceLabelId}/consolidations/${confirmationId}`],
   ]);
   expect(await sent[1]!.json()).toEqual(reviewEvidence);
-  expect(await sent[3]!.json()).toEqual({ confirmationId, item: 9 });
+  expect(await sent[2]!.json()).toEqual({ confirmationId, item: 0 });
+  expect(await sent[3]!.json()).toEqual({ confirmationId, item: 0 });
   expect(finalResult.data).toEqual(result);
 });

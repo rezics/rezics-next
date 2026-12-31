@@ -57,7 +57,10 @@ bindings. Fresh confirmation requires every item binding. A previous unbound pay
 receipt. The typed client declaration exposes review, confirmation, apply, retry, cancel and result, including
 the retained result wire type.
 
-`POST /v1/libraryLabels/{id}:applyConsolidation` advances one selected item. It calls native target assign at the
+`POST /v1/libraryLabels/{id}:applyConsolidation` requires `{confirmationId,item}`. The zero-based item
+is part of the command receipt. Under the plan lock a new command must select the next pending item.
+If another writer already advanced it, the stale command cannot move its successor.
+The accepted step calls native target assign at the
 confirmed target revision, then native source unassign at the confirmed source revision and assignment identity.
 Both fresh assignment effects compare the confirmed Subject binding and current authority before running their
 native commands. Existing native receipts replay under their original operands. Native target assignment also

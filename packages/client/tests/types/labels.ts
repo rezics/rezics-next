@@ -18,8 +18,10 @@ export async function labelRequirements(client: KernelClient) {
   await label.$confirmConsolidation.post(confirmationInput);
   // @ts-expect-error retry requires the selected item index
   await label.$retryConsolidation.post(body, options);
+  // @ts-expect-error apply requires the reviewed item as well as its confirmation
+  await label.$applyConsolidation.post(body, options);
   // @ts-expect-error apply requires an idempotency key
-  await label.$applyConsolidation.post(body);
+  await label.$applyConsolidation.post({ ...body, item: 0 });
   // @ts-expect-error retry requires an idempotency key
   await label.$retryConsolidation.post({ ...body, item: 0 });
   // @ts-expect-error cancel requires an idempotency key
