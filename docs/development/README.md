@@ -16,7 +16,7 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 
 ## Static Worker releases
 
-See [publication and domain management](../operations/README.md#static-worker-releases) for the Developer Hub, Handbook and Storybook.
+[Publish the Developer Hub, Handbook and Storybook](../operations/README.md#static-worker-releases).
 
 ## Commands
 

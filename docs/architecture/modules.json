@@ -116,6 +116,7 @@
         "**/stories/**"
       ]
     },
+    { "path": "apps/web/.storybook/catalogues.ts", "extensions": [".ts"] },
     {
       "path": "apps/web/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql", ".css", ".json", ".svg"],
@@ -568,7 +569,8 @@
     {
       "path": "scripts/journeys/index.ts",
       "extensions": [".ts"]
-    }
+    },
+    { "path": "scripts/journeys/read.ts", "extensions": [".ts"] }
   ],
   "modules": [
     {
@@ -5148,8 +5150,8 @@
       "id": "development-sites",
       "kind": "contract",
       "owner": "platform",
-      "paths": ["scripts/development-sites.ts"],
-      "publicEntries": ["scripts/development-sites.ts"],
+      "paths": ["scripts/development-sites.ts", "apps/web/.storybook/catalogues.ts"],
+      "publicEntries": ["scripts/development-sites.ts", "apps/web/.storybook/catalogues.ts"],
       "allowedDependencies": [],
       "capabilities": []
     },
@@ -5171,7 +5173,8 @@
         "scripts/docs-research.ts",
         "scripts/guide-search.ts",
         "scripts/handbook.ts",
-        "scripts/journeys/index.ts"
+        "scripts/journeys/index.ts",
+        "scripts/journeys/read.ts"
       ],
       "publicEntries": [],
       "allowedDependencies": ["development-sites", "ui"],
