@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { applications } from './application.ts';
 import { candidate } from './catalogue.ts';
 import { execute } from './engine.ts';
+import { buildId, recordPlan } from './plans.ts';
 import { digest, profile, read } from './runtime.ts';
 import { updates } from './updates.ts';
 
@@ -32,8 +33,10 @@ test('production rejects successful dev artifacts before download, migration or 
     writeFileSync(join(root, 'gh'), "#!/bin/sh\necho '" + JSON.stringify(run) + "'\n", { mode: 0o700 });
     process.env.PATH = root;
     const p = { ...profile('production', root), dockerHost: 'unix:///missing.sock' };
-    await expect(execute(p, 'deploy', 'account-api', '12')).rejects.toThrow('main build');
-    await expect(execute(p, 'migrate', 'platform', '12')).rejects.toThrow('main build');
+    for (const action of ['deploy', 'migrate'] as const) {
+      const artifact = candidate('account-api', run.head_sha, '12', 1, 'sha256:' + 'b'.repeat(64));
+      await expect(execute(p, action, 'account-api', recordPlan(p, artifact))).rejects.toThrow('main build');
+    }
     expect(existsSync(join(root, 'installed.json'))).toBe(false);
   } finally {
     if (previous === undefined) delete process.env.PATH;
@@ -71,8 +74,8 @@ test('reapplying Account Pages repairs its exact archive and identifies an inter
     });
     execFileSync('tar', ['-cf', 'worker.tar', '.cloudflare'], { cwd: root });
     symlinkSync(Bun.which('tar')!, join(root, 'tar'));
-    const web = candidate('account-web', revision, '12', digest(join(root, 'worker.tar')));
-    const api = candidate('account-api', revision, '11', 'sha256:fixture');
+    const web = candidate('account-web', revision, '12', 1, digest(join(root, 'worker.tar')));
+    const api = candidate('account-api', revision, '11', 1, 'sha256:fixture');
     const prior = { ...web, configRevision: '1', bindingId: 'old' };
     const current = { 'account-api': { ...api, configRevision: '1' }, 'account-web': prior };
     json('installed.json', { current, pending: {}, previous: {} });
@@ -98,7 +101,9 @@ echo >> "$PATH/calls"
 exit 1`,
     );
     process.env.PATH = root;
-    await expect(execute(profile('staging', root), 'deploy', 'account-web', web.run)).rejects.toThrow('node failed');
+    const p = profile('staging', root);
+    const id = await execute(p, 'plan', 'account-web', web.run);
+    await expect(execute(p, 'deploy', 'account-web', id)).rejects.toThrow('node failed');
     const rows = (file: string) =>
       readFileSync(join(root, file), 'utf8')
         .trim()
@@ -125,4 +130,104 @@ exit 1`,
 test('channel changes require approval and Worker rollback requires an exact version', async () => {
   await expect(applications(['promote', 'vault', '--channel', 'stable'])).rejects.toThrow('--approve');
   await expect(updates('rollback', 'latest', '.')).rejects.toThrow('version ID');
+});
+
+test('Account resumes each committed store after a lost reply and rejects a changed run before mutation', async () => {
+  const temp = resolve(import.meta.dir, '../../.temp');
+  mkdirSync(temp, { recursive: true });
+  const root = mkdtempSync(join(temp, 'release-migration-'));
+  const previous = process.env.PATH;
+  const exitCode = process.exitCode;
+  try {
+    const name = 'account-api';
+    const first = candidate(name, productRun.head_sha, '12', 1, 'sha256:' + 'b'.repeat(64));
+    const rerun = { ...first, attempt: 2, digest: 'sha256:' + 'c'.repeat(64) };
+    const json = (file: string, value: unknown) => writeFileSync(join(root, file), JSON.stringify(value));
+    const command = (name: string, body: string) =>
+      writeFileSync(join(root, name), '#!/bin/sh\nset -eu\n' + body + '\n', { mode: 0o700 });
+    const select = (artifact: typeof first) => {
+      json('job.json', { ...productRun, head_branch: 'main', run_attempt: artifact.attempt });
+      json('candidate.json', artifact);
+    };
+    json('config.json', { context: 'rezics-production', domain: 'rezics.com', configRevision: '1' });
+    writeFileSync(join(root, 'account-api.env'), '');
+    const p = { ...profile('production', root), dockerHost: 'unix:///fixture.sock' };
+    const state = () => read(join(root, 'installed.json'));
+    command(
+      'gh',
+      `case "$*" in
+  *compare/*) echo identical; exit 0;;
+  api*) exec /bin/cat "$PATH/job.json";;
+esac
+while [ "$1" != --dir ]; do shift; done
+/bin/cp "$PATH/candidate.json" "$2"`,
+    );
+    command(
+      'docker',
+      `case "$*" in
+  *org.opencontainers.image.revision*) echo '${first.revision}';;
+  *" ledger "*)
+    for store in "$@"; do :; done
+    count=0
+    if [ -f "$PATH/$store" ]; then count=1; fi
+    echo "$store $count" >> "$PATH/reads"
+    printf '{"store":"%s","applied":%s,"expected":1}' "$store" "$count";;
+  *" migrate "*)
+    for store in "$@"; do :; done
+    [ -s "$PATH/installed.json" ]
+    echo "$store" >> "$PATH/writes"
+    echo committed > "$PATH/$store"
+    exit 1;;
+  *" bindings") echo '{"WEBSITE_SCOPES":"scopes","AUTH_SECURITY_SCOPE_CONFIGURATION":"scope"}';;
+  *" up "*) echo activated >> "$PATH/writes";;
+  *State.Health*) exec /bin/cat "$PATH/live";;
+esac`,
+    );
+    process.env.PATH = root;
+    select(first);
+    await expect(execute(p, 'plan', name, first.run, buildId(rerun))).rejects.toThrow('staging');
+    const id = await execute(p, 'plan', name, first.run, buildId(first));
+    select(rerun);
+    await expect(execute(p, 'migrate', name, id)).rejects.toThrow('changed since planning');
+    expect(existsSync(join(root, 'installed.json'))).toBe(false);
+    select(first);
+    await expect(execute(p, 'migrate', name, id)).rejects.toThrow('docker failed');
+    expect(state().migrations[name]).toMatchObject({ id, before: { platform: { applied: 0 } } });
+    await execute(p, 'status');
+    expect(process.exitCode).toBe(1);
+    expect(readFileSync(join(root, 'reads'), 'utf8')).toEndWith('platform 1\nauth 0\n');
+    await expect(execute(p, 'rollback', 'platform')).rejects.toThrow('pending migration');
+    await expect(execute(p, 'rollback', 'main-api')).rejects.toThrow('No previous');
+    await expect(execute(p, 'deploy', name, id)).rejects.toThrow('pending migration');
+    await expect(execute(p, 'resume', name, id)).rejects.toThrow('docker failed');
+    expect(state().migrations[name].confirmed.platform.applied).toBe(1);
+    await execute(p, 'status');
+    expect(readFileSync(join(root, 'reads'), 'utf8')).toEndWith('platform 1\nauth 1\n');
+    await execute(p, 'resume', name, id);
+    expect(state().migrations).toEqual({});
+    expect(read(join(root, 'history.jsonl')).confirmed.auth.applied).toBe(1);
+    select(rerun);
+    await expect(execute(p, 'deploy', name, id)).rejects.toThrow('changed since planning');
+    const replacement = await execute(p, 'plan', name, rerun.run, buildId(rerun));
+    await expect(execute(p, 'deploy', name, replacement)).rejects.toThrow('migrated plan');
+    select(first);
+    await expect(execute({ ...p, configRevision: '2' }, 'deploy', name, id)).rejects.toThrow('profile changed');
+    const live = (digest: string, config: string) =>
+      writeFileSync(join(root, 'live'), `ghcr.io/rezics/rezics-next/account-api@${digest} running healthy ${config}`);
+    live(first.digest, '1');
+    await execute(p, 'deploy', name, id);
+    expect(state().current[name]).toMatchObject(first);
+    expect(state().migrated).toEqual({});
+    const prior = { ...first, run: '11', digest: 'sha256:' + 'd'.repeat(64), configRevision: '0' };
+    json('installed.json', { ...state(), previous: { [name]: prior } });
+    live(prior.digest, '2');
+    await execute({ ...p, configRevision: '2' }, 'rollback', name);
+    expect(state().current[name]).toMatchObject({ ...prior, configRevision: '2' });
+    expect(readFileSync(join(root, 'writes'), 'utf8')).toBe('platform\nauth\nactivated\nactivated\n');
+  } finally {
+    process.exitCode = exitCode;
+    if (previous === undefined) delete process.env.PATH;
+    else process.env.PATH = previous;
+    rmSync(root, { recursive: true, force: true });
+  }
 });

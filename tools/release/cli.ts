@@ -4,18 +4,19 @@ import { parseArgs } from 'node:util';
 import { initialize } from './init.ts';
 import { applications, applicationUsage } from './application.ts';
 import { products, type Product } from '../../packages/updater/src/index.ts';
-import { migrationTargets, names, target } from './catalogue.ts';
+import { migrationStores, names, target } from './catalogue.ts';
 import { profile, repository, run } from './runtime.ts';
 import { execute, workflow, type Operation } from './engine.ts';
 import { acquireLock, productionRoot, requirePublishedTool, withDocker } from './operator.ts';
 import { updates } from './updates.ts';
 
 const usage = `bun run release init [--domain staging.rezics.com] [--env staging|production]
-bun run release migrate <account-api|platform|main-api|main-worker> <run-id> [--env staging|production]
+bun run release migrate <account-api|platform|main-api|main-worker> <plan-id> [--env staging|production]
+bun run release resume <component> <pending-migration-plan-id> [--env staging|production]
 bun run release build <component> [--ref main|dev]
 bun run release status [--env staging|production]
-bun run release plan <component> <run-id> [--env staging|production]
-bun run release deploy <component> <run-id> [--env staging|production]
+bun run release plan <component> <run-id> [--env production --rehearsed <staging-build-id>]
+bun run release deploy <component> <plan-id> [--env staging|production]
 bun run release rollback <component> [--env staging|production]
 
 Hosted commands default to staging. Production accepts successful main builds only.
@@ -28,6 +29,7 @@ bun run release rollback updates <version-id> --env production
 ${applicationUsage}`;
 const options = {
   domain: { type: 'string' },
+  rehearsed: { type: 'string' },
   env: { type: 'string' },
   ref: { type: 'string' },
   help: { type: 'boolean' },
@@ -40,6 +42,9 @@ async function main() {
   const [action, component, id, digest] = positionals;
   if (!action || values.help) return console.log(usage);
   if (action !== 'init' && values.domain !== undefined) throw Error(usage);
+  const productionPlan = action === 'plan' && component !== 'updates' && values.env === 'production';
+  if (productionPlan ? !/^[a-f0-9]{64}$/.test(values.rehearsed ?? '') : values.rehearsed !== undefined)
+    throw Error(usage);
   if (action === 'build') {
     const ref = values.ref ?? 'main';
     if (positionals.length !== 2 || !['main', 'dev'].includes(ref) || values.env !== undefined) throw Error(usage);
@@ -74,13 +79,14 @@ async function main() {
     return;
   }
   if (
-    !['init', 'migrate', 'plan', 'deploy', 'rollback', 'status'].includes(action) ||
+    !['init', 'migrate', 'resume', 'plan', 'deploy', 'rollback', 'status'].includes(action) ||
     positionals.length !== (action === 'status' || action === 'init' ? 1 : action === 'rollback' ? 2 : 3) ||
-    (id !== undefined && !/^[1-9][0-9]{0,19}$/.test(id))
+    (id !== undefined && !(action === 'plan' ? /^[1-9][0-9]{0,19}$/ : /^[a-f0-9]{64}$/).test(id))
   )
     throw Error(usage);
   const name = component ? target(component) : undefined;
-  if (action === 'migrate' && (!name || !migrationTargets.includes(name))) throw Error('Unsupported migration target');
+  if ((action === 'migrate' || action === 'resume') && (!name || !migrationStores(name).length))
+    throw Error('Unsupported migration target');
   const root = production
     ? productionRoot()
     : resolve(process.env.REZICS_RELEASE_HOME ?? join(import.meta.dir, '../../.temp/.vault/releases'), 'staging');
@@ -97,7 +103,9 @@ async function main() {
   const p = profile(environment, root);
   if (production) {
     if (action !== 'status' && action !== 'plan') requirePublishedTool();
-    return withDocker(root, (dockerHost) => execute({ ...p, dockerHost }, action as Operation, name, id));
+    return withDocker(root, async (dockerHost) => {
+      await execute({ ...p, dockerHost }, action as Operation, name, id, values.rehearsed);
+    });
   }
   await execute(p, action as Operation, name, id);
 }

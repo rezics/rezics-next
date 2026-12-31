@@ -42,19 +42,33 @@ export type Candidate = {
   component: Target;
   revision: string;
   run: string;
+  attempt: number;
   digest: string;
   provides: string[];
   requires: string[];
   // Change before enabling writes a previous deployment cannot read.
   dataFormat: number;
 };
-export function candidate(component: Target, revision: string, run: string, digest: string): Candidate {
+export function candidate(component: Target, revision: string, run: string, attempt: number, digest: string): Candidate {
   const { provides, requires } = targets[component];
   const dataFormat = component === 'vault-sync' || component === 'vault-web' ? 2 : 1;
-  return { component, revision, run, digest, provides: [...provides], requires: [...requires], dataFormat };
+  return { component, revision, run, attempt, digest, provides: [...provides], requires: [...requires], dataFormat };
 }
 
-export const migrationTargets: readonly Target[] = ['account-api', 'platform', 'main-api', 'main-worker'];
+export type Store = 'platform' | 'auth' | 'main';
+export function migrationStores(name: Target): readonly Store[] {
+  switch (name) {
+    case 'account-api':
+      return ['platform', 'auth'];
+    case 'platform':
+      return ['platform'];
+    case 'main-api':
+    case 'main-worker':
+      return ['main'];
+    default:
+      return [];
+  }
+}
 export type Installed = Partial<Record<Target, Candidate & { configRevision: string; bindingId?: string }>>;
 // A rollback uses today's storage and credentials. The pre-split issuer would run
 // Knowledge migrations against Platform. Old Vault clients ignore revoked sessions,

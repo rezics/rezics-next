@@ -14,7 +14,7 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
   mkdirSync(temp, { recursive: true });
   const root = mkdtempSync(join(temp, 'release-zones-'));
   try {
-    const account = candidate('account-api', 'account', '1', 'sha256:fixture');
+    const account = candidate('account-api', 'account', '1', 1, 'sha256:fixture');
     writeFileSync(join(root, 'catalogue-fixture.json'), JSON.stringify({ WEBSITE_SCOPES: 'registered' }));
     const required = {
       API_RESOURCE: 'https://api.example.test',
@@ -63,7 +63,7 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
       const inputs = { ...required, AUTH_ISSUER: 'https://auth.' + domain, PUBLIC_ORIGIN: site, SITE_ORIGINS: site };
       writeFileSync(join(root, 'main-web.json'), JSON.stringify({ ...inputs, ...settings }));
       const dir = mkdtempSync(join(root, 'prepare-'));
-      const web = candidate('main-web', 'web', '2', digest(archive));
+      const web = candidate('main-web', 'web', '2', 1, digest(archive));
       const { secrets } = prepareWorker(profile, web, archive, dir, account);
       expect(read(secrets)).toEqual({ ...inputs, WEBSITE_SCOPES: 'registered' });
       return read(join(dir, path));
@@ -138,7 +138,7 @@ test('product hosts require independent approval, registered callbacks and asset
     for (const invalid of [main, 'https://docs.' + domain, 'https://*.example.test', notes + ':8443', main + '.other'])
       expect(() => operator([invalid])).toThrow('productOrigins');
 
-    const api = candidate('account-api', 'account', '1', 'sha256:fixture');
+    const api = candidate('account-api', 'account', '1', 1, 'sha256:fixture');
     function registration(origins: string[]) {
       const projection = {
         WEBSITE_SCOPES: 'registered',
@@ -205,7 +205,7 @@ test('product hosts require independent approval, registered callbacks and asset
     const portfolioWeb = archive('portfolio-web', worker);
     function prepare(file: string, settings: Record<string, string>, hosting: Hosting, approvals = approved) {
       const component = file === pages || file === portfolioPages ? 'account-web' : 'main-web';
-      const build = candidate(component, 'web', '2', digest(file));
+      const build = candidate(component, 'web', '2', 1, digest(file));
       const dir = mkdtempSync(join(root, 'prepared-'));
       writeFileSync(join(root, component + '.json'), JSON.stringify(settings));
       const result = prepareWorker({ ...operator(approvals), hosting }, build, file, dir, api);
