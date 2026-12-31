@@ -131,7 +131,7 @@ export const NextPage: Story = {
   play: async (context) => {
     await labelsReady(context);
     const view = within(context.canvasElement);
-    await view.findByRole('button', { name: m.library_label_more() });
+    await view.findByRole('button', { name: (name) => name.startsWith(m.search_window_next()) });
     const minimum = window.matchMedia('(width < 48rem), (pointer: coarse)').matches ? 44 : 36;
     async function target(element: HTMLElement) {
       element.scrollIntoView({ block: 'nearest' });
@@ -202,13 +202,13 @@ export const NextPage: Story = {
     const status = await view.findByRole('status');
     await expect(status).toHaveTextContent(m.library_label_deleted({ name: longName }));
     const key = new FormData(status as HTMLFormElement).get('idempotencyKey');
-    let more = view.getByRole('button', { name: m.library_label_more() });
+    let more = view.getByRole('button', { name: (name) => name.startsWith(m.search_window_next()) });
     await target(more);
     await userEvent.click(more);
     await view.findByText(m.library_labels_page_empty());
     const carried = await view.findByRole('button', { name: m.library_label_undo() });
     await expect(new FormData(carried.closest('form')!).get('idempotencyKey')).toBe(key);
-    const previous = view.getByRole('button', { name: m.library_labels_previous() });
+    const previous = view.getByRole('button', { name: (name) => name.startsWith(m.search_window_previous()) });
     await target(previous);
     await userEvent.click(previous);
     const undo = await view.findByRole('button', { name: m.library_label_undo() });
@@ -217,10 +217,10 @@ export const NextPage: Story = {
     await expect(await view.findByRole('link', { name: longName })).toHaveFocus();
     const article = context.canvasElement.querySelector('article')!;
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth);
-    more = view.getByRole('button', { name: m.library_label_more() });
+    more = view.getByRole('button', { name: (name) => name.startsWith(m.search_window_next()) });
     await userEvent.click(more);
     await view.findByText(m.library_labels_page_empty());
-    const first = view.getByRole('button', { name: m.library_collections_first_page() });
+    const first = view.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) });
     await target(first);
     await userEvent.click(first);
     await view.findByRole('link', { name: longName });
@@ -281,8 +281,8 @@ export const SparsePrefix: Story = {
     await labelsReady(context);
     const view = within(context.canvasElement);
     await view.findByText(m.library_labels_page_empty());
-    await userEvent.click(await view.findByRole('button', { name: m.library_label_more() }));
-    await view.findByRole('button', { name: m.library_collections_first_page() });
+    await userEvent.click(await view.findByRole('button', { name: (name) => name.startsWith(m.search_window_next()) }));
+    await view.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) });
     await expect(view.getByRole('searchbox', { name: m.library_labels_prefix() })).toHaveValue('%_');
   },
 };
