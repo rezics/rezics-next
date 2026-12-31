@@ -33,11 +33,16 @@ preview. Use the returned task `version` for each change. Reread after a conflic
    after a restart. A preview with `end: true` still needs a decision.
 2. Explain which exact rows match the person's request. When asked to save the suggestion,
    pass `version`, `previewId` and `selected` to `continuity_propose`. Use distinct one-based
-   positions from this preview. Use `[]` if there are no matches. A new suggestion replaces the
-   previous one. With read access, explain the choice without saving it.
+   positions from this preview. Use `[]` if there are no matches. Optionally include `reasons`,
+   for example `[{"position":2,"text":"Check the possible second edition."}]` when selecting
+   position 2. Give at most one single line of up to 160 characters per selected position.
+   Keep quotations, credentials and unrelated private details out. Only the owner sees the
+   reasons on the preview. A new suggestion replaces the previous selections and reasons.
+   With read access, explain the choice without saving it.
 3. Leave the decision to the owner. For a requested pause, call `continuity_pause` with
    the latest version. Only the owner can resume, accept or change the selection, approve
-   an exact private memo link, transfer control, cancel or revoke.
+   an exact private memo link, transfer control, cancel or revoke. The owner can open
+   `bun --no-env-file examples/agents/task-desk.ts` in their own trusted terminal.
 4. After the owner's review, check status again. Continue past an empty selection while
    the task is running. Report partial coverage, `gaps`, `uncertainLinks` and the saved page
    count when the task completes.
@@ -50,3 +55,7 @@ Check task status for remaining work. Distinguish selected, passed and unavailab
 A selection alone does not imply a memo change. A pending or unknown effect needs owner
 reconciliation. Pausing, cancelling or purging a task cannot undo a committed change or
 recall a write already sent.
+
+After reconciliation, `shelfChange: "end"` means check the next page even if this had
+been the last one. With `"items"`, review again from the previous position. Historical
+decisions remain on their original page. Counts include repeated reviews.

@@ -6,8 +6,10 @@ import {
   changeCheckpoint,
   changed,
   checkPicks,
+  checkReasons,
   checkTask,
   picks,
+  reasons,
   receipt,
   scope,
   unavailable,
@@ -157,7 +159,7 @@ function channel(options: AgentOptions, guard: () => void) {
 type Channel = ReturnType<typeof channel>;
 
 /** Only the approved Planned entries in ascending original Subject order.
- * Titles never enter the checkpoint. A retired label leaves a covered, unavailable row. */
+ * Fetch titles for display only. A retired label leaves a covered, unavailable row. */
 async function shelf(session: Channel, after: string | null, limit = 6) {
   session.requireAccess('library_record.list');
   const query = { scope: 'tracked' as const, state: 'planned', limit, ...(after && { afterSubjectId: after }) };
@@ -192,6 +194,12 @@ async function shelf(session: Channel, after: string | null, limit = 6) {
     };
   });
   return { items, bookmark, end: page.next === null, gap: false, titles };
+}
+
+// The same six rows can cease to be the last page while the owner is away.
+function shelfChange(preview: Preview, current: Awaited<ReturnType<typeof shelf>>): Receipt['shelfChange'] {
+  if (!Value.Equal(preview.items, current.items)) return 'items';
+  if (preview.end !== current.end) return 'end';
 }
 
 async function authorize(session: Channel, target: ContinuityScope, bookmark: string | null = null) {
@@ -230,7 +238,7 @@ async function nextPage(session: Channel, task: Task) {
   return { preview, titles };
 }
 
-function summary(task: Task, revision: number, titles: (string | null)[] = []) {
+function summary(task: Task, revision: number, titles: (string | null)[] = [], includeReasons = false) {
   const { state, expiresAt, processed, selected, pages, preview, pending, gaps } = task;
   return {
     version: revision,
@@ -256,6 +264,7 @@ function summary(task: Task, revision: number, titles: (string | null)[] = []) {
       end: preview.end,
       gap: preview.gap,
       proposed: preview.proposed,
+      ...(includeReasons && preview.reasons?.length && { reasons: preview.reasons }),
     },
   };
 }
@@ -263,6 +272,7 @@ function summary(task: Task, revision: number, titles: (string | null)[] = []) {
 type Review = ReturnType<typeof summary> & {
   memo: { memoId: string; versionId: string; linkedPositions: number[]; freeSlots: number } | null;
   expectedVersionId: string | null;
+  stale: boolean;
 };
 type Approval = (view: Review) => Decision | Promise<Decision>;
 
@@ -378,12 +388,12 @@ function host(options: Options, owner: boolean) {
     let stale = false;
     if (task.preview && task.scope.kind === 'shelf') {
       const current = await shelf(session, task.bookmark);
-      stale = !Value.Equal(task.preview.items, current.items) || task.preview.end !== current.end;
+      stale = !!shelfChange(task.preview, current);
       if (!stale) titles = current.titles;
     } else await authorize(session, task.scope, task.bookmark);
     guard();
     return {
-      ...summary(task, seen, titles),
+      ...summary(task, seen, titles, owner && !stale),
       stale,
       ...(owner && {
         assigned: task.assistantId,
@@ -412,6 +422,7 @@ function host(options: Options, owner: boolean) {
       version: seen,
       page,
       gap: row.gap,
+      ...(row.shelfChange && { shelfChange: row.shelfChange }),
       outcomes: row.items.map((item, index) => ({
         ...item,
         outcome:
@@ -435,16 +446,17 @@ function host(options: Options, owner: boolean) {
     return summary(next, saved.version, titles);
   }
 
-  async function propose(expected: number, previewId: string, selected: number[]) {
+  async function propose(expected: number, previewId: string, selected: number[], notes: Preview['reasons'] = []) {
     const { task, session, save } = active(expected);
     if (!task.preview || task.preview.previewId !== previewId || task.pending || task.preview.gap) reviewRequired();
-    const proposal = [...selected];
-    checkPicks(task.preview.items, proposal);
+    checkPicks(task.preview.items, selected);
+    checkReasons(selected, notes);
+    const proposal = structuredClone({ proposed: selected, reasons: notes });
     if (task.scope.kind === 'shelf') {
       const current = await shelf(session, task.bookmark);
-      if (!Value.Equal(task.preview.items, current.items) || current.end !== task.preview.end) sourceChanged();
+      if (shelfChange(task.preview, current)) sourceChanged();
     } else await authorize(session, task.scope);
-    return save({ ...task, preview: { ...task.preview, proposed: proposal } });
+    return save({ ...task, preview: { ...task.preview, ...proposal } });
   }
 
   async function pause(expected: number) {
@@ -463,7 +475,13 @@ function host(options: Options, owner: boolean) {
     switch (action) {
       case 'cancel':
         if (task.state === 'completed') reviewRequired();
-        return ownerState(save({ ...task, state: 'cancelled' }));
+        return ownerState(
+          save({
+            ...task,
+            state: 'cancelled',
+            preview: task.preview && { ...task.preview, reasons: [] },
+          }),
+        );
       case 'takeover':
         return ownerState(save({ ...task, state: stopped, assistantId: null }));
       case 'assign': {
@@ -499,15 +517,16 @@ function host(options: Options, owner: boolean) {
     const memoId = task.scope.kind === 'shelf' ? task.scope.memoId : undefined;
     const prior = task.pending;
     async function reread() {
-      if (task.scope.kind === 'collection' || prior) {
+      if (task.scope.kind === 'collection') {
         await authorize(session, task.scope, task.bookmark);
-        return [];
+        return { titles: [], change: undefined };
       }
       const current = await shelf(session, task.bookmark);
-      if (!Value.Equal(preview.items, current.items) || preview.end !== current.end) sourceChanged();
-      return current.titles;
+      const change = shelfChange(preview, current);
+      if (change && !prior) sourceChanged();
+      return { titles: change ? [] : current.titles, change };
     }
-    function finish(selected: number[], link?: Receipt['link']) {
+    function finish(selected: number[], link?: Receipt['link'], change?: Receipt['shelfChange']) {
       const page: Receipt = {
         taskId,
         page: task.pages + 1,
@@ -515,24 +534,26 @@ function host(options: Options, owner: boolean) {
         items: preview.items,
         selected,
         gap: preview.gap,
+        ...(change && { shelfChange: change }),
         ...(link && { link }),
       };
       const next: Task = {
         ...task,
         pages: page.page,
-        state: preview.end ? 'completed' : 'running',
+        state: preview.end && !change ? 'completed' : 'running',
         processed: task.processed + page.items.length,
         selected: task.selected + selected.length,
         unavailable: task.unavailable + page.items.filter((row) => row.kind === 'shelf' && !row.available).length,
         uncertainLinks: task.uncertainLinks + Number(link?.effect === 'unknown'),
         gaps: task.gaps + Number(page.gap),
-        bookmark: preview.bookmark,
+        // Preserve the original approval, but never step over an unseen replacement.
+        bookmark: change === 'items' ? task.bookmark : preview.bookmark,
         pending: null,
         preview: null,
       };
       return { ...save(next, page), ...(link && { link }) };
     }
-    const titles = await reread();
+    const before = await reread();
     const memo = memoId && mode === 'review' ? await session.memo(memoId) : null;
     const destination = memo && {
       memoId: memo.memoId,
@@ -546,7 +567,8 @@ function host(options: Options, owner: boolean) {
     const choice = structuredClone(
       await approve(
         structuredClone({
-          ...summary(task, seen, titles),
+          ...summary(task, seen, before.titles, true),
+          stale: !!before.change,
           memo: destination,
           expectedVersionId: prior?.expectedVersionId ?? null,
         }),
@@ -561,14 +583,16 @@ function host(options: Options, owner: boolean) {
     }
     if (prior && choice === 'reconcile') {
       // A current link alone cannot prove which command created it.
-      await authorize(session, task.scope, task.bookmark);
-      return finish(preview.proposed!, { position: prior.position, effect: prior.effect });
+      const after = await reread();
+      const change = before.change === 'items' ? before.change : (after.change ?? before.change);
+      return finish(preview.proposed!, { position: prior.position, effect: prior.effect }, change);
     }
     if (prior ? choice !== 'retry' : typeof choice !== 'object') reviewRequired();
     const selected = typeof choice === 'object' ? choice.selected : preview.proposed!;
     checkPicks(preview.items, selected);
     const position = typeof choice === 'object' ? choice.link : prior?.position;
-    if (!Value.Equal(titles, await reread())) sourceChanged();
+    const after = await reread();
+    if (before.change || after.change || !Value.Equal(before.titles, after.titles)) sourceChanged();
     if (position === undefined) return finish(selected);
 
     const target = preview.items[position - 1];
@@ -580,10 +604,6 @@ function host(options: Options, owner: boolean) {
       (prior && Date.now() < prior.retryAt)
     )
       reviewRequired();
-    if (prior) {
-      const current = await shelf(session, task.bookmark);
-      if (!Value.Equal(current.items, preview.items)) sourceChanged();
-    }
     const current = await session.memo(memo.memoId);
     if (
       !Value.Equal(memo, current) ||
@@ -600,7 +620,7 @@ function host(options: Options, owner: boolean) {
       retryAt: Date.now() + 2000,
       effect: 'unknown',
     };
-    const submitting = { ...task, preview: { ...preview, proposed: selected }, pending };
+    const submitting = { ...task, preview: { ...preview, proposed: selected, reasons: [] }, pending };
     save(submitting);
     let versionId;
     try {
@@ -671,9 +691,9 @@ export function continuityTools(context: AgentContext, options: AgentOptions, se
     ),
     tool(
       'continuity_propose',
-      'Suggest distinct one-based positions in this exact preview for the owner to keep. Use [] for none. This replaces a local suggestion and cannot approve a decision or write a memo.',
-      t.Object({ version, previewId: id, selected: picks }, closed),
-      ({ version, previewId, selected }) => task.propose(version, previewId, selected),
+      'Replace the suggestion for this preview. Select distinct one-based positions or [] for none. Optionally give one short plain-text reason per selected position for owner review only. No approval or memo write.',
+      t.Object({ version, previewId: id, selected: picks, reasons: t.Optional(reasons) }, closed),
+      ({ version, previewId, selected, reasons }) => task.propose(version, previewId, selected, reasons),
       draft,
       'replace',
     ),

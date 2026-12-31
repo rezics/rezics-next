@@ -12,6 +12,8 @@ import {
 } from '@rezics/client/agent';
 import { mcpSession } from './cli.ts';
 import { openContinuityStore } from './reader-store.ts';
+import { runTaskDesk } from './task-desk.ts';
+import type { Screen } from './task-terminal.ts';
 
 const token = (sub: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
 
@@ -76,7 +78,21 @@ function example(path: string, count: number) {
   const agent = (assignment = assistantId) =>
     rezicsAgent({ ...connection, topics: ['continuity'], continuity: selection(assignment) });
   return {
-    connection, selection, owner, agent, rows, reads, memo, writes, action,
+    connection,
+    selection,
+    owner,
+    agent,
+    rows,
+    reads,
+    memo,
+    writes,
+    action,
+    allowRetry() {
+      const { version, value } = store.load();
+      (value as { pending: { retryAt: number } }).pending.retryAt = 0;
+      expect(store.save(version, value)).toBe(true);
+      return store.load().version;
+    },
     reopen() {
       store.close();
       store = openContinuityStore(path);
@@ -116,14 +132,27 @@ test('MCP suggestions survive restart and the owner reaches the last Subject aft
     await expect(f.agent().call('continuity_propose', { ...proposal, selected: [1] })).rejects.toThrow();
     await expect(f.agent().call('continuity_propose', { ...proposal, path: '/private' })).rejects.toThrow();
     await expect(f.agent().call('continuity_review', proposal)).rejects.toThrow();
-    await f.agent().call('continuity_propose', proposal);
+    const reason = { position: 6, text: 'Matches the requested edition.' };
+    const suggest = (reasons: (typeof reason)[]) => f.agent().call('continuity_propose', { ...proposal, reasons });
+    await expect(suggest([{ ...reason, position: 2 }])).rejects.toThrow();
+    await expect(suggest([reason, { ...reason, text: 'A second explanation.' }])).rejects.toThrow();
+    await expect(suggest([{ ...reason, text: 'A\u202e disguised instruction' }])).rejects.toThrow();
+    await expect(suggest([{ ...reason, text: 'a'.repeat(161) }])).rejects.toThrow();
+    expect(JSON.stringify(await suggest([reason]))).not.toContain(reason.text);
+    expect(JSON.stringify(await f.agent().call('continuity_status', {}))).not.toContain(reason.text);
     await expect(f.agent().call('continuity_propose', proposal)).rejects.toThrow();
     f.reopen();
     const host = f.owner();
     const view = await host.status();
     expect(view.preview?.proposed).toEqual([6]);
+    expect(view.preview?.reasons).toEqual([reason]);
     expect(view.processed).toBe(0);
-    const page = await host.review(view.version, () => ({ selected: [2] }));
+    const page = await host.review(view.version, ({ preview }) => {
+      expect(preview?.reasons).toEqual([reason]);
+      return { selected: [2] };
+    });
+    expect(JSON.stringify(f.selection().store.page(1))).not.toContain(reason.text);
+    expect(JSON.stringify(f.selection().store.load())).not.toContain(reason.text);
     expect(page).toMatchObject({ processed: 6, unavailable: 1, pages: 1, selected: 1, state: 'running' });
     const previous = f.rows[5]!.subjectId;
     f.rows.splice(5, 1);
@@ -194,12 +223,9 @@ test('a lost memo reply persists only the original key and operands, then cancel
     const reply = JSON.stringify(await f.agent().call('continuity_status', {}));
     expect(reply).not.toContain(JSON.parse(f.writes[0]!.key!));
     expect(reply).not.toContain(memoId);
-    const state = record.value as { pending: { retryAt: number } };
-    state.pending.retryAt = 0;
-    expect(store.save(record.version, state)).toBe(true);
     delete f.action.onSend;
     const resumed = f.owner();
-    const saved = await resumed.review(store.load().version, () => 'retry');
+    const saved = await resumed.review(f.allowRetry(), () => 'retry');
     expect(f.writes).toHaveLength(2);
     expect(f.writes[1]).toEqual(f.writes[0]!);
     const assistant = f.agent();
@@ -341,4 +367,115 @@ test('paired staging needs host approval and an owner memo write is scoped to th
       state: 'completed', selected: 2,
     });
     expect(f.writes).toHaveLength(1);
+  }));
+
+for (const change of ['end', 'items'] as const) {
+  test('a lost link reply cannot close a shelf with changed ' + change, () =>
+    review(7, async (f) => {
+      const seventh = f.rows.pop()!;
+      const host = f.owner();
+      const start = await host.start({ kind: 'shelf', memoId: f.memo.memoId });
+      const staged = await host.step(start.version);
+      expect(staged.preview?.end).toBe(true);
+      f.action.onSend = () => {
+        throw Error('Reply lost');
+      };
+      const sent = await host.review(staged.version, () => ({ selected: [2], link: 2 }));
+      expect(sent.pending?.effect).toBe('unknown');
+      delete f.action.onSend;
+      const version = f.allowRetry();
+      await expect(
+        host.review(version, () => {
+          if (change === 'items') f.rows[0]!.revision++;
+          f.rows.push(seventh);
+          return 'retry';
+        }),
+      ).rejects.toThrow();
+      expect(f.writes).toHaveLength(1);
+      expect(await host.status()).toMatchObject({ version, stale: true, pending: { position: 2, effect: 'unknown' } });
+      const saved = await host.review(version, () => 'reconcile', 'local');
+      expect(saved).toMatchObject({ state: 'running', coverage: 'incomplete', uncertainLinks: 1, pending: null });
+      const page = await host.outcomes(1);
+      expect(page.shelfChange).toBe(change);
+      expect(page.outcomes[1]).toMatchObject({ outcome: 'selected', link: { effect: 'unknown' } });
+      const next = await host.step(saved.version);
+      if (change === 'items') {
+        expect(next.preview?.items[0]).toMatchObject({ subjectId: f.rows[0]!.subjectId, revision: 2 });
+        expect(next.preview?.end).toBe(false);
+      } else {
+        expect(next.preview?.items).toMatchObject([{ subjectId: seventh.subjectId }]);
+        expect(next.preview?.end).toBe(true);
+      }
+    }),
+  );
+}
+
+test('the desk edits one suggestion, backs out of a memo link and reads back both saved pages', () =>
+  review(7, async (f) => {
+    const owner = f.owner();
+    const first = f.rows[0]!;
+    const second = f.rows[1]!;
+    first.subject!.label = second.subject!.label = 'River\u001b[2J\u202e\nAtlas';
+    const start = await owner.start({ kind: 'shelf', memoId: f.memo.memoId });
+    const staged = await owner.step(start.version);
+    const text = 'Compare these two editions.';
+    await f.agent().call('continuity_propose', {
+      version: staged.version,
+      previewId: staged.preview!.previewId,
+      selected: [1, 6],
+      reasons: [{ position: 1, text }],
+    });
+    const keys = [
+      'enter',
+      'space',
+      'down',
+      'm',
+      'enter',
+      'escape', // Decline the link to the second Subject.
+      'space',
+      'enter',
+      'save',
+      'escape', // Keep only the sixth Subject.
+      'enter',
+      'l',
+      'space',
+      'enter',
+      'save', // Next page, local only.
+      'p',
+      'n',
+      'escape',
+      'q',
+    ];
+    const screens: Screen[] = [];
+    await runTaskDesk(
+      { ...f.connection, ...f.selection() },
+      {
+        stopped: () => false,
+        async read(screen, current) {
+          const key = keys.shift();
+          if (!current() || !key) throw Error('Unexpected question');
+          screens.push(screen);
+          return key;
+        },
+      },
+    );
+    const lines = (screen: Screen) =>
+      screen.lines.map((line) => (typeof line === 'string' ? line : line.clip)).join('\n');
+    expect(keys).toHaveLength(0);
+    expect(lines(screens[0]!)).toContain(text);
+    expect(lines(screens[0]!)).not.toContain('\u001b[2J');
+    expect(lines(screens[0]!)).not.toContain('\u202e');
+    const approval = screens.find((s) => s.confirm === 'link')!;
+    expect(lines(approval)).toContain(second.subjectId);
+    expect(lines(approval)).toContain(f.memo.versionId);
+    expect(f.writes).toHaveLength(0);
+    expect(await owner.status()).toMatchObject({ state: 'completed', processed: 7, selected: 2, pages: 2 });
+    expect((await owner.outcomes(1)).outcomes[5]).toMatchObject({ outcome: 'selected' });
+    expect((await owner.outcomes(2)).outcomes[0]).toMatchObject({
+      subjectId: f.rows[6]!.subjectId,
+      outcome: 'selected',
+    });
+    expect(lines(screens.at(-4)!)).toContain(f.rows[6]!.subjectId);
+    expect(lines(screens.at(-3)!)).toContain(first.subjectId);
+    expect(lines(screens.at(-2)!)).toContain(f.rows[6]!.subjectId);
   }));
