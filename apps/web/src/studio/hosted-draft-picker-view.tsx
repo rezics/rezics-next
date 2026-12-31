@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation } from '../search/visited-pages';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
@@ -19,6 +21,18 @@ export function HostedDraftPickerView({
   const state = useSyncExternalStore(picker.subscribe, picker.snapshot, picker.snapshot);
   const trigger = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
+  const pageHeading = useRef<HTMLHeadingElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  const keyboardMove = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!keyboardMove.current || state.kind === 'loading') return;
+    const button = keyboardMove.current;
+    keyboardMove.current = null;
+    const doc = button.ownerDocument;
+    if (disabled || (doc.activeElement !== button && doc.activeElement !== doc.body)) return;
+    if (state.kind === 'page') pageHeading.current?.focus();
+    if (state.kind === 'failed') retry.current?.focus();
+  }, [state, disabled]);
   useEffect(() => {
     if (state.kind === 'closed' && !disabled && returnFocus.current) {
       returnFocus.current = false;
@@ -53,14 +67,22 @@ export function HostedDraftPickerView({
       {state.kind === 'ended' ? <p role="status">{m.studio_books_ended({}, { locale })}</p> : null}
       {expanded ? (
         <section id={`${id}-picker`} className="studio-stack" aria-labelledby={`${id}-heading`} aria-busy={busy}>
-          <h3 id={`${id}-heading`}>{m.own_drafts_title({}, { locale })}</h3>
+          <h3 id={`${id}-heading`} ref={pageHeading} tabIndex={-1}>
+            {m.own_drafts_title({}, { locale })}
+          </h3>
           <p className="studio-help">{m.studio_book_picker_help({}, { locale })}</p>
           {state.kind === 'loading' ? <p role="status">{m.own_drafts_loading({}, { locale })}</p> : null}
           {error ? <p role="alert">{hostedDraftPickerMessage(error, locale)}</p> : null}
           {state.kind === 'page' ? (
             <>
               {state.page.preparing ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
-              {!state.page.rows.length && !state.page.preparing ? <p>{m.own_drafts_empty({}, { locale })}</p> : null}
+              {!state.page.rows.length && !state.page.preparing ? (
+                <p>
+                  {state.page.next || state.page.pages.at(-1)?.cursor
+                    ? m.studio_workspace_empty_page({}, { locale })
+                    : m.own_drafts_empty({}, { locale })}
+                </p>
+              ) : null}
               {state.page.rows.length ? (
                 <ol className="studio-draft-list">
                   {state.page.rows.map((entry) => (
@@ -82,17 +104,15 @@ export function HostedDraftPickerView({
                 </ol>
               ) : null}
               {state.selecting ? <p role="status">{m.studio_book_picker_opening({}, { locale })}</p> : null}
-              {state.page.next ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control"
-                  disabled={disabled || busy}
-                  onClick={() => void picker.next()}
-                >
-                  {m.studio_book_picker_next({}, { locale })}
-                </Button>
-              ) : null}
+              <VisitedPageNavigation
+                section={m.own_drafts_title({}, { locale })}
+                locale={locale}
+                busy={disabled || busy}
+                {...cursorPageNavigation(state.page.pages, state.page.next, (pages, button, keyboard) => {
+                  keyboardMove.current = keyboard ? button : null;
+                  void picker.turn(state.page, pages);
+                })}
+              />
             </>
           ) : null}
           <div className="studio-action-row">
@@ -102,20 +122,29 @@ export function HostedDraftPickerView({
                 variant="outline"
                 className="ui-control"
                 disabled={disabled}
-                onClick={() => void picker.retry()}
+                ref={retry}
+                onClick={(event) => {
+                  keyboardMove.current = event.detail ? null : event.currentTarget;
+                  void picker.retry();
+                }}
               >
                 {m.own_drafts_retry({}, { locale })}
               </Button>
             ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              disabled={disabled || busy}
-              onClick={() => void picker.restart()}
-            >
-              {m.own_drafts_restart({}, { locale })}
-            </Button>
+            {state.kind === 'failed' || (state.kind === 'page' && !state.page.pages.at(-1)?.cursor) ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                disabled={disabled || busy}
+                onClick={(event) => {
+                  keyboardMove.current = event.detail ? null : event.currentTarget;
+                  void picker.restart();
+                }}
+              >
+                {m.own_drafts_restart({}, { locale })}
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
