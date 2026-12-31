@@ -5,8 +5,11 @@ import { parseRetryAfterDeadline } from '../problem.ts';
 import { hostedReadingTools } from './hosted-reading.ts';
 import { libraryEntryTools } from './library-entry.ts';
 import { copyTools } from './library-copies.ts';
+import { feedbackTools } from './library-feedback.ts';
 import { historyTools } from './library-history.ts';
+import { insightsTool } from './library-insights.ts';
 import { progressTools } from './library-progress.ts';
+import { readingDayTools } from './library-reading-days.ts';
 import { readingShelfTools } from './reading-shelf.ts';
 import { collectionDesignationTools } from './collection-designation.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
@@ -123,6 +126,9 @@ export function libraryTools(context: AgentContext, allowLibraryExport: boolean)
     ...readingShelfTools(context),
     ...progressTools(context),
     ...historyTools(context),
+    insightsTool(context),
+    ...readingDayTools(context),
+    ...feedbackTools(context),
     ...hostedReadingTools(context),
     ...copyTools(context),
     ...collectionDesignationTools(context),
