@@ -8,6 +8,7 @@ import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import globalRead from './bootstrap-governance-read.sql';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import { resourceAuthorization } from './resource-authorization.ts';
+import { prepareLifecycleHistory } from './lifecycle-history.ts';
 import { adminRoleCurrent, requireReviewedAccount, type AdminReview } from './platform-admin-review.ts';
 import suspendStatement from './suspension-update.sql';
 import probe from './operator-fence-probe.sql';
@@ -111,6 +112,7 @@ export function createSuspensionCommands(config: { pool: Pool; access: Access; c
         },
         async (tx, { transactionId }) => {
           await requireReviewedAccount(tx, route, input.accountId, context.adminReview);
+          await prepareLifecycleHistory(tx, 'access.account.suspend', { subject: input.accountId }, false);
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:suspension`, route);
           const receipt = await suspendStatement.run(tx, {
             route,

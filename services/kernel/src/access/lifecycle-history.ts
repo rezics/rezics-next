@@ -67,9 +67,13 @@ export const lifecycleKinds = [
   'access.operator.responsibility-released',
   'access.operator.opening-authorized',
   'access.operator.opening-consumed',
+  'access.account.suspend',
+  'access.account.reinstate',
 ] as const satisfies readonly (keyof typeof COMMAND_HISTORY_KINDS)[];
 export type LifecycleCommandKind = (typeof lifecycleKinds)[number];
-export type LifecycleOperation = LifecycleCommandKind extends `access.${infer K}` ? K : never;
+// Governance commands have their own executors and distinct event names.
+export type LifecycleOperation =
+  Exclude<LifecycleCommandKind, `access.account.${string}`> extends `access.${infer K}` ? K : never;
 
 export type LifecycleParties = Readonly<{
   subject: string;

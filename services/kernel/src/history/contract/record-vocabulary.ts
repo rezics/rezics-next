@@ -180,6 +180,8 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'access.operator.responsibility-released': 6243,
   'access.operator.opening-authorized': 6244,
   'access.operator.opening-consumed': 6245,
+  'access.account.suspend': 6246,
+  'access.account.reinstate': 6247,
   'opening.create': 8000,
   'opening.revise': 8001,
   'opening.retire': 8002,

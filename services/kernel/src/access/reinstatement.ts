@@ -11,6 +11,7 @@ import fenceSource from './committed-continuation-fence-source.sql';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import fenceClear from './lifecycle-fence-clear.sql';
 import { resourceAuthorization } from './resource-authorization.ts';
+import { prepareLifecycleHistory } from './lifecycle-history.ts';
 import { adminRoleCurrent, requireReviewedAccount, type AdminReview } from './platform-admin-review.ts';
 import reinstateStatement from './reinstatement-update.sql';
 
@@ -117,6 +118,7 @@ export function createReinstatementCommands(config: { pool: Pool; access: Access
         },
         async (tx, { transactionId }) => {
           await requireReviewedAccount(tx, route, input.accountId, context.adminReview);
+          await prepareLifecycleHistory(tx, 'access.account.reinstate', { subject: input.accountId }, false);
           const receiptId = derivedId(PLATFORM_RESOURCE.id, `${transactionId}:reinstatement`, route);
           const restored = await reinstateStatement.run(tx, {
             route,

@@ -10,7 +10,8 @@ import {
   type HistoryRegistry,
   type HistoryTransaction,
 } from '../history/contract/index.ts';
-import { routeOf } from '../route/route.ts';
+import { derivedId, partitionOf, routeOf } from '../route/route.ts';
+import { PLATFORM_RESOURCE } from './governance-reach.ts';
 import {
   fenceReceiptId,
   LIFECYCLE_SERVICE_ID,
@@ -25,10 +26,15 @@ import sourceRead from './lifecycle-history-source.sql';
 import consumers from './lifecycle-history-consumers.sql';
 import discoveryRead from './lifecycle-history-discovery.sql';
 import store from './lifecycle-history-store.sql';
+import actorRead from './lifecycle-history-actor.sql';
+import governanceRead from './lifecycle-history-governance.sql';
+import operatorJob from './lifecycle-history-operator-job.sql';
 
 const UPDATED = 'com.rezics.access.account-updated.v1';
 const DISCOVERY = 'com.rezics.access.account-discovery-changed.v1';
 const TOMBSTONED = 'com.rezics.access.account-tombstoned.v1';
+const SUSPENDED = 'com.rezics.access.account.suspended.v1';
+const REINSTATED = 'com.rezics.access.account.reinstated.v1';
 const DISPLAY_NAME = 'com.rezics.access.account-display-name-changed.v1';
 const COUNTER = 'com.rezics.access.rating-counter.changed.v1';
 const pending = (gap: string): HistoryReadiness => ({ ready: false, gap });
@@ -79,6 +85,8 @@ function sourceKind(name: string): name is LifecycleCommandKind {
 }
 
 function eventAt(kind: LifecycleCommandKind, slot: number): string | null {
+  if (kind === 'access.account.suspend') return slot === 0 ? SUSPENDED : null;
+  if (kind === 'access.account.reinstate') return slot === 0 ? REINSTATED : null;
   if (slot === 0) return `com.rezics.${kind}.v1`;
   if (slot !== 1) return null;
   switch (kind) {
@@ -132,13 +140,15 @@ async function lockedSource(tx: HistoryTransaction, artifact: HistoryArtifact, n
       : row.event_type !== name)
   )
     return null;
-  return { kind, row };
+  return { kind, row, position };
 }
 
 const publicCommands: ReadonlySet<LifecycleCommandKind> = new Set([
   'access.account-handle-published',
   'access.account-updated',
   'access.account-tombstoned',
+  'access.account.suspend',
+  'access.account.reinstate',
   'access.membership-changed',
   'access.cleanup-continuation.renewed',
   'access.operator.opening-authorized',
@@ -253,6 +263,53 @@ async function lockedSubject(tx: HistoryTransaction, subject: AccountReference) 
   );
 }
 
+/** A later reinstatement or erasure cannot finish an earlier suspension.
+ * Match the transaction-derived fence and the actual page delivery, including
+ * the event-only continuation field on reinstatement. */
+async function lockGovernanceReaders(
+  tx: HistoryTransaction,
+  subject: AccountReference,
+  source: NonNullable<Awaited<ReturnType<typeof lockedSource>>>,
+) {
+  const { row, kind, position } = source;
+  const suspension = kind === 'access.account.suspend';
+  const route = subject.accountRoute;
+  const receiptId = derivedId(
+    PLATFORM_RESOURCE.id,
+    `${row.transaction_id}:${suspension ? 'suspension' : 'reinstatement'}`,
+    route,
+  );
+  const value = row.original as Record<string, unknown> | null;
+  if (
+    value !== null &&
+    (value.accountId !== subject.accountId ||
+      value.receiptId !== receiptId ||
+      value.state !== (suspension ? 'suspended' : 'active') ||
+      typeof value.minimumAuthnEpoch !== 'string' ||
+      !/^[1-9][0-9]{0,18}$/.test(value.minimumAuthnEpoch))
+  )
+    return false;
+  const root = await nativeSourceQuery(tx, governanceRead, {
+    route,
+    account_id: subject.accountId,
+    receipt_id: receiptId,
+    position,
+    suspension,
+  });
+  if (!root) return value?.continuationOperationKey === undefined;
+  if (
+    !root.sessionsDone ||
+    root.transactionId !== row.transaction_id ||
+    (value && value.minimumAuthnEpoch !== root.floor) ||
+    (value?.continuationOperationKey !== undefined && value.continuationOperationKey !== root.operationKey) ||
+    (!suspension && root.operationKey !== `reinstate:${receiptId}`)
+  )
+    return false;
+  if (root.platform) return root.platformDone;
+  if (!root.queue) return false;
+  return !(await nativeSourceQuery(tx, operatorJob, { route, continuation_id: root.continuationId }));
+}
+
 /** Account updates share an event name with preferences and identity recovery.
  * The composition root sends only the remaining branch to this verifier.
  * No event is released by a bare effect registration or workflow status. */
@@ -263,6 +320,20 @@ export async function verifyAccessLifecycleHistoryReadiness(
   receiving?: HistoryReceivingContext,
   name = UPDATED,
 ): Promise<HistoryReadiness> {
+  const key = artifact.locator;
+  if (name === TOMBSTONED || name === SUSPENDED || name === REINSTATED) {
+    if (
+      key.artifactType !== 'outbox-event/v1' ||
+      key.partitionNo !== artifact.partition ||
+      !(await nativeSourceQuery(tx, actorRead, {
+        partition_no: key.partitionNo,
+        position: key.position,
+        event_seq: key.eventSeq,
+        event_type: name,
+      }))
+    )
+      return pending('lifecycle-actor-reader-pending');
+  }
   if ((name === TOMBSTONED || name === DISCOVERY) && !(await lockLifecycleEventReaders(tx, artifact)))
     return pending('lifecycle-search-reader-pending');
   if (name === UPDATED || name === TOMBSTONED) {
@@ -271,7 +342,6 @@ export async function verifyAccessLifecycleHistoryReadiness(
   }
   if (!artifact.accounts.some((a) => a.accountId === barrier.accountId && a.accountRoute === barrier.accountRoute))
     return pending('lifecycle-history-foreign-barrier');
-  const key = artifact.locator;
   if (
     (name === DISCOVERY || name === UPDATED) &&
     key.artifactType === 'outbox-event/v1' &&
@@ -295,6 +365,27 @@ export async function verifyAccessLifecycleHistoryReadiness(
   const { kind, row } = source;
   const subject = parties(kind, artifact, row.principal_id, row.original);
   if (!subject) return pending('lifecycle-original-parties-unavailable');
+  if (kind === 'access.account.suspend' || kind === 'access.account.reinstate') {
+    if (
+      partitionOf(subject.accountRoute) !== artifact.partition ||
+      (row.subject !== null && row.subject !== subject.accountId) ||
+      !(await lockGovernanceReaders(tx, subject, source))
+    )
+      return pending('lifecycle-governance-reader-pending');
+  }
+  if (
+    key.artifactType === 'command-receipt/v1' &&
+    (kind === 'access.account.suspend' ||
+      kind === 'access.account.reinstate' ||
+      kind === 'access.account-tombstoned') &&
+    !(await nativeSourceQuery(tx, actorRead, {
+      partition_no: key.partitionNo,
+      position: source.position,
+      event_seq: 0,
+      event_type: row.first_type,
+    }))
+  )
+    return pending('lifecycle-actor-reader-pending');
   const held = await lockedHandoff(tx, barrier);
   if (!held?.receiptId) return pending('lifecycle-issuer-consumer-pending');
   // The deleting actor may be a manager. Re-lock the actual *subject's*
