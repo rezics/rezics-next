@@ -118,7 +118,9 @@ To see which tools actually read notes, use `--operation knowledge_document.priv
   follows its own shelf or collection read. A [watch](watch.md) needs the reads for its
   selected change or monitor. A [Read next change](../../packages/client/src/agent/rules.ts)
   requires the corresponding preview reads and a Collection write. A [delegated publisher](../../packages/client/src/agent/publishing.ts)
-  needs the author's current grant to a separate account.
+  needs the author's current grant to a separate account. The [reader sync host](reader-sync.ts)
+  uses a matching account token and a separate device selection. It can inspect an existing link,
+  preview one position or process and reconcile one change under the owner's policy.
 - `operations` records each method, path, declared action, exposure, additional requirements,
   mount, linked `tools`, eligible `pairedTools` and personal grant. A null `pairing` means
   the operation is outside the personal contract. `families` groups IDs before their first dot.

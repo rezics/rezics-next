@@ -71,8 +71,8 @@ answering. Press Enter to decline. An optional saved policy still limits what yo
 
 ### Approve a fixed task
 
-The [host approval](approval.md) below further restricts
-the assistant to one search and one exact memo. Run this in the same terminal. It creates a fresh
+The [host approval](approval.md) below restricts the assistant to the exact arguments
+of a search and a memo creation. Run this in the same terminal. It creates a fresh
 review directory and command key. Keep the proposal for recovery. The model cannot call `connect`,
 choose a session path or approve itself.
 
@@ -89,7 +89,8 @@ rezics-agent approve "$REVIEW/proposal.json" "$REVIEW/policy.json" 15
 
 Check the account and session, then type `allow` for each rule you accept. Declining either
 rule cancels the entire review. Continue only after the terminal confirms the policy was saved.
-It expires 15 minutes after review started.
+Either call can repeat with the same arguments until 15 minutes after review started or the
+pairing ends, whichever comes first.
 
 ```sh
 export REZICS_AGENT_POLICY_FILE="$REVIEW/policy.json"
