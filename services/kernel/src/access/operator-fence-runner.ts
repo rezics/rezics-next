@@ -19,6 +19,7 @@ import insertPage from './committed-continuation-page-insert.sql';
 import readPage from './committed-continuation-page-read.sql';
 import operatorState from './operator-fence-state.sql';
 import unfenceSubject from './operator-unfence-subject.sql';
+import recordRelease from './operator-unfence-release.sql';
 import clearFence from './lifecycle-fence-clear.sql';
 import fenceSubject from './operator-fence-subject.sql';
 import nativeFence from './lifecycle-fence.sql';
@@ -207,6 +208,15 @@ export function createOperatorFenceRunner(config: {
               transaction_id: transactionId,
             });
             allow(Array.isArray(cleared) ? cleared.length > 0 : cleared);
+            const released = await recordRelease.run(tx, {
+              route,
+              account_id: subjectAccountId,
+              receipt_id: subject.fenceReceiptId!,
+              transaction_id: transactionId,
+              source_continuation: source.target,
+              release_continuation: root.continuationId,
+            });
+            allow(Array.isArray(released) ? released.length > 0 : released);
             return { accountId: subjectAccountId, lifted: true };
           },
         );

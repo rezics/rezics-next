@@ -165,9 +165,13 @@ work. The worker leaves installations to the operator and issues no participant 
 
 [Main evidence](../kernel/src/access/main-erasure.ts) identifies the exact barrier and all nine
 Main participants, including Main shared history. A positive observation requires the complete
-effects frontier and no earlier open locator or unresolved late item. Subsequent late work sends a
-negative observation, even while the frontier is blocked. Each resolution or late change advances the
-same account's queued revision. Older observations cannot replace newer evidence. An enrolled issuer
+effects frontier and no earlier open locator or unresolved late item. Main also checks the same
+[local Access proof](../kernel/src/access/native-erasure-proof.sql) as restore under the original
+barrier. Native completion and the Access acknowledgement wake a waiting delivery. Subsequent
+late work sends a negative observation even if the frontier or local cleanup is blocked. Only a
+positive reply for the current claim and revision ends Main's coordinator polling. A lost reply
+retries the same revision. New work and resolutions reopen delivery without changing global
+completion or issuing an Auth acknowledgement. Older observations cannot replace newer evidence. An enrolled issuer
 retains its original receipt until transfer and checks its own Access, Auth and shared-history proofs
 independently. Unavailable evidence keeps the deletion pending. See the
 [lifecycle](../kernel/test/access/main-lifecycle.test.ts) and

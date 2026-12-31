@@ -9,6 +9,7 @@ export const erasureWorkModule: WorkModule = {
   async register(context) {
     const { registerNativeErasureWork, openNativeErasureInTransaction, openNativeErasure } =
       await import('./erasure-native.ts');
+    const { mainErasureDelivered } = await import('./main-erasure-dispatch.ts');
     const { registerLiveCopyRecovery } = await import('./live-copy-work.ts');
     await registerLiveCopyRecovery(context);
     registerNativeErasureWork(context);
@@ -19,7 +20,8 @@ export const erasureWorkModule: WorkModule = {
       async (progressId: string): Promise<boolean | 'owners'> => {
         const accountId = await erasureDispatchAccount(context.pool, progressId);
         const { value } = await advanceSettlement({ pool: context.pool }, accountId);
-        return value === 'owners' ? value : value === 'complete';
+        if (value !== 'owners') return value === 'complete';
+        return (await mainErasureDelivered(context.pool, accountId)) || 'owners';
       },
       { name: 'access.erasure.advance', retriesAllowed: true, maxAttempts: 10 },
     );

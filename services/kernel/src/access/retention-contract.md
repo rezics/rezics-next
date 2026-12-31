@@ -155,6 +155,10 @@ introduces no separate approval history or owner store.
   [Native scheduling](../../db/access/migrations/20261230234011_main_access_continuations.sql) stores only
   the lease, retry time and prior operator page key where needed. Work retires on completion or with its
   parent. Expiry of a lease does not release the parent's obligations.
+- `access.reinstated_fence` links one historical suspension or operator fence to its applied reversal
+  and any original continuation IDs. It retires with that exact fence. `access.governance_delivery` keeps
+  only the route, original transaction and continuation IDs and a consumed bit for replay after root retirement.
+  [Native cleanup](cleanup-contract.md#confirm-the-access-participant) checks both original commands.
 - `access.effect_delivery` stores the original outbox coordinates, consumer and retry state.
   [Settlement](effect-delivery.ts) removes the slot with its consumer acknowledgement. The last pending
   slot also retires the consumer's partition lease in `access.effect_delivery_home`. Older SDK copies
