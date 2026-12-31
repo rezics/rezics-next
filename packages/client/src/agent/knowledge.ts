@@ -5,6 +5,7 @@ import { lifecycleTools } from './knowledge-lifecycle.ts';
 import { memoTools } from './knowledge-memos.ts';
 import { outlineTools } from './knowledge-outline.ts';
 import { nullableId, owned, readTools, uncertain, unsharedDestination } from './knowledge-read.ts';
+import { knowledgeReviewTool } from './knowledge-review.ts';
 import { referenceTools } from './knowledge-references.ts';
 import { created, destination, transferTools } from './knowledge-transfer.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
@@ -18,6 +19,7 @@ export function knowledgeTools(context: AgentContext) {
     ...readTools(context),
     ...outlineTools(context),
     ...referenceTools(context),
+    knowledgeReviewTool(context),
     ...lifecycleTools(context),
     ...transferTools(context),
     tool(

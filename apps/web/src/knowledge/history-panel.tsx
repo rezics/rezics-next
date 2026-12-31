@@ -11,6 +11,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
+import { ReferenceReviewPanel } from './reference-review-panel';
 import { KnowledgeBacklinksPanel, type KnowledgeHistoryBacklinks } from './backlinks-panel';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import {
@@ -469,6 +470,26 @@ export function KnowledgeHistoryPanel({
             {m.knowledge_backlinks_live({}, options)}
           </Button>
         )}
+        {linkedOperations?.source.inspectReference && workingRevisionId && !pending && !conflictPair && (
+          <ReferenceReviewPanel
+            key={JSON.stringify([
+              address,
+              workingRevisionId,
+              binding.viewer,
+              binding.csrfToken,
+              locale,
+              linkedOperations.metadataAdmission,
+              linkedOperations.repairAdmission,
+            ])}
+            address={address}
+            workingRevisionId={workingRevisionId}
+            operations={linkedOperations}
+            binding={expected}
+            locale={locale}
+            isCurrent={isCurrent}
+            onRetire={onRetire}
+          />
+        )}
         {conflictPair ? (
           <Button
             ref={conflictTrigger}
@@ -855,6 +876,7 @@ export function KnowledgeHistoryPanel({
                           titleId={`${id}-revision-title-${row.revisionId}`}
                           address={address}
                           target={row}
+                          workingRevisionId={workingRevisionId}
                           binding={binding}
                           operations={linkedOperations}
                           locale={locale}

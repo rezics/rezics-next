@@ -12,8 +12,11 @@ export function backlinkExample(
   heads: Map<string, KnowledgePrivateHead>,
   previous: KnowledgePrivateHead,
   current: KnowledgePrivateHead,
-  scenes: { documentId: string }[],
+  scenes: { documentId: string; placementId: string }[],
+  notebookTitle: string,
+  structureRevisionId: string,
 ): KnowledgePrivateOperations {
+  const metadataRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000061';
   const saved = new Map([
     [previous.revisionId, previous],
     [current.revisionId, current],
@@ -33,7 +36,7 @@ export function backlinkExample(
     'text',
     () => (line++ === 0 ? old : kept),
   );
-  for (const [index, { documentId }] of scenes.entries()) {
+  for (const [index, { documentId, placementId }] of scenes.entries()) {
     const source = heads.get(documentId)!;
     const body =
       index === 20
@@ -99,7 +102,32 @@ export function backlinkExample(
         : index > 21
           ? writeReference(draft, { id: 'watch', role: 'uses', target: live }, 'Current signal')
           : draft;
-    heads.set(documentId, { ...source, ...linked, sha256: 'c'.repeat(64) });
+    const writing =
+      index === 20
+        ? writeReference(
+            writeReference(
+              linked,
+              {
+                id: 'another-save',
+                role: 'cites',
+                target: {
+                  ...cited,
+                  revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000062',
+                  sha256: 'f'.repeat(64),
+                },
+              },
+              'An earlier account',
+            ),
+            { id: 'concealed', role: 'uses', target: null },
+            'Unavailable',
+          )
+        : linked;
+    heads.set(documentId, {
+      ...source,
+      ...writing,
+      sha256: 'c'.repeat(64),
+      placement: { notebookTitle, notebookSubjectId: current.subjectIds[0]!, placementId, structureRevisionId },
+    });
   }
   let moved = false;
   let liveInterrupted = false;
@@ -111,7 +139,21 @@ export function backlinkExample(
   const later = 'more-scenes';
   return {
     ...operations,
+    readNotebook: async (notebookId) =>
+      notebookId !== current.notebookId
+        ? { state: 'not-found' }
+        : {
+            state: 'ready',
+            metadata: {
+              notebookId,
+              subjectId: current.subjectIds[0]!,
+              title: notebookTitle,
+              unshared: true,
+              metadataRevisionId,
+            },
+          },
     read: async (address, expected) => {
+      if (!heads.has(address.documentId)) return { state: 'not-found', status: 404 };
       // The last scene advances between browsing the list and opening its source.
       if (!moved && address.documentId === scenes.at(-1)?.documentId) {
         moved = true;
@@ -223,6 +265,15 @@ export function backlinkExample(
     },
     revise: async (intent) => {
       if (receipt?.key === intent.idempotencyKey) return { state: 'acknowledged', receipt };
+      const guard = intent.unsharedDestination;
+      if (
+        guard &&
+        (guard.notebookId !== current.notebookId ||
+          guard.metadataRevisionId !== metadataRevisionId ||
+          guard.structureRevisionId !== structureRevisionId ||
+          guard.placementId !== heads.get(intent.documentId)?.placement?.placementId)
+      )
+        return { state: 'conflict', status: 412 };
       const result = await operations.revise(intent);
       if (result.state !== 'acknowledged') return result;
       const head = heads.get(intent.documentId)!;

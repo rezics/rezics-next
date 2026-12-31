@@ -90,6 +90,46 @@ Each check follows one link. Read the current version separately before citing i
 passage or an interrupted check leaves the claim unresolved. Never substitute a new
 version for a missing pin.
 
+### Review a correction in one citing note
+
+An author corrected an estimate from 12% to 2%. One paragraph cites the earlier estimate,
+another follows the live document, and a third cites a result that is no longer disclosed.
+Check each use separately. An unchanged list of outgoing references in the corrected document
+says nothing about incoming citations.
+
+1. For an owned document, keep the Knowledge `scope` and the `priorRevisionId` and
+   `revisionId` from one `changes_check` review item. You can also select an earlier save
+   and the current head in `knowledge_history`. Compare the saves with `knowledge_compare`.
+   Keep the last accepted checkpoint until the author finishes reviewing the change.
+2. Use `knowledge_backlinks` on the earlier revision and separately on the live document.
+   Keep each notebook, scope and continuation together, including empty pages. A copy alone
+   has no reference to review. Select one citing note, even if several share its title.
+3. Call `knowledge_review_references` with `scope: {kind: "knowledge", notebookId, documentId}`
+   for the corrected document, both revision IDs above, and
+   `source: {notebookId, documentId, revisionId, sha256}` for the citing note. Use
+   `sourceNotebookId` from the backlink page as the latter `notebookId`. The tool reads
+   only the two target saves and the current citing note. It returns every matching
+   occurrence in that note. A later save requires a new selection. A typed host can pass
+   the result of `checkChanges` directly to `reviewKnowledgeChange(host, change, source)`
+   from `@rezics/client/knowledge-review`. Only the selected coordinates go to the tool.
+4. Review the author's claim in `sourceText` and the two visible excerpts. `frozen` keeps the
+   earlier save, `current` pins today's save and `live` follows the document. Whole-document
+   and live excerpts show openings. A matching block ID does not establish the same meaning.
+   A missing `currentText` on a frozen passage needs a fresh choice. An `unresolved` pin needs
+   its own exact check. `withheld` counts hidden targets in the note, without attributing them
+   to the corrected document. Never infer a hidden link from a label or similar words.
+5. For private review in Notes, give the author only the returned `selection` object as JSON
+   in their trusted host. It contains private IDs and digests. Never put it in a URL.
+   Open the corrected document's **Saved revisions** area, choose **Review changed citations**,
+   paste the selection and choose **Check saved versions**. The author can keep or dismiss
+   each use, filter kept items and review a single repair. Decisions last until the checklist
+   closes. After a confirmed save, check the new source revision before any further action.
+   No publication is part of this review.
+
+For a tool-based repair, use `selection.source` and the exact frozen item's `reference`
+below. Read and approve the replacement passage explicitly. Never submit a series of
+repairs against the same citing revision.
+
 ### Repair one exact citation
 
 For an unshared source, pass the same private `source` and exact `reference` to

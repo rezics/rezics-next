@@ -23,6 +23,7 @@
     "./video": "./src/video.ts",
     "./distribution": "./src/distribution.ts",
     "./agent": "./src/agent/index.ts",
+    "./knowledge-review": "./src/knowledge-review.ts",
     "./reading-finish": "./src/reading-finish.ts",
     "./reading-days": "./src/reading-days.ts",
     "./reading-report": "./src/reading-report.ts",
