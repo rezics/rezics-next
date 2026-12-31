@@ -22,7 +22,10 @@ The owner key includes the observed session, locale, query, scope and authored f
 cancels the old request and retires its displayed rows. Removing the scope changes the owner and starts a fresh
 Global request.
 
-The service admits the complete filter against the active release. A settled primary and current Subject
+The service admits the complete filter against the active release. For an exact positive public literary
+Type selection, [both native readers](public-suggestion-input.ts) apply that set in filter context before
+taking the prefix window. The prefix still determines the score. Other predicates keep their existing
+scope checks. A settled primary and current Subject
 publication can serve the ordered bool-prefix windows directly. START binds the source and physical reader.
 Each refill uses the last raw score and routed ID from that ranking. Current Search disclosure and Realm or
 Collection scope evaluation determine how many more candidates the request needs. After summary hydration,
@@ -46,7 +49,7 @@ Readiness is explicit: a fully checked result, including an actually exhausted e
 prefix/filter input is correctable `400`; refused access is `403`; a changed owner or generation is `409
 search_restart_required`; missing native evidence, bounded work without proof of exhaustion, or uncertain scope
 authority is `503 index_not_ready` with the native retry hint. A bounded partial batch never becomes an empty result.
-The existing Global prefix producer and public subject pickers keep their original bool-prefix query. Global header
+Unfiltered Global suggestions keep their original bool-prefix query. Global header
 requests carry display-language preferences only; scoped requests carry the complete filter. Storybook uses recorded
 public Search subjects as explicitly constructed scoped responses and does not claim native access or permission
 evidence.
@@ -67,6 +70,8 @@ tie-breaker.
   returns preparation. Scope work remains within the Search `ScopeWork` reservation (700 candidate keys and its
   existing native row, point, statement and byte ceilings); no new permissions catalogue, fitted result cap or
   refill protocol is introduced.
+- [The mounted Book case](../../test/search/subject-literal-pages.test.ts) puts a matching Series alias
+  behind 50, 51 and 500 Book names and checks withdrawal, no match and a Type switch.
 - **Growth check:** `test/search/scoped-suggestion.test.ts` checks that a denied first batch is consumed and refilled
   before a later permitted prefix match is returned, and that an authority change during summary hydration restarts
   without disclosure. Its raw-candidate assertions enforce the `6s+3` bound as `s` changes. The 17-home Book

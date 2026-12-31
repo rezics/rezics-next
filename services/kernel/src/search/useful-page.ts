@@ -1,5 +1,5 @@
 import type { SearchSortValue } from './cursor.ts';
-import { selectCurrentPredicatePage, type CurrentPredicateHit } from './current-predicate.ts';
+import { predicateIdentity, selectCurrentPredicatePage, type CurrentPredicateHit } from './current-predicate.ts';
 import type { HitResult, SearchHit } from './query.ts';
 import type { RatingPhase } from './rating-cursor.ts';
 import type { PublicFilterConsumerRefill, PublicFilterConsumerWindow } from './public-filter-consumer-contract.ts';
@@ -117,6 +117,8 @@ export async function collectRetainedUsefulPage<T>(options: {
   freshIdPage?: boolean;
   continuation?: SearchConsumedWindow;
   spent?: SearchWindowWork;
+  /** Independently reloaded originals from one unpublished, finished title prefix. */
+  carried?: readonly T[];
   frontier?: SearchFrontier;
   read: (
     size: number,
@@ -135,10 +137,19 @@ export async function collectRetainedUsefulPage<T>(options: {
 }): Promise<RetainedUsefulPage<T>> {
   const { limit } = options;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid Search page size');
-  const candidateLimit = options.prepared ? 2 * limit + 2 : Math.min(600, 6 * limit + 3);
+  const values = [...(options.carried ?? [])];
+  const emitted = new Set(
+    values.map((value) => predicateIdentity({ owner: 'semantic', kind: 'subject', id: options.canonicalId(value) })),
+  );
+  if (
+    values.length >= limit ||
+    emitted.size !== values.length ||
+    (values.length && (!options.prepared || !options.continuation || options.spent))
+  )
+    throw new RangeError('Invalid retained title prefix');
+  // The private prefix pays for reloading its survivors within this turn's raw bound.
+  const candidateLimit = options.prepared ? 2 * limit + 2 - values.length : Math.min(600, 6 * limit + 3);
   const roundLimit = options.prepared ? 2 : 3;
-  const values: T[] = [];
-  const emitted = new Set<string>();
   let candidates = options.spent?.candidates ?? 0;
   let rounds = options.spent?.rounds ?? 0;
   if (

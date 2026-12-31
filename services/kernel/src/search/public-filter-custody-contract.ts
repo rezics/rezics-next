@@ -378,6 +378,8 @@ export interface PublicFilterCustody {
       size: number;
       /** Optional membership lookup within this same complete, bounded preparation. */
       titleWorks?: readonly string[];
+      /** Point probes into the sealed score order, independent of its delivery frontier. */
+      literalTitles?: true;
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<CustodyPreparationWindow | CustodyPreparationUnavailable | CustodyFailure>;

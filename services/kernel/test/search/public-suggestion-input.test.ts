@@ -33,3 +33,13 @@ test('prefix capture rejects caller DSL, text coercion, continuation and out-of-
   for (const extra of [{ query: { match_all: {} } }, { after: ['x'] }, { sort: 'name' }])
     expect(() => validatePublicSuggestionInput({ ...input('x'), ...extra })).toThrow();
 });
+
+test('only a distinct literary Type selection qualifies the canonical prefix before ranking', () => {
+  const plan = input('Kep', 17);
+  const types = ['schema:BookSeries', 'bf:Instance'];
+  expect(compilePublicSuggestion({ ...plan, catalogueTypes: types })).toEqual({
+    bool: { must: compilePublicSuggestion(plan), filter: { terms: { type: types } } },
+  });
+  for (const catalogueTypes of [[], ['schema:Person'], ['schema:Book', 'schema:Book']])
+    expect(() => compilePublicSuggestion({ ...plan, catalogueTypes })).toThrow();
+});

@@ -24,6 +24,7 @@ import {
 } from './public-filter-coverage-page.ts';
 import { homeViewNeedsPublication, publishHomeView } from './home-ordered-view.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
+import type { TitlePageSettlement } from './subject-title-page.ts';
 import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
@@ -1519,6 +1520,12 @@ export async function readPublicSearchPage<T>(options: {
     firstPitWindow?: boolean,
   ) => Promise<ReadonlyMap<SearchHit, T>>;
   canonicalId: (value: T) => string;
+  titlePage?: {
+    ids: readonly string[];
+    restore(hits: readonly SearchHit[]): Promise<readonly T[]>;
+    checkpoint(continuation: RetainedSearchContinuation, values: readonly T[]): Promise<TitlePageSettlement>;
+    complete?: TitlePageSettlement;
+  };
 }): Promise<PublicSearchRead<T>> {
   const { operations, context, plan } = options;
   const limit = plan.pageSize;
@@ -1537,7 +1544,7 @@ export async function readPublicSearchPage<T>(options: {
   let queried: PublicFilterQueriedObservation;
   let repair: PublicFilterConsumerJob;
   let captured: Extract<PublicFilterConsumerCapture, { status: 'captured' }> | undefined;
-  const characterPage = plan.bookCharacterIndex === true;
+  const cataloguePage = plan.bookCharacterIndex === true || plan.bookTypeList === true;
   let previous = options.continuation;
   if (previous) {
     queried = previous.queried;
@@ -1557,7 +1564,7 @@ export async function readPublicSearchPage<T>(options: {
     // A partial prepared refill would consume the last usable execution without enough
     // slots to fill this page or prove EOF. Reserve the signed successor before dispatch.
     const remaining = candidateLimit - previous.work.candidates;
-    if (previous.scoredLiteral || characterPage) {
+    if (previous.scoredLiteral || cataloguePage) {
       // The locator can request a new page. Only the native owner can admit it below.
       if (
         (previous.scoredLiteral && !prepared) ||
@@ -1634,8 +1641,7 @@ export async function readPublicSearchPage<T>(options: {
       const result = await coverage.query(queried, refill);
       if (result.status === 'queried') {
         if (!sameObservation(queried, result.queried)) throw readiness();
-        if (firstPitWindow && posting !== undefined && !withinBookRelevance(result, posting, limit))
-          throw readiness();
+        if (firstPitWindow && posting !== undefined && !withinBookRelevance(result, posting, limit)) throw readiness();
         if (refill && result.window.scoredLiteral !== scoredLiteral) throw new ProblemError('search_restart_required');
         scoredLiteral = result.window.scoredLiteral;
         queried = result.queried;
@@ -1649,16 +1655,29 @@ export async function readPublicSearchPage<T>(options: {
     };
     // Admit the exact finished tail and reserve the next execution before starting a
     // fresh accounting period. Count that execution once, including its unused suffix.
+    const ids = options.titlePage?.ids ?? [];
+    if (ids.length && (!previous?.scoredLiteral || ids.length >= limit || !coverage.resumeTitleCandidates))
+      throw new ProblemError('search_restart_required');
     let admitted =
-      previous && (previous.scoredLiteral || characterPage)
+      previous && (previous.scoredLiteral || cataloguePage)
         ? await readWindow({
             ...previous.window,
-            size: Math.min(200, 2 * limit + 1),
-            finishedParent: { ...previous.work, kind: previous.scoredLiteral ? 'literal' : 'book-characters' },
+            size: Math.min(200, 2 * (limit - ids.length) + 1),
+            finishedParent: { ...previous.work, kind: previous.scoredLiteral ? 'literal' : 'catalogue' },
           })
         : undefined;
+    let carried: readonly T[] | undefined;
+    if (ids.length && options.titlePage) {
+      const rows = await coverage.resumeTitleCandidates!(ids);
+      const byId = new Map(rows.filter((hit): hit is SearchHit => !('key' in hit)).map((hit) => [hit.id, hit]));
+      if (byId.size !== ids.length || ids.some((id) => !byId.has(id)))
+        throw new ProblemError('search_restart_required');
+      carried = await options.titlePage.restore(ids.map((id) => byId.get(id)!));
+      if (carried.length !== ids.length) throw new ProblemError('search_restart_required');
+    }
     const page = await collectRetainedUsefulPage({
       limit,
+      ...(carried && { carried }),
       prepared: queried.snapshot.kind === 'prepared',
       freshIdPage: !options.continuation && queried.snapshot.kind === 'pit' && plan.sort === 'id',
       ...(previous
@@ -1681,14 +1700,8 @@ export async function readPublicSearchPage<T>(options: {
       },
       canonicalId: options.canonicalId,
       consume: ({ execution, consumed }, finalWindow) =>
-        coverage.consume(execution, consumed, (scoredLiteral || characterPage) && finalWindow),
+        coverage.consume(execution, consumed, (scoredLiteral || cataloguePage) && finalWindow),
     });
-    if (page.status === 'preparing') {
-      // This unserved root owns every attempted child. Preparation cannot replace
-      // its observation or grant a fresh allowance inside the same response.
-      await recover(repair);
-      throw readiness();
-    }
     const continuation: RetainedSearchContinuation = {
       queried,
       repair,
@@ -1706,6 +1719,18 @@ export async function readPublicSearchPage<T>(options: {
           }
         : {}),
     };
+    const finish = (settlement?: TitlePageSettlement) =>
+      settlement ? coverage.finish(undefined, undefined, undefined, undefined, settlement) : coverage.finish();
+    if (page.status === 'preparing') {
+      if (scoredLiteral && options.titlePage && page.continuation.consumed > 0) {
+        const progress = await options.titlePage.checkpoint(continuation, page.values);
+        // No response or public cursor. Only FINAL may hand the prefix to a later request.
+        await finish(progress);
+      } else {
+        await recover(repair);
+      }
+      throw readiness();
+    }
     let finalized = false;
     return {
       page,
@@ -1714,7 +1739,7 @@ export async function readPublicSearchPage<T>(options: {
         // One current role verifies the entire native child/own-row chain after
         // owner hydration, metadata, response/cursor and as_of construction.
         try {
-          await coverage.finish();
+          await finish(options.titlePage?.complete);
         } catch (error) {
           return unavailable(coverage.failure(error), options.continuation !== undefined);
         }
