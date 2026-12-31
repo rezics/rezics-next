@@ -13,6 +13,7 @@ const purpose = {
   book_shortlist: m.economy_inference_shortlist,
   book_preview: m.economy_inference_preview,
   feed_tuning: m.economy_inference_feed,
+  list_order: m.economy_inference_list_order,
 };
 const status = {
   captured: m.economy_inference_charged,

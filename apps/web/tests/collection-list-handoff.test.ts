@@ -5,14 +5,24 @@ import {
   readHandoffReply,
   type AgentHandoff,
 } from '@rezics/operations/agent-handoff';
+import { inferencePrompt, isInferenceTask } from '@rezics/operations/inference';
 import { expect, mock, test } from 'bun:test';
 import { buildCollectionMemberEditPlan } from '../src/library/collections/editor/collection-member-edit-plan';
 import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import { librarySubject, subjectSummary } from './factories/subjects';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { draftOrder, listContext, listReadRequest, orderEntries, placeOrder, readListSelection, sameOrderWindow } =
-  await import('../src/library/collections/editor/list-order');
+const {
+  draftOrder,
+  listContext,
+  listOrderTask,
+  listReadRequest,
+  orderEntries,
+  placeOrder,
+  readHostedOrder,
+  readListSelection,
+  sameOrderWindow,
+} = await import('../src/library/collections/editor/list-order');
 
 const ticket = '01'.repeat(16);
 const other = '02'.repeat(16);
@@ -91,6 +101,55 @@ test('17 matching occurrences beyond the first 100 keep distinct slots and notes
   expect(draftOrder([...page.members].reverse(), adopted, false)).toBeUndefined();
   const first = orderEntries(page, page.members).slice(0, 2);
   expect(draftOrder(page.members, placeOrder(first, [item(2), item(1)], new Set([1, 2])), false)).toBeUndefined();
+});
+
+test('Wallet only receives checked numbered titles and requires the full local handoff before drafting', () => {
+  const selected = orderEntries(filtered, members).filter(({ number }) => [2, 10, 34].includes(number));
+  const context = listContext(page.revision, selected);
+  // A caller can accidentally pass the richer rows to a projection that expects only titles.
+  const task = listOrderTask({ ...context, items: selected }, ' Separate repeats. ', ticket)!;
+  expect(task).toEqual({ purpose: 'list_order', ticket, request: 'Separate repeats.', items: context.items });
+  expect(task.items.map(({ number }) => number)).toEqual([2, 10, 34]);
+  const rich = { ...task, items: selected, collectionId: page.id, filter: filtered.filter };
+  expect(inferencePrompt(rich)).toBe(inferencePrompt(task));
+  expect(inferencePrompt(task)).toContain(JSON.stringify({ request: task.request, items: context.items }, null, 2));
+  expect(inferencePrompt(task)).not.toContain('revision');
+  for (const wrong of [
+    rich,
+    { ...task, items: selected },
+    { ...task, items: task.items.slice(1, 2) },
+    { ...task, items: task.items.toReversed() },
+    { ...task, items: [...task.items, task.items[2]] },
+    {
+      ...task,
+      items: orderEntries(page, members)
+        .slice(0, 21)
+        .map(({ number, title }) => ({ number, title })),
+    },
+    { ...task, items: [task.items[0], { number: 101, title: 'A later page' }] },
+    { ...task, request: 'See https://example.invalid/list' },
+    { ...task, items: [task.items[0], { number: 7, title: 'https://example.invalid/private' }] },
+  ])
+    expect(isInferenceTask(wrong)).toBe(false);
+
+  const order = [item(34), item(2), item(10)];
+  const reply = { version: 1, ticket, kind: 'list', order };
+  const proposal = readHostedOrder(task, page.revision, JSON.stringify(reply))!;
+  expect(proposal).toEqual(order);
+  for (const wrong of [
+    { ...reply, ticket: other },
+    { ...reply, order: order.slice(0, 2) },
+    { ...reply, order: [item(2), item(34), item(34)] },
+    { ...reply, order: [item(2), item(34), item(4)] },
+    { ...reply, order: [item(2), item(34), { number: 10, reason: 'Sure' }] },
+    { ...reply, memberId: members[1]!.id },
+  ])
+    expect(readHostedOrder(task, page.revision, JSON.stringify(wrong))).toBeUndefined();
+  const placements = placeOrder(selected, proposal, new Set([2, 34]));
+  const draft = draftOrder(members, placements, false)!;
+  expect(draft.members[1]).toBe(members[33]!);
+  expect(draft.members[9]).toBe(members[9]!);
+  expect(draft.moved).toEqual(new Set([members[1]!.id, members[33]!.id]));
 });
 
 test('a whole-filter read starts before the displayed cursor and can return only an approved subset for this ticket', () => {

@@ -27,13 +27,15 @@ export function inferenceFixture(asset: NonNullable<WalletViewData['balance']>['
     usage.unshift({
       quoteId: `80000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
       purpose:
-        index === 10
-          ? 'book_shortlist'
-          : index % 3 === 0
-            ? 'book_preview'
-            : index % 3 === 1
-              ? 'book_plan'
-              : 'feed_tuning',
+        index === 9
+          ? 'list_order'
+          : index === 10
+            ? 'book_shortlist'
+            : index % 3 === 0
+              ? 'book_preview'
+              : index % 3 === 1
+                ? 'book_plan'
+                : 'feed_tuning',
       model: 'demo-reader',
       assetId: asset.id,
       scale: asset.scale,

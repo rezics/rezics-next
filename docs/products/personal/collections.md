@@ -168,6 +168,11 @@ where the first match is on the second list page.
 1. Check the titles and page numbers. [Ask your assistant](../platform/agent-handoff.md)
    and review the prompt. It includes the selected titles, which can be shortened, their draft
    positions and the saved list revision. Curator notes and the filter stay here.
+   If you have individual access, you can instead choose **Review with Platform Agent · Wallet**.
+   Check your request and the numbered titles, including any private titles. The free quote
+   shares that text with REZICS. Only **Send to OpenAI and pay** sends it to OpenAI.
+   The list ID, revision, notes, filters and other entries stay out of this request.
+   Check the maximum hold first. You pay for usage even if the reply is unusable.
 2. Preview the reply. Read the reason for each placement and check anything marked **Uncertain**.
    Uncheck an entry to leave it in place. The checked entries share the remaining selected positions.
    Adjust the order with the arrows. Cancel to leave the draft untouched.
@@ -179,6 +184,13 @@ where the first match is on the second list page.
 Closing the panel or starting another request retires that reply. If a check fails, retry it.
 If the list or your access changed, reload and choose the entries again. After an interrupted
 save, follow the editor’s recovery steps before making another request.
+
+If a paid reply is missing, check **Wallet** with the quote ID. **Retry the same request**
+can start the original call if it never arrived. A receipt for a completed call cannot
+recover the proposal. **Stop waiting and check Wallet** ends the wait and keeps the quote
+ID available to record. Hiding Platform Agent in Settings leaves a submitted payment
+available for review. Try the [simulated payment](https://storybook.rezics.com/?path=/story/patterns-collection-editor--hosted-seminar)
+on the second list page.
 
 ### Consider the whole filtered result
 

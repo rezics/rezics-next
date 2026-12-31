@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { HostedTransport } from '../../../ai/hosted-access';
+import { useHostedFixture, type Scenario } from '../../../ai/hosted-fixture';
 import { CollectionPage } from '../../../library/collections/reader/collection-page';
 import { collectionPageQuery, readCollectionPage } from '../../../library/collections/collection-queries';
 import { CollectionFilters } from '../../../library/collections/reader/collection-filters';
@@ -59,6 +61,11 @@ const meta = {
             <li>
               <a href="/?path=/story/patterns-collection-editor--members" target="_parent">
                 Reorder books and write notes
+              </a>
+            </li>
+            <li>
+              <a href="/?path=/story/patterns-collection-editor--hosted-seminar" target="_parent">
+                Review a simulated Wallet quote and order selected readings on the second page
               </a>
             </li>
             <li>
@@ -304,9 +311,8 @@ export const CurateRepeats: Story = {
   render: () => renderEditor('notes-duplicates'),
 };
 
-export const OrderSeminar: Story = {
-  name: 'Order 17 readings beyond the first 100 entries',
-  render: () => (
+function Seminar() {
+  return (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
@@ -319,7 +325,100 @@ export const OrderSeminar: Story = {
         return () => setCollectionStoryMode('many');
       }}
     />
-  ),
+  );
+}
+
+export const OrderSeminar: Story = {
+  name: 'Order 17 readings beyond the first 100 entries',
+  render: () => <Seminar />,
+};
+
+function GrantedSeminar({ scenario }: { scenario: Scenario }) {
+  const request = useHostedFixture(scenario);
+  return (
+    <HostedTransport value={request}>
+      <Seminar />
+    </HostedTransport>
+  );
+}
+
+export const HostedSeminar: Story = {
+  name: 'Review a paid order for selected readings',
+  render: () => <GrantedSeminar scenario="answer" />,
+};
+
+export const HostedSeminarLost: Story = {
+  name: 'Recover a lost payment response for selected readings',
+  render: () => <GrantedSeminar scenario="lost" />,
+};
+
+export const HostedSeminarWaiting: Story = {
+  name: 'Stop waiting for an order and keep the Wallet reference',
+  render: () => <GrantedSeminar scenario="waiting" />,
+};
+
+async function selectSeminarEntries(canvasElement: HTMLElement) {
+  await pageReady({ canvasElement });
+  const main = await within(canvasElement).findByRole('main');
+  const canvas = within(main);
+  await userEvent.click(await canvas.findByRole('button', { name: m.library_collection_edit() }));
+  await userEvent.click(await canvas.findByRole('button', { name: m.ai_handoff_list_title() }));
+  const review = within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.ai_handoff_list_title(),
+    }),
+  );
+  await userEvent.click(await review.findByRole('button', { name: m.library_next_page() }));
+  const entries = await review.findAllByRole('checkbox');
+  await userEvent.click(entries[0]!);
+  await userEvent.click(entries[2]!);
+  await userEvent.click(review.getByRole('button', { name: m.ai_handoff_list_continue() }));
+  return { main, review };
+}
+
+async function quoteSeminar(canvasElement: HTMLElement) {
+  const { review } = await selectSeminarEntries(canvasElement);
+  await userEvent.click(review.getByRole('textbox', { name: m.ai_handoff_request() }));
+  await userEvent.paste('Separate repeated readings.');
+  await userEvent.click(await review.findByRole('button', { name: m.ai_handoff_list_hosted() }));
+  await userEvent.click(await review.findByRole('button', { name: m.ai_hosted_quote() }));
+  const send = await review.findByRole('button', { name: m.ai_hosted_send() });
+  return { review, send };
+}
+
+export const StaleSeminarQuote: Story = {
+  ...HostedSeminar,
+  tags: ['!dev', 'interaction'],
+  name: 'Withdraw a paid offer when its source changes',
+  play: async ({ canvasElement }) => {
+    const { review, send } = await quoteSeminar(canvasElement);
+    setCollectionStoryMode('notes-duplicates', true);
+    await userEvent.click(send);
+    await review.findByText(m.ai_handoff_list_changed());
+    await expect(review.queryByRole('button', { name: m.ai_hosted_send() })).toBeNull();
+    await expect(review.queryByRole('button', { name: m.feeds_ai_apply() })).toBeNull();
+  },
+};
+
+export const InterruptedSeminarOrder: Story = {
+  ...HostedSeminarWaiting,
+  tags: ['!dev', 'interaction'],
+  name: 'Keep a stopped payment reachable until the reader records the quote',
+  play: async ({ canvasElement }) => {
+    const { review, send } = await quoteSeminar(canvasElement);
+    await userEvent.click(send);
+    await userEvent.click(await review.findByRole('button', { name: m.ai_hosted_stop() }));
+    await userEvent.keyboard('{Escape}');
+    const note = await review.findByRole('button', { name: m.ai_hosted_noted() });
+    await expect(note).toBeVisible();
+    await expect(review.queryByRole('button', { name: m.ai_handoff_list_hosted_back() })).toBeNull();
+    await userEvent.click(note);
+    await userEvent.click(await review.findByRole('button', { name: m.ai_handoff_list_hosted_back() }));
+    await expect(review.getByRole('textbox', { name: m.ai_handoff_request() })).toHaveValue(
+      'Separate repeated readings.',
+    );
+    await expect(review.queryByRole('button', { name: m.ai_hosted_send() })).toBeNull();
+  },
 };
 
 // The browser must reread the source after preview. Neither the proposal validator nor the
@@ -329,21 +428,7 @@ export const StaleSeminarOrder: Story = {
   tags: ['!dev', 'interaction'],
   name: 'Retire an order if the list changes during review',
   play: async ({ canvasElement }) => {
-    await pageReady({ canvasElement });
-    const main = await within(canvasElement).findByRole('main');
-    const canvas = within(main);
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_collection_edit() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.ai_handoff_list_title() }));
-    const review = within(
-      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-        name: m.ai_handoff_list_title(),
-      }),
-    );
-    await userEvent.click(await review.findByRole('button', { name: m.library_next_page() }));
-    const entries = await review.findAllByRole('checkbox');
-    await userEvent.click(entries[0]!);
-    await userEvent.click(entries[2]!);
-    await userEvent.click(review.getByRole('button', { name: m.ai_handoff_list_continue() }));
+    const { review, main } = await selectSeminarEntries(canvasElement);
     await userEvent.click(review.getByRole('button', { name: m.ai_handoff_list_all_filtered() }));
     const request = review.getByRole('textbox', { name: m.ai_handoff_list_source() }) as HTMLTextAreaElement;
     const { ticket } = JSON.parse(request.value);

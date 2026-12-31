@@ -11,7 +11,7 @@ import {
 import { inferenceReplyLimit } from '@rezics/operations/inference';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { parseTemplateJson } from '../templates/portable';
 import { ModelExchange } from './model-exchange';
@@ -63,8 +63,13 @@ function Ticket({ context, current, onReview, request }: Props & { request: stri
 }
 
 /** Keep the source and its editor with the caller. A reply can only open that caller's review. */
-export function HandoffExchange({ context, ...props }: Props) {
-  const [request, write] = useState('');
+export function HandoffExchange({
+  context,
+  initialRequest = '',
+  option,
+  ...props
+}: Props & { initialRequest?: string; option?: (request: string) => ReactNode }) {
+  const [request, write] = useState(initialRequest);
   const [revoked, revoke] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   return (
@@ -85,6 +90,7 @@ export function HandoffExchange({ context, ...props }: Props) {
       </label>
       {request.trim() && (
         <>
+          {option?.(request)}
           <Ticket {...props} key={JSON.stringify([context, request])} context={context} request={request.trim()} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Button
