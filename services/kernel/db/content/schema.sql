@@ -12214,19 +12214,19 @@ ALTER TABLE ONLY content.notice
 
 
 --
--- Name: notice_seen notice_seen_pkey; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.notice_seen
-    ADD CONSTRAINT notice_seen_pkey PRIMARY KEY (route, account_id);
-
-
---
 -- Name: notice_seen_command notice_seen_command_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
 ALTER TABLE ONLY content.notice_seen_command
     ADD CONSTRAINT notice_seen_command_pkey PRIMARY KEY (route, account_id, operation, receipt_key);
+
+
+--
+-- Name: notice_seen notice_seen_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.notice_seen
+    ADD CONSTRAINT notice_seen_pkey PRIMARY KEY (route, account_id);
 
 
 --

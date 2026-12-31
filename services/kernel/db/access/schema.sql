@@ -1795,6 +1795,73 @@ $_$;
 
 
 --
+-- Name: fence_release_ready(integer, uuid, uuid); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.fence_release_ready(r integer, a uuid, receipt uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE original uuid; current_closure jsonb; fence_kind text;
+BEGIN
+ SELECT o.receipt_id,access.lock_current_auth_receiving_closure(r,a,e.version,e.at),f.kind
+ INTO original,current_closure,fence_kind
+ FROM access.erasure e JOIN access.auth_erasure_obligation o USING (route,account_id,version,at)
+ JOIN access.lifecycle_fence_receipt f USING (route,account_id)
+ WHERE e.route=r AND e.account_id=a AND f.receipt_id=receipt;
+ IF NOT FOUND OR original IS NULL OR current_closure->>'sourceReceiptId' IS DISTINCT FROM original::text THEN
+   RETURN false;
+ END IF;
+ IF fence_kind='tombstone' THEN RETURN original=receipt; END IF;
+ RETURN access.reinstated_consumer_ready(r,a,receipt,NULL)
+   AND NOT EXISTS (
+     SELECT FROM access.reinstated_fence x JOIN access.committed_continuation c
+       ON c.route=x.route AND c.account_id=x.account_id
+         AND c.barrier_receipt_id IN (x.receipt_id,x.release_receipt_id)
+     WHERE x.route=r AND x.account_id=a AND x.receipt_id=receipt
+   );
+END $$;
+
+
+--
+-- Name: governance_command_ready(integer, uuid, uuid, uuid, uuid, text, text); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.governance_command_ready(r integer, a uuid, tx uuid, receipt uuid, root_id uuid, operation text, event_type text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ SELECT EXISTS (
+   SELECT FROM core.receipt b
+   JOIN core.outbox o USING (partition_no,epoch,position)
+   JOIN core.consumer_checkpoint d ON d.partition_no=b.partition_no AND d.consumer='effects'
+   WHERE b.partition_no=r/16 AND b.transaction_id=tx AND b.command_kind=operation
+     AND b.principal_kind='account' AND o.event_seq=0 AND o.type=event_type
+     AND d.position>=b.position AND d.epoch>=b.epoch
+     AND (o.payload_state='minimized' OR
+       (o.subject=a::text AND o.data->>'accountId'=a::text
+         AND (receipt IS NULL OR o.data->>'receiptId'=receipt::text)
+         AND (operation<>'access.operator.subject-unfenced' OR o.data->'lifted'='true'::jsonb)
+         AND (operation LIKE 'access.operator.%' OR (o.data ? 'continuationOperationKey')=(root_id IS NOT NULL))))
+     AND NOT EXISTS (SELECT FROM core.history_event_consumer h
+       WHERE (h.partition_no,h.position,h.event_seq)=(o.partition_no,o.position,0) AND h.state='open')
+     AND (root_id IS NULL OR (
+       (operation<>'access.account.suspend' OR EXISTS (
+         SELECT FROM core.history_event_consumer h
+         WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=(o.partition_no,o.position,0,'suspension_auth')
+           AND h.workflow_id=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':0:suspension_auth')
+           AND h.state='completed' AND h.coordinate_only))
+       AND CASE WHEN to_regclass('platform_control.installation') IS NOT NULL THEN EXISTS (
+         SELECT FROM core.history_event_consumer h
+         WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=(o.partition_no,o.position,0,'operator_fence')
+           AND h.workflow_id=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':0:operator_fence')
+           AND h.state='completed' AND h.coordinate_only)
+       ELSE EXISTS (SELECT FROM access.governance_delivery g
+         WHERE g.route=r AND g.transaction_id=tx AND g.continuation_id=root_id) END
+     ))
+ );
+$$;
+
+
+--
 -- Name: guard_account_creation_time(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -1927,111 +1994,6 @@ BEGIN
 END;
 $$;
 
-
---
--- Name: governance_command_ready(integer, uuid, uuid, uuid, uuid, text, text); Type: FUNCTION; Schema: access; Owner: -
---
-
--- An indexed command coordinate survives payload minimization. Check the
--- consumer's exact original event, including both asynchronous owners when
--- a suspension actually published a continuation.
-CREATE FUNCTION access.governance_command_ready(r integer, a uuid, tx uuid, receipt uuid, root_id uuid,
-                                              operation text, event_type text) RETURNS boolean
-    LANGUAGE sql STABLE
-    AS $$
- SELECT EXISTS (
-   SELECT FROM core.receipt b
-   JOIN core.outbox o USING (partition_no,epoch,position)
-   JOIN core.consumer_checkpoint d ON d.partition_no=b.partition_no AND d.consumer='effects'
-   WHERE b.partition_no=r/16 AND b.transaction_id=tx AND b.command_kind=operation
-     AND b.principal_kind='account' AND o.event_seq=0 AND o.type=event_type
-     AND d.position>=b.position AND d.epoch>=b.epoch
-     AND (o.payload_state='minimized' OR
-       (o.subject=a::text AND o.data->>'accountId'=a::text
-         AND (receipt IS NULL OR o.data->>'receiptId'=receipt::text)
-         AND (operation<>'access.operator.subject-unfenced' OR o.data->'lifted'='true'::jsonb)
-         AND (operation LIKE 'access.operator.%' OR (o.data ? 'continuationOperationKey')=(root_id IS NOT NULL))))
-     AND NOT EXISTS (SELECT FROM core.history_event_consumer h
-       WHERE (h.partition_no,h.position,h.event_seq)=(o.partition_no,o.position,0) AND h.state='open')
-     AND (root_id IS NULL OR (
-       (operation<>'access.account.suspend' OR EXISTS (
-         SELECT FROM core.history_event_consumer h
-         WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=(o.partition_no,o.position,0,'suspension_auth')
-           AND h.workflow_id=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':0:suspension_auth')
-           AND h.state='completed' AND h.coordinate_only))
-       AND CASE WHEN to_regclass('platform_control.installation') IS NOT NULL THEN EXISTS (
-         SELECT FROM core.history_event_consumer h
-         WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=(o.partition_no,o.position,0,'operator_fence')
-           AND h.workflow_id=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':0:operator_fence')
-           AND h.state='completed' AND h.coordinate_only)
-       ELSE EXISTS (SELECT FROM access.governance_delivery g
-         WHERE g.route=r AND g.transaction_id=tx AND g.continuation_id=root_id) END
-     ))
- );
-$$;
-
---
--- Name: reinstated_consumer_ready(integer, uuid, uuid, uuid); Type: FUNCTION; Schema: access; Owner: -
---
-
--- Both sides of one suspension must be done before draining either root.
--- Keep matching by the same pair after the first root has been consumed.
-CREATE FUNCTION access.reinstated_consumer_ready(r integer, a uuid, receipt uuid, root_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE
-    AS $$
- SELECT EXISTS (
-   SELECT FROM access.reinstated_fence x
-   JOIN access.lifecycle_fence_receipt f USING (route,account_id,receipt_id)
-   JOIN access.auth_erasure_obligation o USING (route,account_id)
-   WHERE x.route=r AND x.account_id=a AND o.receipt_id IS NOT NULL
-     AND f.kind='fence' AND f.barrier_purpose IS NULL AND f.prior_operator_account_id IS NULL
-     AND o.minimum_authn_epoch>f.minimum_authn_epoch
-     AND ((x.receipt_id=receipt AND (root_id IS NULL OR x.source_continuation=root_id))
-       OR (x.release_receipt_id=receipt AND x.release_continuation=root_id))
-     AND CASE WHEN f.operator_account_id IS NULL THEN
-       x.release_receipt_id IS NOT NULL
-       AND access.governance_command_ready(r,a,f.transaction_id,f.receipt_id,x.source_continuation,
-         'access.account.suspend','com.rezics.access.account.suspended.v1')
-       AND access.governance_command_ready(r,a,x.release_transaction_id,x.release_receipt_id,x.release_continuation,
-         'access.account.reinstate','com.rezics.access.account.reinstated.v1')
-       ELSE root_id IS NULL AND x.release_receipt_id IS NULL
-         AND f.operator_continuation_id=x.source_continuation
-         AND access.governance_command_ready(r,a,f.transaction_id,f.receipt_id,NULL,
-           'access.operator.subject-fenced','com.rezics.access.operator.subject-fenced.v1')
-         AND access.governance_command_ready(r,a,x.release_transaction_id,NULL,NULL,
-           'access.operator.subject-unfenced','com.rezics.access.operator.subject-unfenced.v1')
-       END
- );
-$$;
-
---
--- Name: fence_release_ready(integer, uuid, uuid); Type: FUNCTION; Schema: access; Owner: -
---
-
--- The caller and the BEFORE DELETE trigger use this same locked decision.
--- Current custody always belongs to the deletion, never to a prior fence.
-CREATE FUNCTION access.fence_release_ready(r integer, a uuid, receipt uuid) RETURNS boolean
-    LANGUAGE plpgsql
-    AS $$
-DECLARE original uuid; current_closure jsonb; fence_kind text;
-BEGIN
- SELECT o.receipt_id,access.lock_current_auth_receiving_closure(r,a,e.version,e.at),f.kind
- INTO original,current_closure,fence_kind
- FROM access.erasure e JOIN access.auth_erasure_obligation o USING (route,account_id,version,at)
- JOIN access.lifecycle_fence_receipt f USING (route,account_id)
- WHERE e.route=r AND e.account_id=a AND f.receipt_id=receipt;
- IF NOT FOUND OR original IS NULL OR current_closure->>'sourceReceiptId' IS DISTINCT FROM original::text THEN
-   RETURN false;
- END IF;
- IF fence_kind='tombstone' THEN RETURN original=receipt; END IF;
- RETURN access.reinstated_consumer_ready(r,a,receipt,NULL)
-   AND NOT EXISTS (
-     SELECT FROM access.reinstated_fence x JOIN access.committed_continuation c
-       ON c.route=x.route AND c.account_id=x.account_id
-         AND c.barrier_receipt_id IN (x.receipt_id,x.release_receipt_id)
-     WHERE x.route=r AND x.account_id=a AND x.receipt_id=receipt
-   );
-END $$;
 
 --
 -- Name: guard_auth_receiving_witness(); Type: FUNCTION; Schema: access; Owner: -
@@ -3303,6 +3265,39 @@ CREATE FUNCTION access.registration_retirement_immutable() RETURNS trigger
 BEGIN
   RAISE EXCEPTION 'Registration retirement is permanent' USING ERRCODE = '23514';
 END $$;
+
+
+--
+-- Name: reinstated_consumer_ready(integer, uuid, uuid, uuid); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.reinstated_consumer_ready(r integer, a uuid, receipt uuid, root_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ SELECT EXISTS (
+   SELECT FROM access.reinstated_fence x
+   JOIN access.lifecycle_fence_receipt f USING (route,account_id,receipt_id)
+   JOIN access.auth_erasure_obligation o USING (route,account_id)
+   WHERE x.route=r AND x.account_id=a AND o.receipt_id IS NOT NULL
+     AND f.kind='fence' AND f.barrier_purpose IS NULL AND f.prior_operator_account_id IS NULL
+     AND o.minimum_authn_epoch>f.minimum_authn_epoch
+     AND ((x.receipt_id=receipt AND (root_id IS NULL OR x.source_continuation=root_id))
+       OR (x.release_receipt_id=receipt AND x.release_continuation=root_id))
+     AND CASE WHEN f.operator_account_id IS NULL THEN
+       x.release_receipt_id IS NOT NULL
+       AND access.governance_command_ready(r,a,f.transaction_id,f.receipt_id,x.source_continuation,
+         'access.account.suspend','com.rezics.access.account.suspended.v1')
+       AND access.governance_command_ready(r,a,x.release_transaction_id,x.release_receipt_id,x.release_continuation,
+         'access.account.reinstate','com.rezics.access.account.reinstated.v1')
+       ELSE root_id IS NULL AND x.release_receipt_id IS NULL
+         AND f.operator_continuation_id=x.source_continuation
+         AND access.governance_command_ready(r,a,f.transaction_id,f.receipt_id,NULL,
+           'access.operator.subject-fenced','com.rezics.access.operator.subject-fenced.v1')
+         AND access.governance_command_ready(r,a,x.release_transaction_id,NULL,NULL,
+           'access.operator.subject-unfenced','com.rezics.access.operator.subject-unfenced.v1')
+       END
+ );
+$$;
 
 
 --
@@ -4722,6 +4717,18 @@ CREATE TABLE access.governance_bootstrap (
 
 
 --
+-- Name: governance_delivery; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.governance_delivery (
+    route integer NOT NULL,
+    transaction_id uuid NOT NULL,
+    continuation_id uuid NOT NULL,
+    consumed boolean DEFAULT false NOT NULL
+);
+
+
+--
 -- Name: governance_reach; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -4803,40 +4810,6 @@ CREATE TABLE access.lifecycle_fence_receipt (
     CONSTRAINT lifecycle_fence_receipt_minimum_authn_epoch_check CHECK ((minimum_authn_epoch > 0))
 );
 
-
---
--- Name: reinstated_fence; Type: TABLE; Schema: access; Owner: -
---
-
--- A command can retire its fence only after both sides of the reversal
--- have crossed delivery. No historical text, actor or reason is copied.
-CREATE TABLE access.reinstated_fence (
-    route integer NOT NULL,
-    account_id uuid NOT NULL,
-    receipt_id uuid NOT NULL,
-    release_receipt_id uuid,
-    release_transaction_id uuid NOT NULL,
-    source_continuation uuid,
-    release_continuation uuid,
-    PRIMARY KEY (route,account_id,receipt_id),
-    UNIQUE (route,account_id,release_receipt_id),
-    CHECK ((source_continuation IS NULL)=(release_continuation IS NULL)),
-    CHECK (release_receipt_id IS NOT NULL OR source_continuation IS NOT NULL)
-);
-
---
--- Name: governance_delivery; Type: TABLE; Schema: access; Owner: -
---
-
--- Job completion survives retirement of its last page. The command
--- coordinate lets shared history still verify a consumed original.
-CREATE TABLE access.governance_delivery (
-    route integer NOT NULL,
-    transaction_id uuid NOT NULL,
-    continuation_id uuid NOT NULL,
-    consumed boolean DEFAULT false NOT NULL,
-    PRIMARY KEY (route,transaction_id)
-);
 
 --
 -- Name: lifecycle_handle_effect; Type: TABLE; Schema: access; Owner: -
@@ -5644,6 +5617,23 @@ CREATE TABLE access.realm_membership_transition (
 
 
 --
+-- Name: reinstated_fence; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.reinstated_fence (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    receipt_id uuid NOT NULL,
+    release_receipt_id uuid,
+    release_transaction_id uuid NOT NULL,
+    source_continuation uuid,
+    release_continuation uuid,
+    CONSTRAINT reinstated_fence_check CHECK (((source_continuation IS NULL) = (release_continuation IS NULL))),
+    CONSTRAINT reinstated_fence_check1 CHECK (((release_receipt_id IS NOT NULL) OR (source_continuation IS NOT NULL)))
+);
+
+
+--
 -- Name: resource_denial; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -6433,6 +6423,14 @@ ALTER TABLE ONLY access.governance_bootstrap
 
 
 --
+-- Name: governance_delivery governance_delivery_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.governance_delivery
+    ADD CONSTRAINT governance_delivery_pkey PRIMARY KEY (route, transaction_id);
+
+
+--
 -- Name: governance_reach governance_reach_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -6862,6 +6860,22 @@ ALTER TABLE ONLY access.realm_membership_transition
 
 ALTER TABLE ONLY access.realm_membership_transition
     ADD CONSTRAINT realm_membership_transition_route_account_id_realm_id_opera_key UNIQUE (route, account_id, realm_id, operation_id);
+
+
+--
+-- Name: reinstated_fence reinstated_fence_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.reinstated_fence
+    ADD CONSTRAINT reinstated_fence_pkey PRIMARY KEY (route, account_id, receipt_id);
+
+
+--
+-- Name: reinstated_fence reinstated_fence_route_account_id_release_receipt_id_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.reinstated_fence
+    ADD CONSTRAINT reinstated_fence_route_account_id_release_receipt_id_key UNIQUE (route, account_id, release_receipt_id);
 
 
 --
@@ -9412,14 +9426,6 @@ ALTER TABLE ONLY access.main_auth_closure_retry
 
 
 --
--- Name: reinstated_fence reinstated_fence_route_account_id_receipt_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
---
-
-ALTER TABLE ONLY access.reinstated_fence
-    ADD CONSTRAINT reinstated_fence_route_account_id_receipt_id_fkey FOREIGN KEY (route, account_id, receipt_id) REFERENCES access.lifecycle_fence_receipt(route, account_id, receipt_id) ON DELETE CASCADE;
-
-
---
 -- Name: main_erasure_dispatch main_erasure_dispatch_route_account_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -9473,6 +9479,14 @@ ALTER TABLE ONLY access.private_file_chunk
 
 ALTER TABLE ONLY access.private_file
     ADD CONSTRAINT private_file_route_account_id_snapshot_id_fkey FOREIGN KEY (route, account_id, snapshot_id) REFERENCES access.private_file_identity(route, account_id, snapshot_id);
+
+
+--
+-- Name: reinstated_fence reinstated_fence_route_account_id_receipt_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.reinstated_fence
+    ADD CONSTRAINT reinstated_fence_route_account_id_receipt_id_fkey FOREIGN KEY (route, account_id, receipt_id) REFERENCES access.lifecycle_fence_receipt(route, account_id, receipt_id) ON DELETE CASCADE;
 
 
 --

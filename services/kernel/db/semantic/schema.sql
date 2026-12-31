@@ -12464,6 +12464,42 @@ CREATE TABLE semantic.facet_selection_seal (
 
 
 --
+-- Name: follows_scan; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.follows_scan (
+    scan_id uuid NOT NULL,
+    proof text,
+    step bigint NOT NULL,
+    expires timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: follows_step; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.follows_step (
+    scan_id uuid NOT NULL,
+    context_id uuid NOT NULL,
+    root uuid NOT NULL,
+    vertex uuid NOT NULL,
+    cursor jsonb
+);
+
+
+--
+-- Name: follows_vertex; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.follows_vertex (
+    vertex uuid NOT NULL,
+    revision bigint NOT NULL,
+    scan_id uuid
+);
+
+
+--
 -- Name: hidden_candidate; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -12907,45 +12943,6 @@ CREATE TABLE semantic.identity_epoch_installation_cut (
 
 
 --
-CREATE INDEX fact_follows_incoming ON semantic.fact USING btree (((body->'value'->>'content')), subject_id, slot_id)
-    WHERE kind = 'statement' AND operation = 'assert' AND property = 'wdt:P155' AND body->'value'->>'type' = 'value';
-
-CREATE INDEX candidate_follows_incoming ON semantic.candidate USING btree (((statement->'value'->>'content')), subject_id, slot_id)
-    WHERE property = 'wdt:P155' AND statement->'value'->>'type' = 'value';
-
--- Bounded, disposable path proofs. Content and decision history stay in the native slot stores.
-CREATE TABLE semantic.follows_scan (
-    scan_id uuid NOT NULL,
-    proof text,
-    step bigint NOT NULL,
-    expires timestamp with time zone NOT NULL
-);
-
-CREATE INDEX follows_scan_drain ON semantic.follows_scan (expires, scan_id);
-
-CREATE TABLE semantic.follows_vertex (
-    vertex uuid NOT NULL,
-    revision bigint NOT NULL,
-    scan_id uuid
-);
-
-CREATE TABLE semantic.follows_step (
-    scan_id uuid NOT NULL,
-    context_id uuid NOT NULL,
-    root uuid NOT NULL,
-    vertex uuid NOT NULL,
-    cursor jsonb
-);
-
-CREATE INDEX follows_open_step ON semantic.follows_step (scan_id, context_id, root, vertex)
-    WHERE cursor IS NOT NULL;
-
-
-ALTER TABLE ONLY semantic.follows_scan ADD CONSTRAINT follows_scan_pkey PRIMARY KEY (scan_id);
-ALTER TABLE ONLY semantic.follows_scan ADD CONSTRAINT follows_scan_proof_key UNIQUE (proof);
-ALTER TABLE ONLY semantic.follows_vertex ADD CONSTRAINT follows_vertex_pkey PRIMARY KEY (vertex);
-ALTER TABLE ONLY semantic.follows_step ADD CONSTRAINT follows_step_pkey PRIMARY KEY (scan_id, context_id, root, vertex);
-
 -- Name: identity_epoch_job; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -17017,6 +17014,38 @@ ALTER TABLE ONLY semantic.fact
 
 
 --
+-- Name: follows_scan follows_scan_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.follows_scan
+    ADD CONSTRAINT follows_scan_pkey PRIMARY KEY (scan_id);
+
+
+--
+-- Name: follows_scan follows_scan_proof_key; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.follows_scan
+    ADD CONSTRAINT follows_scan_proof_key UNIQUE (proof);
+
+
+--
+-- Name: follows_step follows_step_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.follows_step
+    ADD CONSTRAINT follows_step_pkey PRIMARY KEY (scan_id, context_id, root, vertex);
+
+
+--
+-- Name: follows_vertex follows_vertex_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.follows_vertex
+    ADD CONSTRAINT follows_vertex_pkey PRIMARY KEY (vertex);
+
+
+--
 -- Name: hidden_candidate hidden_candidate_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -18862,6 +18891,13 @@ CREATE UNIQUE INDEX candidate_erasure_key ON semantic.candidate USING btree (era
 
 
 --
+-- Name: candidate_follows_incoming; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX candidate_follows_incoming ON semantic.candidate USING btree ((((statement -> 'value'::text) ->> 'content'::text)), subject_id, slot_id) WHERE ((property = 'wdt:P155'::text) AND (((statement -> 'value'::text) ->> 'type'::text) = 'value'::text));
+
+
+--
 -- Name: candidate_page; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -19282,6 +19318,13 @@ CREATE UNIQUE INDEX fact_erasure_key ON semantic.fact USING btree (((route / 16)
 
 
 --
+-- Name: fact_follows_incoming; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX fact_follows_incoming ON semantic.fact USING btree ((((body -> 'value'::text) ->> 'content'::text)), subject_id, slot_id) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (property = 'wdt:P155'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
+
+
+--
 -- Name: fact_label; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -19321,6 +19364,20 @@ CREATE INDEX fact_statement_identity ON semantic.fact USING btree (route, subjec
 --
 
 CREATE INDEX fact_terms ON semantic.fact USING btree (route, subject_id, slot_id, log_seq) WHERE (kind <> 'statement'::text);
+
+
+--
+-- Name: follows_open_step; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX follows_open_step ON semantic.follows_step USING btree (scan_id, context_id, root, vertex) WHERE (cursor IS NOT NULL);
+
+
+--
+-- Name: follows_scan_drain; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX follows_scan_drain ON semantic.follows_scan USING btree (expires, scan_id);
 
 
 --
