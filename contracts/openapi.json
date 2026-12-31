@@ -51371,9 +51371,6 @@
           "413": {
             "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
           },
-          "422": {
-            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
-          },
           "429": {
             "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
           },
@@ -51398,9 +51395,10 @@
         "x-exposure": "public",
         "x-private-response": true,
         "x-rate-limit": {
-          "family": "write",
+          "family": "preview",
           "units": 1
-        }
+        },
+        "x-read-only": true
       }
     },
     "/v1/accounts/{accountId}/conversations/{id}/publish": {
@@ -108389,7 +108387,7 @@
             "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
           },
           "422": {
-            "$ref": "#/components/responses/Problem422_adc781f7e6333ab2"
+            "$ref": "#/components/responses/Problem422_4c92668649c1182f"
           },
           "429": {
             "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
@@ -108409,9 +108407,10 @@
         "x-action": "collection:create",
         "x-exposure": "gate:collections",
         "x-rate-limit": {
-          "family": "write",
+          "family": "preview",
           "units": 1
         },
+        "x-read-only": true,
         "x-resource-types": [
           "library.collection"
         ]
@@ -339634,9 +339633,6 @@
           "413": {
             "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
           },
-          "422": {
-            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
-          },
           "429": {
             "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
           },
@@ -339656,9 +339652,10 @@
         "x-exposure": "public",
         "x-private-response": true,
         "x-rate-limit": {
-          "family": "write",
+          "family": "preview",
           "units": 1
-        }
+        },
+        "x-read-only": true
       }
     },
     "/v1/publication-places/{placeId}/pins/{threadId}": {

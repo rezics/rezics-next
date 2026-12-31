@@ -7,7 +7,7 @@ import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { Pool } from 'pg';
 import { createApp } from '../../src/http/app.ts';
-import { defineRateLimit } from '../../src/http/route-metadata.ts';
+import { defineRateLimit, previewRead } from '../../src/http/route-metadata.ts';
 import { createWriteRateStage } from '../../src/access/write-rate-stage.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { mountedRouteCatalogue } from '../../src/http/request.ts';
@@ -83,6 +83,25 @@ afterAll(async () => {
   } finally {
     await pool.end();
   }
+});
+
+test('the last write is still available after a preview and a refused inspection', async () => {
+  const one = { maximum: 1, seconds: 60 };
+  const writeRate = createWriteRateLimiter({
+    secret,
+    overrides: JSON.stringify({ anonymous: { write: one, preview: one } }),
+  });
+  const app = createApp({ pool, writeRate, ratePeer: () => '192.0.2.1' })
+    .post('/preview', { detail: { ...detail('collection:create'), ...previewRead } }, () => 'preview')
+    .post('/confirm', { detail: detail('collection:create', 'write') }, () => ++effects);
+
+  expect((await app.handle(request('/preview'))).status).toBe(200);
+  const refused = await app.handle(request('/preview'));
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toMatchObject({ code: 'rate_limited', effect_status: 'not_applicable' });
+  expect((await app.handle(request('/confirm'))).status).toBe(200);
+  expect((await app.handle(request('/confirm'))).status).toBe(429);
+  expect(effects).toBe(1);
 });
 
 test('native HTTP stage spends the complete batch once before effects and preserves rejected expiry', async () => {

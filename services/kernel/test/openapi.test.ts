@@ -317,6 +317,12 @@ describe('mounted Kernel OpenAPI', () => {
         },
       });
     }
+    for (const id of ['collection.copy_preview', 'conversation.preview', 'publication_place.inspect_pin_advice']) {
+      expect(operations.find((candidate) => candidate.operationId === id)).toMatchObject({
+        'x-read-only': true,
+        'x-rate-limit': { family: 'preview', units: 1 },
+      });
+    }
     const search = paths['/v1/subjects:search'].post;
     expect(search['x-read-only']).toBe(true);
     expect(search['x-rate-limit']).toBeUndefined();
