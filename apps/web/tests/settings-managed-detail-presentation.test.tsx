@@ -224,7 +224,9 @@ test('each feed retries its exact failed cursor and restarts only itself; first-
     const cursor = detail()[section]!.next!;
     try {
       result = { ok: false, failure: { status: 400, transient: false, code: 'invalid_cursor' } };
-      await settle(() => button(host, `${m.managed_next()} · ${label}`).click());
+      await settle(() =>
+        button(host, [m.search_window_next(), m.library_window_number({ page: 2 }), label].join(' · ')).click(),
+      );
       await settle(() => button(host, `${m.settings_retry()} · ${label}`).click());
       expect(calls[2]).toEqual(calls[1]);
       result = ready();
@@ -286,7 +288,9 @@ test('each continuation retains its page during Retry-After and disables both re
     const label = section === 'members' ? m.managed_holders_title() : m.managed_operated_title();
     try {
       result = { ok: false, failure: { status: 429, transient: true, retryAfter: '1' } };
-      await settle(() => button(host, `${m.managed_next()} · ${label}`).click());
+      await settle(() =>
+        button(host, [m.search_window_next(), m.library_window_number({ page: 2 }), label].join(' · ')).click(),
+      );
       for (const action of [m.settings_retry(), m.settings_managed_start_first_page()]) {
         const control = button(host, `${action} · ${label}`);
         expect(control.disabled).toBe(true);

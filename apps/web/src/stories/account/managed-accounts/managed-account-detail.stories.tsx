@@ -153,13 +153,19 @@ export const IndependentPaging: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole('button', { name: `${m.managed_next()} · ${m.managed_holders_title()}` }),
+      await canvas.findByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.managed_holders_title()].join(' · '),
+      }),
     );
     await canvas.findByText('Atlas editor 21');
     await expect(canvas.getByRole('heading', { level: 4, name: 'Atlas editor 21' })).toBeVisible();
     await expect(canvas.queryByRole('heading', { level: 4, name: 'Atlas editor 1' })).toBeNull();
     await expect(canvas.getByText(m.managed_current())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: `${m.managed_next()} · ${m.managed_operated_title()}` }));
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.managed_operated_title()].join(' · '),
+      }),
+    );
     await canvas.findByRole('alert');
     await expect(canvas.getByText('Atlas editor 21')).toBeVisible();
     await expect(canvas.getByText(m.managed_reconciling())).toBeVisible();

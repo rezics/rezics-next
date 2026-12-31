@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -65,7 +67,8 @@ function Contents({
   const current = useSettingsLiveness(owner.isCurrent);
   const [ambient] = useState(() => createBrowserSettingsAmbient());
   const [page, setPage] = useState<TrashPage>();
-  const [first, setFirst] = useState(true);
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const first = pages.at(-1)?.cursor === undefined;
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview & { ticket: string }>();
   const [confirm, setConfirm] = useState<Selection>();
@@ -78,7 +81,7 @@ function Contents({
     new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
   const pageRequest = (cursor: string | null): Request => ({ verb: staff ? 'retained' : 'list', cursor });
 
-  async function run(action: Request | Selection) {
+  async function run(action: Request | Selection, destinations?: CursorPage[]) {
     if (!current() || request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -145,7 +148,7 @@ function Contents({
       if (!alive()) return;
       if (result.state !== 'page') throw new Error('Unavailable');
       setPage(result);
-      setFirst(!cursor);
+      setPages(destinations ?? firstCursorPage(cursor ?? undefined));
       setSelected([]);
       setMessage(
         changed ? m.trash_partial({ count: completed }) : completed ? m.trash_count({ count: completed }) : '',
@@ -233,9 +236,17 @@ function Contents({
     <div className="grid min-w-0 gap-3 pb-3 text-sm" aria-busy={busy}>
       <p className="text-muted-foreground">{staff ? m.trash_staff_help() : m.trash_help()}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => void run(pageRequest(null))}>
-          {first ? m.trash_refresh() : m.trash_first()}
-        </Button>
+        {(first || !page) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => void run(pageRequest(null))}
+          >
+            {first ? m.trash_refresh() : m.trash_first()}
+          </Button>
+        )}
         {!staff && page?.items.length !== 0 && first && page && choose('empty', page.items)}
         {!staff && picked.length > 0 && (
           <>
@@ -353,10 +364,16 @@ function Contents({
           </li>
         ))}
       </ul>
-      {page?.cursor && (
-        <Button type="button" variant="outline" disabled={disabled} onClick={() => void run(pageRequest(page.cursor))}>
-          {m.trash_next()}
-        </Button>
+      {page && (
+        <VisitedPageNavigation
+          {...cursorPageNavigation(
+            pages,
+            page.cursor,
+            (target) => void run(pageRequest(target.at(-1)?.cursor ?? null), target),
+          )}
+          section={staff ? m.trash_retained() : m.trash_title()}
+          busy={disabled}
+        />
       )}
     </div>
   );
