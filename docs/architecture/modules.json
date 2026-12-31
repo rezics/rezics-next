@@ -1600,6 +1600,7 @@
         "services/kernel/src/presentation/setup.ts",
         "services/kernel/src/search/access-capabilities.ts",
         "services/kernel/src/search/account-lifecycle-history.ts",
+        "services/kernel/src/search/recent-history.ts",
         "services/kernel/src/search/collection-discovery.ts",
         "services/kernel/src/search/discovery-host.ts",
         "services/kernel/src/search/discovery-kind-directory.ts",

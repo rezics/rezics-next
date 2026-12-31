@@ -194,6 +194,9 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'opening.removeStanding': 8016,
   'opening.convertStanding': 8017,
   'opening.restoreStanding': 8018,
+  'search.recent.use': 8100,
+  'search.recent.remove': 8101,
+  'search.recent.clear': 8102,
 });
 export type CommandHistoryKind = string;
 export type CommandHistoryScopes = Readonly<{ response: HistoryScope; events: readonly HistoryScope[] }>;

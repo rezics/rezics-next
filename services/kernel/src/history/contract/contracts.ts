@@ -472,6 +472,10 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   // Operational writer notification: strict empty data and no event subject/native Account owner.
   // Command identities and source/actor owner evidence remain independent associations.
   'com.rezics.search.identity_writer.changed.v1': nonPersonal,
+  'com.rezics.search.erasure.progress.v1': nonPersonal,
+  'com.rezics.search.trending.changed.v1': nonPersonal,
+  'com.rezics.search.discovery.credit-position-advanced.v1': nonPersonal,
+  'com.rezics.search.recent-changed.v1': personal('subject'),
   'com.rezics.semantic.context.created.v1': nonPersonal,
   'com.rezics.semantic.record.deleted.v1': nonPersonal,
   'com.rezics.semantic.record.restored.v1': nonPersonal,

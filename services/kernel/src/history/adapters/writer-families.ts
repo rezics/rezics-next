@@ -36,6 +36,9 @@ const aliases = new Map<string, HistoryProducerFamily>([
 
 function familyOf(name: string) {
   const base = name.startsWith('com.rezics.') ? name.slice(11) : name;
+  // Recent searches are account-private preferences. The Search participant
+  // separately owns the actual query rows and their physical copies.
+  if (base.startsWith('search.recent.') || base === 'search.recent-changed.v1') return 'access';
   return nativeHistoryProducerFamily(name) ?? aliases.get(base.split('.')[0]!);
 }
 

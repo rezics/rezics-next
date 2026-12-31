@@ -252,6 +252,7 @@ export async function changeRecentSearches(
   const entry = change.kind === 'use' ? admitted(change.entry) : undefined;
   const { resourceAuthorization } = await import('../access/resource-authorization.ts');
   const { shareAccount } = await import('../access/account-share.ts');
+  const { declareRecentHistory } = await import('./recent-history.ts');
   const { principalCommandIdentity, runCommand, authoritativeTimeValue } = await import('../command/command.ts');
   const identity = principalCommandIdentity(actor);
   const scopeAvailable =
@@ -278,6 +279,7 @@ export async function changeRecentSearches(
     },
     async (tx, { time }) => {
       await shareAccount(tx, actor.accountId);
+      await declareRecentHistory(tx, change.kind, actor.accountId, route);
       await tx.query(
         `INSERT INTO search.recent_search_state(partition_no,route,account_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
         keys(actor),

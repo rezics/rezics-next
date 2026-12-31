@@ -14,6 +14,7 @@ import { isWebsiteProgressRecordReceipt } from '../library/progress-record-recei
 import { registerOpeningHistoryConsumers } from '../openings/history.ts';
 import { registerRatingHistoryConsumers } from '../rating/erasure-history.ts';
 import { verifyRatingErasureDone } from '../rating/erasure-evidence.ts';
+import { registerRecentHistoryConsumers } from '../search/recent-history.ts';
 import { lockAccountLifecycleSearchConsumers } from '../search/account-lifecycle-history.ts';
 import { registerSemanticHistoryConsumers, verifyRatingContinuation } from '../semantic/erasure-history.ts';
 import {
@@ -42,6 +43,7 @@ function registerMainHistoryConsumers(history: HistoryRegistry) {
   registerContentHistoryConsumers(history);
   registerOpeningHistoryConsumers(history);
   registerRatingHistoryConsumers(history, lockRatingImportRelease, verifyRatingContinuation);
+  registerRecentHistoryConsumers(history);
   registerSemanticHistoryConsumers(history);
 }
 
