@@ -5,7 +5,7 @@ and return an editable proposal. For ongoing access, [connect a personal host](p
 [review its permissions](approval.md) and choose an explicit topic. You can also
 [accept or decline individual calls in a separate terminal](live-review.md). For a custom integration,
 inspect the [offline inventory](audit.md) and the active installation's contract.
-For work that spans several tools, follow a [new translation, a draft or a corrected source](workflows.md).
+For work that spans several tools, follow [a new translation, a finished book, a draft or a corrected source](workflows.md).
 
 Start with [the website entry](../../apps/web/public/llms.txt) or choose a guide for the task.
 The same files are available from the local MCP host, the CLI and the site's `/agents/index.json`.

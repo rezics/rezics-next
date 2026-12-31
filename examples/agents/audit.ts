@@ -299,10 +299,13 @@ export async function audit() {
       ),
     ),
     operations: supported.filter((op) => op.pairing?.scopes.includes(scope)).map((op) => op.operationId),
-    extraActions: supported.flatMap((op) => {
-      const extra = op.pairing?.extraActions?.find((entry) => entry.scope === scope);
-      return extra ? [{ operationId: op.operationId, actions: extra.actions }] : [];
-    }),
+    extraActions: supported.flatMap(({ operationId, pairing }) =>
+      !pairing || pairing.scopes.includes(scope)
+        ? []
+        : (pairing.extraActions ?? []).flatMap((entry) =>
+            entry.scopes.includes(scope) ? [{ operationId, ...entry }] : [],
+          ),
+    ),
   }));
   const summary = {
     topics: registered.size,
@@ -381,7 +384,9 @@ function overview(report: Report) {
 function select(report: Report, flag: string, name: string) {
   if (flag === '--topic') return report.topics.find((row) => row.topic === name);
   if (flag === '--tool')
-    return report.tools.find((row) => row.name === name) ?? report.separateHosts.find((row) => row.tools.includes(name));
+    return (
+      report.tools.find((row) => row.name === name) ?? report.separateHosts.find((row) => row.tools.includes(name))
+    );
   if (flag === '--family') return report.families.find((row) => row.family === name);
   if (flag === '--scope') return report.scopes.find((row) => row.scope === name);
   if (flag === '--operation') return report.operations.find((row) => row.operationId === name);

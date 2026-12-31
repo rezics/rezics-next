@@ -18,7 +18,7 @@ type Grant = {
   scopes: PersonalAgentScope[];
   anyActiveGrant?: true;
   missing?: string[];
-  extraActions?: { scope: PersonalAgentScope; actions: string[] }[];
+  extraActions?: { scopes: PersonalAgentScope[]; actions: string[] }[];
 };
 type Path = Branch & {
   scopes?: PersonalAgentScope[];
@@ -162,6 +162,7 @@ function recipes() {
       'collection_member.shared_get',
     ),
     branch('read_next', ...books, 'subject.links', 'collection.list'),
+    branch('read_next with new completions', ...books, 'subject.links', 'collection.list', 'library_completion.list'),
     everything('curate shelf / owned / planned', ...books, 'collection.get'),
     branch('curate stalled', ...books, 'collection.get', 'library_continue.list'),
   ];
@@ -177,6 +178,7 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       return [
         branch('collection', 'collection.structure_history_list'),
         branch('library', 'library_entry_state_history.list'),
+        branch('completions', 'library_completion.list'),
         branch('progress', 'progress_session.read', 'progress_session.changes'),
         branch('subject', 'subject.list_revisions'),
         branch('related_books', 'subject.get', 'subject.links', 'subject.relations'),
@@ -449,11 +451,19 @@ export function operationGrant({ operationId, action, requiredActions }: Operati
   const permitted = (grant: Scopes) => personalAgentActions(grant, operationId) ?? [];
   const actions = permitted(scopes);
   const missing = [...(action ? [action] : []), ...(requiredActions ?? [])].filter((id) => !actions.includes(id));
-  const extraActions = PERSONAL_AGENT_SCOPES.flatMap((scope) => {
-    if (scopes.includes(scope)) return [];
-    const extra = permitted([...scopes, scope]).filter((id) => !actions.includes(id));
-    return extra.length ? [{ scope, actions: extra }] : [];
-  });
+  // Private facets, for example, can require two more scopes on top of the base read.
+  // Find the full conjunction per action without enumerating the power set of grants.
+  const groups = new Map<string, { scopes: PersonalAgentScope[]; actions: string[] }>();
+  for (const actionId of permitted(PERSONAL_AGENT_SCOPES)) {
+    if (actions.includes(actionId)) continue;
+    const needed = minimum((grant) => permitted(grant).includes(actionId));
+    if (!needed) throw new Error('Unresolved optional action ' + actionId);
+    const key = needed.join(' ');
+    const group = groups.get(key) ?? { scopes: needed, actions: [] };
+    group.actions.push(actionId);
+    groups.set(key, group);
+  }
+  const extraActions = [...groups.values()];
   return {
     scopes,
     ...(missing.length && { missing }),
@@ -504,7 +514,7 @@ export function toolPairing(
   // Ask for a branch review instead of silently reporting a union as its grant.
   const review =
     paths.some((row) => row.unresolved) ||
-    visible(PERSONAL_AGENT_SCOPES) !== eligible.length > 0 ||
+    visible(PERSONAL_AGENT_SCOPES) !== Boolean(eligible.length) ||
     (!selections &&
       paths[0]?.scopes?.some((scope) => visible(PERSONAL_AGENT_SCOPES.filter((candidate) => candidate !== scope))));
   if (review)

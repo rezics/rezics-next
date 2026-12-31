@@ -45,6 +45,23 @@ own readings. The local examples run only when invoked.
    for `library_read_next_add`. Revision zero can create the private queue. Check
    that the intended placement exists before reporting success.
 
+## Find the next volume after finishing a book
+
+1. Choose what the host should report. For a private digest, select
+   `{"scope":{"kind":"completions"}}` in [Watch](watch.md#choose-the-sources).
+   Grant Library and progress reads. For suggestions, start a [Read next recipe](rules.md)
+   with `mode: "new"`. It also needs Subject and Collection reads to check the series,
+   editions and queue. Each has its own starting position. Start it before the next finish.
+2. Keep the first completed checkpoint. The first visit sets the baseline. Later visits
+   report new status and session completions that remain visible. A finish recorded today
+   can refer to an earlier reading date. The same book can appear in both sources.
+   Review unavailable rows and continue through empty pages. Save each accepted successor,
+   including the last one. Use a separate full review to include earlier finishes.
+3. Inspect the exact series and installment. An edition you own, one you started and
+   one you read can be different books. A missing number alone cannot identify a sequel.
+   Approve at most one [queue append](rules.md#apply-one-reviewed-append) per decision.
+   Keep the receipt and inspect the queue after an interrupted reply.
+
 ## Check the chapter I just edited
 
 1. Enroll one `manuscript` source with the Book's `catalogueId`, the selected

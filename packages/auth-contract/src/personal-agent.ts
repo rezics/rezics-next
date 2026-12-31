@@ -136,6 +136,7 @@ allow(
   ['agent_library:read', 'agent_progress:read'],
   ['library_entry:list', 'progress_session:list'],
   'library_continue.list',
+  'library_completion.list',
 );
 allow(
   'agent_progress:read',

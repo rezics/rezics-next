@@ -33,9 +33,9 @@ Use `--json` for one complete JSON document.
    [host approval](approval.md). Shared destinations may also require publish access. Discard
    needs an explicit host switch. The account, target, current revision and server gates still matter.
 3. Use `--scope` to list paths that need a permission, including their other required scopes.
-   `operations` lists direct operation grants. `extraActions` lists actions enabled by one
-   extra scope, for example to resolve Subject links on private memos. Check the tool paths for
-   combinations such as Collection and progress reads on private facets. A tool can
+   `operations` lists direct operation grants. `extraActions` gives the full scope set needed
+   for each optional action. For example, seeing progress in a private Collection facet needs
+   Subject, Collection and progress reads together. Check the tool paths as well. A tool can
    require those permissions only for some input fields. An empty scope list on live catalogue
    discovery means any active pairing. [One-request grants](personal.md#check-the-request) can
    expire during a tool that reads multiple pages, checks a target or verifies a write.
@@ -66,6 +66,7 @@ bun --no-env-file examples/agents/audit.ts --scope agent_tables:revise
 
 | Selection | How to read the result |
 | --- | --- |
+| [New completions](rules.md) | The `completions` watch needs Library and progress reads. The incremental `read_next` recipe also checks the current series and private queue. A manual review of earlier completions uses the existing paged status and session readers. |
 | [Discussion discovery](../../apps/web/public/agents/skills/rezics-community/SKILL.md#find-a-discussion) | `author_discussions` uses community reads for openings and replies. `subject_discussions`, `subject_discussion_search` and the public directory in `realm_discussions` and `realm_discussion_search` also need Subject reads. Private classifications remain outside pairing. `discussion_post` rechecks the board and Realm both when locating the Post and when opening the page. |
 | [Follow an author](personal.md#select-permissions) | With community reads, `follow_target` checks the handle's current public identity. Starting from an author ID calls the same operation twice. Reading a follow uses the returned Subject ID. Changing the follow needs community write and exact host approval. |
 | [Saved Collection rules](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#save-a-dynamic-rule) | Check every condition for rule creation, review or replacement. Paging members checks both the stored rule and the source population. Combine the permissions for all matching rows. Geographic rules require a separate client. |

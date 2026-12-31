@@ -72,6 +72,15 @@ test('related Book arrivals use Subject links and forward evidence independently
     expect(report.operations.find(({ operationId }) => operationId === id)?.pairedTools).toContain('changes_check');
 });
 
+test('new completions and retrospective volume checks have distinct request paths', () => {
+  expect(path('changes_check', 'completions')).toMatchObject({
+    operations: ['library_completion.list'],
+    scopes: ['agent_library:read', 'agent_progress:read'],
+  });
+  expect(path('rule_preview', 'read_next').operations).not.toContain('library_completion.list');
+  expect(path('rule_preview', 'read_next with new completions').operations).toContain('library_completion.list');
+});
+
 test('a publication watch and an exact placement can read a release without private Studio authority', () => {
   expect(path('changes_check', 'publication')).toMatchObject({
     operations: ['hosted_catalogue.get'],
@@ -186,6 +195,12 @@ test('an unfiltered private population contributes its own permissions to readin
     ]);
   }
   expect(path('subject_search', 'Collection filter').scopes).toEqual(['agent_collections:read', 'agent_subjects:read']);
+  const facts = report.scopes.find(({ scope }) => scope === 'agent_progress:read')!;
+  expect(facts.extraActions).toContainEqual({
+    operationId: 'subject.facets',
+    scopes: ['agent_progress:read', 'agent_collections:read', 'agent_subjects:read'],
+    actions: ['progress_session:list'],
+  });
 });
 
 test('table citations need note reads while plain table reads and a creation receipt stay independent', () => {

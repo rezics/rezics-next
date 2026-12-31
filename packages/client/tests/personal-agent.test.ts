@@ -116,6 +116,12 @@ test('private Collection populations require explicit family reads even for unfi
 test('only a joint Library and progress grant can read ordered shelves and FULL assignments by label', () => {
   const library = ['agent_library:read'];
   const joint = [...library, 'agent_progress:read'];
+  expect(personalAgentActions(library, 'library_completion.list')).toBeUndefined();
+  expect(personalAgentActions(['agent_progress:read'], 'library_completion.list')).toBeUndefined();
+  expect(personalAgentActions(joint, 'library_completion.list')).toEqual([
+    'library_entry:list',
+    'progress_session:list',
+  ]);
   for (const id of ['library_entry.list', 'library_label.assignment_list']) {
     expect(personalAgentActions(library, id)).toContain('library_entry:list');
     expect(personalAgentActions(library, id)).not.toContain('progress_session:list');

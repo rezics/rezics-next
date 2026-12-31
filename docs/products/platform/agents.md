@@ -49,6 +49,7 @@ Ending a connection cannot recall data you shared or undo work already submitted
 | Save a private note | Allow draft changes and choose the notebook. |
 | Check a series for possible gaps | Approve the [series review](../personal/collections.md#review-a-series) and inspect each edition before adding it to Read next. |
 | Review new work since the last visit | Choose a [watch list](../../../examples/agents/watch.md) and review each source separately. For a saved book, take the last completed revision number to **Catalogue changes** in Library. |
+| Find the next volume after a finish | Start a [reading recipe](../../../examples/agents/workflows.md#find-the-next-volume-after-finishing-a-book) before the next finish. Check the suggested edition and confirm each addition to Read next. |
 | Continue an interrupted cleanup | Use the [task desk](../../../examples/agents/task-desk.md) to check decisions, handle an item yourself or assign another assistant. |
 | Publish an approved selection | Use a [separate publishing host](../../../examples/agents/README.md#publish-as-a-designated-author) and review the exact author, content and destination. |
 
