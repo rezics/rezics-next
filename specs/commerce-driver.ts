@@ -8,7 +8,7 @@ type SubjectSummary = NonNullable<
  * COMMERCE_DRIVER is an absolute path or file URL exporting
  * createCommerceDriver(): Promise<CommerceDriver>. Each factory call owns an isolated,
  * migrated PostgreSQL database, real Auth/Access personas with real Auth-issued
- * tokens, and a real DBOS executor running the production commerce workflows.
+ * tokens, and the production Commerce worker processing native checkout jobs.
  * Every HTTP request goes through createKernel(...).handle, including webhooks.
  * close stops the executor/server and removes database, tokens and installed faults.
  *
@@ -19,7 +19,7 @@ type SubjectSummary = NonNullable<
  * test secret using Stripe's t=...,v1=... scheme and delivers them over HTTP.
  *
  * The driver only maps transport and inspects authoritative rows, CloudEvents and
- * DBOS workflows. It never implements settlement, entitlement or authorization
+ * checkout jobs. It never implements settlement, entitlement or authorization
  * rules, substitutes an in-memory commerce model, or writes offers with SQL.
  * Offers and offer revisions are provisioned through the trusted module command.
  * buyer, other and refunded are distinct active accounts with standing order:create
@@ -92,7 +92,6 @@ export interface Inspection {
   orders: OrderRow[];
   entitlements: (Omit<EntitlementView, 'summary'> & { accountId: string; route: number; partition: number })[];
   events: { id: string; type: string; data: Record<string, string> }[];
-  workflows: { id: string; name: string; status: string }[];
   transactions: { id: string; orderId: string; kind: string; amountMinor: number }[];
 }
 export type StripeEventType =
@@ -149,6 +148,13 @@ export interface CommerceDriver {
     },
   ): Promise<Response>;
   inspect(): Promise<Inspection>;
+  /** Lookup by the stable signed event trigger. Neither it nor its refresh may have SDK copies. */
+  checkoutEvent(eventId: string, sessionId: string): Promise<{
+    ordinal: string;
+    kind: string;
+    finishedAt: string | null;
+    failure: string | null;
+  } | undefined>;
   /** Idempotently hold the actual executor before dequeuing work; HTTP enqueue remains live. */
   holdWork(): Promise<void>;
   /** Resume and await all enqueued commerce work, including reconciliation, without sleeps. */

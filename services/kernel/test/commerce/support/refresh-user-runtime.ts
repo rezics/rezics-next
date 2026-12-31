@@ -1,6 +1,8 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { startCheckoutService } from '../../../src/commerce/checkout-work.ts';
+import { checkoutWorkflowId } from '../../../src/commerce/work-contract.ts';
 import type { PoolClient } from 'pg';
-import { createCommerceWork } from '../../../src/commerce/work.ts';
+import { createCheckoutRunner } from '../../../src/commerce/work.ts';
 import { readCommerceWorkerConfig } from '../../../src/commerce/config.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
 import { readWorkerConfig, startWorker } from '../../../src/worker.ts';
@@ -20,7 +22,8 @@ async function boundary(workflow: string, point: Boundary) {
   await gate.wait;
   send({ kind: 'released', workflow, point, token: gate.token });
 }
-const returned = new Set<string>();
+// A lease can be overtaken while its body is still alive. Track each invocation independently.
+const active = new AsyncLocalStorage<{ workflow: string; returned: boolean }>();
 const releases = new Map<string, () => void>();
 process.on('message', (message: Control) => {
   if (message.kind === 'arm') {
@@ -63,7 +66,8 @@ const module: WorkModule = {
         const config = args[0] as { text?: string; values?: unknown[] };
         const statement = typeof args[0] === 'string' ? args[0] : (config?.text ?? '');
         const values = Array.isArray(args[1]) ? args[1] : config?.values;
-        const workflow = DBOS.workflowID;
+        const attempt = active.getStore();
+        const workflow = attempt?.workflow;
         if (/^BEGIN/i.test(statement)) {
           native = /SERIALIZABLE/i.test(statement);
           applying = false;
@@ -75,7 +79,7 @@ const module: WorkModule = {
         // its receipt lookup, so the receipt kind cannot identify that first lock.
         if (
           workflow &&
-          returned.has(workflow) &&
+          attempt?.returned &&
           native &&
           /commerce\.purchase_order/i.test(statement) &&
           /FOR UPDATE/i.test(statement)
@@ -84,8 +88,6 @@ const module: WorkModule = {
         }
         try {
           const result = await (query as (...values: unknown[]) => Promise<unknown>)(...args);
-          if (workflow && returned.has(workflow) && /SELECT owner_xid FROM/i.test(statement))
-            send({ kind: 'checkpoint', workflow });
           if (workflow && native && applying && !admission && /^COMMIT/i.test(statement)) {
             native = false;
             await boundary(workflow, 'commit');
@@ -99,33 +101,46 @@ const module: WorkModule = {
         }
       }) as PoolClient['query'];
     });
-    await createCommerceWork({
-      checkout: { successUrl: config.successUrl, cancelUrl: config.cancelUrl },
-      stripe: {
-        ...realStripe,
-        async readCheckout(...args) {
-          const snapshot = await realStripe.readCheckout(...args);
-          const workflow = DBOS.workflowID!;
-          send({
-            kind: 'read',
-            workflow,
-            session: snapshot.sessionId,
-            observedAt: snapshot.observedAt,
-            refunds: snapshot.refunds,
-            disputes: snapshot.disputes,
-            transactions: snapshot.transactions.map((t) => t.id),
-          });
-          const signal = DBOS.stepStatus?.cancelSignal;
-          signal?.addEventListener('abort', () => send({ kind: 'cancel-signal', workflow }), { once: true });
-          await boundary(workflow, 'read');
-          returned.add(workflow);
-          return snapshot; // Entire real adapter result, untouched, after every provider request completed.
+    const advance = createCheckoutRunner(
+      {
+        checkout: { successUrl: config.successUrl, cancelUrl: config.cancelUrl },
+        stripe: {
+          ...realStripe,
+          async readCheckout(...args) {
+            const snapshot = await realStripe.readCheckout(...args);
+            const attempt = active.getStore()!;
+            if (attempt.workflow.startsWith('stripe:'))
+              attempt.workflow = checkoutWorkflowId(snapshot.sessionId, attempt.workflow.slice('stripe:'.length));
+            const { workflow } = attempt;
+            send({
+              kind: 'read',
+              workflow,
+              session: snapshot.sessionId,
+              observedAt: snapshot.observedAt,
+              refunds: snapshot.refunds,
+              disputes: snapshot.disputes,
+              transactions: snapshot.transactions.map((t) => t.id),
+            });
+            await boundary(workflow, 'read');
+            attempt.returned = true;
+            return snapshot; // Entire real adapter result, untouched, after every provider request completed.
+          },
         },
       },
-    }).register(context);
+      context,
+    );
+    context.addService(() =>
+      startCheckoutService(context.pool, context.queues.effects.workerConcurrency, async (job) => {
+        const attempt = { workflow: job.intent!, returned: false };
+        try {
+          return await active.run(attempt, () => advance(job));
+        } finally {
+          if (attempt.returned) send({ kind: 'checkpoint', workflow: attempt.workflow });
+        }
+      }),
+    );
   },
 };
-// Run the production owner composition with only the instrumented Commerce module.
+// Run the production Checkout service and commands with the fixture barriers above.
 await startWorker({ ...readWorkerConfig(env), clock: () => new Date(env.REFRESH_TIME!) }, [module]);
-for (const queue of await DBOS.listQueues()) await queue.setMinPollingIntervalMs(5);
 send({ kind: 'ready' });

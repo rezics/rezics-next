@@ -1,11 +1,10 @@
+import { checkoutJob } from './support/checkout-jobs.ts';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
-import { DBOSClient } from '@dbos-inc/dbos-sdk';
 import Stripe from 'stripe';
-import { createCommerceWork } from '../../src/commerce/enqueue.ts';
+import { checkoutWorkKey, createCommerceWork } from '../../src/commerce/enqueue.ts';
 import { HANDLED_STRIPE_EVENTS, type StripeEventRef } from '../../src/commerce/model.ts';
 import { classifyStripeEvent, verifyStripeEvent, WebhookSignatureError } from '../../src/commerce/webhook.ts';
 import { stripeWebhookRoutes } from '../../src/commerce/webhook-routes.ts';
-import { STRIPE_EVENT_WORKFLOW, WORKFLOWS_QUEUE } from '../../src/commerce/work-contract.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
 import { DEFAULT_BODY_LIMIT, IngressBodyBudget, MAX_BODY_LIMIT } from '../../src/http/body.ts';
@@ -18,12 +17,11 @@ const pool = createPool(databaseUrl);
 const secret = 'whsec_webhookBoundaryTest';
 const now = Math.floor(Date.now() / 1000);
 const provider = Stripe.createSubtleCryptoProvider();
-let client: DBOSClient;
 let app: ReturnType<typeof makeApp>;
 const eventId = () => `evt_${crypto.randomUUID().replaceAll('-', '')}`;
 
 function makeApp(
-  work = createCommerceWork(client),
+  work = createCommerceWork(pool),
   secrets: readonly string[] = [secret],
   ingressBody?: NonNullable<Parameters<typeof createApp>[0]['ingressBody']>,
 ) {
@@ -44,11 +42,9 @@ function makeApp(
 }
 
 beforeAll(async () => {
-  client = await DBOSClient.create({ systemDatabaseUrl: databaseUrl, systemDatabaseSchemaName: 'dbos' });
   app = makeApp();
 });
 afterAll(async () => {
-  await client?.destroy();
   await pool.end();
 });
 
@@ -102,11 +98,13 @@ async function deliver(payload: string, header: string | null, target = app) {
 }
 
 async function rows(id: string) {
-  return (await pool.query('SELECT * FROM dbos.workflow_status WHERE workflow_uuid = $1', [`stripe:${id}`])).rows;
+  return (
+    await pool.query('SELECT * FROM commerce.checkout_work WHERE trigger_key=$1', [checkoutWorkKey(`stripe:${id}`)])
+  ).rows;
 }
 
 for (const type of HANDLED_STRIPE_EVENTS) {
-  test(`${type} enqueues exactly one durable workflow with identifiers only`, async () => {
+  test(`${type} enqueues exactly one durable job with identifiers only`, async () => {
     const input = event(type);
     const payload = JSON.stringify(input, null, 2);
     const result = await deliver(payload, await sign(payload));
@@ -121,18 +119,13 @@ for (const type of HANDLED_STRIPE_EVENTS) {
       sessionId: type.startsWith('checkout.session.') ? 'cs_test_boundary123' : null,
       paymentIntentId: 'pi_boundary123',
     };
-    expect(await client.getWorkflow(`stripe:${input.id}`)).toMatchObject({
-      status: 'ENQUEUED',
-      workflowName: STRIPE_EVENT_WORKFLOW,
-      queueName: WORKFLOWS_QUEUE,
-      queuePartitionKey: undefined,
-      input: [ref],
-    });
-    expect((await client.getWorkflow(`stripe:${input.id}`))?.input).toEqual([ref]);
+    const pending = await checkoutJob(pool, `stripe:${input.id}`);
+    expect(pending).toMatchObject({ status: 'due', kind: 'event', orderId: null });
+    expect(pending?.payload).toEqual(ref);
   });
 }
 
-test('redelivery, including concurrent requests, finds the same workflow by event ID', async () => {
+test('redelivery, including concurrent requests, finds the same job by event ID', async () => {
   const input = event('checkout.session.completed');
   const payload = JSON.stringify(input);
   const header = await sign(payload);
@@ -142,7 +135,7 @@ test('redelivery, including concurrent requests, finds the same workflow by even
 });
 
 for (const failure of ['wrong secret', 'tampered byte', 'missing header', 'malformed header', 'expired timestamp']) {
-  test(`${failure} is invalid_signature and stores no workflow`, async () => {
+  test(`${failure} is invalid_signature and stores no job`, async () => {
     const input = event('checkout.session.completed');
     let payload = JSON.stringify(input);
     let header: string | null = await sign(
@@ -200,21 +193,15 @@ test('oversized bytes are invalid_request without enqueueing', async () => {
   expect(await rows(input.id)).toHaveLength(0);
 });
 
-test('a failing DBOS client returns dependency_unavailable so Stripe retries', async () => {
-  const failing = await DBOSClient.create({
-    systemDatabaseUrl: databaseUrl,
-    systemDatabaseSchemaName: 'missing_commerce_dbos',
-  });
-  try {
-    const input = event('checkout.session.completed');
-    const payload = JSON.stringify(input);
-    const result = await deliver(payload, await sign(payload), makeApp(createCommerceWork(failing)));
-    expect(result.response.status).toBe(503);
-    expect(result.body).toMatchObject({ code: 'dependency_unavailable', retryable: true });
-    expect(await rows(input.id)).toHaveLength(0);
-  } finally {
-    await failing.destroy();
-  }
+test('a failed durable handoff returns dependency_unavailable so Stripe retries', async () => {
+  const failing = createPool(databaseUrl);
+  await failing.end();
+  const input = event('checkout.session.completed');
+  const payload = JSON.stringify(input);
+  const result = await deliver(payload, await sign(payload), makeApp(createCommerceWork(failing)));
+  expect(result.response.status).toBe(503);
+  expect(result.body).toMatchObject({ code: 'dependency_unavailable', retryable: true });
+  expect(await rows(input.id)).toHaveLength(0);
 });
 
 test('the route declares no Access action and needs no bearer token', () => {
@@ -312,7 +299,7 @@ test('Valid bounded overlapping signatures retain raw-body verification rotation
     expect(result.response.status).toBe(200);
     expect(result.body).toEqual({ received: true });
     expect(await rows(input.id)).toHaveLength(1);
-    expect((await client.getWorkflow(`stripe:${input.id}`))?.status).toBe('ENQUEUED');
+    expect((await checkoutJob(pool, `stripe:${input.id}`))?.status).toBe('due');
   }
 });
 

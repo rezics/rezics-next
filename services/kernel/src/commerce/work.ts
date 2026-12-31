@@ -1,17 +1,18 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import type { Pool, PoolClient } from 'pg';
 import { registerSubjectOfferWork } from './subject-offer-work.ts';
 import { registerCreatorSales } from './creator-sales-work.ts';
 import { registerCommerceErasure } from './erasure-participant.ts';
 import type { StripePaymentProfilePort } from './payment-profile-provider.ts';
-import { routeOf } from '../route/route.ts';
-import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
-import { createCheckoutAnchorResolver, type CheckoutAnchor, type CheckoutAnchorResult } from './checkout-anchor.ts';
-import { CheckoutMismatchError } from './settlement.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { jsonParameter } from '../database/json.ts';
+import type { CloudEvent } from '../events/log.ts';
+import type { NativeEffect } from '../events/effects.ts';
+import { createCheckoutAnchorResolver } from './checkout-anchor.ts';
+import { assertTransactionBound, CheckoutMismatchError } from './settlement.ts';
 import { readCommerceProviderConfig } from './config.ts';
-import type { WorkModule } from '../work/registry.ts';
-import { createCommerceCommands, type CheckoutOutcome } from './commands.ts';
+import type { WorkContext, WorkModule } from '../work/registry.ts';
+import { createCommerceCommands } from './commands.ts';
 import { createCheckoutForOrder } from './creation-attempt.ts';
-import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import {
   StripeUnavailableError,
   type CheckoutLocator,
@@ -21,315 +22,253 @@ import {
 } from './model.ts';
 import { readOrder, readOrderTransactions } from './store.ts';
 import { createPayouts } from './payouts.ts';
-import { createCommerceWork as createCommerceEnqueue } from './enqueue.ts';
+import { checkoutWorkKey, enqueueCheckout } from './enqueue.ts';
+import { startCheckoutService, type CheckoutJob, type CheckoutProgress } from './checkout-work.ts';
 import {
-  CHECKOUT_SYNC_WORKFLOW,
   checkoutWorkflowId,
-  EXPIRY_SYNC_WORKFLOW,
-  ORDER_RECONCILE_WORKFLOW,
-  orderExpiryWorkflowId,
   orderReconcileWorkflowId,
-  STRIPE_EVENT_WORKFLOW,
-  WORKFLOWS_QUEUE,
-  KNOWN_ORDER_REPAIR_WORKFLOW,
+  knownOrderRepairWorkflowId,
   checkoutPartitionKey,
 } from './work-contract.ts';
-import clockQuery from './work-clock.sql';
+import original from './checkout-work-source.sql';
+import captureTransactions from './checkout-work-transactions.sql';
 
 export type CommerceWorkDependencies = {
   stripe: StripePort;
-  /** Trusted test/service clock for royalty command T; otherwise PostgreSQL supplies it. */
+  /** Trusted test/service clock for royalty command T. Otherwise PostgreSQL supplies it. */
   royaltyClock?: () => Date;
   checkout: { successUrl: string; cancelUrl: string };
   provider?: Readonly<{ accountNamespace: string; livemode: boolean }>;
   buyerPaymentMethods?: Readonly<{ provider: StripePaymentProfilePort; providerNamespace: string }>;
 };
 
-/** Registration owns closures over explicit ports; the worker supplies its pool and queue registry. */
-export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
+const repair = 'com.rezics.commerce.order.repair_requested.v1';
+const created = 'com.rezics.commerce.order.created.v1';
+
+/** Transfer from the original relay slot in the same transaction as the consumer receipt.
+ * An already queued generic delivery has to present that same original and receipt. */
+function paymentEffect(pool: Pool, name: string, types: string[]): NativeEffect {
+  async function admit(db: Pool | PoolClient, event: CloudEvent) {
+    const {
+      orderId,
+      testOnly,
+      transactionIds,
+      name: repairName,
+    } = event.data as {
+      orderId: string;
+      testOnly?: boolean;
+      transactionIds?: string[];
+      name?: string;
+    };
+    const route = routeOf(orderId);
+    const epoch = Number(event.source.split('.').at(-1));
+    if (
+      route === null ||
+      event.subject !== orderId ||
+      !types.includes(event.type) ||
+      !Number.isSafeInteger(epoch) ||
+      epoch < 1 ||
+      event.source !== `urn:rezics:log:${partitionOf(route)}.${epoch}` ||
+      !/^\d{19}$/.test(event.sequence)
+    )
+      throw new TypeError('Invalid Commerce event coordinates');
+    const source = await original.run(db, {
+      home: partitionOf(route),
+      position: event.sequence,
+      subject: orderId,
+      epoch,
+      id: event.id,
+      type: event.type,
+      data: jsonParameter(event.data),
+      consumer: name,
+    });
+    if (!source) throw new TypeError('Commerce requires its original payment event');
+    if (!source.pending || testOnly === true) return;
+    if (event.type === created) {
+      await enqueueCheckout(db, orderReconcileWorkflowId(orderId), { kind: 'reconcile', orderId });
+    } else if (event.type === repair) {
+      if (!repairName) throw new TypeError('Missing repair name');
+      await enqueueCheckout(db, knownOrderRepairWorkflowId(orderId, repairName), { kind: 'repair', orderId });
+    } else {
+      if (transactionIds) assertTransactionBound(transactionIds);
+      await enqueueCheckout(db, `effect:${event.id}:royalty`, {
+        kind: 'royalty',
+        orderId,
+        ...(transactionIds && { payload: transactionIds }),
+      });
+    }
+  }
+  return { name, types, delivery: 'native', admit, run: (event) => admit(pool, event) };
+}
+
+export function createCheckoutRunner(
+  deps: CommerceWorkDependencies,
+  context: Pick<WorkContext, 'pool' | 'env' | 'clock' | 'getAuthorization'>,
+) {
+  const { pool, env, clock } = context;
   const { stripe } = deps;
   const checkout = { ...deps.checkout };
+  const provider = { ...(deps.provider ?? readCommerceProviderConfig(env)) };
+  const locator: StripeCheckoutLocatorPort = {
+    readCheckoutLocator(sessionId) {
+      if (!('readCheckoutLocator' in stripe) || typeof stripe.readCheckoutLocator !== 'function')
+        throw new StripeUnavailableError('Checkout locator is unavailable');
+      return stripe.readCheckoutLocator(sessionId) as Promise<CheckoutLocator>;
+    },
+  };
+  const findCheckoutSession = stripe.findCheckoutSession.bind(stripe);
+  const resolver = createCheckoutAnchorResolver({ pool, stripe: { ...locator, findCheckoutSession }, provider });
+  const { access, readConsent } = context.getAuthorization();
+  const commands = createCommerceCommands({ pool, access, readConsent, clock });
+  const payouts = createPayouts({ pool, clock: deps.royaltyClock });
+  const done = { kind: 'done' } as const;
+  const laneFor = (session: string) => checkoutWorkKey(checkoutPartitionKey(provider, session));
+
+  async function resolveEvent(ref: StripeEventRef) {
+    let identity: CheckoutLocator | undefined;
+    const eventResolver = createCheckoutAnchorResolver({
+      pool,
+      provider,
+      stripe: {
+        findCheckoutSession,
+        async readCheckoutLocator(sessionId) {
+          identity = await locator.readCheckoutLocator(sessionId);
+          return identity;
+        },
+      },
+    });
+    const result = await eventResolver.resolveEvent(ref);
+    if (result.kind === 'mismatch' && identity?.clientReferenceId && routeOf(identity.clientReferenceId) !== null)
+      throw new CheckoutMismatchError('Checkout correlation differs from the order');
+    return result;
+  }
+
+  async function refresh(orderId: string, intent: string, lane: string) {
+    const result = await resolver.resolveKnownOrder({ orderId });
+    if (result.kind !== 'anchor' || laneFor(result.anchor.sessionId) !== lane)
+      throw new CheckoutMismatchError('Checkout binding differs from the order');
+    const { sessionId } = result.anchor;
+    // Derive the original receipt key only in memory. Never checkpoint an order + Session pair.
+    const receipt = intent.startsWith('stripe:')
+      ? checkoutWorkflowId(sessionId, intent.slice('stripe:'.length))
+      : intent;
+    const admission = await commands.beginCheckoutRefresh({ ...result.anchor, workflowId: `wf:${receipt}` });
+    // Stable native completion under the order lock precedes any new provider read.
+    if (admission.kind === 'completed') return;
+    const identity = await locator.readCheckoutLocator(sessionId);
+    if (
+      identity.sessionId !== sessionId ||
+      identity.livemode !== provider.livemode ||
+      identity.mode !== 'payment' ||
+      identity.clientReferenceId !== orderId ||
+      identity.metadataOrderId !== orderId
+    )
+      throw new CheckoutMismatchError('Checkout correlation differs from the order');
+    const current = await resolver.resolveKnownOrder({ orderId });
+    if (current.kind !== 'anchor' || current.anchor.sessionId !== sessionId)
+      throw new CheckoutMismatchError('Checkout binding differs from the order');
+    const snapshot = await stripe.readCheckout(sessionId);
+    const order = admission.command.value.order;
+    if (
+      snapshot.livemode !== provider.livemode ||
+      snapshot.sessionId !== order.checkoutSessionId ||
+      snapshot.clientReferenceId !== order.id ||
+      snapshot.metadataOrderId !== order.id ||
+      snapshot.currency !== order.currency ||
+      snapshot.amountSubtotalMinor !== order.unitAmountMinor
+    )
+      throw new CheckoutMismatchError('Checkout identity or price differs from the order');
+    await commands.applyClaimedCheckoutSnapshot(
+      { ...snapshot, observedAt: clock().toISOString() },
+      admission.command.value,
+    );
+  }
+
+  async function pending(orderId: string) {
+    const route = routeOf(orderId);
+    const order = route === null ? null : await readOrder(pool, route, orderId);
+    return order && !order.workBuyout && order.settlement !== 'paid' && order.settlement !== 'failed' ? order : null;
+  }
+
+  async function advance(job: CheckoutJob): Promise<CheckoutProgress> {
+    const { kind, intent, lane, payload, orderId } = job;
+    if (!intent) throw new Error('Missing Checkout intent');
+    if (!lane && kind === 'event') {
+      const ref = payload as StripeEventRef;
+      const result = await resolveEvent(ref);
+      if (result.kind !== 'anchor') return done;
+      const { sessionId, orderId } = result.anchor;
+      return { kind: 'refresh', orderId, intent, lane: laneFor(sessionId) };
+    }
+    if (!orderId) throw new Error('Missing Checkout order');
+    if (kind === 'royalty') {
+      let ids = payload as string[] | null;
+      if (ids === null) {
+        if (!job.lease) throw new Error('Missing royalty lease');
+        ids = (await readOrderTransactions(pool, routeOf(orderId)!, orderId)).map((t) => t.id);
+        assertTransactionBound(ids);
+        if (!ids.length) return done;
+        const saved = await captureTransactions.run(pool, {
+          key: job.key,
+          lease: job.lease,
+          transactions: jsonParameter(ids),
+        });
+        if (!saved?.applied) return done;
+      }
+      await payouts.recordTransactions(orderId, ids, intent);
+      return done;
+    }
+    if (lane) {
+      await refresh(orderId, intent, lane);
+      const order = kind === 'reconcile' && (await pending(orderId));
+      return order && order.checkoutSessionId && order.checkoutExpiresAt
+        ? { kind: 'expiry', orderId, expiresAt: order.checkoutExpiresAt }
+        : done;
+    }
+    if (kind === 'repair') {
+      const result = await resolver.resolveKnownOrder({ orderId });
+      return result.kind === 'anchor'
+        ? { kind: 'refresh', orderId, intent: `${intent}:refresh`, lane: laneFor(result.anchor.sessionId) }
+        : done;
+    }
+    if (kind !== 'reconcile' && kind !== 'expiry') throw new Error('Unexpected Checkout task');
+    let order = await pending(orderId);
+    if (kind === 'reconcile' && order && !order.checkoutSessionId) {
+      // The creation command records every outcome before returning, including a lost reply.
+      await createCheckoutForOrder({ commands, stripe, urls: checkout }, orderId);
+      order = await pending(orderId);
+    }
+    if (!order?.checkoutSessionId || !order.checkoutExpiresAt) return done;
+    return {
+      kind: 'refresh',
+      orderId,
+      intent: kind === 'reconcile' ? `${intent}:initial` : intent,
+      lane: laneFor(order.checkoutSessionId),
+    };
+  }
+  return advance;
+}
+
+export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
   return {
     name: 'commerce',
     async register(context) {
-      const { pool, queues, client, addEffects, env, clock: workClock } = context;
+      const { pool, queues } = context;
       registerCommerceErasure(context, deps.buyerPaymentMethods);
       registerSubjectOfferWork(context);
       await registerCreatorSales(context);
-      const provider = { ...(deps.provider ?? readCommerceProviderConfig(env)) };
-      const locator: StripeCheckoutLocatorPort = {
-        readCheckoutLocator(sessionId) {
-          if (!('readCheckoutLocator' in stripe) || typeof stripe.readCheckoutLocator !== 'function')
-            throw new StripeUnavailableError('Checkout locator is unavailable');
-          return stripe.readCheckoutLocator(sessionId) as Promise<CheckoutLocator>;
-        },
-      };
-      const resolver = createCheckoutAnchorResolver({
-        pool,
-        stripe: { ...locator, findCheckoutSession: stripe.findCheckoutSession.bind(stripe) },
-        provider,
-      });
-      if (!Object.hasOwn(queues, WORKFLOWS_QUEUE)) throw new Error('Commerce requires the workflows queue');
-      const { access, readConsent } = context.getAuthorization();
-      const commands = createCommerceCommands({ pool, access, readConsent, clock: workClock });
-      const stripeRetries = {
-        retriesAllowed: true,
-        intervalSeconds: 1,
-        backoffRate: 2,
-        maxAttempts: 5,
-        shouldRetry: (error: unknown) => error instanceof StripeUnavailableError,
-      };
-      const refreshRetries = {
-        ...COMMAND_STEP_RETRIES,
-        shouldRetry: (error: unknown) => stripeRetries.shouldRetry(error) || COMMAND_STEP_RETRIES.shouldRetry(error),
-      };
-      // The limit covers the actual physical body, even if DBOS abandons its checkpoint.
-      let physical = 0;
-      async function attempt<T>(run: () => Promise<T>): Promise<T> {
-        if (physical >= queues.effects.workerConcurrency)
-          throw new StripeUnavailableError('Checkout capacity unavailable');
-        physical++;
-        try {
-          return await withRequestDeadline(deadlineFor(20_000), run);
-        } finally {
-          physical--;
-        }
-      }
-      const resolveCheckout = DBOS.registerStep(
-        (ref: StripeEventRef): Promise<CheckoutAnchorResult> =>
-          attempt(async () => {
-            let identity: CheckoutLocator | undefined;
-            const eventResolver = createCheckoutAnchorResolver({
-              pool,
-              provider,
-              stripe: {
-                findCheckoutSession: stripe.findCheckoutSession.bind(stripe),
-                async readCheckoutLocator(sessionId) {
-                  identity = await locator.readCheckoutLocator(sessionId);
-                  return identity;
-                },
-              },
-            });
-            const result = await eventResolver.resolveEvent(ref);
-            // Unrelated malformed correlation is a refused wake-up. A contradictory native locator
-            // fails visibly, without admitting a claim or reading financial children.
-            if (
-              result.kind === 'mismatch' &&
-              identity?.clientReferenceId &&
-              routeOf(identity.clientReferenceId) !== null
-            )
-              throw new CheckoutMismatchError('Checkout correlation differs from the order');
-            return result;
-          }),
-        { name: 'commerce.resolveCheckout', ...stripeRetries },
-      );
-      const expiryDelay = DBOS.registerStep(
-        async (checkoutExpiresAt: string) => {
-          const row = await clockQuery.run(pool);
-          if (!row) throw new Error('PostgreSQL clock is unavailable');
-          const remaining = Date.parse(checkoutExpiresAt) + 600_000 - Date.parse(row.observedAt);
-          return remaining <= 0 ? 0 : Math.ceil(remaining / 1000);
-        },
-        { name: 'commerce.expiryDelay' },
-      );
-      async function sessionAnchor(sessionId: string): Promise<CheckoutAnchor | null> {
-        const identity = await locator.readCheckoutLocator(sessionId);
-        const id = identity.clientReferenceId;
-        if (
-          identity.sessionId !== sessionId ||
-          identity.livemode !== provider.livemode ||
-          identity.mode !== 'payment' ||
-          !id ||
-          id !== identity.metadataOrderId
-        )
-          return null;
-        const result = await resolver.resolveKnownOrder({ orderId: id });
-        return result.kind === 'anchor' && result.anchor.sessionId === sessionId ? result.anchor : null;
-      }
-      type Refresh = { anchor: CheckoutAnchor; intent: string };
-      const refresh = DBOS.registerStep(
-        (input: Refresh) =>
-          attempt(async () => {
-            const result = await resolver.resolveKnownOrder({ orderId: input.anchor.orderId });
-            if (result.kind !== 'anchor' || result.anchor.sessionId !== input.anchor.sessionId)
-              throw new CheckoutMismatchError('Checkout binding differs from the order');
-            const admission = await commands.beginCheckoutRefresh({
-              ...input.anchor,
-              workflowId: `wf:${input.intent}`,
-            });
-            if (admission.kind === 'completed') return;
-            // Admission/completion uses native evidence only. A replay of completed A sends nothing to Stripe.
-            const current = await sessionAnchor(input.anchor.sessionId);
-            if (!current || current.orderId !== input.anchor.orderId)
-              throw new CheckoutMismatchError('Checkout correlation differs from the order');
-            const snapshot = await stripe.readCheckout(input.anchor.sessionId);
-            const order = admission.command.value.order;
-            if (
-              snapshot.livemode !== provider.livemode ||
-              snapshot.sessionId !== order.checkoutSessionId ||
-              snapshot.clientReferenceId !== order.id ||
-              snapshot.metadataOrderId !== order.id ||
-              snapshot.currency !== order.currency ||
-              snapshot.amountSubtotalMinor !== order.unitAmountMinor
-            )
-              throw new CheckoutMismatchError('Checkout identity or price differs from the order');
-            await commands.applyClaimedCheckoutSnapshot(
-              { ...snapshot, observedAt: workClock().toISOString() },
-              admission.command.value,
-            );
-          }),
-        { name: 'commerce.refreshCheckout', ...refreshRetries },
-      );
-      const checkoutSync = DBOS.registerWorkflow(async (input: Refresh) => refresh(input), {
-        name: CHECKOUT_SYNC_WORKFLOW,
-      });
-      async function sync(anchor: CheckoutAnchor, intent: string, workflowID = intent) {
-        const child = await DBOS.startWorkflow(checkoutSync, {
-          workflowID,
-          workflowIDReusePolicy: 'return-existing',
-          queueName: 'effects',
-          enqueueOptions: { queuePartitionKey: checkoutPartitionKey(provider, anchor.sessionId) },
-        })({ anchor, intent });
-        await child.getResult();
-      }
-      DBOS.registerWorkflow(
-        async (ref: StripeEventRef) => {
-          const resolved = await resolveCheckout(ref);
-          if (resolved.kind === 'anchor') {
-            await sync(resolved.anchor, checkoutWorkflowId(resolved.anchor.sessionId, ref.eventId));
-          }
-        },
-        { name: STRIPE_EVENT_WORKFLOW },
-      );
-      DBOS.registerWorkflow(
-        async (orderId: string) => {
-          const result = await DBOS.runStep(() => resolver.resolveKnownOrder({ orderId }), {
-            name: 'commerce.resolveRepair',
-            ...stripeRetries,
-          });
-          if (result.kind === 'anchor') await sync(result.anchor, `${DBOS.workflowID!}:refresh`);
-        },
-        { name: KNOWN_ORDER_REPAIR_WORKFLOW },
-      );
-      const getOrder = DBOS.registerStep(
-        async (orderId: string) => {
-          const route = routeOf(orderId);
-          if (route === null) return null;
-          const order = await readOrder(pool, route, orderId);
-          if (!order || order.workBuyout) return null;
-          const { settlement, checkoutSessionId, checkoutExpiresAt } = order;
-          return { settlement, checkoutSessionId, checkoutExpiresAt };
-        },
-        { name: 'commerce.readOrder' },
-      );
-      const createCheckout = DBOS.registerStep(
-        (orderId: string): Promise<CheckoutOutcome | null> =>
-          attempt(() => createCheckoutForOrder({ commands, stripe, urls: checkout }, orderId)),
-        { name: 'commerce.createCheckout', ...stripeRetries },
-      );
-      const recordCheckout = DBOS.registerStep(
-        async (orderId: string, outcome: CheckoutOutcome) => {
-          await commands.recordCheckout(orderId, outcome);
-        },
-        { name: 'commerce.recordCheckout', ...COMMAND_STEP_RETRIES },
-      );
-      const expirySync = DBOS.registerWorkflow(
-        async (orderId: string) => {
-          const order = await getOrder(orderId);
-          if (
-            !order ||
-            order.settlement === 'paid' ||
-            order.settlement === 'failed' ||
-            !order.checkoutSessionId ||
-            !order.checkoutExpiresAt
-          )
-            return;
-          await sync({ orderId, sessionId: order.checkoutSessionId }, DBOS.workflowID!, `${DBOS.workflowID!}:refresh`);
-        },
-        { name: EXPIRY_SYNC_WORKFLOW },
-      );
-      DBOS.registerWorkflow(
-        async (orderId: string) => {
-          let order = await getOrder(orderId);
-          if (!order || order.settlement === 'paid' || order.settlement === 'failed') return;
-          if (!order.checkoutSessionId) {
-            const outcome = await createCheckout(orderId);
-            if (outcome) await recordCheckout(orderId, outcome);
-            order = await getOrder(orderId);
-            if (!order || order.settlement === 'paid' || order.settlement === 'failed') return;
-          }
-          if (!order.checkoutSessionId || !order.checkoutExpiresAt) return;
-          const workflowId = DBOS.workflowID!;
-          await sync({ orderId, sessionId: order.checkoutSessionId }, `${workflowId}:initial`);
-          order = await getOrder(orderId);
-          if (
-            !order ||
-            order.settlement === 'paid' ||
-            order.settlement === 'failed' ||
-            !order.checkoutSessionId ||
-            !order.checkoutExpiresAt
-          )
-            return;
-          const delaySeconds = await expiryDelay(order.checkoutExpiresAt);
-          await DBOS.startWorkflow(expirySync, {
-            workflowID: orderExpiryWorkflowId(orderId),
-            workflowIDReusePolicy: 'return-existing',
-            queueName: WORKFLOWS_QUEUE,
-            enqueueOptions: { delaySeconds },
-          })(orderId);
-        },
-        { name: ORDER_RECONCILE_WORKFLOW },
-      );
-      const payouts = createPayouts({ pool, clock: deps.royaltyClock });
-      addEffects([
-        {
-          name: 'commerce_repair_order',
-          types: ['com.rezics.commerce.order.repair_requested.v1'],
-          async run(event) {
-            const { orderId, name } = event.data as { orderId: string; name: string };
-            await createCommerceEnqueue(client).enqueueKnownOrderRepair(orderId, name);
-          },
-        },
-        {
-          name: 'commerce_royalty',
-          types: [
-            'com.rezics.commerce.transactions.recorded.v1',
-            'com.rezics.commerce.money.observed.v1',
-            'com.rezics.commerce.order.updated.v1',
-          ],
-          async run(event) {
-            const { orderId, transactionIds, testOnly } = event.data as {
-              orderId: string;
-              transactionIds?: string[];
-              testOnly?: boolean;
-            };
-            if (testOnly === true) return;
-            // A later paid decision or ordinary known-order repair can release a prior pending source obligation.
-            const route = routeOf(orderId);
-            if (route === null) return;
-            const ids = transactionIds ?? (await readOrderTransactions(pool, route, orderId)).map((t) => t.id);
-            await payouts.recordTransactions(orderId, ids, `effect:${event.id}:royalty`);
-          },
-        },
-        {
-          name: 'commerce_reconcile_order',
-          types: ['com.rezics.commerce.order.created.v1'],
-          async run(event) {
-            const { orderId, testOnly } = event.data as { orderId: string; testOnly?: boolean };
-            if (testOnly === true) return;
-            await client.enqueue(
-              {
-                workflowName: ORDER_RECONCILE_WORKFLOW,
-                workflowID: orderReconcileWorkflowId(orderId),
-                workflowIDReusePolicy: 'return-existing',
-                queueName: WORKFLOWS_QUEUE,
-                delaySeconds: 900,
-              },
-              orderId,
-            );
-          },
-        },
+      const advance = createCheckoutRunner(deps, context);
+      if (!context.addNativeEffects) throw new Error('Commerce requires native payment admission');
+      context.addNativeEffects([
+        paymentEffect(pool, 'commerce_repair_order', [repair]),
+        paymentEffect(pool, 'commerce_royalty', [
+          'com.rezics.commerce.transactions.recorded.v1',
+          'com.rezics.commerce.money.observed.v1',
+          'com.rezics.commerce.order.updated.v1',
+        ]),
+        paymentEffect(pool, 'commerce_reconcile_order', [created]),
       ]);
+      context.addService(() => startCheckoutService(pool, queues.effects.workerConcurrency, advance));
     },
   };
 }

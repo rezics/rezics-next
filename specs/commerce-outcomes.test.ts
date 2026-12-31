@@ -312,26 +312,31 @@ test('expired unpaid checkout settles failed without an entitlement', async () =
   await noGrant(fixture.order.id, 'failed');
 });
 
-test('identical signed bytes replay before and after processing with one event workflow and grant', async () => {
+test('identical signed bytes replay before and after processing with one checkout job and grant', async () => {
   const fixture = await checkout();
   await driver.settle();
   await driver.holdWork();
   await driver.stripe.pay(fixture.sessionId);
   const message = await event(fixture.sessionId);
   const header = signature(message.bytes);
+  const job = () => driver.checkoutEvent(message.id, fixture.sessionId);
   expect(await body(await deliver(message.bytes, header))).toEqual({ received: true });
+  const queued = await job();
+  expect(queued).toMatchObject({ kind: 'event', finishedAt: null, failure: null });
   expect(await body(await deliver(message.bytes, header))).toEqual({ received: true });
+  expect(await job()).toEqual(queued);
   await driver.settle();
   const before = await driver.inspect();
   expect((await order(fixture.order.id)).settlement).toBe('paid');
-  expect(before.workflows.filter((item) => item.id === `stripe:${message.id}`)).toHaveLength(1);
-  expect(before.workflows.filter((item) => item.id === `checkout:${fixture.sessionId}:${message.id}`)).toHaveLength(1);
+  const completed = await job();
+  expect(completed).toEqual({ ...queued, finishedAt: expect.any(String) });
   expect(before.entitlements).toHaveLength(1);
   expect(before.entitlements[0]!.active).toBe(true);
   expect(await events('entitlement.granted')).toHaveLength(1);
   expect(await body(await deliver(message.bytes, header))).toEqual({ received: true });
   await driver.settle();
   expect(await driver.inspect()).toEqual(before);
+  expect(await job()).toEqual(completed);
 });
 
 test('wrong secret tampered bytes missing header and stale timestamp reject without durable changes', async () => {
@@ -354,6 +359,7 @@ test('wrong secret tampered bytes missing header and stale timestamp reject with
     expect(await body(await deliver(bytes, header), 400)).toMatchObject({ code: 'invalid_signature' });
     await driver.settle();
     expect(await driver.inspect()).toEqual(before);
+    expect(await driver.checkoutEvent(message.id, fixture.sessionId)).toBeUndefined();
   }
   expect(await body(await deliver(message.bytes))).toEqual({ received: true });
   await driver.settle();

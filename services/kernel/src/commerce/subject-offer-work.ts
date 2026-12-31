@@ -1,9 +1,11 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
 import { CommandUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { deadlineClient } from '../access/authenticate.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
+import { jsonParameter } from '../database/json.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { withConnection } from '../database/pool.ts';
+import type { CloudEvent } from '../events/log.ts';
 import { readPartition } from '../partition/partition.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
@@ -13,14 +15,16 @@ import { readPublishedIdentityMoveScopes } from '../semantic/identity-epoch-publ
 import { withReadTransaction } from '../semantic/read.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import type { IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
 import { readSubjectOfferSource, SUBJECT_OFFER_START } from './subject-offers.ts';
 import bootstrap from './subject-offers-bootstrap.sql';
 import sourcePage from './subject-offers-source.sql';
 import upsert from './subject-offers-upsert.sql';
 import remove from './subject-offers-remove.sql';
 import advance from './subject-offers-advance.sql';
-import movePage from './subject-offers-move-page.sql';
+import admission from './subject-offers-admit.sql';
+import claim from './subject-offers-claim.sql';
+import settle from './subject-offers-settle.sql';
 import moveTerminalPage from './subject-offers-move-terminal-page.sql';
 import reference from './subject-offers-reference.sql';
 
@@ -168,129 +172,170 @@ export function advanceSubjectOfferBootstrap(pool: Pool, deadline: number): Prom
   });
 }
 
-/** Move existing offer references from the exact published source scope. */
-async function moveOriginal(
-  pool: Pool,
-  original: string | null,
-  previous: string,
-  after: string,
-): Promise<string | null> {
-  const deadline = Date.now() + 20_000;
-  return withRequestDeadline(deadline, async () => {
-    const route = routeOf(previous)!;
-    const rows = await withConnection(pool, async (connection) => {
-      const client = deadlineClient(connection, deadline);
-      await available(client, partitionOf(route));
-      return original === null
-        ? moveTerminalPage.run(client, { route, subject: previous, after })
-        : movePage.run(client, { route, subject: previous, original, after });
-    });
-    for (const row of rows) await projectSubjectOffer(pool, row.id, deadline, previous);
-    return rows.length === 100 ? rows.at(-1)!.id : null;
+const OFFER_EVENTS = [
+  'com.rezics.commerce.offer.created.v1',
+  'com.rezics.commerce.offer.revised.v1',
+  'com.rezics.commerce.offer.delisted.v1',
+];
+const OFFER_CONSUMER = 'commerce_subject_offers';
+const IDENTITY_CONSUMER = 'commerce_subject_offer_identity';
+
+async function admit(
+  client: CommandTransaction,
+  event: CloudEvent,
+  consumer: typeof OFFER_CONSUMER | typeof IDENTITY_CONSUMER,
+) {
+  const origin = /^urn:rezics:log:(\d+)\.([1-9]\d*)$/.exec(event.source);
+  const identity = consumer === IDENTITY_CONSUMER;
+  if (!event.data || typeof event.data !== 'object') throw new Error('Invalid subject offer wake');
+  const data = event.data as { offerId?: string; jobId?: string; epoch?: string };
+  const source = identity ? data.jobId : data.offerId;
+  const epoch = identity ? data.epoch : '0';
+  const route = source && routeOf(source);
+  if (
+    !source ||
+    typeof route !== 'number' ||
+    !origin ||
+    !/^\d{19}$/.test(event.sequence) ||
+    typeof epoch !== 'string' ||
+    (identity
+      ? event.type !== IDENTITY_EPOCH_ADMITTED || !/^[1-9]\d{0,18}$/.test(epoch)
+      : !OFFER_EVENTS.includes(event.type) || event.subject !== source)
+  )
+    throw new Error('Invalid subject offer wake');
+  const home = partitionOf(route);
+  const partition = Number(origin[1]);
+  const ownerEpoch = Number(origin[2]);
+  if (
+    partition >= PARTITIONS ||
+    (!identity && partition !== home) ||
+    !Number.isSafeInteger(ownerEpoch) ||
+    event.source !== `urn:rezics:log:${partition}.${ownerEpoch}`
+  )
+    throw new Error('Invalid subject offer origin');
+  const proof = await nativeSourceQuery(client, admission, {
+    home,
+    partition,
+    position: event.sequence,
+    event: event.id,
+    owner_epoch: ownerEpoch,
+    type: event.type,
+    data: jsonParameter(event.data),
+    consumer,
+    source,
+    identity_epoch: epoch,
   });
+  if (!proof?.valid) throw new Error('Subject offer wake has no committed source');
 }
 
-export function registerSubjectOfferWork(context: WorkContext): void {
-  const retries = { retriesAllowed: true, maxAttempts: 10, intervalSeconds: 1, backoffRate: 2 };
-  const changes = DBOS.registerStep(
-    async (
-      jobId: string,
-      epoch: string,
-      _after: string | null,
-    ): Promise<{
-      changes: { original: string | null; previousTerminal: string }[];
-      next: string | null;
-    }> => {
-      const job: IdentityJobRef = { jobId, epoch: BigInt(epoch) };
-      const terminals = await withReadTransaction(context.pool, (tx) => readPublishedIdentityMoveScopes(tx, job));
-      // An older workflow can resume with an original cursor. Revisit this small
-      // scope from its own beginning using the existing idempotent projection.
-      return { changes: terminals.map((previousTerminal) => ({ original: null, previousTerminal })), next: null };
+type Cursor = { slot: number; afterOffer: string };
+
+/** Each page reopens the published input on the job home, then releases it
+ * before visiting one previous terminal. No identity payload is checkpointed.
+ */
+async function movePage(pool: Pool, job: IdentityJobRef, cursor: Cursor, deadline: number): Promise<Cursor | null> {
+  const terminals = await withReadTransaction(
+    pool,
+    async (tx) => {
+      const native = await identityEpochStore().readJob(tx, job);
+      if (!native) throw new Error('Identity job unavailable');
+      return native.state === 'published' ? readPublishedIdentityMoveScopes(tx, job) : null;
     },
-    { name: 'commerce.subjectOffers.identityPage', ...retries },
+    deadline,
   );
-  const move = DBOS.registerStep(
-    (original: string | null, previous: string, after: string) => moveOriginal(context.pool, original, previous, after),
-    { name: 'commerce.subjectOffers.move', ...retries },
-  );
-  DBOS.registerWorkflow(
-    async (jobId: string, epoch: string) => {
-      let after: string | null = null;
-      do {
-        const page = await changes(jobId, epoch, after);
-        for (const change of page.changes) {
-          let cursor: string | null = SUBJECT_OFFER_START;
-          do {
-            cursor = await move(change.original, change.previousTerminal, cursor);
-          } while (cursor !== null);
-        }
-        after = page.next;
-      } while (after !== null);
-    },
-    { name: 'commerce.subjectOffers.identity' },
-  );
-  context.addEffects([
+  if (!terminals) return null;
+  const previous = terminals[cursor.slot];
+  if (!previous) throw new Error('Published identity scope unavailable');
+  const route = routeOf(previous)!;
+  const home = partitionOf(route);
+  const page = await withConnection(pool, async (connection) => {
+    const client = deadlineClient(connection, deadline);
+    const owner = await available(client, home);
+    const rows = await moveTerminalPage.run(client, { route, subject: previous, after: cursor.afterOffer });
+    return { rows, epoch: owner.epoch };
+  });
+  let afterOffer = cursor.afterOffer;
+  for (const row of page.rows) {
+    await projectSubjectOffer(pool, row.id, deadline, previous);
+    afterOffer = row.id;
+    if (Date.now() >= deadline - 2_000) break;
+  }
+  await withConnection(pool, async (connection) => {
+    const owner = await available(deadlineClient(connection, deadline), home);
+    if (owner.epoch !== page.epoch) throw new CommandUnavailableError('fenced', home);
+  });
+  if (page.rows.length === 100 || (page.rows.length > 0 && afterOffer !== page.rows.at(-1)!.id))
+    return { slot: cursor.slot, afterOffer };
+  return cursor.slot + 1 < terminals.length ? { slot: cursor.slot + 1, afterOffer: SUBJECT_OFFER_START } : null;
+}
+
+/** Release the short claim before cross-home work. A lost acknowledgement
+ * replays the current projection after lease expiry with the same cursor.
+ */
+export async function advanceSubjectOfferWork(pool: Pool): Promise<boolean> {
+  const task = await claim.run(pool);
+  if (!task) return false;
+  if (!task.lease) throw new Error('Missing subject offer lease');
+  const key = {
+    home: task.home,
+    source: task.source,
+    identity_epoch: task.identityEpoch,
+    position: task.position,
+    lease: task.lease,
+  };
+  let next: Cursor | null = null;
+  try {
+    if (task.identityEpoch === '0') await projectSubjectOffer(pool, task.source, Date.now() + 5_000);
+    else {
+      const deadline = Date.now() + 20_000;
+      const job = { jobId: task.source, epoch: BigInt(task.identityEpoch) };
+      next = await withRequestDeadline(deadline, () => movePage(pool, job, task, deadline));
+    }
+  } catch (error) {
+    await settle.run(pool, { ...key, slot: task.slot, after: task.afterOffer, done: false, retry: true });
+    throw error;
+  }
+  await settle.run(pool, {
+    ...key,
+    slot: next?.slot ?? 0,
+    after: next?.afterOffer ?? SUBJECT_OFFER_START,
+    done: next === null,
+    retry: false,
+  });
+  return true;
+}
+
+export function registerSubjectOfferWork(context: Pick<WorkContext, 'pool' | 'addNativeEffects' | 'addService'>): void {
+  if (!context.addNativeEffects) throw new Error('Subject offers require native effects admission');
+  context.addNativeEffects([
     {
-      name: 'commerce_subject_offers',
-      types: [
-        'com.rezics.commerce.offer.created.v1',
-        'com.rezics.commerce.offer.revised.v1',
-        'com.rezics.commerce.offer.delisted.v1',
-      ],
-      async run(event) {
-        const { offerId } = event.data as { offerId: string };
-        await projectSubjectOffer(context.pool, offerId, Date.now() + 5_000);
-      },
+      name: OFFER_CONSUMER,
+      types: OFFER_EVENTS,
+      delivery: 'native',
+      admit: (client, event) => admit(client, event, OFFER_CONSUMER),
+      run: (event) => admit(context.pool, event, OFFER_CONSUMER),
     },
     {
-      name: 'commerce_subject_offer_identity',
+      name: IDENTITY_CONSUMER,
       types: [IDENTITY_EPOCH_ADMITTED],
-      async run(event) {
-        const { jobId, epoch } = event.data as { jobId: string; epoch: string };
-        const job = { jobId, epoch: BigInt(epoch) };
-        const native = await withConnection(context.pool, (tx) => identityEpochStore().readJob(tx, job));
-        // Admission also emits this event. Only the producer's published event can start moves.
-        if (native?.state !== 'published') return;
-        const handle = await context.client.enqueue(
-          {
-            workflowName: 'commerce.subjectOffers.identity',
-            workflowID: `commerce:subject-offers:identity:${jobId}:${epoch}`,
-            workflowIDReusePolicy: 'return-existing',
-            queueName: 'workflows',
-          },
-          jobId,
-          epoch,
-        );
-        await handle.getResult();
-      },
+      delivery: 'native',
+      admit: (client, event) => admit(client, event, IDENTITY_CONSUMER),
+      run: (event) => admit(context.pool, event, IDENTITY_CONSUMER),
     },
   ]);
-  context.addService(() => {
-    let stopped = false;
-    let wake: (() => void) | undefined;
-    const running = (async () => {
-      while (!stopped) {
-        try {
-          await advanceSubjectOfferBootstrap(context.pool, Date.now() + 20_000);
-        } catch (error) {
-          console.error('Commerce subject offer projection remains preparing', error);
-        }
-        if (!stopped)
-          await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, 1000);
-            wake = () => {
-              clearTimeout(timer);
-              resolve();
-            };
-          });
-      }
-    })();
-    return {
-      async stop() {
-        stopped = true;
-        wake?.();
-        await running;
+  context.addService(() =>
+    startPageService(context.pool, { consumer: OFFER_CONSUMER, activeMs: 10, idleMs: 500 }, () =>
+      advanceSubjectOfferWork(context.pool),
+    ),
+  );
+  context.addService(() =>
+    startPageService(
+      context.pool,
+      { consumer: 'commerce_subject_offer_bootstrap', activeMs: 1000, idleMs: 1000 },
+      async () => {
+        await advanceSubjectOfferBootstrap(context.pool, Date.now() + 20_000);
+        return true;
       },
-    };
-  });
+    ),
+  );
 }

@@ -1,3 +1,4 @@
+import { checkoutJob, finishCheckout } from './support/checkout-jobs.ts';
 import { expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -8,7 +9,6 @@ import { createCommerceWork } from '../../src/commerce/enqueue.ts';
 import { createStripePort } from '../../src/commerce/stripe.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createWorkClient } from '../../src/work/client.ts';
 import { nativeFixture } from '../access/native-account-bindings-fixture.ts';
 import { deletePersona } from '../support/account-deletion.ts';
 import { createPersonas, PERSONAS_VERSION, type Persona } from '../support/personas.ts';
@@ -21,7 +21,6 @@ test('the actual default worker reconciles retained refund reversals after real 
   const pool = new Pool({ connectionString: process.env.DATABASE_URL!, max: 6 });
   const auth = await nativeFixture(pool);
   const fake = startFakeStripe();
-  const client = await createWorkClient(process.env.DATABASE_URL!);
   let worker: ReturnType<typeof Bun.spawn> | undefined;
   try {
     const service = auth.host.service;
@@ -129,26 +128,11 @@ test('the actual default worker reconciles retained refund reversals after real 
       if (owned.exitCode !== null) throw new Error(diagnostics);
       return ready;
     }, Boolean);
-    const work = createCommerceWork(client);
+    const work = createCommerceWork(pool);
     async function repair(name: string) {
       const id = await work.enqueueKnownOrderRepair(order.id, name);
-      try {
-        await until(
-          () => client.getWorkflow(id),
-          (row) => row?.status === 'SUCCESS' || row?.status === 'ERROR',
-        );
-      } catch (error) {
-        throw new Error(
-          JSON.stringify({
-            child: await client.getWorkflow(`${id}:refresh`),
-            parentSteps: await client.listWorkflowSteps(id),
-            childSteps: await client.listWorkflowSteps(`${id}:refresh`),
-            diagnostics,
-          }),
-          { cause: error },
-        );
-      }
-      await client.retrieveWorkflow(id).getResult();
+      await finishCheckout(pool, id);
+      expect(await checkoutJob(pool, id)).toMatchObject({ status: 'done', orderId: null, payload: null, intent: null });
     }
     fake.pay(session.id);
     await repair('initial-payment');
@@ -186,7 +170,6 @@ test('the actual default worker reconciles retained refund reversals after real 
       worker.kill('SIGKILL');
       await worker.exited;
     }
-    await client.close();
     fake.stop();
     await auth.close();
     await pool.end();

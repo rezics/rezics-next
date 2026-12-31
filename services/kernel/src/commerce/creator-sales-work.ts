@@ -1,27 +1,30 @@
 import { CREATOR_SALE_EVENT_TYPES as TYPES } from './erasure-history.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { enrollCommerceCopyIntents } from '../access/live-copy-erasure.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool, PoolClient } from 'pg';
 import { fenceOperationalAccount } from '../access/account-share.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import {
   runOperationalTransaction,
-  enqueueIntent,
   hasLiveOperationalTransaction,
   currentOperationalResources,
   type OperationalTransaction,
 } from '../command/operational.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { withConnection } from '../database/pool.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { readPartition } from '../partition/partition.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
+import { retireWorkSchedule, startPageService, type WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import type { CreatorSaleView } from './creator-sales.ts';
 import { recordedMoneyUnit } from './money.ts';
 import sourceRead from './creator-sales-source.sql';
+import claimSweep from './creator-sales-claim.sql';
+import rescheduleSweep from './creator-sales-reschedule.sql';
+import backfillPage from './creator-sales-backfill.sql';
+import pendingOrder from './creator-sales-pending.sql';
 import upsert from './creator-sales-upsert.sql';
 import { readCreatorSaleReceiving, enableCreatorSaleReceiving } from './creator-sales-receiving.ts';
 import {
@@ -41,7 +44,7 @@ import {
   type LiveCopyLocator,
 } from '../access/live-copy.ts';
 
-export const CREATOR_SALES_WORKFLOW = 'commerce.creatorSales';
+const LEGACY_SCHEDULE = 'commerce.creatorSales.every-10-minutes';
 export const CREATOR_SALES_PAGE = 100;
 const ZERO = '00000000-0000-0000-0000-000000000000';
 type Client = Pick<PoolClient, 'query'>;
@@ -63,7 +66,6 @@ type AdmissionRecovery = Readonly<{
   type: string;
 }>;
 type Locator = { route: number; orderId: string };
-type Sweep = { accounts: []; partition: number; root: string; segment: number };
 type CreatorSaleEventIdentity = Readonly<{
   partition: number;
   position: string;
@@ -513,7 +515,7 @@ async function observeCreatorSaleSource(client: Client, locator: Locator): Promi
   const home = partitionOf(locator.route),
     partition = await readPartition(client, home);
   if (!partition || partition.writeState !== 'active') throw new CommandUnavailableError('fenced', home);
-  const row = await sourceRead.run(client, { route: locator.route, order_id: locator.orderId });
+  const row = await nativeSourceQuery(client, sourceRead, { route: locator.route, order_id: locator.orderId });
   if (!row || row.buyerState === 'deleted') {
     return null;
   }
@@ -609,7 +611,7 @@ export async function writeCreatorSaleProjection(tx: OperationalTransaction, sou
       throw new Error('Creator sale source revision conflict');
     return;
   }
-  const changed = await upsert.run(tx, {
+  const changed = await nativeSourceQuery(tx, upsert, {
     route,
     creator_account_id: source.creatorAccountId,
     order_id: row.orderId,
@@ -632,7 +634,7 @@ export async function writeCreatorSaleProjection(tx: OperationalTransaction, sou
   if (!changed) throw new Error('Creator sale immutable captured terms conflict');
 }
 
-/** No financial terms, permission or Actor are serialized as workflow output. */
+/** Only the native order and current receiving evidence can authorize a projection. */
 export async function advanceCreatorSale(context: WorkContext, locator: Locator): Promise<void> {
   let source: NativeSource | null = null;
   let unavailable: CreatorSaleSourceUnavailableError | undefined;
@@ -682,7 +684,7 @@ export async function advanceCreatorSale(context: WorkContext, locator: Locator)
     {
       mode: 'work-step',
       partition: partitionOf(locator.route),
-      kind: CREATOR_SALES_WORKFLOW,
+      kind: 'commerce.creatorSales',
       accounts: [],
       workClient: context.client,
     },
@@ -1211,14 +1213,17 @@ export async function backfillCreatorSales(context: WorkContext, partitionNo: nu
         )
       ).rows[0]!;
       if (frontier.phase === 'covered' || !frontier.due) return true;
-      const page = await tx.query<{ route: number; order_id: string }>(
-        `SELECT route,order_id FROM commerce.purchase_order
-       WHERE route BETWEEN $1 AND $2 AND work_buyout IS NULL
-         AND (route,order_id)>($3,$4::uuid) ORDER BY route,order_id LIMIT 100`,
-        [partitionNo * 16, partitionNo * 16 + 15, frontier.after_route, frontier.after_order],
-      );
+      const page = await nativeSourceQuery(tx, backfillPage, {
+        first_route: partitionNo * 16,
+        after_route: frontier.after_route,
+        after_order: frontier.after_order,
+      });
       let last: { route: number; order_id: string } | undefined;
-      for (const row of page.rows) {
+      for (const row of page) {
+        if (!row.eligible) {
+          last = row;
+          continue;
+        }
         await tx.query('SAVEPOINT creator_sale_backfill');
         try {
           const account = (
@@ -1295,40 +1300,47 @@ export async function backfillCreatorSales(context: WorkContext, partitionNo: nu
           partitionNo,
           last?.route ?? frontier.after_route,
           last?.order_id ?? frontier.after_order,
-          page.rows.length < CREATOR_SALES_PAGE ? 'covered' : 'scanning',
+          page.length < CREATOR_SALES_PAGE ? 'covered' : 'scanning',
         ],
       );
-      return page.rows.length < CREATOR_SALES_PAGE;
+      return page.length < CREATOR_SALES_PAGE;
     },
   );
 }
 
-/** The ordinary bounded worker page. Tests can restart this same producer-owned step. */
-export async function runCreatorSaleWorkPage(context: WorkContext, input: Sweep): Promise<boolean> {
-  if (
-    !input ||
-    !Array.isArray(input.accounts) ||
-    input.accounts.length !== 0 ||
-    !Number.isInteger(input.partition) ||
-    input.partition < 0 ||
-    input.partition >= 4096
-  )
-    throw new TypeError('Invalid creator sales sweep locator');
-  // A role-gap ticket is independent of the covered raw-order frontier. One exact
-  // retry per bounded step lets other due tickets and existing work progress.
-  if (await retryCreatorSaleAdmission(context, input.partition)) return true;
-  // One exact pending locator per step, separate from the raw100 backfill page.
-  // Actual terms never enter DBOS inputs or step results.
-  const pending = await withConnection(context.pool, (tx) =>
-    tx.query<{ route: number; order_id: string }>(
-      `SELECT route,order_id FROM commerce.creator_sale_work
-       WHERE route BETWEEN $1 AND $2 AND state='pending' AND next_run<=now()
-       ORDER BY route,next_run,order_id LIMIT 1`,
-      [input.partition * 16, input.partition * 16 + 15],
-    ),
+export async function runCreatorSaleWorkPage(context: WorkContext, partition: number): Promise<boolean> {
+  if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
+    throw new TypeError('Invalid creator sales home');
+  // A role-gap ticket remains independent of the raw-order frontier.
+  if (await retryCreatorSaleAdmission(context, partition)) return true;
+  const pending = await withConnection(context.pool, (client) =>
+    pendingOrder.run(client, { first_route: partition * 16 }),
   );
-  for (const row of pending.rows) await advanceCreatorSale(context, { route: row.route, orderId: row.order_id });
-  return pending.rows.length > 0;
+  if (!pending) return false;
+  await advanceCreatorSale(context, pending);
+  return true;
+}
+
+/** A lost lease can repeat a page. Only the native frontier, admission ticket
+ * and generation decide what remains to be applied after a restart. */
+export async function runCreatorSaleSweepPage(context: WorkContext): Promise<boolean> {
+  const claim = await claimSweep.run(context.pool);
+  if (!claim) return false;
+  const { home, lease, attempt } = claim;
+  if (!lease) throw new Error('Creator sales lease unavailable');
+  let more: boolean;
+  try {
+    const covered = await backfillCreatorSales(context, home);
+    const processed = await runCreatorSaleWorkPage(context, home);
+    more = !covered || processed;
+  } catch (error) {
+    const { shouldRetry, maxAttempts, intervalSeconds, backoffRate } = COMMAND_STEP_RETRIES;
+    const delay = attempt + 1 < maxAttempts && shouldRetry(error) ? intervalSeconds * backoffRate ** attempt : 0;
+    await rescheduleSweep.run(context.pool, { home, lease, more: false, retry_seconds: delay });
+    throw error;
+  }
+  await rescheduleSweep.run(context.pool, { home, lease, more, retry_seconds: 0 });
+  return true;
 }
 
 export async function registerCreatorSales(context: WorkContext): Promise<void> {
@@ -1337,60 +1349,13 @@ export async function registerCreatorSales(context: WorkContext): Promise<void> 
   context.addNativeEffects([
     { name: 'commerce_creator_sales', types: TYPES, delivery: 'native', admit: admitCreatorSale },
   ]);
-  const bootstrap = DBOS.registerStep((partition: number) => backfillCreatorSales(context, partition), {
-    name: 'commerce.creatorSales.backfill',
-    ...COMMAND_STEP_RETRIES,
+  if (context.drainOriginals) return;
+  await retireWorkSchedule(context, {
+    scheduleName: LEGACY_SCHEDULE,
+    workflowName: 'commerce.creatorSales.sweep',
+    schedule: '*/10 * * * *',
+    queueName: 'maintenance',
   });
-  const step = DBOS.registerStep((input: Sweep): Promise<boolean> => runCreatorSaleWorkPage(context, input), {
-    name: 'commerce.creatorSales.page',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const continueSweep = DBOS.registerStep(
-    async (input: Sweep) => {
-      await runOperationalTransaction(
-        context.pool,
-        {
-          mode: 'work-step',
-          partition: input.partition,
-          kind: CREATOR_SALES_WORKFLOW,
-          accounts: [],
-          workClient: context.client,
-        },
-        (tx) =>
-          enqueueIntent(tx, {
-            queue: 'maintenance',
-            workflowName: CREATOR_SALES_WORKFLOW,
-            workflowId: `${input.root}:${input.segment}`,
-            input,
-          }),
-      );
-    },
-    { name: 'commerce.creatorSales.continue', ...COMMAND_STEP_RETRIES },
-  );
-  DBOS.registerWorkflow(
-    async (input: Sweep) => {
-      const covered = await bootstrap(input.partition);
-      const processed = await step(input);
-      const partition = covered && !processed ? input.partition + 1 : input.partition;
-      if (partition < 4096) await continueSweep({ ...input, partition, segment: input.segment + 1 });
-    },
-    { name: CREATOR_SALES_WORKFLOW },
-  );
-  DBOS.registerWorkflow(
-    async () => {
-      const input: Sweep = { accounts: [], partition: 0, root: DBOS.workflowID!, segment: 0 };
-      await continueSweep(input);
-    },
-    { name: 'commerce.creatorSales.sweep' },
-  );
-  await context.client.applySchedules([
-    {
-      scheduleName: 'commerce.creatorSales.every-10-minutes',
-      workflowName: 'commerce.creatorSales.sweep',
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
+  const polling = { consumer: 'commerce_creator_sales', activeMs: 0, idleMs: 1000, retryMs: 100 };
+  context.addService(() => startPageService(context.pool, polling, () => runCreatorSaleSweepPage(context)));
 }

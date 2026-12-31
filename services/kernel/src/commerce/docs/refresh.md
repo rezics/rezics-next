@@ -20,11 +20,19 @@ matching client reference/metadata, configured mode and recorded Session before 
 PaymentIntent routing additionally charges a filtered Session list. Missing/foreign correlation is unavailable,
 never a successful empty anchor or a sweep. No native client spans provider I/O.
 
-Use existing DBOS `effects`, `partitionConcurrency:1`, with
-`commerce:<configured-account>:<live|test>:<Session>` keys; event/order/expiry/repair parents stay on `workflows`.
-Different Sessions can progress concurrently. Each trigger has a distinct stable refresh identity: completing one
-Session workflow forever would suppress later refunds. Queue occupancy alone does not exclude overlapping abandoned
-bodies, timeouts or recovery; native revision fencing remains authoritative.
+[Commerce work](../checkout-work.ts) deduplicates by a fingerprint of the original trigger.
+The effects relay transfers order, repair and royalty work with the exact consumer receipt and original
+event in one transaction. Signed ingress keeps only the classified wake until routing succeeds.
+Resolution replaces that payload with the native order ID and a fingerprint of the configured
+account namespace, mode and Session. Only one refresh per Session can be due or leased. The worker
+claims up to the remaining physical capacity by indexed deadline, with a 30-second lease per turn
+and a 20-second execution budget. Each Session advances independently.
+
+A short transaction serializes admission and promotion for a single Session. It checks the lease,
+releases the head and promotes the next waiting trigger atomically. The database schedules order
+reconciliation 15 minutes after admission. If a refreshed order is still pending or uncertain,
+completion also schedules expiry for ten minutes after the recorded provider expiry, or immediately
+if overdue. No worker or connection waits for either deadline.
 
 ### Receipt-aware refresh admission
 
@@ -46,17 +54,21 @@ One combined physical attempt resolves, admits, reads fresh provider evidence an
 
 Every Checkout application uses `beginCheckoutRefresh` and `applyClaimedCheckoutSnapshot` in [commands](../commands.ts).
 Use the committed claim on the executor that issued it. Native apply retries keep its captured order and intent.
-A restarted worker must begin again with the same workflow identity. A completed intent skips the provider read.
+A restarted worker must begin again with the same trigger identity. A completed intent skips the provider read.
 The order lock fences earlier observations even when the newer attempt fails, is cancelled or does nothing.
 Keep `observedAt` and `event.created` as evidence. Only the admitted order revision determines precedence.
 
-Event, reconciliation, expiry and repair workflows all start the same Session-partitioned child.
-Its single argument binds the native order and Session to the trigger's stable intent. Reconciliation
-checkpoints store only settlement state, Session ID and expiry. Each attempt reads current evidence.
-
-DBOS recovery and cancellation may overlap live bodies. Keep the native revision fence and preserve
-`effects` routing and the Session partition on resume, fork and rewind. A fork preserves its source.
-Rewind requires terminal history and cannot undo native receipts or payment effects.
+Expiry of a lease may overlap a live body. A stale lease cannot checkpoint a retry or promote another
+trigger. The native revision and receipt checks also protect a payment already in flight. Retryable
+resolution and creation failures get five attempts, refresh uses the shared command retry bound and
+royalty recording gets ten attempts. A royalty wake with no transaction list captures the bounded
+movement IDs under its current lease before issuing its first command. This keeps the receipt digest
+stable if another movement arrives after a lost reply. Persist the next deadline with exponential
+backoff. Completion
+and terminal failure clear all routing operands and payloads. The retained fingerprint, kind, timing,
+attempt count and closed failure category support deduplication and diagnosis without a provider
+response, Session, order, raw error or buyer. A fresh signed event or named repair has its own identity.
+The former SDK histories require independent evidence. Native completion cannot establish their custody.
 
 Paid orders remain repairable through `enqueueKnownOrderRepair(orderId,name)` with a new bounded repair identity;
 reusing a name dedupes it. Initial/expiry paid/failed shortcuts are not late-payment recovery.

@@ -1,99 +1,130 @@
-import type { DBOSClient } from '@dbos-inc/dbos-sdk';
-import {
-  KNOWN_ORDER_REPAIR_WORKFLOW,
-  STRIPE_EVENT_WORKFLOW,
-  knownOrderRepairWorkflowId,
-  stripeEventWorkflowId,
-} from '../../../src/commerce/work-contract.ts';
-import type { StripeEventRef } from '../../../src/commerce/model.ts';
-import type { createCommerceWork } from '../../../src/commerce/enqueue.ts';
+import { expect } from 'bun:test';
+import { systemClock } from '../../../src/clock.ts';
+import { runCheckoutTurn } from '../../../src/commerce/checkout-work.ts';
+import claim from '../../../src/commerce/checkout-work-claim.sql';
+import { readCommerceWorkerConfig } from '../../../src/commerce/config.ts';
+import { checkoutWorkKey, createCommerceWork } from '../../../src/commerce/enqueue.ts';
+import { createStripePort } from '../../../src/commerce/stripe.ts';
+import { createCheckoutRunner } from '../../../src/commerce/work.ts';
+import { knownOrderRepairWorkflowId, stripeEventWorkflowId } from '../../../src/commerce/work-contract.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
+import { createWorkerAuthorization } from '../../../src/work/authorization.ts';
+import { WORK_QUEUES } from '../../../src/work/queues.ts';
+import type { NativeAnchorFixture } from './checkout-anchor.ts';
+import { checkoutJob } from './checkout-jobs.ts';
 
-type CommerceWork = ReturnType<typeof createCommerceWork>;
-type WorkflowSeed = {
-  workflowId: string;
-  workflowName: string;
-  enqueue(): Promise<void>;
-};
+/** Drive the production claim and transition inside capture, without idle polls
+ * or concurrent services. Only fixture observations use the unmeasured pool. */
+export function paymentGrowthJobs(fixture: NativeAnchorFixture, port: number) {
+  const { pool, admin } = fixture.db;
+  const env = {
+    ...fixture.f.workerEnv,
+    STRIPE_SECRET_KEY: 'sk_test_payment_growth',
+    STRIPE_MANAGED_PAYMENTS: 'false',
+    STRIPE_API_HOST: `http://127.0.0.1:${port}`,
+    STRIPE_ACCOUNT_NAMESPACE: 'payment-growth',
+    STRIPE_LIVEMODE: 'false',
+    CHECKOUT_SUCCESS_URL: 'https://web.test/success',
+    CHECKOUT_CANCEL_URL: 'https://web.test/cancel',
+  };
+  const config = readCommerceWorkerConfig(env)!;
+  const context = { pool, env, clock: systemClock };
+  const stripe = createStripePort({ ...config.stripe, clock: systemClock });
+  const run = createCheckoutRunner(
+    {
+      stripe,
+      checkout: { successUrl: config.successUrl, cancelUrl: config.cancelUrl },
+    },
+    { ...context, getAuthorization: () => createWorkerAuthorization(context) },
+  );
+  const enqueue = createCommerceWork(pool);
 
-const batchSize = 64;
-
-async function enqueueAndVerify(client: DBOSClient, seeds: readonly WorkflowSeed[]) {
-  const ids = seeds.map(({ workflowId }) => workflowId);
-  if (new Set(ids).size !== ids.length) throw new Error('Payment growth workflow IDs must be independent');
-
-  for (let offset = 0; offset < seeds.length; offset += batchSize) {
-    const batch = seeds.slice(offset, offset + batchSize);
-    await Promise.all(
-      batch.map(async ({ workflowId, enqueue }) => {
-        await enqueue();
-        await client.retrieveWorkflow(workflowId).getResult();
-      }),
-    );
-
-    const statuses = await client.listWorkflows({
-      workflowIDs: batch.map(({ workflowId }) => workflowId),
-      loadInput: false,
-      loadOutput: false,
-      limit: batch.length,
-    });
-    const byId = new Map(statuses.map((status) => [status.workflowID, status]));
-    if (statuses.length !== batch.length || byId.size !== batch.length)
-      throw new Error(`DBOS recorded ${statuses.length} of ${batch.length} seeded payment growth workflows`);
-
-    for (const seed of batch) {
-      const status = byId.get(seed.workflowId);
-      if (
-        status?.status !== 'SUCCESS' ||
-        status.workflowName !== seed.workflowName ||
-        typeof status.completedAt !== 'number'
-      )
-        throw new Error(`DBOS workflow ${seed.workflowId} did not complete as ${seed.workflowName}`);
+  async function finish(kind: 'repair' | 'event', ids: readonly string[]) {
+    const pending = new Map(ids.map((id) => [checkoutWorkKey(id), id] as const));
+    expect(pending.size).toBe(ids.length);
+    // A trigger resolves its anchor once and takes at most one more turn in its Session.
+    let turns = 2 * ids.length;
+    while (pending.size) {
+      const jobs = await claim.run(pool, { capacity: WORK_QUEUES.effects.workerConcurrency });
+      turns -= jobs.length;
+      if (!jobs.length || turns < 0) throw new Error('Checkout growth batch did not progress');
+      await Promise.all(
+        jobs.map(async (job) => {
+          const id = pending.get(job.key);
+          if (!id || job.kind !== kind) throw new Error('Unexpected job during checkout growth');
+          await runCheckoutTurn(pool, job, run);
+          const row = await checkoutJob(admin, id);
+          if (row?.status === 'waiting' || row?.status === 'due') return;
+          expect(row).toMatchObject({
+            kind,
+            status: 'done',
+            intent: null,
+            orderId: null,
+            lane: null,
+            nextRun: null,
+            payload: null,
+            failure: null,
+          });
+          pending.delete(job.key);
+        }),
+      );
     }
   }
-}
 
-export function createPaymentGrowthWorkflowSeeder(client: DBOSClient, work: CommerceWork) {
   return {
+    enqueue,
+    stripe,
+    finish,
     async providerEvents(sessionId: string, from: number, to: number) {
       const created = Math.floor(Date.now() / 1000);
-      const seeds = Array.from({ length: to - from }, (): WorkflowSeed => {
-        const eventId = `evt_growth${Bun.randomUUIDv7().replaceAll('-', '')}`;
-        const ref: StripeEventRef = {
-          eventId,
-          type: 'checkout.session.completed',
-          created,
-          livemode: false,
-          sessionId,
-          paymentIntentId: null,
-        };
-        return {
-          workflowId: stripeEventWorkflowId(eventId),
-          workflowName: STRIPE_EVENT_WORKFLOW,
-          enqueue: () => work.enqueueStripeEvent(ref),
-        };
-      });
-      await enqueueAndVerify(client, seeds);
+      for (let start = from; start < to; start += 64) {
+        const events = Array.from(
+          { length: Math.min(64, to - start) },
+          () => `evt_growth${Bun.randomUUIDv7().replaceAll('-', '')}`,
+        );
+        await Promise.all(
+          events.map((eventId) =>
+            enqueue.enqueueStripeEvent({
+              eventId,
+              type: 'checkout.session.completed',
+              created,
+              livemode: false,
+              sessionId,
+              paymentIntentId: null,
+            }),
+          ),
+        );
+        await finish('event', events.map(stripeEventWorkflowId));
+      }
     },
-
     async unrelatedHistory(orderIdSeed: string, from: number, to: number) {
       const route = routeOf(orderIdSeed);
       if (route === null) throw new Error('Payment growth repair seed must have a route');
-      const seeds = Array.from({ length: to - from }, (): WorkflowSeed => {
-        const orderId = newId(route);
-        const name = `growth${Bun.randomUUIDv7().replaceAll('-', '')}`;
-        const workflowId = knownOrderRepairWorkflowId(orderId, name);
-        return {
-          workflowId,
-          workflowName: KNOWN_ORDER_REPAIR_WORKFLOW,
-          async enqueue() {
-            const enqueuedId = await work.enqueueKnownOrderRepair(orderId, name);
-            if (enqueuedId !== workflowId)
-              throw new Error('Commerce repair enqueue returned an unexpected workflow ID');
-          },
-        };
-      });
-      await enqueueAndVerify(client, seeds);
+      for (let start = from; start < to; start += 64) {
+        const ids = await Promise.all(
+          Array.from({ length: Math.min(64, to - start) }, async () => {
+            const orderId = newId(route);
+            const name = `growth${Bun.randomUUIDv7().replaceAll('-', '')}`;
+            const id = await enqueue.enqueueKnownOrderRepair(orderId, name);
+            expect(id).toBe(knownOrderRepairWorkflowId(orderId, name));
+            return id;
+          }),
+        );
+        await finish('repair', ids);
+      }
+    },
+    async assertNoSdkHistory() {
+      const copies = await admin.query(
+        `SELECT 1 FROM dbos.workflow_status
+         UNION ALL SELECT 1 FROM dbos.workflow_input
+         UNION ALL SELECT 1 FROM dbos.workflow_output
+         UNION ALL SELECT 1 FROM dbos.operation_outputs
+         UNION ALL SELECT 1 FROM dbos.workflow_events
+         UNION ALL SELECT 1 FROM dbos.workflow_events_history
+         UNION ALL SELECT 1 FROM dbos.notifications
+         UNION ALL SELECT 1 FROM dbos.streams LIMIT 1`,
+      );
+      expect(copies.rows).toEqual([]);
     },
   };
 }

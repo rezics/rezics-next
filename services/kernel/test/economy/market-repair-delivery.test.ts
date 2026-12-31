@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool, type PoolClient } from 'pg';
+import { createEconomyOwnerPages } from '../../src/composition/economy-owner-work.ts';
 import { createEconomyLedger } from '../../src/economy/ledger.ts';
 import { marketTradeStatus } from '../../src/economy/market/trade.ts';
 import {
@@ -232,58 +233,19 @@ test('lost repair completion reclaims only the named request and preserves origi
   expect(receipts.rows).toEqual([{ count: 3 }]);
 });
 
-test('the existing market schedule processes one private pass and leaves further progress to its sweep', async () => {
-  // The private clone can inherit versions from earlier worker fixtures. Scheduled work targets the latest version.
-  await pool.query('TRUNCATE dbos.application_versions');
+test('the native worker processes a private repair and resumes settlement from the book after restart', async () => {
   const f = await marketFixture();
   expect(await f.accept()).toEqual({ kind: 'queued' });
   const program = `
-    import { Pool } from 'pg';
     import { startWorker, readWorkerConfig } from './src/worker.ts';
-    import { createWorkClient } from './src/work/client.ts';
-    import { ECONOMY_MARKET_OWNER_WORK as market } from './src/composition/economy-owner-work.ts';
     const env = process.env;
-    const binding = {
-      bookId: env.KERNEL_ECONOMY_BOOK_ID,
-      node: env.KERNEL_ECONOMY_NODE,
-      itemHomeId: env.KERNEL_ECONOMY_MARKET_ITEM_HOME_ID,
-    };
-    let installed;
     const worker = await startWorker(
       { ...readWorkerConfig(env), handleSignals: false, effectsRelay: false },
-      modules => modules.filter(module => module.name === 'economy').map(module => ({
-        ...module,
-        async register(context) {
-          await module.register(context);
-          installed = await context.client.getSchedule(market.name);
-          if (installed) await context.client.pauseSchedule(market.name);
-        },
-      })),
+      modules => modules.filter(module => module.name === 'economy'),
       env,
     );
-    const client = await createWorkClient(env.DATABASE_URL);
-    const pool = new Pool({ connectionString: env.DATABASE_URL });
-    try {
-      const prior = await client.enqueue(
-        { workflowName: market.workflow, queueName: 'maintenance' },
-        new Date(), { ...binding, node: 'retired-node' },
-      );
-      const stale = await prior.getResult();
-      const request = async () => (await pool.query(
-        'SELECT attempts, outcome FROM economy.market_repair_request WHERE transaction_id = $1',
-        [env.TEST_TRANSACTION_ID],
-      )).rows[0];
-      const untouched = await request();
-      const run = async () => (await client.triggerSchedule(market.name)).getResult();
-      const first = await run();
-      const accepted = await request();
-      const second = await run();
-      console.log('REPAIR_WORK_RESULT=' + JSON.stringify({ installed, stale, untouched, first, accepted, second }));
-    } finally {
-      await pool.end();
-      await client.close();
-      await worker.stop();
-    }
+    // Shutdown drains each page already claimed during launch.
+    await worker.stop();
   `;
   const child = Bun.spawn([process.execPath, '-e', program], {
     cwd: import.meta.dir + '/../..',
@@ -293,7 +255,6 @@ test('the existing market schedule processes one private pass and leaves further
       KERNEL_ECONOMY_BOOK_ID: f.binding.bookId,
       KERNEL_ECONOMY_NODE: f.binding.node,
       KERNEL_ECONOMY_MARKET_ITEM_HOME_ID: f.binding.itemHomeId,
-      TEST_TRANSACTION_ID: f.request.transactionId,
     }),
     stdout: 'pipe',
     stderr: 'pipe',
@@ -305,29 +266,28 @@ test('the existing market schedule processes one private pass and leaves further
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    const prefix = 'REPAIR_WORK_RESULT=';
-    const report = stdout.split('\n').find((line) => line.startsWith(prefix));
-    if (code !== 0 || !report) throw new Error(`Worker exited ${code}\n${stdout}\n${stderr}`);
-    expect(JSON.parse(report.slice(prefix.length))).toMatchObject({
-      installed: { schedule: '*/10 * * * * *', queueName: 'maintenance', context: f.binding },
-      stale: { kind: 'disabled' },
-      untouched: { attempts: 0, outcome: null },
-      first: {
-        decisions: [{ tradeId: f.request.tradeId, kind: 'commit' }],
-        acknowledged: ['market:escrow_funds:purchase'],
-        retry: [],
-      },
-      accepted: { attempts: 1, outcome: 'completed' },
-      second: {
-        decisions: [],
-        acknowledged: ['market:deliver_item:purchase', 'market:release_proceeds:purchase'],
-        retry: [],
-      },
-    });
+    if (code !== 0) throw new Error(`Worker exited ${code}\n${stdout}\n${stderr}`);
   } finally {
     clearTimeout(timeout);
   }
   expect(await f.row()).toMatchObject({ attempts: 1, finished: true, outcome: 'completed' });
+  expect((await f.market.market.readTrade(f.request.tradeId))?.decision).toMatchObject({ kind: 'commit' });
+  const pages = await pool.query(
+    'SELECT lane FROM economy.owner_page WHERE book_id = $1 AND lease_id IS NULL ORDER BY lane',
+    [f.binding.bookId],
+  );
+  expect(pages.rows.map(({ lane }) => lane)).toEqual(['expiry', 'fills', 'market', 'matches']);
+  expect((await pool.query("SELECT 1 FROM dbos.workflow_status WHERE name LIKE 'economy.%' LIMIT 1")).rowCount).toBe(0);
+  await pool.query(
+    "UPDATE economy.owner_page SET next_run = statement_timestamp() WHERE book_id = $1 AND lane = 'market'",
+    [f.binding.bookId],
+  );
+  const restarted = createEconomyOwnerPages(pool, {
+    KERNEL_ECONOMY_BOOK_ID: f.binding.bookId,
+    KERNEL_ECONOMY_NODE: f.binding.node,
+    KERNEL_ECONOMY_MARKET_ITEM_HOME_ID: f.binding.itemHomeId,
+  });
+  await restarted!.market!();
   expect(marketTradeStatus((await f.market.market.readTrade(f.request.tradeId))!)).toBe('completed');
   expect(await f.balance(f.buyerId)).toBe('50');
   expect(await f.balance(f.sellerId)).toBe('38');

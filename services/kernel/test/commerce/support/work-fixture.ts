@@ -1,10 +1,11 @@
+import { finishCheckout } from './checkout-jobs.ts';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { Pool } from 'pg';
 import { createAccess } from '../../../src/access/index.ts';
 import { checkout as httpCheckout } from '../../../src/commerce/checkout.ts';
 import { StripeRejectedError, StripeUnavailableError, type StripePort } from '../../../src/commerce/model.ts';
 import { createCommerceCommands } from '../../../src/commerce/commands.ts';
-import { createCommerceWork as createEnqueue } from '../../../src/commerce/enqueue.ts';
+import { createCommerceWork as createEnqueue, enqueueCheckout } from '../../../src/commerce/enqueue.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
 import { verifyStripeEvent, classifyStripeEvent } from '../../../src/commerce/webhook.ts';
 import type { Order } from '../../../src/commerce/model.ts';
@@ -12,6 +13,8 @@ import { createPool } from '../../../src/database/pool.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { configureTestReceiptKeys } from '../../support/receipt-keys.ts';
+import { workerTestEnv } from '../../support/worker-env.ts';
 import { startWorkStripe } from './work-stripe.ts';
 
 export async function until<T>(read: () => Promise<T>, accept: (value: T) => boolean): Promise<T> {
@@ -29,6 +32,7 @@ export async function workFixture(options: { readonly pool?: Pool } = {}) {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
   const ownsPool = options.pool === undefined;
   const pool = options.pool ?? createPool(databaseUrl);
+  configureTestReceiptKeys(pool);
   const client = await createWorkClient(databaseUrl);
   const transport = startWorkStripe();
   const providerStripe = createStripePort({
@@ -131,6 +135,7 @@ export async function workFixture(options: { readonly pool?: Pool } = {}) {
     child = Bun.spawn([process.execPath, `${import.meta.dir}/work-runtime.ts`], {
       env: {
         ...process.env,
+        ...workerTestEnv(),
         WORK_STRIPE_PORT: String(transport.port),
         WORK_CLOCK_OFFSET: String(offset),
         WORK_SUCCESS_URL: checkout.successUrl ?? 'https://example.test/success',
@@ -230,16 +235,10 @@ export async function workFixture(options: { readonly pool?: Pool } = {}) {
         Date.now(),
       );
       const ref = classifyStripeEvent(verified)!;
-      await createEnqueue(client).enqueueStripeEvent(ref);
+      await createEnqueue(pool).enqueueStripeEvent(ref);
       return { id: `stripe:${ref.eventId}`, ref };
     },
-    async finish(id: string) {
-      await until(
-        () => client.getWorkflow(id),
-        (row) => row?.status === 'SUCCESS' || row?.status === 'ERROR',
-      );
-      return client.retrieveWorkflow(id).getResult();
-    },
+    finish: (id: string) => finishCheckout(pool, id),
     async state(orderId: string) {
       return (
         await pool.query(
@@ -265,31 +264,9 @@ export async function workFixture(options: { readonly pool?: Pool } = {}) {
       ).rows;
     },
     async schedule(orderId: string) {
-      const event = (await this.events(orderId, 'order.created'))[0]!;
-      const workflowID = `fx:${event.epoch}:${event.partition_no}:${event.position}:${event.event_seq}:commerce_reconcile_order`;
-      await client.enqueue(
-        {
-          workflowName: 'effect',
-          queueName: 'effects',
-          queuePartitionKey: String(event.partition_no),
-          workflowID,
-          workflowIDReusePolicy: 'return-existing',
-        },
-        'commerce_reconcile_order',
-        {
-          specversion: '1.0',
-          id: event.id,
-          source: `urn:rezics:log:${event.partition_no}.${event.epoch}`,
-          type: event.type,
-          subject: orderId,
-          time: event.recorded_at.toISOString(),
-          sequence: String(event.position).padStart(19, '0'),
-          datacontenttype: 'application/json',
-          data: event.data,
-        },
-      );
-      await this.finish(workflowID);
-      return `order:${orderId}:reconcile`;
+      const id = `order:${orderId}:reconcile`;
+      await enqueueCheckout(pool, id, { kind: 'reconcile', orderId });
+      return id;
     },
     async close() {
       await stop();

@@ -1,15 +1,8 @@
-import { createHash } from 'node:crypto';
-import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
-import {
-  EXPIRY_SYNC_WORKFLOW,
-  ORDER_RECONCILE_WORKFLOW,
-  WORKFLOWS_QUEUE,
-} from '../../../src/commerce/work-contract.ts';
+import { createCommerceWork } from '../../../src/commerce/enqueue.ts';
 import { derivedId, routeOf } from '../../../src/route/route.ts';
-import { WORK_APPLICATION } from '../../../src/work/client.ts';
 
-/** Native population only: no provider calls or runnable work, and no measured checkpoint moves. */
+/** Seed native order history outside capture. Only the worker can complete a checkout job. */
 export async function seedUnrelatedOrders(
   pool: Pool,
   offerId: string,
@@ -18,7 +11,7 @@ export async function seedUnrelatedOrders(
   total: number,
   instant: string,
 ) {
-  // Two completed workflows per order keep every INSERT at or below 1000 rows.
+  const work = createCommerceWork(pool);
   for (let start = from; start < total; start += 500) {
     const rows = Array.from({ length: Math.min(500, total - start) }, (_, offset) => {
       const index = start + offset;
@@ -31,21 +24,15 @@ export async function seedUnrelatedOrders(
         session: `cs_test_fixture${id.replaceAll('-', '')}`,
         transaction: derivedId(id, 'settlement', account.route),
         event: derivedId(id, 'event', account.route),
-        digest: createHash('sha256')
-          .update(canonicalize({ orderId: id })!)
-          .digest('hex'),
       };
     });
     // Same-buyer-partition orders exercise account filtering. Completed history grows only in
     // dedicated seed partitions: touching the buyer's checkpoint could skip measured events.
-    // Failed unpaid orders have neither entitlements nor balance transactions. Native internal
-    // apply receipts need no Access write_basis; requests only append new basis keys. Executor
-    // operation_outputs are outside HTTP capture (enqueue uses status/input/output); final settle
-    // still runs real measured steps. No provider observations or step results are invented here.
+    // Failed unpaid orders have neither entitlements nor balance transactions.
     const result = await pool.query<{ count: number }>(
       `WITH input AS (
          SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(
-           id uuid, route int, buyer uuid, session text, transaction uuid, event uuid, digest text)
+           id uuid, route int, buyer uuid, session text, transaction uuid, event uuid)
        ), inserted AS (
          INSERT INTO commerce.purchase_order
            (route, order_id, buyer_account_id, offer_id, offer_revision, target_subject_id,
@@ -59,17 +46,7 @@ export async function seedUnrelatedOrders(
          FROM input i CROSS JOIN commerce.offer o WHERE o.route = $3 AND o.offer_id = $2
          RETURNING *
        ), projected AS (
-         SELECT o.*, i.event, i.digest, jsonb_build_object(
-           'id', order_id, 'buyerAccountId', buyer_account_id, 'offerId', offer_id,
-           'offerRevision', offer_revision, 'targetSubjectId', target_subject_id,
-           'creatorAccountId', creator_account_id, 'title', title, 'currency', currency,
-           'unitAmountMinor', unit_amount_minor::int, 'amountTaxMinor', amount_tax_minor::int,
-           'taxCode', tax_code, 'royaltyBasisPoints', royalty_basis_points, 'settlement', settlement,
-           'checkoutSessionId', checkout_session_id, 'checkoutUrl', checkout_url,
-           'checkoutExpiresAt', to_char(checkout_expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-           'observedAt', to_char(observed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-           'createdAt', to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-           'revision', revision) AS snapshot
+         SELECT o.*, i.event
          FROM inserted o JOIN input i ON i.id = o.order_id
        ), counts AS (
          SELECT route >> 4 AS partition_no, count(*) AS total FROM projected
@@ -89,27 +66,11 @@ export async function seedUnrelatedOrders(
        ), receipts AS (
          INSERT INTO core.receipt (partition_no, principal_kind, principal_id, command_kind,
            idempotency_key, request_digest, epoch, position, transaction_id, response, created_at)
-         SELECT partition_no, 'account', buyer_account_id, 'commerce.checkout.apply',
-           'wf:order:' || order_id || ':expiry:apply', decode(digest, 'hex'), epoch, position, transaction_id,
-           jsonb_build_object('changed', true, 'order', snapshot, 'entitlement', NULL,
-             'entitlementAction', jsonb_build_object('kind', 'none'), 'newTransactions', '[]'::jsonb), observed_at
+         -- Grow the shared index without asserting a checkout command or completion.
+         SELECT partition_no, 'account', buyer_account_id, 'commerce.paymentPathGrowth',
+           'seed:' || order_id, decode(repeat('00', 32), 'hex'), epoch, position, transaction_id,
+           '{}'::jsonb, observed_at
          FROM history
-       ), workflows AS (
-         INSERT INTO dbos.workflow_status (workflow_uuid, status, name, queue_name, application_name,
-           serialization, created_at, updated_at, completed_at)
-         SELECT 'order:' || order_id || ':' || w.suffix, 'SUCCESS', w.name, '${WORKFLOWS_QUEUE}', '${WORK_APPLICATION}',
-           'portable_json', (extract(epoch FROM created_at) * 1000)::bigint,
-           (extract(epoch FROM observed_at) * 1000)::bigint, (extract(epoch FROM observed_at) * 1000)::bigint
-         FROM inserted CROSS JOIN (VALUES ('${ORDER_RECONCILE_WORKFLOW}', 'reconcile'), ('${EXPIRY_SYNC_WORKFLOW}', 'expiry')) w(name, suffix)
-         RETURNING workflow_uuid, completed_at
-       ), inputs AS (
-         INSERT INTO dbos.workflow_input (workflow_uuid, inputs, retention_timestamp)
-         SELECT workflow_uuid, jsonb_build_object('positionalArgs', jsonb_build_array(o.order_id), 'namedArgs', '{}'::jsonb)::text,
-           completed_at FROM workflows w JOIN inserted o ON w.workflow_uuid IN (
-             'order:' || o.order_id || ':reconcile', 'order:' || o.order_id || ':expiry')
-       ), outputs AS (
-         INSERT INTO dbos.workflow_output (workflow_uuid, output, retention_timestamp)
-         SELECT workflow_uuid, 'null', completed_at FROM workflows
        ), checkpoints AS (
          INSERT INTO core.consumer_checkpoint (partition_no, consumer, epoch, position)
          SELECT partition_no, consumer, epoch, position FROM heads CROSS JOIN (VALUES ('effects'), ('semantic_links')) c(consumer)
@@ -126,5 +87,14 @@ export async function seedUnrelatedOrders(
       ],
     );
     if (result.rows[0]?.count !== rows.length) throw new Error('Unrelated orders require the real fixture offer');
+    // Grow the actual webhook handoff relation as well. A repair for an absent
+    // order takes the production no-anchor path on final drain, without Stripe I/O.
+    for (let offset = 0; offset < rows.length; offset += 64) {
+      await Promise.all(
+        rows
+          .slice(offset, offset + 64)
+          .map(({ id, route }) => work.enqueueKnownOrderRepair(derivedId(id, 'missing-order', route), 'unrelated')),
+      );
+    }
   }
 }

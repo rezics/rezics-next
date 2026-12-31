@@ -1,3 +1,4 @@
+import { finishCheckout } from './checkout-jobs.ts';
 import { createAuthService } from '@rezics/auth';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
@@ -17,7 +18,6 @@ import { createKernel } from '../../../src/http/kernel.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { newId, routeOf, partitionOf } from '../../../src/route/route.ts';
-import { createWorkClient } from '../../../src/work/client.ts';
 import { createAuthDatabase } from '../../support/auth-database.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
 import { trustedAccessPorts } from '../../support/trusted-access.ts';
@@ -32,7 +32,7 @@ export type Control =
   | { kind: 'arm'; workflow: string; point: Boundary; token: string }
   | { kind: 'release'; token: string };
 export type Notice = {
-  kind: 'ready' | 'armed' | 'boundary' | 'released' | 'read' | 'serialization' | 'cancel-signal' | 'checkpoint';
+  kind: 'ready' | 'armed' | 'boundary' | 'released' | 'read' | 'serialization' | 'checkpoint';
   pid?: number;
   token?: string;
   workflow?: string;
@@ -50,7 +50,6 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
   const pool = new Pool({ connectionString: databaseUrl, max: 6 });
   pool.on('error', () => {});
-  const client = await createWorkClient(databaseUrl);
   const fake = provider ?? startFakeStripe();
   // Legal provider states lacking a balance transaction. Only provider HTTP bytes change.
   const refundBytes = new Map<string, 'pending' | 'canceled'>();
@@ -150,7 +149,7 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
     fetch: async (location: string | URL | Request, init?: RequestInit) => auth.handler(new Request(location, init)),
   };
   let access!: ReturnType<typeof createAccess>;
-  const enqueue = createCommerceWork(client);
+  const enqueue = createCommerceWork(pool);
   const app = createKernel({
     pool,
     receiptKeys: testReceiptKeys(),
@@ -356,16 +355,9 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
       released: () => notice((value) => value.kind === 'released' && value.token === token, after),
     };
   }
-  async function finish(id: string) {
-    await until(
-      () => client.getWorkflow(id),
-      (row) => row?.status === 'SUCCESS' || row?.status === 'ERROR',
-    );
-    return client.retrieveWorkflow(id).getResult();
-  }
+  const finish = (id: string) => finishCheckout(pool, id);
   return {
     pool,
-    client,
     fake,
     enqueue,
     handle: app.handle.bind(app),
@@ -496,7 +488,6 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
       if (!provider) fake.stop();
       await authServer.stop(true);
       await authPool.end();
-      await client.close();
       const url = new URL(databaseUrl);
       url.pathname = '/postgres';
       const owner = new Pool({ connectionString: url.toString(), max: 1 });

@@ -84,9 +84,26 @@ before a creator write. The local DAO
 fences the native creator account, rejects immutable-term conflicts and only advances a lower source revision;
 duplicate/late events cannot roll it back. It creates no command receipt, financial event or second order authority.
 
-Initial/recovery work uses existing maintenance workflows/schedules and an epoch-bound native partition/key
-frontier. Each bootstrap step admits at most 100 raw order keys; a separate delivery step processes one exact pending locator. No GET scans
-buyer history, counts rows, uses offset, or drives bootstrap. Exhausting that frontier proves only local key coverage.
+The [native worker](../creator-sales-work.ts) maintains one scheduling row per partition in
+`commerce.creator_sales_sweep`. At each ten-minute UTC boundary, a worker takes one due row by indexed
+`(next_run, partition_no)` order with `FOR UPDATE SKIP LOCKED`. It commits the claim before reading any order.
+A lost lease becomes eligible again after ten minutes. Only the current lease can change the next poll.
+Workers put continuations behind other due homes. Retryable failures follow the command retry policy.
+Idle homes, nonretryable failures and exhausted retries return to the next UTC boundary. Missed ticks coalesce.
+
+Each claim advances the epoch-bound buyer frontier over at most 100 raw order keys, including excluded
+buyouts. It then retries one due admission ticket or selects one due order from at most sixteen indexed
+route heads. This bounds work even when the first 100 orders are excluded or a route has many future retries.
+Each attempted page adds one claim and one conditional reschedule to the [native copy work](cost.md#native-order-admission-copy-and-recovery).
+A lost reschedule leaves the lease to expire. Repeated work must still pass all native generation and
+receiver checks. The frontier proves only local key coverage. GET never drives bootstrap or scans buyer history.
+
+Active registration retires the former ten-minute SDK schedule only if its name, workflow, queue and cron match.
+A drain leaves schedules unchanged and starts no sweep. No creator sweep, continuation, page result or error
+is recorded in the SDK. Existing SDK copies retain their original evidence requirements.
+[Recovery cases](../../../test/commerce/creator-sales-admission.test.ts) cover competing claims, stale completion,
+source fencing, continued delivery and buyer deletion.
+
 Missing transaction or current-revision event provenance defers that exact work generation with a named gap and
 retry time, so other due locators can progress. A newer admitted generation cannot be delayed by that older proof
 failure. A fenced foreign live-copy home defers the same source work generation with

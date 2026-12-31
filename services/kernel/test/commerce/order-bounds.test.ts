@@ -1,3 +1,4 @@
+import { checkoutJob, releaseCheckout } from './support/checkout-jobs.ts';
 import { applyFixtureCheckout, claimCheckout, refreshCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
@@ -8,7 +9,9 @@ import { readOrder, readOrderTransactions } from '../../src/commerce/store.ts';
 import { createCommerceWork } from '../../src/commerce/work.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { composeWork } from '../../src/composition/work.ts';
-import { workFixture } from './support/work-fixture.ts';
+import { COMMAND_STEP_RETRIES } from '../../src/work/retries.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
+import { until, workFixture } from './support/work-fixture.ts';
 
 let fixture: Awaited<ReturnType<typeof workFixture>>;
 let proxy: ReturnType<typeof Bun.serve>;
@@ -63,7 +66,13 @@ beforeAll(async () => {
         checkout: { successUrl: 'https://test/success', cancelUrl: 'https://test/cancel' },
       }),
     ],
-    { pool: fixture.pool, client: fixture.client, databaseUrl: process.env.DATABASE_URL!, executorId: 'order-bounds' },
+    {
+      pool: fixture.pool,
+      client: fixture.client,
+      databaseUrl: process.env.DATABASE_URL!,
+      executorId: 'order-bounds',
+      env: workerTestEnv(),
+    },
   );
   await worker.launch();
 }, 30_000);
@@ -118,15 +127,24 @@ test('one over the cap fails visibly and retains only committed refresh admissio
   await expect(stripe.readCheckout(session.id)).rejects.toBeInstanceOf(model.StripeUnavailableError);
   expect(await contents(order.id)).toEqual(before);
   const event = await fixture.deliver('checkout.session.completed', session.id);
-  await expect(fixture.finish(event.id)).rejects.toThrow();
-  expect(await fixture.client.getWorkflow(event.id)).toMatchObject({ status: 'ERROR' });
+  // Advance the deadline only after the real worker has persisted the failed attempt.
+  for (let attempt = 1; attempt < COMMAND_STEP_RETRIES.maxAttempts; attempt++) {
+    const retry = await until(
+      () => checkoutJob(fixture.pool, event.id),
+      (job) => job?.status === 'scheduled' || job?.status === 'failed',
+    );
+    expect(retry).toMatchObject({ status: 'scheduled', attempt });
+    await releaseCheckout(fixture.pool, event.id);
+  }
+  await expect(fixture.finish(event.id)).rejects.toThrow('unavailable');
+  expect(await checkoutJob(fixture.pool, event.id)).toMatchObject({ status: 'failed', orderId: null, payload: null });
   const current = await contents(order.id);
   expect(current[0]).toMatchObject([{ settlement: 'pending', observed_at: null }]);
   expect(current.slice(1, 3)).toEqual(before.slice(1, 3));
   const financial = (receipts: unknown) =>
     (receipts as { command_kind: string }[]).filter((row) => row.command_kind !== 'commerce.checkout.refresh');
   expect(financial(current[4])).toEqual(financial(before[4]));
-});
+}, 30_000);
 
 test('the trusted snapshot command also rejects an over-cap snapshot before any SQL', async () => {
   transactionCount = 256;

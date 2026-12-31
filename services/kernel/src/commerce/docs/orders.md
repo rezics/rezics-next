@@ -137,11 +137,12 @@ The digest includes the exact order target; changing it with a reused key confli
 A fresh command requires a recorded Session and configured repair service. It commits one closed
 `com.rezics.commerce.order.repair_requested.v1` event (`{orderId,name}`) and its queued response together through
 the existing command outbox fence. `name` is the native transaction UUID, independent of order revision and bounded
-to the existing repair-name contract. The default `commerce_repair_order` effect relays through
-`enqueueKnownOrderRepair` to `commerce.repairOrder`, identity `order:<orderId>:repair:<name>`. Native receipt replay
+to the existing repair-name contract. The default `commerce_repair_order` consumer and internal
+`enqueueKnownOrderRepair` share the [native trigger](../enqueue.ts) `order:<orderId>:repair:<name>`.
+The relay admits it in the consumer transaction. Native receipt replay
 returns the original `202 {orderId,reconciliation:'queued'}` without another effect, even after a worker changes
-the order. Eligibility is checked only after authorized receipt handling. No database connection spans DBOS,
-provider I/O or a foreign checkout.
+the order. Eligibility is checked only after authorized receipt handling. Release the database
+connection before provider I/O or a foreign checkout.
 
 Pending and historically paid records can both request this distinct repair trigger. The existing known-order
 resolver, refresh admission, current revision/binding, provider evidence and terminal fences remain authoritative.

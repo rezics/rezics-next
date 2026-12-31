@@ -1,4 +1,5 @@
 import { applyFixtureCheckout, claimCheckout } from './support/checkout-refresh.ts';
+import { finishCheckout } from './support/checkout-jobs.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { PoolClient, QueryConfig } from 'pg';
@@ -13,18 +14,22 @@ import { statementPeriod, statementTotals, royaltyLines } from '../../src/commer
 import { readOrder } from '../../src/commerce/store.ts';
 import { MovementIntegrityError } from '../../src/commerce/settlement.ts';
 import { createCommerceWork } from '../../src/commerce/work.ts';
-import { createPool } from '../../src/database/pool.ts';
-import { EVENT_TYPES } from '../../src/events/log.ts';
+import { beginTransaction, createPool, rollbackTransaction, withConnection } from '../../src/database/pool.ts';
+import { BATCH_ENVELOPES, EVENT_TYPES, readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { ActionMetadata } from '../../src/request/access.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/composition/work.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+// Keep background Checkout claims and observation probes outside the foreground SQL capture.
+const workerPool = createPool(databaseUrl);
 const connections = new Set<PoolClient>();
 pool.on('connect', (connection) => connections.add(connection));
 const creator = newId(0x2200);
@@ -118,6 +123,7 @@ beforeAll(async () => {
   app = createKernel({
     pool,
     routeKey: new Uint8Array(32),
+    receiptKeys: testReceiptKeys(),
     access,
     writeRate: {
       async spend() {
@@ -139,7 +145,7 @@ beforeAll(async () => {
         royaltyClock: () => now,
       }),
     ],
-    { pool, client, databaseUrl, executorId: 'payout-test' },
+    { pool: workerPool, client, databaseUrl, executorId: 'payout-test', env: workerTestEnv() },
   );
   await worker.launch();
   await bootstrapGovernance(pool, operator);
@@ -157,7 +163,12 @@ beforeAll(async () => {
 beforeEach(async () => {
   now = new Date('2026-01-20T12:00:00Z');
   await pool.query(
-    'TRUNCATE commerce.royalty_line, commerce.payout_statement, commerce.order_transaction, commerce.entitlement, commerce.purchase_order, commerce.offer, access.resource_grant, access.resource_role_grant, access.resource_initialization, access.resource_denial, core.outbox, core.receipt',
+    `TRUNCATE commerce.royalty_line, commerce.payout_statement, commerce.order_transaction, commerce.entitlement,
+       commerce.prepaid_author_support, commerce.purchase_order_retained, commerce.purchase_order_retention_policy,
+       commerce.work_upgrade_credit, commerce.purchase_order, commerce.offer, access.current_action_grant_due,
+       access.current_action_grant_key, access.current_resource_role_due, access.current_resource_role_key,
+       access.resource_grant, access.resource_role_grant, access.resource_initialization, access.resource_denial,
+       core.outbox, core.receipt`,
   );
   for (const [subject, action] of [
     [creator, 'offer:create'],
@@ -171,7 +182,7 @@ beforeEach(async () => {
 afterAll(async () => {
   await worker?.shutdown();
   await client?.close();
-  await pool.end();
+  await Promise.all([pool.end(), workerPool.end()]);
 }, 30_000);
 
 // Signed amount, actual fee_details and net=amount-fee follow:
@@ -247,35 +258,41 @@ async function settle(o: Order, transactions: StripeTransaction[], tax = 200, re
   );
 }
 async function effect(orderId: string) {
-  const row = (
-    await pool.query(
-      "SELECT * FROM core.outbox WHERE type='com.rezics.commerce.transactions.recorded.v1' AND data->>'orderId'=$1 ORDER BY recorded_at DESC LIMIT 1",
-      [orderId],
-    )
-  ).rows[0]!;
-  const workflowID = `payout-test:${key()}`;
-  await client.enqueue(
-    {
-      workflowName: 'effect',
-      queueName: 'effects',
-      queuePartitionKey: String(row.partition_no),
-      workflowID,
-      workflowIDReusePolicy: 'return-existing',
-    },
-    'commerce_royalty',
-    {
-      specversion: '1.0',
-      id: row.id,
-      source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
-      type: row.type,
-      subject: orderId,
-      time: row.recorded_at.toISOString(),
-      datacontenttype: 'application/json',
-      sequence: String(row.position),
-      data: row.data,
-    },
-  );
-  await client.retrieveWorkflow(workflowID).getResult();
+  const partition = partitionOf(routeOf(orderId)!);
+  const recorded = 'com.rezics.commerce.transactions.recorded.v1';
+  const jobs = await withConnection(workerPool, async (tx) => {
+    await beginTransaction(tx, tx, 'BEGIN ISOLATION LEVEL READ COMMITTED');
+    try {
+      const { rows } = await tx.query<{ id: string; epoch: number; position: string }>(
+        `SELECT id, epoch, position::text AS position FROM core.outbox o
+         WHERE partition_no=$1 AND subject=$2 AND type=$3 AND data->>'orderId'=$2
+         ORDER BY o.position DESC, event_seq DESC LIMIT 1`,
+        [partition, orderId, recorded],
+      );
+      const row = rows[0];
+      if (!row || !worker.effects.admit) throw new Error('Missing committed royalty source or native admission');
+      const envelope = await readCommittedProjectionEnvelope(
+        tx,
+        { partition, epoch: row.epoch, position: BigInt(row.position) },
+        BATCH_ENVELOPES,
+        'projector',
+      );
+      if (!envelope?.events.some((event) => event.id === row.id && event.type === recorded))
+        throw new Error('Missing transaction in its original payment envelope');
+      await worker.effects.admit(tx, [envelope]);
+      await tx.query('COMMIT');
+      // The same settlement can also wake the order and money observations.
+      return envelope.events
+        .filter((event) =>
+          [recorded, 'com.rezics.commerce.order.updated.v1', 'com.rezics.commerce.money.observed.v1'].includes(event.type),
+        )
+        .map((event) => `effect:${event.id}:royalty`);
+    } catch (error) {
+      await rollbackTransaction(tx);
+      throw error;
+    }
+  });
+  await Promise.all(jobs.map((job) => finishCheckout(workerPool, job)));
 }
 async function statements() {
   const response = await request('');
@@ -579,7 +596,7 @@ async function seed(count: number) {
   await pool.query('ANALYZE commerce.payout_statement');
   await pool.query('ANALYZE commerce.royalty_line');
 }
-test('one seed method at three scales: effect and keyset page SQL counts are independent of unrelated statement and line growth', async () => {
+test('royalty recording and keyset page SQL counts stay stable across three unrelated population sizes', async () => {
   const counts: number[][] = [];
   let captured: string[] | undefined;
   const originals = new Map();
@@ -593,17 +610,18 @@ test('one seed method at three scales: effect and keyset page SQL counts are ind
       return Reflect.apply(original, connection, [sql, ...args]);
     }) as typeof original;
   }
-  // Include connections already acquired by the worker without trying to acquire its held clients.
+  // Capture existing and newly opened foreground connections for the same native command at each scale.
   for (const connection of connections) instrument(connection);
   try {
     for (const scale of [0, 2000, 8000]) {
       await pool.query('TRUNCATE commerce.royalty_line, commerce.payout_statement');
       await seed(scale);
       const o = await order();
-      await settle(o, [transaction('charge', 1200, 50)]);
+      const charge = transaction('charge', 1200, 50);
+      await settle(o, [charge]);
       captured = [];
-      await effect(o.id);
-      const effectQueries = captured.filter((sql) => /commerce\./.test(sql));
+      await payouts.recordTransactions(o.id, [charge.id], key());
+      const royaltyQueries = captured.filter((sql) => /commerce\./.test(sql));
       captured = undefined;
       const statement = (await statements())[0]!;
       captured = [];
@@ -614,8 +632,10 @@ test('one seed method at three scales: effect and keyset page SQL counts are ind
       expect((await request(`/${statement.id}/lines?limit=1`)).status).toBe(200);
       const lineQueries = captured.filter((sql) => /commerce\./.test(sql));
       captured = undefined;
-      counts.push([effectQueries.length, listQueries.length, lineQueries.length]);
-      expect(effectQueries.some((sql) => /order_transaction/.test(sql))).toBe(true);
+      counts.push([royaltyQueries.length, listQueries.length, lineQueries.length]);
+      expect(royaltyQueries.some((sql) => /order_transaction/.test(sql))).toBe(true);
+      expect(listQueries.some((sql) => /payout_statement/.test(sql))).toBe(true);
+      expect(lineQueries.some((sql) => /royalty_line/.test(sql))).toBe(true);
     }
   } finally {
     captured = undefined;

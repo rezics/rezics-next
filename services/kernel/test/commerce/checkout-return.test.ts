@@ -1,3 +1,4 @@
+import { finishCheckout, releaseCheckout } from './support/checkout-jobs.ts';
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
@@ -7,7 +8,7 @@ import { createStripePort } from '../../src/commerce/stripe.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createWorkClient } from '../../src/work/client.ts';
+import { enqueueCheckout } from '../../src/commerce/enqueue.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { startFakeStripe } from './support/fake-stripe.ts';
@@ -29,7 +30,6 @@ const configuration = { successUrl: env.CHECKOUT_SUCCESS_URL, cancelUrl: env.CHE
 
 let db: GrowthDatabase;
 let fake: ReturnType<typeof startFakeStripe>;
-let workClient: Awaited<ReturnType<typeof createWorkClient>>;
 let app: ReturnType<typeof createKernel>;
 let stripe: ReturnType<typeof createStripePort>;
 let worker: ReturnType<typeof Bun.spawn> | undefined;
@@ -153,7 +153,6 @@ beforeAll(async () => {
     timeoutMs: 1000,
     clock: () => new Date(),
   });
-  workClient = await createWorkClient(db.url);
   const signing = await generateKeyPair('ES256', { extractable: true });
   const jwk = { ...(await exportJWK(signing.publicKey)), kid: 'checkout-return', alg: 'ES256' };
   app = createKernel({
@@ -242,7 +241,6 @@ beforeEach(async () => {
 afterAll(async () => {
   await stopWorker();
   fake?.stop();
-  await workClient?.close();
   await db?.close();
 });
 
@@ -314,11 +312,9 @@ test('checkout return URLs substitute the order ID for HTTP creates and lost cre
   const orderId = unknown[0]!.order_id as string;
   const reconcileId = `order:${orderId}:reconcile`;
   await startWorker();
-  const reconcile = await workClient.enqueue(
-    { workflowName: 'commerce.reconcileOrder', workflowID: reconcileId, queueName: 'workflows' },
-    orderId,
-  );
-  await reconcile.getResult();
+  await enqueueCheckout(db.pool, reconcileId, { kind: 'reconcile', orderId });
+  await releaseCheckout(db.pool, reconcileId);
+  await finishCheckout(db.pool, reconcileId);
 
   const creates = fake.requests.filter(
     (request) => request.method === 'POST' && request.params.get('client_reference_id') === orderId,

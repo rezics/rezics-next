@@ -4,7 +4,7 @@ import { createPool } from '../../../src/database/pool.ts';
 import { createCommerceWork } from '../../../src/commerce/work.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
 
-// Advance the SDK clock on process recovery, leaving PostgreSQL's authoritative clock untouched.
+// Advance the creation validity clock independently of PostgreSQL's durable schedule.
 const realNow = Date.now;
 const offset = Number(process.env.WORK_CLOCK_OFFSET ?? 0);
 Date.now = () => realNow() + offset;

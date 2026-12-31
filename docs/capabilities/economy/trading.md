@@ -92,11 +92,14 @@ and revisions cannot distinguish those receipts for the reader.
 
 Matching follows price-time priority with stable fill identities and protected allocations for partial fills. A bounded
 step can resume before crossing subsequent instructions. A canceled order frees only its unallocated remainder.
-The native worker schedules bounded spot work for the configured book and node. Market settlement also requires the
-configured item home. An old queued job advances work only if its owner binding still matches.
-After an accepted spot order commits, Kernel attempts to enqueue matching for that exact order sequence. The worker
-rechecks the active matching sequence and advances one bounded step. Enqueue failure or saturation leaves accepted
-orders available to the scheduled recovery sweep.
+The [native owner worker](README.md#native-owner-work) runs spot pages for the configured book and node.
+Market settlement also requires the configured item home. After an order commits, Kernel attempts to mark the
+instrument for that exact matching sequence. The producer allows up to 32 concurrent hints and coalesces replays.
+The worker checks for hints every half second. It selects up to 32 in time order before skipping locked rows.
+It compares each hint to the current sequence and advances under the instrument revision fence.
+The ready index retains an accepted order through saturation, failed admission or a crash after claiming a hint.
+A separate sweep resumes after the last instrument in each 32-key page. Fill settlement uses independent pages of
+up to 32 due fills and the native claim token.
 Shared spot price and volume derive from completed settlements and remain behind Economy admission and `spot:read`.
 `GET /v1/economy/spot` lists the configured book's installed instruments by ascending instrument ID.
 `GET /v1/economy/spot/:instrumentId/orders` lists only the current account's accepted orders by descending native

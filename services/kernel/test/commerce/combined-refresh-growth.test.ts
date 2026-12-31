@@ -1,19 +1,16 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
-import { createCommerceWork } from '../../src/commerce/enqueue.ts';
-import { commerceWorkModule } from '../../src/commerce/work-module.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/composition/work.ts';
 import { checkGrowth } from '../support/growth.ts';
 import { nativeAnchorFixture } from './support/checkout-anchor.ts';
+import { paymentGrowthJobs } from './support/payment-growth-workflows.ts';
 
-test('combined SDK/native paid refresh stays anchored as unrelated native, provider and workflow histories grow separately', async () => {
+test('paid refresh stays anchored as unrelated order, provider and checkout job histories grow separately', async () => {
   const f = await nativeAnchorFixture();
   const db = f.db;
+  // Install the SDK tables for the no-history assertion without launching an executor.
   const client = await createWorkClient(db.url, db.pool);
-  let runtime: Awaited<ReturnType<typeof composeWork>> | undefined;
   let nativeClients = 0,
     maximumNativeClients = 0,
     retries = 0,
@@ -67,27 +64,9 @@ test('combined SDK/native paid refresh stays anchored as unrelated native, provi
   });
   try {
     const selected = await f.checkout(true, true);
-    const historyOrder = await f.checkout(true, true);
-    runtime = await composeWork([commerceWorkModule], {
-      pool: db.pool,
-      client,
-      databaseUrl: db.url,
-      executorId: 'commerce-combined-growth',
-      env: {
-        STRIPE_SECRET_KEY: 'sk_test_combined_growth',
-        STRIPE_MANAGED_PAYMENTS: 'false',
-        STRIPE_API_HOST: `http://127.0.0.1:${proxy.port}`,
-        STRIPE_ACCOUNT_NAMESPACE: 'growth-direct',
-        STRIPE_LIVEMODE: 'false',
-        CHECKOUT_SUCCESS_URL: 'https://web.test/success',
-        CHECKOUT_CANCEL_URL: 'https://web.test/cancel',
-      },
-    });
-    await runtime.launch();
-    for (const queue of await DBOS.listQueues()) await queue.setMinPollingIntervalMs(5);
-    const work = createCommerceWork(client);
+    const jobs = paymentGrowthJobs(f, proxy.port!);
     let sequence = 0;
-    for (const axis of ['native', 'provider', 'workflow'] as const) {
+    for (const axis of ['native', 'provider', 'job'] as const) {
       const report = await checkGrowth(db, {
         name: `Combined checkout refresh / unrelated ${axis} history`,
         scales: [64, 512, 4096],
@@ -101,7 +80,7 @@ test('combined SDK/native paid refresh stays anchored as unrelated native, provi
           bounds: { providerSends: 'constant', providerRequestBytes: 'constant', providerResponseBytes: 'constant' },
         },
         async grow(_, scale, previous) {
-          const pending: Promise<unknown>[] = [];
+          if (axis === 'job') return jobs.unrelatedHistory(selected.id, previous, scale);
           for (let i = previous; i < scale; i++) {
             if (axis === 'native') {
               // Each unrelated native request authenticates again. The fixture's original actor
@@ -111,7 +90,7 @@ test('combined SDK/native paid refresh stays anchored as unrelated native, provi
                 deadline: Date.now() + 5000,
               });
               await f.commands.createOrder(actor, f.offer.id, f.offer.revision, crypto.randomUUID());
-            } else if (axis === 'provider')
+            } else
               await f.stripe.createCheckoutSession(
                 {
                   orderId: newId(routeOf(selected.id)!),
@@ -126,29 +105,19 @@ test('combined SDK/native paid refresh stays anchored as unrelated native, provi
                 },
                 `unrelated:${i}`,
               );
-            else {
-              // Genuine installed-SDK histories: same production internal caller, missing native anchors,
-              // no financial facts/receipts or DBOS checkpoint rows inserted by a test wrapper.
-              const id = await work.enqueueKnownOrderRepair(newId(routeOf(historyOrder.id)!), `history-${i}`);
-              pending.push(client.retrieveWorkflow(id).getResult());
-              if (pending.length === 64) await Promise.all(pending.splice(0));
-            }
           }
-          await Promise.all(pending);
         },
         async operation() {
           sends.length = 0;
           maximumNativeClients = nativeClients;
           retries = 0;
           attempts = 0;
-          const id = await work.enqueueKnownOrderRepair(
+          const id = await jobs.enqueue.enqueueKnownOrderRepair(
             selected.id,
             `measurement-${String(sequence++).padStart(8, '0')}`,
           );
-          await client.retrieveWorkflow(id).getResult();
+          await jobs.finish('repair', [id]);
           expect(nativeClients).toBe(0);
-          const steps = await client.listWorkflowSteps(`${id}:refresh`);
-          expect(steps?.map((s) => s.name)).toEqual(['commerce.refreshCheckout']);
           return {
             providerSends: sends.length,
             providerRequestBytes: sends.reduce((n, s) => n + s.requestBytes, 0),
@@ -160,6 +129,7 @@ test('combined SDK/native paid refresh stays anchored as unrelated native, provi
           };
         },
       });
+      await jobs.assertNoSdkHistory();
       expect(report.samples.map((s) => s.scale)).toEqual([64, 512, 4096]);
       for (const sample of report.samples) {
         expect(sample.cost.rows).toBeGreaterThan(0);
@@ -172,7 +142,6 @@ test('combined SDK/native paid refresh stays anchored as unrelated native, provi
       console.log(JSON.stringify({ axis, orderId: selected.id, sessionId: selected.checkoutSessionId, report }));
     }
   } finally {
-    await runtime?.shutdown();
     await client.close();
     proxy.stop(true);
     await f.close();
