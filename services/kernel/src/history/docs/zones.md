@@ -12,8 +12,9 @@ Zone coverage includes the native command receipts `zone.create`, `zone.configur
 `com.rezics.zone.{created,configured,published,deleted,restored,taken_down,takedown_released,held,hold_released,purge_pending,purged}.v1`. The event schemas are exactly `{ id, revision }`;
 `contracts.ts` keeps them nonpersonal. Receipt responses still carry configuration and actor/provenance associations,
 so they follow the existing physical minimizer after their real consumer and receiving obligations close. The current
-rebuilt Zone owner has no `durable-work/v1` producer. History registers only the receipt and event coverage and leaves
-`zones:durable-work/v1` visible in `HistoryRegistry.familyGaps` until its native producer and consumer are delivered.
+rebuilt Zone owner has no named `durable-work/v1` producer. Standalone registration leaves
+`zones:durable-work/v1` visible in `HistoryRegistry.familyGaps`. The installed process registers
+the [Work writer](../../work/docs/history.md) for physical coverage and still requires the original SDK evidence.
 
 [Shared History work](../adapters/shared-history-work.ts) calls
 [`registerZoneHistoryConsumers`](../adapters/zone-consumers.ts). It registers the
@@ -32,7 +33,7 @@ revision. The output is either a pending native gap or an in-transaction `ZoneHi
 `RecordPurgeAuthority`, a Zone CAS result, physical-minimizer completion or an all-copy acknowledgement. The existing
 `readHistoryReceivingReceipt`, `recordHistoryReceivingProof` and `verifyHistoryReceivingReceipt` carry this
 context to their same-transaction checks. [Consumer coverage](../../../test/history/zone-consumers.test.ts)
-must distinguish the ten receipts and eleven event types from the open durable-work family.
+must distinguish the ten receipts and eleven event types from the separate durable-work proof.
 
 Before calling History receiving, the [Zone lifecycle owner](../../../../../docs/capabilities/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
 must bind the committed barrier, original owner/transaction custody, lifecycle and protection revisions, and durable

@@ -24,10 +24,11 @@ redrive the affected pending job; changed registry generations redrive one job p
 
 `HistoryRegistry.registerOwner` binds versioned native readiness for each closed artifact type.
 `registerCoverage` declares which artifact types a family covers. It cannot establish absence.
-[Zones](../history/adapters/zone-consumers.ts) registers command receipts and outbox events and declares
-its family sources. Its durable work remains a separate gap. Preference and Trash command receipts have no downstream
-response consumer. Account-updated events await current Search consumer inventory. Each producer must
-prove its own consumer disposition.
+[Process composition](../history/adapters/owners.ts) registers the local families and their
+[writer catalogue](../history/adapters/writer-families.ts). The installed Work writer covers
+durable copies for [Zones](../history/adapters/zone-consumers.ts) too. Standalone Zone registration
+leaves that gap open. Preference and Trash command receipts have no downstream response consumer.
+Account-updated events require current Search evidence. Each producer must prove its own consumer disposition.
 
 `stageHistoryWork` and `receiveHistoryWork` in [`work/history-enqueue.ts`](../work/history-enqueue.ts) retain exact opaque request/digest and scope
 custody at origin and destination. Destination guards, locators and SDK `enqueueInTransaction` use one client after
@@ -42,7 +43,7 @@ proofs bind the barrier, physical locator, full role union and current partition
 and source on the account-home final command. Source loss alone produces no proof. Outbox slots with effect consumers remain pending receiving-copy binding
 even after business completion; generic DBOS inputs/results are not erased by completing an effect. Family coverage uses a separate durable selected-family aggregate, never local job completion or an ACK.
 `HistoryRegistry.registerFamilySources(family, version, sources)` declares the complete current/former producer
-catalogue (at most 100 entries). Each entry fixes an artifact type, native producer name and producer version.
+catalogue (at most 256 entries). Each entry fixes an artifact type, native producer name and producer version.
 The declaration and `registerCoverage` cannot enroll historical sources or certify an empty prefix.
 
 ## Prove physical coverage
@@ -57,19 +58,17 @@ Known foreign producers do not block an independent selected family; unresolved 
 The bootstrap reads at most 100 existing native history jobs per unit, with insertion admission covering late jobs.
 Cursors survive restarts. Request reads perform only bounded exact aggregate/root/version key reads.
 
-`core.history_family_enrollment` is the remaining **producer-owner native input**, not a public assertion port.
-For each family, account root, configured physical home and current/former producer, its owner must enroll:
-`{family, account_route, account_id, partition_no, artifact_type, producer, producer_version,
-definition_digest, barrier_version, barrier_at, partition_epoch, source_cut}`. `source_cut` is a least-required opaque
-locator (1–256 bytes) for that owner's actual sealed historical source inventory. The owner must first capture all
-original/receiving role associations, retained deidentified dispositions and late-writer/handoff intents under its
-native fences. The receiving worker validates the root, sealed native prefix and source versions and consumes the
-actual copy proofs; it never manufactures this owner enrollment from registry declarations, current rows or Source
-terminal proof alone. Native enrollment does not replace the consumer's independent Source proof.
+The [writer proof](../history/adapters/writer-cut.ts) binds the installed registry digest, guarded
+home, original barrier, sealed prefix, current routing generation and [Work evidence](../work/docs/history.md).
+An observed producer without approval blocks closure. Missing origin evidence, an unverified historical
+execution or a changed home cannot be repaired by registering the current version.
 
-Semantic and Zones must declare their actual current and former sources and enroll sealed inventories,
-including empty prefixes. Leave enrollment absent whenever a physical store or cross-home writer fence
-cannot be certified. Other families need their own registry entries and enrollment.
+Without an installed policy, each owner supplies independent rows in `core.history_family_enrollment`.
+Any existing explicit enrollment also requires a complete match for that family. Each row binds the
+account root, physical home, producer, artifact type, versions, definition digest, barrier, epoch and
+a 1–256 byte source cut. The cut locates a sealed inventory of original and receiving roles, retained
+dispositions and late handoffs. Empty prefixes require evidence too. A receiving worker never constructs
+this inventory from current rows. Each consumer still needs its own Source proof.
 
 The opaque result binds the copied original root, selected family and durable proof identity. On the **same real
 account-home final command**, verification locks the genuine current aggregate, source definition, original erasure,
@@ -77,10 +76,12 @@ account fence and native routing generation through commit. Native role/receivin
 invalidate the account fence; routing, epoch/restore, source definition and registry changes invalidate the domain.
 A newly associated account invalidates the entire copied artifact's role union. Spread/cloned capabilities, wrong
 roots/families/homes and changed versions refuse. Sealed native roles and minimized payloads remain irreversible.
-No global, Search or Semantic final ACK is called or emitted by this path. Final shared-history ACK remains unavailable.
+[Finalization](../history/adapters/shared-history.ts) locks the current proof and restarts a stale scan.
+After commit the participant requests its own `shared-history` acknowledgement. The receiving command
+rechecks the evidence. Search and Semantic supply separate acknowledgements.
 
-Cost: one physical home and at most 100 raw locator keys per operational segment, with at most 64 role keys per
-selected artifact and a fixed producer catalogue bound of 100; native index seeks are `O(log R)`. No request performs
+Each operational segment visits one physical home and at most 100 raw locator keys. A selected artifact
+has at most 64 role keys. The catalogue bound is independent of page size. No request performs
 an all-home, account, role or body scan. Source and home coverage is finite operational work. Final reads lock only
 exact root, definition, registry, domain, fence, home and aggregate keys. Measure growth for the whole operation.
 
