@@ -341,8 +341,14 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       return [
         { ...branch('private reading marker', ...links), action: ['collection_member.update', 'collection:read'] },
       ];
+    case 'collection_copy_preview':
+      return [{ ...branch('public selection', ...links), action: ['collection.copy_preview', 'collection:read'] }];
     case 'collection_create':
-      return [branch('curated or no private conditions', ...links), ...savedRule('collection.create', links)];
+      return [
+        branch('new list, plan or rule without private conditions', ...links),
+        { ...branch('private copy of public selection', ...links), action: ['collection.create', 'collection:read'] },
+        ...savedRule('collection.create', links),
+      ];
     case 'collection_rule_get':
       return [branch('no private conditions', ...links), ...savedRule('collection_rule.get', links)];
     case 'collection_rule_update':

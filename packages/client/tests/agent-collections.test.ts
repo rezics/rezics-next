@@ -41,29 +41,62 @@ function host(replies: (Response | null)[], options: RezicsAgentOptions = {}) {
   return { call: agent.call, sent };
 }
 
+function paired(scopes: string[], fetch: typeof globalThis.fetch) {
+  return rezicsAgent({
+    topics: ['collections'],
+    access: 'draft',
+    host: { authorize: () => true },
+    personalSession: {
+      origin: 'https://kernel.test',
+      accountId,
+      clientId: PERSONAL_AGENT_CLIENT_ID,
+      sessionId: crypto.randomUUID(),
+      expiresAt: Date.now() + 60_000,
+      scopes,
+      isActive: () => true,
+      allows: (operation) => personalAgentAllows(scopes, operation),
+      fetch,
+    },
+  });
+}
+
 test('offer private reading steps only when the paired PATCH can also read the Collection', () => {
+  const offline = (() => {
+    throw new Error('Discovery must stay local');
+  }) as typeof fetch;
   const offers = (scopes: string[]) =>
-    rezicsAgent({
-      topics: ['collections'],
-      access: 'draft',
-      host: { authorize: () => true },
-      personalSession: {
-        origin: 'https://kernel.test',
-        accountId,
-        clientId: PERSONAL_AGENT_CLIENT_ID,
-        sessionId: crypto.randomUUID(),
-        expiresAt: Date.now() + 60_000,
-        scopes,
-        isActive: () => true,
-        allows: (operation) => personalAgentAllows(scopes, operation),
-        fetch: (() => {
-          throw new Error('Discovery must stay local');
-        }) as typeof fetch,
-      },
-    }).tools.some(({ name }) => name === 'collection_member_reading');
+    paired(scopes, offline).tools.some(({ name }) => name === 'collection_member_reading');
   expect(offers(['agent_collections:write'])).toBe(false);
   expect(offers(['agent_collections:read'])).toBe(false);
   expect(offers(['agent_collections:read', 'agent_collections:write'])).toBe(true);
+});
+
+test('a paired private copy previews with read access and rechecks the public source on save', async () => {
+  const source = { id: Bun.randomUUIDv7(), revision: 2, title: 'Guide' };
+  const selection = { sourceCollectionId: source.id, sourceRevision: source.revision, memberIds: [first.id] };
+  const preview = { source, members: [{ id: first.id, target, subjectId }], previewSha256: 'a'.repeat(64) };
+  const sent: Request[] = [];
+  const send = (async (input, init) => {
+    sent.push(new Request(input, init));
+    return sent.length === 1 ? json(200, preview) : json(201, { collection });
+  }) as typeof fetch;
+  const read = 'agent_collections:read';
+  const write = 'agent_collections:write';
+  const reader = paired([read], send);
+  expect(await reader.call('collection_copy_preview', selection)).toEqual(preview);
+  const list = { title: 'My readings', visibility: 'private' };
+  const change = { ...list, copy: { ...selection, previewSha256: preview.previewSha256 } };
+  const save = { ...reviewed(), change };
+  await expect(reader.call('collection_create', save)).rejects.toThrow('disabled');
+  const writer = paired([write], send);
+  await expect(writer.call('collection_create', save)).rejects.toThrow('arguments before review');
+  expect(sent).toHaveLength(1);
+  expect(new URL(sent[0]!.url).pathname).toBe('/v1/collections/' + source.id + '/copy-preview');
+  expect(await sent[0]!.json()).toEqual({ sourceRevision: source.revision, memberIds: [first.id] });
+  await writer.call('collection_create', { ...reviewed(), change: list });
+  await paired([read, write], send).call('collection_create', save);
+  expect(await sent[1]!.json()).toEqual(list);
+  expect(await sent[2]!.json()).toEqual(change);
 });
 
 test('a private draft cannot silently edit a shared list, even when the caller supplies a private audience', async () => {

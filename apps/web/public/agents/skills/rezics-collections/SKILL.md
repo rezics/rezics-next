@@ -130,8 +130,11 @@ Before sharing, review all visible placements and notes across every page.
 - For a private chapter plan review 1–13 ordered `subjectId` and `destination` pairs with
   `collection_plan_preview`. Resolve unavailable locations or origins before saving.
   Create with `change.plan` and the original locators, including
-  repeats and any approved notes. For a private copy review 1–10 public member IDs with
-  `collection_copy_preview`. In `change.copy` retain `sourceCollectionId`, `sourceRevision`,
+  repeats and any approved notes.
+- For a private copy, preview 1–10 member IDs from a public curated list with
+  `collection_copy_preview`. A paired host needs only `agent_collections:read` to preview.
+  Saving the copy with `collection_create` requires `agent_collections:write` as well as
+  read access for the source check. In `change.copy` retain `sourceCollectionId`, `sourceRevision`,
   `previewSha256` and member IDs in returned source order. Use only the reader's own notes.
   On `collection_get` use `reviewCopy:true` and follow `copiedFrom.review.next` as `reviewCursor`.
 - Inspect retained edits with `collection_metadata_history` and `collection_metadata_change`
