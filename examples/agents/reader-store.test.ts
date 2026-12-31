@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { chmodSync, linkSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openReaderStore } from './reader-store.ts';
+import { openAgentActivityStore, openContinuityStore, openPersonalSessionStore, openReaderStore } from './reader-store.ts';
 
 function fixture(run: (path: string) => void) {
   const scratch = join(import.meta.dir, '../../.temp');
@@ -62,5 +62,27 @@ test('an unsafe directory, link or journal cannot redirect a private checkpoint'
     chmodSync(path + '.shared', 0o755);
     reject(join(path + '.shared', 'state'));
     expect(statSync(target).size).toBe(0);
+  });
+});
+
+test('a review cannot adopt a paired session and a failed receipt append cannot move its position', () => {
+  fixture((path) => {
+    const session = openPersonalSessionStore(path);
+    const task = openContinuityStore(path + '.review');
+    try {
+      expect(session.save(0, { generation: 1 })).toBe(true);
+      expect(() => openReaderStore(path)).toThrow();
+      expect(() => openContinuityStore(path)).toThrow();
+      expect(() => openAgentActivityStore(path)).toThrow();
+      expect(() => openPersonalSessionStore(path + '.review')).toThrow();
+      expect(task.append(0, 'first', 1, [1])).toBe(true);
+      expect(() => task.append(1, 'second', 1, [2])).toThrow();
+      expect(task.load()).toEqual({ version: 1, value: 'first' });
+      expect(task.page(1)).toEqual([1]);
+      expect(session.load()).toEqual({ version: 1, value: { generation: 1 } });
+    } finally {
+      session.close();
+      task.close();
+    }
   });
 });
