@@ -192,11 +192,11 @@ async function declareAgentIdentityRecoveryInventory(
      JOIN access.agent_identity_recovery a ON a.route=$2 AND a.account_id=$3
        AND a.direction=$4 AND a.receipt_id=$5 AND a.intent_digest=$6
        AND a.source_partition=$1 AND a.recovery_epoch=$7 AND a.recovery_position=$8
-       AND a.recovery_transaction_id=$9 AND a.xmin::text=pg_current_xact_id()::text
+       AND a.recovery_transaction_id=$9 AND a.xmin=pg_current_xact_id()::xid
      JOIN core.receipt r ON r.partition_no=$1 AND r.principal_kind=$11 AND r.principal_id=$12
        AND r.command_kind=$10 AND r.idempotency_key=$13 AND r.transaction_id=$9
        AND r.epoch=$7 AND r.position=$8 AND r.payload_state='present'
-       AND r.xmin::text=pg_current_xact_id()::text
+       AND r.xmin=pg_current_xact_id()::xid
      WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch=$7 AND p.position=$8 AND d.singleton`,
     [
       ...params(original.key),
@@ -276,7 +276,7 @@ export async function finalizeAgentIdentityInventory(tx: CommandTransaction, pos
       `UPDATE core.agent_identity_recovery_inventory SET expected_locators=$6,expected_event_types=$7,
          native_writer_state='closed',state='sealed'
        WHERE partition_no=$1 AND source_route=$2 AND source_account_id=$3 AND source_direction=$4
-         AND source_receipt_id=$5 AND state='declared' AND xmin::text=pg_current_xact_id()::text`,
+         AND source_receipt_id=$5 AND state='declared' AND xmin=pg_current_xact_id()::xid`,
       [...params(declaration.original.key), cut.locators, cut.eventTypes],
     );
     if (updated.rowCount !== 1) throw new TypeError('Recovery identity native inventory did not seal');
@@ -285,7 +285,7 @@ export async function finalizeAgentIdentityInventory(tx: CommandTransaction, pos
   const updated = await tx.query(
     `UPDATE core.agent_identity_inventory SET expected_locators=$6,expected_event_types=$7,state='sealed'
      WHERE partition_no=$1 AND source_route=$2 AND source_account_id=$3 AND source_direction=$4
-       AND source_receipt_id=$5 AND state='declared' AND xmin::text=pg_current_xact_id()::text`,
+       AND source_receipt_id=$5 AND state='declared' AND xmin=pg_current_xact_id()::xid`,
     [...params(declaration.original.key), cut.locators, cut.eventTypes],
   );
   if (updated.rowCount !== 1) throw new TypeError('Original identity native inventory did not seal');

@@ -310,7 +310,7 @@ async function handoff(platform: Pool, main: Pool) {
 
 async function attribution(platform: Pool, main: Pool) {
   await bootstrapRelease(main, bundledRelease);
-  bindMainAuthority(main, platformMainAuthority(platform));
+  bindMainAuthority(main, { ...platformMainAuthority(platform), recoveryBinding: 'a'.repeat(43) });
   const accountId = newId(route);
   const organization = newId(route);
   const agent = accountAgentId(accountId);

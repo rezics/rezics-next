@@ -54,7 +54,7 @@ async function captureOrigins(tx: CommandTransaction, value: Input, nativeFirst:
     await tx.query<Origin>(
       `SELECT transaction_id::text AS source_transaction_id,position::text AS source_position
      FROM semantic.erasure_source_commit
-     WHERE partition_no=$1 AND transaction_id=$2 AND xmin::text=pg_current_xact_id()::text`,
+     WHERE partition_no=$1 AND transaction_id=$2 AND xmin=pg_current_xact_id()::xid`,
       [value.partition, current.transactionId],
     )
   ).rows[0]!;

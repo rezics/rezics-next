@@ -1,6 +1,6 @@
 SELECT t.*,p.epoch AS current_epoch,p.position::text AS current_position,
  original.current AS original_current,
- t.xmin::text=pg_current_xact_id()::text AS same_transaction
+ t.xmin=pg_current_xact_id()::xid AS same_transaction
 FROM access.agent_identity_technical_source t
 JOIN core.partition p ON p.partition_no=t.source_partition
 -- Keep an existing receiver visible when its original custody is stale.

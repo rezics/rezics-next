@@ -554,7 +554,7 @@ BEGIN
   -- later read/relabel of the current floor or a fabricated old receipt.
   IF NOT EXISTS(SELECT 1 FROM access.lifecycle_fence_receipt f
      WHERE f.route=r AND f.account_id=a AND f.receipt_id=original.receipt_id
-       AND f.transaction_id=terminal.transaction_id AND f.xmin::text=pg_current_xact_id()::text)
+       AND f.transaction_id=terminal.transaction_id AND f.xmin=pg_current_xact_id()::xid)
      OR terminal.fence_receipt_id<>original.receipt_id THEN
    original.minimum_authn_epoch:=NULL; original.receipt_id:=NULL;
   END IF;
@@ -1892,7 +1892,7 @@ BEGIN
             AND r.principal_id=NEW.requested_by AND r.command_kind=NEW.native_command_kind
             AND r.idempotency_key=NEW.native_receipt_key
             AND r.transaction_id=NEW.source_transaction_id AND r.epoch=NEW.source_epoch
-            AND r.position=NEW.source_position AND r.xmin::text=pg_current_xact_id()::text)
+            AND r.position=NEW.source_position AND r.xmin=pg_current_xact_id()::xid)
         AND NOT access.agent_identity_recovery_valid(NEW)) THEN
         RAISE EXCEPTION 'Account identity intent lacks original same-command native receipt or verified native recovery' USING ERRCODE='23514';
     END IF;
@@ -1922,7 +1922,7 @@ BEGIN
   OR NOT EXISTS(SELECT 1 FROM core.outbox o JOIN core.partition p USING(partition_no)
     WHERE o.partition_no=NEW.source_partition AND o.epoch=NEW.receiving_epoch
       AND o.position=NEW.receiving_position AND o.event_seq=0
-      AND o.xmin::text=pg_current_xact_id()::text
+      AND o.xmin=pg_current_xact_id()::xid
       AND p.epoch=o.epoch AND p.position=o.position AND p.write_state='active')
   OR NOT EXISTS(SELECT 1 FROM access.agent_identity_technical_role r
     WHERE (r.route,r.account_id,r.direction,r.receipt_id)=
