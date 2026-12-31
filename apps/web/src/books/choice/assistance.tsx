@@ -5,6 +5,7 @@ import {
   inferenceReplyLimit,
   isInferenceTask,
   readBookAnswer,
+  type PreviewFacts,
 } from '@rezics/operations/inference';
 import type { ReadingPlan } from '@rezics/operations/reading-choice';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -12,7 +13,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { usePaymentPending } from '../../ai/hosted-review';
+import { PaymentResult, RememberPayment, usePaymentPending, type PaymentRecord } from '../../ai/hosted-review';
 import { ModelExchange } from '../../ai/model-exchange';
 import { signalCopy } from '../../library/reading-signals/copy';
 import { m } from '../../paraglide/messages.js';
@@ -30,12 +31,15 @@ export function Interpret({
   request,
   review,
   current,
+  draft,
 }: {
   request: string;
+  draft: ReadingPlan | null;
   review: (plan: ReadingPlan, mode: 'personal' | 'hosted') => void;
   current: () => boolean;
 }) {
   const [key] = useState(ticket);
+  const pending = usePaymentPending();
   const task = { purpose: 'book_plan' as const, ticket: key, request };
   if (!isInferenceTask(task)) return null;
   const accept = (mode: 'personal' | 'hosted') => (text: string) => {
@@ -48,23 +52,43 @@ export function Interpret({
     <ModelExchange
       task={task}
       constraint={ReadingPlanReplySchema}
+      disableReplies={pending || !draft}
+      draft={draft ?? undefined}
       accept={accept('personal')}
       acceptHosted={accept('hosted')}
     />
   );
 }
 
-function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request: string; current: () => boolean }) {
+function PreviousPayment({ payment }: { payment: PaymentRecord }) {
+  return (
+    <NativeDisclosure
+      label={payment.result.kind === 'receipt' ? m.economy_wallet_view_receipt() : m.economy_inference_details()}
+    >
+      <PaymentResult result={payment.result} />
+    </NativeDisclosure>
+  );
+}
+
+function PreviewAnswer({
+  book,
+  request,
+  current,
+  payment,
+}: {
+  book: PreviewFacts;
+  request: string;
+  current: () => boolean;
+  payment: PaymentRecord | undefined;
+}) {
   const [key] = useState(ticket);
   const [preview, setPreview] = useState('');
   const answerRef = useRef<HTMLParagraphElement>(null);
   const [revisit, setRevisit] = useState(false);
   const pending = usePaymentPending();
-  const book = previewFacts(row);
   const copy = choiceCopy[getLocale()];
-  if (!book) return null;
   const task = { purpose: 'book_preview' as const, ticket: key, request, book };
-  if (!isInferenceTask(task)) return null;
+  if (!isInferenceTask(task)) return payment && <PreviousPayment payment={payment} />;
   const accept = (hosted: boolean) => (text: string) => {
     const result = readBookAnswer(task, answer(text));
     if (!result || !('preview' in result) || !current()) return false;
@@ -79,6 +103,7 @@ function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request
   };
   return (
     <div className="grid min-w-0 gap-3">
+      {payment && payment.ticket !== key && <PreviousPayment payment={payment} />}
       <p className="text-muted-foreground">{copy.previewHint}</p>
       {preview && !pending && (
         <Button
@@ -96,6 +121,7 @@ function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request
         <ModelExchange
           task={task}
           constraint={BookPreviewReplySchema}
+          disableReplies={pending}
           accept={accept(false)}
           acceptHosted={accept(true)}
         />
@@ -119,7 +145,10 @@ export function BookPreview({ row, intent, current }: { row: ChoiceEvidence; int
   // Keep this book's mounted exchange, answer and receipt when the reader folds it or changes Display elsewhere.
   const [opened, setOpened] = useState(false);
   const [request, setRequest] = useState(intent);
-  if (!row.book.title?.trim() || (!shown && !opened)) return null;
+  const [payment, remember] = useState<PaymentRecord>();
+  const book = previewFacts(row);
+  if (!book) return payment && <PreviousPayment payment={payment} />;
+  if (!shown && !opened) return null;
   return (
     <details
       className="min-w-0"
@@ -141,7 +170,15 @@ export function BookPreview({ row, intent, current }: { row: ChoiceEvidence; int
             maxLength={1000}
             onChange={(event) => setRequest(event.currentTarget.value)}
           />
-          {request.trim() && <PreviewAnswer key={request} row={row} request={request.trim()} current={current} />}
+          <RememberPayment value={remember}>
+            <PreviewAnswer
+              key={JSON.stringify([request, book])}
+              book={book}
+              request={request.trim()}
+              current={current}
+              payment={payment}
+            />
+          </RememberPayment>
         </div>
       )}
     </details>
@@ -161,6 +198,7 @@ export function TasteSuggestion({
   const labels = signalCopy[locale];
   const copy = choiceCopy[locale];
   const [year, setYear] = useState(() => String(new Date().getFullYear()));
+  const pending = usePaymentPending();
   const [result, setResult] = useState<ReadingTaste | 'loading' | 'failed'>();
   const task = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => task.current?.abort(), []);
@@ -242,6 +280,7 @@ export function TasteSuggestion({
                 type="button"
                 variant="outline"
                 className={action + ' justify-self-start'}
+                disabled={pending}
                 onClick={() => apply(result)}
               >
                 {copy.applyTaste}

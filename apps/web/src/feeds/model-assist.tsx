@@ -19,6 +19,7 @@ import {
 export type ModelAssistProps = {
   intent: string;
   draftKey?: string;
+  recoveryOnly?: boolean;
   items: readonly ModelItem[];
   onApply: (suggestion: ModelSuggestion) => void;
 };
@@ -29,10 +30,12 @@ function PromptControls({
   input,
   onApply,
   retired,
+  recoveryOnly,
 }: {
   input: Exchange['input'];
   onApply: ModelAssistProps['onApply'];
   retired: boolean;
+  recoveryOnly: boolean;
 }) {
   const [ticket] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]!.toString(16).padStart(8, '0'));
   const [hosted, setHosted] = useState<ModelSuggestion>();
@@ -55,10 +58,15 @@ function PromptControls({
     <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
       <fieldset className="min-w-0" disabled={pending} hidden={retired}>
         <HostedOffers value={false}>
-          <ModelExchange task={task} constraint={responseConstraint} accept={accept} />
+          <ModelExchange
+            task={task}
+            constraint={responseConstraint}
+            accept={accept}
+            disableReplies={pending || retired}
+          />
         </HostedOffers>
       </fieldset>
-      {retired && <p role="status">{m.feeds_changed()}</p>}
+      {retired && !recoveryOnly && <p role="status">{m.feeds_changed()}</p>}
       <HostedAction
         task={task}
         retired={retired}
@@ -82,7 +90,7 @@ function PromptControls({
   );
 }
 
-export function ModelAssist({ intent, items, onApply, draftKey = '' }: ModelAssistProps) {
+export function ModelAssist({ intent, items, onApply, draftKey = '', recoveryOnly = false }: ModelAssistProps) {
   const [open, setOpen] = useState(false);
   const [rank, setRank] = useState(true);
   const pending = usePaymentPending();
@@ -91,7 +99,7 @@ export function ModelAssist({ intent, items, onApply, draftKey = '' }: ModelAssi
   const id = useId();
   const input = open && intent.trim() ? modelInput(intent, rank ? items : []) : null;
   const key = JSON.stringify([input, rank]) + draftKey;
-  const retired = !!review && (review.retired === true || review.key !== key);
+  const retired = recoveryOnly || (!!review && (review.retired === true || review.key !== key));
   // Preserve the exact task and its payment controls through background refreshes.
   // If the batch changed, keep the receipt but never use that answer, even if the batch comes back.
   useLayoutEffect(() => {
@@ -116,7 +124,7 @@ export function ModelAssist({ intent, items, onApply, draftKey = '' }: ModelAssi
       onToggle={(event) => {
         const section = event.currentTarget;
         if (event.target !== section) return;
-        if (pending) return;
+        if (pending || recoveryOnly) return;
         setOpen(section.open);
         if (!section.open) setReview(null);
         if (section.open && intent.trim()) section.querySelector('summary')?.scrollIntoView({ block: 'start' });
@@ -133,7 +141,13 @@ export function ModelAssist({ intent, items, onApply, draftKey = '' }: ModelAssi
               </FieldLabel>
             </Field>
           )}
-          <PromptControls key={exchange.key} input={exchange.input} retired={retired} onApply={apply} />
+          <PromptControls
+            key={exchange.key}
+            input={exchange.input}
+            retired={retired}
+            recoveryOnly={recoveryOnly}
+            onApply={apply}
+          />
         </>
       )}
     </NativeDisclosure>

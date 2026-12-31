@@ -45,11 +45,15 @@ function BrowserAction({
   accept,
   responseConstraint,
   current,
+  disabled,
+  draft,
 }: {
   prompt: string;
   accept: (answer: string) => boolean;
   responseConstraint: object;
   current: () => boolean;
+  disabled: boolean;
+  draft: object | undefined;
 }) {
   const api =
     typeof window === 'undefined' ? undefined : (window as Window & { LanguageModel?: BrowserModel }).LanguageModel;
@@ -77,8 +81,14 @@ function BrowserAction({
       live = false;
     };
   }, [provider, options]);
-  // Changing the projected request remounts this action. Invalidate late completions before paint.
-  useLayoutEffect(() => () => running.current?.abort(), []);
+  // The reader can change the receiving draft or move on while the same prompt remains mounted.
+  useLayoutEffect(() => {
+    setStatus('idle');
+    return () => {
+      running.current?.abort();
+      running.current = null;
+    };
+  }, [draft, disabled]);
 
   function cancel() {
     running.current?.abort();
@@ -87,7 +97,7 @@ function BrowserAction({
   }
 
   async function suggest() {
-    if (!provider || running.current || !current()) return;
+    if (!provider || disabled || running.current || !current()) return;
     const task = new AbortController();
     running.current = task;
     setStatus('working');
@@ -125,6 +135,7 @@ function BrowserAction({
           type="button"
           variant="outline"
           className={button}
+          disabled={disabled}
           onClick={status === 'working' ? cancel : () => void suggest()}
         >
           {status === 'working' ? m.action_cancel() : download ? m.feeds_ai_download() : m.feeds_ai_run()}
@@ -145,11 +156,15 @@ export function ModelExchange({
   constraint,
   accept,
   acceptHosted,
+  disableReplies = false,
+  draft,
 }: {
   task: InferenceTask | { purpose: 'personal'; prompt: string; handoff?: { current: () => boolean } };
   constraint: object;
   accept: (answer: string) => boolean;
   acceptHosted?: (answer: string) => boolean;
+  disableReplies?: boolean;
+  draft?: object | undefined;
 }) {
   const prompt = task.purpose === 'personal' ? task.prompt : inferencePrompt(task);
   const feed = task.purpose === 'feed_tuning';
@@ -265,6 +280,7 @@ export function ModelExchange({
         {m.feeds_ai_paste()}
         <Textarea
           value={reply}
+          disabled={disableReplies}
           aria-invalid={invalid}
           autoComplete="off"
           spellCheck={false}
@@ -285,13 +301,20 @@ export function ModelExchange({
         type="button"
         variant="outline"
         className={button + ' justify-self-start'}
-        disabled={!reply.trim()}
+        disabled={disableReplies || !reply.trim()}
         onClick={() => setInvalid(!accept(reply))}
       >
         {m.feeds_ai_apply()}
       </Button>
       <div className="min-w-0 border-t pt-3">
-        <BrowserAction prompt={prompt} accept={accept} responseConstraint={constraint} current={current} />
+        <BrowserAction
+          prompt={prompt}
+          accept={accept}
+          responseConstraint={constraint}
+          current={current}
+          disabled={disableReplies}
+          draft={draft}
+        />
       </div>
       {task.purpose !== 'personal' && <HostedAction task={task} accept={acceptHosted ?? accept} />}
     </div>

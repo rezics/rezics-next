@@ -60,6 +60,13 @@ type Review =
   | { kind: 'lost'; quote: InferenceQuote; key: string }
   | { kind: 'receipt'; receipt: InferenceReceipt; accepted: boolean; replayed: boolean };
 
+// A row can keep its last payment reference across a new prompt without retaining any answer or approval.
+export type PaymentRecord = {
+  ticket: string;
+  result: Extract<Review, { kind: 'receipt' | 'unconfirmed' }>;
+};
+export const RememberPayment = createContext<((payment: PaymentRecord) => void) | null>(null);
+
 export type HostedSession = {
   accountId: string;
   current: () => boolean;
@@ -130,6 +137,18 @@ function Receipt({ receipt, replayed, accepted }: Extract<Review, { kind: 'recei
         <bdi>{receipt.model}</bdi>
         <QuoteReference id={receipt.quoteId} />
       </div>
+      <WalletLink />
+    </div>
+  );
+}
+
+export function PaymentResult({ result }: Pick<PaymentRecord, 'result'>) {
+  return result.kind === 'receipt' ? (
+    <Receipt {...result} />
+  ) : (
+    <div role="alert" className="grid justify-items-start gap-2">
+      <p>{m.ai_hosted_check_wallet()}</p>
+      <QuoteReference id={result.quoteId} />
       <WalletLink />
     </div>
   );
@@ -239,6 +258,10 @@ export function HostedReview({
 }: ReviewProps) {
   const prompt = inferencePrompt(task);
   const [review, setReview] = useState<Review>({ kind: 'ready' });
+  const remember = useContext(RememberPayment);
+  useLayoutEffect(() => {
+    if (review.kind === 'receipt' || review.kind === 'unconfirmed') remember?.({ ticket: task.ticket, result: review });
+  }, [remember, review, task.ticket]);
   const [busy, setBusy] = useState<'run' | 'quote' | null>(null);
   // A retry can be the first delivery. Retire permission to dispatch independently of the
   // reader session, which still has to receive a settlement for an already sent command.
@@ -398,14 +421,8 @@ export function HostedReview({
         className="scroll-my-3 space-y-3 rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         aria-busy={!!busy}
       >
-        {review.kind === 'receipt' ? (
-          <Receipt {...review} />
-        ) : review.kind === 'unconfirmed' ? (
-          <div role="alert" className="grid justify-items-start gap-2">
-            <p>{m.ai_hosted_check_wallet()}</p>
-            <QuoteReference id={review.quoteId} />
-            <WalletLink />
-          </div>
+        {review.kind === 'receipt' || review.kind === 'unconfirmed' ? (
+          <PaymentResult result={review} />
         ) : retired && busy !== 'run' ? (
           <WalletLink />
         ) : review.kind === 'unavailable' || review.kind === 'stale' ? (

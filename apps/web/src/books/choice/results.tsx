@@ -8,12 +8,12 @@ import {
   type Criterion,
 } from '@rezics/client/reading-choice';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HostedOffers } from '../../ai/hosted';
-import { usePaymentPending } from '../../ai/hosted-review';
+import { PaymentResult, RememberPayment, usePaymentPending, type PaymentRecord } from '../../ai/hosted-review';
 import { SubjectCover, rowRatio } from '../../library/subject-row';
 import { signalCopy } from '../../library/reading-signals/copy';
 import { m } from '../../paraglide/messages.js';
@@ -216,6 +216,8 @@ export function PickResults({
   ).length;
   const [scan, update] = useState<Scan>(startReadingChoices);
   const [revision, advance] = useState(0);
+  const [comparison, remember] = useState<{ revision: number; result: PaymentRecord['result'] }>();
+  const rememberComparison = useCallback(({ result }: PaymentRecord) => remember({ revision, result }), [revision]);
   const [status, setStatus] = useState<'reading' | 'idle' | 'failed' | 'waiting'>('reading');
   const task = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -385,21 +387,28 @@ export function PickResults({
       {status !== 'reading' && !pending && (
         <BookRefinement selection={selection} scan={scan} current={port.current} refine={refine} />
       )}
+      {comparison && comparison.revision !== revision && (
+        <NativeDisclosure label={m.economy_inference_shortlist() + ' · ' + m.economy_inference_details()}>
+          <PaymentResult result={comparison.result} />
+        </NativeDisclosure>
+      )}
       <HostedOffers value={status !== 'reading'}>
         {scan.matches.length > 0 ? (
           <section className="pt-1">
             <h4 className="font-semibold">
               {copy.matches} · {scan.matches.length}
             </h4>
-            <CompareMatches
-              revision={revision}
-              rows={scan.matches}
-              port={port}
-              intent={journey.intent}
-              reading={status === 'reading'}
-            >
-              {(rows) => <Choices {...journey} rows={rows} />}
-            </CompareMatches>
+            <RememberPayment value={rememberComparison}>
+              <CompareMatches
+                revision={revision}
+                rows={scan.matches}
+                port={port}
+                intent={journey.intent}
+                reading={status === 'reading'}
+              >
+                {(rows) => <Choices {...journey} rows={rows} />}
+              </CompareMatches>
+            </RememberPayment>
           </section>
         ) : (
           status !== 'reading' && <p className="py-2 font-medium">{copy.empty}</p>
