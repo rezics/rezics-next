@@ -1,4 +1,4 @@
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { FollowSignIn } from '../../library/follow-sign-in';
@@ -222,7 +222,7 @@ function BatchRows({
           </HomeFeedActions>
         ),
     };
-    return <ContentItem key={item.id} {...card} headingLevel={3} />;
+    return <FeedCard key={item.id} {...card} headingLevel={3} />;
   });
 
   // A retired origin cannot retry itself. Only this still-mounted response may request fresh advice.

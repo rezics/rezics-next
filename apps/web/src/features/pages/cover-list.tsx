@@ -1,4 +1,5 @@
 import { useContext, useRef, useState, type ReactNode } from 'react';
+import { ReleaseFeedCard, type ReleaseCardVisit } from '../catalogue/game-reader/reading/release-card';
 import { editionProperty, gameReleaseType } from '../catalogue/work-release-cards';
 import { creditDestinationHref } from '../catalogue/credit-inspection/destinations';
 import { CreditInspectionAction, CreditVisitReturn } from '../catalogue/credit-inspection/return';
@@ -71,6 +72,7 @@ export function ItemCard({
   creditRole,
   creditLinkLabel,
   openExactEdition = false,
+  releaseVisit,
   compactRow = false,
   titleDetail,
   discovery = false,
@@ -84,7 +86,7 @@ export function ItemCard({
   gatedDetails,
   returnTo,
 }: {
-  item: Item & { release?: { platforms: string[]; languages: string[] } };
+  item: Item & { release?: { platforms: string[]; languages: string[]; name: string } };
   value: RowValue & { subject?: string | null; subjectLabel?: string | undefined };
   headingLevel?: 2 | 3;
   link?: RowValue['link'];
@@ -94,6 +96,7 @@ export function ItemCard({
   creditRole?: string | undefined;
   creditLinkLabel?: string | undefined;
   openExactEdition?: boolean;
+  releaseVisit?: ReleaseCardVisit;
   compactRow?: boolean;
   titleDetail?: ReactNode;
   discovery?: boolean;
@@ -182,6 +185,26 @@ export function ItemCard({
             </div>
           ) : undefined
         }
+      />
+    ) : compactRow && software && releaseVisit && !item.gated && item.summary && !preview ? (
+      <ReleaseFeedCard
+        summary={item.summary}
+        title={title}
+        titleLang={item.label.lang}
+        linkLabel={[title, ...fit, ...item.notes].join(' · ')}
+        menuTitle={item.release?.name}
+        headingLevel={headingLevel}
+        locale={value.locale}
+        href={href}
+        canonicalHref={destination}
+        visit={releaseVisit}
+        coverOptions={{
+          suitability: value.reader.suitability,
+          labels: value.labels.cover,
+          ...(listPresentation ? { listPresentation } : {}),
+        }}
+        byline={fit.length > 0 && <MetaLine items={fit} />}
+        metadata={notes.length > 0 && <MetaLine items={notes} />}
       />
     ) : compactRow ? (
       <ContentItemFrame
@@ -335,6 +358,7 @@ export function CoverList({
   itemVisit?: (item: Item) =>
     | {
         link?: RowValue['link'];
+        release?: ReleaseCardVisit;
         holder?: string;
         details?: ReactNode;
         href?: string;
@@ -447,6 +471,7 @@ export function CoverList({
         value={value}
         headingLevel={headingLevel}
         {...(visit?.link ? { link: visit.link } : {})}
+        {...(visit?.release ? { releaseVisit: visit.release } : {})}
         {...(visit?.href ? { destinationHref: visit.href } : {})}
         returnTo={returnTo}
         credit={credits}
@@ -579,11 +604,13 @@ export function CoverList({
         role="list"
         aria-label={label}
         className={
-          items.every((item) => item.summary?.type === gameReleaseType)
-            ? '@container min-w-0 divide-y divide-border/70 [&>div]:py-1'
-            : preview
-              ? 'grid min-w-0 gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3'
-              : 'grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2'
+          openExactEditions && !preview && itemVisit && items.some((item) => item.summary?.type === gameReleaseType)
+            ? '@container min-w-0 divide-y divide-border/70 border-y border-border/70'
+            : items.every((item) => item.summary?.type === gameReleaseType)
+              ? '@container min-w-0 divide-y divide-border/70 [&>div]:py-1'
+              : preview
+                ? 'grid min-w-0 gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3'
+                : 'grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2'
         }
       >
         {cards}

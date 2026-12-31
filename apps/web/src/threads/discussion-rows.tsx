@@ -1,4 +1,5 @@
-import { ContentItem, ContentItemHeading } from '@rezics/ui/content-item';
+import { ContentItemHeading } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { PinIcon } from 'lucide-react';
 import { FeedRows } from '../features/feed/feed-results';
 import { m } from '../paraglide/messages.js';
@@ -9,7 +10,7 @@ import { ConversationKind } from './conversation-presentation';
 import { useDiscussionOpening } from './discussion-trail';
 import { DiscussionActivity } from './discussion-activity';
 import { DiscussionUnread } from './discussion-unread';
-import { DiscussionRowActions } from './discussion-row-actions';
+import { useDiscussionRowActions } from './discussion-row-actions';
 import { QuestionStatus } from './question-status';
 import { Byline } from './byline';
 import type { DiscussionPage } from './publication-discussions';
@@ -41,6 +42,7 @@ export function DiscussionRows({
   const realm = !!realmOwner;
   const opening = useDiscussionOpening(returnHref);
   const locale = getLocale();
+  const controls = useDiscussionRowActions(actions);
   const questions = new Map(page.questions?.map((question) => [question.threadId, question]));
   function row(thread: ReadyPage['threads'][number], pinned: boolean) {
     const question = questions.get(thread.id);
@@ -51,26 +53,16 @@ export function DiscussionRows({
     const activity = thread.activity ?? (answer ? { replyStatus: 'answered' as const } : undefined);
     const title = thread.title ?? m.threads_untitled();
     const href = threadLocation(locale, thread, undefined, undefined, undefined, returnHref);
+    const commands = controls?.({ thread, href, verification });
     return (
-      <ContentItem
+      <FeedCard
         key={thread.id}
         id={`discussion-${thread.id}`}
         onClick={opening.onClick}
-        density="compact"
-        railPlacement="beside"
         primaryLinkDataSlot={realm ? thread.id : 'discussion'}
         headingLevel={pinned ? 3 : 2}
         title={title}
         href={href}
-        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 [overflow-wrap:anywhere]
-          [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=title]]:leading-snug sm:[&_[data-content-item-slot=title]]:text-[17px]
-          [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=preview]]:mt-1
-          [&>div:has([data-slot=discussion-row-actions])]:grid-cols-[minmax(0,1fr)_auto_auto] [&>div:has([data-slot=discussion-row-actions])]:gap-x-1
-          [&_div:has(>[data-content-item-slot=actions])]:contents [&_[data-content-item-slot=actions]]:contents [&_[data-slot=discussion-row-actions]]:contents
-          max-sm:[&_div:has(>[data-content-item-slot=title])]:contents
-          max-sm:[&_[data-content-item-slot=metadata]]:col-span-full max-sm:[&_[data-content-item-slot=metadata]]:order-1
-          max-sm:[&_[data-content-item-slot=preview]]:col-span-full max-sm:[&_[data-content-item-slot=preview]]:order-2
-          [&_[data-slot=content-action-feedback]]:order-last [&_[data-slot=content-action-feedback]]:mt-2"
         metadata={
           <>
             <Byline
@@ -116,16 +108,10 @@ export function DiscussionRows({
             <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">{thread.excerpt}</p>
           ) : undefined
         }
-        actions={
+        actions={commands?.save}
+        menu={
           actions ? (
-            <DiscussionRowActions
-              key={actions.origin.key}
-              thread={thread}
-              href={href}
-              verification={verification}
-              origin={actions.origin}
-              reader={actions.reader}
-            />
+            commands?.menu
           ) : realm ? undefined : (
             <ResourceMoreActions
               contentTitle={title}

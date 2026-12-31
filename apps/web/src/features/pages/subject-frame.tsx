@@ -48,7 +48,7 @@ import type { AuthoredPublicOrigin } from './semantic-render-port';
 import { VIEWS, type View } from '@rezics/composition';
 import { SubjectListFrame, SubjectListHeading } from './subject-list-heading';
 import { useContext, useState, type ComponentProps, type ReactNode } from 'react';
-import { ArrowLeft, Ellipsis, MessagesSquare } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Ellipsis, MessagesSquare } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Cover, type CoverLabels, type CoverRatio } from '@rezics/ui/cover';
@@ -222,239 +222,265 @@ export function SubjectFrame({
   };
   const questions = activeTab === 'questions';
   const collectionVisit = returnTo?.startsWith(`/${locale}/collections/`) ? returnTo : undefined;
-  const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
+  const toolsLabel = (list ? m.literary_edition_work_options : m.rw_subject_nav_tools)({}, { locale: locale as never });
   return (
     <div
       data-slot="subject-frame"
       data-view-page={activeTab ?? view}
-      className="@container relative min-w-0 border-b border-border pb-3"
+      className={cn('@container relative min-w-0 border-b border-border', list ? 'pb-1.5' : 'pb-3')}
     >
       {collectionVisit ? <CollectionVisitLink href={collectionVisit} locale={locale} /> : null}
-      <header data-slot="subject-header" className="flex min-h-11 min-w-0 items-center gap-[10px] pe-[52px]">
-        <Cover
-          subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
-          cover={coverOf(frame.summary ?? undefined)}
-          size="xs"
-          {...(list && { className: 'max-w-10 sm:max-w-12' })}
-          src={coverSrc}
-          suitability={reader.suitability}
-          decorative
-          {...(coverLabels ? { labels: coverLabels } : {})}
-          ratio={ratio ?? '5:7'}
-        />
-        <div className="min-w-0 flex-1">
-          <div id="subject-heading" tabIndex={-1}>
-            <Link
-              href={overviewHref}
-              className={cn(
-                linkClass,
-                frame.title.text ? linkColor : 'text-muted-foreground',
-                'flex min-h-11 w-fit max-w-full items-center gap-[8px] font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                list ? 'min-h-6 text-sm font-medium text-muted-foreground' : book && 'font-work-title text-lg',
+      <div className={list ? 'flex min-w-0 items-end gap-x-1' : 'contents'}>
+        <header
+          data-slot="subject-header"
+          className={cn('flex min-h-11 min-w-0 items-center gap-[10px]', list ? 'flex-1' : 'pe-[52px]')}
+        >
+          {!list && (
+            <Cover
+              subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
+              cover={coverOf(frame.summary ?? undefined)}
+              size="xs"
+              src={coverSrc}
+              suitability={reader.suitability}
+              decorative
+              {...(coverLabels ? { labels: coverLabels } : {})}
+              ratio={ratio ?? '5:7'}
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <div id="subject-heading" tabIndex={-1}>
+              <Link
+                href={overviewHref}
+                className={cn(
+                  linkClass,
+                  frame.title.text ? linkColor : 'text-muted-foreground',
+                  'flex min-h-11 w-fit max-w-full items-center gap-[8px] font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  list
+                    ? 'min-h-6 text-[13px] font-medium text-muted-foreground sm:text-sm'
+                    : book && 'font-work-title text-lg',
+                )}
+                {...(frame.title.lang ? { lang: frame.title.lang } : {})}
+              >
+                <ArrowLeft aria-hidden="true" className="size-[16px] shrink-0 rtl:rotate-180" />
+                <span className={cn('min-w-0 whitespace-normal wrap-anywhere', !editionReviews && 'line-clamp-2')}>
+                  {title}
+                </span>
+              </Link>
+              {list && (
+                <div data-slot="view-heading" className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                  <h1 className="text-lg font-semibold tracking-tight wrap-anywhere sm:text-xl">{list.label}</h1>
+                  <span
+                    ref={list.setCount}
+                    className="text-sm text-muted-foreground tabular-nums empty:hidden max-sm:sr-only"
+                  />
+                </div>
               )}
-              {...(frame.title.lang ? { lang: frame.title.lang } : {})}
-            >
-              <ArrowLeft aria-hidden="true" className="size-[16px] shrink-0 rtl:rotate-180" />
-              <span className={cn('min-w-0 whitespace-normal wrap-anywhere', !editionReviews && 'line-clamp-2')}>
-                {title}
-              </span>
-            </Link>
-            {list && (
-              <div data-slot="view-heading" className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-                <h1 className="text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">{list.label}</h1>
-                <span ref={list.setCount} className="text-sm text-muted-foreground tabular-nums empty:hidden" />
-              </div>
+              {editionReviews && frame.date && <p className="ms-6 text-sm text-muted-foreground">{frame.date}</p>}
+            </div>
+            {questions && (
+              <a
+                data-slot="subject-discussion-return"
+                href={viewNavigationHref(destinations, 'discussion')}
+                className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
+                {tabLabels.names.discussion}
+              </a>
             )}
-            {editionReviews && frame.date && <p className="ms-6 text-sm text-muted-foreground">{frame.date}</p>}
           </div>
-          {questions && (
-            <a
-              data-slot="subject-discussion-return"
-              href={viewNavigationHref(destinations, 'discussion')}
-              className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
-              {tabLabels.names.discussion}
-            </a>
+          {list && (
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 self-end empty:hidden">
+              {list.actions}
+              <div ref={list.setControls} className="empty:hidden" />
+            </div>
           )}
-        </div>
-        {list && (
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden">
-            {list.actions}
-            <div ref={list.setControls} className="empty:hidden" />
+        </header>
+        <AnchoredDisclosure
+          key={JSON.stringify([viewBase, activeTab ?? view, realm, observedContext])}
+          data-slot="subject-tools"
+          className={cn('group/tools z-30', list ? 'max-w-[42%] shrink-0' : 'absolute end-0 top-0')}
+          summaryClassName={cn(
+            'flex list-none items-center justify-center no-underline marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring group-open/tools:bg-muted',
+            list
+              ? 'ui-touch-target gap-1 rounded-md px-1.5 text-[13px] text-muted-foreground sm:text-sm'
+              : 'size-[44px] rounded-full text-foreground',
+          )}
+          title={toolsLabel}
+          label={
+            list ? (
+              <>
+                <span className="min-w-0 wrap-anywhere">{toolsLabel}</span>
+                <ChevronDown aria-hidden className="size-3.5 shrink-0 group-open/tools:rotate-180" />
+              </>
+            ) : (
+              <>
+                <Ellipsis aria-hidden="true" className="size-[20px]" />
+                <span className="sr-only">{toolsLabel}</span>
+              </>
+            )
+          }
+          panelClassName="@container end-0 top-full w-[min(100cqi,34rem)] space-y-4"
+        >
+          <div className="min-w-0 space-y-1 text-sm wrap-anywhere text-muted-foreground">
+            <bdi className="block font-semibold text-foreground" lang={frame.title.lang ?? undefined}>
+              {title}
+            </bdi>
+            {frame.original && (
+              <span lang={frame.original.lang} className="block">
+                {frame.original.text}
+              </span>
+            )}
+            {facts.length > 0 && <MetaLine items={facts} />}
           </div>
-        )}
-      </header>
-      <AnchoredDisclosure
-        key={JSON.stringify([viewBase, activeTab ?? view, realm, observedContext])}
-        data-slot="subject-tools"
-        className={cn('group/tools absolute end-0 z-30', list ? 'top-1.5 sm:top-3' : 'top-0')}
-        summaryClassName="flex size-[44px] list-none items-center justify-center rounded-full text-foreground no-underline marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring group-open/tools:bg-muted"
-        title={toolsLabel}
-        label={
-          <>
-            <Ellipsis aria-hidden="true" className="size-[20px]" />
-            <span className="sr-only">{toolsLabel}</span>
-          </>
-        }
-        panelClassName="@container end-0 top-full w-[min(100cqi,34rem)] space-y-4"
-      >
-        <div className="min-w-0 space-y-1 text-sm wrap-anywhere text-muted-foreground">
-          <bdi className="block font-semibold text-foreground" lang={frame.title.lang ?? undefined}>
-            {title}
-          </bdi>
-          {frame.original && (
-            <span lang={frame.original.lang} className="block">
-              {frame.original.text}
-            </span>
+          {list && <div ref={list.setTools} className="space-y-2 empty:hidden" />}
+          {!navigation && !(book && (view === 'contents' || view === 'reviews' || view === 'relations')) && (
+            <SubjectViewDirectory {...destinations} active={activeTab ?? view} />
           )}
-          {facts.length > 0 && <MetaLine items={facts} />}
-        </div>
-        {list && <div ref={list.setTools} className="space-y-2 empty:hidden" />}
-        {!navigation && !(book && (view === 'contents' || view === 'reviews' || view === 'relations')) && (
-          <SubjectViewDirectory {...destinations} active={activeTab ?? view} />
-        )}
-        {libraryActions}
-        {!realm && (
-          <div data-slot="actions">
-            <EditorialEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm}>
-              {frame.type === 'wd:Q209163' ? (
-                <AddonProfileEntry id={frame.id} label={title} locale={locale} />
-              ) : (
-                <AddonProfileEntry locale={locale} {...(frame.type === 'schema:VideoGame' ? { work: frame.id } : {})} />
-              )}
-              {view === 'editions' && <PublicationEditorEntry work={frame.id} locale={locale} />}
-              {(frame.type === 'schema:Person' || frame.type === 'schema:Organization') && (
-                <PeopleProfileEntry id={frame.id} label={title} locale={locale} />
-              )}
-              {frame.type === 'schema:Organization' && observedContext && (
-                <ProducerHistoryEntry
-                  id={frame.id}
-                  label={title}
-                  locale={locale}
-                  context={observedContext}
-                  realm={realm}
-                  currentHref={location.publicHref}
-                />
-              )}
-              {view === 'credits' && <PeopleProfileEntry work={frame.id} locale={locale} />}
-              <GameProfileEntry id={frame.id} type={frame.type} label={title} locale={locale} />
-              {(frame.type === 'schema:Book' || frame.type === 'schema:BookSeries') && (
-                <LiteraryProfileEntry id={frame.id} label={title} type={frame.type} locale={locale} />
-              )}
-              <CreateSubjectEntry locale={locale} />
-              {frame.type === 'wd:Q2620972' && (
-                <StoryArcProfileEntry id={frame.id} label={title} locale={locale} realm={realm} />
-              )}
-              {frame.type === 'wd:Q95074' && (
-                <>
-                  <CharacterProfileEntry
+          {libraryActions}
+          {!realm && (
+            <div data-slot="actions">
+              <EditorialEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm}>
+                {frame.type === 'wd:Q209163' ? (
+                  <AddonProfileEntry id={frame.id} label={title} locale={locale} />
+                ) : (
+                  <AddonProfileEntry
+                    locale={locale}
+                    {...(frame.type === 'schema:VideoGame' ? { work: frame.id } : {})}
+                  />
+                )}
+                {view === 'editions' && <PublicationEditorEntry work={frame.id} locale={locale} />}
+                {(frame.type === 'schema:Person' || frame.type === 'schema:Organization') && (
+                  <PeopleProfileEntry id={frame.id} label={title} locale={locale} />
+                )}
+                {frame.type === 'schema:Organization' && observedContext && (
+                  <ProducerHistoryEntry
                     id={frame.id}
                     label={title}
-                    context={observedContext}
-                    via={returnTo}
                     locale={locale}
+                    context={observedContext}
+                    realm={realm}
+                    currentHref={location.publicHref}
                   />
-                  <CharacterRelationshipsEntry id={frame.id} label={title} locale={locale} />
-                </>
-              )}
-              {(view === 'characters' || view === 'credits') && frame.type !== 'wd:Q95074' && (
-                <CharacterProfileEntry work={frame.id} locale={locale} />
-              )}
-              {authoredEntry}
-              <SubjectFactsEntry id={frame.id} label={title} locale={locale} origin={factsOrigin} />
-              {frame.type === 'schema:Recipe' && (
-                <RecipeEditorEntry
+                )}
+                {view === 'credits' && <PeopleProfileEntry work={frame.id} locale={locale} />}
+                <GameProfileEntry id={frame.id} type={frame.type} label={title} locale={locale} />
+                {(frame.type === 'schema:Book' || frame.type === 'schema:BookSeries') && (
+                  <LiteraryProfileEntry id={frame.id} label={title} type={frame.type} locale={locale} />
+                )}
+                <CreateSubjectEntry locale={locale} />
+                {frame.type === 'wd:Q2620972' && (
+                  <StoryArcProfileEntry id={frame.id} label={title} locale={locale} realm={realm} />
+                )}
+                {frame.type === 'wd:Q95074' && (
+                  <>
+                    <CharacterProfileEntry
+                      id={frame.id}
+                      label={title}
+                      context={observedContext}
+                      via={returnTo}
+                      locale={locale}
+                    />
+                    <CharacterRelationshipsEntry id={frame.id} label={title} locale={locale} />
+                  </>
+                )}
+                {(view === 'characters' || view === 'credits') && frame.type !== 'wd:Q95074' && (
+                  <CharacterProfileEntry work={frame.id} locale={locale} />
+                )}
+                {authoredEntry}
+                <SubjectFactsEntry id={frame.id} label={title} locale={locale} origin={factsOrigin} />
+                {frame.type === 'schema:Recipe' && (
+                  <RecipeEditorEntry
+                    id={frame.id}
+                    label={title}
+                    locale={locale}
+                    context={observedContext}
+                    previous={returnTo}
+                  />
+                )}
+                {isScreenType(frame.type) && <ScreenProfileEntry id={frame.id} label={title} locale={locale} />}
+                {(frame.type === 'schema:ComicSeries' || frame.type === 'schema:PublicationVolume') && (
+                  <MangaProfileEntry
+                    id={frame.id}
+                    label={title}
+                    locale={locale}
+                    origin={
+                      (context ?? frame.context)
+                        ? mangaObservedOrigin({
+                            subject: frame.id,
+                            type: frame.type as 'schema:ComicSeries' | 'schema:PublicationVolume',
+                            context: (context ?? frame.context)!,
+                            ...(realm ? { realm } : {}),
+                            returnHref: `${contextHref(base, realm)}#manga-reader`,
+                          })
+                        : undefined
+                    }
+                  />
+                )}
+                {!realm && observedContext === candidateContext && frame.type === 'schema:MusicAlbum' && (
+                  <AlbumProfileEntry id={frame.id} label={title} locale={locale} />
+                )}
+                <SubjectTermsEntry id={frame.id} label={title} locale={locale} origin={termsOrigin} />
+                <ReleaseFidelityEntry
                   id={frame.id}
+                  type={frame.type}
                   label={title}
                   locale={locale}
                   context={observedContext}
-                  previous={returnTo}
+                  returnHref={releaseOrigin}
                 />
-              )}
-              {isScreenType(frame.type) && <ScreenProfileEntry id={frame.id} label={title} locale={locale} />}
-              {(frame.type === 'schema:ComicSeries' || frame.type === 'schema:PublicationVolume') && (
-                <MangaProfileEntry
-                  id={frame.id}
-                  label={title}
-                  locale={locale}
-                  origin={
-                    (context ?? frame.context)
-                      ? mangaObservedOrigin({
-                          subject: frame.id,
-                          type: frame.type as 'schema:ComicSeries' | 'schema:PublicationVolume',
-                          context: (context ?? frame.context)!,
-                          ...(realm ? { realm } : {}),
-                          returnHref: `${contextHref(base, realm)}#manga-reader`,
-                        })
-                      : undefined
-                  }
-                />
-              )}
-              {!realm && observedContext === candidateContext && frame.type === 'schema:MusicAlbum' && (
-                <AlbumProfileEntry id={frame.id} label={title} locale={locale} />
-              )}
-              <SubjectTermsEntry id={frame.id} label={title} locale={locale} origin={termsOrigin} />
-              <ReleaseFidelityEntry
+                {view === 'contents' && (
+                  <WorkPartsEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm} />
+                )}
+                <SubjectChangesLink id={frame.id} title={title} locale={locale} />
+              </EditorialEntry>
+            </div>
+          )}
+          {realm && view === 'details' && authoredOrigin && (
+            <div data-slot="actions">
+              <EditorialEntry
                 id={frame.id}
-                type={frame.type}
                 label={title}
                 locale={locale}
                 context={observedContext}
-                returnHref={releaseOrigin}
-              />
-              {view === 'contents' && (
-                <WorkPartsEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm} />
-              )}
-              <SubjectChangesLink id={frame.id} title={title} locale={locale} />
-            </EditorialEntry>
-          </div>
-        )}
-        {realm && view === 'details' && authoredOrigin && (
-          <div data-slot="actions">
-            <EditorialEntry
-              id={frame.id}
+                realm={realm}
+                includeDefaultEntries={false}
+              >
+                {authoredEntry}
+              </EditorialEntry>
+            </div>
+          )}
+          {realm && view === 'contents' && (
+            <WorkPartsEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm} />
+          )}
+          <div className="grid min-w-0 gap-4 empty:hidden">
+            <OrganizationHistorySlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
+            <KnowledgeDiscoverySlot subjectId={frame.id} locale={locale} visitHref={location.publicHref} />
+            <SubjectExploreSlot
+              subjectId={frame.id}
+              subjectTypes={frame.summary?.types}
+              quotationSource={frame.quotationSource && observedContext === frame.context}
+              subjectType={frame.type}
+              label={title}
+              locale={locale}
+              geographyZone={geographyZone}
+              context={observedContext}
+              realm={realm}
+              returnTo={quotationReturn}
+              publicReturnHref={conceptReturnHref}
+              musicReturnTo={location.publicHref}
+            />
+            <ReleaseFidelitySlot
+              subjectId={frame.id}
+              subjectType={frame.type}
               label={title}
               locale={locale}
               context={observedContext}
-              realm={realm}
-              includeDefaultEntries={false}
-            >
-              {authoredEntry}
-            </EditorialEntry>
+              returnHref={releaseOrigin}
+            />
+            <CatalogueFileSlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
           </div>
-        )}
-        {realm && view === 'contents' && (
-          <WorkPartsEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm} />
-        )}
-        <div className="grid min-w-0 gap-4 empty:hidden">
-          <OrganizationHistorySlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
-          <KnowledgeDiscoverySlot subjectId={frame.id} locale={locale} visitHref={location.publicHref} />
-          <SubjectExploreSlot
-            subjectId={frame.id}
-            subjectTypes={frame.summary?.types}
-            quotationSource={frame.quotationSource && observedContext === frame.context}
-            subjectType={frame.type}
-            label={title}
-            locale={locale}
-            geographyZone={geographyZone}
-            context={observedContext}
-            realm={realm}
-            returnTo={quotationReturn}
-            publicReturnHref={conceptReturnHref}
-            musicReturnTo={location.publicHref}
-          />
-          <ReleaseFidelitySlot
-            subjectId={frame.id}
-            subjectType={frame.type}
-            label={title}
-            locale={locale}
-            context={observedContext}
-            returnHref={releaseOrigin}
-          />
-          <CatalogueFileSlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
-        </div>
-      </AnchoredDisclosure>
+        </AnchoredDisclosure>
+      </div>
       {navigation}
       {returnTo && !collectionVisit && !navigationOwnsReturn ? (
         <a
@@ -626,7 +652,11 @@ export function SubjectViewPage({
     <div
       className={cn(
         'flex w-full min-w-0 flex-col',
-        page.view === 'reviews' || bookContents || literaryEditions ? 'gap-4' : 'gap-8',
+        literaryEditions
+          ? 'mx-auto max-w-[49rem] gap-2 lg:has-[[data-filter-rail]]:max-w-[65rem]'
+          : page.view === 'reviews' || bookContents
+            ? 'gap-4'
+            : 'gap-8',
       )}
     >
       {frame}

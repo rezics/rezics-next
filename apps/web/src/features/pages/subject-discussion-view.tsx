@@ -7,7 +7,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../she
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { questionListReturn } from '../../threads/publication-return';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -19,7 +19,7 @@ import { subjectSelectionSearch } from '../../threads/subject-selection-search';
 import { DiscussionActivity, replyLabel } from '../../threads/discussion-activity';
 import { subjectDiscussionSelectionFromParams, subjectReplyStatuses } from '../../threads/subject-discussion-selection';
 import { DiscussionUnread } from '../../threads/discussion-unread';
-import { DiscussionRowActions } from '../../threads/discussion-row-actions';
+import { useDiscussionRowActions } from '../../threads/discussion-row-actions';
 import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import { FeedActionBar } from '../feed/action-bar';
@@ -424,12 +424,13 @@ function DiscussionRow({
   rowAnchor?: string | undefined;
 }) {
   const options = { locale: locale as never };
+  const controls = useDiscussionRowActions(rowActions);
   if (item.kind === 'quotation') {
     const href = subjectCompanionHref({ id: item.id, label: item.label ?? '' }, locale, 'quotations');
     const returnTo = subjectCommunityVisitReturn(returnHref, locale);
     const destination = returnTo && returnTo.length <= 2048 ? `${href}?${new URLSearchParams({ returnTo })}` : href;
     return (
-      <ContentItem
+      <FeedCard
         data-feed-kind="quotation"
         headingLevel={2}
         title={item.label || m.subject_quotation({}, options)}
@@ -456,6 +457,13 @@ function DiscussionRow({
   const watch = thread.actions?.watch;
   // Keep the focused link while renewing the reader’s controls and spoiler consent.
   const actionScope = JSON.stringify([rowActions?.reader, rowActions?.origin.key]);
+  const commands = controls?.({
+    thread: { id: thread.id, title: thread.title, revisionId: thread.postRevisionId ?? null },
+    href,
+    verification: thread.postRevisionId && thread.actions?.overflow ? rowActions?.verification : undefined,
+    watch: !thread.actions || watch?.state === 'current' || watch?.state === 'sign_in_required',
+    questionReply: kind === 'question' && thread.postRevisionId ? thread.actions?.reply : undefined,
+  });
   const actions = (
     <FeedActionBar
       locale={locale}
@@ -467,18 +475,7 @@ function DiscussionRow({
       replyCount={kind === 'review' ? subjectReplyCount(thread) : undefined}
       reply={{ href: threadCommentsHref(repliesHref), public: true, id: repliesId }}
     >
-      {rowActions && (
-        <DiscussionRowActions
-          key={actionScope}
-          thread={{ id: thread.id, title: thread.title, revisionId: thread.postRevisionId ?? null }}
-          href={href}
-          reader={rowActions.reader}
-          origin={rowActions.origin}
-          verification={thread.postRevisionId && thread.actions?.overflow ? rowActions.verification : undefined}
-          watch={!thread.actions || watch?.state === 'current' || watch?.state === 'sign_in_required'}
-          questionReply={kind === 'question' && thread.postRevisionId ? thread.actions?.reply : undefined}
-        />
-      )}
+      {commands?.save}
     </FeedActionBar>
   );
   const kindLabel =
@@ -514,6 +511,7 @@ function DiscussionRow({
         data-feed-kind={kind}
       >
         <SubjectReviewRow
+          menu={commands?.menu}
           source={
             <>
               {source}
@@ -536,11 +534,11 @@ function DiscussionRow({
       </li>
     );
   return (
-    <ContentItem
+    <FeedCard
       data-feed-kind={kind}
       id={rowAnchor}
       actions={actions}
-      railPlacement="below"
+      menu={commands?.menu}
       primaryLinkDataSlot={kind === 'question' ? 'subject-question' : 'subject-opening'}
       className="scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] [&>a]:scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] [&>a:focus]:outline-2 [&>a:focus]:outline-offset-2 [&>a:focus]:outline-ring"
       headingLevel={2}

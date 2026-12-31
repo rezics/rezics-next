@@ -1,4 +1,5 @@
-import { openResourceDetails } from '../../support/resource-details';
+import { openStoryCriteria } from './search-results-story';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -169,7 +170,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual SearchPage and AppShell with supplied illustrative metadata and exact selected URL operands. No metadata lookup is added. Known, missing, mixed and growth fixtures include long multilingual text. Authority controls exercise the existing recovery/abort adapter, not native authority. Use the disclosure to review additional selections and the details action to identify their exact operands.',
+          'Actual SearchPage and AppShell with supplied illustrative metadata and exact selected URL operands. No metadata lookup is added. Known, missing, mixed and growth fixtures include long multilingual text. Authority controls exercise the existing recovery/abort adapter, not native authority. Use +N to review additional selections and Search options to inspect their exact operands.',
       },
     },
   },
@@ -212,14 +213,19 @@ export const UnnamedKinds: Story = {
 
 async function allConstraints(selected: HTMLElement) {
   const document = selected.ownerDocument;
-  const more = selected.querySelector<HTMLButtonElement>('button[data-search-more-constraints]');
-  if (more) {
-    await userEvent.click(more);
-    await waitFor(() => expect(document.querySelectorAll('[data-search-constraints]')).toHaveLength(2));
-  }
-  const groups = [...document.querySelectorAll<HTMLElement>('[data-search-constraints]')];
-  const links = groups.flatMap((group) => [...group.querySelectorAll('a')]);
-  const labels = groups.map((group) => group.textContent).join(' ');
+  const more = selected
+    .closest('[data-filter-summary]')
+    ?.querySelector<HTMLButtonElement>('[data-filter-more]:not([inert])');
+  if (more) await userEvent.click(more);
+  const group = more
+    ? await waitFor(() => {
+        const list = document.querySelector<HTMLElement>('[data-search-review-removals]');
+        expect(list).toBeVisible();
+        return list!;
+      })
+    : selected;
+  const links = [...group.querySelectorAll('a')];
+  const labels = group.textContent;
   if (more) {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(more).toHaveFocus());
@@ -230,22 +236,25 @@ async function allConstraints(selected: HTMLElement) {
 export const KnownLabels: Story = {
   render: () => <Journey labels="known" />,
   play: async ({ canvasElement }) => {
-    const selected = await within(canvasElement).findByRole('list', { name: m.refinement_selected() });
-    await expect(within(selected).getAllByRole('link', { name: /Book/ })).toHaveLength(2);
-    await expect(selected.textContent).toContain(longLabel);
+    const selected = await within(canvasElement).findByRole('list', {
+      name: filterApplicationCopy(getLocale()).current,
+    });
+    const { links, labels } = await allConstraints(selected);
+    await expect(links.filter((link) => link.getAttribute('aria-label')?.includes('Book'))).toHaveLength(2);
+    await expect(labels).toContain(longLabel);
   },
 };
 export const MissingLabels: Story = {
   render: () => <Journey labels="missing" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const selected = await canvas.findByRole('list', { name: m.refinement_selected() });
+    const selected = await canvas.findByRole('list', { name: filterApplicationCopy(getLocale()).current });
     const { links, labels } = await allConstraints(selected);
     await expect(new Set(links.map((link) => link.getAttribute('aria-label'))).size).toBe(links.length);
     await expect(labels).toContain(m.search_constraint_identity_kind_unavailable());
     await expect(labels).toContain(m.search_constraint_identity_property_unavailable());
     await expect(labels).toContain(m.search_constraint_identity_value_unavailable());
-    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    await openStoryCriteria(canvasElement);
     const code = canvasElement.ownerDocument.querySelector<HTMLElement>('[data-search-constraint-details] code')!;
     code.focus();
     await expect(code).toHaveFocus();
@@ -253,6 +262,7 @@ export const MissingLabels: Story = {
       'fixture:opaque-unit',
     );
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(code).not.toBeInTheDocument());
     const url = new URL(links[0]!.getAttribute('href')!, 'https://example.test');
     await expect(url.searchParams.get('type')).toBeNull();
     await expect(url.searchParams.getAll('f.schema:genre')).toEqual(['fixture:genre-a', 'fixture:genre-b']);
@@ -261,8 +271,10 @@ export const MissingLabels: Story = {
     );
     await expect(url.searchParams.get('cursor')).toBeNull();
     // Clear every selected constraint using the existing individual keyboard actions.
-    while (canvas.queryByRole('list', { name: m.refinement_selected() })) {
-      const first = within(canvas.getByRole('list', { name: m.refinement_selected() })).getAllByRole('link')[0]!;
+    while (canvas.queryByRole('list', { name: filterApplicationCopy(getLocale()).current })) {
+      const first = within(canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current })).getAllByRole(
+        'link',
+      )[0]!;
       const href = first.getAttribute('href');
       first.focus();
       await userEvent.keyboard('{Enter}');
@@ -270,16 +282,16 @@ export const MissingLabels: Story = {
         expect(canvasElement.querySelector('[data-search-constraints] a')?.getAttribute('href')).not.toBe(href),
       );
     }
-    await expect(
-      canvasElement.querySelector(`[data-details-label="${m.search_constraint_identity_details()}"]`),
-    ).toBeNull();
+    await expect(canvasElement.querySelector('[data-search-constraints]')).toBeNull();
   },
 };
 export const MixedMetadata: Story = { render: () => <Journey labels="mixed" /> };
 export const ManyMissingLongValues: Story = {
   render: () => <Journey labels="many" />,
   play: async ({ canvasElement }) => {
-    const selected = await within(canvasElement).findByRole('list', { name: m.refinement_selected() });
+    const selected = await within(canvasElement).findByRole('list', {
+      name: filterApplicationCopy(getLocale()).current,
+    });
     await expect((await allConstraints(selected)).links).toHaveLength(35);
     await expect(selected.querySelector('.truncate')).toBeNull();
   },
@@ -288,12 +300,12 @@ export const CurrentAuthorityLoss: Story = {
   render: () => <Journey labels="mixed" retirement />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('list', { name: m.refinement_selected() });
+    await canvas.findByRole('list', { name: filterApplicationCopy(getLocale()).current });
     await userEvent.click(canvas.getByRole('button', { name: 'Fixture: lose current authority' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-search-recovery="denied"]')).not.toBeNull());
     await expect(canvasElement.innerHTML).not.toContain(retainedLabel);
     await expect(canvasElement.innerHTML).not.toContain(longLabel);
-    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    await openStoryCriteria(canvasElement);
     await expect(canvasElement.ownerDocument.querySelector('[data-search-constraint-details]')?.textContent).toContain(
       'fixture:genre-a',
     );
@@ -303,7 +315,7 @@ export const LateResultRetirement: Story = {
   render: () => <Journey labels="mixed" retirement />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('list', { name: m.refinement_selected() });
+    await canvas.findByRole('list', { name: filterApplicationCopy(getLocale()).current });
     await userEvent.click(canvas.getByRole('button', { name: 'Fixture: retire pending read' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Fixture: deliver late response' }));
     await canvas.findByText('Fixture: retired response settled');

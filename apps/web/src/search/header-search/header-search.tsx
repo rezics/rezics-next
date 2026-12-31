@@ -419,7 +419,7 @@ export function HeaderSearchView({
   const catalogueHint =
     !editorOpen && catalogueName && m.header_search_in_scope({ scope: catalogueName }, messageOptions);
   const searchPrompt = region?.catalogue
-    ? m.search_placeholder({}, messageOptions)
+    ? (!detailsPresent && (region.cataloguePlaceholder || catalogueHint)) || m.search_placeholder({}, messageOptions)
     : m.header_search_global({}, messageOptions);
   const subjects =
     suggestions === 'ready' ? (result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - pages.length) : [];
@@ -1930,6 +1930,7 @@ function HeaderSearchController({
           summary: editingRoute ? region?.summary : undefined,
           catalogue: editingRoute && region?.catalogue,
           catalogueLabel: editingRoute ? region?.catalogueLabel : undefined,
+          cataloguePlaceholder: editingRoute ? region?.cataloguePlaceholder : undefined,
           activeCount: editingRoute
             ? (region?.activeCount ?? 0)
             : suggestionFields.filter(([key]) => key !== 'syntax' && key !== 'sort' && key !== 'filter').length,

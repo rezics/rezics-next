@@ -3,15 +3,16 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { browserSessionOwner } from '../../session/browser-state';
 import type { EditionSelection } from './edition-filters';
 
-type Membership = { holder: string; statement: string; cursor?: string | undefined };
+type History = readonly (string | null)[];
+type Membership = { holder: string; statement: string; cursor?: string | undefined; history?: History };
 export type ReleaseArrival = Membership & { selection: EditionSelection | undefined };
+type PageTurn = { cursor: string | null; history: History; selection: EditionSelection | undefined };
 type Visit = {
   scope: string;
   revision: number;
   origin: string;
   destination?: string;
-  arrival: ReleaseArrival;
-};
+} & ({ arrival: ReleaseArrival } | { turn: PageTurn });
 
 // Only the most recent pair in this document. Neither history nor the URL gets private criteria.
 const visits = new WeakMap<AnyRouter, Visit>();
@@ -29,17 +30,24 @@ function ordinaryLink(event: MouseEvent<HTMLAnchorElement>) {
     return link;
 }
 
-export function useNativeReleaseVisit(scope: string | undefined, reading?: string) {
+export function useNativeReleaseVisit(scope: string | undefined, reading?: string, cursor?: string | null) {
   const router = useRouter({ warn: false });
   const [opener] = useState(() => {
     if (!scope && reading === undefined) return;
     const visit = router && visits.get(router);
-    if (
-      visit?.destination &&
-      visit.origin === router.history.location.state.__TSR_key &&
-      visit.revision === browserSessionOwner.getSnapshot().revision
-    )
-      return visit;
+    if (!visit || visit.revision !== browserSessionOwner.getSnapshot().revision) return;
+    const entry = router.history.location.state.__TSR_key;
+    if ('turn' in visit) {
+      // During a route replacement the previous section may still render under the new URL.
+      // Only the settled page may consume the handoff and derive current choices.
+      if (
+        router.state.status === 'idle' &&
+        visit.destination &&
+        visit.destination === entry &&
+        visit.turn.cursor === cursor
+      )
+        return visit;
+    } else if (visit.destination && visit.origin === entry) return visit;
   });
   // A prepared game can supersede the anonymous projection before the first real reading.
   // Further source replacements retire the return even if the Work and account are unchanged.
@@ -53,37 +61,71 @@ export function useNativeReleaseVisit(scope: string | undefined, reading?: strin
       ? opener
       : undefined;
   useEffect(() => {
-    if (back && visits.get(router) === back) visits.delete(router);
+    if (!back || visits.get(router) !== back) return;
+    if ('arrival' in back) {
+      visits.delete(router);
+      return;
+    }
+    // Replacing an unchanged first-page URL can retire an intermediate section in the same frame.
+    const frame = requestAnimationFrame(() => {
+      if (visits.get(router) === back) visits.delete(router);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [back, router]);
 
+  function follow(href: string, row: Membership, selection: EditionSelection | undefined) {
+    const origin = router?.history.location.state.__TSR_key;
+    if (
+      !scope ||
+      !origin ||
+      !/^\/[^/]+\/subjects\//u.test(href) ||
+      !new URL(href, 'https://rezics.invalid').searchParams.has('via')
+    )
+      return false;
+    const visit: Visit = {
+      scope,
+      origin,
+      revision: browserSessionOwner.getSnapshot().revision,
+      arrival: {
+        holder: row.holder,
+        statement: row.statement,
+        cursor: row.cursor,
+        ...(row.history ? { history: row.history } : {}),
+        selection,
+      },
+    };
+    visits.set(router, visit);
+    void router.navigate({ href }).then(() => {
+      const destination = router.history.location;
+      const key = destination.state.__TSR_key;
+      if (key && destination.href === href) visit.destination = key;
+    });
+    return true;
+  }
   return {
-    arrival: back?.arrival,
-    open(event: MouseEvent<HTMLAnchorElement>, row: Membership, selection: EditionSelection | undefined) {
-      const link = ordinaryLink(event);
-      const href = link?.getAttribute('href');
+    arrival: back && 'arrival' in back ? back.arrival : undefined,
+    turn: back && 'turn' in back ? back.turn : undefined,
+    previous(event: MouseEvent<HTMLAnchorElement>, turn: PageTurn) {
+      const href = ordinaryLink(event)?.getAttribute('href');
       const origin = router?.history.location.state.__TSR_key;
-      if (
-        !scope ||
-        !origin ||
-        !link ||
-        !href ||
-        !/^\/[^/]+\/subjects\//u.test(href) ||
-        !new URL(link.href).searchParams.has('via')
-      )
-        return;
-      const visit: Visit = {
-        scope,
-        origin,
-        revision: browserSessionOwner.getSnapshot().revision,
-        arrival: { holder: row.holder, statement: row.statement, cursor: row.cursor, selection },
-      };
-      visits.set(router, visit);
+      if (!href || !scope || !origin) return;
+      // A first page has no continuation token. Reopen its actual route under the current reader.
+      // Pin the private handoff to the replacement entry, never to a shareable address.
       event.preventDefault();
-      void router.navigate({ href }).then(() => {
-        const destination = router.history.location;
-        const key = destination.state.__TSR_key;
-        if (key && destination.href === href) visit.destination = key;
+      const visit: Visit = { scope, origin, revision: browserSessionOwner.getSnapshot().revision, turn };
+      visits.set(router, visit);
+      if (router.history.location.href === href) visit.destination = origin;
+      const unsubscribe = router.history.subscribe(({ location }) => {
+        if (location.href === href && location.state.__TSR_key) visit.destination = location.state.__TSR_key;
       });
+      void router.navigate({ href, replace: true }).finally(unsubscribe);
+    },
+    open(event: MouseEvent<HTMLAnchorElement>, row: Membership, selection: EditionSelection | undefined) {
+      const href = ordinaryLink(event)?.getAttribute('href');
+      if (href && follow(href, row, selection)) event.preventDefault();
+    },
+    inspect(href: string, row: Membership, selection: EditionSelection | undefined) {
+      if (!follow(href, row, selection)) window.location.assign(href);
     },
   };
 }
@@ -93,7 +135,7 @@ export function useNativeReleaseReturn() {
   const router = useRouter({ warn: false });
   return (event: MouseEvent<HTMLAnchorElement>) => {
     const visit = router && visits.get(router);
-    if (!visit?.destination || !ordinaryLink(event) || !router.history.canGoBack()) return;
+    if (!visit?.destination || !('arrival' in visit) || !ordinaryLink(event) || !router.history.canGoBack()) return;
     const current = router.history.location;
     if (
       current.state.__TSR_key !== visit.destination ||

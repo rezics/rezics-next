@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
 import { bookPublisher } from '../src/kernel/fixtures/book-showcase';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -30,7 +30,7 @@ function render(items: FeedItem[], locale = 'en', now?: string) {
           ...(now ? { now } : {}),
         });
         return (
-          <ContentItem
+          <FeedCard
             key={item.id}
             {...props}
             actions={

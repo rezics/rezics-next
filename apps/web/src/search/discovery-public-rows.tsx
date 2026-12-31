@@ -8,7 +8,8 @@ import { QUESTION as STANDARD_QUESTION_ID } from '../ratings/question-ids';
 import { localizedLabel } from './results';
 import { RealmEntryAvatar } from './realm-entry/presentation';
 import { RealmListingStatus } from '../community/realm-discovery';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
+import { ResourceMoreActions } from '../report/content-actions';
 import { Cover } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../paraglide/messages.js';
@@ -42,6 +43,8 @@ function ReviewRow({
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
   targetTypes?: Record<string, Record<string, string>> | undefined;
 }) {
+  const title = reviewTitle(summary.title, locale);
+  const href = discoveryReviewHref(id, summary.title, locale);
   const searchContext = summary.searchContext;
   const target =
     searchContext?.state === 'available' && searchContext.target.state === 'available'
@@ -74,15 +77,30 @@ function ReviewRow({
       : undefined;
 
   return (
-    <ContentItem
+    <FeedCard
       as="div"
       data-discovery-review={id}
-      title={reviewTitle(summary.title, locale)}
-      href={discoveryReviewHref(id, summary.title, locale)}
-      context={context}
+      title={title}
+      href={href}
+      menu={
+        <ResourceMoreActions
+          target={{ kind: 'thread', id }}
+          canonicalHref={href}
+          contentTitle={title}
+          shareTitle={title}
+        />
+      }
+      byline={
+        authorName && (
+          <span>
+            <bdi>{authorName}</bdi>
+            {authorHandle && authorHandle !== authorName ? <bdi> {authorHandle}</bdi> : null}
+          </span>
+        )
+      }
       visual={
         target ? (
-          <div className="w-[72px] sm:w-24">
+          <FeedCardVisual>
             <Cover
               subject={{
                 id: target.id,
@@ -92,26 +110,21 @@ function ReviewRow({
               cover={target.cover}
               src={coverSrc}
               size="fill"
+              frameClassName="rounded-sm"
               decorative
             />
-          </div>
+          </FeedCardVisual>
         ) : undefined
       }
       metadata={
         <>
-          {authorName ? (
-            <span>
-              <bdi>{authorName}</bdi>
-              {authorHandle && authorHandle !== authorName ? <bdi> {authorHandle}</bdi> : null}
-            </span>
-          ) : null}
+          {context}
           {citation?.questionId === STANDARD_QUESTION_ID ? (
             <RecordedRating questionId={citation.questionId} units={citation.units} locale={locale} />
           ) : null}
         </>
       }
       actions={citation && searchContext ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
-      railPlacement="beside"
       preview={
         excerpt ? (
           searchContext?.state === 'available' && searchContext.spoiler ? (
@@ -158,11 +171,12 @@ function RealmRow({
   locale: string;
 }) {
   const title = summary.presentation?.identity.name ?? summary.title;
+  const href = discoveryRealmHref(id, summary.address, locale);
   const visual = summary.presentation ? (
     <RealmEntryAvatar key={JSON.stringify(summary.presentation)} presentation={summary.presentation} />
   ) : undefined;
   return (
-    <ContentItem
+    <FeedCard
       as="div"
       data-discovery-realm={id}
       data-discovery-personal-row={JSON.stringify(['community', 'realm', id])}
@@ -170,8 +184,18 @@ function RealmRow({
       visual={visual}
       linkPreview={{ title, subtitle: summary.address || kind, description: summary.summary, visual }}
       actions={summary.presentation?.visibility === 'protected' ? undefined : actions}
-      href={discoveryRealmHref(id, summary.address, locale)}
-      context={<span>{kind}</span>}
+      href={href}
+      menu={
+        summary.presentation?.visibility !== 'protected' && (
+          <ResourceMoreActions
+            target={{ kind: 'realm', id }}
+            canonicalHref={href}
+            contentTitle={title}
+            shareTitle={title}
+          />
+        )
+      }
+      byline={<span>{kind}</span>}
       metadata={
         <>
           {summary.address && summary.address !== title ? <bdi>{summary.address}</bdi> : null}
@@ -235,13 +259,13 @@ export function DiscoveryPublicRow({
       const Icon = board ? LayoutGrid : FileText;
       const type = board ? m.board_preview_board({}, options(locale)) : m.tpl_gallery_document({}, options(locale));
       return (
-        <ContentItem
+        <FeedCard
           as="div"
           data-discovery-template={id}
           title={template.title}
           titleLang={template.language}
           href={detailHref(locale, id)}
-          context={
+          byline={
             <span className="inline-flex flex-wrap items-center gap-2">
               <Icon className="size-4" aria-hidden />
               <span>{kind === 'template' ? m.tpl_gallery_title({}, options(locale)) : kind}</span>

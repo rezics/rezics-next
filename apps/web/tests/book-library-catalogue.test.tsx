@@ -675,6 +675,9 @@ test.each(bookCatalogueTypes)(
 );
 
 test('ordinary Editions page turns keep the picked printing in this router only', async () => {
+  setLocale('en', { reload: false });
+  client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+  const en = { locale: 'en' } as const;
   const { parseSearch, stringifySearch } = await import('../src/router-search');
   const input = literaryGrainExample('schema:Book');
   const first = input.windows[0]!;
@@ -724,15 +727,21 @@ test('ordinary Editions page turns keep the picked printing in this router only'
       </QueryClientProvider>,
     );
   });
-  const picker = () => host.querySelector<HTMLDetailsElement>('[data-slot="literary-edition-comparison"]')!;
-  const choice = () => picker().querySelector<HTMLElement>('[role="checkbox"]')!;
+  const selected = () => !!host.querySelector('[data-slot="edition-row"] [data-edition-selected]');
+  expect(selected()).toBe(false);
   await act(async () => {
-    picker().open = true;
-    expect(choice().getAttribute('aria-checked')).toBe('false');
-    // happy-dom forwards a click on the checkbox span before Base UI can cancel the label's default action.
-    choice().closest('label')!.click();
+    host.querySelector<HTMLButtonElement>('[data-slot="edition-row"] [data-slot="content-action-trigger"]')!.click();
+    await tick();
   });
-  expect(choice().getAttribute('aria-checked')).toBe('true');
+  await act(async () => {
+    const keep = [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="dialog"] button')].find(
+      (item) => item.textContent === m.literary_edition_keep({}, en),
+    );
+    expect(keep).toBeDefined();
+    keep!.click();
+    await tick();
+  });
+  expect(selected()).toBe(true);
 
   const turn = async (label?: string, ctrlKey = false) => {
     const link = [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="literary-window"] nav a')].find((a) =>
@@ -759,19 +768,17 @@ test('ordinary Editions page turns keep the picked printing in this router only'
     expect(handled).toBe(!ctrlKey);
     if (!ctrlKey) expect(visit.state.location.publicHref).toBe(href);
   };
-  const en = { locale: 'en' } as const;
   await turn(undefined, true);
   expect(reads).toEqual([null]);
   await turn();
-  expect(picker().querySelector('summary')?.textContent).toContain(
-    m.library_collection_selection_count({ count: 1 }, en),
-  );
-  expect(choice().getAttribute('aria-checked')).toBe('false');
-  await turn(m.literary_visit_previous({}, en));
-  expect(choice().getAttribute('aria-checked')).toBe('true');
+  const count = m.literary_edition_selection({ count: 1, maximum: 3 }, en);
+  expect(host.querySelector(`[data-slot="selection-bar"] button[aria-label="${count}"]`)).not.toBeNull();
+  expect(selected()).toBe(false);
+  await turn(m.search_window_previous({}, en));
+  expect(selected()).toBe(true);
   await turn();
-  await turn(m.subject_relation_restart({}, en));
-  expect(choice().getAttribute('aria-checked')).toBe('true');
+  await turn(m.search_window_previous({}, en));
+  expect(selected()).toBe(true);
   expect(reads).toEqual([null, next, null, next, null]);
 });
 

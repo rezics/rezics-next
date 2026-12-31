@@ -882,6 +882,13 @@ export const ReleasePageInteraction: Story = {
     await userEvent.click(page.getByRole('link', { name: m.subject_connections_next() }));
     await page.findByText(m.favorites_filter_count({ shown: 0, total: 2 }), {}, wait);
     await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
+    // A returned reading must still know how to cross the sparse window in reverse.
+    for (const number of [3, 2]) {
+      await userEvent.click(page.getByRole('link', { name: m.subject_connections_previous() }));
+      await page.findByText(m.subject_connections_page_status({ page: number }), {}, wait);
+      await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
+    }
+    await expect(page.getByRole('link', reissue)).toBeVisible();
   },
 };
 const playTrailer = { name: (name: string) => name.startsWith(m.video_player_play()) };

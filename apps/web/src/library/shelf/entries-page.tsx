@@ -4,7 +4,8 @@ import { cn } from '@rezics/ui/utils';
 import { GameShelfNavigation } from '../playlog-links';
 import { EmptyBookShelf } from '../../books/catalogue/empty-shelf';
 import { ShelfPagination, VisitedPages } from './shelf-pagination';
-import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
+import { PageLink, PageNavigation } from '@rezics/ui/page-navigation';
+import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { useStatusFile } from './status-file';
 import { ShelfTitleSearch } from './shelf-title-search';
 import { ResultEmptyState } from '../../search/result-empty-state';
@@ -171,39 +172,35 @@ export type LabelShelfWindowLinks = {
 function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
   if (!links.previous && !links.first && !links.next && !links.retry) return null;
   return (
-    <Pagination aria-label={m.library_labels_heading()}>
+    <PageNavigation aria-label={m.library_labels_heading()}>
       <PaginationContent className="flex-wrap justify-center">
         {links.first && !links.visited?.includes(null) && links.first.href !== links.previous?.href && (
           <PaginationItem>
-            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.first}>
-              {m.library_label_first_page()}
-            </PaginationLink>
+            <PageLink {...links.first}>{m.library_label_first_page()}</PageLink>
           </PaginationItem>
         )}
         {links.previous && (
           <PaginationItem>
-            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.previous}>
+            <PageLink direction="previous" {...links.previous}>
               {m.library_label_previous_page()}
-            </PaginationLink>
+            </PageLink>
           </PaginationItem>
         )}
         {links.number && <VisitedPages current={links.number} visited={links.visited} choose={links.choose} />}
         {links.next && (
           <PaginationItem>
-            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.next}>
+            <PageLink direction="next" {...links.next}>
               {m.library_next_page()}
-            </PaginationLink>
+            </PageLink>
           </PaginationItem>
         )}
         {links.retry && (
           <PaginationItem>
-            <PaginationLink role="link" size="default" className="ui-control-sm" {...links.retry}>
-              {m.library_label_retry_page()}
-            </PaginationLink>
+            <PageLink {...links.retry}>{m.library_label_retry_page()}</PageLink>
           </PaginationItem>
         )}
       </PaginationContent>
-    </Pagination>
+    </PageNavigation>
   );
 }
 
@@ -594,7 +591,7 @@ export function PersonalLibraryPage({
           <ShelfSummaryCount page={summary.page} locale={locale} />
         ) : null}
       </div>
-      {!page.readState && (expired || page.entries.length > 0) ? pagination(true) : null}
+      {!page.readState && numbered && (expired || page.entries.length > 0) ? pagination(true) : null}
     </div>
   );
   const toolbar = (selection: ReactNode) => {
@@ -822,7 +819,9 @@ export function PersonalLibraryPage({
           <ShelfEntries
             statusFile={statusFile}
             {...(pageNumber ? { pageNumber } : {})}
-            paginationEnd={!expired && (!page.entries.length || page.entries.length > 4) ? pagination(false) : null}
+            paginationEnd={
+              !expired && (!numbered || !page.entries.length || page.entries.length > 4) ? pagination(false) : null
+            }
             toolbar={toolbar}
             rememberSort={rememberSort}
             key={JSON.stringify([
@@ -1055,7 +1054,6 @@ export function LabelShelfPage({
             {...(presentation ? { presentation } : {})}
             {...(isCurrent ? { isCurrent } : {})}
           />
-          {page.entries.length > 4 ? <LabelShelfWindowActions links={linksFor(page.label.id, page.next)} /> : null}
           <LabelShelfEntries
             entries={page.entries}
             label={page.label}

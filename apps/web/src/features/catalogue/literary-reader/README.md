@@ -62,7 +62,7 @@ value leaves that question open. A failed check offers Retry without replacing t
 reading action. [Why the selected printing matters](../../../../../../docs/research/product-visits/booktrail.md)
 
 For a single confirmed current original, the expanded row can show the [serial estimate](../../../books/reader/contents.md#estimate-an-edition-before-opening-it).
-Try *Japanese editions · catalogue record and online chapters* on page two. The paperback records 120
+Try _Japanese editions · catalogue record and online chapters_ on page two. The paperback records 120
 chapters in the catalogue and publishes three here. The Web serial has 80 chapters including five extra letters.
 Open the online contents to inspect the actual selection and order.
 
@@ -70,7 +70,7 @@ Open the online contents to inspect the actual selection and order.
 focus outline on touch and keyboard until focus moves. Lost access or a missing
 statement uses the ordinary literary return recovery. Browser history retains the actual route through
 the chooser, outline or chapter. Try [the Atlas](../../../stories/book/works/the-atlas-of-borrowed-days.stories.tsx)
-under *Choose a Japanese edition*. Page two has a Web serial and a bunko edition with different
+under _Choose a Japanese edition_. Page two has a Web serial and a bunko edition with different
 chapter order, a supplement and an independent checkpoint in each. A third listing has no online text.
 
 Opening **Read** or **Continue reading** on an Edition, or its reading link in a meeting, carries
@@ -86,15 +86,16 @@ query, criteria and results. Require both Search grants and the released `bf:Ins
 Use one fallback input only in a host without that header. Advanced Search is a separate Work command.
 The [Search reader](../../../search/scoped-search-session.md) owns requests and admission.
 
-[Language and publisher](./edition-facets.tsx) occupy the rail. Format and publication year sit above the results. A narrow
-view composes all four in the [shared sheet](../release-filter-dialog.tsx). Apply commits its draft.
+[Language and publisher](./edition-facets.tsx) occupy a collapsible right rail. Format and publication year sit above the results. A narrow
+view composes all four in the [shared sheet](../release-filter-dialog.tsx). Only hidden choices
+are repeated as removable values. Apply commits the draft.
 Dismissal discards it. The initial
 vocabulary request reads at most twelve options for each of three fields. Each group's independent
 pager replaces that window. Publication year is an exact numeric range. Do not build a year menu
 from the loaded hits. Each change starts at the first match while retaining the other conditions.
 Clearing the last criterion and the keyword returns to the original native window.
 
-The [filtered list](./edition-results.tsx) and the native stream share [one row](./edition-row.tsx).
+The [filtered list](./edition-results.tsx) and the native stream share [one FeedCard](./edition-row.tsx).
 Use the four disclosed printing facts. A short printing clue can stand for a repeated Work title when
 the description supports it. Keep the identifying title on the link. Reading, comparison and sources
 are independent commands. Results never fetch an overview per row. Opening a Search action verifies
@@ -129,12 +130,17 @@ The [same native response](../../../../../../services/kernel/src/semantic/work-r
 at most 20 memberships, 13 properties per membership and 2 MiB of card data. The browser groups at most
 five dimensions from the active page and neither reads adjacent pages nor requests edition details to filter.
 
-Choose **Keep for comparison** in a row's More menu. Show direct add and remove actions while any
-printing is selected. The [floating bar](edition-choice.tsx) opens comparison for two or three choices.
+Choose **Keep for comparison** in the row's More menu. Keep **Remove from comparison** at the
+same position in that menu. Show a check beside Reading options for chosen printings. The
+[floating bar](edition-choice.tsx) offers direct removal where thumbnails fit and opens comparison for
+two or three choices.
 Its count opens management, including choices outside the current results. Keep the Type, membership,
 order and original Work address for each distinct ID in this tab. A fourth printing requires an explicit
-replacement. A fresh overview verifies each choice before use. A failed lookup still allows removal.
-The Details grid keeps corresponding fields aligned and provides a jump to the third column on phones.
+replacement. Only a same-reader native page turn carries selected, disclosed cover previews in memory.
+They never enter a bookmark or serve as membership evidence. A fresh overview verifies each choice before use. A failed lookup still allows removal.
+Page controls follow the rows. Show a native page number only for the initial window or when the
+complete retained trail starts at the first window of this same stream. An opaque continuation
+without that history supplies no ordinal. The Details grid keeps corresponding fields aligned and provides a jump to the third column on phones.
 Closing it returns to the selection. Clearing the bar leaves the filters untouched.
 
 Open ISBN inspection from the Work menu or from selection management. Enter an ISBN-10 or ISBN-13

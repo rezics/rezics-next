@@ -251,6 +251,7 @@ function GameWindow({
   const focus = useReaderFocus(current, focusHeading);
   const returning = gameReturnAt(visitHref);
   const window = useEditionWindow({
+    returnHistory: releaseVisit.arrival?.history,
     returnCursor: releaseVisit.arrival
       ? releaseVisit.arrival.cursor
       : returning?.group === 'release'

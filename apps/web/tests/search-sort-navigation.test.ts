@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as v from 'valibot';
 import { searchLoaderDeps, searchParams, type SearchLoaderDeps } from '../src/search/search-params';
 import { searchSortHref, SearchSort } from '../src/search/sort';
-import { m } from '../src/paraglide/messages.js';
+import { renderedDocument } from './support/rendered-document';
 
 const state: SearchLoaderDeps = {
   query: '  "Mira" | 星 -old + / =  ',
@@ -48,38 +48,24 @@ test('changing Search sort preserves the complete submitted query and filters an
   expect(state).toEqual(original);
 });
 
-test('sort keeps an ordinary localized GET form with all supported inputs and no hit cursor', () => {
-  const html = renderToStaticMarkup(
-    createElement(SearchSort, {
-      sort: 'rating',
-      locale: 'zh-Hant',
-      query: state.query,
-      type: state.type,
-      facets: state.facets,
-      state,
-    }),
+test('the native order links keep the current window and start another order at its first result', () => {
+  const document = renderedDocument(
+    renderToStaticMarkup(
+      createElement(SearchSort, {
+        sort: 'relevance',
+        locale: 'zh-Hant',
+        query: state.query,
+        type: state.type,
+        facets: state.facets,
+        state,
+      }),
+    ),
   );
-  expect(html).toMatch(/<form\b[^>]*method="get"/);
-  expect(html).toMatch(/<form\b[^>]*action="\/zh-Hant\/search"/);
-  const ratingHelp = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/)?.[0];
-  expect(ratingHelp).toBeDefined();
-  expect(ratingHelp).not.toMatch(/\sopen(?:=|\s|>)/);
-  expect(ratingHelp).toContain(m.search_reader_rating_help_title({}, { locale: 'zh-Hant' as never }));
-  expect(ratingHelp).toContain(m.rating_public_ordering({}, { locale: 'zh-Hant' as never }));
-  for (const name of [
-    'q',
-    'type',
-    'sort',
-    'kinds',
-    'language',
-    'filter',
-    'condition',
-    'r.schema:datePublished',
-    'f.schema:genre',
-    'f.schema:keywords',
-  ])
-    expect(html).toContain(`name="${name}"`);
-  expect(html).not.toContain('name="cursor"');
+  const current = document.querySelector('a[aria-current="page"]')!.getAttribute('href')!;
+  expect(restored(current).state).toEqual(state);
+  const rating = document.querySelector('a[href*="sort=rating"]')!.getAttribute('href')!;
+  expect(rating).toBe(searchSortHref('zh-Hant', state, 'rating'));
+  expect(document.querySelector('form')).toBeNull();
 });
 
 test('relevance remains the default on an otherwise empty search', () => {

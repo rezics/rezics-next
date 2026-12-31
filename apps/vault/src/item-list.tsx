@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { Entry } from '@rezics/vault';
 import { SortMenu } from '@rezics/ui/sort-selector';
-import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Pagination } from '@rezics/ui/shadcn/pagination';
+import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { folderPath, itemFolder, type OrganizationView } from '@rezics/vault/view';
 import { references, type Groups } from './model';
 import { items, kinds } from './messages';
@@ -119,31 +118,15 @@ export function useItemList(size: number) {
       showPage(next);
     }
     return (
-      <Pagination aria-label={items.results} className="items-center gap-3 py-4">
-        <Button
-          size="icon"
-          variant="outline"
-          className="ui-touch-target"
-          aria-label={items.previous}
-          disabled={!index}
-          onClick={() => go(index - 1)}
-        >
-          <ChevronLeft />
-        </Button>
-        <span role="status" className="tabular-nums">
-          {items.page(index + 1, pages)}
-        </span>
-        <Button
-          size="icon"
-          variant="outline"
-          className="ui-touch-target"
-          aria-label={items.next}
-          disabled={index === pages - 1}
-          onClick={() => go(index + 1)}
-        >
-          <ChevronRight />
-        </Button>
-      </Pagination>
+      <PageNavigation aria-label={items.results} className="py-4">
+        <PageButton direction="previous" disabled={!index} onClick={() => go(index - 1)}>
+          {items.previous}
+        </PageButton>
+        <PagePosition role="status">{items.page(index + 1, pages)}</PagePosition>
+        <PageButton direction="next" disabled={index === pages - 1} onClick={() => go(index + 1)}>
+          {items.next}
+        </PageButton>
+      </PageNavigation>
     );
   }
   function input(label: string, hint: string, onSearch?: () => void) {

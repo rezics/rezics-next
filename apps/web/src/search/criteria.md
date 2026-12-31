@@ -6,8 +6,8 @@
 
 [SearchPage](search.tsx) owns one draft for the [header](header.md), desktop dialog and phone
 sheet. [Header registration](header-search/filter-region.tsx) supplies a short scope and selection
-summary below the keyword input. A tag direction has one count. Its individual destinations live on
-the result page. Keep Apply reachable. Closing, reopening or crossing a breakpoint preserves unfinished
+summary below the keyword input. Show named tag conditions and their direction. Keep a removal
+destination for each occurrence on the result page. Keep Apply reachable. Closing, reopening or crossing a breakpoint preserves unfinished
 operands, range strings and validation. Mark unapplied changes while the chips, result kinds, sort,
 option requests and results still describe the submitted search.
 
@@ -74,10 +74,24 @@ leaves switching populations to the reader.
 [FilterPanel](../../../../packages/ui/src/components/filter-panel.tsx). In the
 [Books catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--catalogue-filters)
 and [keyword results](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac),
-put character bands above results and genre and public tags beside them. Without bands a
-short group can use the row. Keep publisher and translator names in a list. Leave the rail
-out when the row covers all the choices. Show a quiet **Any** for an unrestricted group.
-Only a chosen value gets a check.
+put character bands above results and genre and public tags in the collapsible right rail. Without
+bands a short group can use the row. Keep publisher and translator names in a list. Leave the rail
+out when the row covers all choices. Show a quiet **Any** for an unrestricted group. Check each
+selected value. Keep exclusions visible and distinguishable by their name and minus sign.
+
+Use one toolbar for scope, Filters, order and Search options. The [type trigger](catalogue-scope.tsx)
+in Books offers admitted directory links. Search can also remove the Type or an individual alternative.
+Leave independent exact result kinds editable. Opening a type keeps the current keyword and ordered
+languages when the destination admits them.
+
+The right rail and top row share the active request. Only show a removal chip when the corresponding
+choice is outside the visible controls. Collapsing the rail restores the chips and Filters button.
+Keep the preference when changing a selection or visiting another result window. Measure translated
+labels, Clear and the overflow control together. The [narrow example](https://storybook.rezics.com/?path=/story/discover-search-book-results--coastal-archives)
+shows all three selections when space allows. **+N** opens the same editor, choosing the advanced
+panel when a hidden field needs it. Unknown or repeated values keep their own removal links.
+Search options contains analysis, search introductions, admitted sharing and saving, and one
+technical disclosure for the exact identities.
 
 Books keeps its directory address for local changes. Typing a title in the site header starts
 Search with the same Type and applied predicates, dropping only the hit cursor. Browser Back
@@ -89,13 +103,14 @@ read. Other public catalogues use the existing facet preview or released code ch
 Keep full value paging and manual fields in the advanced editor. A desktop link changes results
 immediately. A narrow view brings all the groups into one draft sheet. Dismissal leaves the
 current results intact. Reopening resumes the draft. Apply starts at the first result window
-in the chosen order. Removing one applied chip preserves its siblings. Reset preserves the keyword and Type.
+in the chosen order. Removing one applied chip preserves its siblings. Clear preserves the keyword,
+Type, order and language preferences. Clearing the keyword in the header preserves the filters.
 
 ## Edit a Book search
 
-From Books → Catalogue, submit part of a title. Open **Length & tags** directly on the results
-when both are available. The compact Catalogue toolbar and other searches use **Filters**. To edit text and filters
-together, choose **Edit search** in **Search options**. A title is ordinary search text.
+From Books → Catalogue, submit part of a title. Use the visible choices or **Filters** on a narrow
+screen. Choose **Advanced filters** in **Search options** for exact counts and the full editor.
+Choose **Edit search** there to change text and filters together. A title is ordinary search text.
 Keep the explicit ISBN lookup and Edition choice in Catalogue.
 
 [Book criteria](book-criteria.tsx) start with [lengths](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).

@@ -205,11 +205,13 @@ test.each(['people', 'characters'])(
     expect(continueAgain.getAttribute('href')).toBe(characterPersonHref('en', parsed.search, 'next'));
     await activateWindow('next');
     expect(reads).toHaveLength(4);
-    await finish({ ...ready, page: { ...ready.page, next: null } });
-    const first = host.querySelector<HTMLAnchorElement>('[data-window-action="first"]')!;
-    expect(first.getAttribute('href')).toBe(characterPersonHref('en', parsed.search));
-    await activateWindow('first');
+    await finish({ ...ready, page: { ...ready.page, next: 'third' } });
+    expect(host.querySelector('[data-window-action="first"]')).toBeNull();
+    await activateWindow('next');
     expect(reads).toHaveLength(5);
+    await finish({ ...ready, page: { ...ready.page, next: null } });
+    await activateWindow('first');
+    expect(reads).toHaveLength(6);
     expect(reads.at(-1)!.search).toEqual(parsed.search);
     const native = await readDiscovery(characterPersonRequest(parsed.search), async () => ({
       status: 200,
@@ -221,7 +223,7 @@ test.each(['people', 'characters'])(
       router.history.back();
       await window.happyDOM.whenAsyncComplete();
     });
-    expect(reads).toHaveLength(6);
+    expect(reads).toHaveLength(7);
     expect(host.querySelector('[data-slot="discovery-results"]')).toBeNull();
     expect(reads.at(-1)!.search).toEqual(parsed.search);
     await finish();

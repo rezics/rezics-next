@@ -1,4 +1,4 @@
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowDownWideNarrow, ChevronRightIcon } from 'lucide-react';
 import { useId, useRef, type ReactNode } from 'react';
@@ -192,14 +192,13 @@ function PageRows({ page, owner, current, pages, retained }: Props) {
                 const description = `${results}-topic-${row.id}`;
                 const at = activity.state === 'current' ? activity.lastActivityAt : null;
                 return (
-                  <ContentItem
+                  <FeedCard
                     key={row.id}
                     primaryLinkDataSlot={row.id}
                     href={href}
                     title={title}
                     headingLevel={3}
-                    density="compact"
-                    className="min-h-14 items-center py-3 [&_[data-content-item-link]]:scroll-my-24 [&_[data-content-item-slot=title]]:text-base"
+                    className="[&_[data-content-item-link]]:scroll-my-24"
                     metadata={
                       (row.publishedAt || at) && (
                         <div className="grid gap-0.5 tabular-nums">

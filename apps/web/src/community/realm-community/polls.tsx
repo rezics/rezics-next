@@ -1,13 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-} from '@rezics/ui/shadcn/pagination';
+import { PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
@@ -229,27 +223,25 @@ export function RealmCommunityPolls({
             </p>
           )}
           {cursor || view.page.next ? (
-            <Pagination aria-label={m.realm_view_polls()} className="justify-start border-t border-border pt-3">
-              <PaginationContent role="list">
-                {cursor ? (
-                  <PaginationItem>
-                    <PaginationLink href={href} size="default" onClick={(event) => visit(event, true)}>
-                      {m.realms_first_page()}
-                    </PaginationLink>
-                  </PaginationItem>
-                ) : null}
-                {view.page.next ? (
-                  <PaginationItem>
-                    <PaginationNext
-                      aria-label={m.prq_next()}
-                      text={m.prq_next()}
-                      href={pollDirectoryHref(path, { status, cursor: view.page.next })}
-                      onClick={(event) => visit(event, true)}
-                    />
-                  </PaginationItem>
-                ) : null}
-              </PaginationContent>
-            </Pagination>
+            <PageNavigation aria-label={m.realm_view_polls()} className="border-t border-border pt-3">
+              {cursor ? (
+                <PageLink href={href} onClick={(event) => visit(event, true)}>
+                  {m.realms_first_page()}
+                </PageLink>
+              ) : null}
+              <PagePosition>
+                {cursor ? m.subject_connections_current_page() : m.library_window_number({ page: 1 })}
+              </PagePosition>
+              {view.page.next ? (
+                <PageLink
+                  direction="next"
+                  href={pollDirectoryHref(path, { status, cursor: view.page.next })}
+                  onClick={(event) => visit(event, true)}
+                >
+                  {m.prq_next()}
+                </PageLink>
+              ) : null}
+            </PageNavigation>
           ) : null}
         </>
       ) : (

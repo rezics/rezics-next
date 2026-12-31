@@ -1,6 +1,6 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { PageButton, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { useRef, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
@@ -56,8 +56,8 @@ export function VisitedPages<T extends ShelfPosition>({
 }) {
   if (!visited || !choose || visited.length < 2)
     return (
-      <PaginationItem className="px-2 text-sm text-muted-foreground" aria-current="page">
-        {pageName(current)}
+      <PaginationItem>
+        <PagePosition>{pageName(current)}</PagePosition>
       </PaginationItem>
     );
   const first = current - visited.length;
@@ -111,7 +111,16 @@ export function ShelfPagination({
     controls.move(kind, position === 1 ? null : position, true);
   };
   const click = (event: MouseEvent, position: ShelfPosition, kind: Parameters<EntriesWindowControls['move']>[0]) => {
-    if (!controls || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (
+      !controls ||
+      event.defaultPrevented ||
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     event.preventDefault();
     move(position, kind);
   };
@@ -163,31 +172,34 @@ export function ShelfPagination({
   }
   const destination = (target: ShelfPosition, kind: Parameters<EntriesWindowControls['move']>[0], name: string) => (
     <PaginationItem>
-      <PaginationLink
-        role="link"
+      <PageLink
         href={href(target)}
+        direction={kind === 'previous' || kind === 'next' ? kind : undefined}
+        compact={top}
         aria-label={name}
-        aria-disabled={!!controls?.busy}
-        size="default"
-        className="ui-control-sm gap-1 px-2 text-sm"
+        aria-disabled={controls?.busy || undefined}
         onClick={(event) => click(event, target, kind)}
       >
-        {kind === 'previous' && <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />}
-        <span className={navigation || (previous !== undefined && kind !== 'first') ? 'sr-only' : undefined}>
-          {name}
-        </span>
-        {kind === 'next' && <ChevronRightIcon aria-hidden className="rtl:rotate-180" />}
-      </PaginationLink>
+        {name}
+      </PageLink>
     </PaginationItem>
   );
   return (
-    <Pagination
+    <PageNavigation
       data-shelf-pages={top ? 'top' : 'bottom'}
-      className={top ? 'mx-0 w-auto' : ''}
+      className={top ? 'mx-0 w-auto py-0' : ''}
       aria-label={labels.navigation}
+      aria-busy={controls?.busy || undefined}
     >
       <PaginationContent className="flex-wrap justify-center">
         {start && previous !== null && destination(null, 'first', m.library_window_first())}
+        {!top && current === 1 && previous === undefined && (
+          <PaginationItem>
+            <PageButton direction="previous" disabled>
+              {labels.previous}
+            </PageButton>
+          </PaginationItem>
+        )}
         {previous !== undefined && destination(previous, 'previous', labels.previous)}
         {navigation ? (
           <PageChoice
@@ -204,9 +216,20 @@ export function ShelfPagination({
             disabled={!!controls?.busy}
             choose={(position) => move(position, 'previous')}
           />
-        ) : null}
+        ) : (
+          <PaginationItem>
+            <PagePosition>{m.subject_connections_current_page()}</PagePosition>
+          </PaginationItem>
+        )}
         {forward !== null && destination(forward, 'next', labels.next)}
+        {!top && current && forward === null && (
+          <PaginationItem>
+            <PageButton direction="next" disabled>
+              {labels.next}
+            </PageButton>
+          </PaginationItem>
+        )}
       </PaginationContent>
-    </Pagination>
+    </PageNavigation>
   );
 }

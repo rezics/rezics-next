@@ -1,6 +1,6 @@
 import {
   openStoryFilters,
-  openStoryOrder,
+  openStoryRatingPopulation,
   openStorySearch,
   searchPageAction,
   searchStoryField,
@@ -212,7 +212,7 @@ export const CollectionRetryAndReturn: Story = {
       await userEvent.click(retry);
       await collectionRows(canvasElement);
       await waitFor(retained);
-      const order = await openStoryOrder(canvasElement);
+      const order = await openStoryRatingPopulation(canvasElement);
       await expect(await within(order).findByRole('group', { name: m.search_population_label() })).toHaveTextContent(
         m.search_population_global(),
       );
@@ -312,20 +312,10 @@ export const CollectionOrderDraft: Story = {
     const original = await canvas.findByRole('link', { name: m.search_population_collection_open() });
     const { router } = orderVisit!;
     const origin = router.state.location;
-    const form = await openStoryOrder(canvasElement);
-    const order = within(form).getByLabelText(m.search_sort_label());
-    const apply = within(form).getByRole('button', { name: m.search_sort_submit_button() });
-    await expect(apply).toBeDisabled();
-    await expect(apply).toHaveAccessibleDescription(m.search_collection_apply_blocked());
-    await expect(order).toBeEnabled();
-    form.requestSubmit();
-    await chooseSelectValue(order, '');
-    await expect(new FormData(form).get('sort')).toBe('');
-    await expect(new FormData(form).get('ratingPopulation')).toBe(interfaceRealmId);
-    await expect(apply).toBeDisabled();
-    form.requestSubmit();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(canvasElement.querySelector('button[data-search-order]')).toHaveFocus());
+    const order = canvasElement.querySelector('button[data-search-order]')!;
+    await expect(order).toBeDisabled();
+    await expect(order).toHaveAccessibleDescription(m.search_collection_apply_blocked());
+    await expect(canvasElement.ownerDocument.querySelector('[data-search-order-form]')).toBeNull();
     const filters = await openStoryFilters(canvasElement);
     await expect(
       within(filters).getByRole('button', { name: filterApplicationCopy(getLocale()).apply }),
@@ -428,9 +418,9 @@ export const CollectionFromReading: Story = {
       await expect(searchStoryField(canvasElement)).toHaveValue(query);
     });
     await step('Choose the Realm for Top rated and apply both choices', async () => {
-      const form = await openStoryOrder(canvasElement);
+      const form = await openStoryRatingPopulation(canvasElement);
       const apply = within(form).getByRole('button', { name: m.search_sort_submit_button() });
-      await chooseSelectValue(within(form).getByLabelText(m.search_sort_label()), 'rating');
+      await expect(new FormData(form).get('sort')).toBe('rating');
       await userEvent.click(await within(form).findByRole('button', { name: m.realm_picker_choose() }));
       await expect(apply).toBeDisabled();
       const directory = within(canvasElement.ownerDocument.body);
@@ -996,7 +986,7 @@ export const CollectionFromEditor: Story = {
       expect(params.has('cursor')).toBe(false);
     });
     await firstSubject(canvasElement, islands.id);
-    const order = within(await openStoryOrder(canvasElement));
+    const order = within(await openStoryRatingPopulation(canvasElement));
     await userEvent.click(await order.findByRole('button', { name: m.home_realm_clear() }));
     await userEvent.click(order.getByRole('button', { name: m.search_sort_submit_button() }));
     await firstSubject(canvasElement, atlas.id);

@@ -64,7 +64,7 @@ describe('Realm rating controls', () => {
     expect(control.querySelector('option[value=""]')?.textContent).toBe(m.search_population_global({}, options));
     const help = document.getElementById(control.getAttribute('aria-describedby')!)!;
     expect(help.textContent).toContain(m.search_population_help({}, options));
-    expect(help.closest('details')?.textContent).toContain(m.search_population_order_help({}, options));
+    expect(control.closest('form')?.textContent).toContain(m.search_population_order_help({}, options));
     expect(document.querySelector('[role="status"]')?.textContent).toContain(m.search_population_ready({}, options));
     expect(document.querySelector<HTMLInputElement>('input[name="filter"]')?.value).toBe(filter);
     expect(document.querySelector('input[name="cursor"]')).toBeNull();

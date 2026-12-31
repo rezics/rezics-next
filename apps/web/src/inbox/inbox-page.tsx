@@ -19,7 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Pagination } from '@rezics/ui/shadcn/pagination';
+import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import {
   ArrowDown,
@@ -2265,20 +2265,17 @@ export function ViewerInboxPage({
                 </p>
               ) : null}
               {failure}
-              <Pagination aria-label={m.inbox_heading()} className="flex-wrap items-center gap-1">
+              <PageNavigation aria-label={m.inbox_heading()}>
                 {canPage && !continuing ? (
                   <>
                     {firstVisiblePosition === null || firstVisiblePosition > 1 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="ui-control min-w-11 px-2"
+                      <PageButton
                         aria-label={m.subject_connections_page_status({ page: 1 })}
                         aria-disabled={navigationBusy}
                         onClick={() => startAtFirstPage()}
                       >
                         1
-                      </Button>
+                      </PageButton>
                     ) : null}
                     {firstVisiblePosition === null || firstVisiblePosition > 2 ? (
                       <span aria-hidden="true" className="text-muted-foreground">
@@ -2290,34 +2287,24 @@ export function ViewerInboxPage({
                           const distance = recent.length - i;
                           const pageNumber = position - distance;
                           return (
-                            <Button
-                              type="button"
+                            <PageButton
                               key={pageNumber}
-                              variant="ghost"
-                              className="ui-control min-w-11 px-2"
+                              direction={distance === 1 ? 'previous' : undefined}
                               aria-label={m.subject_connections_page_status({ page: pageNumber })}
                               aria-disabled={navigationBusy}
                               onClick={() => loadPrevious(distance)}
                             >
                               {pageNumber}
-                            </Button>
+                            </PageButton>
                           );
                         })
                       : null}
-                    <span
-                      aria-current="page"
-                      aria-label={pageLabel}
-                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground"
-                    >
-                      {position && position > 1 ? position : pageLabel}
-                    </span>
+                    <PagePosition>{pageLabel}</PagePosition>
                   </>
                 ) : null}
                 {(failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ui-control"
+                  <PageButton
+                    direction={failed || continuing ? undefined : 'next'}
                     aria-controls={boundaryId}
                     ref={continuationAction}
                     aria-describedby={failed ? `${boundaryId}-failure` : undefined}
@@ -2332,20 +2319,17 @@ export function ViewerInboxPage({
                     onClick={failed ? retryPage : loadMore}
                   >
                     {continuing ? m.inbox_page_loading() : failed ? m.inbox_retry() : m.inbox_next_page()}
-                  </Button>
+                  </PageButton>
                 ) : null}
                 {showPageFailure && cursor !== undefined ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="ui-control"
+                  <PageButton
                     onClick={() => startAtFirstPage()}
                     disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
                   >
                     {m.inbox_start_first_page()}
-                  </Button>
+                  </PageButton>
                 ) : null}
-              </Pagination>
+              </PageNavigation>
             </div>
           ) : null}
         </>

@@ -51,10 +51,10 @@ A label cannot authorize a global fallback.
 [Ctrl/Command+K](header-search/keyboard.ts) selects the active list text when the field is available.
 Respect other editors, modal focus, composition and held keys. Escape restores its committed query.
 
-Keep one line for the catalogue keyword. On focus, show the catalogue name and a short, localized
-description of applied filters below it. Include this description in the input's accessible description.
-The page groups long selections such as excluded tags. Its request retains every selection even if
-the summary is truncated. Clearing the text, Backspace and Delete preserve the type and criteria.
+Keep one line for the catalogue keyword. Use a localized prompt such as **Search books** when
+the search is limited to that type. On focus, show the catalogue name and a short, localized
+description of applied filters below it. Include that summary in the input's accessible description.
+Name each included or excluded tag when space permits. Preserve every selection in the request. Clearing the text, Backspace and Delete preserve the type and criteria.
 Toggle a new quick type below the input. Choose **Search REZICS** to leave the catalogue explicitly.
 On public Search results that action keeps the keyword, language and syntax while dropping catalogue
 constraints. An embedded catalogue uses the separate global draft described below.

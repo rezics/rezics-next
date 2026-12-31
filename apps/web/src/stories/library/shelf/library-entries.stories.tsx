@@ -891,9 +891,15 @@ export const MemberLargePaging: Story = {
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.library_tracked_entries() })).toHaveFocus());
-    const first = canvasElement.querySelector<HTMLAnchorElement>(
-      '[data-shelf-pages=bottom] a[aria-label="' + m.library_window_number({ page: 1 }) + '"]',
-    )!;
+    const footer = canvas.getByRole('navigation', { name: m.rwshelfspot_page_links() });
+    const pages = Math.ceil(largeShelfCount / PERSONAL_SHELF_PAGE_LIMIT);
+    const target = within(footer).getByRole('textbox', { name: m.catalogue_page_jump() });
+    await userEvent.type(target, String(pages + 1) + '{Enter}');
+    await expect(target).toHaveFocus();
+    await expect(within(footer).getByRole('alert')).toHaveTextContent(m.catalogue_page_range({ pages: String(pages) }));
+    await expect(footer.querySelectorAll('[aria-current=page]')).toHaveLength(1);
+    await expect(within(footer).queryByRole('link', { name: m.library_window_number({ page: 20 }) })).toBeNull();
+    const first = within(footer).getByRole('link', { name: m.library_window_number({ page: 1 }) });
     first.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();

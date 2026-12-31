@@ -436,7 +436,7 @@ export const Pagination: StoryObj<typeof meta> = {
     await mount(<Visit />);
     const main = within(await within(canvasElement).findByRole('main'));
     const choose = async (page: number) => {
-      const name = m.library_window_number({ page }) + ' · ' + m.feeds_activity();
+      const name = [m.search_window_next(), m.library_window_number({ page }), m.feeds_activity()].join(' · ');
       const controls = await main.findAllByRole('button', { name });
       controls.at(-1)!.focus();
       await userEvent.keyboard('{Enter}');
@@ -458,7 +458,9 @@ export const Pagination: StoryObj<typeof meta> = {
     change('pages');
     await waitFor(() => expect(second).not.toBeInTheDocument());
     await expect(third).toHaveFocus();
-    await main.findAllByRole('button', { name: m.library_window_number({ page: 4 }) + ' · ' + m.feeds_activity() });
+    await main.findAllByRole('button', {
+      name: [m.search_window_next(), m.library_window_number({ page: 4 }), m.feeds_activity()].join(' · '),
+    });
   },
 };
 

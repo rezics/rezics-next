@@ -304,6 +304,7 @@ export function BookTagCriteria({
                 <li key={tag.index} className="min-w-0 max-w-full">
                   <FilterChip
                     aria-label={m.refinement_remove({ value }, options)}
+                    excluded={tag.excluded}
                     onClick={() => onCondition(selection.without(tag.index))}
                   >
                     {value}

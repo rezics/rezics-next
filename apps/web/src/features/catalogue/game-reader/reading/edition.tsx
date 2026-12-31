@@ -4,7 +4,7 @@ import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../../paraglide/messages.js';
 import type { GameReaderReady } from '../model';
-import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
+import { subjectHref } from '../../../../subject/load-subject';
 import type { WorkReadingLink } from '../../work-reading-port';
 import { action, linkClass } from './controls';
 import { GameEvidence } from './evidence';
@@ -19,6 +19,7 @@ export type EditionSelection = {
 /** A selection belongs to this exact admitted row object, never a release label or target ID. */
 export function EditionInspection({
   panelId,
+  detailHref,
   row,
   selection,
   page,
@@ -28,6 +29,7 @@ export function EditionInspection({
   close,
 }: {
   panelId: string;
+  detailHref: string | undefined;
   row: EditionSelection['row'];
   selection: EditionSelection | undefined;
   page: GameReaderReady;
@@ -85,6 +87,7 @@ export function EditionInspection({
             <p>{m.work_parts_unresolved({}, o)}</p>
           )}
           {statement &&
+          detailHref &&
           row.summary?.label?.value &&
           row.summary.id === row.subject &&
           page.editionTypes.includes(row.summary.type) ? (
@@ -95,13 +98,7 @@ export function EditionInspection({
               >
                 {m.game_reader_open({}, o)}
               </Link>
-              <Link
-                className={linkClass}
-                href={subjectUrlForView(
-                  subjectHref({ id: row.summary.id, label: row.summary.label.value }, locale),
-                  'release',
-                )}
-              >
+              <Link className={linkClass} href={detailHref}>
                 {m.game_reader_release_detail({}, o)}
               </Link>
             </nav>

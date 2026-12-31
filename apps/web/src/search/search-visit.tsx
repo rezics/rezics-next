@@ -1,5 +1,6 @@
-import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
+import { FileText, Music } from 'lucide-react';
+import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { getLocale } from '../paraglide/runtime.js';
@@ -141,35 +142,57 @@ function SearchLoading() {
   );
 }
 
+// A new address can remount the entire route. Keep only the layout choice on this router.
+const collapsedRails = new WeakSet<AnyRouter>();
+
 function VisitResults(props: ResultsProps) {
   const { request, locale, hrefForState, searchHref, isCurrent, onEditQuery } = props;
   const session = useSession();
   const reader = searchSessionOwner(session);
   const requiresReader = searchUsesSession(request);
+  const router = useRouter();
+  const [collapsed, setCollapsed] = useState(() => collapsedRails.has(router));
+  const railPreference = [
+    collapsed,
+    (value: boolean) => {
+      if (value) collapsedRails.add(router);
+      else collapsedRails.delete(router);
+      setCollapsed(value);
+    },
+  ] as const;
+  const links = !props.readLocation && (
+    <>
+      <Exposure operation="subject.search_about">
+        <ShellPathLink
+          className="ui-touch-target flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted"
+          path="/search/about"
+          href={'/' + locale + '/search/about'}
+        >
+          <FileText aria-hidden className="size-4 shrink-0" />
+          {m.search_about_title()}
+        </ShellPathLink>
+      </Exposure>
+      <Exposure operation="music.view">
+        <ShellPathLink
+          className="ui-touch-target flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted"
+          path="/music"
+          href={'/' + locale + '/music'}
+        >
+          <Music aria-hidden className="size-4 shrink-0" />
+          {m.open_music_title()}
+        </ShellPathLink>
+      </Exposure>
+    </>
+  );
+
   return (
-    <div data-search-page>
-      {!props.readLocation && (
-        <div className="flex flex-wrap justify-end gap-x-4 text-sm text-primary">
-          <Exposure operation="subject.search_about">
-            <ShellPathLink
-              className="ui-touch-target underline"
-              path="/search/about"
-              href={'/' + locale + '/search/about'}
-            >
-              {m.search_about_title()}
-            </ShellPathLink>
-          </Exposure>
-          <Exposure operation="music.view">
-            <ShellPathLink className="ui-touch-target underline" path="/music" href={'/' + locale + '/music'}>
-              {m.open_music_title()}
-            </ShellPathLink>
-          </Exposure>
-        </div>
-      )}
+    <div data-search-page className={!props.readLocation ? '-mt-1.5' : undefined}>
       {requiresReader && session.state === 'unknown' ? (
         <SearchLoading />
       ) : requiresReader && reader === null ? (
         <SearchResultsView
+          railPreference={railPreference}
+          searchLinks={links}
           query={request.query}
           data={{ ...searchUnavailablePage(request), recovery: { status: 'session' } }}
           locale={locale}
@@ -184,6 +207,8 @@ function VisitResults(props: ResultsProps) {
         />
       ) : (
         <LoadedVisitResults
+          railPreference={railPreference}
+          searchLinks={links}
           {...props}
           reader={requiresReader ? (reader ?? undefined) : undefined}
           session={reader}
@@ -204,6 +229,8 @@ function LoadedVisitResults({
   readLocation,
   ...presentation
 }: ResultsProps & {
+  railPreference: readonly [boolean, (value: boolean) => void];
+  searchLinks: ReactNode;
   reader: string | undefined;
   session: string | null;
   signedOut: boolean;

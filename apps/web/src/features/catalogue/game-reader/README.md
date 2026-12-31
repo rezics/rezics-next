@@ -190,7 +190,8 @@ The **Releases** disclosure and the full Releases view share one native finder p
 updates immediately. **Filters** opens a draft with platform and language first. Short groups offer
 a quiet **All** choice and show a check on each restriction. A longer group uses a selector.
 **Apply** commits the draft. Dismissal leaves the previous criteria in place. Remove one named choice
-from the summary, use **Clear filters** to keep title text, or clear the text independently.
+from the summary or open its overflow count to edit the full selection. **Clear** keeps the title
+text. The title field also has its own clear action.
 
 The finder applies the same criteria to each deliberate page turn, Previous and a retry in the same
 reading. Its count covers the current page. A zero match and an empty page both keep their supplied
@@ -201,7 +202,14 @@ inspection and comparison.
 
 Use the native inverse window for this workflow. The holder, membership statement, rank, qualifiers,
 references and disclosure of missing fields belong to that window. A Search hit alone cannot supply them.
-Back or **Return to the source page** can restore a same-tab inspection. The reader must still own the
+The compact Feed card puts the software release title beside its cover, platform and languages.
+The full list shows publication facts below it. The menu puts the date first among the facts for
+same-title releases. **Copy link** uses the release's public address without the originating
+page or its criteria. Global releases can offer the shared save and share actions. **Inspect release
+facts and corrections** opens the release companion in its disclosed Context. Only a visible,
+identified release with a matching membership can offer this menu.
+
+Back or the companion's source link can restore a same-tab inspection. The reader must still own the
 same Work, Context, Realm, locale, reading and stream. Wait for reader preferences before requesting
 the exact previous cursor. Recheck the holder and statement against the newly admitted rows. If the
 statement has gone away, become gated or ceased to match, discard the saved criteria. Open the containing
@@ -215,7 +223,14 @@ open when the inspection closes. Keep comparison independent.
 Expanding or inspecting adds no native reads. Browser review uses Enter and Space on the native summaries.
 Storybook checks tab order and native click activation because synthetic key events omit that browser action.
 
-Previous keeps a stack of at most eight accepted prior addresses, evicting the oldest first. Only successful next
+**Previous page** and **Next page** operate around the current position. A direct cursor or
+a path whose first address has expired can show **Current page** without an ordinal. The full list
+keeps the relation stream's sixteen most recent addresses, including the current one. Previous
+reopens a known address through the Subject route. This also covers the first page, which has no
+continuation token. **Start again** remains available at the oldest retained cursor. In the embedded
+disclosure, keyboard page turns return focus to its summary unless the reader has moved on.
+
+The embedded reader keeps at most eight accepted prior addresses, evicting the oldest first. Only successful next
 navigation pushes an address; successful Previous pops it. Pending and failed navigation do neither. Start requests
 the first window and clears traversal metadata only after accepted success. Pending and failed addresses are named
 separately from an accepted window. Retained work facts during continuation failure remain evidence of the live work
@@ -267,16 +282,17 @@ not truncated into a different assertion. Cursors are opaque, at most 4,096 char
 Duplicate or mismatched association identities are refused. Retention is one Subject, one immutable definition
 observation, one 20-row window, eight previous addresses and one pending address, independent of
 catalogue size. Each accepted address retains its bounded work address, an optional 4,096-character
-cursor and at most one checkpoint cursor of the same size. Previous and More never retain
-response bodies or harvested row identities. There is one accepted native edition page and one in-flight request.
-Continuation is explicit and replaces the window; an empty native page with a following token still offers More. Counts are not inferred from
-disclosed rows. The server response is private/no-store.
+cursor and at most one checkpoint cursor of the same size. Page turns preserve addresses and
+discard retired rows. There is one accepted native edition page and one in-flight request.
+An empty native page with a following token still offers **Next page**. Its count covers only that page. The server response is private/no-store.
 
 The finder reads five fields per admitted row, sorts their distinct choices and uses the current
 namesake group to shorten ambiguous IDs. Work is bounded by the current page and the field limits above.
 A title has at most 256 input characters. The router can hold one same-document return with its history
-keys, scalar scope, membership IDs, cursor and chosen criteria. It retains no former labels, rows, authority
-or disclosure consent. A return after in-place paging can add one read of the exact saved window under the
+keys, scalar scope, membership IDs, the reader's bounded cursor history and chosen criteria.
+A full-list Previous uses the same slot for its single route replacement. The new route must settle
+under the original reader before it can apply those criteria. It retains no former labels, rows,
+authority or disclosure consent. A return after in-place paging can add one read of the exact saved window under the
 existing admission. A new reader or document starts fresh.
 
 Examples use the actual bundled vocabulary and typed native response shapes, independently of native acceptance.
@@ -301,7 +317,8 @@ date in each row, including its accessible link name. Format, year and publisher
 when they distinguish rows. In a paged visit, a choice available on only one page can still help find a
 release elsewhere. In `pages-library-games--release-pages`, choose Windows and Traditional Chinese and
 type “reissue”. Move from zero matches to the reissue, inspect it and return. Continue through the sparse
-page to reach the final two releases. Only admitted fields on each page determine the count.
+page to reach the final two releases. Use **Previous page** twice to return to the reissue with
+the same criteria. Only admitted fields on each page determine the count.
 A missing language does not inherit the work's languages. The two Windows releases of
 The Ferryman’s Letters have the same title in the same year. Only the August release lists Traditional Chinese.
 The Linux release leaves language unspecified. Keep platforms and languages together, visually separate

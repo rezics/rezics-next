@@ -14,7 +14,7 @@ pointer and keyboard behavior and the matching component stories.
 | --- | --- | --- |
 | Reorder a [tracked shelf](../../apps/web/src/library/shelf/README.md#saved-shelf-presentation) | Scope and count, filters, Sort, View, Select. Show the field and direction on one trigger. Separate their radio groups inside. | Let the heading wrap first. Keep the short field name where possible. Use a layout icon for View. Open Sort in a sheet. |
 | Compare a column | Let sortable headers reverse their own order. Keep other supported keys reachable. | Use the shelf menu for hidden columns. A title lookup needs only the two title directions. |
-| Rank [search results](../../apps/web/src/search/README.md#route-query-recovery-and-navigation) | Offer Relevance and Top rated as complete choices. Distance requires a radius. Omit Sort for a fixed sequence. | Keep the active choice visible. Direct choices can remain links. |
+| Rank [search results](../../apps/web/src/search/README.md#route-query-recovery-and-navigation) | Follow Relevance or Top rated directly. Distance requires a radius. Omit Sort for a fixed sequence. | Keep the active choice visible. Open the same links in a sheet. |
 | Refine a [draft query](../../apps/web/src/search/criteria.md#filters-and-condition-authoring) | Collect related edits in the sidebar. Results and order reflect the submitted query until Apply. | Share the draft with the sheet. Dismissal preserves edits. Keep Apply reachable. |
 | Act on [selected entries](../../apps/web/src/library/shelf/README.md#select-entries-and-review-the-table) | Offer Select before the first check. Show count, scope, permitted commands and Clear. | Keep count, exit and the main command visible. Move secondary actions to More. Leave the last row clear of navigation and the bar. |
 | Edit a [Studio chapter](../../apps/web/src/studio/workbench.md#writing-workbench) | Group chapter identity, save state, Preview and Save draft. Keep formatting with the editor and publication in its own review. | Move secondary commands into More before truncating the title. Keep save feedback and the primary action visible. Restore the caret on return. |
@@ -22,7 +22,8 @@ pointer and keyboard behavior and the matching component stories.
 **Changing order.** Use [SortMenu](../../packages/ui/src/components/sort-selector.tsx) for immediate changes.
 Commit a field with its effective direction in one navigation. Restart at the first window with compatible
 filters. View keeps the window and selection. Group by needs complete groups across pages.
-Use SortSelector for direct presets. A preset inside an Apply form stays in the draft.
+Use SortSelector for direct presets. A [different rating population](../../apps/web/src/search/rating-population.md#choose-and-apply-an-order)
+requires a separate decision. Confirm a Realm or clear it to use Global, then Apply.
 
 **Changing the view.** Use [ViewMenu](../../packages/ui/src/components/view-menu.tsx) for several
 immediate choices. On the [shelf](../../apps/web/src/library/shelf/entries-current.tsx) Large, Medium,

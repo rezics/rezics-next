@@ -7,21 +7,25 @@ import {
   type MouseEventHandler,
   type ReactNode,
 } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
 import { gameOrigin, gameVisit, gameReturnAt } from './navigation';
-import { pickText } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerBlur } from '../../../pages/values';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
 import { useEditionFilters, type EditionSelection as FilterSelection } from '../../edition-filters';
 import { useReleaseRowFocus, type useNativeReleaseVisit } from '../../native-release-visit';
-import { WorkReleaseComparison } from './comparison';
+import { releaseEntryHref } from '../../release-fidelity/navigation';
+import { releaseComparison } from './comparison';
+import { ReleaseNavigation } from './release-navigation';
+import { ReleaseFeedCard } from './release-card';
+import { contextHref } from '../../../pages/context-navigation';
 import { action } from './controls';
 import { EditionInspection, type EditionSelection } from './edition';
 import { GameDestination, type GameDestinations } from './presentation';
@@ -69,12 +73,19 @@ function useReleaseFilters(props: EditionProps, paginated: boolean) {
     locale,
     spoiler,
   );
-  return { ...filters, visible: items.filter(filters.matches).map(({ row }) => row) };
+  return {
+    ...filters,
+    visible: items.filter(filters.matches).map((item) => ({
+      row: item.row,
+      label: filters.release(item).name,
+    })),
+  };
 }
 
 /** The exact assertion owns inspection. Replacement and spoiler hiding both discard the selected row. */
 function ReleaseRows({
   rows,
+  history,
   visit,
   selection,
   target,
@@ -89,7 +100,8 @@ function ReleaseRows({
   destinations,
   visitHref,
 }: EditionProps & {
-  rows: GameReaderReady['editions'];
+  rows: ReturnType<typeof useReleaseFilters>['visible'];
+  history: EditionWindow['history'];
   selection: FilterSelection | undefined;
   target: ReturnType<typeof useReleaseRowFocus>;
 }) {
@@ -104,14 +116,14 @@ function ReleaseRows({
   const returning = visit.arrival ? { group: 'release', ...visit.arrival } : gameReturnAt(visitHref);
   const slot =
     returning?.group === 'release' && returning.cursor === cursor
-      ? rows.find((row) => row.subject === returning.holder && row.statement === returning.statement)
+      ? rows.find(({ row }) => row.subject === returning.holder && row.statement === returning.statement)?.row
       : undefined;
   const ref = slot?.assertion && spoilerLevel(slot.assertion) <= spoiler ? target : undefined;
   const inspectionId = useId();
   const [selected, setSelected] = useState<EditionSelection>();
   return (
     <ul className="min-w-0 divide-y divide-border border-y border-border empty:hidden">
-      {rows.map((row) => {
+      {rows.map(({ row, label }) => {
         const address = {
           group: 'release' as const,
           holder: row.subject,
@@ -129,69 +141,56 @@ function ReleaseRows({
               )
             : undefined;
         const destination =
-          summary && title?.value && statement && summary.id === row.subject && page.editionTypes.includes(summary.type)
+          summary &&
+          title?.value.trim() &&
+          statement &&
+          summary.id === row.subject &&
+          page.editionTypes.includes(summary.type)
             ? subjectHref({ id: summary.id, label: title.value }, locale)
             : undefined;
         const follow: MouseEventHandler<HTMLAnchorElement> = (event) => {
           navigate(event);
-          if (destination && statement && spoilerLevel(statement) <= spoiler) visit.open(event, address, selection);
+          if (destination && statement && spoilerLevel(statement) <= spoiler)
+            visit.open(event, { ...address, history }, selection);
         };
         const Link: WorkReadingLink = (props) => (
           <ReaderLink {...props} href={destinationHref(props.href)} onClick={follow} />
         );
         const inspection = selected?.page === page && selected.row === row ? selected : undefined;
-        const body = (
+        const safe = destination && statement && spoilerLevel(statement) <= spoiler;
+        const detailHref =
+          destination &&
+          title &&
+          releaseEntryHref({ id: row.subject, label: title.value, locale, context: subject.context });
+        const detail = detailHref && (
+          <Link
+            className="ui-touch-target inline-flex min-h-8 min-w-0 max-w-full items-center rounded-md px-2 text-sm font-medium text-primary wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            href={detailHref}
+          >
+            {m.game_reader_release_detail({}, o)}
+          </Link>
+        );
+        const comparison =
+          card &&
+          releaseComparison({
+            current,
+            card,
+            page,
+            locale,
+            link: Link,
+            spoiler,
+            detail: safe && detail,
+          });
+        const actions = (
           <>
-            {destination && title ? (
-              <h3 className="min-w-0">
-                <GameDestination
-                  className="w-full text-lg leading-snug text-foreground wrap-anywhere"
-                  href={destinationHref(destination.href)}
-                  ref={row === slot ? ref : undefined}
-                  lang={title.language}
-                  onClick={follow}
-                >
-                  <span className="min-w-0">{title.value}</span>
-                </GameDestination>
-              </h3>
-            ) : (
-              <p className="text-sm text-muted-foreground">{m.work_parts_unresolved({}, o)}</p>
-            )}
-            {card ? (
-              <WorkReleaseComparison
-                current={current}
-                card={card}
-                page={page}
-                locale={locale}
-                link={Link}
-                spoiler={spoiler}
-              />
-            ) : null}
-            <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
-              {destination && (
-                <Link
-                  className="inline-flex ui-touch-target min-h-9 max-w-full items-center text-sm font-medium text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8"
-                  href={subjectUrlForView(destination, 'release')}
-                >
-                  {m.game_reader_release_detail({}, o)}
-                </Link>
-              )}
-              {destination && destinations?.requirements && (
-                <GameDestination
-                  href={destinationHref(subjectUrlForView(destination, 'requirements'))}
-                  onClick={follow}
-                >
-                  {m.subject_requirements({}, o)}
-                </GameDestination>
-              )}
-            </div>
+            {comparison?.details}
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               aria-expanded={!!inspection}
               aria-controls={inspection ? inspectionId : undefined}
-              className="ui-control-sm w-full justify-start text-start"
+              className="ui-control-sm h-auto max-w-full justify-start gap-1 rounded-md px-1.5 py-1 text-start text-[13px] whitespace-normal sm:text-sm"
               onClick={(event) => {
                 if (!current()) return;
                 setSelected(
@@ -206,10 +205,60 @@ function ReleaseRows({
                 );
               }}
             >
+              <Info aria-hidden />
               {m.game_reader_inspect({}, o)}
             </Button>
+            {destination && destinations?.requirements && (
+              <GameDestination
+                className="ui-touch-target min-h-8 gap-1 rounded-md px-1.5 py-1 text-[13px] font-medium text-foreground sm:text-sm"
+                href={destinationHref(subjectUrlForView(destination, 'requirements'))}
+                onClick={follow}
+              >
+                {m.subject_requirements({}, o)}
+              </GameDestination>
+            )}
+          </>
+        );
+        const body = (
+          <>
+            {safe && destination && detailHref && title && summary ? (
+              <ReleaseFeedCard
+                summary={summary}
+                title={title.value}
+                titleLang={title.language}
+                linkLabel={label}
+                locale={locale}
+                headingLevel={3}
+                href={destinationHref(destination.href)}
+                canonicalHref={contextHref(destination.href, realm)}
+                visit={{
+                  contextual: !!realm || subject.context !== PAGE_GLOBAL_CONTEXT,
+                  current,
+                  primary: { ref: row === slot ? ref : undefined, onClick: follow },
+                  inspect: () => visit.inspect(destinationHref(detailHref), { ...address, history }, selection),
+                }}
+                byline={comparison?.preview}
+                actions={actions}
+              />
+            ) : (
+              <div className="min-w-0 space-y-2 py-2">
+                {destination && title ? (
+                  <h3 className="min-w-0">
+                    <GameDestination href={destinationHref(destination.href)} lang={title.language} onClick={follow}>
+                      {title.value}
+                    </GameDestination>
+                  </h3>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{m.work_parts_unresolved({}, o)}</p>
+                )}
+                {comparison?.preview}
+                {detail}
+                {actions}
+              </div>
+            )}
             <EditionInspection
               panelId={inspectionId}
+              detailHref={detailHref}
               row={row}
               selection={inspection}
               page={page}
@@ -224,7 +273,7 @@ function ReleaseRows({
           <li
             key={`${row.subject}:${row.statement}`}
             data-slot="game-release-membership"
-            className="@container/edition min-w-0 space-y-2 py-3 wrap-anywhere [&_a]:min-h-11 [&_summary]:min-h-11 md:pointer-fine:[&_a]:min-h-8 md:pointer-fine:[&_summary]:min-h-8"
+            className="@container/edition min-w-0 wrap-anywhere [&_summary]:min-h-11 md:pointer-fine:[&_summary]:min-h-8"
           >
             {statement && spoilerLevel(statement) > spoiler ? (
               <SpoilerBlur
@@ -262,6 +311,7 @@ export function GameReleases({
 }) {
   const { page, locale } = props;
   const { busy, failure } = window;
+  const next = !failure && page.editionsAdmitted && page.next;
   const target = useReleaseRowFocus();
   const filters = useReleaseFilters(
     { ...props, cursor: window.requested.cursor },
@@ -271,7 +321,7 @@ export function GameReleases({
   return (
     <section className="min-w-0">
       <details data-slot="game-release-destination" className="group/editions min-w-0 border-y border-border">
-        <NativeDisclosureSummary className="flex min-h-11 items-center justify-between gap-3 py-3 text-sm font-medium wrap-anywhere">
+        <NativeDisclosureSummary className="flex min-h-11 scroll-mt-32 items-center justify-between gap-3 py-3 text-sm font-medium wrap-anywhere">
           {m.subject_releases({}, o)}
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/editions:rotate-180" />
         </NativeDisclosureSummary>
@@ -312,6 +362,7 @@ export function GameReleases({
                   target={target}
                   selection={filters.selection}
                   rows={filters.visible}
+                  history={window.history}
                 />
               )}
               {!page.caughtUp ? (
@@ -319,39 +370,27 @@ export function GameReleases({
               ) : !page.next && page.editions.length > 0 ? (
                 <p className="text-sm text-muted-foreground">{m.game_reader_window_complete({}, o)}</p>
               ) : null}
-              {page.next ? (
-                <button
-                  type="button"
-                  className={cn(buttonVariants({ variant: 'outline' }), action)}
-                  disabled={busy}
-                  onClick={request(() => window.next(page.next!))}
-                >
-                  {m.work_parts_more({}, o)}
-                </button>
-              ) : null}
             </>
           )}
-          <nav className="flex flex-wrap gap-3" aria-label={m.subject_releases({}, o)}>
+          {(window.previous || next || window.requested.cursor) && (
+            <ReleaseNavigation
+              locale={locale}
+              busy={busy}
+              page={window.pageNumber}
+              previous={window.previous ? { onClick: request(window.back) } : undefined}
+              next={next ? { onClick: request(() => window.next(next)) } : undefined}
+            />
+          )}
+          {failure?.reason !== 'restart' && (
             <button
               type="button"
-              className={cn(buttonVariants({ variant: 'outline' }), action)}
-              hidden={!window.previous}
-              disabled={busy || !window.previous}
-              onClick={request(window.back)}
+              className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), action, 'text-muted-foreground')}
+              disabled={busy}
+              onClick={request(window.start)}
             >
-              {m.game_reader_previous({}, o)}
+              {window.requested.cursor ? m.game_reader_start({}, o) : m.game_reader_refresh({}, o)}
             </button>
-            {failure?.reason !== 'restart' && (
-              <button
-                type="button"
-                className={cn(buttonVariants({ variant: 'outline' }), action)}
-                disabled={busy}
-                onClick={request(window.start)}
-              >
-                {window.requested.cursor ? m.game_reader_start({}, o) : m.game_reader_refresh({}, o)}
-              </button>
-            )}
-          </nav>
+          )}
           <details data-slot="game-reading-details" className="min-w-0 border-t border-border pt-3">
             <NativeDisclosureSummary className="py-2 text-sm font-medium text-primary">
               {m.subject_details({}, o)}

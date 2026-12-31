@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
+import { CatalogueScope } from '../../search/catalogue-scope';
 import { PageHeading } from '../../shell/page-heading';
 import { bookCatalogueHref, bookCatalogueRequest, bookTypeHref } from './address';
 import { useBookLookup, type BookLookup } from './isbn-intake-view';
@@ -22,35 +23,6 @@ import type { BookCatalogueChoice } from './model';
 import { BookShelfLink, bookLinkClass } from './shelf-link';
 
 const CatalogueResults = lazy(async () => ({ default: (await import('../../search/search-visit')).CatalogueResults }));
-
-/** Restore a type link only when the same catalogue destination is still available. */
-function useCatalogueLinks(router?: AnyRouter) {
-  const visit = router?.state.location.publicHref;
-  const ref = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => {
-    const list = ref.current;
-    if (!router || !list) return;
-    restoreHistoryReturnFocus(router, 'browse-by-type', list, undefined, (key) =>
-      Array.from(list.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) => link.getAttribute('href') === key),
-    );
-  }, [router, visit]);
-  return {
-    ref,
-    onClick(event: MouseEvent<HTMLUListElement>) {
-      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
-      const href = link && link.getAttribute('href');
-      if (
-        !router ||
-        !link ||
-        !href ||
-        !rememberHistoryReturnFocus(router, 'browse-by-type', event, undefined, { link, key: href })
-      )
-        return;
-      event.preventDefault();
-      void router.navigate({ href });
-    },
-  };
-}
 
 const bookKinds = {
   'schema:Book': { label: m.work_franchise_kind_book, hint: m.books_catalogue_work_hint, Icon: BookOpen },
@@ -271,6 +243,80 @@ function TypeLink({
   );
 }
 
+function CatalogueTypes({
+  locale,
+  choices,
+  request,
+  router,
+  compact,
+}: {
+  locale: string;
+  choices: NamedChoice[];
+  request: SearchLoaderDeps | undefined;
+  router: AnyRouter | undefined;
+  compact?: boolean;
+}) {
+  const options = { locale: locale as never };
+  const current = compact && choices.find((choice) => choice.type === request?.type && choice.state === 'ready');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const visit = router?.state.location.publicHref;
+  useLayoutEffect(() => {
+    const owner = trigger.current ?? list.current;
+    if (!router || !owner) return;
+    // A closed scope menu restores its trigger only for a still-admitted destination.
+    restoreHistoryReturnFocus(router, 'browse-by-type', owner, undefined, (key) => {
+      if (trigger.current)
+        return choices.some((choice) => choice.state === 'ready' && bookTypeHref(locale, choice.type, request) === key)
+          ? trigger.current
+          : undefined;
+      return Array.from(list.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).find(
+        (link) => link.getAttribute('href') === key,
+      );
+    });
+  }, [router, visit, choices, locale, request]);
+  function navigate(event: MouseEvent<HTMLUListElement>) {
+    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
+    const href = link && link.getAttribute('href');
+    if (
+      !router ||
+      !link ||
+      !href ||
+      !rememberHistoryReturnFocus(router, 'browse-by-type', event, undefined, { link, key: href })
+    )
+      return;
+    event.preventDefault();
+    void router.navigate({ href });
+  }
+  const title = m.books_catalogue_title({}, options);
+  const links = (
+    <ul
+      ref={list}
+      onClick={navigate}
+      id="book-catalogue-types"
+      className={current ? 'grid min-w-0 gap-1' : 'flex min-w-0 scroll-mt-20 flex-wrap items-center gap-1'}
+      data-slot="book-catalogue-types"
+      aria-label={title}
+    >
+      {choices.map((choice) => (
+        <TypeLink key={choice.type} locale={locale} choice={choice} request={request} />
+      ))}
+    </ul>
+  );
+  return current ? (
+    <CatalogueScope
+      title={title}
+      triggerRef={trigger}
+      navigationAddress={visit}
+      label={<span lang={current.language ?? undefined}>{current.label}</span>}
+    >
+      {links}
+    </CatalogueScope>
+  ) : (
+    links
+  );
+}
+
 export function BookCataloguePage({
   locale,
   choices,
@@ -285,7 +331,6 @@ export function BookCataloguePage({
 } & BookLookup) {
   const options = { locale: locale as never };
   const session = useSession();
-  const navigation = useCatalogueLinks(lookup.router);
   const named = choices.map((choice): NamedChoice =>
     choice.label && choice.label !== choice.type
       ? { ...choice, label: choice.label }
@@ -301,8 +346,10 @@ export function BookCataloguePage({
   const unavailable = choices.some(
     (choice) => choice.type === (search?.type ?? 'schema:Book') && choice.state !== 'ready',
   );
+  const typeProps = { locale, choices: named, request, router: lookup.router };
+  const types = named.length > 0 && (!discover || ready.length !== named.length) && <CatalogueTypes {...typeProps} />;
   return (
-    <section className="mx-auto min-w-0 max-w-[60rem] space-y-3" data-slot="book-catalogue">
+    <section className="mx-auto min-w-0 max-w-[65rem] space-y-3" data-slot="book-catalogue">
       <PageHeading className="text-2xl sm:text-3xl">{m.rw_home_books({}, options)}</PageHeading>
       {host?.kind === 'unavailable' && (
         <div role="status" className="space-y-2">
@@ -318,7 +365,7 @@ export function BookCataloguePage({
         </a>
       )}
       {builtin && <BooksZoneBar builtin catalogue={!discover} />}
-      <div className="grid min-w-0 items-start gap-3">
+      <div className="grid min-w-0 items-start gap-3 has-[>form[hidden]:only-child]:hidden">
         {searchLocale && (ready.length > 0 || lookup.readIsbn) && (
           <BookSearch
             key={JSON.stringify([
@@ -335,19 +382,7 @@ export function BookCataloguePage({
           />
         )}
         {discover && <BookInterests />}
-        {named.length > 0 && (!discover || ready.length !== named.length) && (
-          <ul
-            {...navigation}
-            id="book-catalogue-types"
-            className="flex min-w-0 scroll-mt-20 flex-wrap items-center gap-1"
-            data-slot="book-catalogue-types"
-            aria-label={m.books_catalogue_title({}, options)}
-          >
-            {named.map((choice) => (
-              <TypeLink key={choice.type} locale={locale} choice={choice} request={request} />
-            ))}
-          </ul>
-        )}
+        {(!request || !lookup.router) && types}
       </div>
       {catalogue && !request && !unavailable && ready.length > 0 && (
         <div role="status" className="space-y-2">
@@ -358,13 +393,13 @@ export function BookCataloguePage({
         </div>
       )}
       {request && lookup.router && (
-        <ClientOnly>
-          <Suspense>
+        <ClientOnly fallback={types}>
+          <Suspense fallback={types}>
             <CatalogueResults
               request={request}
               readLocation={readLocation}
               hrefForState={(state) => bookCatalogueHref(locale, state, choices)}
-              heading={false}
+              heading={<CatalogueTypes {...typeProps} compact />}
             />
           </Suspense>
         </ClientOnly>

@@ -85,6 +85,7 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
@@ -2601,14 +2602,9 @@ function CollectionPageLifetime({
           <CollectionPageTrail
             trail={trail}
             link={(target, label, content) => (
-              <a
-                aria-label={label}
-                onClick={openPage}
-                href={readingAddress(layout, target ?? undefined)}
-                className={buttonVariants({ variant: 'ghost', className: 'ui-control min-w-11 px-3' })}
-              >
+              <PageLink aria-label={label} onClick={openPage} href={readingAddress(layout, target ?? undefined)}>
                 {content}
-              </a>
+              </PageLink>
             )}
           />
         ) : null}
@@ -3395,7 +3391,7 @@ function CollectionPageLifetime({
           />
         ) : null}
         {mayContinueMembers && (laterMembersPage || page.next || readMembers.length > 1) ? (
-          <nav
+          <PageNavigation
             data-collection-pager
             ref={pageLinks}
             id={pageLinksId}
@@ -3406,47 +3402,44 @@ function CollectionPageLifetime({
                 ? `${page.title} · ${collectionPositionScopeMessage(readPositionScope)}`
                 : undefined
             }
-            className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {laterMembersPage ? (
-              <a
+              <PageLink
                 onClick={openPage}
                 href={readingAddress(layout, undefined)}
-                className={buttonClass}
                 aria-label={memberPageLabel(m.library_dynamic_page_reader_first_page())}
               >
-                <ChevronsLeftIcon aria-hidden="true" />
+                <ChevronsLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
                 <span className="max-sm:sr-only">{m.library_dynamic_page_reader_first_page()}</span>
-              </a>
+              </PageLink>
             ) : null}
             {trail.previous != null ? (
-              <a
+              <PageLink
+                direction="previous"
                 onClick={openPage}
                 href={readingAddress(layout, trail.previous)}
-                className={buttonClass}
                 aria-label={memberPageLabel(m.library_collections_previous())}
               >
-                <ArrowLeftIcon aria-hidden="true" />
                 {m.library_collections_previous()}
-              </a>
+              </PageLink>
             ) : null}
             {laterMembersPage || trail.next ? (
-              <span className="text-sm text-muted-foreground">
+              <PagePosition>
                 {trail.start === null
-                  ? m.collection_member_pages()
+                  ? m.subject_connections_current_page()
                   : memberPageLabel(m.subject_connections_page_status({ page: trail.start + trail.index }))}
-              </span>
+              </PagePosition>
             ) : null}
             {trail.next ? (
-              <a
+              <PageLink
+                direction="next"
                 onClick={openPage}
                 href={readingAddress(layout, trail.next)}
-                className={buttonClass}
                 aria-label={memberPageLabel(m.library_next_page())}
               >
                 {m.library_next_page()}
-                <ArrowRightIcon aria-hidden="true" />
-              </a>
+              </PageLink>
             ) : null}
             {readMembers.length > 1 ? (
               <Button
@@ -3463,7 +3456,7 @@ function CollectionPageLifetime({
                 {m.rw_collections_start()}
               </Button>
             ) : null}
-          </nav>
+          </PageNavigation>
         ) : null}
         {viewerId && !page.copiedFrom?.canReview ? (
           <CollectionPrivateCopy

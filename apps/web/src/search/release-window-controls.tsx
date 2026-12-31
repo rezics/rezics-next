@@ -47,9 +47,7 @@ export function ReleaseWindowControls({
       labels={{
         previous: m.release_search_window_previous({}, options),
         first:
-          status === 'ready' && number === 2 && visit.position.previous?.cursor === null
-            ? undefined
-            : m.release_search_window_first({}, options),
+          status === 'restart' ? m.discovery_restart_action({}, options) : m.release_search_window_first({}, options),
         next: preparing ? retry : m.release_search_continue({}, options),
         limit: m.release_search_window_limit({}, options),
         repeated: m.release_search_window_repeated({}, options),
@@ -58,9 +56,7 @@ export function ReleaseWindowControls({
       restart={status === 'restart'}
       retryNext={preparing}
       retryCurrent={status === 'unavailable' ? retry : undefined}
-      className={
-        status === 'ready' ? 'sticky top-[var(--shell-header-height,4rem)] z-10 bg-background border-y py-1' : ''
-      }
+      className="border-t border-border py-3"
       data-release-group-windows
     />
   );

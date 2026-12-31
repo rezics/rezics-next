@@ -40,6 +40,7 @@ export type ContentActionsLabels = { readonly [K in keyof typeof contentActionsL
 interface ContentIdentity {
   /** The admitted title displayed beside this menu, when there is one. */
   contentTitle?: string | undefined;
+  onMenuOpenChange?: ((open: boolean) => void) | undefined;
 }
 
 interface ContentActionsCommonProps extends ContentIdentity {
@@ -165,6 +166,7 @@ export function ContentActionMenu({
   triggerRef,
   triggerSize,
   closeOnNavigation = false,
+  onMenuOpenChange,
   backLabel,
 }: ContentIdentity & {
   title: string;
@@ -184,14 +186,9 @@ export function ContentActionMenu({
   return (
     <Menu
       title={title}
-      sheetDescription={
-        contentTitle?.trim() ? (
-          <span className="line-clamp-4" dir="auto">
-            {contentTitle}
-          </span>
-        ) : undefined
-      }
+      sheetIdentity={contentTitle?.trim()}
       entries={entries}
+      {...(onMenuOpenChange && { onOpenChange: onMenuOpenChange })}
       closeOnNavigation={closeOnNavigation}
       {...(backLabel ? { backLabel } : {})}
       trigger={
@@ -325,6 +322,7 @@ export function ContentActions(props: ContentActionsProps) {
     <>
       <ContentActionMenu
         title={labels.moreActions}
+        onMenuOpenChange={props.onMenuOpenChange}
         contentTitle={props.contentTitle}
         backLabel={labels.cancel}
         triggerRef={triggerRef}

@@ -16,6 +16,14 @@ export function searchStoryResults(canvasElement: HTMLElement) {
 export async function openStoryOrder(canvasElement: HTMLElement) {
   const trigger = canvasElement.querySelector<HTMLButtonElement>('button[data-search-order]')!;
   await userEvent.click(trigger);
+  const body = within(canvasElement.ownerDocument.body);
+  const name = m.search_sort_label();
+  return waitFor(() => body.queryByRole('menu', { name }) ?? body.getByRole('dialog', { name }));
+}
+
+export async function openStoryRatingPopulation(canvasElement: HTMLElement) {
+  const menu = await openStoryOrder(canvasElement);
+  await userEvent.click(within(menu).getByText(m.search_population_label()));
   return waitFor(() => {
     const form = canvasElement.ownerDocument.querySelector<HTMLFormElement>('form[data-search-order-form]');
     expect(form).toBeVisible();
@@ -23,25 +31,56 @@ export async function openStoryOrder(canvasElement: HTMLElement) {
   });
 }
 
-export async function openStoryFilters(canvasElement: HTMLElement) {
+export async function openStoryFilters(canvasElement: HTMLElement, panel: 'advanced' | 'common' = 'advanced') {
   const page = await searchStoryResults(canvasElement);
-  const desktop = window.matchMedia('(min-width: 1024px)').matches;
   const trigger = await waitFor(() => {
-    const control = page.querySelector<HTMLButtonElement>('#search-filter-entry');
+    const control =
+      page.querySelector<HTMLButtonElement>('#search-filter-entry[aria-haspopup="dialog"]') ??
+      within(page).getByRole('button', { name: m.search_context_about() });
     expect(control).toBeVisible();
     return control!;
   });
   if (trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
+  if (trigger.id !== 'search-filter-entry') {
+    const options = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.search_context_about(),
+    });
+    await userEvent.click(within(options).getByRole('button', { name: m.search_advanced_filters() }));
+  }
   const form = await waitFor(() => {
-    const editor = desktop
-      ? page.ownerDocument.querySelector<HTMLFormElement>('#desktop-filter-form')
-      : canvasElement.ownerDocument.querySelector<HTMLFormElement>('form#search-filters');
+    const editor = page.ownerDocument.querySelector<HTMLFormElement>('#desktop-filter-form, form#search-filters');
     expect(editor).toBeVisible();
     return editor!;
   });
-  const advanced = within(form).queryByRole('button', { name: m.search_advanced_filters(), pressed: false });
-  if (advanced) await userEvent.click(advanced);
+  const choice = within(form).queryByRole('button', {
+    name: panel === 'advanced' ? m.search_advanced_filters() : m.search_basic_filters(),
+    pressed: false,
+  });
+  if (choice) await userEvent.click(choice);
   return form;
+}
+
+export async function openStoryCriteria(canvasElement: HTMLElement) {
+  const label = m.search_context_about();
+  const body = within(canvasElement.ownerDocument.body);
+  await userEvent.click(await within(canvasElement).findByRole('button', { name: label }));
+  const options = within(await body.findByRole('dialog', { name: label }));
+  await userEvent.click(await options.findByText(m.search_constraint_identity_details(), { selector: 'summary' }));
+}
+
+export async function storyRemoval(canvasElement: HTMLElement, name: (text: string) => boolean) {
+  const canvas = within(canvasElement);
+  const role = { name };
+  const link = canvas.queryByRole('link', role);
+  if (link) return link;
+  const more = await waitFor(() => {
+    const button = canvasElement.querySelector<HTMLButtonElement>('[data-filter-more]:not([inert])');
+    expect(button).toBeVisible();
+    return button!;
+  });
+  await userEvent.click(more);
+  const sheet = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+  return waitFor(() => sheet.queryByRole('link', role) ?? sheet.getByRole('button', role));
 }
 
 export function searchStoryField(canvasElement: HTMLElement) {
