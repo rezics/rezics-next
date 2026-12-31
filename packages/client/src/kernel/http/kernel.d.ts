@@ -20984,6 +20984,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+            404: ProblemDocument<'not_found'>;
             409: ProblemDocument<'search_restart_required'>;
             422: (ProblemDocument<'unsupported_query'> & { "textDiagnostic"?: { reason: 'byte_limit' | 'depth_limit' | 'empty_phrase' | 'expected_operand' | 'leaf_limit' | 'negated_operand' | 'phrase_token_limit' | 'unclosed_group' | 'unclosed_phrase' | 'unexpected_close' | 'unsupported_escape'; unit: 'utf16'; start: number; end: number; codePointStart: number; codePointEnd: number; byteOffset: number; }; });
             500: ProblemDocument<'internal_error'>;

@@ -438349,6 +438349,9 @@
           "403": {
             "$ref": "#/components/responses/Problem403_80bb5a493957618c"
           },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
           "409": {
             "$ref": "#/components/responses/Problem409_c2fde72bcf80cb91"
           },
