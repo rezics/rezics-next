@@ -41,11 +41,13 @@ back to the same search after sign-in.
 | [PublicResultWindow](public-result-window.tsx)           | Supply ready rows, sparse when a continuation exists or terminal when exhausted. Keep navigation outside the polite status. Use only producer counts. Preserve exact recovery addresses for unavailable and refused reads                                        |
 | [CataloguePageNavigation](catalogue-page-navigation.tsx) | Supply known page and count plus the full address per page. Ordinary clicks and jumps can use `onPageChange` and `disabled`. Preserve modified clicks. Omit addresses for private in-memory selections to use buttons                                            |
 
-Place one navigation below the results. Use previous and next controls and render the
-current position as text. For known totals, keep exact jumps available within the served range. Each page URL
-retains filters and sort. The caller supplies detail and return destinations with the current
-page and source anchor. Editorial examples use their own ordered fixtures. Opaque cursors use
-[the visit controller](#result-traversal-and-native-windows).
+Follow [the shared list decision](../../../../docs/design/lists.md#moving-through-a-list).
+Keep the order, filters, source anchor and position on shareable catalogue addresses. Use the numbered
+control for directly accessible destinations. For ranked Search results use
+[continuous reading](#result-traversal-and-native-windows). Keep the controls and accepted results
+mounted [during a compatible read](../../../../docs/design/lists.md#keep-loaded-content-visible-during-updates).
+Retire superseded responses and suspend actions against a pending selection. An observed change of
+identity, permission or disclosure scope retires the old results immediately.
 
 ## Change the type of a title search
 
@@ -65,9 +67,9 @@ separate. No preview reads, facet counts or ranking changes are needed. At most 
 are built regardless of the number of results or registered types.
 
 In [Winter](../stories/discover/search/book-results.stories.tsx), compare the two 2017
-printings on page two. Open the paperback through **Search options → Analyze this page**
-and return to its ranked link. Change the type to Edition. The first page of the new search
-starts at the first translation. Going back through the type change restores the mixed page.
+printings after the second batch appears. Open the paperback through **Search options → Analyze this page**
+and return to its ranked link. Change the type to Edition. The new search starts at the first
+translation. Going back through the type change restores the mixed results.
 
 ### Why a separate Edition search?
 
@@ -99,7 +101,18 @@ unique titles beside homonyms. Keep the available date precision. Add a short re
 the title, type and date still tie. Preserve the same identifying facts in the link name and
 [page analysis](#page-analysis) so keyboard and screen reader users can select the exact release.
 
-**Choose a Book.** Lead with the cover, title, linked author, available length and premise.
+**Choose a Book.** Use the [reading layout](../../../../docs/design/lists.md#search-result-rows).
+Keep the linked author with the title. Show up to two lines of synopsis, including a verified match
+even if it occurs late in the text. In a single Book or Edition scope, give the full published
+rating and sample size space when ordering by rating. Use the lower line for genre and recorded length.
+Put [up to three complete topics](book-result-tags.tsx) on its trailing edge. Prefer a direct selected
+topic, followed by the admitted order. Drop whole badges before taking space from identifying facts.
+Use only associations disclosed for that exact Book. Omit empty names and duplicate genres. A facet,
+ancestor, hidden statement or query term alone cannot establish a match. Badges are descriptive.
+Try [the list](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list),
+[a late match](https://storybook.rezics.com/?path=/story/discover-search-book-results--synopsis-match)
+and [two applied tags](https://storybook.rezics.com/?path=/story/discover-search-book-results--coastal-archives).
+
 Use the [facts in this result](work-context/facts.ts), including a genre when supplied for
 display. Never request extra data per row. Keep a routine publication date on the
 Subject and in [page analysis](#page-analysis). Show it in the row when comparing repeated
@@ -108,12 +121,14 @@ Read the executed bounds, including a condition or a retained expression from a 
 Keep the date's recorded precision. A missing author
 or length leaves the remaining information and the original destination intact.
 
-**Choose an Edition.** Keep the date with the printing. Emphasize a repeated Edition's
-short description in the title language before the credits. Leave longer descriptions
-in the preview. Let a parent work link wrap with its own label. Typed catalogue cards
-and mixed Search cards use the [same native facts](../../../../services/kernel/src/semantic/docs/lists.md)
-for the selected records. In open details, repeat the title, available cover, type, date and
-short description so the reader can verify the selection.
+**Choose an Edition.** Keep its own translator, publisher, publication date and format visible.
+Compare [two translations from the same year](https://storybook.rezics.com/?path=/story/discover-search-book-results--same-year-translations).
+Put disclosed credits before the preview. Without credits, emphasize a short distinguishing
+description in the title language. Let a parent work link wrap with its own label. Typed and
+mixed results respect the [native selection](../../../../services/kernel/src/semantic/docs/lists.md).
+Allocate the four ordinary literary values across roles before repeating a role. An optional
+batch supplies at most one further target per Edition role and three per row. Omit unavailable
+details and preserve the exact destination.
 
 Compare [recorded lengths](https://storybook.rezics.com/?path=/story/discover-search-result-components--glass-almanac)
 below the credits. Distinguish characters, words and chapters. Preserve exact zero and leave
@@ -122,15 +137,16 @@ under its own credits. Never borrow a count from another record or treat the cha
 as a count of chapters available to read.
 
 [Compare visible titles](result-titles.ts) in the current window. Carry the applicable author,
-date and printing into same-title links, shelf actions, sign-in and expanded analysis.
+date and printing into same-title links, shelf actions and expanded analysis.
 For Books still tied by credit and date, compare returned lengths and a short description.
 Use a short reference for unresolved ties. Never replace a destination with a matching label.
 
-**Shelf status** below the summary opens a choice for the exact Book or Edition. A guest sees the target before
-sign-in. A confirmed entry offers **Manage shelf status**. When a Work and Edition share
-a title, name each target on the signed-in actions and use **Shelf options** if status is
-unavailable. Keep the result's `slot=collections` destination and the same control mounted
-as personal data arrives. Opening it writes nothing.
+**Personal shelf.** For the exact Book or Edition, place the admitted status or add icon beside the
+resource menu. Omit this control for guests, unknown entries and unavailable grants. Use the
+[batch for a typed page](result-shelf-entries.ts) or the mixed page's own viewer facts and current
+permission check. Never carry entry state between different records, readers or observations.
+Both actions open the exact record at `slot=collections`. Opening writes nothing. A title shared by
+a work and an edition must retain its target and distinguishing facts in each action's accessible name.
 
 For a single same-named parent work keep a separate direct link with its full accessible name.
 Keep match evidence in the same list item. Highlight exact matches in place and disclose extra
@@ -182,7 +198,7 @@ page count. A Subject can have several links, so link counts need not sum to the
 
 Rows and analysis use the [same preview](work-context/facts.ts). Inspect at most four date
 properties and three values each. For key facts inspect at most four properties and three values
-each, keeping at most four displayed facts. Show five groups per breakdown and expand the rest
+each, retaining up to four ordinary values and any admitted Edition roles. Show five groups and expand the rest
 in place. For n rows the summary uses O(n) space and O(n log n) worst-case sorting work.
 Short references compare only unresolved ties in this window, up to O(n²) comparisons.
 
@@ -230,18 +246,21 @@ under **Discover → Search → Results**.
 [Character and People](character-person-window.md) and [Release groups](release-window.md).
 Supply the full cursor-free address, locale, reader, sort, criteria, languages, scope,
 rating basis and native checkpoint. Routes provide localized actions and positions.
-[ResultWindowNavigation](search-window/navigation.tsx) renders links and busy state below this window.
+[useContinuousSearch](search-window/continuous.ts) retains at most three adjacent batches.
+[SearchReadingEdge](search-window/navigation.tsx) supports keyboard continuation, short results and
+sparse batches. The address stays stable while reading. No ordinary scroll creates a browser entry.
 
 - [History](search-window/history.ts) accepts only successful addresses for this browser entry
   and reader observation. Keep up to 12 positions total, including the first while retained.
   Bound each cursor to 4,864 characters. Skip persistence if the request identity or address
   exceeds 131,072 characters. Validate stored positions and token uniqueness. Never store rows,
   labels, credentials, viewer advice or totals there.
-- **Next** replaces the window. Reject self and ancestor tokens. A direct cursor has no assumed
-  predecessor or absolute page number. Show known positions without inventing a total.
-  **Previous** walks the retained suffix. **First** uses the original cursor-free address
-  even after clipping. On General Search page two omit First when Previous already goes there.
-- Browser traversal and return read one native address with no-store. An unfinished preparation
+- Append on approach to the end and bring back a retained predecessor near the top. Recheck
+  direction, focus, visibility and identity at commit. Keep the visible occurrence anchored. Reject
+  overlapping identities, self links and repeated tokens. A direct cursor has no assumed predecessor
+  or absolute page number. Return to the first results using the cursor-free address.
+- Browser return reads the selected native address with no-store. Restore at most the two adjacent
+  batches that intersected the viewport when the link opened. An unfinished preparation
   gains no position. Each explicit Retry can follow another preparation token or retry the same one.
   The [cursor history](visited-pages.ts) keeps twelve recent tokens and a doubling checkpoint
   that detects longer cycles. Keep [recovery](README.md#distinguish-failures) explicit. Avoid chain replay.
@@ -302,8 +321,10 @@ appear as a release. Reject duplicate work identities or duplicate release ident
 previews and standalone releases. Check up to 20 groups and 60 preview cards in linear time.
 
 A work starts collapsed with at most three preview children. Opening it performs no read.
-[Continue](release-child-window.tsx) captures one request per work synchronously. Different
-works can proceed independently. Never persist child data or cursors in browser storage.
+[Numbered controls](release-child-window.tsx) use the preview as page one, the supplied next
+address and up to eight earlier addresses. Page one reuses the preview. Each other activation
+captures one request per work synchronously. Different works can proceed independently.
+Preparation retries keep the intended number. Never persist child data or cursors in browser storage.
 
 | Native outcome                          | Rows and continuation                                                                                                     |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

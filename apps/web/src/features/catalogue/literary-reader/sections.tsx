@@ -231,6 +231,7 @@ function NativeWindow({
       return (
         <FeedCard
           as="div"
+          layout="book"
           headingLevel={3}
           title={label}
           {...(row.label.lang && { titleLang: row.label.lang })}

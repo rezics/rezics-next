@@ -52,10 +52,14 @@ function sameEntry(left: Location, right: Location) {
   return left.state.__TSR_key === right.state.__TSR_key && left.publicHref === right.publicHref;
 }
 
-export function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
+export function resultIdentity(anchor: HTMLAnchorElement, locale: string, behindAnalysis?: HTMLElement) {
   // Summary links open the same Subject. Only ranked links participate in focus restoration.
   if (!anchor.matches(resultLink + ', a[data-analysis-entry][href]')) return;
-  if (anchor.closest('[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]')) return;
+  if (anchor.closest('[inert], [hidden], [aria-disabled="true"]')) return;
+  // The analysis dialog hides the whole application from assistive technology. A
+  // hidden result inside the list is still ineligible, even while that dialog is open.
+  const hidden = anchor.closest('[aria-hidden="true"]');
+  if (hidden && (!behindAnalysis || behindAnalysis.contains(hidden))) return;
   const url = new URL(anchor.href);
   if (url.origin !== anchor.ownerDocument.location.origin || !url.pathname.startsWith(`/${locale}/`)) return;
   const contribution = anchor.dataset.authorResult;
@@ -85,9 +89,9 @@ export function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   return `${url.origin}${match[0]}`;
 }
 
-export function uniqueResultLink(region: HTMLElement, locale: string, identity: string) {
+export function uniqueResultLink(region: HTMLElement, locale: string, identity: string, fromAnalysis = false) {
   const matches = Array.from(region.querySelectorAll<HTMLAnchorElement>(resultLink)).filter(
-    (anchor) => resultIdentity(anchor, locale) === identity,
+    (anchor) => resultIdentity(anchor, locale, fromAnalysis ? region : undefined) === identity,
   );
   return matches.length === 1 ? matches[0] : undefined;
 }
@@ -152,7 +156,7 @@ export function captureSearchResultReturn(
   if (!identity) return;
   const destination = anchor.href;
   const ranked =
-    region && anchor.hasAttribute('data-analysis-entry') ? uniqueResultLink(region, locale, identity) : anchor;
+    region && anchor.hasAttribute('data-analysis-entry') ? uniqueResultLink(region, locale, identity, true) : anchor;
   if (!ranked) return;
   const batch = ranked.closest<HTMLElement>('[data-search-batch]');
   const batches = [...(batch?.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-search-batch]') ?? [])];

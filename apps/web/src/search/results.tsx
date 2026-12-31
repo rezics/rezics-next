@@ -13,13 +13,14 @@ import {
 } from '@rezics/ui/cover';
 import { isDistributionResult, resultDescription, resultTitles } from './result-titles';
 import { admittedCatalogueWorkId } from '../features/feed/home-work-library/catalogue';
-import { WorkLibraryAction } from '../features/feed/home-work-library/action';
+import { WorkLibraryAction, type WorkShelfEntry } from '../features/feed/home-work-library/action';
+import { useResultShelfEntries } from './result-shelf-entries';
 import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
 import { FeedRows } from '../features/feed/feed-results';
 import { ResourceMoreActions } from '../report/content-actions';
 import { MetaLine, metaText } from '@rezics/ui/meta-line';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { BookLength } from './book-length';
+import { BookResultFooter, bookResultTags } from './book-result-tags';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
 import { VideoListPoster } from '../video/summary';
@@ -47,6 +48,8 @@ export type SubjectHit = {
   labels: Record<string, string>;
   summary?: SubjectSummary;
   facts?: Record<string, Fact[]>;
+  bookTags?: NativeHit['bookTags'];
+  editionDetails?: NativeHit['editionDetails'];
   /** An optional presentation already resolved from the release read by the caller. */
   listPresentation?: ListPresentation;
   matchEvidence?: NativeHit['matchEvidence'];
@@ -119,6 +122,8 @@ export type ResultPresentation = {
   scopeType?: string | undefined;
   librarySignedIn?: boolean | undefined;
   publicationRange?: boolean | undefined;
+  ratingOrder?: boolean | undefined;
+  matchedBookTagIds?: readonly string[] | undefined;
   locale: string;
   hitTypes: Record<string, Record<string, string>>;
   yearProperties: readonly string[];
@@ -149,13 +154,15 @@ function currentReasons(evidence: MatchEvidence | undefined, id?: string): Match
   return parsed.output.reasons;
 }
 
-function highlight(reason: MatchReason) {
+function highlight(reason: MatchReason, offset = 0) {
   const pieces = [];
-  let offset = 0;
   for (const span of reason.spans) {
     if (offset < span.start) pieces.push(reason.text.slice(offset, span.start));
     pieces.push(
-      <mark key={`${span.start}:${span.end}`} className="bg-transparent font-bold text-foreground">
+      <mark
+        key={`${span.start}:${span.end}`}
+        className="rounded-xs bg-destination/10 font-semibold break-keep text-foreground"
+      >
         {reason.text.slice(span.start, span.end)}
       </mark>,
     );
@@ -163,6 +170,27 @@ function highlight(reason: MatchReason) {
   }
   if (offset < reason.text.length) pieces.push(reason.text.slice(offset));
   return pieces;
+}
+
+/** Keep the first verified span in the narrow two-line preview, even late in the synopsis. */
+function descriptionExcerpt(reason: MatchReason, source: string) {
+  const at = source.indexOf(reason.text);
+  // A repeated fragment has no source offset. Do not invent which occurrence matched.
+  if (at !== source.lastIndexOf(reason.text)) return highlight(reason);
+  const first = at + reason.spans[0]!.start;
+  const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+  const prefix = source.slice(Math.max(0, first - 24), first);
+  const boundary = Array.from(words.segment(prefix)).find(
+    ({ index, isWordLike }) => isWordLike && prefix.length - index <= 10,
+  );
+  const start = first <= 10 ? 0 : boundary ? first - prefix.length + boundary.index : first;
+  const spans = reason.spans.map(({ start, end }) => ({ start: at + start, end: at + end }));
+  return (
+    <>
+      {start > 0 && '…'}
+      {highlight({ ...reason, text: source, spans }, start)}
+    </>
+  );
 }
 
 export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidence | undefined; locale: string }) {
@@ -218,6 +246,8 @@ export function ResultRow({
   librarySignedIn,
   scopeType,
   publicationRange,
+  ratingOrder,
+  matchedBookTagIds,
   entry,
   hit,
   inspectAsset,
@@ -230,7 +260,7 @@ export function ResultRow({
   subjectHrefFor,
 }: ResultPresentation & {
   titles?: ReturnType<typeof resultTitles>;
-  entry?: 'present' | 'absent' | 'unavailable' | undefined;
+  entry?: WorkShelfEntry | undefined;
   hit: ResultHit;
   as?: 'li' | 'div';
   inspectAsset?: ((asset: AssetIdentity, title: string, href: string) => ReactNode) | undefined;
@@ -284,6 +314,7 @@ export function ResultRow({
   const peers = asset ? titles?.assetPeers.get(hit.id) : titles?.releasePeers.get(hit.id);
   const short = peers ? shortenIdentifier(hit.id, peers) : (book?.short ?? edition?.short);
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
+  const bookLayout = literary || hit.type === 'schema:BookSeries';
   const distinguish = !literary && !distribution && repeated && Boolean(rowType.text || date || short);
   const choice = repeated
     ? metaText([
@@ -317,7 +348,9 @@ export function ResultRow({
       data-property={fact.property}
       title={format && fact.property === 'schema:encodingFormat' ? (asset?.format ?? undefined) : undefined}
       className={
-        badgeProperties.includes(fact.property) ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums' : undefined
+        !bookLayout && badgeProperties.includes(fact.property)
+          ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums'
+          : undefined
       }
     >
       {!(asset && (fact.property === 'rezics:assetKind' || fact.property === 'schema:encodingFormat')) &&
@@ -327,7 +360,10 @@ export function ResultRow({
         <span
           lang={fact.propertyLabel.lang}
           className={
-            literary && (fact.property === 'schema:author' || fact.property === 'schema:genre') ? 'sr-only' : undefined
+            bookLayout &&
+            (fact.property === 'schema:author' || fact.property === 'schema:genre' || fact.property === 'wdt:P437')
+              ? 'sr-only'
+              : undefined
           }
         >
           {fact.propertyLabel.text}
@@ -343,7 +379,7 @@ export function ResultRow({
               : undefined
           }
           className={
-            literary && (fact.property === 'schema:author' || fact.property === 'schema:genre')
+            bookLayout
               ? 'rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring'
               : 'ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline decoration-destination/50 underline-offset-4 hover:decoration-current'
           }
@@ -366,41 +402,73 @@ export function ResultRow({
   );
   const authors: { text: string; content: ReactNode }[] = [];
   const factItems: ReactNode[] = [];
+  const editionCredits: ReactNode[] = [];
+  const bindings: ReactNode[] = [];
+  const genres: ReactNode[] = [];
+  const tags = bookResultTags(hit, locale, matchedBookTagIds);
   facts.forEach((fact, index) => {
+    if (hit.type === 'schema:Book' && fact.property === 'schema:keywords') return;
     const content = factView(fact, index);
-    if (literary && fact.property === 'schema:author') authors.push({ text: fact.text, content });
+    if (bookLayout && fact.property === 'schema:author') authors.push({ text: fact.text, content });
+    else if (bookLayout && fact.property === 'schema:genre') genres.push(content);
+    else if (
+      hit.type === 'bf:Instance' &&
+      (fact.property === 'schema:translator' || fact.property === 'schema:publisher')
+    )
+      editionCredits.push(content);
+    else if (hit.type === 'bf:Instance' && fact.property === 'wdt:P437') bindings.push(content);
     else factItems.push(content);
   });
+  const figure = literary && scopeType === hit.type && !ratingOrder ? undefined : hit.figure;
+  const bookFooter = genres.length > 0 || tags.length > 0 || lengths.length > 0;
   const compactAsset = asset && !distinguish && !details && !short;
   if (compactAsset) factItems.unshift(<span key="asset">{identity}</span>);
   const pickedAliases = pickResultAliases(hit.aliases, locale);
   const aliasLanguage = pickedAliases?.language;
   const aliases = pickedAliases?.aliases.filter((alias) => alias !== title);
   const reasons = currentReasons(hit.matchEvidence, hit.id);
-  // Highlight only exact, same-language text. Translated and partial excerpts keep their own context.
+  // Bind a span to the actual localized source before showing it inline.
   const titleMatch = reasons.find(
     (reason) => reason.field === 'title' && reason.language === label.lang && reason.text === label.text,
   );
   const descriptionMatch = reasons.find(
     (reason) =>
-      reason.field === 'description' && reason.language === description.lang && reason.text === description.text,
+      reason.field === 'description' && reason.language === description.lang && description.text.includes(reason.text),
   );
   const aliasMatches = reasons.filter(
     (reason) => reason.field === 'alias' && reason.language === aliasLanguage && aliases?.includes(reason.text),
   );
   // A translated title can have several printings with the same date and credits.
-  const printing = repeated && edition?.description === description.text.trim();
-  const descriptionText = descriptionMatch ? highlight(descriptionMatch) : description.text;
+  const printing =
+    repeated &&
+    !editionCredits.length &&
+    edition?.description === description.text.trim() &&
+    description.text.length <= 56;
+  const descriptionText = descriptionMatch ? descriptionExcerpt(descriptionMatch, description.text) : description.text;
   const descriptionView = description.text ? (
     <p
       lang={description.lang}
       dir="auto"
-      className="line-clamp-3 text-start text-[15px] leading-relaxed text-foreground"
+      data-slot="search-result-description"
+      className={
+        printing
+          ? 'line-clamp-2 text-start text-sm font-medium text-foreground'
+          : 'line-clamp-2 text-start text-sm leading-normal text-muted-foreground sm:text-[15px]'
+      }
     >
       {descriptionText}
     </p>
   ) : null;
-  const preview = printing ? null : descriptionView;
+  const preview = editionCredits.length ? (
+    <>
+      <p data-slot="edition-credits" className="mb-0.5 text-sm text-foreground">
+        <MetaLine items={editionCredits} />
+      </p>
+      {descriptionView}
+    </>
+  ) : (
+    descriptionView
+  );
   const remaining = reasons.filter(
     (reason) => reason !== titleMatch && reason !== descriptionMatch && !aliasMatches.includes(reason),
   );
@@ -426,17 +494,18 @@ export function ResultRow({
   );
   const choose = literary ? m.feed_action_library({}, messageOptions) : undefined;
   const shelf =
-    work && librarySignedIn !== undefined ? (
+    work && librarySignedIn && (literary || entry?.state === 'present' || entry?.state === 'absent') ? (
       <WorkLibraryAction
         subjectType={hit.type}
         title={
-          librarySignedIn && shelfTarget
+          shelfTarget
             ? metaText([title, book?.cue, edition?.cue])
             : (choice ?? metaText([title, book?.author, edition?.cue]))
         }
-        href={librarySignedIn ? subjectLink : canonical}
+        href={subjectLink}
         locale={locale}
         signedIn={librarySignedIn}
+        compact
         entry={entry}
         shelf={{
           choose,
@@ -448,6 +517,8 @@ export function ResultRow({
   return (
     <FeedCard
       as={as}
+      layout={bookLayout ? 'book' : 'standard'}
+      headerAction={shelf}
       title={title}
       titleContent={titleMatch ? highlight(titleMatch) : undefined}
       {...(choice ? { primaryLinkLabel: choice } : {})}
@@ -473,24 +544,17 @@ export function ResultRow({
       forceOverlay={hit.storyOverlay ?? false}
       visual={asset ? <AssetVisual kind={asset.kind}>{cover && visual}</AssetVisual> : visual}
       metadata={
-        printing ||
+        bindings.length ||
         (!distinguish && (rowType.text || date !== undefined || short)) ||
         details ||
         aliases?.length ||
         factItems.length > 0 ||
-        hit.figure ||
-        lengths.length > 0 ? (
+        figure ||
+        bookFooter ? (
           <>
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 empty:hidden">
-              {printing ? (
-                <MetaLine
-                  items={[
-                    (rowType.text || date) && identity,
-                    <bdi lang={description.lang} className="font-semibold text-foreground">
-                      {descriptionText}
-                    </bdi>,
-                  ]}
-                />
+              {bindings.length ? (
+                <MetaLine items={[...bindings, (rowType.text || date) && identity]} />
               ) : (
                 !distinguish && !compactAsset && identity
               )}
@@ -521,15 +585,14 @@ export function ResultRow({
             </div>
             {factItems.length > 0 ? (
               <p data-slot="member-list-row-facts">
-                {literary ? (
+                {bookLayout ? (
                   <span className="flex flex-wrap items-baseline gap-x-3 [&>span]:min-w-0">{factItems}</span>
                 ) : (
                   <MetaLine className="flex flex-wrap items-baseline gap-x-1 [&>span]:min-w-0" items={factItems} />
                 )}
               </p>
             ) : null}
-            <BookLength lengths={lengths} />
-            {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
+            {figure ? <PublicRatingFigure figure={figure} locale={locale} /> : null}
             {aliases?.length ? (
               <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
                 {aliases.map((alias, index) => {
@@ -543,36 +606,44 @@ export function ResultRow({
                 })}
               </p>
             ) : null}
+            {bookFooter && <BookResultFooter genres={genres} lengths={lengths} tags={tags} />}
           </>
         ) : null
       }
       preview={
-        <>
-          {preview}
-          {inspection}
-          {remaining.length ? (
-            <MatchReasons reasons={remaining} locale={locale} primaryInline={remaining[0] !== reasons[0]} />
-          ) : null}
-        </>
+        preview || inspection || remaining.length > 0 ? (
+          <>
+            {preview}
+            {inspection}
+            {remaining.length ? (
+              <MatchReasons reasons={remaining} locale={locale} primaryInline={remaining[0] !== reasons[0]} />
+            ) : null}
+          </>
+        ) : null
       }
-      actions={shelf}
     />
   );
 }
 
 export function ResultList({
   hits,
+  peerHits,
   analysis,
   ...presentation
-}: ResultPresentation & { hits: readonly ResultHit[]; analysis?: boolean }) {
-  const titles = resultTitles(hits, presentation);
+}: ResultPresentation & {
+  hits: readonly ResultHit[];
+  peerHits?: readonly ResultHit[] | undefined;
+  analysis?: boolean;
+}) {
+  const titles = resultTitles(peerHits ?? hits, presentation);
+  const entryFor = useResultShelfEntries(hits, presentation.librarySignedIn);
   return (
     <>
       {analysis && <ResultAnalysis hits={hits} {...presentation} />}
       <FeedRows>
         {hits.map((hit) => (
           <li key={`${hit.type}:${hit.id}`} tabIndex={-1} data-search-hit={hit.id}>
-            <ResultRow hit={hit} {...presentation} as="div" titles={titles} />
+            <ResultRow hit={hit} {...presentation} as="div" titles={titles} entry={entryFor(hit)} />
           </li>
         ))}
       </FeedRows>

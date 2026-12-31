@@ -11,7 +11,7 @@ import {
   collectionFollowSource,
 } from './collection-context/schema';
 import { searchContextSource, searchReviewContext, validReviewContextBinding } from './review-context';
-import { isCalendarDate } from '@rezics/filter';
+import { BOOK_TAG_LIMIT, isCalendarDate } from '@rezics/filter';
 import type { KernelClient } from '@rezics/client';
 import { GLOBAL, PUBLIC_RATING_SCALE, QUESTION } from '../features/pages/subject-ratings';
 import { readSearchPage } from './search-request';
@@ -88,8 +88,10 @@ const accountSummary = v.strictObject({
   avatar: v.nullable(cover),
   verifiedAgent: v.nullable(v.object({ id: v.string(), label: v.string(), type: v.string() })),
 });
+const itemFact = v.object({ kind: v.literal('item'), id: v.string(), labels: textMap });
+const cardItem = v.strictObject({ ...itemFact.entries, id: v.pipe(v.string(), v.uuid()) });
 const fact: v.GenericSchema<NonNullable<NativeHit['facts']>[string][number]> = v.variant('kind', [
-  v.object({ kind: v.literal('item'), id: v.string(), labels: textMap }),
+  itemFact,
   v.pipe(
     v.object({
       kind: v.literal('time'),
@@ -127,6 +129,24 @@ const catalogueFields = {
   aliases: v.exactOptional(v.record(v.string(), v.array(v.string()))),
   descriptions: v.exactOptional(textMap),
   facts: v.exactOptional(v.record(v.string(), v.pipe(v.array(fact), v.maxLength(3)))),
+  bookTags: v.exactOptional(
+    v.pipe(
+      v.array(cardItem),
+      v.minLength(1),
+      v.maxLength(BOOK_TAG_LIMIT),
+      v.check((items) => new Set(items.map(({ id }) => id)).size === items.length),
+    ),
+  ),
+  editionDetails: v.exactOptional(
+    v.pipe(
+      v.strictObject({
+        'schema:translator': v.exactOptional(cardItem),
+        'schema:publisher': v.exactOptional(cardItem),
+        'wdt:P437': v.exactOptional(cardItem),
+      }),
+      v.check((items) => Object.keys(items).length > 0),
+    ),
+  ),
   figure: v.exactOptional(figure),
   listPresentation: v.exactOptional(
     v.object({
@@ -158,8 +178,11 @@ const catalogueCard = v.pipe(
     matchEvidence: v.optional(matchEvidenceSchema, { state: 'unavailable' }),
   }),
   v.check(
-    ({ id, type, summary, matchEvidence }) =>
-      (summary === null || (summary.id === id && summary.type === type)) && currentEvidenceMatches(matchEvidence, id),
+    ({ id, type, summary, matchEvidence, bookTags, editionDetails }) =>
+      (!bookTags || type === 'schema:Book') &&
+      (!editionDetails || type === 'bf:Instance') &&
+      (summary === null || (summary.id === id && summary.type === type)) &&
+      currentEvidenceMatches(matchEvidence, id),
   ),
 );
 
@@ -556,6 +579,8 @@ export function parseDiscoveryPage(value: unknown): DiscoveryPage | undefined {
       case 'subject':
         if (hit.key.owner !== 'semantic' || hit.key.kind !== hit.summary.value.type) return;
         const subject = hit as Extract<DiscoveryHit, { summary: { kind: 'subject' } }>;
+        if (subject.bookTags && hit.key.kind !== 'schema:Book') return;
+        if (subject.editionDetails && hit.key.kind !== 'bf:Instance') return;
         if (subject.facts && Object.keys(subject.facts).length > 4) return;
         const contexts = subject.contexts;
         if (contexts && [contexts.credits, contexts.appearances].some((list) => list.next && list.items.length !== 3))

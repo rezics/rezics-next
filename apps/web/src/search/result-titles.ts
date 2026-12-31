@@ -1,4 +1,5 @@
 import { pickText } from '@rezics/composition';
+import { EDITION_CARD_PROPERTIES } from '@rezics/filter';
 import { metaText } from '@rezics/ui/meta-line';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { editionCues } from '../features/pages/catalogue-list-context/editions';
@@ -68,11 +69,17 @@ export function resultTitles(
         note: note && note !== title ? catalogueText(note) : '',
       });
     } else {
+      const imprint = metaText(
+        EDITION_CARD_PROPERTIES.flatMap((property) =>
+          preview.facts.filter((fact) => fact.property === property).map((fact) => fact.text),
+        ),
+      );
       editions.push({
         id: hit.id,
         title,
         date,
         author,
+        imprint,
         preview,
         description: (description.lang ?? locale) === (label.lang ?? locale) ? description.text : undefined,
       });
@@ -102,10 +109,13 @@ export function resultTitles(
   );
   const cues = editionCues(editions);
   const printings = new Map(
-    editions.map(({ id, title, author, date, preview }) => {
+    editions.map(({ id, title, author, date, preview, imprint }) => {
       const target = sharedTitles.has(title) ? m.content_edition_heading({}, options) : undefined;
       const { cue: description, short } = cues.get(id)!;
-      return [id, { preview, description, cue: metaText([date, description, author, short]), short, target }] as const;
+      return [
+        id,
+        { preview, description, cue: metaText([date, description, imprint, author, short]), short, target },
+      ] as const;
     }),
   );
   const assetPeers = identityPeers(

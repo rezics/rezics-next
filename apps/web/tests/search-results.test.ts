@@ -5,6 +5,8 @@ import { analyzeResults } from '../src/search/result-analysis';
 import { recordedBookState } from '../src/kernel/fake/library-entry-states';
 import { readerStateText } from '../src/shell/reader-facts';
 import { resultTitles } from '../src/search/result-titles';
+import { resultPreview } from '../src/search/work-context/facts';
+import { bookResultTags } from '../src/search/book-result-tags';
 import { ResultList, ResultRow, type ResultHit } from '../src/search/results';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
@@ -25,6 +27,76 @@ const kokoro: ResultHit = {
   },
 };
 const otherId = '00000000-0000-4000-8000-000000000112';
+
+test('a late fragment borrows context only from its localized Book', () => {
+  const fragment = 'the lighthouse on the shore';
+  const description = 'A late train. '.repeat(20) + fragment + ' stays lit all winter.';
+  const synopsis = (id: string, language = 'en', text = description) => {
+    const hit: ResultHit = {
+      ...kokoro,
+      descriptions: { en: text },
+      matchEvidence: {
+        state: 'current',
+        source: { id, revision: 1 },
+        query: '0'.repeat(64),
+        reasons: [{ field: 'description', language, text: fragment, spans: [{ start: 4, end: 14 }] }],
+      },
+    };
+    return renderedDocument(
+      renderToStaticMarkup(
+        createElement(ResultList, {
+          hits: [hit],
+          locale: 'en',
+          hitTypes: {},
+          yearProperties: [],
+        }),
+      ),
+    ).querySelector('[data-slot="search-result-description"]')!;
+  };
+  const excerpt = synopsis(kokoro.id);
+  expect(excerpt.querySelector('mark')?.textContent).toBe('lighthouse');
+  expect(excerpt.textContent).toStartWith('…');
+  expect(excerpt.textContent).toEndWith(' stays lit all winter.');
+  expect(synopsis(otherId).textContent).toBe(description);
+  expect(synopsis(kokoro.id, 'fr').querySelector('mark')).toBeNull();
+  expect(synopsis(kokoro.id, 'en', fragment + ' and ' + fragment).textContent).toBe(fragment);
+});
+
+test('badges prioritize only a disclosed direct match and omit repeated genres and labels', () => {
+  const item = (id: string, en: string) => ({ kind: 'item' as const, id, labels: { en } });
+  const hit: ResultHit = {
+    ...kokoro,
+    facts: { [genre]: [item('00000000-0000-4000-8000-000000000114', 'Fiction')] },
+    bookTags: [
+      item('00000000-0000-4000-8000-000000000115', 'Fiction'),
+      item(kokoro.id, 'Coastal history'),
+      item(otherId, 'Coastal history'),
+    ],
+  };
+  expect(bookResultTags(hit, 'en', [otherId])).toMatchObject([{ id: otherId, matched: true }]);
+  expect(bookResultTags(hit, 'en', ['unrelated']).every((tag) => !tag.matched)).toBe(true);
+  expect(bookResultTags(kokoro, 'en', [otherId])).toEqual([]);
+});
+
+test('several formats cannot crowd the publisher out of a four-fact Edition', () => {
+  const publisher = 'schema:publisher';
+  const binding = 'wdt:P437';
+  const language = 'schema:inLanguage';
+  const hit: ResultHit = {
+    ...kokoro,
+    type: 'bf:Instance',
+    listPresentation: { imageAspect: 'portrait', keyFacts: [language, binding, published, publisher] },
+    facts: {
+      [language]: [{ kind: 'code', value: 'en' }],
+      [binding]: ['Print', 'Audio', 'Digital'].map((value) => ({ kind: 'code', value })),
+      [published]: [{ kind: 'time', year: 2017 }],
+      [publisher]: [{ kind: 'item', id: otherId, labels: { en: 'Slate Press' } }],
+    },
+  };
+  const { facts } = resultPreview(hit, 'Kokoro', { locale: 'en', yearProperties: [published] });
+  expect(facts.map((fact) => fact.property)).toEqual([language, binding, binding, publisher]);
+  expect(facts.at(-1)?.id).toBe(otherId);
+});
 
 test('digital releases with the same title use their own dates and distinguish ties by ID', () => {
   const type = 'wd:Q20631656';
@@ -49,7 +121,7 @@ test('digital releases with the same title use their own dates and distinguish t
     document
       .querySelector(`a[href^="/en/subjects/${id}/"]`)!
       .closest('li')!
-      .querySelector('h2 a')!
+      .querySelector('a[data-slot="list-row-link"]')!
       .getAttribute('aria-label'),
   );
   expect(choices[0]).toContain('June 11, 2025');
@@ -70,12 +142,12 @@ test('same-title results keep their own Subject route and only the disclosed des
       }),
     ),
   );
-  const links = Array.from(document.querySelectorAll('h2 a[href]'));
-  expect(links.map((link) => link.textContent)).toEqual(['こころ', 'こころ']);
+  const headings = Array.from(document.querySelectorAll('[data-content-item-slot="title"]'));
+  expect(headings.map((heading) => heading.textContent)).toEqual(['こころ', 'こころ']);
   for (const id of [kokoro.id, otherId]) {
     const row = document.querySelector(`a[href^="/ja/subjects/${id}/"]`)!.closest('li')!;
     expect(row.textContent).not.toContain('本');
-    expect(row.querySelector('h2 a')!.getAttribute('aria-label')).toBe(
+    expect(row.querySelector('a[data-slot="list-row-link"]')!.getAttribute('aria-label')).toBe(
       id === kokoro.id ? `こころ ·\u00a0${kokoro.descriptions!.ja}` : 'こころ',
     );
     const preview = row.querySelector('[data-content-item-slot="preview"]');
@@ -122,10 +194,12 @@ test('length follows each exact holder and omits conflicting, missing and non-co
     );
   expect(labels(kokoro.id)).toEqual(['1,400,000 characters', '230,000 words']);
   expect(labels(otherId)).toEqual(['0 chapters']);
-  expect(document.querySelector(`[data-search-hit="${kokoro.id}"] h2 a`)?.getAttribute('aria-label')).toContain('Work');
-  expect(document.querySelector(`[data-search-hit="${otherId}"] h2 a`)?.getAttribute('aria-label')).toContain(
-    'Edition',
-  );
+  expect(
+    document.querySelector(`[data-search-hit="${kokoro.id}"] a[data-slot="list-row-link"]`)?.getAttribute('aria-label'),
+  ).toContain('Work');
+  expect(
+    document.querySelector(`[data-search-hit="${otherId}"] a[data-slot="list-row-link"]`)?.getAttribute('aria-label'),
+  ).toContain('Edition');
   expect(document.querySelector('[data-property="schema:wordCount"]')).toBeNull();
 });
 
@@ -161,7 +235,7 @@ test('namesake Book links and shelf actions use displayed credits and break rema
         }),
       ),
     );
-    const link = row.querySelector('h2 a')!;
+    const link = row.querySelector('a[data-slot="list-row-link"]')!;
     const choice = link.getAttribute('aria-label')!;
     const writer = hit.facts[author][0]!;
     expect(link.getAttribute('href')).toContain(hit.id);
@@ -227,15 +301,16 @@ test('complete result rows separate metadata from the passive description and re
   const html = render();
   const document = renderedDocument(html);
   const row = document.querySelector('ul > li')!;
-  const title = row.querySelector<HTMLAnchorElement>('h2 a[href]')!;
-  expect(title.textContent).toBe('Kokoro');
+  const title = row.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"][href]')!;
+  expect(row.querySelector('h2')?.textContent).toBe('Kokoro');
+  expect(title.getAttribute('aria-labelledby')).toBe(row.querySelector('h2')!.id);
   expect(title.getAttribute('href')).toBe(`/en/subjects/${hit.id}/kokoro`);
   const metadata = row.querySelector('[data-content-item-slot="metadata"]')!;
   expect(metadata.textContent).toContain('Book');
   expect(metadata.textContent).not.toContain('1914');
   for (const alias of ['The heart', 'Heart', 'Spirit']) expect(metadata.textContent).toContain(alias);
-  expect(metadata.querySelectorAll('[data-property]')).toHaveLength(4);
-  expect(metadata.querySelectorAll('a[href]')).toHaveLength(3);
+  expect(row.querySelectorAll('[data-property]')).toHaveLength(4);
+  expect(row.querySelectorAll('[data-slot="feed-card-byline"] a[href]')).toHaveLength(3);
   expect(metadata.textContent).not.toContain('A student meets');
   const preview = row.querySelector('[data-content-item-slot="preview"]')!;
   expect(preview.textContent).toContain('A student meets a reclusive teacher. <em>Not markup</em>');
@@ -286,7 +361,10 @@ test('optional result data stays absent and multilingual titles, aliases and fac
   );
   const document = renderedDocument(html);
   const heading = document.querySelector('h2[lang="ar"][dir="auto"]')!;
-  expect(heading.querySelector('a[lang="ar"]')?.textContent).toBe(title);
+  expect(heading.textContent).toBe(title);
+  expect(document.querySelector('a[data-slot="list-row-link"][lang="ar"]')?.getAttribute('aria-labelledby')).toBe(
+    heading.id,
+  );
   expect(document.querySelector('[data-slot="search-result-aliases"][lang="ja"][dir="auto"]')?.textContent).toBe(alias);
   expect(document.querySelector('[data-property][lang="de"][dir="auto"] a')?.textContent).toBe(
     'EinsehrlangerAutorenname'.repeat(16),
@@ -321,9 +399,11 @@ test('a Person fact and an Account sharing a native id have distinct targets out
     renderToStaticMarkup(createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' })),
   );
   expect(document.querySelector('a[href="/en/@mira"]')).not.toBeNull();
-  const title = document.querySelector(`h2 a[href="/en/subjects/${subject.key.id}/mira-s-atlas"]`)!;
-  expect(title.textContent).toBe('Mira’s Atlas');
+  const title = document.querySelector(
+    `a[data-slot="list-row-link"][href="/en/subjects/${subject.key.id}/mira-s-atlas"]`,
+  )!;
   const row = title.closest('li')!;
+  expect(row.querySelector('h2')?.textContent).toBe('Mira’s Atlas');
   expect(row.textContent).toContain('Reading atlas');
   expect(row.textContent).toContain(subject.descriptions.en);
   const fact = row.querySelector(`a[href="/en/subjects/${person.key.id}/mira"]`)!;

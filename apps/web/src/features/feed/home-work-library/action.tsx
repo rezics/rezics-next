@@ -28,6 +28,7 @@ export function WorkLibraryAction({
   signedIn,
   entry,
   shelf,
+  compact,
 }: {
   href: string;
   locale: string;
@@ -35,6 +36,7 @@ export function WorkLibraryAction({
   subjectType?: string;
   signedIn: boolean;
   entry?: WorkShelfEntry | undefined;
+  compact?: boolean;
   shelf?: { options: string; target?: string | undefined; choose?: string | undefined } | undefined;
 }) {
   if (!signedIn) return null;
@@ -73,6 +75,21 @@ export function WorkLibraryAction({
         ? m.feed_action_library({}, options)
         : (shelf?.options ?? m.library_heading({}, options));
   const action = metaText([shelf?.target, status]);
+  if (compact)
+    return (
+      <a
+        href={destination}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+          'ui-touch-target relative z-10 shrink-0 text-muted-foreground hover:text-foreground',
+        )}
+        aria-label={`${action}: ${title}`}
+        title={action}
+        data-slot="feed-library-action"
+      >
+        <LibraryIcon aria-hidden />
+      </a>
+    );
   return (
     <a
       href={destination}
