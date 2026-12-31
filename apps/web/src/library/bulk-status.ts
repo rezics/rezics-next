@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, viewerCredential } from '../session/request';
+import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { libraryEntryStateWrite } from './shelf/entries-read';
 import type { LibraryEntryStateWrite } from './shelf/entries-read';
 import { commonShelfStates, selectableEntry, type ShelfSelectionCandidate } from './shelf/shelf-selection';
@@ -49,12 +49,14 @@ export type BulkStatusTargetOutcome =
   };
 
 export type BulkStatusPreviewCall = Readonly<{
+  viewer?: string;
   body: string;
   headers: Readonly<Record<string, string>>;
   idempotencyKey: string;
 }>;
 export type BulkStatusConfirmCall = BulkStatusPreviewCall & Readonly<{ operationId: string }>;
 export type BulkStatusReadCall = Readonly<{
+  viewer: string;
   headers: Readonly<Record<string, string>>;
   operationId: string;
 }>;
@@ -82,6 +84,7 @@ export type BulkStatusSelectionItem = Readonly<{
   revision: number;
   changeKey: string;
   incarnationId?: string;
+  audience?: 'public' | 'private';
 }>;
 
 export function bulkStatusSelectionSignature(
@@ -90,12 +93,13 @@ export function bulkStatusSelectionSignature(
 ): string {
   return JSON.stringify([
     requestedState,
-    items.map(({ subjectId, state, revision, changeKey, incarnationId }) => [
+    items.map(({ subjectId, state, revision, changeKey, incarnationId, audience }) => [
       subjectId,
       state,
       revision,
       changeKey,
       incarnationId ?? null,
+      audience ?? null,
     ]),
   ]);
 }
@@ -172,23 +176,34 @@ export function captureBulkStatusPreview(
 export function createBulkStatusManifest(
   captured: Extract<BulkStatusPreviewCapture, { ok: true }>,
   headers: Readonly<Record<string, string>>,
+  viewer: string,
   sender: BulkStatusSender = bulkStatusSender,
 ): BulkStatusManifest {
   const capturedHeaders = Object.freeze({ ...headers });
   return Object.freeze({
-    preview: Object.freeze({ body: captured.body, headers: capturedHeaders, idempotencyKey: crypto.randomUUID() }),
-    confirm: Object.freeze({ body: '{}', headers: capturedHeaders, idempotencyKey: crypto.randomUUID() }),
+    preview: Object.freeze({
+      viewer,
+      body: captured.body,
+      headers: capturedHeaders,
+      idempotencyKey: crypto.randomUUID(),
+    }),
+    confirm: Object.freeze({ viewer, body: '{}', headers: capturedHeaders, idempotencyKey: crypto.randomUUID() }),
     readHeaders: capturedHeaders,
     sender,
   });
 }
 
-async function nativeClient(headers: Readonly<Record<string, string>>) {
+async function nativeClient(viewer: string | undefined, write?: { csrf: string | undefined }) {
   setResponseHeader('cache-control', 'private, no-store');
   const request = getRequest();
-  if (headers['x-csrf-token'] !== request.headers.get('x-csrf-token'))
-    throw new Error('Shelf operation request headers changed');
   if (await prepareSession(request, env as Partial<SessionEnv>)) throw new Error('Sign in to use Shelf operations');
+  if ((!write && !viewer) || (viewer !== undefined && sessionSubject(request) !== viewer))
+    throw new Error('Shelf owner changed');
+  if (
+    write &&
+    (!write.csrf || write.csrf !== request.headers.get('x-csrf-token') || write.csrf !== requestCsrfToken(request))
+  )
+    throw new Error('Shelf operation request headers changed');
   const authorization = viewerCredential(request);
   if (!authorization) throw new Error('Sign in to use Shelf operations');
   const origin = (env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN;
@@ -204,7 +219,7 @@ function responseData<T>(result: { data: T | null; error: unknown }): T {
 const previewNativeBulkStatus = createServerFn({ method: 'POST', strict: false })
   .validator((data: BulkStatusPreviewCall) => data)
   .handler(async ({ data }) => {
-    const { client } = await nativeClient(data.headers);
+    const { client } = await nativeClient(data.viewer, { csrf: data.headers?.['x-csrf-token'] });
     const result = await client.libraryOperations.post(JSON.parse(data.body) as NativePreviewRequest, {
       headers: { 'idempotency-key': JSON.stringify(data.idempotencyKey) },
     });
@@ -216,7 +231,7 @@ const previewNativeBulkStatus = createServerFn({ method: 'POST', strict: false }
 const confirmNativeBulkStatus = createServerFn({ method: 'POST', strict: false })
   .validator((data: BulkStatusConfirmCall) => data)
   .handler(async ({ data }) => {
-    const { client } = await nativeClient(data.headers);
+    const { client } = await nativeClient(data.viewer, { csrf: data.headers?.['x-csrf-token'] });
     const result = await client
       .libraryOperations({ operationId: data.operationId })
       .$confirm.post(JSON.parse(data.body) as object, {
@@ -226,15 +241,21 @@ const confirmNativeBulkStatus = createServerFn({ method: 'POST', strict: false }
   });
 
 const readNativeBulkStatus = createServerFn({ method: 'GET', strict: false })
-  .validator((data: BulkStatusReadCall) => data)
+  .validator((data: Omit<BulkStatusReadCall, 'headers'>) => data)
   .handler(async ({ data }): Promise<BulkStatusReadResult> => {
-    const { client } = await nativeClient(data.headers);
+    const { client } = await nativeClient(data.viewer);
     const operation = responseData(await client.libraryOperations({ operationId: data.operationId }).get()).operation;
+    if (
+      operation.id !== data.operationId ||
+      operation.action !== 'set_status' ||
+      operation.selectionKind !== 'explicit'
+    )
+      throw new Error('Unexpected Shelf operation');
     const outcomes: BulkStatusTargetOutcome[] = [];
     const seen = new Set<string>();
     let cursor: string | null | undefined;
     do {
-      const query = cursor ? { limit: 100, cursor } : { limit: 100 };
+      const query = cursor ? { limit: 20, cursor } : { limit: 20 };
       const page = responseData(
         await client.libraryOperations({ operationId: data.operationId }).outcomes.get({ query }),
       );
@@ -243,9 +264,12 @@ const readNativeBulkStatus = createServerFn({ method: 'GET', strict: false })
         outcomes.push({ ...outcome, subjectId: outcome.subjectId });
       }
       cursor = page.next;
-      if (!cursor || seen.has(cursor)) break;
+      if (!cursor) break;
+      if (seen.has(cursor) || seen.size >= bulkStatusTargetLimit / 20 - 1)
+        throw new Error('Invalid Shelf outcome page sequence');
       seen.add(cursor);
     } while (cursor);
+    if (outcomes.length !== operation.counts.targets) throw new Error('Incomplete Shelf outcomes');
     return { operation, outcomes };
   });
 
@@ -253,5 +277,5 @@ const readNativeBulkStatus = createServerFn({ method: 'GET', strict: false })
 export const bulkStatusSender: BulkStatusSender = {
   preview: (call) => previewNativeBulkStatus({ data: call, headers: new Headers(call.headers) }),
   confirm: (call) => confirmNativeBulkStatus({ data: call, headers: new Headers(call.headers) }),
-  read: (call) => readNativeBulkStatus({ data: call, headers: new Headers(call.headers) }),
+  read: ({ headers, ...data }) => readNativeBulkStatus({ data, headers: new Headers(headers) }),
 };

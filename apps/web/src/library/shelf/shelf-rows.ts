@@ -60,7 +60,8 @@ import {
   type ShelfLabelOperation,
   type ShelfLabelTarget,
 } from './shelf-label-selection';
-import { readSelectionPage } from './selection-page';
+import { readSelectionPage, statusSelectionReader } from './selection-page';
+import { matchesStatusPreview, matchesStatusTargets, type StatusSelection } from './status-proposal';
 import { ShelfSummaryAcknowledgement } from './shelf-summary-current';
 import { PersonalShelfOrigin } from './personal-shelf-origin';
 import {
@@ -113,11 +114,21 @@ type BulkStatusReview = {
   locale: string;
   state: string;
   stateLabel: string;
+  viewer: string;
+  proposal?: StatusSelection;
   targets: readonly { subjectId: string; title: string }[];
   operationId?: string;
   operation?: BulkStatusOperation;
   outcomes: readonly BulkStatusTargetOutcome[];
-  phase: 'previewing' | 'preview-uncertain' | 'ready' | 'confirming' | 'uncertain' | 'recovering' | 'complete';
+  phase:
+    | 'previewing'
+    | 'unverified'
+    | 'preview-uncertain'
+    | 'ready'
+    | 'confirming'
+    | 'uncertain'
+    | 'recovering'
+    | 'complete';
   readError?: boolean;
 };
 
@@ -129,6 +140,7 @@ function bulkStatusItems(rows: readonly ShelfRow[], ids: readonly string[]): Bul
       state: entry.state ?? '',
       revision: entry.revision,
       changeKey: entry.changeKey,
+      ...(entry.audience && { audience: entry.audience }),
       ...(entry.incarnationId == null ? {} : { incarnationId: entry.incarnationId }),
     }));
 }
@@ -213,6 +225,7 @@ export function useShelfRows(
   const selected = labelSelection ? selectedShelfPageIds(rows, retainedSelection) : localSelected;
   const [bulkStatusReviewState, setBulkStatusReviewState] = useState<BulkStatusReview | null>(null);
   const bulkStatusReview = useRef(bulkStatusReviewState);
+  const verification = useRef<AbortController | null>(null);
   const [bulkStatusReviewChanged, setBulkStatusReviewChanged] = useState(false);
   const [bulkStatusError, setBulkStatusError] = useState<'preview' | 'confirmation' | 'read' | null>(null);
   const updateBulkStatusReview = (next: BulkStatusReview | null) => {
@@ -225,6 +238,7 @@ export function useShelfRows(
   };
   const invalidateBulkStatusReview = useCallback((announce = true) => {
     const hadReview = bulkStatusReview.current !== null;
+    verification.current?.abort();
     bulkStatusReview.current = null;
     setBulkStatusReviewState(null);
     setBulkStatusReviewChanged(announce && hadReview);
@@ -382,6 +396,7 @@ export function useShelfRows(
     mounted.current = true;
     return () => {
       mounted.current = false;
+      verification.current?.abort();
       queuedUndo.current = null;
       restoreIntent.current = null;
     };
@@ -659,8 +674,23 @@ export function useShelfRows(
       currentLocale.current,
       isCurrent() && bulkStatusReview.current?.manifest === review.manifest,
     );
-  const previewSelectedState = async (value: string) => {
-    const targets = selectedBulkRows();
+  const previewSelectedState = async (value: string, proposal?: StatusSelection) => {
+    const selected = selectedBulkRows();
+    const proposed = proposal && new Set(proposal.targets.map((target) => target.subjectId));
+    const targets = proposed ? selected.filter(({ entry }) => proposed.has(entry.subjectId)) : selected;
+    if (
+      !currentViewer ||
+      (proposal &&
+        (!labelContext ||
+          !bulkReadResultCurrent() ||
+          !listCurrent() ||
+          proposal.state !== value ||
+          !matchesStatusTargets(
+            proposal.targets,
+            targets.map(({ entry }) => entry),
+          )))
+    )
+      return;
     if (
       !value ||
       !targets.length ||
@@ -682,9 +712,16 @@ export function useShelfRows(
     if (!requestHeaders) return;
     const release = lock(bulkPreviewCurrent);
     if (!release) return;
-    const manifest = createBulkStatusManifest(captured, Object.fromEntries(requestHeaders.entries()), bulkStatusSender);
+    const manifest = createBulkStatusManifest(
+      captured,
+      Object.fromEntries(requestHeaders.entries()),
+      currentViewer,
+      bulkStatusSender,
+    );
     const review: BulkStatusReview = {
       manifest,
+      viewer: currentViewer,
+      ...(proposal && { proposal }),
       signature: bulkSignature(value),
       locale,
       state: value,
@@ -696,24 +733,7 @@ export function useShelfRows(
       outcomes: [],
       phase: 'previewing',
     };
-    updateBulkStatusReview(review);
-    try {
-      const operation = await manifest.sender.preview(manifest.preview);
-      if (!bulkReviewIsCurrent(review)) return;
-      updateBulkStatusReview({
-        ...review,
-        operation,
-        operationId: operation.id,
-        phase: operation.phase === 'preview' ? 'ready' : 'complete',
-      });
-    } catch {
-      if (bulkReviewIsCurrent(review)) {
-        updateBulkStatusReview({ ...review, phase: 'preview-uncertain' });
-        setBulkStatusError('preview');
-      }
-    } finally {
-      release();
-    }
+    await sendStatusPreview(review, release);
   };
   const retryBulkStatusPreview = async () => {
     const review = bulkStatusReview.current;
@@ -721,16 +741,19 @@ export function useShelfRows(
       return;
     const release = lock(bulkPreviewCurrent);
     if (!release) return;
+    await sendStatusPreview(review, release);
+  };
+  const sendStatusPreview = async (review: BulkStatusReview, release: () => void) => {
     updateBulkStatusReview({ ...review, phase: 'previewing' });
     try {
       const operation = await review.manifest.sender.preview(review.manifest.preview);
       if (!bulkReviewIsCurrent(review)) return;
-      updateBulkStatusReview({
-        ...review,
-        operation,
-        operationId: operation.id,
-        phase: operation.phase === 'preview' ? 'ready' : 'complete',
-      });
+      const captured = { ...review, operation, operationId: operation.id };
+      if (review.proposal && operation.phase === 'preview') {
+        await readBulkStatus(captured, 'unverified');
+      } else {
+        updateBulkStatusReview({ ...captured, phase: operation.phase === 'preview' ? 'ready' : 'complete' });
+      }
     } catch {
       if (bulkReviewIsCurrent(review)) {
         updateBulkStatusReview({ ...review, phase: 'preview-uncertain' });
@@ -745,21 +768,38 @@ export function useShelfRows(
     updateBulkStatusReview({ ...review, phase: 'recovering', readError: false });
     try {
       const result = await review.manifest.sender.read({
+        viewer: review.viewer,
         operationId: review.operationId,
         headers: review.manifest.readHeaders,
       });
       if (!bulkReviewIsCurrent(review)) return;
+      if (review.proposal && result.operation.phase === 'preview') {
+        if (!labelContext || !bulkReadResultCurrent() || !listCurrent()) throw new Error('Shelf access changed');
+        const task = new AbortController();
+        verification.current = task;
+        const rows = await statusSelectionReader
+          .read(labelContext.address, review.viewer, pageNumber ?? cursor, task.signal)
+          .finally(() => {
+            if (verification.current === task) verification.current = null;
+          });
+        if (task.signal.aborted || !bulkReviewIsCurrent(review)) return;
+        if (!matchesStatusPreview(review.proposal, review.operationId, result, rows)) {
+          updateBulkStatusReview({ ...review, phase: 'unverified', readError: false });
+          return;
+        }
+      }
       if (result.outcomes.some((outcome) => outcome.state === 'applied')) summaryAcknowledged?.();
       updateBulkStatusReview({
         ...review,
         operation: result.operation,
-        outcomes: result.outcomes,
+        outcomes: result.operation.phase === 'preview' ? [] : result.outcomes,
         phase: result.operation.phase === 'preview' ? 'ready' : 'complete',
         readError: false,
       });
     } catch {
       if (bulkReviewIsCurrent(review)) {
-        updateBulkStatusReview({ ...review, phase: returnPhase, readError: true });
+        const phase = review.proposal && returnPhase === 'ready' ? 'unverified' : returnPhase;
+        updateBulkStatusReview({ ...review, phase, readError: true });
         setBulkStatusError('read');
       }
     }
@@ -772,6 +812,10 @@ export function useShelfRows(
       return;
     }
     if (!bulkConfirmCurrent()) return;
+    if (review.proposal && review.phase === 'ready' && !(Date.parse(review.operation!.expiresAt) > Date.now())) {
+      updateBulkStatusReview({ ...review, phase: 'unverified' });
+      return;
+    }
     const release = lock(bulkConfirmCurrent);
     if (!release) return;
     updateBulkStatusReview({ ...review, phase: 'confirming', readError: false });

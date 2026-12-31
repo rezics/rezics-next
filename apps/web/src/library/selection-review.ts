@@ -5,6 +5,7 @@ export type SelectionReviewIdentity = Readonly<{
   changeKey: string;
   removeKey: string;
   state?: string | null;
+  audience?: 'private' | 'public';
 }>;
 
 export function hasOutstandingTargets(
@@ -17,13 +18,14 @@ export function hasOutstandingTargets(
 
 export function selectionReviewSignature(entries: readonly SelectionReviewIdentity[]): string {
   return JSON.stringify(
-    entries.map(({ subjectId, revision, incarnationId, changeKey, removeKey, state }) => [
+    entries.map(({ subjectId, revision, incarnationId, changeKey, removeKey, state, audience }) => [
       subjectId,
       revision,
       incarnationId ?? null,
       changeKey,
       removeKey,
       state ?? null,
+      audience ?? null,
     ]),
   );
 }
