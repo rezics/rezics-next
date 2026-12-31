@@ -345,7 +345,7 @@ allow(
   catalogueOwner,
   'hosted_catalogue.history',
   'hosted_catalogue.outline',
-  'hosted_catalogue.prepare_release_progress',
+  // Progress can persist stage expiry. Only comparison is a release read.
   'hosted_catalogue.prepare_release_comparison',
 );
 allow('agent_studio:write', manuscriptOwner, 'manuscript.create_document', 'manuscript.revise_document');

@@ -9,7 +9,9 @@ The separate Node entry `@rezics/auth-contract/dpop` signs and verifies [install
 [personal host](src/personal-agent.ts). A personal capability authorizes only named operations.
 Kernel selects the native actions for each operation. An owner check on a private manuscript
 requires both read and revision authority even for a preview. Command IDs still require write
-approval. Optional private filters consult only data the user has approved. Collection
+approval. A personal host can [compare a sealed Book release](../../apps/web/public/agents/skills/rezics-studio/SKILL.md#prepare-privately-and-review).
+Release commands stay outside personal grants, including progress checks that can record
+stage expiry. Optional private filters consult only data the user has approved. Collection
 editing excludes public endorsements. Inbox acknowledgements cover a single notice.
 The native admission port receives the verified client ID on every live check.
 

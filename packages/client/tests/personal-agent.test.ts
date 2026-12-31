@@ -30,7 +30,9 @@ test('private Studio owner checks leave the exact draft commands behind write ap
   const opening = [...owner, 'post:read', 'post:revise', 'realm:read', 'thread:read'];
   expect(personalAgentActions(read, 'own_hosted_catalogues.list')).toEqual(['account:read', ...opening]);
   expect(personalAgentActions(write, 'hosted_catalogue.insert_draft_point')).toEqual(opening);
-  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'hosted_catalogue.prepare_release_activate')).toBeUndefined();
+  expect(personalAgentActions(read, 'hosted_catalogue.prepare_release_comparison')).toEqual(opening);
+  for (const operation of ['hosted_catalogue.prepare_release_progress', 'hosted_catalogue.prepare_release_activate'])
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, operation)).toBeUndefined();
   const languages = 'hosted_catalogue.occurrence_languages';
   expect(personalAgentActions(['agent_progress:read'], languages)).toEqual(['post:read']);
   expect(personalAgentActions([...read, 'agent_progress:read'], languages)).toEqual(opening);
