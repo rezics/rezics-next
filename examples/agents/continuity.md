@@ -1,0 +1,180 @@
+# Return to a private review
+
+A reader wants to shortlist books from Planned. An assistant suggests rows on the first page,
+the reader changes one choice and a different assistant picks up tomorrow. The owner can
+finish alone, including after closing both assistants.
+
+The [owner terminal](continuity.ts) and [agent tools](../../apps/web/public/agents/skills/rezics-continuity/SKILL.md)
+use the [same SDK](../../packages/client/src/agent/continuity.ts) and one private local SQLite
+file per task. Nothing runs in the background. No hosted model or platform agent is needed.
+
+## Start a shelf
+
+Use a trusted installed checkout and a private terminal. Choose an absolute path in an existing
+owner-only directory with mode `0700`. Use a new file, separate from a reader checkpoint, connection
+or activity log. The host creates it with mode `0600`. Keep the directory, any rollback journal,
+terminal history and backups private. This is local storage without application-level encryption.
+
+Set `REZICS_AGENT_TOPICS=continuity` and `REZICS_AGENT_CHECKPOINT` in the host.
+Choose a [personal connection](personal.md) in `REZICS_AGENT_SESSION` with enough lifetime for
+multiple reads, or supply `REZICS_ORIGIN`, `REZICS_ACCOUNT_ID` and a matching account JWT in
+`REZICS_ACCESS_TOKEN`. The host checks its subject and Kernel checks the credential.
+The owner and assistant can use distinct connections for the same origin and account.
+
+| Review | Paired permission | Owner selection |
+| --- | --- | --- |
+| Planned | `agent_library:read` | The account's Planned entries, ordered by original Subject ID |
+| Curated Collection changes | `agent_collections:read` | One `REZICS_AGENT_COLLECTION_ID` with access to curator history |
+| Optional private memo link | Also `agent_memos:read` and `agent_memos:revise` on the owner connection | Set `REZICS_AGENT_MEMO_ID` when starting a shelf. The assistant needs no memo grant. |
+
+Run the following in the owner terminal. The local draft grant lets the host save decisions.
+Review the exact source and who may see the data, then type `start`.
+
+```sh
+export REZICS_AGENT_ACCESS=draft
+bun examples/agents/continuity.ts start-shelf
+```
+
+Store the printed `REZICS_AGENT_TASK_ID` in the trusted owner and assistant configurations.
+Give only the selected assistant host the printed `REZICS_AGENT_ASSISTANT_ID`. Both hosts use
+the same local checkpoint. Never put these settings in model prompts or tool arguments.
+
+## Review a page and come back tomorrow
+
+1. Stage one page in the private terminal.
+
+   ```sh
+   bun examples/agents/continuity.ts step
+   ```
+
+2. An assistant with read access can now see the exact preview. The shared CLI and MCP entry
+   take the same JSON arguments. The MCP client can call `continuity_status` with `{}`.
+
+   ```sh
+   echo '{}' | REZICS_AGENT_ACCESS=read bun examples/agents/cli.ts continuity_status
+   ```
+
+   For example, ask which entries could be different editions of the same book. Check those
+   identities independently before acting. A title alone proves no relation.
+   A draft assistant can also stage a page with `continuity_step` or suggest positions with
+   `continuity_propose`. For a paired connection, use an owner-approved
+   [host policy](README.md) in `REZICS_AGENT_POLICY_FILE` for these exact calls.
+   The task version and preview ID protect against choosing positions from an older page.
+   For example, if the first preview is still at version 2, use its actual preview ID
+   in place of the example below.
+
+   ```sh
+   echo '{"version":2,"previewId":"4b951a89-e53e-4239-a869-f79500bf14e7","selected":[2,4]}' |
+     bun examples/agents/cli.ts continuity_propose
+   ```
+
+3. The owner reviews the page. For example, enter `2,4` to keep two available rows, or
+   `none` to pass every available row. Press Enter to leave the page open. Confirm the
+   exact selection. The local shortlist changes no Library entry.
+
+   ```sh
+   bun examples/agents/continuity.ts review
+   bun examples/agents/continuity.ts pause
+   ```
+
+4. After a restart, check the saved counts and last page. To switch assistants, type
+   `assign` in the owner terminal and put the **new** assignment ID in the next host.
+   The old host immediately loses access to this task. Use `takeover` instead to remove
+   the assistant entirely. Either action pauses an open review. Resume when ready.
+
+   ```sh
+   bun examples/agents/continuity.ts status
+   bun examples/agents/continuity.ts assign
+   bun examples/agents/continuity.ts resume
+   bun examples/agents/continuity.ts step
+   ```
+
+   When an outstanding preview exists, use `review` in place of `step`. A page can have
+   only unavailable rows and still have more to come. Even the last preview needs a decision.
+   Read a saved result by number with the terminal's `outcomes` or the assistant's
+   `continuity_outcomes`. Follow `next` and check status for unreviewed work.
+
+## Review new Collection changes
+
+Use `start-collection` in place of `start-shelf`. Enrollment takes a baseline at the current
+head. After new activity, use the same step and review commands. The host calls the
+[change reader](../../packages/client/src/agent/changes.ts) with only this Collection.
+Keep or pass each change number separately, including repeated occurrences, edits and removals.
+A completed window stays anchored to its original upper bound. Use `resume` on that completed
+Collection to start checking later activity from the saved checkpoint.
+
+A history gap can leave earlier pages partial. Check the Collection independently before
+acknowledging the gap. The host records that acknowledgement and keeps a gap count with the
+result. It cannot reconstruct missing changes. A failed or denied read leaves the position intact.
+
+## Resolve a change or interruption
+
+- A task version conflict means someone else acted first. Inspect `status` before deciding
+  again. A different entry revision, incarnation or page membership during review requires
+  a new preview. Use `refresh` to discard just the unfinished page, then `step` again.
+- When the owner selected a memo, `review` offers to add one kept Subject. Confirm its ID,
+  the memo ID and the memo's current version. This uses the existing private
+  [memo revision](../../packages/client/src/agent/knowledge-memos.ts). Only a link changes.
+  A shelf edit can still race the separate memo write. To undo the link, inspect the current memo,
+  review the exact link slot and remove it with
+  `knowledge_memo_revise` using the current version and a fresh key.
+- If the memo is unavailable, use `review-local` to proceed with Library access alone.
+  It cannot read, link or retry a memo. Acknowledging an outstanding action here gives
+  up retries and preserves its recorded effect, including uncertainty.
+- Before sending, the host saves the selected positions, exact target, expected version and
+  retry key. If a reply is lost, open `review` again. Compare the current memo and wait until
+  `retryAt` before retrying the original unchanged request. A changed memo or shelf blocks
+  replay. A link now present does not identify the writer. Use `reconcile` to retain the
+  reported effect without sending another command. An unknown result stays visible in
+  `uncertainLinks` and the individual outcome even after the page is complete.
+- `cancel` stops later work and retries permanently. Saved pages remain readable. Use
+  `takeover` to withdraw an assistant's access while keeping the record for yourself. A
+  pending write can still commit. Review the actual memo before taking another action.
+- `revoke` immediately retires the local checkpoint and erases its head without a network
+  call. Revoke the paired connection separately to end access to other tools. Neither action
+  can recall delivered data or reverse a committed link.
+- Access expires 30 days after start or explicit owner `renew` on an open task. A shorter
+  account grant still controls every source read. No cleanup daemon runs. After revocation
+  or expiry, run `bun examples/agents/continuity.ts purge` until `done` is true. Each call
+  removes up to 16 pages. The remaining tombstone has only revocation and outstanding-work
+  flags. An expired or revoked database cannot be enrolled again.
+
+## Embed in a personal host
+
+The host keeps the owner controller outside MCP. Use a different assignment ID after a transfer.
+This example assumes the owner selected the path and paired connection, approved a shelf and
+kept the printed or returned IDs in the host between launches.
+
+```ts
+import { createContinuityHost, rezicsAgent, type PersonalAgentSession } from '@rezics/client/agent';
+import { openContinuityStore } from './reader-store.ts';
+
+export function openReview(path: string, taskId: string, assistantId: string, personalSession: PersonalAgentSession) {
+  const store = openContinuityStore(path);
+  const continuity = { store, taskId, assistantId };
+  const owner = createContinuityHost({ ...continuity, personalSession, access: 'draft' });
+  const connect = () => rezicsAgent({ continuity, personalSession, topics: ['continuity'], access: 'read' });
+  return { owner, connect, close: () => store.close() };
+}
+```
+
+On first use await `owner.start({kind:'shelf'})` before calling `connect()`. A later
+`owner.step(version)` stages the next page. Use `owner.review(version, approve)` with a callback
+that presents the preview and returns the person's selected positions or `'cancel'`. A draft
+assistant needs its own host authorization. Only pass the agent dispatcher to stdio.
+
+## Cost and evidence
+
+One [tracked read](../../services/kernel/src/library/cost-entries.md#book-shelf-pages) returns up to
+six ordered entries. Ordinary 15-minute page cursors cannot carry an overnight review.
+`afterSubjectId` seeks strictly after the saved key even if that row was removed. This is a
+live walk. Changes behind the key belong to a later pass. The host keeps entry IDs, revisions,
+incarnations and availability. It fetches current titles for review and stores no title or memo text.
+
+The Collection reader returns at most 20 changes per step, preserving the upper bound and the
+next change number. Each saved page appends one row of at most 16 KiB and replaces a single
+head of at most 64 KiB in one transaction. Storage grows with reviewed pages. Results use
+an indexed page number. A review rechecks the selected source before and after the decision.
+A link adds two memo reads and one conditional write. The active assignment and task version
+fence concurrent saves. [Regression cases](continuity.test.ts) cover overnight continuation,
+takeover, lost replies, cancellation during transport, expiry and missing history.
