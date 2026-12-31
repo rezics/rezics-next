@@ -106,14 +106,20 @@ export async function live(p: Profile, c: Candidate & { configRevision?: string;
       (c.bindingId === undefined || result.bindingId === c.bindingId)
     );
   }
+  const main = c.component === 'main-api' || c.component === 'main-worker';
+  if (main && !/^[a-f0-9]{40}$/.test(c.revision)) return false;
+  // Compare inside Docker. No environment bindings are returned to the release tool.
+  const revision = main
+    ? `{{range .Config.Env}}{{if eq . "MAIN_AUTHORITY_REVISION=${c.revision}"}} matched{{end}}{{end}}`
+    : '';
   const result = run([
     ...docker(p),
     'inspect',
     '--format',
-    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}} {{index .Config.Labels "com.rezics.config"}}',
+    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}} {{index .Config.Labels "com.rezics.config"}}' + revision,
     project(p) + '-' + c.component,
   ]);
-  return result === image(c) + ' running healthy ' + (c.configRevision ?? p.configRevision);
+  return result === image(c) + ' running healthy ' + (c.configRevision ?? p.configRevision) + (main ? ' matched' : '');
 }
 
 function projection(p: Profile, account: Candidate) {

@@ -130,6 +130,17 @@ function incompatibility(current: Installed, next: Candidate, pending: Installed
   }
 }
 
+// The API and the recovery worker have different images. Their common input is the source commit.
+// Installation and authorized reads can proceed during a staggered upgrade.
+export function mainRecoveryIssue(current: Installed, next?: Candidate) {
+  const api = next?.component === 'main-api' ? next : current['main-api'];
+  const worker = next?.component === 'main-worker' ? next : current['main-worker'];
+  if (!api) return;
+  if (!worker) return 'No Main recovery worker installed for API revision ' + api.revision;
+  if (api.revision !== worker.revision)
+    return 'Main API revision ' + api.revision + ' differs from recovery worker revision ' + worker.revision;
+}
+
 export function plan(current: Installed, next: Candidate, pending: Installed = {}) {
   const issue = incompatibility(current, next, pending);
   if (issue) throw Error(issue);
@@ -142,5 +153,6 @@ export function plan(current: Installed, next: Candidate, pending: Installed = {
     to: next,
     unchanged: names.filter((n) => n !== next.component && current[n]),
     singleWriter: next.component === 'vault-sync',
+    mainRecoveryIssue: mainRecoveryIssue(current, next),
   };
 }

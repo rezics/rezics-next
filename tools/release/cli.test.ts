@@ -205,7 +205,15 @@ esac`,
     expect(readFileSync(join(root, 'reads'), 'utf8')).toEndWith('platform 1\nauth 1\n');
     await execute(p, 'resume', name, id);
     expect(state().migrations).toEqual({});
+    // The final save can succeed without the operator receiving the reply.
+    await execute(p, 'migrate', name, id);
+    await execute(p, 'resume', name, id);
     expect(read(join(root, 'history.jsonl')).confirmed.auth.applied).toBe(1);
+    rmSync(join(root, 'platform'));
+    await expect(execute(p, 'resume', name, id)).rejects.toThrow('Cannot confirm');
+    await expect(execute(p, 'deploy', name, id)).rejects.toThrow('Cannot confirm');
+    expect(readFileSync(join(root, 'reads'), 'utf8')).toEndWith('platform 0\nauth 1\n');
+    writeFileSync(join(root, 'platform'), 'committed');
     select(rerun);
     await expect(execute(p, 'deploy', name, id)).rejects.toThrow('changed since planning');
     const replacement = await execute(p, 'plan', name, rerun.run, buildId(rerun));

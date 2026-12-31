@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { candidate, type Environment } from './catalogue.ts';
-import { digest, prepareWorker, profile, read } from './runtime.ts';
+import { containers, digest, prepareWorker, profile, read } from './runtime.ts';
 import { requireRegistration, type Hosting } from './product-hosts.ts';
 
 const zone = (n: number) => '0193ca00-0000-7000-8000-' + String(n).padStart(12, '0');
@@ -289,6 +289,50 @@ test('product hosts require independent approval, registered callbacks and asset
     registration([main, ...origins, 'https://extra.' + domain]);
     expect(() => prepare(portfolioPages, account, full.hosting)).toThrow('SITE_ORIGINS');
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('both Main images bind their own source and inspect the same Main ledger, independently of Platform', () => {
+  const temp = resolve(import.meta.dir, '../../.temp');
+  mkdirSync(temp, { recursive: true });
+  const root = mkdtempSync(join(temp, 'release-native-'));
+  const previous = process.env.PATH;
+  try {
+    writeFileSync(
+      join(root, 'docker'),
+      `#!/bin/sh
+case "$*" in
+  *"scripts/migrations.ts ledger main") echo '{"store":"main","applied":1,"expected":1}';;
+  *"scripts/migrations.ts ledger platform") echo '{"store":"platform","applied":1,"expected":2}';;
+esac`,
+      { mode: 0o700 },
+    );
+    process.env.PATH = root;
+    const p = {
+      root,
+      domain: 'staging.example.test',
+      environment: 'staging',
+      context: 'fixture',
+      accountPort: 3100,
+      configRevision: '2',
+    } as const;
+    for (const name of ['main-api', 'main-worker', 'platform'] as const) {
+      writeFileSync(join(root, name + '.env'), '');
+      const revision = (name === 'main-api' ? 'a' : 'b').repeat(40);
+      const service = containers(p, candidate(name, revision, '1', 1, 'sha256:fixture'), root);
+      const config = read(join(root, 'compose.json')).services[name];
+      if (name === 'platform') {
+        expect(config.environment?.MAIN_AUTHORITY_REVISION).toBeUndefined();
+        expect(service.ledger('platform').applied).toBe(1);
+      } else {
+        expect(config.environment.MAIN_AUTHORITY_REVISION).toBe(revision);
+        expect(service.ledger('main')).toEqual({ store: 'main', applied: 1, expected: 1 });
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env.PATH;
+    else process.env.PATH = previous;
     rmSync(root, { recursive: true, force: true });
   }
 });

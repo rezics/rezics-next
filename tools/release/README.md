@@ -249,8 +249,17 @@ For isolated Main qualification, share a fresh `MAIN_AUTHORITY_SECRET` only amon
 Main API and Main worker. Use 32 random bytes in unpadded base64url, separate from Vault.
 Set `MAIN_AUTHORITY_ENABLED=true` on Platform and `MAIN_AUTHORITY_URL=http://platform:8080`
 on both Main processes. Compose sets `MAIN_AUTHORITY_REVISION` from each selected image's source
-revision. Use matching revisions for recovery and writing. Verify the private decision and recovery
-path before admitting any work. A build manifest declares protocol support even when the listener is disabled.
+revision. Plan both images from the same commit. They have separate run IDs, digests and plans.
+Use the [recovery prerequisites](../../services/platform/README.md#storage-and-recovery-prerequisites)
+to verify the private decision and recovery path before admitting any work. A build manifest declares
+protocol support even when the listener is disabled.
+
+For a staggered upgrade or rollback pause fresh writes. Install the recovery worker first and check
+its [recovery poll](../../services/kernel/docs/worker.md#relay-health), then install the matching API.
+The plan reports a missing worker or a source mismatch in `mainRecoveryIssue`. Status checks the
+revision in each running container and exits nonzero while the installed API lacks a matching worker.
+An installation can still succeed in that interval. Resume writes only after verifying the database
+observation and a fresh write with its receipt. Matching commits alone cannot grant a write.
 Keep compatible Main readers and writers together. Resolve interrupted deployments before
 rolling back a provider. The planner refuses a pre-authority Main fallback or a Platform
 rollback that strands an installed Main process.
@@ -418,8 +427,10 @@ each ledger and finishes outstanding work in order. An already-current ledger fr
 cannot confirm the SDK installer. An interrupted installer can run again under its own migration rules.
 
 Only operations sharing a pending store wait. After all stores confirm, history retains the plan and
-per-store results. Status distinguishes a completed migration awaiting deployment from the installed
-artifact. Resume never activates code, reverses committed changes or admits a restored database.
+per-store results. Until activation, status and deploy recheck each completed store. If the final
+reply was lost, repeating migrate or resume with the completed plan only rechecks those ledgers.
+A missing version or unavailable ledger keeps activation on hold. Resume never activates code,
+reverses committed changes or admits a restored database.
 Use the [restore procedure](../../docs/operations/database-restore.md) for damaged data.
 
 ## Recovery and compatibility

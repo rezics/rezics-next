@@ -49,6 +49,22 @@ export function migrationStatus(p: Profile, intent: Intent, dir: string) {
   }
 }
 
+// Reconcile an acknowledged job without relaunching either installer, even after a lost CLI reply.
+export function checkCompleted(runtime: ReturnType<typeof containers>, stores: readonly Store[]) {
+  let complete = true;
+  for (const store of stores) {
+    let observed: Ledger | undefined;
+    try {
+      observed = runtime.ledger(store);
+    } catch {
+      // Continue to report the other stores even when one is offline.
+    }
+    console.log(store, 'live ledger', observed ?? 'unknown');
+    if (!observed || observed.applied !== observed.expected) complete = false;
+  }
+  if (!complete) throw Error('Cannot confirm completed migration. Inspect the affected stores.');
+}
+
 export function migrate(
   p: Profile,
   id: string,
@@ -75,6 +91,8 @@ export function migrate(
     // If this job filled a missing version, its SDK installer already ran before dbmate.
     // An already-current dbmate ledger alone cannot acknowledge a new SDK installation.
     const before = intent.before[store];
+    if (before && (ledger.expected !== before.expected || ledger.applied < before.applied))
+      throw Error('Migration ledger changed unexpectedly for ' + store + '. Inspect the store before continuing.');
     const advanced = before && before.applied < before.expected && ledger.applied === ledger.expected;
     if (!intent.confirmed[store] && !advanced) {
       intent.before[store] = ledger;

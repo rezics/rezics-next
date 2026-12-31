@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  mainRecoveryIssue,
   migrationStores,
   names,
   plan,
@@ -13,7 +14,7 @@ import {
 } from './catalogue.ts';
 import { containers, digest, live, read, repository, run, worker, type Profile } from './runtime.ts';
 import { buildId, recordPlan, requirePlan, save, verifySelection } from './plans.ts';
-import { checkConflicts, migrate, migrationStatus, type Migrations } from './migration.ts';
+import { checkCompleted, checkConflicts, migrate, migrationStatus, type Migrations } from './migration.ts';
 import type { Hosting } from './product-hosts.ts';
 
 export const workflow = 'product-build.yml';
@@ -120,8 +121,23 @@ async function operate(
       failed = true;
       migrationStatus(p, intent, dir);
     }
+    const recovery = mainRecoveryIssue(state.current);
+    if (recovery) {
+      console.error(recovery);
+      failed = true;
+    }
     for (const n of names) {
-      if (migrated[n]) console.log(n, 'migration complete, awaiting deployment of plan', migrated[n]);
+      const completed = migrated[n];
+      if (completed && !migrations[n]) {
+        console.log(n, 'migration complete, awaiting deployment of plan', completed);
+        try {
+          const selected = requirePlan(p, n, completed);
+          checkCompleted(containers(p, selected.candidate, dir), selected.stores);
+        } catch {
+          console.error(n, 'cannot confirm completed migration');
+          failed = true;
+        }
+      }
       const c = state.current[n];
       if (!c) {
         console.log(n, 'untracked');
@@ -151,9 +167,10 @@ async function operate(
       throw Error('Expected the build identity verified in staging');
   } else {
     const selected = requirePlan(p, name, id!);
+    const completed = !migrations[name] && migrated[name] === id;
     if (action === 'resume') {
       // Explicitly reselect a previously admitted image even if a rerun replaced the run's latest artifact.
-      if (migrations[name]?.id !== id) throw Error('Expected the pending migration plan');
+      if (!completed && migrations[name]?.id !== id) throw Error('Expected the pending migration plan');
       next = selected.candidate;
     } else {
       next = download(p, name, selected.candidate.run, dir);
@@ -161,6 +178,12 @@ async function operate(
     }
     if (migrating) {
       if (!supportsPlatform(next)) throw Error('Use a Platform-compatible migration job');
+      if (completed) {
+        const runtime = containers(p, next, dir);
+        runtime.pull();
+        checkCompleted(runtime, selected.stores);
+        return;
+      }
       migrate(p, id!, selected, migrations, dir, () => save(file, state));
       delete migrations[name];
       migrated[name] = id!;
@@ -195,6 +218,7 @@ async function operate(
       : undefined;
   if (fallback) fallback.pull();
   ready.pull();
+  if (!rollback && migrated[name] && 'ledger' in ready) checkCompleted(ready, profile.stores);
   if (!rollback && 'worker' in targets[name]) renameSync(archive, archived(p, next));
   const selected = installation(next, ready);
   const note = (result: string, to = selected) =>

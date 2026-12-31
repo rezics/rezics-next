@@ -73,3 +73,17 @@ test('Platform upgrades ahead of both Main processes and keeps existing Vault re
     expect(() => plan({ ...base, platform }, peer, { [name]: old })).toThrow(missing);
   }
 });
+
+test('a staggered Main change exposes the source mismatch until both images converge', () => {
+  const base = { 'account-api': installed('account-api'), platform: installed('platform') };
+  const api = installed('main-api');
+  const worker = installed('main-worker');
+  const nextWorker = { ...worker, revision: 'next', digest: 'new-worker' };
+  const nextApi = { ...api, revision: 'next', digest: 'new-api', run: '2' };
+  expect(plan(base, api).mainRecoveryIssue).toContain('No Main recovery worker');
+  const current = { ...base, 'main-api': api, 'main-worker': worker };
+  const staggered = { ...current, 'main-worker': nextWorker };
+  expect(plan(current, nextWorker).mainRecoveryIssue).toContain('differs');
+  expect(plan(staggered, nextApi).mainRecoveryIssue).toBeUndefined();
+  expect(plan(staggered, worker).mainRecoveryIssue).toBeUndefined();
+});

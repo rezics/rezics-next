@@ -12,7 +12,7 @@ import { updates } from './updates.ts';
 
 const usage = `bun run release init [--domain staging.rezics.com] [--env staging|production]
 bun run release migrate <account-api|platform|main-api|main-worker> <plan-id> [--env staging|production]
-bun run release resume <component> <pending-migration-plan-id> [--env staging|production]
+bun run release resume <component> <migration-plan-id> [--env staging|production]
 bun run release build <component> [--ref main|dev]
 bun run release status [--env staging|production]
 bun run release plan <component> <run-id> [--env production --rehearsed <staging-build-id>]
