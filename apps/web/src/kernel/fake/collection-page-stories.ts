@@ -46,6 +46,7 @@ export type CollectionStoryMode =
   | 'shift-dates'
   | 'shift-conflict'
   | 'notes-duplicates'
+  | 'order-seminar'
   | 'reading-replies'
   | 'video-series'
   | 'mixed-playlist'
@@ -325,6 +326,18 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
       id: index === 0 ? collectionStoryAnchorId : '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7bd2',
     }));
   }
+  if (next === 'order-seminar') {
+    // The two matching works occur 17 times, all beyond the first full manual window.
+    editedMembers = Array.from({ length: 300 }, (_, index) => ({
+      ...clone(members[index > 100 && index <= 117 ? index % 2 : 2 + (index % 2)]!),
+      id: '01a17a3b-6e78-73b5-9efd-f4cc08' + String(index).padStart(6, '0'),
+      note: 'Seminar ' + (index + 1),
+    }));
+    editedCollection.visibility = 'private';
+    editedCollection.title = 'Seminar readings';
+    editedCollection.description = 'A reading and discussion for each meeting.';
+    editedCollection.memberCount = editedMembers.length;
+  }
   if (next === 'long-notes-sparse') {
     editedMembers = sparseVisibleMembers();
     editedCollection.memberCount = 3;
@@ -419,6 +432,22 @@ function listResponse(request: Request) {
   const url = new URL(request.url);
   const cursor = url.searchParams.get('cursor');
   const members = editedMembers;
+  if (mode === 'order-seminar') {
+    if (url.searchParams.has('filter')) {
+      const winter = { statement: { property: 'schema:keywords', in: ['00000000-0000-4000-8000-000000000123'] } };
+      if (url.searchParams.get('filter') !== JSON.stringify(winter)) return { status: 200, members: [], next: null };
+      const matches = collectionStoryMembers
+        .slice(0, 2)
+        .map(({ subjectId, subject }) => ({ kind: 'dynamic', subjectId, subject }));
+      return { status: 200, members: matches, next: null };
+    }
+    const start = cursor === 'autumn' ? 200 : cursor === 'summer' ? 100 : 0;
+    return {
+      status: 200,
+      members: members.slice(start, start + 100),
+      next: start === 0 ? 'summer' : start === 100 ? 'autumn' : null,
+    };
+  }
   if (mode === 'shift-dates' || mode === 'shift-conflict') return readingShiftPage(members, url.searchParams);
   // The last work is available only to the owner. An editor read must never supply the visitor list.
   if (mode === 'settings' && !request.headers.has('authorization'))

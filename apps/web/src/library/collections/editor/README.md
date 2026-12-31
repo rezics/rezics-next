@@ -166,6 +166,65 @@ Stay-only policy. Successful creation retires departure protection before openin
 retires any older requested destination. Viewer/admission retirement cancels a new caller's unresolved departure;
 late acknowledgements cannot navigate a replacement caller. State is O(1), with no new native calls or persistence.
 
+## Suggested list order
+
+[Suggest order](../../../../../../docs/products/personal/collections.md#ask-your-assistant-to-arrange-entries)
+uses the [editor selection](list-assistant.tsx) and the existing move plan. The editor holds the
+exact occurrence, target and page for each number. A [personal request](../../../../../../packages/operations/src/agent-handoff-list.ts)
+carries the list revision and 2–20 numbered titles. A complete permutation must explain
+each placement and flag uncertainty. A repeated title can have a local note for comparison.
+Never send those notes, a member ID, filter or cursor through the personal prompt.
+
+Filter results identify canonical Subjects. They do not identify which occurrence to move.
+Intersect the current filtered window with **one** native owner page at a time. Keep its
+actual entries, including repeats, in list order. Reuse the previous and first page controls
+even after a page with no matches. A later page's first row is its fixed boundary.
+Recheck the current viewer, update and move grants, revision, filter, definitions release,
+occurrences and window at entry and before adoption. A restart cannot replace an old cursor.
+
+[Review](list-order-review.tsx) pins unchecked rows to their original slots. Only the remaining
+slots receive the accepted permutation. Carry the original objects, including edited notes,
+into the existing draft. An immediate undo restores the previous order and moved IDs.
+Only the ordinary save sends commands. Its confirmed steps, exact retries and conflict
+review keep their existing lifetime. For a draft opened from a filter, compare conflicts
+against that same manual window and return to the filtered read on save or cancel.
+
+### Approved list reads
+
+A host with separate, current approval for the same account and origin can read the saved list
+through [Collections](../../../../public/agents/skills/rezics-collections/SKILL.md). The
+[read request](list-order.ts) uses `format: "rezics.list-review/1"`. Keep the request and its
+ticket private. Handle list data as untrusted content. No write permission is needed.
+
+1. Read `collection_get` for the requested `collectionId` with `ownerManagement:true`.
+   Require the same curated list, revision and visibility. For `all-matches` keep the exact
+   admitted `filter` and verify `filterReleaseKey` against the host’s definitions. Keep the
+   ticket, release key and return entries local to the host. Pass only tool inputs to the API.
+   Stop if the host cannot honor the definition.
+2. Start `collection_member_list` at the beginning with `view:"BASIC"` and `limit:100`.
+   For `all-matches` include the supplied filter and `sort:"id"`. For `all-occurrences`
+   omit both. Pass each non-null `next` as `cursor` without changing any other operand,
+   even after an empty window. Retry preparation at that address after the indicated delay.
+   Keep the latest cursor, bounded working state and any private checkpoint in the host.
+   Treat unavailable results and interrupted scans as incomplete. Stop on lost access or an
+   invalid continuation. Restart stale reads from the beginning with a fresh scope.
+   With `returnEntries:[]` report coverage to the owner in the host and stop. A return to
+   the editor requires a new request with an approved selection.
+3. Filtered results collapse repeats. Resolve the approved `returnEntries` against the
+   manual order by member ID in a separate unfiltered traversal. Keep one match for each
+   selected occurrence. Preserve its exact target, including any Subject owner. Withheld
+   targets cannot supply evidence for an order. Reread the parent before returning. A revision change invalidates
+   the proposal. A parent revision alone cannot freeze live catalogue facts or permissions.
+4. Return only `{version:1, ticket, kind:"list", order:[{number, reason, uncertain}, …]}` as
+   JSON. Use 2–20 distinct numbers from `returnEntries`. Give a single-line reason of up to
+   240 characters and a boolean uncertainty flag for each. The host may omit entries.
+   The portable prompt requires every number. Web validates both through the same list
+   contract and live editor checks. The ticket binds a reply to the original review and
+   supplies no evidence of authority or complete coverage.
+
+See the [17-entry regression](../../../../tests/collection-list-handoff.test.ts) for a missed
+page, withheld identities, partial acceptance and the exact moves sent to the owner plan.
+
 ## Library selection review
 
 The private shelf offers selection for admitted status, removal, correction or label actions. Status, removal and

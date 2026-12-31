@@ -304,6 +304,68 @@ export const CurateRepeats: Story = {
   render: () => renderEditor('notes-duplicates'),
 };
 
+export const OrderSeminar: Story = {
+  name: 'Order 17 readings beyond the first 100 entries',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={
+        pagePaths['library-collection'] +
+        '?f.schema%3Akeywords=00000000-0000-4000-8000-000000000123&l.schema%3Akeywords=Winter'
+      }
+      prepareFixture={() => {
+        setCollectionStoryMode('order-seminar', true);
+        return () => setCollectionStoryMode('many');
+      }}
+    />
+  ),
+};
+
+// The browser must reread the source after preview. Neither the proposal validator nor the
+// ordinary editor save can detect a stale order that was already put into the local draft.
+export const StaleSeminarOrder: Story = {
+  ...OrderSeminar,
+  tags: ['!dev', 'interaction'],
+  name: 'Retire an order if the list changes during review',
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const main = await within(canvasElement).findByRole('main');
+    const canvas = within(main);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_collection_edit() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.ai_handoff_list_title() }));
+    const review = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: m.ai_handoff_list_title(),
+      }),
+    );
+    await userEvent.click(await review.findByRole('button', { name: m.library_next_page() }));
+    const entries = await review.findAllByRole('checkbox');
+    await userEvent.click(entries[0]!);
+    await userEvent.click(entries[2]!);
+    await userEvent.click(review.getByRole('button', { name: m.ai_handoff_list_continue() }));
+    await userEvent.click(review.getByRole('button', { name: m.ai_handoff_list_all_filtered() }));
+    const request = review.getByRole('textbox', { name: m.ai_handoff_list_source() }) as HTMLTextAreaElement;
+    const { ticket } = JSON.parse(request.value);
+    await userEvent.click(review.getByRole('textbox', { name: m.ai_handoff_list_return() }));
+    await userEvent.paste(
+      JSON.stringify({
+        version: 1,
+        ticket,
+        kind: 'list',
+        order: [4, 2].map((number) => ({ number, reason: 'Compare the two visits.', uncertain: true })),
+      }),
+    );
+    await userEvent.click(review.getByRole('button', { name: m.feeds_ai_apply() }));
+    const apply = await review.findByRole('button', { name: m.ai_handoff_list_apply() });
+    setCollectionStoryMode('notes-duplicates', true);
+    await userEvent.click(apply);
+    await review.findByText(m.ai_handoff_list_changed());
+    await expect(main.querySelector('[data-member]')).toBeNull();
+    await expect(review.queryByRole('button', { name: m.ai_handoff_list_apply() })).toBeNull();
+  },
+};
+
 export const RepeatedItemReturn: Story = {
   ...CurateRepeats,
   tags: ['!dev', 'interaction'],

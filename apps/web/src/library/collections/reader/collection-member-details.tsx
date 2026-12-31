@@ -174,12 +174,14 @@ export function CollectionLinkCopy({
   label,
   ariaLabel,
   referenceId,
+  copiedLabel,
   unavailableLabel,
   write,
 }: {
   label: string;
   ariaLabel?: string;
   referenceId?: string;
+  copiedLabel?: string;
   unavailableLabel: string;
   write: () => void | Promise<void>;
 }) {
@@ -218,7 +220,7 @@ export function CollectionLinkCopy({
         {state === 'pending'
           ? m.collection_reading_copy_pending()
           : state === 'copied'
-            ? m.collection_reading_copy_done()
+            ? (copiedLabel ?? m.collection_reading_copy_done())
             : state === 'unavailable'
               ? unavailableLabel
               : null}

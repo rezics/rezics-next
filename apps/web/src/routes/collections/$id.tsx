@@ -390,9 +390,11 @@ function CollectionResultLifetime({
     if (!active.current || (privateRead && (!canRead || mode !== 'session')))
       throw new Error('Collection read retired');
   }
-  async function refreshPage(editor = false) {
+  async function refreshPage(editor = false, manual?: { cursor: string | undefined }) {
     assertCurrent(true);
-    const request = { ...input, ...(editor ? { editor: true } : {}) };
+    // A filtered editor can review occurrences in one native list-order window of this same Collection.
+    const address = manual ? { id: input.id, ...(manual.cursor ? { cursor: manual.cursor } : {}) } : input;
+    const request = { ...address, ...(editor ? { editor: true } : {}) };
     const result = await readCollectionPage({ data: { ...request, credentialMode: 'session' } });
     assertCurrent(true);
     if (!collectionResultMatches(result, request, 'session', viewerId) || 'preparing' in result)
@@ -527,7 +529,7 @@ function CollectionResultLifetime({
           }
         : {})}
       refreshPage={() => refreshPage()}
-      readEditorPage={() => refreshPage(true)}
+      readEditorPage={(manual) => refreshPage(true, manual)}
     />
   );
 }

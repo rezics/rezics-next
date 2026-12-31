@@ -3,6 +3,8 @@ import { CollectionCapabilityFields } from '../editor/collection-capability-fiel
 import { PrivateReading } from '../plan/reading';
 import { CollectionPageTrail, memberPageLabel, useCollectionPages } from '../directory/collection-page-trail';
 import { ReadingShift } from '../editor/reading-shift';
+import { ListAssistant } from '../editor/list-assistant';
+import { admitsOrder, sameList, type ReadOrderPage } from '../editor/list-order';
 import { readingTarget } from '../reading-schedule';
 import { ReadingCalendar } from './collection-public-reading/reading-calendar';
 import { usePublicCollectionRestore } from './collection-public-reading/document';
@@ -214,7 +216,7 @@ type CollectionPageProps = {
   queryKey: readonly unknown[];
   refreshPage: () => Promise<EditableCollectionPage>;
   retryPublicMembers?: () => Promise<void>;
-  readEditorPage?: () => Promise<EditableCollectionPage>;
+  readEditorPage?: ReadOrderPage;
   cursor: string | undefined;
   layout?: 'grid' | 'list';
   onLayoutChange?: (layout: 'grid' | 'list') => void;
@@ -412,6 +414,27 @@ function CollectionPageLifetime({
   const [hydrated, setHydrated] = useState(false);
   const [members, setMembers] = useState(page.members);
   const [movedIds, setMovedIds] = useState<ReadonlySet<string>>(new Set());
+  const orderUndoButton = useRef<HTMLButtonElement>(null);
+  const [orderUndo, setOrderUndo] = useState<{
+    source: EditableCollectionPage;
+    before: CollectionMember[];
+    after: CollectionMember[];
+    movedIds: ReadonlySet<string>;
+    editedMember: string | null;
+  }>();
+  useLayoutEffect(() => {
+    if (!orderUndo) return;
+    if (orderUndo.after !== members) {
+      setOrderUndo(undefined);
+      return;
+    }
+    // The filtered opener retires when its list-order page takes over the draft.
+    const frame = requestAnimationFrame(() => {
+      orderUndoButton.current?.focus({ preventScroll: true });
+      orderUndoButton.current?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [orderUndo, members]);
   const [savedNoteIds, setSavedNoteIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [applicationMemberId, setApplicationMemberId] = useState<string>();
@@ -981,6 +1004,7 @@ function CollectionPageLifetime({
         (memberId && !editable.members.some((member) => member.id === memberId && (member.subject || member.resource)))
       )
         throw new Error('Collection members are not ready');
+      setOrderUndo(undefined);
       editorPage.current = editable;
       editOrigin.current = memberId ?? null;
       setEditedMember(null);
@@ -1018,6 +1042,7 @@ function CollectionPageLifetime({
   }
 
   function resetEditor(source: EditableCollectionPage, receipt?: 'current' | 'waiting') {
+    setOrderUndo(undefined);
     editorPage.current = null;
     saveIntent.current = null;
     writeKeys.current.clear();
@@ -1080,10 +1105,15 @@ function CollectionPageLifetime({
     setConflictBasis(null);
     setRebaseIssue(null);
     try {
-      const basis = await (readEditorPage ? readEditorPage() : refreshPage());
+      const manual = page.filteredMembers && !draftPage.filteredMembers ? { cursor: draftPage.cursor } : undefined;
+      const basis = await (readEditorPage ? readEditorPage(manual) : refreshPage());
       if (!isCurrent()) return;
       if (
         basis.id !== page.id ||
+        (manual &&
+          (basis.filteredMembers ||
+            basis.firstPage !== (manual.cursor === undefined) ||
+            basis.cursor !== manual.cursor)) ||
         basis.visibility === null ||
         !admitsCollectionOperation(basis.viewerActions, 'collection:update', 'collection.update') ||
         (basis.memberState ?? 'ready') !== 'ready' ||
@@ -1710,8 +1740,58 @@ function CollectionPageLifetime({
   const visibleVisibility = page.visibility ?? page.disclosedVisibility;
   const canRemoveSelected = editing && isCurrent('collection_member.batch_remove');
   const canTransferSelected = editing && isCurrent('collection_member.transfer');
-  const canSelect = canRemoveSelected || canTransferSelected;
   const bulkOccurrenceCapture = bulkOccurrenceRemove?.capture;
+  const fromFilter = !!page.filteredMembers && !draftPage.filteredMembers;
+  const canOrder =
+    editing &&
+    ownerCurrent &&
+    !!readEditorPage &&
+    !!viewerId &&
+    draftPage.provenance?.viewerId === viewerId &&
+    admitsOrder(draftPage) &&
+    admission.current('collection_member.list') &&
+    isCurrent('collection.update') &&
+    isCurrent('collection_member.move');
+  const canSelect = canRemoveSelected || canTransferSelected || (canOrder && !fromFilter);
+  function orderCurrent() {
+    return (
+      canOrder &&
+      editorPage.current === draftPage &&
+      !pending &&
+      !conflict &&
+      !transfer &&
+      !filteredRemoval &&
+      !bulkOccurrenceCapture &&
+      !inFlight.current &&
+      !saveIntent.current &&
+      admission.current('collection_member.list') &&
+      isCurrent('collection.update') &&
+      isCurrent('collection_member.move')
+    );
+  }
+  const assistant =
+    readEditorPage && orderCurrent() && !fromFilter ? (
+      <ListAssistant
+        key={JSON.stringify([admission.episode, readPageKey, page.filterReleaseKey, page.filter])}
+        source={draftPage}
+        members={members}
+        selected={selectedIds}
+        current={orderCurrent}
+        read={readEditorPage}
+        apply={(basis, order) => {
+          if (!orderCurrent() || !sameList(draftPage, basis)) return false;
+          setOrderUndo({ source: draftPage, before: members, after: order.members, movedIds, editedMember });
+          if (draftPage.filteredMembers) {
+            editorPage.current = basis;
+            setEditorMembers(basis.members);
+          }
+          setEditedMember(order.members.find((item) => order.moved.has(item.id))!.id);
+          setMovedIds(new Set([...movedIds, ...order.moved]));
+          setMembers(order.members);
+          return true;
+        }}
+      />
+    ) : null;
   const currentRestore = isCurrent('collection_member.restore');
   const visibleUndo = undo.filter((episode) =>
     bulkOccurrenceRemoveRestoreAvailable(episode.purgeAfter, currentRestore, Date.now(), episode.uncertain),
@@ -2535,7 +2615,10 @@ function CollectionPageLifetime({
 
               {editing && draftPage.filteredMembers ? (
                 <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">{m.rw_collections_filtered()}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {assistant ? m.ai_handoff_list_filter_help() : m.rw_collections_filtered()}
+                  </p>
+                  {assistant}
                   <a className={buttonClass} href={readingAddress(layout, undefined, true)}>
                     {m.collection_filter_clear()}
                   </a>
@@ -2543,6 +2626,33 @@ function CollectionPageLifetime({
               ) : editing && members.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{m.library_collection_empty()}</p>
               ) : null}
+              {editing && fromFilter && (
+                <p className="text-sm text-muted-foreground">{m.ai_handoff_list_return_filter()}</p>
+              )}
+              {orderUndo?.after === members && orderCurrent() && (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <p role="status">{m.ai_handoff_list_applied()}</p>
+                  <Button
+                    type="button"
+                    ref={orderUndoButton}
+                    variant="link"
+                    className="ui-control"
+                    onClick={() => {
+                      if (!orderCurrent()) return;
+                      editorPage.current = orderUndo.source;
+                      setEditorMembers(orderUndo.source.members);
+                      setEditedMember(orderUndo.editedMember);
+                      setMovedIds(orderUndo.movedIds);
+                      setMembers(orderUndo.before);
+                      if (orderUndo.source.filteredMembers) setSelectedIds(new Set());
+                      setOrderUndo(undefined);
+                      draftList.current?.querySelector<HTMLElement>('#collection-member-canvas-heading')?.focus();
+                    }}
+                  >
+                    {m.ai_handoff_list_undo()}
+                  </Button>
+                </div>
+              )}
               {editing && ownerCurrent && members.length ? (
                 <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2" data-collection-page-selection>
                   {members.length > 1 ? (
@@ -2620,6 +2730,7 @@ function CollectionPageLifetime({
                   >
                     {m.library_collection_selection_count({ count: selectedIds.size })}
                   </h3>
+                  {selectedIds.size >= 2 && assistant}
                   {canRemoveSelected ? (
                     <>
                       <Button
