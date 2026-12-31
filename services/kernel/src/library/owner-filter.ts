@@ -7,12 +7,12 @@ import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
-import { deadlineClient, readAccount, admitGroup, commandAccessContext } from './access-port.ts';
-import { authoritativeTimeValue, type AuthoritativeTime, type CommandAttempt } from '../command/command.ts';
+import { deadlineClient, readAccount, admitGroup } from './access-port.ts';
+import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { parseStrictJson } from '../http/strict-json.ts';
-import { accessCheck } from '../request/access-check.ts';
+import { prepareCollectionPrivateReads, type PrivateRead } from './collection-private-reads.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
@@ -443,8 +443,6 @@ export type CollectionMemberQuery = {
 
 type Dependencies = { pool: Pool; access: Access; clock?: KernelClock };
 
-export type PrivateRead = { action: string; group: string };
-
 /** Native family list authority, including branches whose truth could otherwise short circuit. */
 export function collectionMemberPrivateReads(filter: FilterDocument | undefined): PrivateRead[] {
   if (!filter) return [];
@@ -481,45 +479,6 @@ export async function prepareNativeCollectionMemberAuthority(
     at,
     attempt,
   );
-}
-
-/** Also used for disclosure of a previously captured operation. Its owner
- * snapshot must still execute every returned check against the live account. */
-export async function prepareCollectionPrivateReads(
-  deps: Dependencies,
-  viewer: Actor,
-  reads: readonly PrivateRead[],
-  deadline: number,
-  at?: AuthoritativeTime,
-  attempt?: CommandAttempt,
-) {
-  if (viewer.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-  const route = routeOf(viewer.accountId);
-  if (route === null || (attempt && attempt.time !== at)) throw new TypeError('Foreign native owner time');
-  const checks = [];
-  for (const { action, group } of reads) {
-    if (!viewer.scopes.includes(action)) throw new ProblemError('forbidden');
-    await admitGroup({
-      pool: deps.pool,
-      access: () => deps.access,
-      actor: viewer,
-      group,
-      clientAction: action,
-      deadline,
-      clock: at ? () => new Date(authoritativeTimeValue(at)) : (deps.clock ?? systemClock),
-    });
-    const context = { pool: deps.pool, deadline };
-    checks.push(
-      await accessCheck(
-        deps.access,
-        viewer,
-        action,
-        { route, id: viewer.accountId },
-        attempt ? commandAccessContext(context, attempt) : context,
-      ),
-    );
-  }
-  return checks;
 }
 
 function invalidFilter(error: unknown): never {

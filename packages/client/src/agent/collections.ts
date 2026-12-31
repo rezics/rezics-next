@@ -134,7 +134,7 @@ export function collectionsTools(context: AgentContext): AgentTool[] {
   return [
     tool(
       'collection_list',
-      'Find the bound account’s manual and dynamic lists, optionally by title prefix or destination Type. Continue with next as cursor, including after empty pages. Choose by ID and visibility.',
+      'Find the bound account’s manual and dynamic lists, optionally by title prefix or destination Type. In-use State profiles need a Library read. Continue with next as cursor, including after empty pages. Choose by ID and visibility.',
       t.Object(
         { ...page, title: t.Optional(title), destinationType: t.Optional(t.String({ minLength: 1, maxLength: 128 })) },
         closed,

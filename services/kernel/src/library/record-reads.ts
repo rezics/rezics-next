@@ -9,6 +9,7 @@ import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import { systemClock } from '../clock.ts';
 import { admitGroup, readAccount, readPublicViews } from './access-port.ts';
 import { withCollectionReadSnapshot } from './collection-read-connection.ts';
+import { admitPersonalPopulation } from './collection-private-reads.ts';
 import { readOwnerIndexWorkFrontier, readOwnerFactPresence } from './owner-index.ts';
 import type { LibraryPresentationDependencies } from './adapters/presentation.ts';
 import { fullView } from './views.ts';
@@ -109,6 +110,7 @@ export async function readLibraryRecords(
       deadline,
       clock: deps.clock ?? systemClock,
     });
+    if (selection.audience !== 'public') await admitPersonalPopulation(deps, actor, 'everything', deadline);
   }
   const audience = profile ? 'public' : selection.audience;
   const binding = {

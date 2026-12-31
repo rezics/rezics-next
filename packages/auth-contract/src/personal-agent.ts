@@ -441,6 +441,9 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     actions.add('collection:read');
   if ((operation === 'subject.search' || operation === 'subject.facets') && scopes.includes('agent_library:read'))
     actions.add('library_entry:list');
+  // Generated State descriptors reflect the owner's in-use Library profiles.
+  if ((operation === 'collection.list' || operation === 'collection.get') && scopes.includes('agent_library:read'))
+    actions.add('library_entry:list');
   // A stored rule checks each private family on create, review, replacement and execution.
   // Reading members also checks the lists used to compute the page.
   if (

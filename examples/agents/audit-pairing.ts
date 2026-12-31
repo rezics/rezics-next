@@ -263,8 +263,7 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       // A status can be private on a public Subject. Its audience is a separate host decision.
       const restricted = branch('nonpublic Subject', ...links);
       restricted.action = ['library_entry_state_history.review', 'subject:read'];
-      if (name === 'library_entry_restore')
-        restricted.also = [['library_entry_state_history.restore', 'subject:read']];
+      if (name === 'library_entry_restore') restricted.also = [['library_entry_state_history.restore', 'subject:read']];
       return [branch('public Subject', ...links), restricted];
     }
     case 'library_entry_ordered':
@@ -296,6 +295,15 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       return [branch('no private conditions', ...links), ...savedRule('collection_rule.get', links)];
     case 'collection_rule_update':
       return [branch('no private conditions', ...links), ...savedRule('collection_rule.update', links)];
+    case 'collection_list':
+    case 'collection_get':
+      return [
+        branch('ordinary descriptors', ...links),
+        {
+          ...branch('in-use State profiles', ...links),
+          action: [name === 'collection_list' ? 'collection.list' : 'collection.get', 'library_entry:list'],
+        },
+      ];
     case 'collection_member_list': {
       const filter = (selection: string, action: string, ...more: string[]): Branch => ({
         ...branch(selection, ...links),
@@ -496,7 +504,7 @@ export function toolPairing(
   // Ask for a branch review instead of silently reporting a union as its grant.
   const review =
     paths.some((row) => row.unresolved) ||
-    visible(PERSONAL_AGENT_SCOPES) !== (eligible.length > 0) ||
+    visible(PERSONAL_AGENT_SCOPES) !== eligible.length > 0 ||
     (!selections &&
       paths[0]?.scopes?.some((scope) => visible(PERSONAL_AGENT_SCOPES.filter((candidate) => candidate !== scope))));
   if (review)

@@ -15,6 +15,10 @@ A label assignment can put a work in [Everything](collections.md#built-in-member
 a state, Copy, session or Follow. Creating a label definition alone adds no work. Clearing a fact
 preserves every independent fact. Rating owns scores. [Visibility](visibility.md) applies per record.
 
+A paired Library read can list tracked records or check a single tracked work. The private
+`scope=everything` window also requires Collections and progress reads, following
+[built-in membership](collections.md#built-in-membership). Public profiles always use the public index.
+
 Immutable [Definitions releases](profile-consumers.md) supply state sets, progress modes and units,
 Copy kinds and statuses, and accepted import mappings. A write requires the current profile and exact
 admitted ID for each profiled value. Preserve original release pins through later publication, retirement,

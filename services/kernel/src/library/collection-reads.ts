@@ -12,6 +12,7 @@ import type { AccessWorkAccounting } from '../access/work.ts';
 import outputHeadForRetention from './collection-source-output-head.sql';
 import type { ReadMemberViewerFacts } from './contract/presentation.ts';
 import { readLogicalEverythingMembers } from './logical-everything-members.ts';
+import { admitPersonalPopulation } from './collection-private-reads.ts';
 import { ownerQueryWork } from './builtin-runtime-query.ts';
 import { createBuiltinRuntime, type BuiltinCollectionView } from './builtin-runtime.ts';
 import { collectionMemberEpoch, isForeignReadNext, isReadNextCollection, readNextCollectionId } from './read-next.ts';
@@ -1411,7 +1412,7 @@ export function createCollectionReads(
       throw new ProblemError('dependency_unavailable');
     const logical =
       !readNext && !destinationType && fullView && (cursor === null || builtinCursor)
-        ? await builtins.discover(viewer, builtinCursor ? String(cursor.after[1]) : null, page.limit + 1)
+        ? await builtins.discover(viewer, builtinCursor ? String(cursor.after[1]) : null, page.limit + 1, deadline)
         : [];
     const shownLogical = logical.slice(0, page.limit);
     const remaining = page.limit - shownLogical.length;
@@ -1613,6 +1614,8 @@ export function createCollectionReads(
       logical.revision === 0 &&
       admission.filter
     ) {
+      // This direct page can return before the ordinary built-in reader and its empty proof.
+      await admitPersonalPopulation(dependencies, viewer, 'everything', deadline);
       pageWork = ownerQueryWork(options.limit ?? 20, options.view ?? 'BASIC', deadline);
       const prepared = await readLogicalEverythingMembers(
         dependencies,
@@ -1908,6 +1911,12 @@ export function createCollectionReads(
         releaseOperationalTime(time);
       }
     }
+    await admitPersonalPopulation(
+      dependencies,
+      viewer,
+      collection.builtinKind === 'state' || collection.builtinKind === 'liked' ? collection.builtinKind : null,
+      deadline,
+    );
     const pagePlan = ordinaryCollectionPagePlan(
       options.limit ?? DEFAULT_PAGE_SIZE,
       options.view === 'FULL' ? 'FULL' : 'BASIC',

@@ -172,6 +172,10 @@ test('saved rules need only their own families before member execution, and neve
 });
 
 test('an unfiltered private population contributes its own permissions to reading choices and facet values', () => {
+  for (const name of ['collection_list', 'collection_get']) {
+    expect(path(name, 'ordinary descriptors').scopes).toEqual(['agent_collections:read']);
+    expect(path(name, 'in-use State profiles').scopes).toEqual(['agent_library:read', 'agent_collections:read']);
+  }
   for (const name of ['collection_member_list', 'subject_facets', 'reading_choices']) {
     const base = ['agent_collections:read', ...(name === 'collection_member_list' ? [] : ['agent_subjects:read'])];
     expect(path(name, 'private State list').scopes).toEqual(['agent_library:read', ...base]);

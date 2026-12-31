@@ -61,6 +61,14 @@ parent. An empty shell, label definition, trash snapshot, Follow, curated placem
 or published-log snapshot alone contributes nothing. Clearing one source preserves every other one.
 [Personal records](records.md) owns what each fact means.
 
+For a [paired personal agent](../../../examples/agents/personal.md), reading a private population
+requires the grants for its possible inputs, including on the first empty page. State membership
+and discovery of in-use State profiles require Library and Collections reads. The directory can
+still list curated Collections without State profiles. Everything and a saved owner rule also require progress
+because a retained session can be the only reason a work appears. Apply the same rule to member
+filters and Search facets. Private Liked membership has no paired reaction grant. A curated list,
+a saved public catalogue query and an activated public result keep their own read rules.
+
 A live entry, retained Copy or session with an accepted pin establishes an in-use state set and its
 sibling views, including empty ones. Labels and deleted snapshots support none. No guessed Type or
 digest ordering supplies historical meaning. [Owner state-write order](records.md#owner-state-write-order)

@@ -63,9 +63,11 @@ function withShelfRecovery(entry: AgentTool): AgentTool {
   };
 }
 
-// The Everything window additionally reads the built-in collection. Exact book lookups use tracked records.
+// Everything includes untracked works with just a copy or a retained session. Exact lookups use tracked records.
 export function canReadEverything(context: AgentContext) {
-  return context.canUseAction('library_record.list', 'collection:read');
+  return ['collection:read', 'library_entry:list', 'copy:list', 'progress_session:list'].every((action) =>
+    context.canUseAction('library_record.list', action),
+  );
 }
 
 export function readingShelfTools(context: AgentContext) {

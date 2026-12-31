@@ -1,5 +1,7 @@
 import { readLikedOriginalPage, readLikedOriginalVersion } from '../liked-source.ts';
 import { readLogicalEverythingMembers } from '../logical-everything-members.ts';
+import { admitPersonalPopulation, personalPopulationReads } from '../collection-private-reads.ts';
+import { PlatformClosedError } from '../../access/contract/errors.ts';
 import type { CollectionMemberAdmission } from '../owner-filter.ts';
 import { readOwnerMembers } from '../owner-index-members.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
@@ -116,7 +118,7 @@ export function createNativeBuiltinRuntime(
     forMembers = false,
   ): Promise<BuiltinCollectionView | null> {
     if (routeOf(id) === null) return null;
-    return snapshot(async (client) => {
+    const source = await snapshot(async (client) => {
       const owner = await admitted(client, actor, scope);
       if (!owner) return null;
       const ownEverything = builtinCollectionId(owner.accountId, {
@@ -141,6 +143,12 @@ export function createNativeBuiltinRuntime(
         if (!forMembers && (stored.presentationKind !== null || stored.coverMediaId !== null)) return null;
       }
       if (key.kind === 'state') {
+        if (
+          scope === 'collection:read' &&
+          actor.kind === 'account' &&
+          personalPopulationReads(actor, 'state').some(({ action }) => !actor.scopes.includes(action))
+        )
+          return null;
         const coverage = await readOwnerIndexFrontier(client, owner.accountId);
         if (coverage?.phase !== 'ready' || (await nextOwnerPin(client, owner.accountId)) !== undefined)
           throw new ProblemError('dependency_unavailable');
@@ -153,6 +161,9 @@ export function createNativeBuiltinRuntime(
       }
       return present(client, owner.accountId, key, stored);
     }, deadline);
+    if (source?.builtinKind === 'state' && scope === 'collection:read' && !forMembers)
+      await admitPersonalPopulation(config, actor, 'state', deadline);
+    return source;
   }
 
   async function storedDescriptor(client: Client, accountId: string, key: DynamicBuiltinCollectionKey) {
@@ -222,19 +233,34 @@ export function createNativeBuiltinRuntime(
       ...(labels === undefined ? {} : { builtinLabels: labels }),
     };
   }
-  async function discover(actor: Actor, after: string | null = null, limit = 100): Promise<BuiltinCollectionView[]> {
+  async function discover(
+    actor: Actor,
+    after: string | null = null,
+    limit = 100,
+    deadline = deadlineFor(WORK_STEP_DEADLINE_MS),
+  ): Promise<BuiltinCollectionView[]> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 101)
       throw new RangeError('Builtin descriptor limit must be 1..101');
+    // Fixed descriptors exist for every owner. Profile-derived State names are optional personal facts.
+    let showStates = true;
+    try {
+      await admitPersonalPopulation(config, actor, 'state', deadline);
+    } catch (error) {
+      if (!(error instanceof PlatformClosedError || (error instanceof ProblemError && error.code === 'forbidden')))
+        throw error;
+      showStates = false;
+    }
     return snapshot(async (client) => {
       const owner = await admitted(client, actor);
       if (!owner) return [];
-      const presence = await readOwnerFactPresence(client, owner.accountId);
-      if (presence.entry || presence.session || presence.copy) {
+      const presence = showStates ? await readOwnerFactPresence(client, owner.accountId) : null;
+      if (presence && (presence.entry || presence.session || presence.copy)) {
         const coverage = await readOwnerIndexFrontier(client, owner.accountId);
         if (coverage?.phase !== 'ready' || (await nextOwnerPin(client, owner.accountId)) !== undefined)
           throw new ProblemError('semantic_not_ready');
       }
       const keys = await discoverBuiltinKeys(owner.accountId, after, limit, async (stateAfter, remaining) => {
+        if (!showStates) return [];
         // One indexed successor per descriptor skips all same-identity pins, including old release fanout.
         const states = await client.query<{
           profileId: string;
@@ -266,7 +292,7 @@ export function createNativeBuiltinRuntime(
         values.push(await present(client, owner.accountId, key, stored));
       }
       return values;
-    });
+    }, deadline);
   }
   const members = createBuiltinMembersApplication<
     BuiltinCollectionView,
@@ -278,7 +304,11 @@ export function createNativeBuiltinRuntime(
     },
     DynamicMemberView
   >({
-    read: (actor, id, deadline) => read(actor, id, 'collection:read', deadline, true),
+    async read(actor, id, deadline) {
+      const source = await read(actor, id, 'collection:read', deadline, true);
+      if (source) await admitPersonalPopulation(config, actor, source.builtinKind, deadline);
+      return source;
+    },
     async proveEmpty(actor, source, deadline) {
       return snapshot(async (client) => {
         const owner = await admitted(client, actor);

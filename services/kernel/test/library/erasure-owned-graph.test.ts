@@ -40,6 +40,27 @@ async function terminal(accountId: string) {
   });
 }
 
+test('an empty personal population needs every family read before BASIC, FULL or record disclosure', async () => {
+  const { accountId } = f.people.alice;
+  const credential = firstPartyCredentials(testKernel({ pool: f.db.pool, auth: firstPartyAuth }));
+  const limited = 'agent_collections:read agent_library:read';
+  const collections = await credential(accountId, 'agent_collections:read', PERSONAL_AGENT_CLIENT_ID);
+  const library = await credential(accountId, limited, PERSONAL_AGENT_CLIENT_ID);
+  const all = await credential(accountId, limited + ' agent_progress:read', PERSONAL_AGENT_CLIENT_ID);
+  const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
+  for (const view of ['BASIC', 'FULL'] as const) {
+    const options = { query: { view } };
+    expect((await collections.collections({ collectionId }).members.get(options)).status).toBe(403);
+    expect((await library.collections({ collectionId }).members.get(options)).status).toBe(403);
+    expect((await all.collections({ collectionId }).members.get(options)).data).toMatchObject({ members: [] });
+  }
+  const liked = builtinCollectionId(accountId, { kind: 'liked' });
+  expect((await all.collections({ collectionId: liked }).members.get({ query: { view: 'BASIC' } })).status).toBe(403);
+  expect((await library.libraryRecords.get({ query: { scope: 'tracked' } })).status).toBe(200);
+  expect((await library.libraryRecords.get({ query: { scope: 'everything' } })).status).toBe(403);
+  expect((await all.libraryRecords.get({ query: { scope: 'everything' } })).data).toMatchObject({ records: [] });
+}, 60_000);
+
 test('reading feedback only contributes shared answers and replaces each report once', async () => {
   const as = f.people.bob;
   const subjectId = await f.subject();

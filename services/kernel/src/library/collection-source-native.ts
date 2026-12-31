@@ -39,6 +39,11 @@ import { nativeSourceFence } from './native-source-fence.ts';
 import type { NativeSourceIdentity } from './native-source-custody.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/index.ts';
 import { grantCapable } from './account-grant.ts';
+import {
+  checkCollectionPrivateReads,
+  personalPopulationReads,
+  prepareCollectionPrivateReads,
+} from './collection-private-reads.ts';
 import { admittedOwnerWorkingSource } from './owner-filter-working-source.ts';
 import {
   CollectionSourceLedger,
@@ -746,6 +751,21 @@ export function readNativeCollectionMetadataWithWork(
   return withLibraryIdentityWork(pool, work, () => metadataCall(pool, ref, options, work));
 }
 
+/** Run inside call() so the same shrinking Source allowance pays for the private gates and permissions. */
+async function sourcePopulationChecks(pool: Pool, context: CollectionAuthority, kind: Header['builtinKind']) {
+  const reads = personalPopulationReads(context.actor, kind);
+  if (!reads.length) return [];
+  return withExactReadInverse(() =>
+    prepareCollectionPrivateReads(
+      { pool, access: accessRoot(context.access) },
+      context.actor,
+      reads,
+      context.deadline,
+      context.at,
+    ),
+  );
+}
+
 /** Resolve a logical key against current owner/access/source rows without manufacturing Collection metadata. */
 export function readNativeLogicalBuiltinBinding(
   pool: Pool,
@@ -871,6 +891,9 @@ export function readNativeLogicalBuiltinBinding(
     )
       key = { kind: 'state', profileId: row.profileId, stateSetId: row.stateSetId, stateId: row.stateId };
     if (!key) return { binding: null };
+    const checks = await sourcePopulationChecks(pool, input, key.kind);
+    if (checks.length)
+      await readOnly(pool, input, work, (client) => checkCollectionPrivateReads(client, input.at, checks));
 
     const ownerIndexReady =
       row.ownerIndexPhase === 'ready' &&
@@ -1087,6 +1110,12 @@ function authorizeCollectionResource(
         { pool, deadline: context.deadline },
       ),
     );
+    const population =
+      metadata.authority === 'private_builtin' &&
+      context.actor.kind === 'account' &&
+      context.actor.accountId === metadata.curatorAccountId
+        ? await sourcePopulationChecks(pool, context, metadata.builtinKind)
+        : [];
     return readOnly(pool, context, work, async (client) => {
       const allowed = await check(client, context.at);
       if (failure) throw failure;
@@ -1103,6 +1132,7 @@ function authorizeCollectionResource(
             isReadNextCollection(current.collectionId, current.curatorAccountId)))
       )
         return { authorized: false };
+      await checkCollectionPrivateReads(client, context.at, population);
       const account = (
         await client.query<{
           route: number;
