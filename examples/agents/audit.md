@@ -119,8 +119,8 @@ To see which tools actually read notes, use `--operation knowledge_document.priv
   selected change or monitor. A [Read next change](../../packages/client/src/agent/rules.ts)
   requires the corresponding preview reads and a Collection write. A [delegated publisher](../../packages/client/src/agent/publishing.ts)
   needs the author's current grant to a separate account. The [reader sync host](reader-sync.ts)
-  uses a matching account token and a separate device selection. It can inspect an existing link,
-  preview one position or process and reconcile one change under the owner's policy.
+  uses its own device selection. With pairing, status and preview need progress read. Step and
+  retry require both progress permissions and draft access. Only the owner can approve a new value.
 - `operations` records each method, path, declared action, exposure, additional requirements,
   mount, linked `tools`, eligible `pairedTools` and personal grant. A null `pairing` means
   the operation is outside the personal contract. `families` groups IDs before their first dot.

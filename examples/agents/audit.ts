@@ -176,8 +176,8 @@ const separateHosts = [
   { tools: ['watch_digest'], channel: 'Watch host with current owner-selected sources', acceptsPairing: true },
   {
     tools: ['reader_sync_status', 'reader_sync_preview', 'reader_sync_step', 'reader_sync_retry'],
-    channel: 'Reader sync host with an account token and selected device, edition and session',
-    acceptsPairing: false,
+    channel: 'Reader sync host with an approved device, edition and reading session',
+    acceptsPairing: true,
   },
   {
     tools: ['collection_review_status', 'collection_review_step', 'collection_review_propose'],

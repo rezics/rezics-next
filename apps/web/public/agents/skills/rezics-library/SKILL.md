@@ -321,6 +321,11 @@ session and measure. It can read Audiobookshelf or a Kobo Utilities position alr
 in a local calibre library. The last reading time can predate activity on the device.
 Never ask for a local path, provider token, command or export.
 
+On a personal pairing the link belongs to that connection. Status and preview need
+`agent_progress:read`. Step and retry also need `agent_progress:write` and draft access.
+Each new value needs the owner's exact decision in the reader terminal. Never transfer a
+pending change to a different connection.
+
 - On request call `reader_sync_status` then `reader_sync_preview` with `{}` to compare the
   two values. Report the source time, saved value and proposed value in the agreed unit.
 - To update the linked reading when authorized, use `reader_sync_step` once with `{}`.

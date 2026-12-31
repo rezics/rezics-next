@@ -156,6 +156,11 @@ require a separate channel. Opening a protected reply still requires current acc
 and Realm. To follow an author, verify the current handle and use the `targetId` returned by
 `follow_target`. Resolving an author ID takes two requests. Following requires separate write approval.
 
+For [reader sync](../../docs/capabilities/library/reader-position.md#ongoing-sync), keep a separate
+connection and device checkpoint. Use local `draft` access to save the link. Grant `agent_progress:read` to compare one selected session with
+Audiobookshelf or a local calibre position. For updates add `agent_progress:write`. Confirm the
+exact amount and revision in the private reader terminal. A different connection needs a new link.
+
 For a [status restore](library-entries.md#restore-a-prior-status), allow both Library reads
 and writes. If access to the Subject requires a separate catalogue permission, include
 `agent_subjects:read`. The current profile must still admit the old status. The operation
