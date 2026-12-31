@@ -1,4 +1,4 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { waitForCommunitySource } from './effect-wait.ts';
 import { noteCommunityLate, recoverCommunityLate } from './erasure-late.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import remaining from './account-erasure-memberships-remaining.sql';
@@ -63,7 +63,7 @@ export function createMemberLocatorEffect(pool: Pool): Effect {
           if (!status) throw new Error('Missing late membership evidence');
           return status.remaining;
         });
-        while (await remainingSource()) await DBOS.sleep(5000);
+        while (await remainingSource()) await waitForCommunitySource(5);
         await recoverCommunityLate(pool, locator, []);
       };
       if (!outstanding) {

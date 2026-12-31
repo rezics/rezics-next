@@ -7,7 +7,6 @@ import { initializeRealmDiscoveryDependencies } from '../../src/community/realm-
 import { publishNativeRealmDiscoveryWitness } from '../../src/community/realm-discovery-publisher.ts';
 import { publishRealmDiscoveryTupleWitness } from '../../src/community/realm-discovery-source-fences.ts';
 import { realmDiscoverySource } from '../../src/community/realm-discovery.ts';
-import { createWorkClient } from '../../src/work/client.ts';
 import { createContentSystemWithOrdinaryScopes, type ContentSystem } from '../content/support/system.ts';
 import { startOutcomeWorkerProcess } from '../search/support/outcome-rpc.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
@@ -59,25 +58,33 @@ test('worker startup publishes native authored witnesses and exact reads reject 
     /* bounded retained inventory */
   }
   expect((await source.dependencies()).state).toBe('unavailable');
-  const databaseUrl = pool.options.connectionString!;
   const worker = startOutcomeWorkerProcess(
-    workerTestEnv({ DATABASE_URL: databaseUrl, KERNEL_ROUTE_KEY: Buffer.from(system.routeKey).toString('base64url') }),
+    workerTestEnv({
+      DATABASE_URL: pool.options.connectionString!,
+      KERNEL_ROUTE_KEY: Buffer.from(system.routeKey).toString('base64url'),
+    }),
     { searchDisabled: true },
   );
   try {
     await worker.ready;
-    const work = await createWorkClient(databaseUrl);
-    try {
-      const upkeep = work.retrieveWorkflow('community.realm-dependencies.upkeep:bootstrap');
-      expect((await upkeep.getStatus())?.workflowName).toBe('community.realm-dependencies.upkeep');
-      await upkeep.getResult();
-    } finally {
-      await work.close();
+    // The worker can be ready before the authored Realm's own witness has been published.
+    const deadline = Date.now() + 30_000;
+    let dependencies = await source.dependencies();
+    while (dependencies.state !== 'ready' && Date.now() < deadline) {
+      await Bun.sleep(20);
+      dependencies = await source.dependencies();
     }
+    expect(dependencies.state).toBe('ready');
+    const sdk = await pool.query(
+      `SELECT name FROM dbos.workflow_status
+       WHERE name IN ('community.realm-dependencies.upkeep','community.realm-dependencies.continue',
+                      'community.discovery.expire','community.discovery.project',
+                      'community.member-count.upkeep','community.member-count.continue') LIMIT 1`,
+    );
+    expect(sdk.rows).toEqual([]);
   } finally {
     await worker.close();
   }
-  expect((await source.dependencies()).state).toBe('ready');
   expect(await publishNativeRealmDiscoveryWitness(pool)).toBe(false);
   const read = async () => (await source.tupleWitnesses(home, [realm.realmId])).get(realm.realmId)!;
   const first = await read();

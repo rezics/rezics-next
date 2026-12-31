@@ -7,7 +7,6 @@ import { newId } from '../../src/route/route.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { readRealmMemberCount } from '../../src/community/member-count-read.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { createWorkClient } from '../../src/work/client.ts';
 import {
   createRealmMemberCountInitializationFixture,
   type RealmMemberCountInitializationFixture,
@@ -219,8 +218,7 @@ async function resetLegacySelectedSource(): Promise<void> {
       [f.partition, f.route, COMMUNITY_MEMBER_COUNT_INSTALL_ZERO_UUID, f.realmId],
     );
   });
-  // Real registered inventory selection creates the selected count control. The
-  // segment measured by checkGrowth is a subsequent registered source segment.
+  // Install the control first so checkGrowth observes a source segment.
   await f.runSegment();
 }
 
@@ -266,7 +264,7 @@ async function removeLegacyOpenPressure(): Promise<void> {
 }
 
 test.serial(
-  `registered member-count initialization keeps its selected segments bounded at ${scales.join(', ')}`,
+  `native member-count initialization keeps its selected segments bounded at ${scales.join(', ')}`,
   async () => {
     const inventory = inventoryPopulation();
     const inventoryReport = await checkGrowth(f.database, {
@@ -352,25 +350,34 @@ test.serial(
 );
 
 test.serial(
-  'the native count queue resumes after a finite cut and publishes the live version after completion',
+  'the member-count worker resumes the finite cut after a crash and includes a concurrent join once',
   async () => {
     const sourcePopulation = memberPopulation('open');
     await seed(f.database, sourcePopulation, { from: 0, to: 123 });
     await resetLegacySelectedSource();
 
-    // Inventory is installed by the registered path; three raw source pages
-    // assign 50, 50 and 25 open keys and establish the finite cut.
-    expect(await f.runSegment()).toBe(true);
-    expect(await f.runSegment()).toBe(true);
-    expect(await f.runSegment()).toBe(true);
+    // Three key assignment pages establish the cut. The next page starts counting it.
+    let home = f.partition;
+    for (let page = 0; page < 4; page++) {
+      home = await f.runSegment(home);
+      expect(home).toBe(f.partition);
+    }
     expect(await readCurrent()).toBeNull();
-    const progress = await f.database.admin.query<{ keyed: boolean; initialized: boolean }>(
-      'SELECT keyed,initialized FROM community.realm_member_count WHERE route=$1 AND realm_id=$2',
+    const progress = await f.database.admin.query<{ keyed: boolean; partial: boolean; frontier: string }>(
+      `SELECT keyed, NOT initialized AND cursor>0 AND cursor<frontier AS partial, frontier::text
+       FROM community.realm_member_count WHERE route=$1 AND realm_id=$2`,
       [f.route, f.realmId],
     );
-    expect(progress.rows[0]).toEqual({ keyed: true, initialized: false });
+    expect(progress.rows[0]).toMatchObject({ keyed: true, partial: true });
 
-    await f.stopComposer();
+    // Hold just the recurring count task while the child handles the live join.
+    await f.database.admin.query(
+      `INSERT INTO community.worker_page (task,partition_no,locator,member_home,due_at)
+       VALUES ('members',0,'',$1,statement_timestamp()+interval '1 hour')
+       ON CONFLICT (task,partition_no,locator) DO UPDATE SET
+         member_home=excluded.member_home,due_at=excluded.due_at,lease=NULL,again=false,attempt=0`,
+      [home],
+    );
     await restartWorker();
     const join = await f.driver.request({
       actor: f.accounts.outsider,
@@ -383,32 +390,30 @@ test.serial(
     expect(await readCurrent()).toBeNull();
 
     await worker.crash();
+    // Leave both the worker's home and the Realm's finite progress untouched.
+    const resumed = await f.database.admin.query(
+      `UPDATE community.worker_page SET due_at=statement_timestamp()
+       WHERE task='members' AND partition_no=0 AND locator='' AND member_home=$1 AND lease IS NULL`,
+      [home],
+    );
+    expect(resumed.rowCount).toBe(1);
     await restartWorker();
-    const client = await createWorkClient(f.database.url, f.database.openPool({ max: 4 }));
-    try {
-      const workflowId = randomUUID();
-      const handle = await client.enqueue<(partition: number) => Promise<void>>(
-        {
-          queueName: 'maintenance',
-          workflowName: 'community.member-count.continue',
-          workflowID: workflowId,
-        },
-        f.partition,
-      );
-      await handle.getResult({ pollingIntervalMs: 10 });
-      const steps = (await client.listWorkflowSteps(workflowId))?.map((step) => step.name) ?? [];
-      const segmentCount = steps.filter((name) => name === 'community.member-count.segment').length;
-      expect(segmentCount).toBeLessThanOrEqual(50);
-      if (f.partition + 50 < 4096) expect(steps).toContain('community.member-count.enqueue');
-      const completed = await f.database.admin.query<{ complete: boolean }>(
-        'SELECT complete FROM community.realm_member_count_install WHERE partition_no=$1',
-        [f.partition],
-      );
-      expect(completed.rows[0]?.complete).toBe(true);
-      expect(await readCurrent()).toEqual({ count: 125, version: '1' });
-    } finally {
-      await client.close();
+    const deadline = Date.now() + 30_000;
+    let current = await readCurrent();
+    while (!current && Date.now() < deadline) {
+      await Bun.sleep(20);
+      current = await readCurrent();
     }
+    expect(current).toEqual({ count: 125, version: '1' });
+    const completed = await f.database.admin.query<{ complete: boolean; frontier: string; cursor: string }>(
+      `SELECT i.complete,c.frontier::text,c.cursor::text
+       FROM community.realm_member_count_install i
+       JOIN community.realm_member_count c ON c.route=$2 AND c.realm_id=$3
+       WHERE i.partition_no=$1`,
+      [f.partition, f.route, f.realmId],
+    );
+    const frontier = progress.rows[0]!.frontier;
+    expect(completed.rows[0]).toEqual({ complete: true, frontier, cursor: frontier });
   },
   360_000,
 );
