@@ -56,6 +56,7 @@ import {
 import definitions from '../recorded/definitions-release.json';
 import collectionRecording from '../recorded/library-collection.json';
 import { fixtureWindow } from './collection-search-window';
+import { bookSearchShelfRoutes, prepareBookSearchShelf } from './book-search-shelf';
 import { communityAuthor } from './subject-community';
 import { storyAccountId, storyViewerId } from './identities';
 
@@ -182,7 +183,10 @@ export function prepareCollectionDirectory(size: 'sample' | 'many' | 'preparing'
 /** A new visit resets failures; effect reattachment only resumes its transport selection. */
 export function selectBookListReview(scenario?: BookListScenario, reset = true) {
   activeBookList = scenario;
-  if (reset) failures.clear();
+  if (reset) {
+    failures.clear();
+    prepareBookSearchShelf();
+  }
 }
 const journey = {
   title: 'The last ferry home',
@@ -1214,12 +1218,5 @@ export const routes: FakeRoute[] = [
       return read ? { status: 200, ...read } : undefined;
     },
   },
-  {
-    method: 'GET',
-    path: /^\/v1\/libraryEntries\/([^/]+)$/,
-    story: ({ match, request }) =>
-      !hasSubjectFixture() && reviewEntry(match![1]!)
-        ? { status: request.headers.has('authorization') ? 404 : 401, code: 'not_found' }
-        : undefined,
-  },
+  ...bookSearchShelfRoutes((id) => (hasSubjectFixture() ? undefined : reviewEntry(id)?.type)),
 ];
