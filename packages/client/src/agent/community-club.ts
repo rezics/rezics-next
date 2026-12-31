@@ -1,25 +1,25 @@
 import { isCalendarDate } from '@rezics/filter';
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
-import { invalid } from './community-common.ts';
+import { invalid, resourceId } from './community-common.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 
 const meeting = {
   date: t.String({ pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }),
   reading: t.String({ maxLength: 300 }),
-  guide: t.Optional(t.Object({ collectionId: id, memberId: id }, closed)),
-  discussionThreadId: t.Optional(id),
-  pollThreadId: t.Optional(id),
+  guide: t.Optional(t.Object({ collectionId: resourceId, memberId: resourceId }, closed)),
+  discussionThreadId: t.Optional(resourceId),
+  pollThreadId: t.Optional(resourceId),
 };
 const range = { maxItems: 12 };
 const edition = t.Union([t.Null(), t.Object({ id, label: t.Union([t.String(), t.Null()]) }, closed)]);
 const currentSchedule = t.Array(t.Object({ ...meeting, id, edition }, closed), range);
-const schedule = { realmId: id, headRevisionId: id };
+const schedule = { realmId: resourceId, headRevisionId: id };
 export const scheduleChange = t.Object(
   {
     kind: t.Literal('schedule'),
     ...schedule,
-    readingSchedule: t.Array(t.Object({ ...meeting, id, editionId: id }, closed), range),
+    readingSchedule: t.Array(t.Object({ ...meeting, id, editionId: resourceId }, closed), range),
   },
   closed,
 );
@@ -90,7 +90,7 @@ export function clubTools(context: AgentContext) {
       t.Object(
         {
           ...schedule,
-          readingSchedule: t.Array(t.Object({ ...meeting, id: t.Optional(id), editionId: id }, closed), range),
+          readingSchedule: t.Array(t.Object({ ...meeting, id: t.Optional(id), editionId: resourceId }, closed), range),
         },
         closed,
       ),
@@ -98,6 +98,9 @@ export function clubTools(context: AgentContext) {
         const previous = await readClub(context, realmId);
         if (!previous.canManage || !previous.readingSchedule || previous.headRevisionId !== headRevisionId)
           throw new AgentError('Refresh the Realm and check current management access before replacing meetings.');
+        const existing = new Set(previous.readingSchedule.map(({ id }) => id));
+        if (readingSchedule.some((entry) => entry.id !== undefined && !existing.has(entry.id)))
+          throw new AgentError('Use existing meeting IDs only. Omit the ID for a new meeting.');
         const change: Schedule = {
           kind: 'schedule',
           realmId,
@@ -114,7 +117,7 @@ export function clubTools(context: AgentContext) {
   ];
 }
 
-export function clubApply(context: AgentContext, approved: Schedule, key: string) {
+export function clubApply(context: AgentContext, approved: Schedule, key: string, current: () => void) {
   checkSchedule(approved);
   return tool(
     'club_apply',
@@ -122,6 +125,7 @@ export function clubApply(context: AgentContext, approved: Schedule, key: string
     t.Object({ change: scheduleChange }, closed),
     async ({ change }) => {
       if (!Value.Equal(change, approved)) throw new AgentError('Use the exact schedule selected by the host.');
+      current();
       const { realmId, headRevisionId, readingSchedule } = approved;
       // Kernel reauthorizes receipt replay. Checking the old head locally would reject a successful lost response.
       const { realm } = result(

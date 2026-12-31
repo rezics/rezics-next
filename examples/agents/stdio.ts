@@ -5,6 +5,14 @@ type Agent = ReturnType<typeof rezicsAgent>;
 type Host = { name: string; instructions: string; guides?: readonly Guide[]; prefix?: string; rawImport?: string };
 const maxBytes = 16 * 1024 * 1024;
 
+/** Untrusted wording must not control the terminal or change the direction of a review. */
+export function terminalText(value: unknown): string {
+  return JSON.stringify(value, null, 2).replace(
+    /[\p{Bidi_Control}\u007f-\u009f\u2028\u2029]/gu,
+    (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'),
+  );
+}
+
 function row(value: unknown): Record<string, unknown> | undefined {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
   return undefined;

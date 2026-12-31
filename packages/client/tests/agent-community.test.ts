@@ -13,6 +13,14 @@ const topics = ['community'] as const;
 const selected = { ...owner, topics };
 const draft = { ...selected, access: 'draft' as const };
 type Prepared = Pick<CommunitySelection, 'change'>;
+const selection = (change: CommunitySelection['change'], key: string = crypto.randomUUID()): CommunitySelection => ({
+  version: 1,
+  origin,
+  accountId,
+  key,
+  change,
+  expiresAt: Date.now() + 60_000,
+});
 
 function transport(...responses: Response[]) {
   const sent: Request[] = [];
@@ -188,21 +196,28 @@ test('one host-approved reply binds the parent revision and author across retrie
   const reader = rezicsAgent({ ...selected, fetch });
   const { change } = (await reader.call('discussion_prepare', input)) as Prepared;
   expect(change).toMatchObject({ ...input, authorId: accountId, audience: { visibility: 'public' } });
-  const communitySelection = structuredClone({ origin, accountId, key, change });
+  const communitySelection = structuredClone(selection(change, key));
   const host = { ...selected, access: 'publish' as const, fetch, communitySelection };
   const apply = 'discussion_publish_own';
   await expect(rezicsAgent({ ...selected, access: 'publish', fetch }).call(apply, { change })).rejects.toThrow();
   await expect(rezicsAgent({ ...host, access: 'draft' }).call(apply, { change })).rejects.toThrow();
   expect(() => rezicsAgent({ ...host, accountId: id() })).toThrow();
   expect(() => rezicsAgent({ ...host, origin: 'https://other.test' })).toThrow();
+  expect(() => rezicsAgent({ ...host, communitySelection: { ...communitySelection, expiresAt: Date.now() } })).toThrow(
+    'approval time',
+  );
+  expect(() =>
+    rezicsAgent({ ...host, communitySelection: { origin, accountId, key, change } as CommunitySelection }),
+  ).toThrow('community selection');
   const agent = rezicsAgent(host);
+  expect(agent.tools.some(({ name }) => name === 'follow_set')).toBe(false);
   expect(JSON.stringify(await agent.call('rezics_capabilities', {}))).not.toContain(key);
   if (communitySelection.change.kind !== 'publish') throw new Error('Expected publication');
   communitySelection.change.draft.text = 'Different text';
   await expect(agent.call(apply, { change: communitySelection.change })).rejects.toThrow();
   await expect(agent.call(apply, { change, permissionConfirmed: true })).rejects.toThrow();
   expect(sent).toHaveLength(2);
-  const replay = rezicsAgent({ ...host, communitySelection: { origin, accountId, key, change } });
+  const replay = rezicsAgent({ ...host, communitySelection: { ...communitySelection, change } });
   for (const session of [agent, replay]) {
     expect(await session.call(apply, { change })).toMatchObject({ threadId, postId: post.id, authorId: accountId });
   }
@@ -295,7 +310,7 @@ test('a private Realm opening does not disclose the club schedule and a changed 
     ...selected,
     fetch,
     access: 'publish',
-    communitySelection: { origin, accountId, key: id(), change: preview.change },
+    communitySelection: selection(preview.change),
   });
   await expect(host.call('discussion_publish_own', { change: preview.change })).rejects.toThrow('changed');
   await expect(host.call('discussion_publish_own', { change: preview.change })).rejects.toThrow('policy');
@@ -313,6 +328,7 @@ test('a manager replaces only the reviewed schedule at the observed head and los
     json(200, member),
     json(200, home),
     json(200, home),
+    json(200, home),
     json(200, { realm: next }),
   );
   const reader = rezicsAgent({ ...selected, fetch });
@@ -327,6 +343,9 @@ test('a manager replaces only the reviewed schedule at the observed head and los
   await expect(
     reader.call('club_prepare', { ...schedule, readingSchedule: [{ ...entry, date: '2027-02-29' }] }),
   ).rejects.toThrow('dates');
+  await expect(
+    reader.call('club_prepare', { ...schedule, readingSchedule: [{ ...entry, id: id() }] }),
+  ).rejects.toThrow('existing meeting IDs');
   const { change } = (await reader.call('club_prepare', schedule)) as Prepared;
   if (change.kind !== 'schedule') throw new Error('Expected schedule');
   const key = crypto.randomUUID();
@@ -334,7 +353,7 @@ test('a manager replaces only the reviewed schedule at the observed head and los
     ...selected,
     fetch,
     access: 'publish',
-    communitySelection: { origin, accountId, key, change },
+    communitySelection: selection(change, key),
   });
   await expect(host.call('club_apply', { change: { ...change, readingSchedule: [] } })).rejects.toThrow('exact');
   await expect(host.call('discussion_publish_own', { change })).rejects.toThrow();

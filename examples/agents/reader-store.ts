@@ -20,10 +20,10 @@ function protect<T>(action: () => T): T {
   }
 }
 
-function inspect(path: string, paged: boolean) {
+/** Owner-only location for local approvals and checkpoints. Reject linked and writable ancestors. */
+export function privateParent(path: string) {
   const uid = process.geteuid?.();
-  if (uid === undefined || !isAbsolute(path) || resolve(path) !== path || /-(?:journal|wal|shm)$/u.test(path))
-    throw new Error();
+  if (uid === undefined || !isAbsolute(path) || resolve(path) !== path) throw new Error();
 
   // A sticky system temp directory can hold a private directory, but never the file itself.
   const system = lstatSync('/').uid;
@@ -38,6 +38,12 @@ function inspect(path: string, paged: boolean) {
     } else if (info.mode & 0o022 && !(info.mode & 0o1000)) throw new Error();
   }
 
+  return uid;
+}
+
+function inspect(path: string, paged: boolean) {
+  if (/-(?:journal|wal|shm)$/u.test(path)) throw new Error();
+  const uid = privateParent(path);
   function file(name: string) {
     const info = lstatSync(name, { throwIfNoEntry: false });
     if (

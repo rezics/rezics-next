@@ -3,12 +3,19 @@ import { mcpSession, optionsFromEnvironment } from './cli.ts';
 
 test('manual configuration rejects credentials for a different account before opening private tools', async () => {
   const accountId = crypto.randomUUID();
-  const token = (sub?: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
+  const token = (sub?: string, exp?: unknown) =>
+    'fixture.' + Buffer.from(JSON.stringify({ sub, exp })).toString('base64url') + '.fixture';
   const settings = { REZICS_ORIGIN: 'https://kernel.test', REZICS_ACCOUNT_ID: accountId };
   const own = token(accountId);
   const options = await optionsFromEnvironment({ ...settings, REZICS_ACCESS_TOKEN: own });
   expect(options).toMatchObject({ accountId, token: own });
-  for (const credential of [token(crypto.randomUUID()), token(), 'malformed']) {
+  for (const credential of [
+    token(crypto.randomUUID()),
+    token(),
+    token(accountId, 1),
+    token(accountId, 'later'),
+    'malformed',
+  ]) {
     await expect(optionsFromEnvironment({ ...settings, REZICS_ACCESS_TOKEN: credential })).rejects.toThrow(
       'matching access token',
     );

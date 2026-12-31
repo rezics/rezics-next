@@ -4,7 +4,7 @@ import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import type { ReadingPageResponse } from '../index.ts';
 import { realmHome } from './community-club.ts';
-import { alternatives, invalid, requireOperations, revision } from './community-common.ts';
+import { alternatives, invalid, requireOperations, resourceId, revision } from './community-common.ts';
 import { locatePost, textWindow } from './community-reading.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 
@@ -15,21 +15,21 @@ const classification = t.Object(
 );
 const draft = t.Object(
   {
-    placeId: id,
+    placeId: resourceId,
     text: t.String({ minLength: 1, maxLength: 16_384, pattern: '\\S' }),
     destination: t.Union([
       t.Object(
         {
           kind: t.Literal('thread'),
           title: t.String({ minLength: 1, maxLength: 1024, pattern: '\\S' }),
-          subjectId: t.Optional(id),
-          subjectIds: t.Optional(t.Array(id, { maxItems: 128, uniqueItems: true })),
+          subjectId: t.Optional(resourceId),
+          subjectIds: t.Optional(t.Array(resourceId, { maxItems: 128, uniqueItems: true })),
           question: t.Optional(t.Literal(true)),
           classification: t.Optional(classification),
         },
         closed,
       ),
-      t.Object({ kind: t.Literal('reply'), threadId: id, parentId: id, parentRevisionId: id }, closed),
+      t.Object({ kind: t.Literal('reply'), threadId: resourceId, parentId: resourceId, parentRevisionId: id }, closed),
     ]),
   },
   closed,
@@ -277,7 +277,7 @@ const unexpected = () =>
     next: 'reconcile',
   });
 
-export function publishOwn(context: AgentContext, approved: Publication, key: string) {
+export function publishOwn(context: AgentContext, approved: Publication, key: string, checkApproval: () => void) {
   if (approved.authorId !== context.account()) throw new AgentError('Check the selected author.');
   const { draft, authorId, visibility } = approved;
   const { destination, placeId } = draft;
@@ -293,8 +293,10 @@ export function publishOwn(context: AgentContext, approved: Publication, key: st
     t.Object({ change: publicationChange }, closed),
     async ({ change }) => {
       if (!Value.Equal(change, approved)) throw new AgentError('Use the exact publication selected by the host.');
+      checkApproval();
       const current = await prepare(context, draft);
       if (!Value.Equal(current.change, approved)) throw new AgentError('The destination changed. Review it again.');
+      checkApproval();
       const fields = { body: plainBody(draft.text), visibility, licence };
       const client = context.kernel();
       let post: ReadingPageResponse['thread']['firstPost'];
