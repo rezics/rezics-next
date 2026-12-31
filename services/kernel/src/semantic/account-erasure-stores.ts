@@ -1,7 +1,7 @@
 /** Source lookup and readback bind $1 to the home and $2 to the physical key. */
 export function erasureRecordPredicate(store: string): string {
   // Keep the raw route range for pruning alongside the indexed home equality.
-  if (store === 'subject' || store === 'revision' || store === 'fact')
+  if (store === 'subject' || store === 'revision' || store === 'fact' || store === 'identity_epoch_mapping_fence')
     return 'route >= $1 * 16 AND route < ($1 + 1) * 16 AND route / 16 = $1 AND erasure_key = $2';
   if (store === 'write_basis') return 'partition_no=$1 AND record_key=$2';
   if (store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store))
@@ -94,4 +94,10 @@ const allowedStores = new Set<string>([
 
 export function isKnownErasureStore(store: string): boolean {
   return allowedStores.has(store);
+}
+
+/** Additional same-home point probes, including eight copied roles and
+ * the overflow key on an undo image. The receiving owner rechecks the cut. */
+export function identityMappingProofKeys(store: string) {
+  return store === 'identity_epoch_job' || store.startsWith('identity_epoch_mapping_') ? 32 : 0;
 }

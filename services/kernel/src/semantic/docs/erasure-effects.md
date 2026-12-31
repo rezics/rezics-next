@@ -9,8 +9,10 @@ the primary keeps its ordinary locator barrier. Each new Links or Subject Page c
 that same delivery, preserving its own history receipt. History checks the completed parent and either
 the closed barrier or the original Source proof again. An earlier dispatch always keeps custody.
 Uncovered roles, including a late role or another account, go through their own receiving fence.
-A continuation naming a different position always runs independently. Failed enqueue leaves
-the barrier open and the checkpoint behind. A previously registered companion retains its own job.
+A continuation naming a different position always runs independently. Its coordinate-only step uses the
+workflow receipt to select the exact scheduled slot, checks its own Access locator work and recovers
+the earlier position from the existing native delivery. Completing the current slot does not transfer any
+previously registered companion. Failed enqueue leaves the barrier open and the checkpoint behind.
 
 A reverse Subject Page update can finish in its original transaction. The relay can complete the
 coordinate receipt only for the exact work event with a same-epoch, same-position terminal event in
@@ -97,7 +99,7 @@ the committed delivery, including an exact parent handoff for Subject births.
 
 The inbox emits an empty `com.rezics.semantic.erasure.locator-admitted.v1` marker only when
 new obligations commit. Cleanup emits `com.rezics.semantic.erasure.checkpoint.v1`, with an
-optional opaque job ID as subject. The scheduler carries only that job ID. The
+optional opaque job ID in its data and no subject. The scheduler carries only that job ID. The
 identity Source protocol uses the same marker with no subject. Core compares the private binding
 to the account admitted by its dispatch frame before accepting a prepaid command.
 

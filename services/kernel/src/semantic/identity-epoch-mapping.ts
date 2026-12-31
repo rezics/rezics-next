@@ -45,7 +45,13 @@ import {
   completeIdentityMappingPointWithdrawal,
 } from './identity-mapping-point-withdrawal.ts';
 import { bindForeignMappingPointCustody } from './identity-mapping-point-custody.ts';
-import { identityErasureRoles, bindSemanticProducerRoles, type SemanticCopyRole } from './erasure-producer.ts';
+import { declareMappingHistory } from './account-erasure-roles.ts';
+import {
+  identityErasureRoles,
+  bindSemanticProducerRoles,
+  recordSemanticSourceDisposition,
+  type SemanticCopyRole,
+} from './erasure-producer.ts';
 import { invalidateSubjectPage } from './subject-page-publication-native.ts';
 import {
   enqueueSubjectPageRepair,
@@ -765,6 +771,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
           proposed.action.includes('remove') ? 'remove' : proposed.action === 'source' ? 'pending-fence' : 'add',
         ],
       );
+      recordIdentityEpochNativeCommit(tx, 'mapping');
       return { value: true, events: [wake(job, controlHome)] };
     },
   );
@@ -824,7 +831,8 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
           if (existing.plan_digest !== digest) throw stale();
           return noEffect(null);
         }
-        bindSemanticProducerRoles(tx, mergedRoles(saved.roles, head.payload?.roles));
+        const sourceRoles = mergedRoles(saved.roles, head.payload?.roles);
+        bindSemanticProducerRoles(tx, sourceRoles);
         await query(
           tx,
           measured,
@@ -840,7 +848,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
           foreignUnregistered,
         });
         let result: Plan;
-        const events: CommandEvent[] = [wake(job, proposed.home)];
+        const events: CommandEvent[] = [];
         try {
           result = await apply(tx, job, saved, head, proposed, point, published, measured, transactionId, events);
         } finally {
@@ -879,6 +887,10 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
               throw unavailable('Native mapping Source image lacks exact same-frame custody');
           });
         }
+        // The locator subscribes to both installed keys and publication
+        // changes. Emit a progress marker only for a payload-free unit.
+        if (!events.length) events.push(wake(job, proposed.home));
+        else await declareMappingHistory(tx, sourceRoles, events.length);
         return { value: null, events };
       },
     );
@@ -1285,12 +1297,15 @@ async function apply(
         await replaceDormantBirth(tx, job, saved, measured, source, target.output, owner.epoch, basis.published_epoch);
       }
       // The new group has no current input header. Its generation spends G, not an extra slot.
-      await query(
+      const removed = await query(
         tx,
         measured,
-        `DELETE FROM semantic.identity_epoch_mapping_generation WHERE partition_no=$1 AND generation=$2 AND job_id=$3`,
+        `DELETE FROM semantic.identity_epoch_mapping_generation
+          WHERE partition_no=$1 AND generation=$2 AND job_id=$3 RETURNING erasure_key::text`,
         [plan.home, target.output.generation, job.jobId],
       );
+      if (removed.rowCount === 1)
+        recordSemanticSourceDisposition(tx, 'identity_epoch_mapping_generation', removed.rows[0]!.erasure_key, 'removed');
     }
     if (target.output?.enrollments) {
       // Pin this header command before any released enrollment. A matching
@@ -1478,12 +1493,22 @@ async function apply(
     }
     if (!inventory.custody) throw unavailable('Undo withdrawal lacks its actual native effect receipt');
     const retained = inventory.row as Record<string, unknown>;
+    const archived = await query(
+      tx,
+      measured,
+      `SELECT account_id::text,role FROM semantic.erasure_source_role
+       WHERE partition_no=$1 AND transaction_id=$2 ORDER BY account_id,role LIMIT 9`,
+      [plan.home, inventory.custody],
+    );
+    consumeRaw(measured, archived.rows.length);
+    if (archived.rows.length !== retained.role_count || archived.rows.length > 8)
+      throw unavailable('Undo withdrawal lacks its exact native role set');
     const named = retained.outbound_order === 'name';
     const latest = await mappingEndpoint(tx, measured, change.original, named);
     if (latest.visibility !== 'visible' || latest.redirect) throw stale();
     const row = {
       ...retained,
-      roles: mergedRoles(saved.roles, retained.roles),
+      roles: mergedRoles(saved.roles, archived.rows),
       source_revision: latest.revision,
       source_security_revision: latest.security,
       source_key_revision: latest.revision,
@@ -1644,6 +1669,13 @@ async function apply(
       )
     ).rows[0];
     if (!latest) throw stale();
+    // Store the role set on the original native command. The immutable
+    // undo image carries a count, so a missing role will stop restoration.
+    const archiveRoles = mergedRoles(mergedRoles(saved.roles, head.payload?.roles), row.roles);
+    bindSemanticProducerRoles(tx, archiveRoles, { exposeCaptureOrigin: false });
+    const archive: Record<string, unknown> = { ...row, role_count: archiveRoles.length };
+    delete archive.roles;
+    delete archive.erasure_roles;
     const withdrawal = {
       ...row,
       source_revision: latest.revision,
@@ -1667,7 +1699,7 @@ async function apply(
         row.context_id,
         head.unit + 1,
         transactionId,
-        json(row),
+        json(archive),
       ],
     );
     await linkEffect(tx, 'outbound', sourceRoute, transactionId, withdrawal, measured, events);
@@ -2085,11 +2117,13 @@ async function cleanCustodiedPayload(
       tx,
       measured,
       `DELETE FROM semantic.identity_epoch_mapping_payload p USING semantic.identity_epoch_mapping_effect e
-      WHERE (p.partition_no,p.job_id,p.unit)=(e.partition_no,e.job_id,e.unit) AND p.partition_no=$1 AND p.job_id=$2 AND p.unit=$3 AND e.transaction_id=$4 RETURNING p.unit`,
+      WHERE (p.partition_no,p.job_id,p.unit)=(e.partition_no,e.job_id,e.unit) AND p.partition_no=$1 AND p.job_id=$2 AND p.unit=$3 AND e.transaction_id=$4 RETURNING p.erasure_key::text`,
       [saved.home, job.jobId, unit, saved.native_transaction_id],
     );
     if (!removed.rowCount) return noEffect(null);
     bindSemanticProducerRoles(tx, roles);
+    recordIdentityEpochNativeCommit(tx, 'mapping');
+    recordSemanticSourceDisposition(tx, 'identity_epoch_mapping_payload', removed.rows[0]!.erasure_key, 'removed');
     return { value: null, events: [wake(job, saved.home)] };
   });
 }

@@ -95,6 +95,19 @@ export async function declareCopyHistory(tx: CommandTransaction, events: readonl
   await declareEventHistory(tx, events.map(() => scope));
 }
 
+// The mapping runner has already resolved both the admitted job and the
+// copied native link roles. Its deferred callbacks install this same set.
+export async function declareMappingHistory(
+  tx: CommandTransaction,
+  roles: readonly { account_id: string; role: string }[],
+  eventCount: number,
+) {
+  if (!roles.length || roles.length > 8) throw new TypeError('Missing or excessive native mapping roles');
+  const scope = unionHistoryScope('outbox-event/v1', roles.map(reference));
+  bindCommandHistoryEvidence(tx, scope.accounts);
+  await declareEventHistory(tx, Array.from({ length: eventCount }, () => scope));
+}
+
 const disclosures = new WeakMap<CommandTransaction, string>();
 const authors = new WeakMap<CommandTransaction, string>();
 

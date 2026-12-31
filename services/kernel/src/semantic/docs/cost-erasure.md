@@ -45,6 +45,11 @@ Use the [shared notation and operation bounds](cost-model.md) when composing the
   fixed 4096-home routing discovery plus work proportional to this account's source records. Subject source pages
   compose mapping source/control collects and Source fence children, including hidden write_basis and outbox
   writes, before effects, and persist continuation so an affordable call finishes the native all-home walk.
+  The Source budget includes the encoded service basis and history role field. Both the local minimizer
+  and Source reserve 32 additional point keys for a mapping proof, including eight possible withdrawal
+  roles and one overflow probe. The fence ordinal uses the indexed home expression `route / 16`.
+  An empty workflow page uses 20 entry and progress keys plus 11 per home, including the three Access
+  role probes. Seven independently sealed homes fit in a page.
   A [retained original gate](../account-erasure-source-gate.ts) needs a committed mapping effect and its exact
   receipt at the published job's active control home. Before and after the hold, fund six local points
   and four control points per claimed gate. The held Subject must still match the gate creator, transaction,

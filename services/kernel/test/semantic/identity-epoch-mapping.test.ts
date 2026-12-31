@@ -35,6 +35,30 @@ test('native mapping drains actual admitted cross-home effects with real receipt
     const job = await f.readJob(input.job);
     expect(job!.mapping!.state).toBe('complete');
     expect(job!.participants['search-canonical-index']).toBeNull();
+    // Every transient payload was captured under the effect's own actor and
+    // retired by a separate native command. Its absence alone proves nothing.
+    const payloads = await f.admin.query(
+      `SELECT count(*)::int AS effects,
+              bool_and(s.native_present IS TRUE AND s.xmin=e.xmin AND p.unit IS NULL
+                AND removed.transaction_id IS NOT NULL AND removed.xmin=d.xmin AND c.transaction_id IS NOT NULL AND c.xmin=d.xmin
+                AND removed.position>n.position) AS witnessed
+       FROM semantic.identity_epoch_mapping_effect e
+       JOIN semantic.identity_epoch_native_commit n USING(partition_no,transaction_id)
+       LEFT JOIN semantic.erasure_source_record s ON
+         (s.partition_no,s.account_id,s.store,s.source_transaction_id,s.delivery_position)=
+         (e.partition_no,$2,'identity_epoch_mapping_payload',e.transaction_id,n.position) AND s.role='actor'
+       LEFT JOIN semantic.identity_epoch_mapping_payload p ON (p.partition_no,p.job_id,p.unit)=(e.partition_no,e.job_id,e.unit)
+       LEFT JOIN semantic.erasure_source_disposition d ON
+         (d.partition_no,d.store,d.record_key)=(s.partition_no,s.store,s.record_key) AND d.disposition='removed'
+       LEFT JOIN semantic.identity_epoch_native_commit removed ON
+         (removed.partition_no,removed.transaction_id)=(d.partition_no,d.transaction_id) AND removed.purpose='mapping'
+       LEFT JOIN semantic.erasure_source_commit c ON
+         (c.partition_no,c.transaction_id,c.position)=(d.partition_no,d.transaction_id,removed.position)
+       WHERE e.job_id=$1`,
+      [input.job.jobId, (await f.actor()).accountId],
+    );
+    expect(payloads.rows[0].effects).toBeGreaterThan(0);
+    expect(payloads.rows[0].witnessed).toBeTrue();
     // A mapping also enrolls the Follow stream, even with no Library members.
     // Use the coordinator's real allowance per turn. Only committed progress
     // can request another turn in this fixture without external work.

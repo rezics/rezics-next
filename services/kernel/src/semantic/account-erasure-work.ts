@@ -8,11 +8,6 @@ import { erasureWorkId, erasureWorkTurn, semanticErasureWorkKey } from './accoun
 
 const workflowName = 'semantic.erasure.local';
 const custodyDelaySeconds = 60;
-const serviceIdentity = {
-  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
-  basis: { clientId: 'internal-semantic-erasure', requestedBy: null },
-} as const;
-
 type Scheduled = { route: number; workflowID: string; turn: number };
 
 /** A committed successor and its wake are one account-home decision. Redelivery
@@ -29,7 +24,7 @@ async function locateWork(
   const route = home.rows[0]?.route;
   if (route === undefined) throw new TypeError('Missing Semantic erasure job');
   return (
-    await runCommand<Scheduled | null>(pool, { partition: partitionOf(route), ...serviceIdentity }, async (tx) => {
+    await runCommand<Scheduled | null>(pool, { partition: partitionOf(route), maintenance: true }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan=off');
       const result = await tx.query<{ workflow_id: string | null; custody_complete: boolean; state: string }>(
         `SELECT p.workflow_id,p.custody_complete,p.state FROM semantic.erasure_progress p
@@ -67,7 +62,7 @@ async function locateWork(
         events:
           parent === undefined
             ? semanticErasureProgressEvents(jobId)
-            : [{ type: SEMANTIC_ERASURE_SCHEDULED, subject: jobId, data: { jobId } }],
+            : [{ type: SEMANTIC_ERASURE_SCHEDULED, data: { jobId } }],
       };
     })
   ).value;
@@ -133,6 +128,10 @@ export function registerSemanticErasureWork({ pool, client }: WorkContext) {
         while (local) {
           const page = await step(jobId);
           if (!page) return;
+          if (!page.changed && !page.localComplete) {
+            await defer(jobId);
+            return;
+          }
           local = !page.localComplete;
           if (await yieldActive()) return;
         }

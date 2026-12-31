@@ -5,7 +5,7 @@ import type { EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import readSource from './effect-source.sql';
-import { IDENTITY_RATING_REPAIR_CONTINUATION } from './events.ts';
+import { IDENTITY_RATING_REPAIR_CONTINUATION, SEMANTIC_LOCATOR_SCHEDULED } from './events.ts';
 
 export type SemanticWake = Pick<CloudEvent, 'source' | 'sequence' | 'type' | 'subject' | 'data'>;
 
@@ -37,6 +37,10 @@ export function coordinateSemanticEffect(
         if (row?.state === 'completed' && row.coordinateOnly) return;
         if (row?.state !== 'open' || row.payloadState !== 'present')
           throw new TypeError('Missing original Semantic delivery slot');
+        if (event.type === SEMANTIC_LOCATOR_SCHEDULED) {
+          if (!row.locatorPosition) throw new TypeError('Missing original Semantic locator delivery');
+          return effect.run({ ...event, data: { position: row.locatorPosition } });
+        }
         await effect.run({
           ...event,
           ...(row.subject === null ? {} : { subject: row.subject }),

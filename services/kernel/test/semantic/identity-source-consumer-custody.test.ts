@@ -178,12 +178,14 @@ test('Original account identity source bytes remain retained until exact native 
   // The retained obligation and every emitted checkpoint must share their own
   // native receipt, Source commitment and progress event, even while pending.
   const retained = await f.admin.query<{ state: string; source_position: string; witnessed: boolean }>(
-    `SELECT r.state,r.source_position::text,bool_and(e.id IS NOT NULL AND role.account_id IS NOT NULL) AS witnessed
+    `SELECT r.state,r.source_position::text,bool_and(e.id IS NOT NULL AND role.account_id IS NOT NULL
+       AND src.native_present IS TRUE AND src.xmin=x.xid) AS witnessed
      FROM semantic.identity_epoch_source_consumer_custody r
      CROSS JOIN LATERAL (
-       SELECT r.transaction_id,r.owner_epoch,r.xmin AS xid
+       SELECT r.transaction_id,r.owner_epoch,r.xmin AS xid,r.erasure_key,'identity_epoch_source_consumer_custody' AS store
        UNION ALL
-       SELECT t.transaction_id,t.owner_epoch,t.xmin FROM semantic.identity_epoch_source_consumer_terminal t
+       SELECT t.transaction_id,t.owner_epoch,t.xmin,t.erasure_key,'identity_epoch_source_consumer_terminal'
+       FROM semantic.identity_epoch_source_consumer_terminal t
        WHERE t.partition_no=r.partition_no AND t.custody_key=r.erasure_key
      ) x
      LEFT JOIN semantic.erasure_source_commit c ON c.partition_no=r.partition_no AND c.epoch=x.owner_epoch
@@ -193,9 +195,13 @@ test('Original account identity source bytes remain retained until exact native 
      LEFT JOIN semantic.erasure_source_role role ON role.partition_no=r.partition_no
        AND role.transaction_id=x.transaction_id AND role.account_id=r.barrier_account_id
        AND role.role='subject' AND role.xmin=x.xid
+     LEFT JOIN semantic.erasure_source_record src ON
+       (src.partition_no,src.account_id,src.role,src.store,src.record_key,src.delivery_position)=
+       (role.partition_no,role.account_id,role.role,x.store,x.erasure_key,c.position)
+       AND src.source_transaction_id=c.transaction_id
      LEFT JOIN core.outbox e ON (e.partition_no,e.epoch,e.position,e.event_seq)=(n.partition_no,n.epoch,n.position,0)
        AND e.event_count=1 AND e.xmin=x.xid AND e.type='com.rezics.semantic.erasure.checkpoint.v1'
-       AND e.subject IS NULL AND e.data='{}'::jsonb
+       AND e.subject IS NULL AND e.data='{}'::jsonb AND e.history_roles=0
      WHERE r.partition_no=$1 AND r.receipt_key=$2 AND r.source_digest=$3 AND r.barrier_account_id=$4
        AND r.barrier_version=$5 AND r.barrier_at=$6::timestamptz AND r.erased_role=$7
      GROUP BY r.erasure_key,r.state,r.source_position`,
