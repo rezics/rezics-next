@@ -15,6 +15,7 @@ import { ReadNextError } from '../read-next.ts';
 import { ReadingReportError } from '../reading-report.ts';
 import { ReadingSignalsError } from '../reading-signals.ts';
 import { readReadingTastePage } from '../reading-taste.ts';
+import { readingReportTool } from './reading-report.ts';
 import { canReadEverything } from './reading-shelf.ts';
 import { AgentError, closed, tool, type AgentContext } from './runtime.ts';
 
@@ -182,5 +183,6 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
       },
       { access: 'private', operations: ['library_reading_insights.report'] },
     ),
+    readingReportTool(context),
   ];
 }
