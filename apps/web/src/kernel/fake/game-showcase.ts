@@ -78,6 +78,7 @@ export type GameShowcaseState =
   | 'review-failure'
   | 'theme-failure'
   | 'description-missing'
+  | 'recommendation-failure'
   | 'gallery-failure'
   | 'gallery-correction'
   | 'covers';
@@ -217,6 +218,24 @@ function threadCount(kind: GameThreadKind, subjectId: string) {
   return subjectId === game.id ? (kind === 'review' ? 128 : discussionTitles.length) : 1;
 }
 
+const trailerNode = { type: 'video', attrs: { id: gameId(2130), reference: { subjectId: gameId(930) } } };
+
+export function trailerAppearance() {
+  const { firstPost, title } = threadAt('discussion', game.id, false, 0);
+  return {
+    title: title ?? null,
+    post: {
+      threadId: firstPost.threadId,
+      postId: firstPost.id,
+      revisionId: firstPost.revisionId,
+      nodeId: trailerNode.attrs.id,
+    },
+    reference: trailerNode.attrs.reference,
+    documentKind: 'opening' as const,
+    createdAt: firstPost.createdAt,
+  };
+}
+
 function threadAt(
   kind: GameThreadKind,
   subjectId: string,
@@ -282,6 +301,14 @@ function threadAt(
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,
   };
+  if (primary && kind === 'discussion' && index === 0) {
+    const body = fromPlainText(
+      'Watch the waterline as the keeper crosses the sea wall. When the tide is low you can walk around the foot of the cliff to the next station.',
+      'blocks',
+      () => gameId(2131),
+    );
+    row.firstPost.body = { ...body, doc: { ...body.doc, content: [...body.doc.content!, trailerNode] } };
+  }
   if (kind === 'discussion' && subjectId === gameReleases[0]!.id) {
     const review = threadAt('review', subjectId, false, 0).firstPost;
     const site = globalThis.location?.origin ?? 'https://rezics.com';
@@ -402,12 +429,16 @@ export function gameRelationPage(
   locale: string,
   limit: number,
   cursor?: string,
+  type?: string,
 ) {
   const releasePage = inverse && property === 'schema:exampleOfWork';
   const paged = releasePage && scenario === 'release-pages';
   const sparse = `game:${property}:sparse:4`;
-  const size = paged ? (cursor === sparse ? 0 : Math.min(2, limit)) : limit;
-  const page = windowOf(relationRows(id, property, inverse, locale), size, property, cursor);
+  const trailerGallery =
+    !inverse && property === 'rezics:galleryVideo' && id === game.id && scenario === 'recommendation-failure';
+  const size = paged || trailerGallery ? (cursor === sparse ? 0 : Math.min(2, limit)) : limit;
+  const rows = relationRows(id, property, inverse, locale);
+  const page = windowOf(type ? rows.filter((row) => row.type === type) : rows, size, property, cursor);
   // An empty intermediate page still has a next token and supplies no release facts.
   if (paged && cursor !== sparse && page.next === `game:${property}:4`) page.next = sparse;
   return {
@@ -976,6 +1007,16 @@ export const routes: FakeRoute[] = [
       if (!isGameShowcase(id)) return;
       const query = new URL(request.url).searchParams;
       if (
+        scenario === 'recommendation-failure' &&
+        match![2] === 'relations' &&
+        id === game.id &&
+        query.get('property') === 'rezics:galleryVideo' &&
+        !failures.has('recommendations')
+      ) {
+        failures.add('recommendations');
+        return { status: 503, code: 'dependency_unavailable' };
+      }
+      if (
         scenario === 'package-failure' &&
         match![2] === 'links' &&
         query.get('property') === 'rezics:requires' &&
@@ -1003,6 +1044,7 @@ export const routes: FakeRoute[] = [
           language(request),
           Number(query.get('limit') ?? 12),
           query.get('cursor') ?? undefined,
+          query.get('type') ?? undefined,
         ),
       };
     },
@@ -1069,6 +1111,7 @@ export const routes: FakeRoute[] = [
       const id = match?.[1];
       if (!isGameShowcase(id)) return;
       const query = new URL(request.url).searchParams;
+      if (query.has('comments')) return;
       const kind = query.get('kind') as 'review' | 'discussion';
       if (kind === 'review' && scenario === 'review-failure' && !failures.has('reviews')) {
         failures.add('reviews');
