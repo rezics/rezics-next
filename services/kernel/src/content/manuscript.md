@@ -215,6 +215,12 @@ the opening and orders live heads by last update and document ID, both descendin
 selected document's available revisions ordered by recording time and revision ID, both descending.
 Use exact history to reopen a previous save, including a previous opening.
 
+Revision pages also carry `headRevisionId` from the authorized current document. Old pages, ties
+in recorded time and withheld rows cannot identify the head by position. A reader checking a
+single document can request `limit=1` and compare this ID even on an empty page. A change calls
+for review of the two saves. Inventory pages omit the field. The existing keyed owner check supplies
+the ID without fetching the body or another page. [Owner and history case](../../test/content/manuscript-http.test.ts)
+
 Continue with the same account, authorization context, Book, list, document and limit. Each request
 rechecks access. An encrypted cursor carries the raw boundary with microsecond precision and the
 partition epoch. An invalid or expired cursor returns 400 `invalid_cursor`. Withheld entries consume

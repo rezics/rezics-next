@@ -488,9 +488,11 @@ const structureStateSchema = t.Object(
   },
   closed,
 );
+const changeNumber = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const structureChangeSchema = t.Object(
   {
     address: t.String({ maxLength: 4096 }),
+    changeNo: changeNumber,
     operation: t.Union([
       t.Literal('added'),
       t.Literal('note_changed'),
@@ -1427,6 +1429,8 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         params: collectionParams,
         query: t.Object(
           {
+            throughChangeNo: t.Optional(changeNumber),
+            beforeChangeNo: t.Optional(changeNumber),
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
             cursor: t.Optional(t.String({ maxLength: 4096 })),
           },

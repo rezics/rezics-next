@@ -121,6 +121,7 @@ function buildManuscriptSchemas() {
   const ManuscriptOrderEditorViewSchema = t.Object({ ...ManuscriptOrderViewSchema.properties, recipient }, closed);
   const ManuscriptPageSchema = t.Object(
     {
+      headRevisionId: t.Optional(HostedIdSchema),
       items: t.Array(
         t.Object(
           {

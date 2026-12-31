@@ -33,4 +33,9 @@ export type ManuscriptView = ManuscriptBookInput &
 
 export type ManuscriptPageInput = Readonly<{ cursor?: string; limit?: number }>;
 export type ManuscriptPageItem = HostedDocumentTarget & Readonly<{ title: string; updatedAt: string }>;
-export type ManuscriptPage = Readonly<{ items: readonly ManuscriptPageItem[]; nextCursor: string | null }>;
+export type ManuscriptPage = Readonly<{
+  /** Present on revision pages, including when all rows in the window were withheld. */
+  headRevisionId?: string;
+  items: readonly ManuscriptPageItem[];
+  nextCursor: string | null;
+}>;

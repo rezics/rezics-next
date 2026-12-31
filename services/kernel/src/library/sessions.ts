@@ -1086,11 +1086,17 @@ export function createSessionCommands(config: Dependencies) {
     );
   }
 
-  async function listChanges(actor: Actor, sessionId: string, options: Page = {}) {
+  async function listChanges(actor: Actor, sessionId: string, options: Page & { afterRevision?: number } = {}) {
     const owner = account(actor, 'progress_session:read');
     options = retainSessionOperands(options);
     const size = options.limit ?? 20;
     if (!Number.isInteger(size) || size < 1 || size > 100) throw new ProgressInvalidError('limit');
+    const { afterRevision } = options;
+    if (
+      afterRevision !== undefined &&
+      (!Number.isInteger(afterRevision) || afterRevision < 1 || afterRevision > 2_147_483_646)
+    )
+      throw new ProgressInvalidError('afterRevision');
     return sessionReadOperationPlan('change-page', owner.accountId, { targetId: sessionId, ...options }).run(() =>
       snapshot(owner, 'progress_session:read', async (client) => {
         const session = await load(client, owner, sessionId);
@@ -1099,18 +1105,20 @@ export function createSessionCommands(config: Dependencies) {
           owner,
           options,
           'progress_session.changes',
-          { sessionId },
+          { sessionId, ...(afterRevision !== undefined && { afterRevision: String(afterRevision) }) },
           (keys) =>
             keys.length === 1 &&
             typeof keys[0] === 'number' &&
             Number.isSafeInteger(keys[0]) &&
             keys[0] > 0 &&
             keys[0] <= 2_147_483_647,
-          (after, limit) =>
-            store.pageChanges(client, requireRoute(owner.accountId), session.id, {
-              after: after ? { changeNo: after[0] as number } : null,
+          (after, limit) => {
+            const changeNo = after ? (after[0] as number) : afterRevision;
+            return store.pageChanges(client, requireRoute(owner.accountId), session.id, {
+              after: changeNo === undefined ? null : { changeNo },
               limit,
-            }),
+            });
+          },
           (row) => [row.changeNo],
         );
         return { changes: result.rows, next: result.next };

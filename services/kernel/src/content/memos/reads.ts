@@ -1,4 +1,4 @@
-import { nativeQueryValues } from '../../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../../database/native-source-query.ts';
 import type { AccessClient } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../../tokens/cursor.ts';
@@ -20,6 +20,7 @@ import { countMemoDays, findMemoTags, memoFilters, searchMemoWindow, type MemoSe
 import active from './active.sql';
 import current from './current.sql';
 import history from './history.sql';
+import referencePoint from './reference.sql';
 import relationPage from './relation-page.sql';
 import topicSlot from './topic.sql';
 import trash from './trash.sql';
@@ -231,6 +232,23 @@ export async function searchMemos(
   context: KnowledgeReadContext,
 ) {
   const viewer = await personalReader(deps, owner, context);
+  if (input.reference !== undefined) {
+    const { sourceMemoId, targetMemoId } = input.reference;
+    if (Object.keys(input).length !== 1 || sourceMemoId === targetMemoId) throw new KnowledgeInvalidInputError();
+    if (routeOf(sourceMemoId) !== viewer.route || routeOf(targetMemoId) !== viewer.route)
+      throw new KnowledgeNotFoundError();
+    const { anchor, value } = await viewer.read((client) =>
+      nativeSourceQuery(client, referencePoint, {
+        route: viewer.route,
+        owner,
+        source: sourceMemoId,
+        target: targetMemoId,
+      }),
+    );
+    if (!value) throw new KnowledgeNotFoundError();
+    const reference = { sourceMemoId, targetMemoId, ...value };
+    return { anchor, value: { reference, items: [], examined: 1, next: null } };
+  }
   if (input.relations !== undefined) {
     if (Object.keys(input).some((key) => key !== 'relations' && key !== 'cursor' && key !== 'limit'))
       throw new KnowledgeInvalidInputError();

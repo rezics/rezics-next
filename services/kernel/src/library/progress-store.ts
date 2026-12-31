@@ -577,7 +577,6 @@ export async function pageChanges(
     route,
     session_id: sessionId,
     after_change_no: page.after?.changeNo ?? 0,
-    has_cursor: page.after !== null,
     limit: Math.min(MAX_PROGRESS_PAGE_SIZE, page.limit),
   }).run(client);
   return rows.map((row) => asChange(row));

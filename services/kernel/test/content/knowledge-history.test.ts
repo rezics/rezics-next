@@ -128,6 +128,7 @@ test('owners move and reorder stable placements, reload exact structure and body
   ).toBe(404);
 
   const history = await fixture.call('GET', `${accountDocumentPath}/history?limit=50`);
+  expect(history.value.headRevisionId).toBe(revised.revisionId);
   expect(history.value.revisions.map(({ revisionId }: { revisionId: string }) => revisionId)).toEqual([
     revised.revisionId,
     initialRead.value.document.revisionId,

@@ -1164,7 +1164,13 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
       '/v1/progressSessions/:sessionId/changes',
       {
         params: t.Object({ sessionId: t.String() }, closed),
-        query: t.Object(pageQuery(), closed),
+        query: t.Object(
+          {
+            ...pageQuery(),
+            afterRevision: t.Optional(t.Numeric({ minimum: 1, maximum: 2_147_483_646, multipleOf: 1 })),
+          },
+          closed,
+        ),
         response: { 200: changePageResponse(), 400: invalid(), 404: notFound(), 409: conflict(), 503: unavailable() },
         detail: detail('progress_session.changes', 'progress_session:read'),
       },

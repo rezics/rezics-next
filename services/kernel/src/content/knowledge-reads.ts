@@ -986,7 +986,7 @@ type PrivateRevisionBodyRow = Readonly<{
   reference_manifest: readonly KnowledgeReference[];
   copy_provenance: KnowledgeProvenance | null;
 }>;
-type PrivateRevisionSelection<Row> = Readonly<{ subjectId: string; revisions: Row[] }> | null;
+type PrivateRevisionSelection<Row> = Readonly<{ subjectId: string; headRevisionId: string; revisions: Row[] }> | null;
 
 function exactPrivateRevisions(
   deps: KnowledgeDependencies,
@@ -1044,8 +1044,8 @@ async function exactPrivateRevisions(
     ));
   return snapshot(deps, documentId, readContext, async (client) => {
     if (!(await check(client))) return null;
-    const identity = await client.query<{ subject_id: string; placement_id: string }>(
-      `SELECT notebook.subject_id,placement.placement_id
+    const identity = await client.query<{ subject_id: string; placement_id: string; head_revision_id: string | null }>(
+      `SELECT notebook.subject_id,placement.placement_id,document.head_revision_id
        FROM content.knowledge_document document
        JOIN content.knowledge_notebook notebook
          ON notebook.route=document.route AND notebook.notebook_id=document.notebook_id
@@ -1058,7 +1058,7 @@ async function exactPrivateRevisions(
       [sourceRoute, notebookId, documentId, accountId],
     );
     const selected = identity.rows[0];
-    if (!selected) return null;
+    if (!selected?.head_revision_id) return null;
     const path = await knowledgeAncestorPath(client, sourceRoute, notebookId, selected.placement_id);
     const stablePath = path.map(({ placement_id, parent_id }) => ({ placementId: placement_id, parentId: parent_id }));
     if (
@@ -1088,7 +1088,7 @@ async function exactPrivateRevisions(
              ORDER BY created_at DESC,revision_id DESC LIMIT $5`,
             [sourceRoute, documentId, selectedAfter?.createdAt ?? null, selectedAfter?.revisionId ?? null, limit, accountId],
           );
-    return { subjectId: selected.subject_id, revisions: revisions.rows };
+    return { subjectId: selected.subject_id, headRevisionId: selected.head_revision_id, revisions: revisions.rows };
   });
 }
 
@@ -1182,6 +1182,7 @@ export async function readKnowledgeDocumentHistory(
   return {
     value: {
       documentId,
+      headRevisionId: second.value.headRevisionId,
       revisions: page.map((row) => ({
         revisionId: row.revision_id,
         savedBy: row.saved_by,

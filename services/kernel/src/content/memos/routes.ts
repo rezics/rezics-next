@@ -101,6 +101,7 @@ function buildMemoSchemas() {
   const viewVersion = t.Union([uuid, t.Null()]);
   const searchQuery = t.Object(
     {
+      reference: t.Optional(t.Object({ sourceMemoId: uuid, targetMemoId: uuid }, closed)),
       topic: t.Optional(
         t.Object(
           {
@@ -297,6 +298,18 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
             {
               ...page(summary).properties,
               examined: t.Integer({ minimum: 0, maximum: MEMO_SEARCH_WINDOW }),
+              reference: t.Optional(
+                t.Object(
+                  {
+                    sourceMemoId: uuid,
+                    targetMemoId: uuid,
+                    sourceVersionId: uuid,
+                    targetVersionId: uuid,
+                    relationId: t.Union([uuid, t.Null()]),
+                  },
+                  closed,
+                ),
+              ),
               relations: t.Optional(
                 t.Object(
                   {

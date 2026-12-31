@@ -49,6 +49,7 @@ async function history(collectionId: string) {
   return response.json() as Promise<{
     changes: {
       address: string;
+      changeNo: string;
       operation: string;
       occurrenceId: string;
       subjectContext: { state: string };
@@ -135,6 +136,17 @@ test('private history journals actual occurrence edits once and preserves truthf
   );
 
   const page = await history(collection.id);
+  expect(page.changes.map((change) => change.changeNo)).toEqual(['6', '5', '4', '3', '2', '1']);
+  const historyPath = `/v1/collections/${collection.id}/structure-history`;
+  const resume = await f.send(owner.bearer, 'GET', historyPath + '?throughChangeNo=5&beforeChangeNo=4&limit=2');
+  expect(await resume.json()).toMatchObject({
+    changes: [{ changeNo: '3' }, { changeNo: '2' }],
+    basis: { throughChangeNo: '5' },
+    coverage: { latestRecordedChangeNo: '6' },
+    next: expect.any(String),
+  });
+  for (const query of ['beforeChangeNo=4', 'throughChangeNo=7&beforeChangeNo=4', 'throughChangeNo=3&beforeChangeNo=4'])
+    expect((await f.send(owner.bearer, 'GET', historyPath + '?' + query)).status).toBe(400);
   expect(page.changes.map((change) => change.operation)).toEqual([
     'restored',
     'deleted',

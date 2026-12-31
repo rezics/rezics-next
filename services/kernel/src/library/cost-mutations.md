@@ -233,7 +233,7 @@ separate addressed deltas. Replay, rejected writes, rollback, present-member ski
 
 Keep at most 1,000 deltas per Collection and 16 operation groups per occurrence (at most 32 rows); cap each before/after operand at 32,768 serialized bytes.
 
-Each delta returns its signed address, native operation and recorded time, exact occurrence ID, member revision, and
+Each delta returns its decimal `changeNo`, signed address, native operation and recorded time, exact occurrence ID, member revision, and
 bounded before/after states. It does not return a Subject ID or a write operand. Subject enrichment is explicitly
 `withheld`; curators can still distinguish repeated occurrences by their separate member IDs. The current
 Collection read establishes current curator/account authority before and after each bounded journal read. The route
@@ -248,6 +248,14 @@ pre-installation history that remains unknown. New Collections have coverage fro
 reconstructs an old snapshot from current ordinal keys or scans all members. Placement context stores addressed
 neighbor member IDs when observed; a restored deleted occurrence reports its earlier placement as unavailable.
 Physical respacing and order repair are not logical movement.
+
+An interrupted review can resume without a live cursor. Supply both the original
+`basis.throughChangeNo` as `throughChangeNo` and the last processed `changeNo` as `beforeChangeNo`.
+Both are positive decimal strings. The upper bound cannot exceed the current head. The exclusive
+seek uses the same index and requires current authority again. Use the returned coverage and check
+consecutive numbers down to the last completed review. An intervening purge can remove a row in
+the middle, even if both ends remain. Reassess the live list after a gap. A number cannot be used
+for addressed comparison. [Resumption and curator checks](../../test/library/collection-structure-history.test.ts)
 
 History endpoints are private, current-curator only and `no-store`. They recheck the current curator and active
 account authority after reading the bounded journal page. Historical Subject context is explicitly withheld and raw
