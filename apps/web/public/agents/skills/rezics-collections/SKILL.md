@@ -110,6 +110,7 @@ Before sharing, review all visible placements and notes across every page.
   Subject associations. Use `collection_member_application_put` or
   `collection_member_application_delete` with the occurrence and exact `appliedSubjectId`.
   `collection_member_reading` changes a private step with both `revision` and `readingRevision`.
+  A personal connection needs both Collection read and write access.
   Only finishing the current step can continue at another unmarked `continueAtMemberId`.
 - For a private chapter plan review 1–13 ordered `subjectId` and `destination` pairs with
   `collection_plan_preview`. Resolve unavailable locations or origins before saving.
@@ -162,6 +163,10 @@ of dynamic results, `collection_publish_selected` makes the Collection **public*
 `visibility:"public"` and up to 100 exact `subjectIds`. An empty array clears public results.
 
 ## Review and execute a bulk change
+
+Ordinary paired connections can inspect an existing operation and its results with
+both Library and Collection reads. To create, confirm or cancel an operation from
+the host, use a separately authorized account client. A preview alone changes no entry.
 
 Use `library_operation_preview` with a new `key` and a `change`. Preview captures private
 review data. Execution requires a separate confirmation.

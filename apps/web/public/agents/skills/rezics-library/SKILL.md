@@ -1,6 +1,6 @@
 ---
 name: rezics-library
-description: Compare editions, manage reading plans, resume reading, review private check-ins and answers, inspect official list designations or recover a confirmed private export.
+description: Review Library entries, labels, private notes and priorities. Manage reading plans, check-ins and feedback, resume reading or recover an approved export.
 ---
 
 # Review the Library and public lists
@@ -34,6 +34,33 @@ also need `allowDiscard`. A tool argument cannot grant authority or replace host
   Stop at null or when the question is answered. Disclose incomplete coverage. Restart a stale
   selection from the beginning and avoid counting a repeated ID twice.
 
+## Review a personal shelf
+
+Use `library_shelf_summary` or `library_shelf_types` to answer a count question.
+`library_entry_list` pages saved statuses by update time. Keep the selection and limit
+even on a sparse FULL page. Use `library_entry_ordered` for supported sorts. A paired
+ordered read also requires progress read access. Personal score ordering requires
+separate rating access. A missing rank does not imply the book is unranked.
+
+Use `library_label_assignments` with one `subjectId` or one `labelId`. BASIC by label
+includes assignments with no status. FULL by Subject adds label names. FULL by label
+also needs progress read access. A label assignment has its own identity and revision.
+
+1. Read `library_entry_get` on the exact Subject. Keep `incarnationId` and `revision`
+   together. A new entry can reuse a revision. Check an earlier change by passing
+   evidence from `library_entry_history` to `library_entry_history_review`.
+2. For a status or audience change, call `library_entry_preview`. Review the prior
+   status, new audience and `mayFollow`. Starting a book can also create a private
+   follow. For a public change in either direction require publish access and
+   `publicChangeConfirmed: true`.
+3. To read a Personal note or Personal priority, call `library_entry_personal` with
+   just that `field` (`note` or `priority`). Priority 1 is highest, 100 lowest and null
+   means Unranked. Use `library_entry_annotation_preview` to prepare a private edit.
+   Check the independent annotation revision and any entry guard.
+4. After approval, pass the preview's full command, including its review, digest and
+   original key, with `confirmed: true` to `library_entry_put` or
+   `library_entry_annotation_put`. Check the receipt separately from the latest read.
+
 ## Review an official designation
 
 Use `collection_designation_get` with the exact `id` and a `source` of `collections` for a public
@@ -41,7 +68,8 @@ curated list or `subjects` for a public catalogue list. Report the issuer and pu
 A verified curator speaks for that person or organization. Global means an editorial selection.
 Neither claim extends to individual entries, their creators or their rights.
 
-With a publish grant and `canManage`, confirm the list, issuer and intended change with the user.
+Ordinary personal connections cannot make an official designation. In a separate publishing
+host with `canManage`, confirm the list, issuer and intended change with the user.
 Call `collection_designation_put` with the same `source` and `id`, a fresh UUID `key`,
 `confirmed: true` and a `change` object containing the returned `targetRevision` and `revision`
 plus a `purpose` from `purposes`. A null `purpose` withdraws the designation.
